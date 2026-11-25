@@ -1,0 +1,17 @@
+{
+    "name": "VirtualVessel.Avatar.Vrchat",
+    "rootNamespace": "VirtualVessel.Avatar.Vrchat",
+    "references": [
+        "VirtualVessel.Avatar",
+        "VirtualVessel.Avatar.UnityAssets"
+    ],
+    "includePlatforms": [],
+    "excludePlatforms": [],
+    "allowUnsafeCode": false,
+    "overrideReferences": false,
+    "precompiledReferences": [],
+    "autoReferenced": false,
+    "defineConstraints": [],
+    "versionDefines": [],
+    "noEngineReferences": false
+}

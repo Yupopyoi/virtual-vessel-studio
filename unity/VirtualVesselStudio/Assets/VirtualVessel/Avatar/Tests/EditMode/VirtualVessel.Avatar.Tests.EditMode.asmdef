@@ -6,6 +6,7 @@
         "UnityEditor.TestRunner",
         "VirtualVessel.Avatar",
         "VirtualVessel.Avatar.UnityAssets",
+        "VirtualVessel.Avatar.Vrchat",
         "VirtualVessel.Core",
         "VirtualVessel.Diagnostics",
         "VirtualVessel.ProjectData",
