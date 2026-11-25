@@ -14,7 +14,7 @@ The scope built here (v0.1.0):
 
 Out of scope, handled by later designs:
 
-- Loading FBX (system design 7.3; starting with the choice of library)
+- Loading FBX (system design 7.3). The loading part (ufbx), loading VRChat avatars (unitypackage), and appearance settings (system design 7.15) are designed in `avatar-vrchat-import.md`
 - Extension bones and Extension Motion (cat ears, tails, and so on; system design 7.8). The Expression Signal is output already (7.4)
 - Applying full body (`BodyRange.FullBody`): hip movement, legs, foot contact
 - Showing several avatars at once (system design 7.9; internally not limited to one)
@@ -921,7 +921,7 @@ Assets/VirtualVessel/Avatar/
 | Puffing the cheeks | MediaPipe's `CheekPuff` hardly responds, and VRM has no standard expression for it. The three samples (VRoid) have neither such an expression nor a blend shape for it. Considered together with Perfect Sync (user's request, 2026-10-21) |
 | The cropped video of the face tuning Card | Decided: the user moves it up and down (UI `setup.md` chapter 9; where the face is depends on the avatar's height). Not saved. Choosing the part from the head's position automatically is considered with Camera Points |
 | Expression defaults | Decided: the values the user tuned on a camera became the defaults (7.4, 2026-10-21). Someone whose face moves differently changes them on the tuning screen |
-| FBX | Starting with the choice of library. After v0.1.0 |
+| FBX | Uses ufbx (user's decision, 2026-11-25). The loading part is designed in `avatar-vrchat-import.md`. Guessing bone mapping for standalone FBX avatars comes later |
 | Screens for adjusting the spawn point and camera position | In the flat composition, with the avatar frame of the placement editor (Stage detailed design 7.2, 2026-11-18). Adjusting with Stage Scenes and Camera Points comes with their design |
 | Moving settings to Project / Profile | Done (2026-10-27): `avatar-settings.json` is in the project's folder (project data detailed design) |
 

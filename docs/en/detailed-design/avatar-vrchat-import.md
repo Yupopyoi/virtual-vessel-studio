@@ -1,0 +1,508 @@
+# VRChat Avatar Import Detailed Design
+
+## 1. Purpose
+
+This document defines the detailed design of loading VRChat avatars (unitypackage) entirely inside the application (system design 7.3, "Loading VRChat Avatars (unitypackage)"), and of avatar appearance settings (system design 7.15).
+
+This document covers the following.
+
+- Reading the contents of a unitypackage and listing the avatars in it
+- FBX loading (ufbx), as a part shared with FBX avatars (system design 7.3)
+- Human bone mapping, mouth shapes, blinks, gaze, expression candidates, and secondary motion (PhysBone → SpringBone)
+- The appearance description and appearance settings (lilToon, MToon, and ones close to the VRChat standard shaders; Poiyomi approximated)
+- Showing and hiding outfits that are included from the start (choosing which meshes are shown)
+
+The following are out of scope and handled in later designs.
+
+- Changing into separately sold outfits (Modular Avatar and similar)
+- VRChat menu gimmicks, Contacts, and reproducing the Animator
+- Automatic bone mapping for standalone FBX avatars without a unitypackage (the FBX loading part is built here)
+- Images other than PNG and JPEG, such as PSD and TGA
+
+Related system design: 7.2 to 7.4, 7.11 to 7.15, and 6.9 to 6.11 Data Root
+
+Related detailed design: Avatar detailed design (`avatar.md`). This document defines one of its per-format loaders (`avatar.md` chapter 4) and the appearance settings.
+
+History of decisions: decision record `docs/en/decisions/avatar-vrchat-import.md` (survey, the five-avatar check, computing the IDs that point at bones, licenses)
+
+Prototype referenced: none. The five avatars checked (うーたん, Seed, Saji, ぷち尚也, ぷち柚希) are outside the repository and are not added to it, because the works' terms forbid redistribution.
+
+### Overview
+
+```mermaid
+flowchart LR
+    Pkg[".unitypackage (user's file)"] --> Import["AvatarImporter<br/>check and copy into the Data Root"]
+    Import --> Store["DataRoot/Avatars/&lt;AvatarId&gt;/"]
+    Store --> L1
+
+    subgraph Vrchat["VirtualVessel.Avatar.Vrchat"]
+        L1["[1] VrchatAvatarLoader"] --> L2["[2] VRChat interpretation<br/>VrchatAvatarReader"]
+        L1 --> L3["[3] Shader interpretation<br/>IShaderInterpreter"]
+    end
+    subgraph UnityAssets["VirtualVessel.Avatar.UnityAssets"]
+        L4["[4] UnityPackageReader<br/>UnityYaml / UnityFileId"]
+    end
+    subgraph Fbx["VirtualVessel.Avatar.Fbx"]
+        L5["[5] FbxSceneLoader (ufbx)"]
+    end
+
+    L2 --> L4
+    L3 --> L4
+    L1 --> L5
+    L1 --> Model["IAvatarModel<br/>Rig / Expressions / Appearance"]
+    Model --> Ctrl["AvatarController (unchanged)"]
+```
+
+---
+
+## 2. Responsibilities
+
+| Responsibility | Owner |
+|---|---|
+| Check a unitypackage, copy it into the Data Root, and register it | Avatar (`AvatarImporter`, with per-format checks added) |
+| Extract a unitypackage and index Unity assets (GUID, path, YAML) | [4] `UnityPackageReader` |
+| Read Unity's text format (YAML) | [4] `UnityYaml` |
+| Compute the IDs settings use to point at bones (fileID) | [4] `UnityFileId` |
+| Interpret the VRChat avatar descriptor, PhysBones, and constraints | [2] `VrchatAvatarReader`, `PhysBoneMapping` |
+| Build the appearance description from material values | [3] implementations of `IShaderInterpreter` (one per shader) |
+| Build Unity Meshes and Transforms from an FBX's shape and skeleton | [5] `FbxSceneLoader` (native: `VirtualVessel.Model.Native.dll`) |
+| Combine [2] to [5] into one avatar | [1] `VrchatAvatarLoader` |
+| Create materials from the appearance description and apply the user's settings | Avatar (`AppearanceBuilder`) |
+| The appearance settings screen | UI (the avatar card on the setup screen; `docs/en/ui/screens/setup.md`) |
+
+---
+
+## 3. Module Boundaries
+
+- Everything is inside the Avatar module. Other modules use only `IAvatarService` (`avatar.md` chapter 3). VRChat, Unity asset, ufbx, and lilToon types do not leave Avatar.
+- [4] (`VirtualVessel.Avatar.UnityAssets`) knows neither VRChat nor shaders, only Unity's file formats. It does not depend on UnityEngine either (`noEngineReferences`) and is tested as plain C#.
+- [2] and [3] know only the names and meanings of VRChat components and shader values, and do not create Unity objects. Their results are in this system's form (`VrchatAvatarDescription`, `MaterialLook`).
+- [5] creates Unity Meshes and Transforms from an FBX file. ufbx types are confined to `VirtualVessel.Avatar.Fbx` and the native DLL. The standalone FBX avatar loader (later) uses the same [5].
+- Only [1] connects [2] to [5] with `IAvatarModel`.
+- Secondary motion uses UniVRM's SpringBone runtime (6.6). UniVRM types are used only inside `VirtualVessel.Avatar.Vrchat`.
+
+---
+
+## 4. Main Classes and Interfaces
+
+| Name | Layer | Kind | Summary |
+|---|---|---|---|
+| `UnityPackageReader` | [4] | Class | Reads a unitypackage (tar.gz) and indexes `UnityAsset` by GUID (path, body, `.meta`). Extraction limits and checks (chapter 12) |
+| `UnityAsset` | [4] | Class | One asset: GUID, original path (reference only), body bytes or cache file, `.meta` text |
+| `UnityYaml` | [4] | Static class | Reads Unity's text format (a sequence of `--- !u!<classId> &<fileId>` documents) into a list of `UnityYamlDocument` (pure function) |
+| `UnityYamlDocument` | [4] | Class | One object: classId, fileId, `stripped`, a value tree (map, list, scalar) |
+| `UnityObjectRef` | [4] | Struct | A `{fileID, guid, type}` reference |
+| `UnityFileId` | [4] | Static class | ModelImporter ID computation (XXH64, 6.4). `Xxh64` is written in-house |
+| `ModelImporterSettings` | [4] | Class | An FBX `.meta`: `humanDescription` (bone mapping), `globalScale`, `useFileScale`, `bakeAxisConversion`, `externalObjects` (material remaps), and so on |
+| `PrefabResolver` | [4] | Class | Opens a prefab, resolves nested prefabs (`PrefabInstance`, `m_Modifications`, `stripped`), and builds the object tree |
+| `VrchatAvatarReader` | [2] | Class | Finds the VRChat avatar descriptor in a prefab and creates `VrchatAvatarDescription` |
+| `VrchatAvatarDescription` | [2] | Class | This system's form: the FBX used, mouth shape mapping, blinks, gaze bones, expression candidates, secondary motion, constraints, and the renderers shown |
+| `VrchatScripts` | [2] | Static class | Script GUIDs and fileIds that identify VRChat components (avatar descriptor, PhysBone, PhysBoneCollider, constraints) |
+| `PhysBoneMapping` | [2] | Static class | Maps PhysBone and collider values to SpringBone values (pure function, 6.6) |
+| `IShaderInterpreter` | [3] | Interface | For one shader family, creates `MaterialLook` from a material (`UnityYamlDocument`) |
+| `LilToonInterpreter`, `VrchatStandardInterpreter`, `PoiyomiInterpreter`, `UnityStandardInterpreter`, `MToonInterpreter` | [3] | Class | Implementations of the above. Identified by shader GUID and property names (6.7) |
+| `FbxSceneLoader` | [5] | Class | Reads an FBX with native ufbx and creates the Transform tree, SkinnedMeshRenderers, and Meshes (with BlendShapes). Uses the same names, units, and axes as Unity (6.5) |
+| `FbxNative` | [5] | Static class (internal) | P/Invoke for `VirtualVessel.Model.Native.dll` |
+| `VrchatAvatarLoader` | [1] | Class (`IAvatarLoader`) | Assembles one avatar (8.2). `Format` is `vrchat`; the extension is `.unitypackage` |
+| `VrchatAvatarModel` | [1] | Class (`IAvatarModel`) | One loaded avatar: rig, expressions, face shapes, appearance, running secondary motion |
+| `HumanoidRig` | Avatar | Class (`IAvatarRig`) | A normalized skeleton built from the Humanoid bone mapping (6.3). Also used for standalone FBX avatars |
+| `BlendShapeExpressions` | Avatar | Class (`IAvatarExpressions`) | Expressions made from BlendShape names and weights (6.8) |
+| `MaterialLook` | Avatar | Class | The appearance description (6.9). Format independent |
+| `AppearanceSettings` | Avatar | Class | The appearance the user changed, per material. Saved in the Avatar Profile (7.2) |
+| `AppearanceBuilder` | Avatar | Class | Creates Unity Materials from `MaterialLook` and `AppearanceSettings` and applies them to renderers (6.10) |
+| `ShaderCatalog` | Avatar | ScriptableObject | References to the shaders the application includes (lilToon variants, MToon, ones close to the standard shaders), so they are included in builds (6.10) |
+
+---
+
+## 5. Public API
+
+### 5.1 Additions to IAvatarService
+
+```csharp
+public interface IAvatarService
+{
+    // In addition to the current members (avatar.md 5.1)
+
+    // Registration (6.2). choose lets the user pick which avatar to use when the package contains several.
+    // Returning null cancels registration. choose is not called when there is only one avatar
+    Task<AvatarImportResult> ImportAsync(
+        string path,
+        Func<IReadOnlyList<AvatarCandidate>, Task<AvatarCandidate>> choose,
+        Func<AvatarModelInfo, Task<bool>> confirm,
+        CancellationToken cancellationToken);
+
+    IReadOnlyObservable<AvatarAppearance> Appearance { get; }   // The current avatar's materials and their appearance
+    void SetAppearance(string materialKey, MaterialLookOverride value);  // Applied at once and saved; null goes back to automatic
+}
+```
+
+- `AvatarCandidate` is one avatar in the package: name, prefab GUID, and the list of what can and cannot be read (`AvatarImportReport`, chapter 11).
+- `AvatarAppearance` holds, per material, the key (6.9), name, the automatically chosen `MaterialLook`, the user's override, and the original shader family.
+- The current `ImportAsync(path, confirm, ct)` stays, called without choose (with several candidates it does not pick the first one; it returns a `Problem` saying "choose an avatar").
+
+### 5.2 Layers inside the loader (internal)
+
+```csharp
+// [4]
+public sealed class UnityPackageReader : IDisposable
+{
+    public static UnityPackageReader Open(string path, UnityPackageLimits limits, string cacheFolder);
+    public IReadOnlyDictionary<string, UnityAsset> Assets { get; }      // GUID → asset
+}
+
+public static class UnityYaml
+{
+    public static IReadOnlyList<UnityYamlDocument> Parse(string text, UnityYamlLimits limits);
+}
+
+public static class UnityFileId
+{
+    public static long ForGameObject(IReadOnlyList<string> pathBelowRoot);          // 6.4
+    public static long ForComponent(IReadOnlyList<string> pathBelowRoot, string typeName);
+    public static long ForMesh(string meshName);
+}
+
+// [3]
+public interface IShaderInterpreter
+{
+    ShaderFamily Family { get; }
+    bool Matches(UnityObjectRef shader, UnityYamlDocument material);
+    MaterialLook Interpret(UnityYamlDocument material, ITextureSource textures);
+}
+```
+
+- All are `internal`; tests use `InternalsVisibleTo`.
+
+---
+
+## 6. Data Model
+
+### 6.1 Storing avatars (system design 7.11)
+
+```text
+DataRoot/Avatars/<AvatarId>/
+├─ source.unitypackage    The copied original package (not changed)
+├─ avatar-profile.json    Usage settings (6.11)
+├─ thumbnail.png          Thumbnail (6.12)
+└─ .cache/                Extracted assets, used only inside the application, rebuildable if deleted
+   ├─ cache.json          Cache version and the original package's SHA-256
+   └─ <GUID>/asset        Only the assets used (FBX, images, materials, prefabs, animations)
+```
+
+- A result converted to VRM is not stored (system design 7.11). `.cache/` holds the original assets as extracted, not a conversion result.
+- `.cache/` is deleted and rebuilt when the version or SHA-256 in `cache.json` does not match. When the reading is fixed (the version is raised), everyone's cache is rebuilt.
+- Removing an avatar removes the whole folder (as now).
+
+### 6.2 Registration (additions to AvatarImporter)
+
+1. The user chooses a file. The `.unitypackage` extension is accepted.
+2. Check: size limit (default 2 GB) and the gzip signature (`1F 8B`) at the start.
+3. Copy into a temporary folder and check duplicates by SHA-256 (as now).
+4. Read the contents (`UnityPackageReader`, on another thread). Find prefabs with a VRChat avatar descriptor.
+   - If none: stop with "This file contains no VRChat avatar".
+   - If several: let the user choose (`choose`). Many works include both a PC version and a Quest substitute (`fallback` and so on). Names containing Quest, fallback, or mobile are listed last.
+5. Assemble the chosen avatar to check it (8.2). The required bones (`avatar.md` 8.2) must be present. Create the list of what can and cannot be read (`AvatarImportReport`).
+6. The confirmation dialog shows the name, what cannot be read, and the terms notice (6.13).
+7. Write `avatar-profile.json` and the thumbnail, and move the temporary folder (as now).
+
+### 6.3 Human bone mapping (HumanoidRig)
+
+- The mapping to `AvatarBone` is built from `humanDescription.human` (`boneName` → `humanName`) in the FBX `.meta`. `humanName` uses Unity Humanoid names, in the same order as `AvatarBone`.
+- `humanDescription.skeleton` (each bone's reference position and rotation) is the reference pose, as when Unity creates an `Avatar`.
+- Normalization: `SetRotation` is received in a space where every bone's rotation is identity in the reference pose, and per-bone axis differences are absorbed inside the loader (`avatar.md` 5.2; for VRM, UniVRM's Control Rig does this).
+- The jaw (`Jaw`) is not used, because authors commonly assign a front-hair bone or similar by mistake (decision record).
+- If required bones are missing or there is no `humanDescription` (a Generic model), the avatar is not registered (chapter 12).
+
+### 6.4 The IDs settings use to point at bones (UnityFileId)
+
+A prefab points at objects in an FBX by `{fileID: <ID>, guid: <FBX GUID>}`. Since Unity 2019.1 the ID is determined by the following rule (confirmed on five FBX files in the decision record).
+
+```text
+ID = (long) XXH64(UTF-8(key), seed = 0)
+
+GameObject :  "Type:GameObject->//RootNode/root" + ("/" + name)... + collision number
+Component  :  "Type:<type name>->//RootNode/root" + ("/" + name)... + "/<type name>" + collision number
+Mesh       :  "Type:Mesh-><mesh name>" + collision number
+```
+
+- The names are the GameObject names below the prefab root (the top of the FBX), from the root downward. The root itself is `//RootNode/root`.
+- Type names are `Transform`, `SkinnedMeshRenderer`, `MeshRenderer`, `MeshFilter`, and `Animator`.
+- The collision number starts at `0` and grows by one only when IDs collide within the same FBX. As in Unity, the tree is walked parent first, siblings in order.
+- If the `.meta` has `fileIDToRecycleName` (the Unity 2018 and earlier format), that table is used.
+- For an FBX with a single top-level node, according to the external analysis that node is merged into the prefab root. This is supported after a way to confirm it exists (comparison with Unity, chapter 14; chapter 17).
+
+### 6.5 FBX loading (FbxSceneLoader)
+
+- The native DLL (`VirtualVessel.Model.Native.dll`) reads the FBX with ufbx and returns the node tree, meshes (vertices, normals, UVs, colors, submeshes, skin weights, BlendShapes), and material names in fixed-layout buffers. The C# side creates Unity objects from them.
+- Axes and units follow ufbx conversion (`target_axes` set to Unity's left-handed Y-up, `target_unit_meters = 1`) and the `.meta` values `globalScale`, `useFileScale`, and `bakeAxisConversion`. The goal is the same bone positions and orientations as when Unity reads the same FBX (compared in chapter 14).
+- Names are the FBX node names as they are, as in Unity (they are used to compute IDs).
+- Reading a large FBX happens on another thread, and Unity objects are created on the main thread over several frames (as for VRM).
+
+### 6.6 Secondary motion (PhysBoneMapping)
+
+- PhysBones in the prefab are read; the bones below `rootTransform` (or the GameObject the component is on) form one secondary motion chain, excluding `ignoreTransforms`.
+- Values are mapped to SpringBone values (pure function): PhysBone `pull`, `spring`, `stiffness`, `gravity`, `immobile`, `radius`, and angle limits correspond to SpringBone `stiffness`, `dragForce`, `gravityPower`, and `hitRadius`. The mapping formulas are decided during implementation by comparing with the same avatar's motion in VRChat (videos), and recorded in the decision record.
+- PhysBoneColliders: spheres and capsules are mapped to SpringBone colliders. Planes are not.
+- UniVRM's SpringBone runtime (`UniGLTF.SpringBoneJobs`) runs them, after the pose as for VRM avatars (`avatar.md` 8.3). Whether it works without Vrm10Instance is checked at the start of step 4; if not, an in-house runtime is built (chapter 17).
+
+### 6.7 Identifying shaders ([3])
+
+| Family | Identified by | How it maps to the appearance description |
+|---|---|---|
+| lilToon | The lilToon shader GUIDs, or a `_lilToonVersion` property | Almost as is. Main values (color, texture, shadow color and strength, rim, outline, cull, transparency mode) are mapped and a lilToon material is created |
+| VRChat standard | The GUIDs of VRChat SDK shaders (Toon Lit, Standard Lite, and so on) | Toon Lit → lilToon without shadow; Standard Lite → lilToon with weak shadow |
+| Poiyomi | Locked shaders (a `.shader` in the package whose name starts with `Poiyomi`), or properties starting with `_Poi` | Color, texture, shadow color, rim, outline, and cull approximated in lilToon. Not identical |
+| Unity standard | Built-in shaders (`0000000000000000f000000000000000`, fileId 46, and so on) | Color and texture only, lilToon with weak shadow |
+| MToon | MToon GUIDs or properties | Stays MToon (as for VRM) |
+| Unknown | None of the above | Use `_MainTex` and `_Color` if present, lilToon with weak shadow; otherwise gray. Listed among what cannot be read |
+
+- Shader GUIDs are values determined by the `.meta` files in each shader's distribution, held as constants like `VrchatScripts`.
+
+### 6.8 Mouth, blinks, gaze, and expressions
+
+- Mouth: of the descriptor's `VisemeBlendShapes` (15, `v_sil` to `v_ou`), `v_aa`, `v_ih`, `v_ou`, `v_e`, and `v_oh` become `Aa`, `Ih`, `Ou`, `Ee`, and `Oh`. When `lipSync` is not a shape mapping (for example jaw-bone driven), the mouth is not moved and this is listed among what cannot be read.
+- Blinks: when `eyelidType` is shapes (2), the first of `eyelidsBlendshapes` becomes `Blink`. Separate left and right shapes, if present, become `BlinkLeft` and `BlinkRight`.
+- Gaze: the left and right eye bones in `customEyeLookSettings`, or Humanoid `LeftEye` and `RightEye` otherwise.
+- Expressions: expression `.anim` files (BlendShape curves) are listed as candidates. The set of values at time 0 forms one expression. Assignment to `Happy` and so on is guessed from names (smile, angry, sad, surprise, 笑, 怒, 悲, 驚, and so on), and the user can change it (setup screen).
+- If the face shape names match the current per-part mapping (`FacePartProfile`, `avatar.md` 7.4), parts are moved individually as for VRM.
+
+### 6.9 The appearance description (MaterialLook)
+
+```csharp
+public sealed class MaterialLook
+{
+    public ShaderKind Shader;          // LilToon, MToon
+    public Color BaseColor;
+    public TextureRef MainTexture;     // Asset GUID and scale/offset
+    public Color ShadeColor;
+    public float ShadowStrength;       // 0 to 1
+    public float RimStrength;
+    public Color RimColor;
+    public float OutlineWidth;         // 0 for no outline
+    public Color OutlineColor;
+    public CullMode Cull;
+    public AlphaMode Alpha;            // Opaque, Cutout, Transparent
+    public float Cutoff;
+    public Color Emission;
+    public TextureRef EmissionTexture;
+}
+```
+
+- The material key is the original material asset's GUID (stable within the package). For materials inside the FBX that have no asset in the package, it is "FBX GUID + material name".
+- The user's override (`MaterialLookOverride`) holds only the changed fields. It survives re-importing a new version from the author while the key stays the same.
+
+### 6.10 Creating materials (AppearanceBuilder)
+
+- `ShaderCatalog` (ScriptableObject) references the shaders the application includes. Referenced shaders are included in builds (`Shader.Find` alone can lose them).
+- Only the lilToon variants used with URP are included (opaque, cutout, transparent, with outline). Unused features such as glitter are turned off in lilToon's settings to keep builds small.
+- Images are loaded according to their `.meta` settings (sRGB, wrap, filter, maximum size). Only PNG and JPEG are read.
+
+### 6.11 Avatar Profile (added fields)
+
+```json
+{
+  "schemaVersion": 1,
+  "format": "vrchat",
+  "formatVersion": "1",
+  "sourceFileName": "U_TAN_ver1.0.unitypackage",
+  "vrchat": {
+    "prefabGuid": "...",
+    "prefabName": "USAGI",
+    "expressions": { "happy": "smile", "angry": "angry" },
+    "hiddenRenderers": [ "Clothing/Scarf" ]
+  },
+  "appearance": {
+    "<materialKey>": { "shadowStrength": 0.2 }
+  }
+}
+```
+
+- `schemaVersion` stays 1. Under the current rule of keeping unknown fields (`avatar.md` 6.3), older application versions do not break. An older version cannot read `format: vrchat` and shows it as an avatar that cannot be loaded (it is not deleted automatically).
+- `appearance` is also used for VRM avatars.
+
+### 6.12 Thumbnail
+
+- If the package has an image close to the descriptor's name (a PNG named `thumbnail`, `icon`, and so on), it is used. Otherwise one is made by rendering the loaded avatar from the front (inside the application only).
+
+### 6.13 Terms notice
+
+- VRChat avatars have no fixed-form usage terms like VRM. The confirmation dialog says "Check whether this avatar's terms (on its BOOTH page or similar) allow use in apps other than VRChat and streaming."
+- If the package contains files that look like terms (`.txt`, `.md`, or `.pdf` with `利用規約`, `terms`, or `license` in the name), their names are shown. Their contents are not opened (`.pdf` and others are not parsed).
+- The judgment is left to the user, and registration is not blocked (as in `avatar.md` 6.4).
+
+### 6.14 Constraints
+
+- VRChat constraints (Position, Rotation, Parent, Aim) are read and applied every frame before secondary motion. The first version builds only Rotation and Parent; the others are listed among what cannot be read.
+
+---
+
+## 7. Appearance Settings
+
+### 7.1 Screen
+
+- An "Appearance" section is added to the avatar card on the setup screen (the UI design is written in `docs/en/ui/screens/setup.md`).
+- The list of materials and, for the selected material, its main values (shader, color, shadow strength, shadow color, rim, outline). Changing a value applies it to the avatar at once (the avatar itself is the preview).
+- "Back to automatic" removes that material's override.
+- Mesh visibility: choose whether each renderer is shown (showing and hiding included outfits).
+
+### 7.2 Saving
+
+- Each change saves `appearance` and `vrchat.hiddenRenderers` in `avatar-profile.json` (as with the current expression tuning, writes are batched after a short wait).
+
+---
+
+## 8. State / Lifecycle
+
+### 8.1 Registration
+
+As in 6.2. Reading the contents and the check assembly are split between another thread and the main thread. Cancellation deletes the temporary folder.
+
+### 8.2 Loading (VrchatAvatarLoader)
+
+1. Check `.cache/`, and build it from `source.unitypackage` if missing (on another thread).
+2. Open the prefab and resolve nesting ([4]). Read the VRChat avatar descriptor ([2]).
+3. Read the FBX ([5]; native on another thread, object creation on the main thread).
+4. Apply the prefab overrides (position, rotation, name, visibility, materials) to the FBX tree. References are resolved by fileID (6.4). Overrides that cannot be resolved are ignored, as in Unity.
+5. Build the Humanoid skeleton (6.3), expressions (6.8), secondary motion (6.6), and constraints (6.14).
+6. Build the appearance ([3], 6.10) and apply the user's settings.
+7. Return it hidden as `IAvatarModel` (as for VRM now; `AvatarService` places it).
+
+### 8.3 Every frame
+
+Same order as VRM now (`avatar.md` 8.3): pose → expressions → constraints → secondary motion.
+
+---
+
+## 9. Threads / async
+
+- Extracting the unitypackage, reading YAML, computing IDs, and reading with ufbx run on another thread. Unity objects (Mesh, Texture, Material, Transform) are created on the main thread, split with a time limit per frame (as in the VRM loader).
+- A native ufbx scene is touched by only one thread. After reading, the buffers are copied to C# and the scene is freed.
+- Cancellation (`CancellationToken`) is checked between steps. On cancellation, half-built objects are destroyed.
+
+---
+
+## 10. Configuration
+
+| Value | Default | Reason |
+|---|---|---|
+| Package size limit | 2 GB | Large BOOTH avatars (with outfits) fit |
+| Total extracted size limit | 4 GB | Stops compression bombs |
+| Single asset limit | 512 MB | |
+| Asset count limit | 100,000 | |
+| Compression ratio limit | 1:200 | Stops compression bombs |
+| YAML document size and nesting depth limits | 64 MB, 64 levels | |
+| FBX memory limit (ufbx) | 2 GB | |
+| Image size limit | 8192 px | |
+
+The limits are revisited by measuring the five checked avatars and popular paid avatars (chapter 15).
+
+---
+
+## 11. Logging and Diagnostics
+
+- Registration and loading create an `AvatarImportReport`: what was read (number of bones, mouth shapes, blinks, number of expression candidates, number of secondary motion chains, number of materials per family) and what was not (Modular Avatar components, unknown shaders, unreadable images, unresolved references, constraint kinds).
+- Users see what was not read, briefly, in plain words (for example "Separately sold outfits (Modular Avatar) cannot be used yet").
+- The developer log records the whole report, the package SHA-256, and the time of each step. Avatar file contents (images and so on) are not logged.
+
+---
+
+## 12. Error Handling and Recovery
+
+| What happens | What the user sees | Behavior |
+|---|---|---|
+| Not a unitypackage, or corrupt | "The file could not be read. Check that it is a unitypackage." | Not registered |
+| No VRChat avatar inside | "This file contains no VRChat avatar." | Not registered |
+| No human bone mapping (Generic) | "This avatar cannot be used because it has no humanoid bone settings." | Not registered |
+| Over a limit | "The file is too large." | Not registered |
+| Some materials, images, or secondary motion unreadable | Shown as not readable in the registration confirmation | Used without those parts |
+| Corrupt cache | Not shown | Deleted and rebuilt |
+
+- On failure, streaming continues with the previous avatar (`avatar.md` 5.1).
+
+---
+
+## 13. Security and Privacy
+
+- A unitypackage is treated as untrusted input (system design 7.3).
+- Extraction: only regular tar entries are accepted, and the first part of each name must be a 32-digit hexadecimal GUID. `pathname` is used only for display and identification, never as a file path. Extraction writes only to `.cache/<GUID>/asset`, and names that point outside the folder (`..`, absolute paths, links) are refused.
+- When a limit (chapter 10) is exceeded, extraction stops at once and the temporary folder is deleted.
+- `.cs`, `.dll`, and `.shader` files inside are neither read, compiled, nor executed (shaders are only identified by name and GUID).
+- YAML is read only within Unity's format, in a way that cannot explode through aliases (`&` is treated only as a fileId).
+- ufbx is built with robustness against broken files as a priority. A memory limit is passed, and read failures are returned as results rather than exceptions. Tests with corrupted files confirm the native side does not crash (chapter 14).
+- Files stay only on the user's PC and are not sent anywhere.
+
+---
+
+## 14. Testing Strategy
+
+| Test | Kind | Content |
+|---|---|---|
+| `Xxh64Tests` | EditMode | Matches published XXH64 values |
+| `UnityFileIdTests` | EditMode | Small self-made FBX files (added to the repository, Apache-2.0) are imported in the Editor, and every computed ID matches `AssetDatabase`. Includes one with a single top-level node and one with repeated bone names |
+| `UnityPackageReaderTests` | EditMode | Self-made packages are indexed. Names pointing outside the folder, links, limit overruns, and compression bombs are refused |
+| `UnityYamlTests` | EditMode | Document separators, `stripped`, references, nesting, limits |
+| `PrefabResolverTests` | EditMode | Resolving nested prefabs and overrides |
+| `PhysBoneMappingTests`, `ShaderInterpreterTests` | EditMode | Value mappings (pure functions) |
+| `FbxSceneLoaderTests` | PlayMode | With self-made FBX files, bone positions and orientations, meshes, and BlendShapes match Unity's import (within tolerances) |
+| `FbxFuzzTests` | EditMode (Explicit) | With corrupted FBX files, the native side does not crash and returns failure |
+| `VrchatAvatarFixtureTests` | PlayMode (Explicit) | With avatars on the developer's PC (outside the repository; the five in the decision record), registration through display works. The report of what was and was not read is recorded |
+| `UnityImportComparison` | Editor tool (Explicit) | Reads the developer's avatars with both Unity's normal import and this loader, and compares bone positions, BlendShapes, and material values |
+
+- Avatar files are not added to the repository. Only self-made assets are.
+
+---
+
+## 15. Performance
+
+- Targets: registration of an avatar of about 100,000 polygons (no cache) within 10 seconds; later loads (with cache) within 5 seconds. Per-frame application is measured against the same target as VRM (0.3 ms, `avatar.md` chapter 15), with constraints and secondary motion added.
+- Streaming video must not stall during loading (a per-frame time limit on object creation).
+- Measured on the five checked avatars and recorded in the decision record.
+
+---
+
+## 16. Directory / Namespace and Dependencies
+
+```text
+Assets/VirtualVessel/Avatar/
+├─ Runtime/Appearance/          MaterialLook, AppearanceSettings, AppearanceBuilder, ShaderCatalog
+├─ Runtime/Loading/Humanoid/    HumanoidRig, BlendShapeExpressions (also for standalone FBX)
+├─ UnityAssets/                 VirtualVessel.Avatar.UnityAssets ([4], noEngineReferences)
+├─ Fbx/                         VirtualVessel.Avatar.Fbx ([5])
+│  └─ Plugins/x86_64/VirtualVessel.Model.Native.dll
+└─ Vrchat/                      VirtualVessel.Avatar.Vrchat ([1][2][3])
+
+Assets/ThirdParty/lilToon/      lilToon 2.4.1 (MIT, unmodified)
+
+native/model/                   VirtualVessel.Model.Native (C, wraps ufbx)
+├─ ufbx.json                    ufbx version (v0.23.1), commit, SHA-256 (fetched and verified like rnnoise)
+└─ src/
+```
+
+- Dependency direction: `Vrchat` → `Avatar`, `UnityAssets`, `Fbx`, `VRM10` (secondary motion). `Fbx` → `Avatar`. `UnityAssets` depends on nothing.
+- ufbx and lilToon are recorded in the SBOM in the change that adds them (CLAUDE.md 35). `tools/native/build-model.ps1` builds the native DLL.
+
+---
+
+## 17. Open Issues
+
+- IDs for an FBX with a single top-level node and for repeated bone names (6.4). Checked with self-made FBX files.
+- The PhysBone to SpringBone mapping formulas (6.6). Decided by comparing motion.
+- Whether UniVRM's SpringBone runtime works without Vrm10Instance (6.6).
+- How detailed the Poiyomi approximation is (6.7).
+- How expression candidates are guessed from names (6.8).
+- Changing into separately sold outfits (Modular Avatar).
+- Extending to other unitypackage distributions such as ChilloutVR (adding [1] and [2]).
+
+---
+
+## 18. Implementation Order
+
+Each step includes its tests and is committed (CLAUDE.md 29.2).
+
+1. **Reading the contents:** [4] (`UnityPackageReader`, `UnityYaml`, `UnityFileId`, `PrefabResolver`) and reading only for [2]. The registration screen shows the avatars inside and what can and cannot be read (nothing drawn yet). Tests with self-made FBX files and packages.
+2. **FBX loading:** `native/model` (ufbx), [5], `HumanoidRig`. Displayed with a provisional look (`_MainTex` only) and moved by tracking. ufbx is added to the SBOM.
+3. **Mouth, blinks, gaze, expressions.**
+4. **Secondary motion and constraints.**
+5. **Appearance:** add lilToon (SBOM), [3] for lilToon, `AppearanceBuilder`, the appearance settings screen, and choosing which meshes are shown.
+6. **Other shaders:** VRChat standard, Unity standard, the Poiyomi approximation, MToon.
+7. **Help:** a VRM included with the work may be used instead, and how to check the terms.

@@ -14,7 +14,7 @@
 
 次は本書の対象外とし、後続の設計で扱う。
 
-- FBXの読み込み（方式設計7.3。Libraryの選択から）
+- FBXの読み込み（方式設計7.3）。読み込みの部品（ufbx）と、VRChat向けアバター（unitypackage）の読み込み、見た目の設定（方式設計7.15）は`avatar-vrchat-import.md`で設計した
 - 拡張ボーンとExtension Motion（猫耳、尻尾等。方式設計7.8）。Expression Signalは出しておく（7.4）
 - 全身（`BodyRange.FullBody`）の適用：腰の移動、脚、足の接地
 - 複数アバターの同時表示（方式設計7.9。内部は1体専用にしない）
@@ -921,7 +921,7 @@ Assets/VirtualVessel/Avatar/
 | 頬を膨らませる | MediaPipeの`CheekPuff`はほとんど反応せず、VRMの標準の表情にもない。サンプルの3体（VRoid）も、その表情や形（BlendShape）を持たない。Perfect Syncの対応と合わせて検討する（利用者の要望、2026-10-21） |
 | 表情の調整の映像の切り抜き | 決定：利用者が上下の位置を変えられる（UI `setup.md` 9章。顔の位置はアバターの身長による）。保存はしない。頭の位置から自動で決める方式は、Camera Pointと合わせて検討する |
 | 表情の既定値 | 決定：利用者がカメラで調整した値を既定とした（7.4、2026-10-21）。ほかの人の顔で合わない場合は、調整の画面で変える |
-| FBX | Libraryの選択から。v0.1.0の後 |
+| FBX | ufbxを使う（利用者の決定、2026-11-25）。読み込みの部品は`avatar-vrchat-import.md`で設計した。FBX単体のアバターの骨の対応の推定は後続 |
 | Spawn Point、カメラの位置の調整の画面 | 平面の構成では、配置編集のアバターの枠で調整する（Stage詳細設計7.2、2026-11-18）。Stage Scene、Camera Pointでの調整は、その設計時 |
 | 設定をProject / Profileへ移す | 完了（2026-10-27）：`avatar-settings.json`はProjectのフォルダーにある（Project Data詳細設計） |
 
