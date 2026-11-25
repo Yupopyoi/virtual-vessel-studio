@@ -40,11 +40,15 @@ flowchart TB
     subgraph Format["Model-format-specific Layer"]
         VRM["VRM 1.0 Model"]
         FBX["FBX Model"]
+        VRC["VRChat Avatar (unitypackage)"]
         VRMLoader["VRM Loader"]
         FBXLoader["FBX Loader"]
+        VRCLoader["VRChat Avatar Loader"]
 
         VRM --> VRMLoader
         FBX --> FBXLoader
+        VRC --> VRCLoader
+        VRCLoader -->|"shape and skeleton"| FBXLoader
     end
 
     subgraph Abstract["Avatar Abstraction Layer"]
@@ -64,6 +68,7 @@ flowchart TB
 
     VRMLoader --> Runtime
     FBXLoader --> Runtime
+    VRCLoader --> Runtime
 
     Profile --> Runtime
     Skeleton --> Runtime
@@ -179,6 +184,7 @@ For example, it holds:
 - initial rotation
 - correction information for applying tracking
 - model-specific control settings
+- appearance settings (7.15)
 
 ### Rationale
 
@@ -248,8 +254,9 @@ The initially supported formats are as follows.
 |---|---|
 | VRM | VRM 1.0 and later are targeted. VRM 0.x models are also accepted by converting them to VRM 1.0 at load (user's decision, 2026-10-18, because 0.x models are still widely used) |
 | FBX | Supported |
+| VRChat avatars (unitypackage) | Supported (user's decision, 2026-11-25; see "Loading VRChat Avatars (unitypackage)" below) |
 
-The runtime loading method for FBX, including the library used, is decided in the detailed design.
+FBX runtime loading uses ufbx (MIT) (user's decision, 2026-11-25; the license check is in decision record `avatar-vrchat-import.md`). Details are decided in the detailed design.
 
 Loaders load not only standard human bones but also extension bones present in the model, in a state that subsequent processing can reference.
 
@@ -260,6 +267,33 @@ Writing loading processing for each model format directly into common processing
 Making loaders independent per format allows a new format to be supported, as a rule, simply by adding a loader.
 
 Limiting external dependencies such as the VRM library to the inside of loaders also limits the impact of external library updates.
+
+### Loading VRChat Avatars (unitypackage)
+
+VRChat avatars distributed on BOOTH and elsewhere are loaded in the form they are distributed in (unitypackage), entirely inside the application (user's decision, 2026-11-25). The user is not asked for an old Unity, the VRChat SDK, or conversion tools. Works that include a VRM can also be used through that VRM.
+
+The loader (one `IAvatarLoader`) is divided into the following layers.
+
+```text
+[1] VRChat avatar loader (IAvatarLoader)  ... knows only the order in which [2]-[5] are combined
+[2] VRChat interpretation    ... turns the VRChat avatar descriptor, PhysBones, and constraints into this system's form
+[3] Shader interpretation    ... one per shader (lilToon, Poiyomi, VRChat standard); produces the appearance description (7.15)
+[4] Unity asset reading      ... unitypackage extraction, Unity text-format settings, the IDs settings use to point at bones
+[5] FBX loading              ... shape and skeleton; shared with FBX avatars
+```
+
+- Only [2] knows the names and meanings of VRChat components. [4] knows neither VRChat nor shaders. A new shader is added to [3]; another platform that distributes unitypackages is added to [1] and [2].
+- What is read: shape and skeleton, the human bone mapping (Humanoid), mouth shapes and blinks, expression candidates, secondary motion, material values, and textures.
+- Secondary motion (PhysBone) values are mapped to VRM secondary motion (SpringBone) values and run by the same mechanism as VRM.
+- Not read (first version): separately sold outfits dressed with Modular Avatar and similar tools, VRChat menu gimmicks, and Contacts. Scripts and DLLs inside the package are neither read nor executed.
+- A unitypackage is treated as untrusted input. Extraction refuses paths that leave the folder and oversized content, and has size limits.
+- Usage terms differ per work (use outside VRChat, corporate use, conversion to VRM, and so on). At import the user is told to check the author's terms; whether the avatar may be used is the user's judgment.
+
+#### Rationale
+
+VRChat avatars are the largest group of 3D models on BOOTH (survey, 2026-11-24). The tools that turn them into VRM assume an old Unity and are a heavy burden for users. Five avatars confirmed that the needed information can be read without Unity (decision record `avatar-vrchat-import.md`).
+
+The layers are separated because the VRChat specification, shaders, and Unity's file formats each change for different reasons. Only the layer of what changed needs to be fixed.
 
 ---
 
@@ -921,6 +955,8 @@ DataRoot/
 
 For FBX, required related files are managed in the same way.
 
+For VRChat avatars, the distributed unitypackage is stored as it is and assembled each time it is loaded. A result converted to VRM is not stored, because some authors forbid conversion to VRM (7.3).
+
 Whether the extension motion profile is saved directly inside the avatar profile or managed as a separate file is decided in the detailed design.
 
 ### Rationale
@@ -1077,7 +1113,12 @@ Avatar/
 ├─ Loading/
 │  ├─ IAvatarLoader
 │  ├─ VrmAvatarLoader
-│  └─ FbxAvatarLoader
+│  ├─ FbxAvatarLoader
+│  └─ VrchatAvatarLoader
+│
+├─ Appearance/
+│  ├─ AppearanceDescription
+│  └─ AppearanceSettings
 │
 ├─ Skeleton/
 │  ├─ SkeletonMapping
@@ -1134,3 +1175,21 @@ Separating by responsibility aims to:
 - make it easier to add new extension motion approaches
 
 The directory structure and class names shown here illustrate the approach to dividing responsibilities, and details are adjusted during implementation.
+
+---
+
+## 7.15 Appearance Settings
+
+The avatar's appearance (for each material, which shader draws it and its main values) is held separately from model loading (user's decision, 2026-11-25).
+
+- The loader creates this system's common **appearance description** (shader kind, color, texture, shadow, outline, and so on) from the original materials. VRM MToon is converted to the same form.
+- The first choice is automatic: lilToon stays lilToon, the VRChat standard shaders become the closest equivalent, and Poiyomi values are mapped to lilToon.
+- On the avatar settings screen the user can change the shader and main values for each material, while watching a preview, and can go back to the automatic choice. Not every detailed value is shown.
+- The changed settings are saved on the Avatar Profile side, and the original model file is not rewritten (7.4). They survive re-importing a new version from the author.
+- The shaders the application includes are limited to lilToon (URP), MToon, and ones close to the VRChat standard shaders.
+
+### Rationale
+
+Shaders differ per author, and some cannot be reproduced exactly in this system's URP (Poiyomi is made for the Built-in Render Pipeline). Trying to settle the appearance during import would make import complex, and users could not fix it when it does not match.
+
+Separating appearance and allowing later changes keeps import to reading only, and lets users adjust the look themselves when reproduction falls short. The same mechanism also serves VRM and FBX avatars.

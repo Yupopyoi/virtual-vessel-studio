@@ -24,3 +24,4 @@ Why the design is as it is. A detailed design (`docs/en/detailed-design/`) descr
 | [youtube-integration.md](youtube-integration.md) | System design 10.11: why integration through the YouTube API (sign-in, showing comments) is on hold, and the groundwork for building it later |
 | [setup-guidance.md](setup-guidance.md) | System design 14.32: why there is no first-run guide screen, and the settings screen's help explains instead |
 | [voice-conversion.md](voice-conversion.md) | Voice and Voice Lab detailed design: prototype measurements, activation, licenses, swapping weights |
+| [avatar-vrchat-import.md](avatar-vrchat-import.md) | System design 7.3 and 7.15, and the VRChat avatar import detailed design: the distribution survey, the five-avatar check, computing the IDs that point at bones, separating appearance, and licenses |
