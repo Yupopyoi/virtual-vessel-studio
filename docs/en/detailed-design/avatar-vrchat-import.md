@@ -95,7 +95,12 @@ flowchart LR
 | `UnityFileId` | [4] | Static class | ModelImporter ID computation (XXH64, 6.4). `Xxh64` is written in-house |
 | `ModelImporterSettings` | [4] | Class | An FBX `.meta`: `humanDescription` (bone mapping), `globalScale`, `useFileScale`, `bakeAxisConversion`, `externalObjects` (material remaps), and so on |
 | `PrefabResolver` | [4] | Class | Opens a prefab, resolves nested prefabs (`PrefabInstance`, `m_Modifications`, `stripped`), and builds the object tree |
-| `VrchatAvatarReader` | [2] | Class | Finds the VRChat avatar descriptor in a prefab and creates `VrchatAvatarDescription` |
+| `VrchatAvatarReader` | [2] | Static class | Finds the VRChat avatar descriptor in a prefab and combines the three readers below into `VrchatAvatarDescription` and the report (`AvatarImportReport`). Building the report (`BuildReport`) is a pure function |
+| `VrchatDescriptor` | [2] | Static class | Reads the descriptor and the Humanoid mapping: bones (without the jaw), mouth, blinks, eyes, number of expression candidates |
+| `VrchatComponents` | [2] | Static class | Reads components: PhysBones, colliders, constraints, contacts, other tools' components |
+| `VrchatMaterials` | [3] | Static class | Collects the materials the avatar uses (model remaps and references in its prefabs) and gives their shader families and unreadable textures |
+| `VrchatPackageScanner` | [1] | Static class | The avatars in a package (`AvatarCandidate`), full versions first and Quest or other lightweight versions (by name, or by using only mobile shaders) last |
+| `AvatarImportReport`, `AvatarCandidate` | Avatar | Class | The format-independent report and candidate (chapter 11), used by the UI |
 | `VrchatAvatarDescription` | [2] | Class | This system's form: the FBX used, mouth shape mapping, blinks, gaze bones, expression candidates, secondary motion, constraints, and the renderers shown |
 | `VrchatScripts` | [2] | Static class | Script GUIDs and fileIds that identify VRChat components (avatar descriptor, PhysBone, PhysBoneCollider, constraints) |
 | `PhysBoneMapping` | [2] | Static class | Maps PhysBone and collider values to SpringBone values (pure function, 6.6) |
@@ -171,7 +176,8 @@ public interface IShaderInterpreter
 }
 ```
 
-- All are `internal`; tests use `InternalsVisibleTo`.
+- The layers' types are `public`, but the `VirtualVessel.Avatar.UnityAssets` and `VirtualVessel.Avatar.Vrchat` assemblies are referenced only from inside the Avatar module, so other modules cannot see them (chapter 3). Tests use `internal` members through `InternalsVisibleTo`.
+- The hand-offs between layers are not `internal`, because [1] `VrchatAvatarLoader` (another assembly) uses [2] to [4].
 
 ---
 
@@ -186,7 +192,7 @@ DataRoot/Avatars/<AvatarId>/
 ├─ thumbnail.png          Thumbnail (6.12)
 └─ .cache/                Extracted assets, used only inside the application, rebuildable if deleted
    ├─ cache.json          Cache version and the original package's SHA-256
-   └─ <GUID>/asset        Only the assets used (FBX, images, materials, prefabs, animations)
+   └─ <GUID>/asset        The bodies of the package's assets (one extraction takes them all)
 ```
 
 - A result converted to VRM is not stored (system design 7.11). `.cache/` holds the original assets as extracted, not a conversion result.
@@ -229,6 +235,7 @@ Mesh       :  "Type:Mesh-><mesh name>" + collision number
 - Type names are `Transform`, `SkinnedMeshRenderer`, `MeshRenderer`, `MeshFilter`, and `Animator`.
 - The collision number starts at `0` and grows by one only when IDs collide within the same FBX. As in Unity, the tree is walked parent first, siblings in order.
 - If the `.meta` has `fileIDToRecycleName` (the Unity 2018 and earlier format), that table is used.
+- An ID table can also be built from `humanDescription.skeleton` in the `.meta` (the bones of the reference pose), but it is not always refreshed when the author re-exports the FBX (one checked avatar kept a renamed mesh under its old name). That table is an approximation for step 1's report; loading (step 2) builds the table from the FBX nodes.
 - For an FBX with a single top-level node, according to the external analysis that node is merged into the prefab root. This is supported after a way to confirm it exists (comparison with Unity, chapter 14; chapter 17).
 
 ### 6.5 FBX loading (FbxSceneLoader)
@@ -500,6 +507,7 @@ native/model/                   VirtualVessel.Model.Native (C, wraps ufbx)
 Each step includes its tests and is committed (CLAUDE.md 29.2).
 
 1. **Reading the contents:** [4] (`UnityPackageReader`, `UnityYaml`, `UnityFileId`, `PrefabResolver`) and reading only for [2]. The registration screen shows the avatars inside and what can and cannot be read (nothing drawn yet). Tests with self-made FBX files and packages.
+   - Status (2026-11-28): reading in [4] and [2], the report (`AvatarImportReport`), and the candidate list are implemented. The ID computation was tested against real IDs taken from Unity rather than self-made FBX files (tests with self-made FBX files are added in step 2). The registration screen is not done yet (waiting for text proofreading).
 2. **FBX loading:** `native/model` (ufbx), [5], `HumanoidRig`. Displayed with a provisional look (`_MainTex` only) and moved by tracking. ufbx is added to the SBOM.
 3. **Mouth, blinks, gaze, expressions.**
 4. **Secondary motion and constraints.**

@@ -95,7 +95,12 @@ flowchart LR
 | `UnityFileId` | [4] | Static Class | ModelImporterの番号の計算（XXH64、6.4）。`Xxh64`は自前の実装 |
 | `ModelImporterSettings` | [4] | Class | FBXの`.meta`：`humanDescription`（骨の対応）、`globalScale`、`useFileScale`、`bakeAxisConversion`、`externalObjects`（マテリアルの差し替え）等 |
 | `PrefabResolver` | [4] | Class | プレハブを開き、入れ子のプレハブ（`PrefabInstance`、`m_Modifications`、`stripped`）を解いて、Objectの木を作る |
-| `VrchatAvatarReader` | [2] | Class | プレハブからVRChatのアバター設定を探し、`VrchatAvatarDescription`を作る |
+| `VrchatAvatarReader` | [2] | Static Class | プレハブからVRChatのアバター設定を探し、下の3つの読み取りを組み合わせて`VrchatAvatarDescription`と報告（`AvatarImportReport`）を作る。報告の組み立て（`BuildReport`）は純粋関数 |
+| `VrchatDescriptor` | [2] | Static Class | アバター設定とHumanoidの対応の読み取り：骨（あごを除く）、口、瞬き、目、表情の候補の数 |
+| `VrchatComponents` | [2] | Static Class | 部品の読み取り：PhysBone、コライダー、コンストレイント、Contacts、ほかの道具の部品 |
+| `VrchatMaterials` | [3] | Static Class | アバターが使うマテリアル（モデルの差し替えと、プレハブの中の参照）を集め、シェーダーの系統と読めない画像を出す |
+| `VrchatPackageScanner` | [1] | Static Class | パッケージの中のアバターの一覧（`AvatarCandidate`）。完全版を先に、Quest等の軽い版（名前、またはモバイル用のシェーダーだけを使うもの）を後に並べる |
+| `AvatarImportReport`、`AvatarCandidate` | Avatar | Class | 形式に依存しない報告と候補（11章）。画面が使う |
 | `VrchatAvatarDescription` | [2] | Class | 本システムの形：使うFBX、口の形の対応、瞬き、視線の骨、表情の候補、揺れもの、コンストレイント、表示するRenderer |
 | `VrchatScripts` | [2] | Static Class | VRChatの部品を見分けるScriptのGUIDとfileId（アバター設定、PhysBone、PhysBoneCollider、コンストレイント） |
 | `PhysBoneMapping` | [2] | Static Class | PhysBoneとコライダーの値を、SpringBoneの値へ写す（純粋関数、6.6） |
@@ -171,7 +176,8 @@ public interface IShaderInterpreter
 }
 ```
 
-- すべて`internal`とし、Testの組み立てには`InternalsVisibleTo`を使う。
+- 層の部品は`public`だが、`VirtualVessel.Avatar.UnityAssets`と`VirtualVessel.Avatar.Vrchat`のAssemblyはAvatar Moduleの中からだけ参照し、ほかのModuleからは見えない（3章）。`internal`の部品は`InternalsVisibleTo`でTestから使う。
+- 層の間の受け渡しは`internal`にしなかった。[1]の`VrchatAvatarLoader`（別のAssembly）が[2]〜[4]を使うためである。
 
 ---
 
@@ -186,7 +192,7 @@ DataRoot/Avatars/<AvatarId>/
 ├─ thumbnail.png          サムネイル（6.12）
 └─ .cache/                展開した素材。アプリの中だけで使い、消しても作り直せる
    ├─ cache.json          キャッシュの版、元のパッケージのSHA-256
-   └─ <GUID>/asset        使う素材だけ（FBX、画像、マテリアル、プレハブ、アニメーション）
+   └─ <GUID>/asset        パッケージの素材の本体（1回の展開で全部を取り出す）
 ```
 
 - VRMへ変換した結果は保存しない（方式設計7.11）。`.cache/`は元の素材をそのまま取り出したもので、変換の結果ではない。
@@ -229,6 +235,7 @@ Mesh       :  "Type:Mesh-><メッシュの名前>" + 衝突の番号
 - 型名は、`Transform`、`SkinnedMeshRenderer`、`MeshRenderer`、`MeshFilter`、`Animator`。
 - 衝突の番号は`0`から始め、同じFBXの中で番号がぶつかったときだけ1つずつ増やす。順番は、Unityと同じく木を親から順に、兄弟は並んだ順にたどる。
 - `.meta`に`fileIDToRecycleName`（Unity 2018以前の形式）があれば、そちらの表を使う。
+- `.meta`の`humanDescription.skeleton`（基準の姿勢の骨の一覧）からも番号の表を作れるが、作者がFBXを作り直しても更新されないことがある（確かめた1体で、名前を変えたメッシュが古い名前のまま残っていた）。この表は1段目の報告のための近似とし、読み込み（2段目）ではFBXのノードから表を作る。
 - 一番上の骨が1つだけのFBXでは、外部の解析によると、その骨がプレハブの根にまとめられる。確かめる手段（Unityでの比較、14章）を作ってから対応する（17章）。
 
 ### 6.5 FBXの読み込み（FbxSceneLoader）
@@ -500,6 +507,7 @@ native/model/                   VirtualVessel.Model.Native（C、ufbxを包む�
 各段階で、そのTestを入れてCommitする（CLAUDE.md 29.2）。
 
 1. **中身の読み取り：** [4]（`UnityPackageReader`、`UnityYaml`、`UnityFileId`、`PrefabResolver`）と、[2]の読み取りだけ。登録の画面で「入っているアバター」と「読めるもの・読めないもの」を出す（まだ描かない）。自作のFBXとパッケージのTest。
+   - 実装の状況（2026-11-28）：[4]と[2]の読み取り、報告（`AvatarImportReport`）、候補の一覧は実装した。番号の計算のTestは、自作のFBXではなく、Unityから取り出した本物の番号で確かめた（自作のFBXのTestは2段目で足す）。登録の画面はまだ（文章の校正待ち）。
 2. **FBXの読み込み：** `native/model`（ufbx）、[5]、`HumanoidRig`。仮の見た目（`_MainTex`だけ）で表示し、トラッキングで動く。SBOMにufbxを足す。
 3. **口、瞬き、視線、表情。**
 4. **揺れものとコンストレイント。**
