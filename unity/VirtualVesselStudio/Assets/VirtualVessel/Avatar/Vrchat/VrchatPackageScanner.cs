@@ -43,7 +43,7 @@ namespace VirtualVessel.Avatar.Vrchat
                 }
 
                 string name = Path.GetFileNameWithoutExtension(asset.PathName ?? asset.Guid);
-                bool lightweight = VrchatAvatarReader.IsLightweightVariant(asset.PathName) || UsesOnlyMobileShaders(description);
+                bool lightweight = IsLightweightVariant(asset.PathName) || UsesOnlyMobileShaders(description);
                 candidates.Add(new AvatarCandidate(asset.Guid, name, asset.PathName, lightweight, report));
             }
 
@@ -51,6 +51,13 @@ namespace VirtualVessel.Avatar.Vrchat
                 .OrderBy(c => c.LightweightVariant)
                 .ThenBy(c => c.SourcePath, StringComparer.Ordinal)
                 .ToList();
+        }
+
+        /// <summary>Whether a prefab name or path looks like a Quest, mobile, or fallback version. Pure.</summary>
+        public static bool IsLightweightVariant(string name)
+        {
+            string lower = (name ?? string.Empty).ToLowerInvariant();
+            return lower.Contains("quest") || lower.Contains("fallback") || lower.Contains("mobile") || lower.Contains("android");
         }
 
         // Quest avatars must use VRChat's mobile shaders, so a prefab whose materials are all of them is

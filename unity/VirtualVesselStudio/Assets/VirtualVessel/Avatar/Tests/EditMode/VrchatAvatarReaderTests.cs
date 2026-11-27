@@ -136,12 +136,32 @@ namespace VirtualVessel.Avatar.Tests
             Assert.That(VrchatAvatarReader.Read(resolver, assets, PrefabGuid, 1 << 20).Description, Is.Null);
         }
 
+        [Test]
+        public void BuildReport_NotHumanoid_IsNotUsableAndListsOnlyWhatWasRead()
+        {
+            var face = new VrchatAvatarReader.FaceReading(
+                new HumanoidReading(new Dictionary<AvatarBone, string>(), "animationType 2", new AvatarBone[0]),
+                new MouthReading(new Dictionary<AvatarExpression, string> { [AvatarExpression.Aa] = "v_aa" }, null),
+                null,
+                new int[0],
+                0);
+            var components = new ComponentReading(new PhysBoneInfo[0], 1, 0, 0, new VrchatConstraintKind[0], 0, 0, new string[0]);
+            var materials = new MaterialReading(new Dictionary<ShaderFamily, IReadOnlyList<string>>(), new string[0]);
+
+            AvatarImportReport report = VrchatAvatarReader.BuildReport(face, null, components, materials);
+
+            Assert.That(report.Usable, Is.False);
+            Assert.That(report.Readable.Select(f => f.Topic), Is.EqualTo(new[] { AvatarImportTopic.MouthShapes }));
+            Assert.That(report.Unreadable.Select(f => f.Topic), Is.EqualTo(new[] { AvatarImportTopic.NotHumanoid, AvatarImportTopic.MissingReferences }));
+            Assert.That(report.Unreadable[1].Detail, Is.EqualTo("mouth mesh, PhysBone root"));
+        }
+
         [TestCase("Left Thumb Proximal", AvatarBone.LeftThumbProximal)]
         [TestCase("LeftUpperArm", AvatarBone.LeftUpperArm)]
         [TestCase("UpperChest", AvatarBone.UpperChest)]
         public void TryParseHumanName_KnownNames(string name, AvatarBone expected)
         {
-            Assert.That(VrchatAvatarReader.TryParseHumanName(name, out AvatarBone bone), Is.True);
+            Assert.That(VrchatDescriptor.TryParseHumanName(name, out AvatarBone bone), Is.True);
             Assert.That(bone, Is.EqualTo(expected));
         }
 
@@ -150,14 +170,14 @@ namespace VirtualVessel.Avatar.Tests
         [TestCase("3")]
         public void TryParseHumanName_OtherNames_Fail(string name)
         {
-            Assert.That(VrchatAvatarReader.TryParseHumanName(name, out _), Is.False);
+            Assert.That(VrchatDescriptor.TryParseHumanName(name, out _), Is.False);
         }
 
         [Test]
         public void DecodeIntArray_ReadsLittleEndianValues()
         {
-            Assert.That(VrchatAvatarReader.DecodeIntArray("07000000ffffffff2c010000"), Is.EqualTo(new[] { 7, -1, 300 }));
-            Assert.That(VrchatAvatarReader.DecodeIntArray(null), Is.Empty);
+            Assert.That(VrchatDescriptor.DecodeIntArray("07000000ffffffff2c010000"), Is.EqualTo(new[] { 7, -1, 300 }));
+            Assert.That(VrchatDescriptor.DecodeIntArray(null), Is.Empty);
         }
 
         [TestCase("Assets/A/Avatar_Quest.prefab", true)]
@@ -165,7 +185,7 @@ namespace VirtualVessel.Avatar.Tests
         [TestCase("Assets/A/Avatar.prefab", false)]
         public void IsLightweightVariant_ByName(string path, bool expected)
         {
-            Assert.That(VrchatAvatarReader.IsLightweightVariant(path), Is.EqualTo(expected));
+            Assert.That(VrchatPackageScanner.IsLightweightVariant(path), Is.EqualTo(expected));
         }
 
         [Test]
