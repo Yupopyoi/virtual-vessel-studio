@@ -121,9 +121,10 @@ namespace VirtualVessel.Avatar.Tests
             Assert.That(model.IsHumanoid, Is.True);
             Assert.That(model.HumanBones.Select(b => b.BoneName + ">" + b.HumanName), Is.EqualTo(new[] { "Hips>Hips", "Hair>Jaw" }));
             Assert.That(model.Skeleton, Has.Count.EqualTo(5));
-            Assert.That(model.GlobalScale, Is.EqualTo(0.01f));
-            Assert.That(model.UseFileScale, Is.False);
-            Assert.That(model.BakeAxisConversion, Is.True);
+            Assert.That(model.Meshes.GlobalScale, Is.EqualTo(0.01f));
+            Assert.That(model.Meshes.UseFileScale, Is.False);
+            Assert.That(model.Meshes.BakeAxisConversion, Is.True);
+            Assert.That(model.Meshes.SortHierarchyByName, Is.True, "Unity's default when the .meta does not say");
             Assert.That(model.MaterialRemaps["Skin"].Guid, Is.EqualTo(MaterialGuid));
             Assert.That(model.HasLegacyIdTable, Is.False);
         }

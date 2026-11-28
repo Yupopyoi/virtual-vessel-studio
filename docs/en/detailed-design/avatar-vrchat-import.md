@@ -106,8 +106,9 @@ flowchart LR
 | `PhysBoneMapping` | [2] | Static class | Maps PhysBone and collider values to SpringBone values (pure function, 6.6) |
 | `IShaderInterpreter` | [3] | Interface | For one shader family, creates `MaterialLook` from a material (`UnityYamlDocument`) |
 | `LilToonInterpreter`, `VrchatStandardInterpreter`, `PoiyomiInterpreter`, `UnityStandardInterpreter`, `MToonInterpreter` | [3] | Class | Implementations of the above. Identified by shader GUID and property names (6.7) |
-| `FbxSceneLoader` | [5] | Class | Reads an FBX with native ufbx and creates the Transform tree, SkinnedMeshRenderers, and Meshes (with BlendShapes). Uses the same names, units, and axes as Unity (6.5) |
-| `FbxNative` | [5] | Static class (internal) | P/Invoke for `VirtualVessel.Model.Native.dll` |
+| `FbxReader` | [5] | Static class | Reads an FBX with the native plugin (ufbx) into an `FbxScene`. Holds the P/Invoke. Callable from any thread |
+| `FbxScene` (`FbxNode`, `FbxMesh`, `FbxBlendShape`) | [5] | Class | The FBX's nodes and meshes as values in Unity's space only (no Unity objects) |
+| `FbxSceneLoader`, `FbxSceneObjects` | [5] | Static class, class | Creates the Transform tree, SkinnedMeshRenderers, MeshRenderers, and Meshes (with BlendShapes) from an `FbxScene`, with the same order, names, units, and axes as Unity's import (6.5). Main thread |
 | `VrchatAvatarLoader` | [1] | Class (`IAvatarLoader`) | Assembles one avatar (8.2). `Format` is `vrchat`; the extension is `.unitypackage` |
 | `VrchatAvatarModel` | [1] | Class (`IAvatarModel`) | One loaded avatar: rig, expressions, face shapes, appearance, running secondary motion |
 | `HumanoidRig` | Avatar | Class (`IAvatarRig`) | A normalized skeleton built from the Humanoid bone mapping (6.3). Also used for standalone FBX avatars |
@@ -246,9 +247,11 @@ Mesh       :  "Type:Mesh-><mesh name>" + collision number
   - Axes: the file's X is mirrored and its front faces Unity's +Z, as Unity's importer does (the left side of the model, +X in the file, ends up at -X). ufbx's ready-made `ufbx_axes_left_handed_y_up` mirrors Z instead, so the target is given as right = -X, up = +Y, front = +Z. ufbx reverses the triangles of mirrored meshes, which gives Unity's clockwise front faces.
   - The axis rotation of a Z-up file goes on the top-level nodes (`UFBX_SPACE_CONVERSION_MODIFY_GEOMETRY`), as Unity puts it there when `bakeAxisConversion` is off. Lengths are converted to meters in every position and vertex; node scales stay as written.
   - `globalScale`, and reading one file unit as one meter when `useFileScale` is off, are applied by the plugin on top of ufbx's conversion, to positions, vertices, blend shape offsets, and the translations of the bind poses.
-  - `bakeAxisConversion` on is not handled yet; whether the checked avatars use it is looked at with the comparison against Unity (14).
-  - Geometric transforms (which apply to a node's mesh only) are baked into the mesh's vertices.
-- Meshes: vertices are split where normals, UVs, or colors differ, as Unity does. One submesh per material slot that has triangles, in slot order. Up to four bone weights per vertex, largest first, normalized (Unity's default). Blend shapes keep their in-between frames, with weights from 0 to 100. A mesh used by several nodes is made once.
+  - `bakeAxisConversion` on is not handled yet. The five checked avatars (seven FBX files) all have it off.
+  - Geometric transforms (which apply to a node's mesh only) are left out, as Unity's importer does (compared with Unity's import in `FbxSceneLoaderTests`).
+  - Siblings with the same name are renamed as Unity does: the second `Hair` becomes `Hair 1`, the third `Hair 2`. The same name under different parents is kept. The prefabs refer to these names (6.4).
+  - With `sortHierarchyByName` in the `.meta` (on by default), children are put in name order. The comparison is that of C's `strcasecmp` (character codes with ASCII letters lowered, so `_` comes before letters). Whether digits are compared as numbers cannot be told from the five checked avatars.
+- Meshes: vertices are split where normals, UVs, or colors differ, as Unity does. One submesh per material slot that has triangles, in the order the faces first use the slots (the order of Autodesk's FBX SDK and Unity; one checked avatar has its slots in another order). A mesh is named after the node that uses it (as in Unity). Up to four bone weights per vertex, largest first, normalized (Unity's default). Blend shapes keep their in-between frames, with weights from 0 to 100. A mesh used by several nodes is made once.
 - The node order is the tree from parents down, with siblings in file order: the order Unity numbers objects in (6.4).
 - The native plugin copies everything into its own structures and frees the ufbx scene before returning. Animation, embedded content, and external files are not read (13).
 - Names are the FBX node names as they are, as in Unity (they are used to compute IDs).
@@ -459,10 +462,10 @@ The limits are revisited by measuring the five checked avatars and popular paid 
 | `UnityYamlTests` | EditMode | Document separators, `stripped`, references, nesting, limits |
 | `PrefabResolverTests` | EditMode | Resolving nested prefabs and overrides |
 | `PhysBoneMappingTests`, `ShaderInterpreterTests` | EditMode | Value mappings (pure functions) |
-| `FbxSceneLoaderTests` | PlayMode | With self-made FBX files, bone positions and orientations, meshes, and BlendShapes match Unity's import (within tolerances) |
-| `FbxFuzzTests` | EditMode (Explicit) | With corrupted FBX files, the native side does not crash and returns failure |
+| `FbxSceneLoaderTests`, `FbxReaderTests` | EditMode | Self-made FBX files (`tests/samples/fbx`) are read by this loader and by Unity's import (copied into a temporary folder and read with `AssetDatabase`), and the tree and its order, transforms, renderer kinds, mesh names, submeshes, materials, bones, bind poses, and BlendShapes match (within tolerances). The pure functions for renaming and sorting |
+| `vv_model_tests` | Native | FBX files of the same scene in two coordinate systems come out the same in Unity's space. Corrupted FBX files (cut short, overwritten) do not crash and return failure |
 | `VrchatAvatarFixtureTests` | PlayMode (Explicit) | With avatars on the developer's PC (outside the repository; the five in the decision record), registration through display works. The report of what was and was not read is recorded |
-| `UnityImportComparison` | Editor tool (Explicit) | Reads the developer's avatars with both Unity's normal import and this loader, and compares bone positions, BlendShapes, and material values |
+| `VrchatFbxComparisonTests` | EditMode (Explicit) | Every FBX in the developer's avatar packages (paths in `VV_VRC_PACKAGES`, separated by `;`) is imported by Unity with its `.meta` and compared with this loader on the items above. Matched on five avatars (seven FBX files) on 2026-11-28 (materials are not compared, as they are remapped to the package's materials) |
 
 - Avatar files are not added to the repository. Only self-made assets are.
 
@@ -498,14 +501,15 @@ native/model/                   VirtualVessel.Model.Native (C, wraps ufbx)
 tests/samples/fbx/              test FBX files generated by make_test_fbx.py (Apache-2.0)
 ```
 
-- Dependency direction: `Vrchat` → `Avatar`, `UnityAssets`, `Fbx`, `VRM10` (secondary motion). `Fbx` → `Avatar`. `UnityAssets` depends on nothing.
+- Dependency direction: `Vrchat` → `Avatar`, `UnityAssets`, `Fbx`, `VRM10` (secondary motion). `Fbx` and `UnityAssets` depend on nothing (`Fbx` turned out not to need Avatar's types).
 - ufbx and lilToon are recorded in the SBOM in the change that adds them (CLAUDE.md 35). `tools/native/build-model.ps1` builds the native DLL.
 
 ---
 
 ## 17. Open Issues
 
-- IDs for an FBX with a single top-level node and for repeated bone names (6.4). Checked with self-made FBX files.
+- IDs for an FBX with a single top-level node (Unity folds that node into the root when `preserveHierarchy` in the `.meta` is off) and for repeated bone names (6.4). The renaming is checked (6.5); the IDs are checked when loading is assembled (8.2).
+- FBX files with `bakeAxisConversion` on (6.5).
 - The PhysBone to SpringBone mapping formulas (6.6). Decided by comparing motion.
 - Whether UniVRM's SpringBone runtime works without Vrm10Instance (6.6).
 - How detailed the Poiyomi approximation is (6.7).
@@ -522,7 +526,7 @@ Each step includes its tests and is committed (CLAUDE.md 29.2).
 1. **Reading the contents:** [4] (`UnityPackageReader`, `UnityYaml`, `UnityFileId`, `PrefabResolver`) and reading only for [2]. The registration screen shows the avatars inside and what can and cannot be read (nothing drawn yet). Tests with self-made FBX files and packages.
    - Status (2026-11-28): reading in [4] and [2], the report (`AvatarImportReport`), and the candidate list are implemented. The ID computation was tested against real IDs taken from Unity rather than self-made FBX files (tests with self-made FBX files are added in step 2). The registration screen is not done yet (waiting for text proofreading).
 2. **FBX loading:** `native/model` (ufbx), [5], `HumanoidRig`. Displayed with a provisional look (`_MainTex` only) and moved by tracking. ufbx is added to the SBOM.
-   - Status (2026-11-28): `native/model` (the C API, ufbx fetched with its hash, native tests, CI, SBOM, the shipped license) is implemented. [5] and `HumanoidRig` come next.
+   - Status (2026-11-28): `native/model` (the C API, ufbx fetched with its hash, native tests, CI, SBOM, the shipped license) is implemented. [5] (`FbxReader`, `FbxSceneLoader`) is implemented too and matches Unity's import on the self-made FBX files and the five checked avatars. `HumanoidRig` and the assembly (`VrchatAvatarLoader`) come next.
 3. **Mouth, blinks, gaze, expressions.**
 4. **Secondary motion and constraints.**
 5. **Appearance:** add lilToon (SBOM), [3] for lilToon, `AppearanceBuilder`, the appearance settings screen, and choosing which meshes are shown.

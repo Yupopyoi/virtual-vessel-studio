@@ -6,9 +6,9 @@ converts axes and units like Unity gives the same world positions for both.
 
 The scene:
     Armature (Null)
-        Hips > Spine > Chest > Neck > Head > Hair, Hair (two bones with the same name)
+        Hips > Spine > Chest > Neck > Head > Hair > Tip, and Hair (two siblings with the same name)
                                       Head > Prop (a mesh with a geometric translation)
-                       Chest > UpperArm.L (rotated) > LowerArm.L
+                       Chest > UpperArm.L (rotated) > LowerArm.L > Tip (the same name under another parent)
     Body (a box mesh skinned to Hips, Spine, and Chest, with two materials and blend shapes
           "Smile", which has an in-between shape at 50, and "Blink")
 
@@ -28,8 +28,10 @@ BONES = [
     ("Head", "Neck", (0.0, 10.0, 0.0), None),
     ("Hair", "Head", (0.0, 5.0, 0.0), None),
     ("Hair", "Head", (0.0, 5.0, 2.0), None),
+    ("Tip", "Hair", (0.0, 3.0, 0.0), None),
     ("UpperArm.L", "Chest", (5.0, 15.0, 0.0), (2, -30.0)),
     ("LowerArm.L", "UpperArm.L", (25.0, 0.0, 0.0), None),
+    ("Tip", "LowerArm.L", (25.0, 0.0, 0.0), None),
 ]
 
 # The box of the Body mesh: x and z from -10 to 10, y from 90 to 130.
@@ -55,7 +57,8 @@ BOX_WEIGHTS = {
     "Chest": {2: 0.75, 3: 0.75, 6: 0.75, 7: 0.75},
 }
 
-# The Prop mesh: one triangle under Head, moved by a geometric translation that applies to it only.
+# The Prop mesh: one triangle under Head, with a geometric translation that would apply to it only. Unity's
+# importer leaves geometric transforms out, and so does the loader.
 PROP_TRANSLATION = (0.0, 5.0, 0.0)
 PROP_GEOMETRIC_TRANSLATION = (0.0, 0.0, 3.0)
 PROP_VERTICES = [(-1.0, 0.0, 0.0), (1.0, 0.0, 0.0), (0.0, 2.0, 0.0)]
@@ -341,7 +344,17 @@ def write_scene(space, folder):
         + "}\n"
         'Documents:  {\n\tCount: 1\n\tDocument: 1, "", "Scene" {\n\t\tRootNode: 0\n\t}\n}\n'
         "References:  {\n}\n")
-    body_text = "Objects:  {\n" + "".join(objects) + "}\n"
+    # Autodesk's FBX SDK (Unity's importer) reads only the object types declared here, with their counts.
+    kinds = {}
+    for text in objects:
+        kind = text.split(":", 1)[0].strip()
+        kinds[kind] = kinds.get(kind, 0) + 1
+    definitions = f"Definitions:  {{\n\tVersion: 100\n\tCount: {sum(kinds.values()) + 1}\n"
+    definitions += '\tObjectType: "GlobalSettings" {\n\t\tCount: 1\n\t}\n'
+    for kind, count in kinds.items():
+        definitions += f'\tObjectType: "{kind}" {{\n\t\tCount: {count}\n\t}}\n'
+    definitions += "}\n"
+    body_text = definitions + "Objects:  {\n" + "".join(objects) + "}\n"
     connection_text = "Connections:  {\n" + "".join(
         f'\tC: "{kind}",{child},{parent}\n' for kind, child, parent in connections) + "}\n"
 

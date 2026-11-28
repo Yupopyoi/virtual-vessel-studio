@@ -224,11 +224,14 @@ namespace vv::model
             corners.reserve(mesh.num_triangles * 3);
             const ufbx_vertex_vec2* uv1 = mesh.uv_sets.count > 1 ? &mesh.uv_sets.data[1].vertex_uv : nullptr;
 
-            // One submesh per material slot that has triangles, in slot order.
+            // One submesh per material slot that has triangles, in the order the faces first use them: the
+            // order of Autodesk's FBX SDK, which Unity's importer uses (one checked avatar has its slots in
+            // another order).
             storage->submesh_starts.push_back(0);
+            const bool usage_order = mesh.material_part_usage_order.count == mesh.material_parts.count;
             for (size_t p = 0; p < mesh.material_parts.count; p++)
             {
-                const ufbx_mesh_part& part = mesh.material_parts.data[p];
+                const ufbx_mesh_part& part = mesh.material_parts.data[usage_order ? mesh.material_part_usage_order.data[p] : p];
                 if (part.num_triangles == 0)
                 {
                     continue;

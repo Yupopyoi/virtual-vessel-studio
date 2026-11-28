@@ -106,8 +106,9 @@ flowchart LR
 | `PhysBoneMapping` | [2] | Static Class | PhysBoneとコライダーの値を、SpringBoneの値へ写す（純粋関数、6.6） |
 | `IShaderInterpreter` | [3] | Interface | 1つのシェーダーの系統について、マテリアル（`UnityYamlDocument`）から`MaterialLook`を作る |
 | `LilToonInterpreter`、`VrchatStandardInterpreter`、`PoiyomiInterpreter`、`UnityStandardInterpreter`、`MToonInterpreter` | [3] | Class | 上の実装。見分けはシェーダーのGUIDとプロパティの名前（6.7） |
-| `FbxSceneLoader` | [5] | Class | NativeのufbxでFBXを読み、Transformの木、SkinnedMeshRenderer、Mesh（BlendShapeを含む）を作る。Unityと同じ名前と同じ単位・軸にする（6.5） |
-| `FbxNative` | [5] | Static Class（internal） | `VirtualVessel.Model.Native.dll`のP/Invoke |
+| `FbxReader` | [5] | Static Class | NativeのPlugin（ufbx）でFBXを読み、`FbxScene`へ写す。P/Invokeを持つ。どのThreadからでも呼べる |
+| `FbxScene`（`FbxNode`、`FbxMesh`、`FbxBlendShape`） | [5] | Class | FBXのノードとメッシュを、Unityの空間の値だけで持つ（UnityのObjectを持たない） |
+| `FbxSceneLoader`、`FbxSceneObjects` | [5] | Static Class、Class | `FbxScene`から、Transformの木、SkinnedMeshRenderer、MeshRenderer、Mesh（BlendShapeを含む）を作る。Unityの読み込みと同じ並び、名前、単位・軸にする（6.5）。Main Thread |
 | `VrchatAvatarLoader` | [1] | Class（`IAvatarLoader`） | 1体を組み立てる（8.2）。`Format`は`vrchat`、拡張子は`.unitypackage` |
 | `VrchatAvatarModel` | [1] | Class（`IAvatarModel`） | 読み込んだ1体。Rig、表情、顔の形、見た目、揺れものの実行 |
 | `HumanoidRig` | Avatar | Class（`IAvatarRig`） | Humanoidの骨の対応から作る正規化した骨格（6.3）。FBX単体のアバターでも使う |
@@ -246,9 +247,11 @@ Mesh       :  "Type:Mesh-><メッシュの名前>" + 衝突の番号
   - 軸：Unityの読み込みと同じく、ファイルのXを反転し、ファイルの正面をUnityの+Zへ向ける（モデルの左側、ファイルの+XはUnityでは-Xになる）。ufbxに用意された`ufbx_axes_left_handed_y_up`はZを反転するため、目標を「右 = -X、上 = +Y、前 = +Z」と指定する。反転したメッシュの三角形はufbxが並びを逆にし、Unityの時計回りが表になる。
   - Z上のファイルの軸の回転は、一番上のノードに付ける（`UFBX_SPACE_CONVERSION_MODIFY_GEOMETRY`）。Unityが`bakeAxisConversion`を切ったときと同じ置き方である。長さは、すべての位置と頂点でメートルにする。ノードの拡大率は書かれたままにする。
   - `globalScale`と、`useFileScale`を切ったとき（ファイルの1単位を1メートルとして読む）の倍率は、ufbxの変換の後にPluginが掛ける。位置、頂点、BlendShapeの移動、バインドポーズの平行移動に掛ける。
-  - `bakeAxisConversion`を入れたものには、まだ対応しない。確かめたアバターで使われているかは、Unityとの比べ（14章）で見る。
-  - ノードのメッシュだけに掛かる変換（Geometric Transform）は、メッシュの頂点へ焼き込む。
-- メッシュ：法線、UV、色が違うところで頂点を分ける（Unityと同じ）。三角形のあるマテリアルの枠ごとに1つのSubmeshを、枠の順に作る。骨の重みは1頂点に4つまで、大きい順で、合計を1にする（Unityの既定）。BlendShapeは途中の形（In-between）も残し、重みは0〜100とする。複数のノードが使うメッシュは1回だけ作る。
+  - `bakeAxisConversion`を入れたものには、まだ対応しない。確かめた5体（7つのFBX）は、すべて切っていた。
+  - ノードのメッシュだけに掛かる変換（Geometric Transform）は、Unityの読み込みと同じく使わない（`FbxSceneLoaderTests`でUnityの読み込みと比べた）。
+  - 同じ名前の兄弟は、Unityと同じく名前を変える：2つ目の`Hair`は`Hair 1`、3つ目は`Hair 2`になる。親が違えば同じ名前のままにする。プレハブはこの名前を指す（6.4）。
+  - `.meta`の`sortHierarchyByName`（既定は入）のとき、子を名前の順に並べる。比べ方はCの`strcasecmp`と同じ（ASCIIの英字を小文字にして文字の番号で比べる。`_`は英字より前）。数字を数として比べるかは、確かめた5体では分からない。
+- メッシュ：法線、UV、色が違うところで頂点を分ける（Unityと同じ）。三角形のあるマテリアルの枠ごとに1つのSubmeshを、面が最初に使った順に作る（AutodeskのFBX SDKとUnityの順。確かめた1体は枠の番号の順と違っていた）。メッシュの名前は、それを使うノードの名前とする（Unityと同じ）。骨の重みは1頂点に4つまで、大きい順で、合計を1にする（Unityの既定）。BlendShapeは途中の形（In-between）も残し、重みは0〜100とする。複数のノードが使うメッシュは1回だけ作る。
 - ノードの順は、親から子へ、兄弟はファイルの順とする。Unityが番号を付ける順である（6.4）。
 - NativeのPluginは、すべてを自前の構造へ写し、ufbxのSceneを解放してから返す。アニメーション、埋め込みの素材、外部のファイルは読まない（13章）。
 - 名前は、Unityと同じくFBXのノードの名前をそのまま使う（番号の計算に使うため）。
@@ -459,10 +462,10 @@ public sealed class MaterialLook
 | `UnityYamlTests` | EditMode | 文書の区切り、`stripped`、参照、入れ子、上限 |
 | `PrefabResolverTests` | EditMode | 入れ子のプレハブと上書きの解き方 |
 | `PhysBoneMappingTests`、`ShaderInterpreterTests` | EditMode | 値の写し方（純粋関数） |
-| `FbxSceneLoaderTests` | PlayMode | 自作のFBXで、骨の位置と向き、Mesh、BlendShapeが、Unityが読んだものと一致する（許容差つき） |
-| `FbxFuzzTests` | EditMode（Explicit） | 壊したFBXで、Nativeが落ちず、失敗を返す |
+| `FbxSceneLoaderTests`、`FbxReaderTests` | EditMode | 自作のFBX（`tests/samples/fbx`）を本Loaderと、Unityの読み込み（一時Folderへ写して`AssetDatabase`で読む）の両方で読み、木と並び、Transform、Rendererの種類、メッシュの名前、Submesh、マテリアル、骨、バインドポーズ、BlendShapeが一致する（許容差つき）。名前の付け直しと並べ替えの純粋関数 |
+| `vv_model_tests` | Native | 同じ場面の2つの座標系のFBXが、Unityの空間で同じになる。壊したFBX（途中で切ったもの、書き換えたもの）で落ちず、失敗を返す |
 | `VrchatAvatarFixtureTests` | PlayMode（Explicit） | 開発者のPCにあるアバター（Repositoryの外。決定記録の5体）で、登録から表示まで通る。読めたもの・読めないものの報告を記録する |
-| `UnityImportComparison` | Editorの道具（Explicit） | 開発者のアバターを、Unityの通常の読み込みと本Loaderの両方で読み、骨の位置、BlendShape、マテリアルの値を比べる |
+| `VrchatFbxComparisonTests` | EditMode（Explicit） | 開発者のアバターのパッケージ（`VV_VRC_PACKAGES`に`;`区切りで指定）の中のすべてのFBXを、`.meta`ごとUnityに読ませ、本Loaderと上と同じ項目で比べる。2026-11-28に5体（7つのFBX）で一致した（マテリアルは、パッケージのマテリアルへの差し替えがあるため比べない） |
 
 - アバターのファイルはRepositoryに入れない。自作の素材だけを入れる。
 
@@ -498,14 +501,15 @@ native/model/                   VirtualVessel.Model.Native（C、ufbxを包む�
 tests/samples/fbx/              make_test_fbx.pyが作るTest用のFBX（Apache-2.0）
 ```
 
-- 依存の向き：`Vrchat` → `Avatar`、`UnityAssets`、`Fbx`、`VRM10`（揺れもの）。`Fbx` → `Avatar`。`UnityAssets`は何にも依存しない。
+- 依存の向き：`Vrchat` → `Avatar`、`UnityAssets`、`Fbx`、`VRM10`（揺れもの）。`Fbx`と`UnityAssets`は何にも依存しない（`Fbx`は、Avatarの型を使わずに済んだ）。
 - ufbxとlilToonは、入れる変更の中でSBOMに記録する（CLAUDE.md 35）。`tools/native/build-model.ps1`でNativeのDLLを作る。
 
 ---
 
 ## 17. 未決事項
 
-- 一番上の骨が1つだけのFBXと、同じ名前の骨が並ぶFBXでの番号（6.4）。自作のFBXで確かめる。
+- 一番上のノードが1つだけのFBX（`.meta`の`preserveHierarchy`が切のとき、Unityはそのノードを根にまとめる）と、同じ名前の骨が並ぶFBXでの番号（6.4）。名前の付け直しは確かめた（6.5）。番号は、読み込みの組み立て（8.2）で確かめる。
+- `bakeAxisConversion`を入れたFBX（6.5）。
 - PhysBoneからSpringBoneへの写し方の式（6.6）。動きを見比べて決める。
 - UniVRMのSpringBoneの実行が、Vrm10Instanceなしで使えるか（6.6）。
 - Poiyomiの近似の細かさ（6.7）。
@@ -522,7 +526,7 @@ tests/samples/fbx/              make_test_fbx.pyが作るTest用のFBX（Apache-
 1. **中身の読み取り：** [4]（`UnityPackageReader`、`UnityYaml`、`UnityFileId`、`PrefabResolver`）と、[2]の読み取りだけ。登録の画面で「入っているアバター」と「読めるもの・読めないもの」を出す（まだ描かない）。自作のFBXとパッケージのTest。
    - 実装の状況（2026-11-28）：[4]と[2]の読み取り、報告（`AvatarImportReport`）、候補の一覧は実装した。番号の計算のTestは、自作のFBXではなく、Unityから取り出した本物の番号で確かめた（自作のFBXのTestは2段目で足す）。登録の画面はまだ（文章の校正待ち）。
 2. **FBXの読み込み：** `native/model`（ufbx）、[5]、`HumanoidRig`。仮の見た目（`_MainTex`だけ）で表示し、トラッキングで動く。SBOMにufbxを足す。
-   - 実装の状況（2026-11-28）：`native/model`（CのAPI、ハッシュを確かめるufbxの取得、NativeのTest、CI、SBOM、同梱のライセンス）は実装した。次は[5]と`HumanoidRig`。
+   - 実装の状況（2026-11-28）：`native/model`（CのAPI、ハッシュを確かめるufbxの取得、NativeのTest、CI、SBOM、同梱のライセンス）は実装した。[5]（`FbxReader`、`FbxSceneLoader`）も実装し、自作のFBXと確かめた5体で、Unityの読み込みと一致した。次は`HumanoidRig`と、組み立て（`VrchatAvatarLoader`）。
 3. **口、瞬き、視線、表情。**
 4. **揺れものとコンストレイント。**
 5. **見た目：** lilToonを入れ（SBOM）、[3]のlilToon、`AppearanceBuilder`、見た目の設定の画面、メッシュの表示の選択。

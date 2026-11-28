@@ -66,7 +66,9 @@ namespace
         opts.handedness_conversion_axis = UFBX_MIRROR_AXIS_X;
         opts.handedness_conversion_retain_winding = false;
         opts.space_conversion = UFBX_SPACE_CONVERSION_MODIFY_GEOMETRY;
-        opts.geometry_transform_handling = UFBX_GEOMETRY_TRANSFORM_HANDLING_MODIFY_GEOMETRY;
+        // Unity's importer leaves out geometric transforms (which move a node's mesh only), so the vertices
+        // stay in the mesh's own space; compared with Unity's import in FbxSceneLoaderTests.
+        opts.geometry_transform_handling = UFBX_GEOMETRY_TRANSFORM_HANDLING_PRESERVE;
         opts.inherit_mode_handling = UFBX_INHERIT_MODE_HANDLING_COMPENSATE;
         return opts;
     }

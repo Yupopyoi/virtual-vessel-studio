@@ -94,7 +94,8 @@ typedef struct vv_model_mesh
     const float* uv1;           // 2 per vertex, or null
     const float* colors;        // 4 per vertex (RGBA), or null
 
-    // Triangles, one submesh per material slot used, in slot order. Front faces are clockwise, as in Unity.
+    // Triangles, one submesh per material slot used, in the order the faces first use the slots (as Autodesk's
+    // FBX SDK and Unity order them). Front faces are clockwise, as in Unity.
     int32_t submesh_count;
     const int32_t* submesh_starts;          // submesh_count + 1 offsets into indices
     const int32_t* indices;

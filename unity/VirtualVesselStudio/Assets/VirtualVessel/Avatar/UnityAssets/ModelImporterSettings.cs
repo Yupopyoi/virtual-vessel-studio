@@ -33,6 +33,30 @@ namespace VirtualVessel.Avatar.UnityAssets
         public string ParentName { get; }
     }
 
+    /// <summary>How Unity reads a model's FBX file: the "meshes" settings of its .meta (detailed design 6.5).</summary>
+    public readonly struct ModelMeshSettings
+    {
+        public ModelMeshSettings(float globalScale, bool useFileScale, bool bakeAxisConversion, bool sortHierarchyByName)
+        {
+            GlobalScale = globalScale;
+            UseFileScale = useFileScale;
+            BakeAxisConversion = bakeAxisConversion;
+            SortHierarchyByName = sortHierarchyByName;
+        }
+
+        /// <summary>Unity's defaults for a new model.</summary>
+        public static ModelMeshSettings Default => new ModelMeshSettings(1f, true, false, true);
+
+        public float GlobalScale { get; }
+
+        public bool UseFileScale { get; }
+
+        public bool BakeAxisConversion { get; }
+
+        /// <summary>Children are put in name order, ignoring case, instead of file order.</summary>
+        public bool SortHierarchyByName { get; }
+    }
+
     /// <summary>
     /// What an importer needs from a model's (FBX) .meta: the Humanoid mapping, the node hierarchy of
     /// the reference skeleton, scale settings, and material remaps (VRChat avatar import detailed design
@@ -45,9 +69,7 @@ namespace VirtualVessel.Avatar.UnityAssets
             int animationType,
             IReadOnlyList<HumanBoneMapping> humanBones,
             IReadOnlyList<SkeletonNode> skeleton,
-            float globalScale,
-            bool useFileScale,
-            bool bakeAxisConversion,
+            ModelMeshSettings meshes,
             IReadOnlyDictionary<string, UnityObjectRef> materialRemaps,
             bool hasLegacyIdTable)
         {
@@ -55,9 +77,7 @@ namespace VirtualVessel.Avatar.UnityAssets
             AnimationType = animationType;
             HumanBones = humanBones;
             Skeleton = skeleton;
-            GlobalScale = globalScale;
-            UseFileScale = useFileScale;
-            BakeAxisConversion = bakeAxisConversion;
+            Meshes = meshes;
             MaterialRemaps = materialRemaps;
             HasLegacyIdTable = hasLegacyIdTable;
         }
@@ -74,11 +94,7 @@ namespace VirtualVessel.Avatar.UnityAssets
         /// <summary>The reference skeleton: every node of the model, the first being the root.</summary>
         public IReadOnlyList<SkeletonNode> Skeleton { get; }
 
-        public float GlobalScale { get; }
-
-        public bool UseFileScale { get; }
-
-        public bool BakeAxisConversion { get; }
+        public ModelMeshSettings Meshes { get; }
 
         /// <summary>Materials inside the model replaced by material assets, by material name.</summary>
         public IReadOnlyDictionary<string, UnityObjectRef> MaterialRemaps { get; }
@@ -140,9 +156,11 @@ namespace VirtualVessel.Avatar.UnityAssets
                 ReadInt(importer["animationType"], 0),
                 human,
                 skeleton,
-                ReadFloat(importer.Path("meshes/globalScale"), 1f),
-                ReadInt(importer.Path("meshes/useFileScale"), 1) != 0,
-                ReadInt(importer.Path("meshes/bakeAxisConversion"), 0) != 0,
+                new ModelMeshSettings(
+                    ReadFloat(importer.Path("meshes/globalScale"), 1f),
+                    ReadInt(importer.Path("meshes/useFileScale"), 1) != 0,
+                    ReadInt(importer.Path("meshes/bakeAxisConversion"), 0) != 0,
+                    ReadInt(importer.Path("meshes/sortHierarchyByName"), 1) != 0),
                 remaps,
                 hasLegacy);
         }

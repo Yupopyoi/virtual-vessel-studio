@@ -128,10 +128,11 @@ namespace
             return;
         }
 
-        const char* expected[] = { "Armature", "Hips", "Spine", "Chest", "Neck", "Head", "Hair", "Hair", "Prop", "UpperArm.L", "LowerArm.L", "Body" };
+        // Names as written in the file; Unity's renaming of repeated names is done on the managed side.
+        const char* expected[] = { "Armature", "Hips", "Spine", "Chest", "Neck", "Head", "Hair", "Tip", "Hair", "Prop", "UpperArm.L", "LowerArm.L", "Tip", "Body" };
         const int count = vv_model_node_count(model);
-        Check(count == 12, path + ": 12 nodes");
-        for (int i = 0; i < count && i < 12; i++)
+        Check(count == 14, path + ": 14 nodes");
+        for (int i = 0; i < count && i < 14; i++)
         {
             Check(std::strcmp(vv_model_nodes(model)[i].name, expected[i]) == 0, path + ": node " + std::to_string(i) + " is " + expected[i]);
         }
@@ -249,16 +250,16 @@ namespace
             Check(moved == 3, path + ": Blink moves the 3 corners of one vertex");
         }
 
-        // Prop: its geometric translation (3 cm forward) is baked into the vertices.
+        // Prop: its geometric translation (3 cm forward) is left out, as Unity's importer does.
         const vv_model_mesh& prop = vv_model_meshes(model)[vv_model_nodes(model)[Find(model, "Prop")].mesh];
         Check(prop.vertex_count == 3 && prop.bone_count == 0 && prop.blend_shape_count == 0 && prop.submesh_count == 1, path + ": Prop is one plain triangle");
         const Pose& prop_pose = poses[Find(model, "Prop")];
         bool prop_right = prop.vertex_count == 3;
         for (int v = 0; v < prop.vertex_count; v++)
         {
-            prop_right = prop_right && std::fabs(prop_pose.Apply(Vertex(prop.positions, v)).z - 0.03) < 1e-5;
+            prop_right = prop_right && std::fabs(prop_pose.Apply(Vertex(prop.positions, v)).z) < 1e-5;
         }
-        Check(prop_right, path + ": Prop's geometric translation is in its vertices");
+        Check(prop_right, path + ": Prop's geometric translation is not in its vertices");
 
         vv_model_free(model);
     }
