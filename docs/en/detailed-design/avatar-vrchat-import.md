@@ -389,6 +389,13 @@ As in 6.2. Reading the contents and the check assembly are split between another
 6. Build the appearance ([3], 6.10) and apply the user's settings.
 7. Return it hidden as `IAvatarModel` (as for VRM now; `AvatarService` places it).
 
+Differences in the step 2 implementation (2026-11-28, `VrchatAvatarLoader`):
+
+- The package is extracted into a temporary folder for every load and deleted afterwards; `.cache/` (6.1) is not made yet. The five checked avatars load in 0.2 to 1.1 seconds, extraction included (under the 5-second goal of chapter 15).
+- The avatar is the package's first full version (in `VrchatPackageScanner`'s order). Keeping the user's choice (6.2) in the profile comes with the registration screen.
+- The look is provisional: each material's `_MainTex` (or `_BaseMap`) image and `_Color` on URP's Unlit. Which material a slot shows follows Unity: the prefab's change to the slot, else the model's `externalObjects` remap.
+- The skeleton is a `HumanoidRig`, put in the `.meta`'s T pose before returning. Expressions, gaze, secondary motion, constraints, and the body measurement (`BodyShape`) are not there yet (step 3 and later).
+
 ### 8.3 Every frame
 
 Same order as VRM now (`avatar.md` 8.3): pose → expressions → constraints → secondary motion.
@@ -529,7 +536,7 @@ Each step includes its tests and is committed (CLAUDE.md 29.2).
 1. **Reading the contents:** [4] (`UnityPackageReader`, `UnityYaml`, `UnityFileId`, `PrefabResolver`) and reading only for [2]. The registration screen shows the avatars inside and what can and cannot be read (nothing drawn yet). Tests with self-made FBX files and packages.
    - Status (2026-11-28): reading in [4] and [2], the report (`AvatarImportReport`), and the candidate list are implemented. The ID computation was tested against real IDs taken from Unity rather than self-made FBX files (tests with self-made FBX files are added in step 2). The registration screen is not done yet (waiting for text proofreading).
 2. **FBX loading:** `native/model` (ufbx), [5], `HumanoidRig`. Displayed with a provisional look (`_MainTex` only) and moved by tracking. ufbx is added to the SBOM.
-   - Status (2026-11-28): `native/model` (the C API, ufbx fetched with its hash, native tests, CI, SBOM, the shipped license) is implemented. [5] (`FbxReader`, `FbxSceneLoader`) is implemented too and matches Unity's import on the self-made FBX files and the five checked avatars. `HumanoidRig` and the assembly (`VrchatAvatarLoader`) come next.
+   - Status (2026-11-28): `native/model` (the C API, ufbx fetched with its hash, native tests, CI, SBOM, the shipped license) is implemented. [5] (`FbxReader`, `FbxSceneLoader`) is implemented too and matches Unity's import on the self-made FBX files and the five checked avatars. `HumanoidRig`, the prefab's changes (`PrefabModifications`, `VrchatModelOverrides`), and the assembly (`VrchatAvatarLoader`, the provisional look) are implemented too; the five checked avatars load and stand in the T pose. Left: `AvatarService` choosing the loader by format, and checking display and tracking in the application.
 3. **Mouth, blinks, gaze, expressions.**
 4. **Secondary motion and constraints.**
 5. **Appearance:** add lilToon (SBOM), [3] for lilToon, `AppearanceBuilder`, the appearance settings screen, and choosing which meshes are shown.

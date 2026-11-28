@@ -129,10 +129,11 @@ namespace
         }
 
         // Names as written in the file; Unity's renaming of repeated names is done on the managed side.
-        const char* expected[] = { "Armature", "Hips", "Spine", "Chest", "Neck", "Head", "Hair", "Tip", "Hair", "Prop", "UpperArm.L", "LowerArm.L", "Tip", "Body" };
+        const char* expected[] = { "Armature", "Hips", "Spine", "Chest", "Neck", "Head", "Hair", "Tip", "Hair", "Prop", "UpperArm.L", "LowerArm.L", "Tip", "Hand.L",
+            "UpperArm.R", "LowerArm.R", "Hand.R", "Body" };
         const int count = vv_model_node_count(model);
-        Check(count == 14, path + ": 14 nodes");
-        for (int i = 0; i < count && i < 14; i++)
+        Check(count == 18, path + ": 18 nodes");
+        for (int i = 0; i < count && i < 18; i++)
         {
             Check(std::strcmp(vv_model_nodes(model)[i].name, expected[i]) == 0, path + ": node " + std::to_string(i) + " is " + expected[i]);
         }
@@ -154,6 +155,7 @@ namespace
         check_at("UpperArm.L", 0, { -0.05, 1.40, 0 });
         check_at("LowerArm.L", 0, { -(0.05 + 0.25 * std::cos(3.14159265358979 / 6)), 1.40 - 0.25 * 0.5, 0 });
         check_at("Prop", 0, { 0, 1.60, 0 });
+        check_at("LowerArm.R", 0, { 0.05 + 0.25 * std::cos(3.14159265358979 / 6), 1.40 - 0.25 * 0.5, 0 });
 
         Check(vv_model_mesh_count(model) == 2, path + ": two meshes");
         const vv_model_mesh& body = vv_model_meshes(model)[vv_model_nodes(model)[Find(model, "Body")].mesh];

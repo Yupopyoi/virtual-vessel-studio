@@ -32,15 +32,15 @@ References:  {
 }
 Definitions:  {
 	Version: 100
-	Count: 41
+	Count: 49
 	ObjectType: "GlobalSettings" {
 		Count: 1
 	}
 	ObjectType: "Model" {
-		Count: 14
+		Count: 18
 	}
 	ObjectType: "NodeAttribute" {
-		Count: 12
+		Count: 16
 	}
 	ObjectType: "Material" {
 		Count: 2
@@ -197,7 +197,55 @@ Objects:  {
 	NodeAttribute: 1023, "NodeAttribute::", "LimbNode" {
 		TypeFlags: "Skeleton"
 	}
-	Material: 1024, "Material::Cloth", "" {
+	Model: 1024, "Model::Hand.L", "LimbNode" {
+		Version: 232
+		Properties70:  {
+			P: "Lcl Translation", "Lcl Translation", "", "A",25,0,0
+			P: "Lcl Rotation", "Lcl Rotation", "", "A",0,0,0
+		}
+		Shading: T
+		Culling: "CullingOff"
+	}
+	NodeAttribute: 1025, "NodeAttribute::", "LimbNode" {
+		TypeFlags: "Skeleton"
+	}
+	Model: 1026, "Model::UpperArm.R", "LimbNode" {
+		Version: 232
+		Properties70:  {
+			P: "Lcl Translation", "Lcl Translation", "", "A",-5,15,0
+			P: "Lcl Rotation", "Lcl Rotation", "", "A",0,0,30
+		}
+		Shading: T
+		Culling: "CullingOff"
+	}
+	NodeAttribute: 1027, "NodeAttribute::", "LimbNode" {
+		TypeFlags: "Skeleton"
+	}
+	Model: 1028, "Model::LowerArm.R", "LimbNode" {
+		Version: 232
+		Properties70:  {
+			P: "Lcl Translation", "Lcl Translation", "", "A",-25,0,0
+			P: "Lcl Rotation", "Lcl Rotation", "", "A",0,0,0
+		}
+		Shading: T
+		Culling: "CullingOff"
+	}
+	NodeAttribute: 1029, "NodeAttribute::", "LimbNode" {
+		TypeFlags: "Skeleton"
+	}
+	Model: 1030, "Model::Hand.R", "LimbNode" {
+		Version: 232
+		Properties70:  {
+			P: "Lcl Translation", "Lcl Translation", "", "A",-25,0,0
+			P: "Lcl Rotation", "Lcl Rotation", "", "A",0,0,0
+		}
+		Shading: T
+		Culling: "CullingOff"
+	}
+	NodeAttribute: 1031, "NodeAttribute::", "LimbNode" {
+		TypeFlags: "Skeleton"
+	}
+	Material: 1032, "Material::Cloth", "" {
 		Version: 102
 		ShadingModel: "lambert"
 		MultiLayer: 0
@@ -205,7 +253,7 @@ Objects:  {
 			P: "DiffuseColor", "Color", "", "A",0.2,0.4,0.8
 		}
 	}
-	Material: 1025, "Material::Skin", "" {
+	Material: 1033, "Material::Skin", "" {
 		Version: 102
 		ShadingModel: "lambert"
 		MultiLayer: 0
@@ -213,7 +261,7 @@ Objects:  {
 			P: "DiffuseColor", "Color", "", "A",1,0.8,0.7
 		}
 	}
-	Model: 1026, "Model::Body", "Mesh" {
+	Model: 1034, "Model::Body", "Mesh" {
 		Version: 232
 		Properties70:  {
 			P: "Lcl Translation", "Lcl Translation", "", "A",0,0,0
@@ -222,7 +270,7 @@ Objects:  {
 		Shading: T
 		Culling: "CullingOff"
 	}
-	Geometry: 1027, "Geometry::Body", "Mesh" {
+	Geometry: 1035, "Geometry::Body", "Mesh" {
 		Vertices: *24 {
 			a: -10,90,10,10,90,10,10,130,10,-10,130,10,-10,90,-10,10,90,-10,10,130,-10,-10,130,-10
 		}
@@ -276,11 +324,11 @@ Objects:  {
 			}
 		}
 	}
-	Deformer: 1028, "Deformer::", "Skin" {
+	Deformer: 1036, "Deformer::", "Skin" {
 		Version: 101
 		Link_DeformAcuracy: 50
 	}
-	Deformer: 1029, "SubDeformer::", "Cluster" {
+	Deformer: 1037, "SubDeformer::", "Cluster" {
 		Version: 100
 		UserData: "", ""
 		Indexes: *4 {
@@ -296,7 +344,7 @@ Objects:  {
 			a: 1,0,0,0,0,1,0,0,0,0,1,0,0,100,0,1
 		}
 	}
-	Deformer: 1030, "SubDeformer::", "Cluster" {
+	Deformer: 1038, "SubDeformer::", "Cluster" {
 		Version: 100
 		UserData: "", ""
 		Indexes: *4 {
@@ -312,7 +360,7 @@ Objects:  {
 			a: 1,0,0,0,0,1,0,0,0,0,1,0,0,110,0,1
 		}
 	}
-	Deformer: 1031, "SubDeformer::", "Cluster" {
+	Deformer: 1039, "SubDeformer::", "Cluster" {
 		Version: 100
 		UserData: "", ""
 		Indexes: *4 {
@@ -328,17 +376,17 @@ Objects:  {
 			a: 1,0,0,0,0,1,0,0,0,0,1,0,0,125,0,1
 		}
 	}
-	Deformer: 1032, "Deformer::Shapes", "BlendShape" {
+	Deformer: 1040, "Deformer::Shapes", "BlendShape" {
 		Version: 100
 	}
-	Deformer: 1033, "SubDeformer::Smile", "BlendShapeChannel" {
+	Deformer: 1041, "SubDeformer::Smile", "BlendShapeChannel" {
 		Version: 100
 		DeformPercent: 0
 		FullWeights: *2 {
 			a: 50,100
 		}
 	}
-	Geometry: 1034, "Geometry::Smile50", "Shape" {
+	Geometry: 1042, "Geometry::Smile50", "Shape" {
 		Version: 100
 		Indexes: *4 {
 			a: 2,3,6,7
@@ -350,7 +398,7 @@ Objects:  {
 			a: 0,0,0,0,0,0,0,0,0,0,0,0
 		}
 	}
-	Geometry: 1035, "Geometry::Smile", "Shape" {
+	Geometry: 1043, "Geometry::Smile", "Shape" {
 		Version: 100
 		Indexes: *4 {
 			a: 2,3,6,7
@@ -362,14 +410,14 @@ Objects:  {
 			a: 0,0,0,0,0,0,0,0,0,0,0,0
 		}
 	}
-	Deformer: 1036, "SubDeformer::Blink", "BlendShapeChannel" {
+	Deformer: 1044, "SubDeformer::Blink", "BlendShapeChannel" {
 		Version: 100
 		DeformPercent: 0
 		FullWeights: *1 {
 			a: 100
 		}
 	}
-	Geometry: 1037, "Geometry::Blink", "Shape" {
+	Geometry: 1045, "Geometry::Blink", "Shape" {
 		Version: 100
 		Indexes: *1 {
 			a: 0
@@ -381,7 +429,7 @@ Objects:  {
 			a: 0,0,0
 		}
 	}
-	Model: 1038, "Model::Prop", "Mesh" {
+	Model: 1046, "Model::Prop", "Mesh" {
 		Version: 232
 		Properties70:  {
 			P: "Lcl Translation", "Lcl Translation", "", "A",0,5,0
@@ -391,7 +439,7 @@ Objects:  {
 		Shading: T
 		Culling: "CullingOff"
 	}
-	Geometry: 1039, "Geometry::Prop", "Mesh" {
+	Geometry: 1047, "Geometry::Prop", "Mesh" {
 		Vertices: *9 {
 			a: -1,0,0,1,0,0,0,2,0
 		}
@@ -455,24 +503,32 @@ Connections:  {
 	C: "OO",1020,1018
 	C: "OO",1023,1022
 	C: "OO",1022,1020
-	C: "OO",1026,0
-	C: "OO",1024,1026
-	C: "OO",1025,1026
+	C: "OO",1025,1024
+	C: "OO",1024,1020
 	C: "OO",1027,1026
-	C: "OO",1028,1027
+	C: "OO",1026,1006
 	C: "OO",1029,1028
-	C: "OO",1002,1029
+	C: "OO",1028,1026
+	C: "OO",1031,1030
 	C: "OO",1030,1028
-	C: "OO",1004,1030
-	C: "OO",1031,1028
-	C: "OO",1006,1031
-	C: "OO",1032,1027
-	C: "OO",1033,1032
-	C: "OO",1034,1033
-	C: "OO",1035,1033
-	C: "OO",1036,1032
+	C: "OO",1034,0
+	C: "OO",1032,1034
+	C: "OO",1033,1034
+	C: "OO",1035,1034
+	C: "OO",1036,1035
 	C: "OO",1037,1036
-	C: "OO",1038,1010
-	C: "OO",1024,1038
-	C: "OO",1039,1038
+	C: "OO",1002,1037
+	C: "OO",1038,1036
+	C: "OO",1004,1038
+	C: "OO",1039,1036
+	C: "OO",1006,1039
+	C: "OO",1040,1035
+	C: "OO",1041,1040
+	C: "OO",1042,1041
+	C: "OO",1043,1041
+	C: "OO",1044,1040
+	C: "OO",1045,1044
+	C: "OO",1046,1010
+	C: "OO",1032,1046
+	C: "OO",1047,1046
 }

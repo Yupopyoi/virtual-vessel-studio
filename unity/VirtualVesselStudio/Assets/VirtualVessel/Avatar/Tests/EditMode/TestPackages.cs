@@ -63,6 +63,14 @@ namespace VirtualVessel.Avatar.Tests
             }
         }
 
+        /// <summary>The same for a binary body, such as an FBX file or an image.</summary>
+        public static IEnumerable<Entry> Asset(string guid, string pathName, string meta, byte[] body)
+        {
+            yield return FileEntry(guid + "/pathname", pathName);
+            yield return FileEntry(guid + "/asset.meta", meta);
+            yield return FileEntry(guid + "/asset", body);
+        }
+
         public static byte[] Package(IEnumerable<Entry> entries)
         {
             return Gzip(Tar(entries));

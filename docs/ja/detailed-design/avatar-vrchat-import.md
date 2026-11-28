@@ -389,6 +389,13 @@ public sealed class MaterialLook
 6. 見た目（[3]、6.10）を作り、利用者の設定を当てる。
 7. 非表示のまま`IAvatarModel`として返す（今のVRMと同じ。置くのは`AvatarService`）。
 
+2段目の実装（2026-11-28、`VrchatAvatarLoader`）での違い：
+
+- パッケージは、読み込みのたびに一時Folderへ展開し、読み終えたら消す。`.cache/`（6.1）はまだ作らない。確かめた5体は、展開を含めて0.2〜1.1秒で読み込めた（15章の目標の5秒より短い）。
+- アバターは、パッケージの最初の完全版（`VrchatPackageScanner`の順）とする。利用者の選んだもの（6.2）をProfileに残すのは、登録の画面と一緒に行う。
+- 見た目は仮のもの：各マテリアルの`_MainTex`（または`_BaseMap`）の画像と`_Color`を、URPのUnlitで見せる。枠のマテリアルは、Unityと同じく、プレハブの枠の上書き、なければモデルの`externalObjects`の差し替えで決める。
+- 骨格は`HumanoidRig`で作り、`.meta`のT姿勢にしてから返す。表情、視線、揺れもの、コンストレイント、体の測定（`BodyShape`）はまだない（3段目以降）。
+
 ### 8.3 毎Frame
 
 今のVRMと同じ順（`avatar.md` 8.3）。姿勢 → 表情 → コンストレイント → 揺れもの。
@@ -529,7 +536,7 @@ tests/samples/fbx/              make_test_fbx.pyが作るTest用のFBX（Apache-
 1. **中身の読み取り：** [4]（`UnityPackageReader`、`UnityYaml`、`UnityFileId`、`PrefabResolver`）と、[2]の読み取りだけ。登録の画面で「入っているアバター」と「読めるもの・読めないもの」を出す（まだ描かない）。自作のFBXとパッケージのTest。
    - 実装の状況（2026-11-28）：[4]と[2]の読み取り、報告（`AvatarImportReport`）、候補の一覧は実装した。番号の計算のTestは、自作のFBXではなく、Unityから取り出した本物の番号で確かめた（自作のFBXのTestは2段目で足す）。登録の画面はまだ（文章の校正待ち）。
 2. **FBXの読み込み：** `native/model`（ufbx）、[5]、`HumanoidRig`。仮の見た目（`_MainTex`だけ）で表示し、トラッキングで動く。SBOMにufbxを足す。
-   - 実装の状況（2026-11-28）：`native/model`（CのAPI、ハッシュを確かめるufbxの取得、NativeのTest、CI、SBOM、同梱のライセンス）は実装した。[5]（`FbxReader`、`FbxSceneLoader`）も実装し、自作のFBXと確かめた5体で、Unityの読み込みと一致した。次は`HumanoidRig`と、組み立て（`VrchatAvatarLoader`）。
+   - 実装の状況（2026-11-28）：`native/model`（CのAPI、ハッシュを確かめるufbxの取得、NativeのTest、CI、SBOM、同梱のライセンス）は実装した。[5]（`FbxReader`、`FbxSceneLoader`）も実装し、自作のFBXと確かめた5体で、Unityの読み込みと一致した。`HumanoidRig`、プレハブの上書き（`PrefabModifications`、`VrchatModelOverrides`）、組み立て（`VrchatAvatarLoader`、仮の見た目）も実装し、確かめた5体が読み込めてT姿勢になった。残りは、`AvatarService`が形式ごとのLoaderを選ぶことと、アプリでの表示とトラッキングの確認。
 3. **口、瞬き、視線、表情。**
 4. **揺れものとコンストレイント。**
 5. **見た目：** lilToonを入れ（SBOM）、[3]のlilToon、`AppearanceBuilder`、見た目の設定の画面、メッシュの表示の選択。

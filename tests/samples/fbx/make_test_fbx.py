@@ -8,7 +8,8 @@ The scene:
     Armature (Null)
         Hips > Spine > Chest > Neck > Head > Hair > Tip, and Hair (two siblings with the same name)
                                       Head > Prop (a mesh with a geometric translation)
-                       Chest > UpperArm.L (rotated) > LowerArm.L > Tip (the same name under another parent)
+                       Chest > UpperArm.L (rotated) > LowerArm.L > Tip (the same name under another parent), Hand.L
+                       Chest > UpperArm.R (rotated) > LowerArm.R > Hand.R
     Body (a box mesh skinned to Hips, Spine, and Chest, with two materials and blend shapes
           "Smile", which has an in-between shape at 50, and "Blink")
 
@@ -32,6 +33,10 @@ BONES = [
     ("UpperArm.L", "Chest", (5.0, 15.0, 0.0), (2, -30.0)),
     ("LowerArm.L", "UpperArm.L", (25.0, 0.0, 0.0), None),
     ("Tip", "LowerArm.L", (25.0, 0.0, 0.0), None),
+    ("Hand.L", "LowerArm.L", (25.0, 0.0, 0.0), None),
+    ("UpperArm.R", "Chest", (-5.0, 15.0, 0.0), (2, 30.0)),
+    ("LowerArm.R", "UpperArm.R", (-25.0, 0.0, 0.0), None),
+    ("Hand.R", "LowerArm.R", (-25.0, 0.0, 0.0), None),
 ]
 
 # The box of the Body mesh: x and z from -10 to 10, y from 90 to 130.

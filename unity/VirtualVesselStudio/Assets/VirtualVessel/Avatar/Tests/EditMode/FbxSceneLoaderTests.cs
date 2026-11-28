@@ -32,7 +32,8 @@ namespace VirtualVessel.Avatar.Tests
 
             Assert.That(scene.Nodes.Select(n => n.Name), Is.EqualTo(new[]
             {
-                "Armature", "Hips", "Spine", "Chest", "Neck", "Head", "Hair", "Tip", "Hair 1", "Prop", "UpperArm.L", "LowerArm.L", "Tip", "Body",
+                "Armature", "Hips", "Spine", "Chest", "Neck", "Head", "Hair", "Tip", "Hair 1", "Prop", "UpperArm.L", "LowerArm.L", "Tip", "Hand.L",
+                "UpperArm.R", "LowerArm.R", "Hand.R", "Body",
             }));
             FbxMesh body = scene.Meshes[scene.Nodes.Single(n => n.Name == "Body").Mesh];
             Assert.That(body.SubmeshMaterials, Is.EqualTo(new[] { "Cloth", "Skin" }));

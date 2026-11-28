@@ -138,5 +138,32 @@ namespace VirtualVessel.Avatar.Tests
             Debug.Log($"[Prefab changes] {Path.GetFileName(package)}\n{text}");
             Assert.That(applied, Is.GreaterThan(0), text);
         }
+
+        [TestCaseSource(nameof(Packages))]
+        public async System.Threading.Tasks.Task Loader_BuildsTheAvatarInTheTPose(string package)
+        {
+            if (!File.Exists(package))
+            {
+                Assert.Ignore($"No package at {package}.");
+            }
+
+            var clock = System.Diagnostics.Stopwatch.StartNew();
+            using IAvatarModel model = await new VrchatAvatarLoader().LoadAsync(package, System.Threading.CancellationToken.None);
+            clock.Stop();
+
+            // In the T pose the arms are level, to the sides: each hand at about its shoulder's height,
+            // the left one at -X, as the avatar faces +Z.
+            var rig = (HumanoidRig)model.Rig;
+            Vector3 leftArm = rig.BoneTransform(AvatarBone.LeftUpperArm).position;
+            Vector3 leftHand = rig.BoneTransform(AvatarBone.LeftHand).position;
+            Vector3 rightHand = rig.BoneTransform(AvatarBone.RightHand).position;
+            Vector3 head = rig.BoneTransform(AvatarBone.Head).position;
+            string pose = $"{model.Info.Name}: loaded in {clock.Elapsed.TotalSeconds:F1} s; left arm {leftArm}, left hand {leftHand}, right hand {rightHand}, head {head}";
+            Debug.Log("[Loader] " + pose);
+            Assert.That(Mathf.Abs(leftHand.y - leftArm.y), Is.LessThan(0.05f), pose);
+            Assert.That(leftHand.x, Is.LessThan(leftArm.x - 0.1f), pose);
+            Assert.That(rightHand.x, Is.GreaterThan(-leftHand.x - 0.05f), pose);
+            Assert.That(head.y, Is.GreaterThan(leftArm.y), pose);
+        }
     }
 }
