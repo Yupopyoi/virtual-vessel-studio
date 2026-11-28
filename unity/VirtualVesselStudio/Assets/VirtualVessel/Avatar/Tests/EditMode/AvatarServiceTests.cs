@@ -276,7 +276,7 @@ namespace VirtualVessel.Avatar.Tests
             ConfigFileStore<AvatarSettings> store = AvatarService.CreateStore(_config, new UtcSystemClock());
             var saves = new ConfigSaveScheduler<AvatarSettings>(store, new StopwatchMonotonicClock(), TimeSpan.Zero, null);
             var service = new AvatarService(
-                _loader,
+                new AvatarLoaders(_loader),
                 new AvatarStore(Path.Combine(_root, "Avatars"), new UtcSystemClock()),
                 store.Load().Value,
                 saves,

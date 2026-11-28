@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.Linq;
 using NUnit.Framework;
 using UnityEngine;
@@ -51,6 +52,48 @@ namespace VirtualVessel.Avatar.Tests
         {
             byte[] header = glb ? new byte[] { 0x67, 0x6C, 0x54, 0x46 } : new byte[] { 0x50, 0x4B, 0x03, 0x04 };
             Assert.That(AvatarFileCheck.Check(extension, length, header, new[] { ".vrm" }), Is.EqualTo(expected));
+        }
+
+        [TestCase(true, 100L, AvatarProblem.None)]
+        [TestCase(true, AvatarFileCheck.MaxBytes + 1, AvatarProblem.None)]
+        [TestCase(true, AvatarFileCheck.MaxPackageBytes + 1, AvatarProblem.TooLarge)]
+        [TestCase(false, 100L, AvatarProblem.NotVrm)]
+        public void FileCheck_AUnitypackageIsGzipUpTo2GB(bool gzip, long length, AvatarProblem expected)
+        {
+            byte[] header = gzip ? new byte[] { 0x1F, 0x8B, 0x08, 0x00 } : new byte[] { 0x67, 0x6C, 0x54, 0x46 };
+            Assert.That(AvatarFileCheck.Check(".unitypackage", length, header, new[] { ".vrm", ".unitypackage" }), Is.EqualTo(expected));
+        }
+
+        [Test]
+        public void Loaders_ChooseByExtensionAndByFormat()
+        {
+            var vrm = new NamedLoader("vrm", ".vrm");
+            var vrchat = new NamedLoader("vrchat", ".unitypackage");
+            var loaders = new AvatarLoaders(vrm, vrchat);
+
+            Assert.That(loaders.Extensions, Is.EqualTo(new[] { ".vrm", ".unitypackage" }));
+            Assert.That(loaders.ForExtension(".UnityPackage"), Is.SameAs(vrchat));
+            Assert.That(loaders.ForFormat("vrm"), Is.SameAs(vrm));
+            Assert.That(loaders.ForFormat("fbx"), Is.Null);
+            Assert.That(loaders.ForExtension(".fbx"), Is.Null);
+        }
+
+        private sealed class NamedLoader : IAvatarLoader
+        {
+            public NamedLoader(string format, string extension)
+            {
+                Format = format;
+                Extensions = new[] { extension };
+            }
+
+            public string Format { get; }
+
+            public IReadOnlyList<string> Extensions { get; }
+
+            public System.Threading.Tasks.Task<IAvatarModel> LoadAsync(string path, System.Threading.CancellationToken cancellationToken)
+            {
+                throw new System.NotSupportedException();
+            }
         }
 
         [Test]

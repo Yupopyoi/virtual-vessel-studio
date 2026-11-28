@@ -7,6 +7,7 @@ using VirtualVessel.Application.Logging;
 using VirtualVessel.Application.Session;
 using VirtualVessel.Audio;
 using VirtualVessel.Avatar;
+using VirtualVessel.Avatar.Vrchat;
 using VirtualVessel.Avatar.Vrm;
 using VirtualVessel.Capture;
 using VirtualVessel.Core.Lifecycle;
@@ -102,9 +103,10 @@ namespace VirtualVessel.Application.Startup
         {
             (AvatarSettings settings, ConfigSaveScheduler<AvatarSettings> saves) = LoadSettings(AvatarService.CreateStore(project.Directory, context.SystemClock), "Avatar", context, log);
 
-            // UniVRM stays behind VrmAvatarLoader; the rest of Avatar sees only IAvatarLoader (avatar detailed design 3).
+            // UniVRM stays behind VrmAvatarLoader, and the VRChat and FBX reading behind VrchatAvatarLoader; the rest
+            // of Avatar sees only IAvatarLoader (avatar detailed design 3, VRChat avatar import detailed design 3).
             return new AvatarService(
-                new VrmAvatarLoader(),
+                new AvatarLoaders(new VrmAvatarLoader(), new VrchatAvatarLoader()),
                 new AvatarStore(context.DataRoot.GetDirectory(DataRootDirectory.Avatars), context.SystemClock),
                 settings,
                 saves,

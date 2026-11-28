@@ -24,7 +24,7 @@ namespace VirtualVessel.Avatar
     {
         public const string ServiceName = "Avatar";
 
-        private readonly IAvatarLoader _loader;
+        private readonly AvatarLoaders _loaders;
         private readonly AvatarStore _store;
         private readonly AvatarImporter _importer;
         private readonly ConfigSaveScheduler<AvatarSettings> _saves;
@@ -59,7 +59,7 @@ namespace VirtualVessel.Avatar
         /// <param name="saves">Where changes of the avatar in use go; null to save nothing, as in tests.</param>
         /// <param name="tracking">What moves the avatar; null leaves it in its rest pose with a neutral face.</param>
         public AvatarService(
-            IAvatarLoader loader,
+            AvatarLoaders loaders,
             AvatarStore store,
             AvatarSettings settings,
             ConfigSaveScheduler<AvatarSettings> saves,
@@ -71,7 +71,7 @@ namespace VirtualVessel.Avatar
             ILog log,
             ITrackingSource tracking = null)
         {
-            _loader = loader ?? throw new ArgumentNullException(nameof(loader));
+            _loaders = loaders ?? throw new ArgumentNullException(nameof(loaders));
             _store = store ?? throw new ArgumentNullException(nameof(store));
             _settings = settings?.Clone() ?? new AvatarSettings();
             _saves = saves;
@@ -84,7 +84,7 @@ namespace VirtualVessel.Avatar
             _faceTuning = new ObservableValue<FaceTuning>(tuning);
             _mapping = ExpressionMapping.For(tuning);
             _fingerTuning = new ObservableValue<FingerTuning>(VirtualVessel.Avatar.FingerTuning.Normalized(_settings.Fingers));
-            _importer = new AvatarImporter(store, loader, systemClock, log);
+            _importer = new AvatarImporter(store, loaders, systemClock, log);
             _applyTimer = metrics?.Timer("Avatar", "Apply");
             _loadTimer = metrics?.Timer("Avatar", "Load");
             _loadFrameTimer = metrics?.Timer("Avatar", "LoadLongestFrame");
@@ -102,7 +102,7 @@ namespace VirtualVessel.Avatar
 
         public IReadOnlyObservable<float?> Height => _height;
 
-        public IReadOnlyList<string> Extensions => _loader.Extensions;
+        public IReadOnlyList<string> Extensions => _loaders.Extensions;
 
         public IReadOnlyObservable<FaceTuning> FaceTuning => _faceTuning;
 
@@ -322,7 +322,9 @@ namespace VirtualVessel.Avatar
                 throw new AvatarLoadException(AvatarProblem.LoadFailed, "Its avatar-profile.json or model could not be read.");
             }
 
-            IAvatarModel model = await _loader.LoadAsync(_store.ModelPathOf(entry), cancellationToken);
+            IAvatarLoader loader = _loaders.ForFormat(entry.Profile.Format)
+                ?? throw new AvatarLoadException(AvatarProblem.LoadFailed, $"No loader reads the format {entry.Profile.Format}.");
+            IAvatarModel model = await loader.LoadAsync(_store.ModelPathOf(entry), cancellationToken);
             try
             {
                 IReadOnlyList<AvatarBone> missing = AvatarBones.MissingRequired(model.Rig.Has);
