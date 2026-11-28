@@ -6,6 +6,7 @@ using NUnit.Framework;
 using UnityEngine;
 using VirtualVessel.Avatar.Fbx;
 using VirtualVessel.Avatar.UnityAssets;
+using VirtualVessel.Avatar.Vrchat;
 
 namespace VirtualVessel.Avatar.Tests
 {
@@ -52,6 +53,7 @@ namespace VirtualVessel.Avatar.Tests
                         List<string> differences = UnityFbxComparison.Compare(unity.transform, ours.Root.transform, positionTolerance: 1e-3f, angleTolerance: 0.1f)
                             .Where(d => !d.Contains(": materials ["))
                             .ToList();
+                        differences.AddRange(UnityFbxComparison.CompareFileIds(unity));
                         report.Add($"{asset.PathName} (globalScale {settings.Meshes.GlobalScale}, useFileScale {settings.Meshes.UseFileScale}, bakeAxisConversion {settings.Meshes.BakeAxisConversion}): " +
                             $"{scene.Nodes.Count} nodes, {scene.Meshes.Count} meshes, {differences.Count} differences");
                         report.AddRange(differences.Take(40).Select(d => "  " + d));
@@ -78,6 +80,63 @@ namespace VirtualVessel.Avatar.Tests
             Debug.Log($"[FBX comparison] {Path.GetFileName(package)}\n{text}");
             Assert.That(compared, Is.GreaterThan(0), "the package has an FBX file");
             Assert.That(report.Where(line => line.StartsWith("  ")), Is.Empty, text);
+        }
+
+        [TestCaseSource(nameof(Packages))]
+        /// <remarks>
+        /// Changes to objects the model does not have are reported, not failed: the IDs of the built model are
+        /// checked against Unity's own in EveryFbx_MatchesUnitysImporter, so these are changes left from an
+        /// older version of the FBX, which Unity ignores too (Saji has 38 on 2026-11-28).
+        /// </remarks>
+        public void PrefabChanges_ApplyToTheBuiltModel(string package)
+        {
+            if (!File.Exists(package))
+            {
+                Assert.Ignore($"No package at {package}.");
+            }
+
+            string cache = Path.Combine(Path.GetTempPath(), "vv-prefab-changes-" + Guid.NewGuid().ToString("N"));
+            var report = new List<string>();
+            int applied = 0;
+            try
+            {
+                UnityPackageReader reader = UnityPackageReader.Extract(package, cache, UnityPackageLimits.Default);
+                var resolver = new PrefabResolver(reader.Assets, UnityYamlLimits.Default, 64L << 20);
+                foreach (AvatarCandidate candidate in VrchatPackageScanner.FindCandidates(reader.Assets))
+                {
+                    VrchatAvatarDescription description = VrchatAvatarReader.Read(resolver, reader.Assets, candidate.Id, 64L << 20).Description;
+                    UnityAsset model = description != null && description.ModelGuid != null && reader.Assets.TryGetValue(description.ModelGuid, out UnityAsset m) ? m : null;
+                    if (model == null || model.BodyFile == null)
+                    {
+                        report.Add($"{candidate.Name}: no model");
+                        continue;
+                    }
+
+                    ModelMeshSettings settings = resolver.Model(model.Guid).Meshes;
+                    FbxScene scene = FbxReader.Read(model.BodyFile, new FbxReadOptions(settings.GlobalScale, settings.UseFileScale));
+                    using FbxSceneObjects built = FbxSceneLoader.Build(scene, "model", settings.SortHierarchyByName, _ => null);
+                    ModelOverrideResult result = VrchatModelOverrides.Apply(PrefabModifications.Collect(resolver, candidate.Id, model.Guid), built);
+                    report.Add($"{candidate.Name}: {result.Applied} applied, {result.Unsupported} not used, {result.Missing.Count} missing, {result.Materials.Count} material slots");
+                    IReadOnlyDictionary<long, ModelObject> metaTable = resolver.Model(model.Guid).BuildObjectTable();
+                    report.AddRange(result.Missing.Take(20).Select(c => $"  missing {c.FileId} {c.PropertyPath} = {c.Value}" +
+                        (metaTable.TryGetValue(c.FileId, out ModelObject old) ? $" (in the .meta skeleton as {string.Join("/", old.Path)} {old.Type})" : " (not in the .meta skeleton either)")));
+                    applied += result.Applied;
+                }
+            }
+            finally
+            {
+                try
+                {
+                    Directory.Delete(cache, true);
+                }
+                catch (IOException)
+                {
+                }
+            }
+
+            string text = string.Join("\n", report);
+            Debug.Log($"[Prefab changes] {Path.GetFileName(package)}\n{text}");
+            Assert.That(applied, Is.GreaterThan(0), text);
         }
     }
 }

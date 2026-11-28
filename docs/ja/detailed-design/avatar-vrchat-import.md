@@ -237,6 +237,7 @@ Mesh       :  "Type:Mesh-><メッシュの名前>" + 衝突の番号
 - 衝突の番号は`0`から始め、同じFBXの中で番号がぶつかったときだけ1つずつ増やす。順番は、Unityと同じく木を親から順に、兄弟は並んだ順にたどる。
 - `.meta`に`fileIDToRecycleName`（Unity 2018以前の形式）があれば、そちらの表を使う。
 - `.meta`の`humanDescription.skeleton`（基準の姿勢の骨の一覧）からも番号の表を作れるが、作者がFBXを作り直しても更新されないことがある（確かめた1体で、名前を変えたメッシュが古い名前のまま残っていた）。この表は1段目の報告のための近似とし、読み込み（2段目）ではFBXのノードから表を作る。
+- 確かめた5体の7つのFBXで、Unityが付けた番号（`AssetDatabase`から取ったもの）と、本Loaderが作った木（6.5の名前）から計算した番号が、すべてのGameObject、Transform、Rendererで一致した（2026-11-28、`VrchatFbxComparisonTests`）。衝突の番号はすべて0だった。
 - 一番上の骨が1つだけのFBXでは、外部の解析によると、その骨がプレハブの根にまとめられる。確かめる手段（Unityでの比較、14章）を作ってから対応する（17章）。
 
 ### 6.5 FBXの読み込み（FbxSceneLoader）
@@ -382,6 +383,8 @@ public sealed class MaterialLook
 2. プレハブを開き、入れ子を解く（[4]）。VRChatのアバター設定を読む（[2]）。
 3. FBXを読む（[5]、Nativeは別のThread、Objectの作成はMain Thread）。
 4. プレハブの上書き（位置、回転、名前、表示、マテリアル）をFBXの木に当てる。参照はfileIDで解く（6.4）。解けない上書きは、Unityと同じく無視する。
+   - 実装：`PrefabModifications`（[4]）が、プレハブとその元のプレハブ（Variant、入れ子）の`m_Modifications`のうち、モデルのObjectを指すものを、内側のプレハブから順に集める（外側の値が勝つ）。`VrchatModelOverrides`（[2]）が、名前、表示（`m_IsActive`）、位置・回転・拡大率、Rendererの有効、BlendShapeの重み、マテリアルの枠を当てる。
+   - 根の`Animator`への上書きなど、使わない項目は数えて捨てる。今のFBXにない対象への上書きは、FBXを作り直す前に残った古いものとして、Unityと同じく無視し、数を記録する（Sajiで38件）。
 5. Humanoidの骨格（6.3）、表情（6.8）、揺れもの（6.6）、コンストレイント（6.14）を作る。
 6. 見た目（[3]、6.10）を作り、利用者の設定を当てる。
 7. 非表示のまま`IAvatarModel`として返す（今のVRMと同じ。置くのは`AvatarService`）。

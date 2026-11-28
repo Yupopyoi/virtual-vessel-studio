@@ -237,6 +237,7 @@ Mesh       :  "Type:Mesh-><mesh name>" + collision number
 - The collision number starts at `0` and grows by one only when IDs collide within the same FBX. As in Unity, the tree is walked parent first, siblings in order.
 - If the `.meta` has `fileIDToRecycleName` (the Unity 2018 and earlier format), that table is used.
 - An ID table can also be built from `humanDescription.skeleton` in the `.meta` (the bones of the reference pose), but it is not always refreshed when the author re-exports the FBX (one checked avatar kept a renamed mesh under its old name). That table is an approximation for step 1's report; loading (step 2) builds the table from the FBX nodes.
+- On the seven FBX files of the five checked avatars, the IDs Unity gave (taken from `AssetDatabase`) and the IDs computed from the tree this loader builds (with the names of 6.5) matched for every GameObject, Transform, and renderer (2026-11-28, `VrchatFbxComparisonTests`). Every collision number was 0.
 - For an FBX with a single top-level node, according to the external analysis that node is merged into the prefab root. This is supported after a way to confirm it exists (comparison with Unity, chapter 14; chapter 17).
 
 ### 6.5 FBX loading (FbxSceneLoader)
@@ -382,6 +383,8 @@ As in 6.2. Reading the contents and the check assembly are split between another
 2. Open the prefab and resolve nesting ([4]). Read the VRChat avatar descriptor ([2]).
 3. Read the FBX ([5]; native on another thread, object creation on the main thread).
 4. Apply the prefab overrides (position, rotation, name, visibility, materials) to the FBX tree. References are resolved by fileID (6.4). Overrides that cannot be resolved are ignored, as in Unity.
+   - Implementation: `PrefabModifications` ([4]) collects the entries of `m_Modifications` in the prefab and the prefabs it comes from (variants, nesting) that point at the model's objects, innermost prefab first (an outer value wins). `VrchatModelOverrides` ([2]) applies names, visibility (`m_IsActive`), positions, rotations, scales, renderer enabling, blend shape weights, and material slots.
+   - Properties it does not use, such as changes to the root's `Animator`, are counted and dropped. Changes to objects the current FBX does not have are left from before the author re-exported it; they are ignored as in Unity, and counted (38 for Saji).
 5. Build the Humanoid skeleton (6.3), expressions (6.8), secondary motion (6.6), and constraints (6.14).
 6. Build the appearance ([3], 6.10) and apply the user's settings.
 7. Return it hidden as `IAvatarModel` (as for VRM now; `AvatarService` places it).

@@ -4,6 +4,7 @@ using System.IO;
 using System.Linq;
 using UnityEditor;
 using UnityEngine;
+using Object = UnityEngine.Object;
 
 namespace VirtualVessel.Avatar.Tests
 {
@@ -50,6 +51,53 @@ namespace VirtualVessel.Avatar.Tests
                     AssetDatabase.DeleteAsset(TempFolder);
                 }
             }
+        }
+
+        /// <summary>
+        /// The file IDs Unity gave the imported model's GameObjects, transforms, and renderers, against the
+        /// IDs computed from their paths (detailed design 6.4), for the objects where they differ.
+        /// </summary>
+        public static List<string> CompareFileIds(GameObject unity)
+        {
+            var differences = new List<string>();
+            foreach (Transform node in unity.GetComponentsInChildren<Transform>(true))
+            {
+                var path = new List<string>();
+                for (Transform t = node; t != null && t != unity.transform; t = t.parent)
+                {
+                    path.Insert(0, t.name);
+                }
+
+                var objects = new List<(Object Target, string Key)>
+                {
+                    (node.gameObject, VirtualVessel.Avatar.UnityAssets.UnityFileId.GameObjectKey(path)),
+                    (node, VirtualVessel.Avatar.UnityAssets.UnityFileId.ComponentKey(path, "Transform")),
+                };
+                foreach (Component component in node.GetComponents<Component>())
+                {
+                    if (component is Renderer || component is MeshFilter)
+                    {
+                        objects.Add((component, VirtualVessel.Avatar.UnityAssets.UnityFileId.ComponentKey(path, component.GetType().Name)));
+                    }
+                }
+
+                foreach ((Object target, string key) in objects)
+                {
+                    if (!AssetDatabase.TryGetGUIDAndLocalFileIdentifier(target, out string _, out long unityId))
+                    {
+                        continue;
+                    }
+
+                    long ours = VirtualVessel.Avatar.UnityAssets.UnityFileId.FromKey(key);
+                    if (ours != unityId)
+                    {
+                        int collision = Enumerable.Range(1, 8).FirstOrDefault(c => VirtualVessel.Avatar.UnityAssets.UnityFileId.FromKey(key, c) == unityId);
+                        differences.Add($"file ID of {key}: {unityId} in Unity, {ours} here" + (collision > 0 ? $" (collision number {collision})" : string.Empty));
+                    }
+                }
+            }
+
+            return differences;
         }
 
         public static List<string> Compare(Transform unity, Transform ours, float positionTolerance = 1e-4f, float angleTolerance = 0.05f)
