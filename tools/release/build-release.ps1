@@ -72,6 +72,7 @@ Invoke-Checked 'pwsh' @('-NoProfile', '-File', (Join-Path $repository 'tools\nat
 Invoke-Checked 'pwsh' @('-NoProfile', '-File', (Join-Path $repository 'tools\native\build-audio.ps1'))
 Invoke-Checked 'pwsh' @('-NoProfile', '-File', (Join-Path $repository 'tools\native\build-stream.ps1'))
 Invoke-Checked 'pwsh' @('-NoProfile', '-File', (Join-Path $repository 'tools\native\build-mascot.ps1'))
+Invoke-Checked 'pwsh' @('-NoProfile', '-File', (Join-Path $repository 'tools\native\build-model.ps1'))
 Invoke-Checked 'pwsh' @('-NoProfile', '-File', (Join-Path $repository 'tools\deps\fetch-mediapipe.ps1'))
 if (-not $SkipTests)
 {

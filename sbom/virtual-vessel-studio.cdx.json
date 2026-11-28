@@ -889,6 +889,30 @@
     },
     {
       "type": "library",
+      "bom-ref": "native:ufbx",
+      "supplier": {
+        "name": "Samuli Raivio"
+      },
+      "name": "ufbx",
+      "version": "0.23.1",
+      "licenses": [
+        {
+          "license": {
+            "id": "MIT"
+          }
+        }
+      ],
+      "scope": "required",
+      "description": "FBX reading in the model plugin (VRChat avatar import). Offered under MIT or the Unlicense; used under MIT. Not in Git: tools/deps/fetch-ufbx.ps1 fetches commit 26a482ae66871d7de36eb722aa060bce95bce274 with the hash in native/model/ufbx.json.",
+      "properties": [
+        {
+          "name": "virtual-vessel-studio:license-file",
+          "value": "licenses/ufbx-LICENSE.txt"
+        }
+      ]
+    },
+    {
+      "type": "library",
       "bom-ref": "msvc-runtime",
       "supplier": {
         "name": "Microsoft"

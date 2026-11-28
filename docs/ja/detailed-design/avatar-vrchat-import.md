@@ -242,6 +242,15 @@ Mesh       :  "Type:Mesh-><メッシュの名前>" + 衝突の番号
 
 - NativeのDLL（`VirtualVessel.Model.Native.dll`）がufbxでFBXを読み、ノードの木、Mesh（頂点、法線、UV、色、Submesh、Skinの重み、BlendShape）、マテリアルの名前を、決まった形のバッファーで返す。C#の側はそれからUnityのObjectを作る。
 - 軸と単位は、ufbxの変換（`target_axes`をUnityの左手系Y上、`target_unit_meters = 1`）と、`.meta`の`globalScale`、`useFileScale`、`bakeAxisConversion`に合わせる。目標は「Unityが同じFBXを読んだときと同じ、骨の位置と向き」である（14章で比べる）。
+- 実装した変換（`native/model`、`vv_model.h`）：
+  - 軸：Unityの読み込みと同じく、ファイルのXを反転し、ファイルの正面をUnityの+Zへ向ける（モデルの左側、ファイルの+XはUnityでは-Xになる）。ufbxに用意された`ufbx_axes_left_handed_y_up`はZを反転するため、目標を「右 = -X、上 = +Y、前 = +Z」と指定する。反転したメッシュの三角形はufbxが並びを逆にし、Unityの時計回りが表になる。
+  - Z上のファイルの軸の回転は、一番上のノードに付ける（`UFBX_SPACE_CONVERSION_MODIFY_GEOMETRY`）。Unityが`bakeAxisConversion`を切ったときと同じ置き方である。長さは、すべての位置と頂点でメートルにする。ノードの拡大率は書かれたままにする。
+  - `globalScale`と、`useFileScale`を切ったとき（ファイルの1単位を1メートルとして読む）の倍率は、ufbxの変換の後にPluginが掛ける。位置、頂点、BlendShapeの移動、バインドポーズの平行移動に掛ける。
+  - `bakeAxisConversion`を入れたものには、まだ対応しない。確かめたアバターで使われているかは、Unityとの比べ（14章）で見る。
+  - ノードのメッシュだけに掛かる変換（Geometric Transform）は、メッシュの頂点へ焼き込む。
+- メッシュ：法線、UV、色が違うところで頂点を分ける（Unityと同じ）。三角形のあるマテリアルの枠ごとに1つのSubmeshを、枠の順に作る。骨の重みは1頂点に4つまで、大きい順で、合計を1にする（Unityの既定）。BlendShapeは途中の形（In-between）も残し、重みは0〜100とする。複数のノードが使うメッシュは1回だけ作る。
+- ノードの順は、親から子へ、兄弟はファイルの順とする。Unityが番号を付ける順である（6.4）。
+- NativeのPluginは、すべてを自前の構造へ写し、ufbxのSceneを解放してから返す。アニメーション、埋め込みの素材、外部のファイルは読まない（13章）。
 - 名前は、Unityと同じくFBXのノードの名前をそのまま使う（番号の計算に使うため）。
 - 大きなFBXの読み込みは別のThreadで行い、UnityのObjectの作成はMain Threadで何Frameかに分ける（VRMと同じ）。
 
@@ -482,7 +491,11 @@ Assets/ThirdParty/lilToon/      lilToon 2.4.1（MIT。変更しない）
 
 native/model/                   VirtualVessel.Model.Native（C、ufbxを包む）
 ├─ ufbx.json                    ufbxの版（v0.23.1）、コミット、SHA-256（rnnoiseと同じく取得して確かめる）
-└─ src/
+├─ include/vv_model.h           CのAPI
+├─ src/
+└─ tests/                       vv_model_tests（tests/samples/fbxを読む）
+
+tests/samples/fbx/              make_test_fbx.pyが作るTest用のFBX（Apache-2.0）
 ```
 
 - 依存の向き：`Vrchat` → `Avatar`、`UnityAssets`、`Fbx`、`VRM10`（揺れもの）。`Fbx` → `Avatar`。`UnityAssets`は何にも依存しない。
@@ -509,6 +522,7 @@ native/model/                   VirtualVessel.Model.Native（C、ufbxを包む�
 1. **中身の読み取り：** [4]（`UnityPackageReader`、`UnityYaml`、`UnityFileId`、`PrefabResolver`）と、[2]の読み取りだけ。登録の画面で「入っているアバター」と「読めるもの・読めないもの」を出す（まだ描かない）。自作のFBXとパッケージのTest。
    - 実装の状況（2026-11-28）：[4]と[2]の読み取り、報告（`AvatarImportReport`）、候補の一覧は実装した。番号の計算のTestは、自作のFBXではなく、Unityから取り出した本物の番号で確かめた（自作のFBXのTestは2段目で足す）。登録の画面はまだ（文章の校正待ち）。
 2. **FBXの読み込み：** `native/model`（ufbx）、[5]、`HumanoidRig`。仮の見た目（`_MainTex`だけ）で表示し、トラッキングで動く。SBOMにufbxを足す。
+   - 実装の状況（2026-11-28）：`native/model`（CのAPI、ハッシュを確かめるufbxの取得、NativeのTest、CI、SBOM、同梱のライセンス）は実装した。次は[5]と`HumanoidRig`。
 3. **口、瞬き、視線、表情。**
 4. **揺れものとコンストレイント。**
 5. **見た目：** lilToonを入れ（SBOM）、[3]のlilToon、`AppearanceBuilder`、見た目の設定の画面、メッシュの表示の選択。
