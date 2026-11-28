@@ -45,6 +45,9 @@ namespace VirtualVessel.Avatar.Tests
             "      parentName: Avatar(Clone)\n" +
             "    - name: Hips\n" +
             "      parentName: Armature\n" +
+            "      position: {x: 0, y: 1.05, z: 0}\n" +
+            "      rotation: {x: 0.5, y: -0.5, z: -0.5, w: 0.5}\n" +
+            "      scale: {x: 1, y: 1, z: 1}\n" +
             "    - name: Hair\n" +
             "      parentName: Hips\n" +
             "    - name: Body\n" +
@@ -121,6 +124,9 @@ namespace VirtualVessel.Avatar.Tests
             Assert.That(model.IsHumanoid, Is.True);
             Assert.That(model.HumanBones.Select(b => b.BoneName + ">" + b.HumanName), Is.EqualTo(new[] { "Hips>Hips", "Hair>Jaw" }));
             Assert.That(model.Skeleton, Has.Count.EqualTo(5));
+            SkeletonNode hips = model.Skeleton[2];
+            Assert.That((hips.PositionY, hips.RotationX, hips.RotationY, hips.RotationZ, hips.RotationW), Is.EqualTo((1.05f, 0.5f, -0.5f, -0.5f, 0.5f)), "the reference pose");
+            Assert.That((model.Skeleton[3].RotationW, model.Skeleton[3].PositionX), Is.EqualTo((1f, 0f)), "identity when the .meta gives no pose");
             Assert.That(model.Meshes.GlobalScale, Is.EqualTo(0.01f));
             Assert.That(model.Meshes.UseFileScale, Is.False);
             Assert.That(model.Meshes.BakeAxisConversion, Is.True);

@@ -19,18 +19,49 @@ namespace VirtualVessel.Avatar.UnityAssets
         public string HumanName { get; }
     }
 
-    /// <summary>One node of the reference skeleton Unity stores in a model's .meta.</summary>
+    /// <summary>
+    /// One node of the reference skeleton Unity stores in a model's .meta: the Humanoid's reference pose
+    /// (T pose), as local values in Unity's space (detailed design 6.3).
+    /// </summary>
     public readonly struct SkeletonNode
     {
         public SkeletonNode(string name, string parentName)
+            : this(name, parentName, 0f, 0f, 0f, 0f, 0f, 0f, 1f)
+        {
+        }
+
+        public SkeletonNode(
+            string name, string parentName, float positionX, float positionY, float positionZ, float rotationX, float rotationY, float rotationZ, float rotationW)
         {
             Name = name;
             ParentName = parentName;
+            PositionX = positionX;
+            PositionY = positionY;
+            PositionZ = positionZ;
+            RotationX = rotationX;
+            RotationY = rotationY;
+            RotationZ = rotationZ;
+            RotationW = rotationW;
         }
 
         public string Name { get; }
 
         public string ParentName { get; }
+
+        public float PositionX { get; }
+
+        public float PositionY { get; }
+
+        public float PositionZ { get; }
+
+        /// <summary>The local rotation as a quaternion, x, y, z, w.</summary>
+        public float RotationX { get; }
+
+        public float RotationY { get; }
+
+        public float RotationZ { get; }
+
+        public float RotationW { get; }
     }
 
     /// <summary>How Unity reads a model's FBX file: the "meshes" settings of its .meta (detailed design 6.5).</summary>
@@ -133,7 +164,18 @@ namespace VirtualVessel.Avatar.UnityAssets
                 string name = item["name"]?.AsString();
                 if (!string.IsNullOrEmpty(name))
                 {
-                    skeleton.Add(new SkeletonNode(name, item["parentName"]?.AsString() ?? string.Empty));
+                    YamlNode position = item["position"];
+                    YamlNode rotation = item["rotation"];
+                    skeleton.Add(new SkeletonNode(
+                        name,
+                        item["parentName"]?.AsString() ?? string.Empty,
+                        ReadFloat(position?["x"], 0f),
+                        ReadFloat(position?["y"], 0f),
+                        ReadFloat(position?["z"], 0f),
+                        ReadFloat(rotation?["x"], 0f),
+                        ReadFloat(rotation?["y"], 0f),
+                        ReadFloat(rotation?["z"], 0f),
+                        ReadFloat(rotation?["w"], 1f)));
                 }
             }
 

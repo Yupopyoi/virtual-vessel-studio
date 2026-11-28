@@ -1,0 +1,60 @@
+using System.Collections.Generic;
+using UnityEngine;
+using VirtualVessel.Avatar.UnityAssets;
+
+namespace VirtualVessel.Avatar.Vrchat
+{
+    /// <summary>
+    /// The T pose of a VRChat avatar's model from the reference skeleton Unity stores in its .meta (VRChat
+    /// avatar import detailed design 6.3): each standard bone's rotation in the root's space, for
+    /// <see cref="HumanoidRig"/>. Pure.
+    /// </summary>
+    public static class VrchatReferencePose
+    {
+        /// <summary>
+        /// The rotations of the bones in <paramref name="bones"/> (node names by standard bone). A bone
+        /// whose node is not in the skeleton is left out, so the rig takes its current rotation instead.
+        /// The skeleton's first node is the model's root, which the avatar root stands for.
+        /// </summary>
+        public static Dictionary<AvatarBone, Quaternion> Rotations(IReadOnlyList<SkeletonNode> skeleton, IReadOnlyDictionary<AvatarBone, string> bones)
+        {
+            var result = new Dictionary<AvatarBone, Quaternion>();
+            if (skeleton == null || skeleton.Count < 2 || bones == null)
+            {
+                return result;
+            }
+
+            // The skeleton names parents by name; the first node of a name is taken, as Unity's Avatar does.
+            var index = new Dictionary<string, int>();
+            var parents = new int[skeleton.Count - 1];
+            var local = new Quaternion[skeleton.Count - 1];
+            for (int i = 1; i < skeleton.Count; i++)
+            {
+                SkeletonNode node = skeleton[i];
+                parents[i - 1] = index.TryGetValue(node.ParentName ?? string.Empty, out int parent) ? parent : -1;
+                local[i - 1] = Normalized(new Quaternion(node.RotationX, node.RotationY, node.RotationZ, node.RotationW));
+                if (!index.ContainsKey(node.Name))
+                {
+                    index.Add(node.Name, i - 1);
+                }
+            }
+
+            Quaternion[] rootSpace = HumanoidRig.RootSpaceRotations(parents, local);
+            foreach (KeyValuePair<AvatarBone, string> bone in bones)
+            {
+                if (bone.Value != null && index.TryGetValue(bone.Value, out int i))
+                {
+                    result[bone.Key] = rootSpace[i];
+                }
+            }
+
+            return result;
+        }
+
+        private static Quaternion Normalized(Quaternion q)
+        {
+            float length = Mathf.Sqrt(q.x * q.x + q.y * q.y + q.z * q.z + q.w * q.w);
+            return length > 1e-6f ? new Quaternion(q.x / length, q.y / length, q.z / length, q.w / length) : Quaternion.identity;
+        }
+    }
+}
