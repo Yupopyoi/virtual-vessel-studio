@@ -969,7 +969,7 @@
         "setup.avatar.remove": "Unregister",
         "setup.avatar.remove.help": "Deletes the app's copy of the model. The original file is not deleted.",
         "setup.avatar.remove.button": "Unregister",
-        "setup.avatar.filter": "VRM and VRChat avatars (unitypackage)",
+        "setup.avatar.filter": "VRM and 3D avatars (unitypackage)",
         "setup.avatar.filetitle": "Choose the avatar file to register",
         "setup.avatar.state.none": "Not chosen",
         "setup.avatar.state.loading": "Loading",

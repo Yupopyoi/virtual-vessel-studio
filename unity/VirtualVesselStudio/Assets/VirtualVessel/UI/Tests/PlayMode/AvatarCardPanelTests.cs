@@ -587,6 +587,8 @@ namespace VirtualVessel.UI.Tests
             Assert.That(_root.Dialogs.Current, Is.Not.Null);
             Label named = _root.Dialogs.Current.Q<Label>(className: AvatarCard.RemovedNameClass);
             Assert.That(named?.text, Is.EqualTo("A"), "The dialog names the avatar it unregisters.");
+            Label title = _root.Dialogs.Current.Q<Label>(className: "vv-dialog__title");
+            Assert.That(named.resolvedStyle.color, Is.EqualTo(title.resolvedStyle.color), "Readable like the title (user's report, 2026-11-29: it was dark on dark).");
             Submit(_root.Dialogs.Current.Confirm);
             yield return null;
             yield return null;
@@ -631,6 +633,16 @@ namespace VirtualVessel.UI.Tests
             Assert.That(choices.Select(c => c.Id), Is.EqualTo(new[] { string.Empty, "a", "b" }));
             Assert.That(choices[1].Text, Is.EqualTo("A"));
             Assert.That(choices[2].TextKey, Is.EqualTo(AvatarStrings.Unusable));
+        }
+
+        [Test]
+        public void FormatText_ShowsAPackagedAvatar_ByItsFileType()
+        {
+            var (key, args) = AvatarCard.FormatText(new AvatarProfile { Format = "vrchat", FormatVersion = "1" });
+
+            Assert.That(key, Is.EqualTo(AvatarStrings.FormatValue));
+            Assert.That(args, Is.EqualTo(new (string, object)[] { ("format", "unitypackage"), ("version", string.Empty) }), "The other application is not named (user's decision, 2026-11-29).");
+            Assert.That(AvatarCard.FormatText(new AvatarProfile { Format = "vrm", FormatVersion = "1.0" }).Args[0].Value, Is.EqualTo("VRM"));
         }
 
         [Test]

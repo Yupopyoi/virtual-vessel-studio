@@ -969,7 +969,7 @@
         "setup.avatar.remove": "登録の解除",
         "setup.avatar.remove.help": "アプリに保存されているモデルの複製を削除します。元のファイルは削除されません。",
         "setup.avatar.remove.button": "登録を解除",
-        "setup.avatar.filter": "VRM・VRChat 向けアバター（unitypackage）",
+        "setup.avatar.filter": "VRM・3Dアバター（unitypackage）",
         "setup.avatar.filetitle": "登録するアバターのファイルを選ぶ",
         "setup.avatar.state.none": "未選択",
         "setup.avatar.state.loading": "読み込み中",

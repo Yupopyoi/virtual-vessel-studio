@@ -355,10 +355,12 @@
     background-color: var(--vv-color-surface-3);
 }
 
+/* The dialog sets no text color for its details, and a Label's default color is dark: name the token. */
 .vv-avatar-card__removed-name {
     flex-shrink: 1;
     white-space: normal;
     -unity-font-style: bold;
+    color: var(--vv-color-text);
 }
 
 /* Register and the sample, one above the other, at the right like any row's control. */

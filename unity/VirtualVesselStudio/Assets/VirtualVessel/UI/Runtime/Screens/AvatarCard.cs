@@ -341,6 +341,14 @@ namespace VirtualVessel.UI.Screens
                 return (null, Array.Empty<(string, object)>());
             }
 
+            // The other application a package was made for is not named anywhere a user sees (user's decision,
+            // 2026-11-29): such an avatar shows the file type it came in, and the profile's own version (1)
+            // means nothing to a user.
+            if (string.Equals(profile.Format, "vrchat", StringComparison.Ordinal))
+            {
+                return (AvatarStrings.FormatValue, new (string, object)[] { ("format", "unitypackage"), ("version", string.Empty) });
+            }
+
             string format = profile.Format?.ToUpperInvariant() ?? string.Empty;
             return (profile.Converted ? AvatarStrings.FormatConverted : AvatarStrings.FormatValue, new (string, object)[] { ("format", format), ("version", profile.FormatVersion ?? string.Empty) });
         }
