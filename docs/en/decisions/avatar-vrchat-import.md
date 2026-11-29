@@ -105,3 +105,12 @@ The formulas that map PhysBones to SpringBone values were decided provisionally 
 - Coefficients: chosen so the five avatars' values (`pull` 0.04 to 0.53, `spring` 0 to 0.96) fall within the ranges VRM models commonly use (`stiffnessForce` about 0.5 to 2, `dragForce` 0.4 to 0.8). `gravity` 1 means hanging straight down, so it is made proportional to `stiffnessForce` to outweigh the returning force.
 - Not used: value curves (change along the bones), `gravityFalloff`, `immobileType`, plane colliders, grabbing, and stretching.
 - Next: watch the motion in the application, correct the coefficients if needed, and add to this record.
+
+## 2026-11-29: lilToon installed by UPM
+
+lilToon 2.4.1 was installed by UPM from a Git tag, as UniVRM is, rather than copied into `Assets/ThirdParty/lilToon` (`Packages/manifest.json`; `packages-lock.json` pins commit `e698a2f`).
+
+- Reason: at Editor startup lilToon looks at the render pipeline (URP and so on) and rewrites the `.shader` files and `CurrentRP.txt` in its own folder. In `Assets`, files differing from upstream would enter the repository, and "unmodified" could not hold. With UPM, the rewriting happens only inside `Library/PackageCache` and never enters the repository. Installing by UPM is the way lilToon's README describes.
+- Its feature settings are in `ProjectSettings/lilToonSetting.json`, which is committed. They start as the defaults (everything on). Turning off unused features to make the build smaller waits until how looks are mapped is settled.
+- Checked: it loads without errors on Unity 6.6 with URP and switched itself to URP (`[lilToon] Switch BRP to URP`).
+- The SBOM and the license files shipped with releases (lilToon's LICENSE and Third Party Notices, and VRC Light Volumes' license.txt) were added.

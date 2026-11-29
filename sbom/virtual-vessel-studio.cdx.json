@@ -779,6 +779,45 @@
       ]
     },
     {
+      "type": "library",
+      "bom-ref": "unity-package:jp.lilxyzw.liltoon",
+      "supplier": {
+        "name": "lilxyzw"
+      },
+      "name": "jp.lilxyzw.liltoon (lilToon)",
+      "version": "2.4.1",
+      "licenses": [
+        {
+          "license": {
+            "id": "MIT"
+          }
+        }
+      ],
+      "scope": "required",
+      "externalReferences": [
+        {
+          "type": "vcs",
+          "url": "https://github.com/lilxyzw/lilToon/tree/2.4.1/Assets/lilToon",
+          "comment": "Tag 2.4.1, commit e698a2f791bd28dd1aabf227c74f14bedeca3587 (Packages/packages-lock.json)"
+        }
+      ],
+      "description": "Toon shader for VRChat avatars' looks (VRChat avatar import detailed design 6.10). Installed from Git by UPM, not copied into Assets, as it rewrites its shaders for the render pipeline; its feature settings are ProjectSettings/lilToonSetting.json. It includes, under their own licenses as listed in its Third Party Notices.md: Unlit_WF_ShaderSuite (MIT; Zlib upstream now), GTAvaCrypt (MIT), part of PoiyomiToonShader (MIT), VRC Light Volumes (MIT, license.txt shipped), OpenLit (CC0), and a hash function from Shadertoy MdcfDj (Unlicense; checked 2026-11-25).",
+      "properties": [
+        {
+          "name": "virtual-vessel-studio:license-file",
+          "value": "licenses/lilToon-LICENSE.txt"
+        },
+        {
+          "name": "virtual-vessel-studio:license-file",
+          "value": "licenses/lilToon-Third-Party-Notices.md"
+        },
+        {
+          "name": "virtual-vessel-studio:license-file",
+          "value": "licenses/VRC-Light-Volumes-license.txt"
+        }
+      ]
+    },
+    {
       "type": "file",
       "bom-ref": "asset:NotoSansJP",
       "supplier": {

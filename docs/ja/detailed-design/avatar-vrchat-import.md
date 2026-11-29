@@ -515,7 +515,8 @@ Assets/VirtualVessel/Avatar/
 │  └─ Plugins/x86_64/VirtualVessel.Model.Native.dll
 └─ Vrchat/                      VirtualVessel.Avatar.Vrchat（[1][2][3]）
 
-Assets/ThirdParty/lilToon/      lilToon 2.4.1（MIT。変更しない）
+Packages/manifest.json          lilToon 2.4.1（MIT。UPMでGitのTag 2.4.1から入れる。変更しない）
+ProjectSettings/lilToonSetting.json  lilToonの機能の設定
 
 native/model/                   VirtualVessel.Model.Native（C、ufbxを包む）
 ├─ ufbx.json                    ufbxの版（v0.23.1）、コミット、SHA-256（rnnoiseと同じく取得して確かめる）

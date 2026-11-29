@@ -105,3 +105,12 @@ PhysBoneをSpringBoneの値へ写す式を、仮に決めた（詳細設計6.6�
 - 係数：5体の値（`pull`は0.04〜0.53、`spring`は0〜0.96）が、VRMでよく使われる範囲（`stiffnessForce`はおよそ0.5〜2、`dragForce`は0.4〜0.8）に入るように選んだ。`gravity`は1で真下へ垂れる値なので、戻る強さより強くなるよう、`stiffnessForce`に比例させた。
 - 使わないもの：値の曲線（骨ごとの変化）、`gravityFalloff`、`immobileType`、平面のコライダー、つかむ、伸び縮み。
 - 次：アプリで揺れ方を見て、必要なら係数を直し、この記録に追記する。
+
+## 2026-11-29：lilToonはUPMで入れる
+
+lilToon 2.4.1を、`Assets/ThirdParty/lilToon`へ写すのではなく、UniVRMと同じく、UPMでGitのTagから入れた（`Packages/manifest.json`、`packages-lock.json`がCommit `e698a2f`を固定）。
+
+- 理由：lilToonは、Editorの起動時に描画の仕組み（URP等）を見て、自分のフォルダーの`.shader`と`CurrentRP.txt`を書き換える。`Assets`に置くと、上流と違うファイルがリポジトリに入り、「変更しない」が守れない。UPMなら、書き換えは`Library/PackageCache`の中だけで起き、リポジトリには入らない。UPMでの導入は、lilToonのREADMEが案内している方法である。
+- 機能の設定は`ProjectSettings/lilToonSetting.json`に入り、これはCommitする。最初は既定（全部入り）。使わない機能を切ってBuildを小さくするのは、見た目の写し方が決まってからにする。
+- 確かめたこと：Unity 6.6とURPで、エラーなく読み込まれ、URP用に切り替わった（`[lilToon] Switch BRP to URP`）。
+- SBOMとリリースに入れるライセンスのファイル（lilToonのLICENSE、Third Party Notices、VRC Light Volumesのlicense.txt）を足した。

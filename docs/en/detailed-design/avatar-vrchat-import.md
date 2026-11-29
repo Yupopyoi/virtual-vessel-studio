@@ -515,7 +515,8 @@ Assets/VirtualVessel/Avatar/
 │  └─ Plugins/x86_64/VirtualVessel.Model.Native.dll
 └─ Vrchat/                      VirtualVessel.Avatar.Vrchat ([1][2][3])
 
-Assets/ThirdParty/lilToon/      lilToon 2.4.1 (MIT, unmodified)
+Packages/manifest.json          lilToon 2.4.1 (MIT; installed by UPM from Git tag 2.4.1; unmodified)
+ProjectSettings/lilToonSetting.json  lilToon's feature settings
 
 native/model/                   VirtualVessel.Model.Native (C, wraps ufbx)
 ├─ ufbx.json                    ufbx version (v0.23.1), commit, SHA-256 (fetched and verified like rnnoise)
