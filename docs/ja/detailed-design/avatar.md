@@ -281,7 +281,6 @@ classDiagram
         class VrmAvatarModel
         class VrmAvatarRig
         class VrmAvatarExpressions
-        class VrmAvatarFaceShapes
     }
 
     namespace UI {
@@ -325,7 +324,7 @@ classDiagram
     VrmAvatarModel ..|> IAvatarModel
     VrmAvatarRig ..|> IAvatarRig
     VrmAvatarExpressions ..|> IAvatarExpressions
-    VrmAvatarFaceShapes ..|> IAvatarFaceShapes
+    BlendShapeFaceShapes ..|> IAvatarFaceShapes
     FaceTuningCard --> IAvatarService
 ```
 
@@ -876,7 +875,8 @@ Assets/VirtualVessel/Avatar/
 │  ├─ IAvatarService.cs     IAvatarService, AvatarState, AvatarPlacement
 │  ├─ AvatarService.cs      AvatarService
 │  ├─ Core/                 IAvatarModel, IAvatarRig, IAvatarExpressions, AvatarBone, AvatarExpression,
-│  │                        AvatarProfile, AvatarSettings, AvatarEntry, AvatarLicense, AvatarModelInfo
+│  │                        AvatarProfile, AvatarSettings, AvatarEntry, AvatarLicense, AvatarModelInfo,
+│  │                        BlendShapeFaceShapes, RigBones（VRMとVRChatで共通）
 │  ├─ Loading/              IAvatarLoader, AvatarProblem, AvatarFileCheck, AvatarImporter, AvatarStore
 │  ├─ Pose/                 AvatarRestPose, HeadPose, PoseRetargeting, BodyTarget, ArmSide, AvatarBodyShape, ArmClearance, PlacedPart, HandRetargeting,
 │  │                        FingerPose, FingerRetargeting
@@ -889,7 +889,6 @@ Assets/VirtualVessel/Avatar/
 │  ├─ VrmAvatarRig.cs       Control RigによるIAvatarRig
 │  ├─ VrmBodyShape.cs       読み込み直後に体の形を測る（7.6）
 │  ├─ VrmAvatarExpressions.cs
-│  ├─ VrmAvatarFaceShapes.cs  IAvatarFaceShapes。BlendShapeを名前で扱い、UniVRMの処理の後に書き込む
 │  └─ VrmLicense.cs         VRMのメタ情報からAvatarLicenseへ（純粋関数）
 └─ Tests/
    ├─ EditMode/

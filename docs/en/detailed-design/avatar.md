@@ -281,7 +281,6 @@ classDiagram
         class VrmAvatarModel
         class VrmAvatarRig
         class VrmAvatarExpressions
-        class VrmAvatarFaceShapes
     }
 
     namespace UI {
@@ -325,7 +324,7 @@ classDiagram
     VrmAvatarModel ..|> IAvatarModel
     VrmAvatarRig ..|> IAvatarRig
     VrmAvatarExpressions ..|> IAvatarExpressions
-    VrmAvatarFaceShapes ..|> IAvatarFaceShapes
+    BlendShapeFaceShapes ..|> IAvatarFaceShapes
     FaceTuningCard --> IAvatarService
 ```
 
@@ -876,7 +875,8 @@ Assets/VirtualVessel/Avatar/
 │  ├─ IAvatarService.cs     IAvatarService, AvatarState, AvatarPlacement
 │  ├─ AvatarService.cs      AvatarService
 │  ├─ Core/                 IAvatarModel, IAvatarRig, IAvatarExpressions, AvatarBone, AvatarExpression,
-│  │                        AvatarProfile, AvatarSettings, AvatarEntry, AvatarLicense, AvatarModelInfo
+│  │                        AvatarProfile, AvatarSettings, AvatarEntry, AvatarLicense, AvatarModelInfo,
+│  │                        BlendShapeFaceShapes, RigBones (shared by VRM and VRChat)
 │  ├─ Loading/              IAvatarLoader, AvatarProblem, AvatarFileCheck, AvatarImporter, AvatarStore
 │  ├─ Pose/                 AvatarRestPose, HeadPose, PoseRetargeting, BodyTarget, ArmSide, AvatarBodyShape, ArmClearance, PlacedPart, HandRetargeting,
 │  │                        FingerPose, FingerRetargeting
@@ -889,7 +889,6 @@ Assets/VirtualVessel/Avatar/
 │  ├─ VrmAvatarRig.cs       IAvatarRig on the control rig
 │  ├─ VrmBodyShape.cs       Measures the body shape right after loading (7.6)
 │  ├─ VrmAvatarExpressions.cs
-│  ├─ VrmAvatarFaceShapes.cs  IAvatarFaceShapes: blend shapes by name, written after UniVRM's processing
 │  └─ VrmLicense.cs         VRM meta to AvatarLicense (pure functions)
 └─ Tests/
    ├─ EditMode/

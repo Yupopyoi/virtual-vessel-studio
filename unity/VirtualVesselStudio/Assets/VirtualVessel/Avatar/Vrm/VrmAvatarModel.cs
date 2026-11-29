@@ -15,7 +15,7 @@ namespace VirtualVessel.Avatar.Vrm
         private readonly Vrm10Instance _instance;
         private readonly RuntimeGltfInstance _gltf;
         private readonly VrmAvatarRig _rig;
-        private readonly VrmAvatarFaceShapes _faceShapes;
+        private readonly BlendShapeFaceShapes _faceShapes;
 
         public VrmAvatarModel(Vrm10Instance instance, AvatarModelInfo info)
         {
@@ -27,7 +27,7 @@ namespace VirtualVessel.Avatar.Vrm
             Vrm10Runtime runtime = _instance.Runtime;
             _rig = new VrmAvatarRig(runtime.ControlRig, _instance.transform);
             Expressions = new VrmAvatarExpressions(runtime, _instance.Vrm != null ? _instance.Vrm.LookAt : null);
-            var faceShapes = new VrmAvatarFaceShapes(_instance.GetComponentsInChildren<SkinnedMeshRenderer>(true));
+            var faceShapes = new BlendShapeFaceShapes(_instance.GetComponentsInChildren<SkinnedMeshRenderer>(true));
             _faceShapes = faceShapes.Names.Count > 0 ? faceShapes : null;
 
             // Before anything poses it, while the meshes and the rig are in the reference pose.
