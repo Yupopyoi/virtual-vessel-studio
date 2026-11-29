@@ -123,6 +123,9 @@ namespace VirtualVessel.UI.Screens
         /// <summary>The two register buttons, one above the other: side by side they overflowed the 260px control (user's report, 2026-11-22).</summary>
         public const string RegisterButtonsClass = UssClass + "__register-buttons";
 
+        /// <summary>The register row at the top, set apart from the rows about the avatar in use.</summary>
+        public const string RegisterRowClass = UssClass + "__register";
+
         /// <summary>The avatar named in the unregister dialog: its thumbnail and its name in one row.</summary>
         public const string RemovedAvatarClass = UssClass + "__removed";
         public const string RemovedThumbnailClass = UssClass + "__removed-thumbnail";
@@ -156,6 +159,25 @@ namespace VirtualVessel.UI.Screens
 
             Status = Ui.Chip(StatusKind.Idle, AvatarStrings.StateNone);
             card.HeaderEnd.Add(Status);
+
+            // Registering adds an avatar and has nothing to do with the one in use, so it comes first, apart
+            // from the rows about the current avatar (user's decision, 2026-11-29).
+            RegisterButton = Ui.Button(AvatarStrings.RegisterButton, ButtonVariant.Primary);
+            RegisterButton.clicked += () => _ = RegisterAsync(PickFileAsync);
+            RegisterButton.SetEnabled(files != null);
+
+            // Registers the shipped sample without the file screen; its terms are confirmed as for any model.
+            SampleButton = Ui.Button(AvatarStrings.SampleButton).WithTooltip(AvatarStrings.SampleHelp);
+            SampleButton.clicked += () => _ = RegisterAsync(PickSampleAsync);
+            SampleButton.style.display = sample == null ? DisplayStyle.None : DisplayStyle.Flex;
+            var registerControls = new VisualElement();
+            registerControls.AddToClassList(RegisterButtonsClass);
+            registerControls.Add(RegisterButton);
+            registerControls.Add(SampleButton);
+            SettingRow registerRow = Ui.ControlRow(AvatarStrings.Register, registerControls, helpKey: AvatarStrings.RegisterHelp);
+            registerRow.AddToClassList(RegisterRowClass);
+            card.Add(registerRow);
+
             _problem = new Label();
             _problem.AddToClassList(CaptureSourceCard.ProblemClass);
             _problem.AddToClassList("vv-text-body");
@@ -180,20 +202,6 @@ namespace VirtualVessel.UI.Screens
             _format.AddToClassList(CaptureSourceCard.InfoClass);
             _format.AddToClassList("vv-text-body");
             card.Add(Ui.ControlRow(AvatarStrings.Format, _format, helpKey: AvatarStrings.FormatHelp));
-
-            RegisterButton = Ui.Button(AvatarStrings.RegisterButton, ButtonVariant.Primary);
-            RegisterButton.clicked += () => _ = RegisterAsync(PickFileAsync);
-            RegisterButton.SetEnabled(files != null);
-
-            // Registers the shipped sample without the file screen; its terms are confirmed as for any model.
-            SampleButton = Ui.Button(AvatarStrings.SampleButton).WithTooltip(AvatarStrings.SampleHelp);
-            SampleButton.clicked += () => _ = RegisterAsync(PickSampleAsync);
-            SampleButton.style.display = sample == null ? DisplayStyle.None : DisplayStyle.Flex;
-            var registerControls = new VisualElement();
-            registerControls.AddToClassList(RegisterButtonsClass);
-            registerControls.Add(RegisterButton);
-            registerControls.Add(SampleButton);
-            card.Add(Ui.ControlRow(AvatarStrings.Register, registerControls, helpKey: AvatarStrings.RegisterHelp));
 
             RemoveButton = Ui.Button(AvatarStrings.RemoveButton, ButtonVariant.Danger);
             RemoveButton.clicked += () => _ = RemoveAsync();

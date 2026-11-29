@@ -363,6 +363,11 @@
     color: var(--vv-color-text);
 }
 
+/* Registering comes first and stands apart from the rows about the avatar in use (user's decision, 2026-11-29). */
+.vv-avatar-card__register {
+    margin-bottom: var(--vv-space-l);
+}
+
 /* Register and the sample, one above the other, at the right like any row's control. */
 .vv-avatar-card__register-buttons {
     flex-direction: column;

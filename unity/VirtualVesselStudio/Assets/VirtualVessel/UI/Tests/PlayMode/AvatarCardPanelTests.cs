@@ -576,6 +576,18 @@ namespace VirtualVessel.UI.Tests
         }
 
         [UnityTest]
+        public IEnumerator Registering_ComesFirst_ApartFromTheAvatarInUse()
+        {
+            _avatars.Add("a", "A");
+            yield return null;
+            AvatarCard card = _root.Content.Q<AvatarCard>();
+
+            // User's decision, 2026-11-29: registering has nothing to do with the avatar in use.
+            Assert.That(card.RegisterButton.worldBound.yMax, Is.LessThan(card.Choice.worldBound.yMin));
+            Assert.That(card.RegisterButton.worldBound.yMax, Is.LessThan(card.RemoveButton.worldBound.yMin));
+        }
+
+        [UnityTest]
         public IEnumerator Unregistering_AsksFirst_AsADangerousOperation()
         {
             _avatars.Add("a", "A");
