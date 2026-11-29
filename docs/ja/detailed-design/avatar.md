@@ -351,6 +351,9 @@ public interface IAvatarService
 
     IReadOnlyObservable<FaceTuning> FaceTuning { get; }                        // 表情の調整（7.4）
     void SetFaceTuning(FaceTuning tuning);                                     // すぐに反映して保存する
+    IReadOnlyObservable<AvatarAdjustments> Adjustments { get; }              // 表示中のアバターの揺れものと表情のクリップ（なければnull）
+    void SetSway(SwayTuning tuning);                                           // そのアバターのProfileに保存する
+    void SetExpressionClip(AvatarExpression expression, string clip);          // 同上（VRChat向けアバター）
     FaceTarget Face { get; }                                                   // このFrameの顔。アバターがなければnull
     BodyTarget Body { get; }                                                   // このFrameの上半身。診断画面の骨格の見比べ用。アバターがなければnull
 }

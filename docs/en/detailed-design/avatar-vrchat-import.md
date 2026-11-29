@@ -348,6 +348,9 @@ public sealed class MaterialLook
 
 - `schemaVersion` stays 1. Under the current rule of keeping unknown fields (`avatar.md` 6.3), older application versions do not break. An older version cannot read `format: vrchat` and shows it as an avatar that cannot be loaded (it is not deleted automatically).
 - `appearance` is also used for VRM avatars.
+- Implementation (2026-11-29): `vrchat.expressions` maps an expression's name in lower case (`happy` and so on) to a clip's name. An empty name is "none"; an expression not written keeps the guess from the names. A sway tuning `sway` (`softness` and `weight`, each -1 to 1, 0 keeping the author's values) was added, used by VRM avatars too. `AvatarService` keeps the profile of the avatar on the stream and writes each change after a one-second wait (`ConfigSaveScheduler`). What waits is written when the avatar changes and at shutdown, not when the avatar is unregistered. `prefabGuid`, `prefabName`, `hiddenRenderers`, and `appearance` are not used yet.
+- The sway formula (pure function `SwayTuning.Apply`): softness uses the factor 2^(1.5 × softness), dividing the stiffness and multiplying the motion the drag keeps (1 − drag). Weight adds weight × max(stiffness, 0.5) to the gravity (never below 0). VRChat avatars write into their spring buffer, VRM avatars through UniVRM's `SetJointLevel`.
+- Expression clips: every clip that moves face shapes is read, and those moving at least one shape of this avatar are offered (`IAvatarExpressionChoices`). Choosing again rebuilds the shape table, and shapes no longer used go back to the prefab's values. The choosable expressions are the four tracking drives: joy, anger, sadness, and surprise.
 
 ### 6.12 Thumbnail
 

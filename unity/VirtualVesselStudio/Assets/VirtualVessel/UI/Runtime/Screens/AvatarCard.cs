@@ -56,6 +56,19 @@ namespace VirtualVessel.UI.Screens
         public const string ConfirmButton = "setup.avatar.confirm.button";
         public const string RemoveTitle = "setup.avatar.remove.title";
         public const string RemoveBody = "setup.avatar.remove.body";
+        public const string Sway = "setup.avatar.sway";
+        public const string SwayHelp = "setup.avatar.sway.help";
+        public const string SwaySoftness = "setup.avatar.sway.softness";
+        public const string SwaySoftnessHelp = "setup.avatar.sway.softness.help";
+        public const string SwayWeight = "setup.avatar.sway.weight";
+        public const string SwayWeightHelp = "setup.avatar.sway.weight.help";
+        public const string Expressions = "setup.avatar.expressions";
+        public const string ExpressionsHelp = "setup.avatar.expressions.help";
+        public const string ExpressionHappy = "setup.avatar.expressions.happy";
+        public const string ExpressionAngry = "setup.avatar.expressions.angry";
+        public const string ExpressionSad = "setup.avatar.expressions.sad";
+        public const string ExpressionSurprised = "setup.avatar.expressions.surprised";
+        public const string ExpressionNone = "setup.avatar.expressions.none";
         public const string LicenseTitle = "setup.avatar.license.title";
         public const string LicenseName = "setup.avatar.license.name";
         public const string LicenseAuthors = "setup.avatar.license.authors";
@@ -203,6 +216,10 @@ namespace VirtualVessel.UI.Screens
             _format.AddToClassList("vv-text-body");
             card.Add(Ui.ControlRow(AvatarStrings.Format, _format, helpKey: AvatarStrings.FormatHelp));
 
+            // What the user can change on the avatar in use: its sway and its expression clips.
+            Adjustments = new AvatarAdjustmentsView(avatars);
+            card.Add(Adjustments);
+
             RemoveButton = Ui.Button(AvatarStrings.RemoveButton, ButtonVariant.Danger);
             RemoveButton.clicked += () => _ = RemoveAsync();
             card.Add(Ui.ControlRow(AvatarStrings.Remove, RemoveButton, helpKey: AvatarStrings.RemoveHelp));
@@ -226,6 +243,9 @@ namespace VirtualVessel.UI.Screens
 
         /// <summary>"Use the sample avatar"; hidden when the application has no sample.</summary>
         public ActionButton SampleButton { get; }
+
+        /// <summary>The sway and expression clips of the avatar in use.</summary>
+        public AvatarAdjustmentsView Adjustments { get; }
 
         public ActionButton RemoveButton { get; }
 
@@ -398,6 +418,7 @@ namespace VirtualVessel.UI.Screens
                 _avatars.CurrentAvatarId.Subscribe(_ => Show()),
                 _avatars.State.Subscribe(_ => Show()),
                 _avatars.Problem.Subscribe(_ => Show()),
+                _avatars.Adjustments.Subscribe(adjustments => Adjustments.Show(adjustments)),
                 new DisposeAction(ReleaseThumbnail),
                 new DisposeAction(() =>
                 {

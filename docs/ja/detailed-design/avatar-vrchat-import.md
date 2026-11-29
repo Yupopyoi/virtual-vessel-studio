@@ -348,6 +348,9 @@ public sealed class MaterialLook
 
 - `schemaVersion`は1のまま。知らない項目を残す今の決まり（`avatar.md` 6.3）で、古い版のアプリでも壊れない。古い版のアプリは`format: vrchat`を読めないので、「読み込めないアバター」として出す（勝手に消さない）。
 - `appearance`は、VRMのアバターでも使う。
+- 実装（2026-11-29）：`vrchat.expressions`は、表情の名前の小文字（`happy`等）からクリップの名前へ。空の名前は「使わない」、書いていない表情は名前から推したもの。揺れものの調整`sway`（`softness`、`weight`、どちらも-1〜1、0が作者の設定のまま）を足した。VRMのアバターでも使う。`AvatarService`が、表示中のアバターのProfileを持ち、変えるたびに1秒待ってから書く（`ConfigSaveScheduler`）。アバターを切り替えるときと終了するときに、待っている分を書く。登録を解除するときは書かない。`prefabGuid`、`prefabName`、`hiddenRenderers`、`appearance`はまだ使わない。
+- 揺れの調整の式（純粋関数`SwayTuning.Apply`）：柔らかさは係数2^(1.5×softness)で、硬さを割り、減衰の「残す動き」（1 − drag）に掛ける。重さは、重力に weight × max(硬さ, 0.5) を足す（0より下げない）。VRChat向けアバターは揺れものの結合バッファーへ、VRMはUniVRMの`SetJointLevel`へ書く。
+- 表情のクリップ：顔の形を動かすクリップをすべて読み、このアバターの形を1つでも動かすものを選択肢にする（`IAvatarExpressionChoices`）。選び直すと形の表を作り直し、使わなくなった形はプレハブの値へ戻す。選べる表情は、トラッキングが動かす喜び・怒り・悲しみ・驚きの4つ。
 
 ### 6.12 サムネイル
 

@@ -368,6 +368,22 @@
     margin-bottom: var(--vv-space-l);
 }
 
+/* The sway and expression sections of the avatar in use (setup.md 5): a bold heading with its help hint above the rows. */
+.vv-avatar-adjustments__title {
+    flex-direction: row;
+    align-items: center;
+    margin-top: var(--vv-space-m);
+}
+
+/* Named on the label itself: a Label's default color is dark and does not inherit. */
+.vv-avatar-adjustments__title > .vv-bold {
+    color: var(--vv-color-text);
+}
+
+.vv-avatar-adjustments__title > .vv-help-hint {
+    margin-left: var(--vv-space-xs);
+}
+
 /* Register and the sample, one above the other, at the right like any row's control. */
 .vv-avatar-card__register-buttons {
     flex-direction: column;

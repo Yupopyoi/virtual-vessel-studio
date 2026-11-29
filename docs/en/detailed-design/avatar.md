@@ -351,6 +351,9 @@ public interface IAvatarService
 
     IReadOnlyObservable<FaceTuning> FaceTuning { get; }                        // Face tuning (7.4)
     void SetFaceTuning(FaceTuning tuning);                                     // Applies at once and saves
+    IReadOnlyObservable<AvatarAdjustments> Adjustments { get; }              // The sway and expression clips of the avatar on the stream (null without one)
+    void SetSway(SwayTuning tuning);                                           // Saved in that avatar's profile
+    void SetExpressionClip(AvatarExpression expression, string clip);          // The same (VRChat avatars)
     FaceTarget Face { get; }                                                   // The face this frame; null without an avatar
     BodyTarget Body { get; }                                                   // The upper body this frame, for the skeleton comparison on the Diagnostics screen; null without an avatar
 }

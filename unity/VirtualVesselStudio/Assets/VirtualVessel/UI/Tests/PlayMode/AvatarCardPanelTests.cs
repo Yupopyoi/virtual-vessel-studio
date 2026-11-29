@@ -576,6 +576,49 @@ namespace VirtualVessel.UI.Tests
         }
 
         [UnityTest]
+        public IEnumerator Adjustments_ShowOnlyWhatTheAvatarOffers_AndSendTheUsersChanges()
+        {
+            _avatars.Add("a", "A");
+            yield return null;
+            AvatarCard card = _root.Content.Q<AvatarCard>();
+            AvatarAdjustmentsView view = card.Adjustments;
+
+            Assert.That(view.Softness.resolvedStyle.display == DisplayStyle.None || view.Softness.worldBound.height == 0f, Is.True, "nothing without an avatar on the stream");
+
+            var chosen = new Dictionary<AvatarExpression, string> { [AvatarExpression.Happy] = "Smile", [AvatarExpression.Sad] = null };
+            _avatars.AdjustmentsValue.Value = new AvatarAdjustments(
+                true, new SwayTuning { Softness = 0.3f }, new[] { AvatarExpression.Happy, AvatarExpression.Sad }, new[] { "Smile", "Upset" }, chosen);
+            yield return null;
+
+            Assert.That(view.Softness.value, Is.EqualTo(30f));
+            Assert.That(view.ExpressionChoices[AvatarExpression.Happy].value, Is.EqualTo("Smile"));
+            Assert.That(view.ExpressionChoices[AvatarExpression.Sad].value, Is.EqualTo(string.Empty), "none");
+
+            view.Weight.value = 50f;
+            view.ExpressionChoices[AvatarExpression.Sad].value = "Upset";
+            view.ExpressionChoices[AvatarExpression.Happy].value = string.Empty;
+
+            Assert.That(_avatars.SwaysSet.Last().Softness, Is.EqualTo(0.3f).Within(1e-5f));
+            Assert.That(_avatars.SwaysSet.Last().Weight, Is.EqualTo(0.5f).Within(1e-5f));
+            Assert.That(_avatars.ClipsSet, Is.EqualTo(new[] { (AvatarExpression.Sad, "Upset"), (AvatarExpression.Happy, (string)null) }));
+
+            // A VRM avatar has sway but no clips: the expression section goes.
+            _avatars.AdjustmentsValue.Value = new AvatarAdjustments(true, new SwayTuning(), null, null, null);
+            yield return null;
+            Assert.That(view.ExpressionChoices[AvatarExpression.Happy].worldBound.height, Is.EqualTo(0f).Within(0.5f));
+        }
+
+        [Test]
+        public void ClipChoices_StartWithNone_AndKeepTheAuthorsNames()
+        {
+            IReadOnlyList<SelectChoice> choices = AvatarAdjustmentsView.ClipChoices(new[] { "Smile", "怒り" });
+
+            Assert.That(choices.Select(c => c.Id), Is.EqualTo(new[] { string.Empty, "Smile", "怒り" }));
+            Assert.That(choices[0].TextKey, Is.EqualTo(AvatarStrings.ExpressionNone));
+            Assert.That(choices[2].Text, Is.EqualTo("怒り"));
+        }
+
+        [UnityTest]
         public IEnumerator Registering_ComesFirst_ApartFromTheAvatarInUse()
         {
             _avatars.Add("a", "A");
