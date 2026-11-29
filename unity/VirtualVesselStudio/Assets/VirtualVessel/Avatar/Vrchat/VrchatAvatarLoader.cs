@@ -81,7 +81,7 @@ namespace VirtualVessel.Avatar.Vrchat
             public IReadOnlyList<ModelModification> Changes;
             public Dictionary<string, ProvisionalMaterial> Materials;
             public IReadOnlyDictionary<AvatarExpression, IReadOnlyList<ExpressionClip>> Clips;
-            public VrchatSpringSetup Springs;
+            public VrchatMotionSetup Motion;
         }
 
         private static Prepared Prepare(string path, string folder, string avatarId, CancellationToken cancellationToken)
@@ -151,7 +151,7 @@ namespace VirtualVessel.Avatar.Vrchat
                 Changes = changes,
                 Materials = VrchatProvisionalLook.Read(package.Assets, references),
                 Clips = VrchatExpressionClips.Read(package.Assets, UnityYamlLimits.Default, VrchatPackageScanner.MaxTextBytes),
-                Springs = VrchatSpringSetup.Read(resolver, package.Assets, resolver.DocumentsWithSources(id).ToList(), description.ModelGuid),
+                Motion = VrchatMotionSetup.Read(resolver, package.Assets, resolver.DocumentsWithSources(id).ToList(), description.ModelGuid),
             };
         }
 
@@ -182,14 +182,15 @@ namespace VirtualVessel.Avatar.Vrchat
                 var faceShapes = new BlendShapeFaceShapes(objects.Renderers.OfType<SkinnedMeshRenderer>());
 
                 // The chains take their rest rotations now, in the T pose with the prefab's changes applied.
-                Transform[] added = CreateAddedObjects(prepared.Springs, objectsById, created);
-                springs = VrchatSpringBones.Build(prepared.Springs, objects.Root.transform, o => Find(o, objectsById, added), created);
+                Transform[] added = CreateAddedObjects(prepared.Motion, objectsById, created);
+                Func<SpringObject, Transform> find = o => Find(o, objectsById, added);
+                VrchatConstraints constraints = VrchatConstraints.Build(prepared.Motion, find);
+                springs = VrchatSpringBones.Build(prepared.Motion, objects.Root.transform, find, created);
+                var motion = new VrchatAvatarMotion(expressions, faceShapes.Names.Count > 0 ? faceShapes : null, constraints, springs);
                 var model = new VrchatAvatarModel(
                     objects,
                     rig,
-                    expressions,
-                    faceShapes.Names.Count > 0 ? faceShapes : null,
-                    springs,
+                    motion,
                     new AvatarModelInfo(prepared.Name, FormatName, "1", converted: false, new AvatarLicense(), null),
                     created);
 
@@ -243,14 +244,14 @@ namespace VirtualVessel.Avatar.Vrchat
 
         /// <summary>
         /// Creates the objects the prefab adds under the model that PhysBones and colliders use, parents
-        /// first (<see cref="VrchatSpringSetup.Added"/> keeps that order); one whose parent is missing is null.
+        /// first (<see cref="VrchatMotionSetup.Added"/> keeps that order); one whose parent is missing is null.
         /// </summary>
-        private static Transform[] CreateAddedObjects(VrchatSpringSetup springs, Dictionary<long, Component> objectsById, List<Object> created)
+        private static Transform[] CreateAddedObjects(VrchatMotionSetup setup, Dictionary<long, Component> objectsById, List<Object> created)
         {
-            var result = new Transform[springs.Added.Count];
+            var result = new Transform[setup.Added.Count];
             for (int i = 0; i < result.Length; i++)
             {
-                AddedObject added = springs.Added[i];
+                AddedObject added = setup.Added[i];
                 Transform parent = Find(added.Parent, objectsById, result);
                 if (parent == null)
                 {

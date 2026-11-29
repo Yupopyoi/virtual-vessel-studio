@@ -118,8 +118,8 @@ namespace VirtualVessel.Avatar.Tests
         [Test]
         public void Read_ReportsWhatCannotBeRead()
         {
-            Assert.That(Finding(true, AvatarImportTopic.Constraints).Count, Is.EqualTo(1));
-            Assert.That(Finding(false, AvatarImportTopic.UnsupportedConstraints).Detail, Is.EqualTo("Aim"));
+            Assert.That(Finding(true, AvatarImportTopic.Constraints).Count, Is.EqualTo(1), "Unity's rotation constraint");
+            Assert.That(Finding(false, AvatarImportTopic.UnsupportedConstraints).Detail, Is.EqualTo("Rotation, Aim"), "VRChat's, not applied yet");
             Assert.That(Finding(false, AvatarImportTopic.Contacts).Count, Is.EqualTo(1));
             Assert.That(Finding(false, AvatarImportTopic.OtherToolComponents).Count, Is.EqualTo(1));
             Assert.That(Finding(false, AvatarImportTopic.UnreadableTextures).Detail, Does.Contain("Body.psd"));
@@ -314,6 +314,13 @@ namespace VirtualVessel.Avatar.Tests
                 "  m_Script: {fileID: -926596935, guid: " + VrchatScripts.ConstraintsDllGuid + ", type: 3}\n" +
                 "  RotationAtRest: {x: 0, y: 0, z: 0}\n" +
                 "  AimAxis: {x: 0, y: 0, z: 1}\n" +
+                "--- !u!1818360609 &517\n" +
+                "RotationConstraint:\n" +
+                "  m_GameObject: {fileID: 501}\n" +
+                "  m_Weight: 1\n" +
+                "  m_Sources:\n" +
+                "  - sourceTransform: {fileID: 0}\n" +
+                "    weight: 1\n" +
                 "--- !u!114 &515\n" +
                 "MonoBehaviour:\n" +
                 "  m_GameObject: {fileID: 501}\n" +

@@ -105,7 +105,7 @@ namespace VirtualVessel.Avatar.Tests
             Transform hair = Node("hair", root);
             Transform tip = Node("tip", hair);
             tip.localPosition = new Vector3(0f, -0.1f, 0f);
-            var setup = new VrchatSpringSetup();
+            var setup = new VrchatMotionSetup();
             setup.PhysBones.Add(new PhysBoneSetup { Root = SpringObject.Model(1), Pull = 0.2f, Spring = 0.5f, Gravity = 1f });
 
             // A second PhysBone on the same bones is left out rather than fought over.

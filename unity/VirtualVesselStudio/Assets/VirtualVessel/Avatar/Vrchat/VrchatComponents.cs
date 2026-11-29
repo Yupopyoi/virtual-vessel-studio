@@ -33,7 +33,7 @@ namespace VirtualVessel.Avatar.Vrchat
 
         public int Colliders { get; }
 
-        /// <summary>Constraints of kinds this application applies.</summary>
+        /// <summary>Constraints this application applies: Unity's rotation constraints.</summary>
         public int Constraints { get; }
 
         public IReadOnlyList<VrchatConstraintKind> UnsupportedConstraints { get; }
@@ -65,6 +65,11 @@ namespace VirtualVessel.Avatar.Vrchat
             foreach (KeyValuePair<string, UnityYamlDocument> document in documents)
             {
                 YamlNode body = document.Value.Body;
+                if (document.Value.ClassId == VrchatMotionSetup.UnityRotationConstraintClass && !document.Value.Stripped)
+                {
+                    constraints++;
+                }
+
                 switch (Classify(document.Value, assets))
                 {
                     case VrchatComponent.PhysBone:

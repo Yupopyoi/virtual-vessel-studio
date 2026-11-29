@@ -260,7 +260,7 @@ Mesh       :  "Type:Mesh-><メッシュの名前>" + 衝突の番号
 
 ### 6.6 揺れもの（PhysBoneMapping）
 
-- プレハブとその元のPhysBoneを読み（`VrchatSpringSetup`）、`rootTransform`（なければ部品が付いたGameObject）から下の骨を揺らす。`ignoreTransforms`を除く。
+- プレハブとその元のPhysBoneを読み（`VrchatMotionSetup`）、`rootTransform`（なければ部品が付いたGameObject）から下の骨を揺らす。`ignoreTransforms`を除く。
 - 鎖：SpringBoneの1本は、枝分かれのない骨の並びである。そのため木を鎖に分ける（`VrchatSpringBones.Chains`）。子が2つ以上ある骨は、上の鎖の先端（動かない尾）とし、子ごとに鎖を始める。根に子が2つ以上あるとき、`multiChildType`が無視（0）なら根は動かさず、それ以外なら根は最初の子と1本の鎖になる。末端は、`endpointPosition`があれば、その位置に作った点を尾として動かし、なければ尾として動かさない。骨1本だけの鎖は動かないので作らない。2つのPhysBoneが同じ骨を動かすときは、先のものが持つ。
 - 値の写し方（純粋関数`VrchatSpringBones.ToJoint`、仮の式。決定記録2026-11-29）：
   - `stiffnessForce` = 4 × `pull`（advancedの積分のときは + 2 × `stiffness`）
@@ -362,6 +362,8 @@ public sealed class MaterialLook
 ### 6.14 コンストレイント
 
 - VRChatのコンストレイント（Position、Rotation、Parent、Aim）は、値を読み、揺れものの前に毎Frame当てる。最初の版は、RotationとParentだけを作り、ほかは読めないものに出す。
+- 実装（2026-11-29）での違い：確かめた5体に、VRChatのコンストレイントは1つもなかった。そのため、元の骨（Sources）の書き方を確かめられず、VRChatのコンストレイントは、どの種類もまだ当てずに読めないものに出す（`VrchatScripts.IsSupported`）。見本が手に入ったら作る。
+- 代わりに、Sajiが使うUnity自身の`RotationConstraint`（Class ID 1818360609）を当てる（`VrchatMotionSetup`が読み、`VrchatConstraints`が当てる）。式はUnityと同じ考え方：元の骨の世界の回転を重みで混ぜ、親の空間に直して`m_RotationOffset`を掛け、`m_AffectRotationX/Y/Z`が切の軸は`m_RotationAtRest`の角度にし、全体を`m_Weight`だけ静止の回転から動かす。角度はUnityのオイラー角。無効なもの（`m_Enabled`、`m_Active`が0）は当てない。読み取りの報告では、Unityの回転コンストレイントを「骨の連動」に数える。
 
 ---
 
@@ -532,6 +534,7 @@ tests/samples/fbx/              make_test_fbx.pyが作るTest用のFBX（Apache-
 - `bakeAxisConversion`を入れたFBX（6.5）。
 - PhysBoneからSpringBoneへの写し方の式（6.6）。仮の式で実装した。VRChatでの動きと見比べて直す。
 - UniVRMのSpringBoneの実行は、Vrm10Instanceなしで使えた（2026-11-29）。
+- VRChatのコンストレイントの元の骨の書き方（6.14）。見本のアバターが手に入ったら確かめて作る。
 - 揺れものの1Frameの時間：Burstなし（この開発PCのEditorの設定）で、Sajiの22本、45関節、コライダー9個が中央値0.36 ms。Burstありの値は測っていない（15章の目標0.3 ms）。
 - Poiyomiの近似の細かさ（6.7）。
 - 表情の候補の名前からの推し方（6.8）。語の一覧で、確かめた5体の喜怒哀驚が当たった（Sajiの驚きにあたるScaredは当てない）。利用者が直す画面は未定。
@@ -552,6 +555,7 @@ tests/samples/fbx/              make_test_fbx.pyが作るTest用のFBX（Apache-
 3. **口、瞬き、視線、表情。**
    - 実装の状況（2026-11-29）：`VrchatFaceSetup`（アバター設定の顔の設定をFile IDで読む）、`VrchatExpressionClips`（クリップの読み取りと名前からの推し）、`VrchatAvatarExpressions`（重ね方と視線）を実装した。顔の形を名前で動かす部品は、VRMと共通の`BlendShapeFaceShapes`に移した。確かめた5体で、口の5つの形、瞬き、表情（各3〜4個）が見つかった。目は、うーたんとSajiがアバター設定の回転、ぷち尚也とぷち柚希がHumanoidの目、Seedは目の骨がなく動かない。アプリでの見た目の確認はまだ。
 4. **揺れものとコンストレイント。**
+   - 実装の状況（2026-11-29）：PhysBoneを読み（`VrchatMotionSetup`）、鎖に分けてSpringBoneの値へ写し、UniVRMのSpringBoneの実行で動かす（`VrchatSpringBones`）。プレハブで足したコライダーのGameObjectも作る。Unityの回転コンストレイントを当てる（`VrchatConstraints`）。確かめた5体で、揺れものは0〜22本作られ、外れたものはなく、揺らしても値が壊れなかった。Sajiの回転コンストレイント2つも当てた。アプリでの揺れ方の確認はまだ。
 5. **見た目：** lilToonを入れ（SBOM）、[3]のlilToon、`AppearanceBuilder`、見た目の設定の画面、メッシュの表示の選択。
 6. **ほかのシェーダー：** VRChatの標準、Unityの標準、Poiyomiの近似、MToon。
 7. **ヘルプ：** VRMが同梱されていればVRMでもよいこと、規約の確かめ方。

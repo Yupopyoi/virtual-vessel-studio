@@ -127,10 +127,14 @@ namespace VirtualVessel.Avatar.Vrchat
             return body["ScaleAtRest"] != null ? VrchatConstraintKind.Scale : VrchatConstraintKind.Unknown;
         }
 
-        /// <summary>Whether this application applies constraints of <paramref name="kind"/> (detailed design 6.14).</summary>
+        /// <summary>
+        /// Whether this application applies VRChat constraints of <paramref name="kind"/> (detailed design 6.14).
+        /// None yet: no checked avatar has one, so how their sources are written is not known. Unity's own
+        /// rotation constraints are applied (<see cref="VrchatMotionSetup"/>).
+        /// </summary>
         public static bool IsSupported(VrchatConstraintKind kind)
         {
-            return kind == VrchatConstraintKind.Rotation || kind == VrchatConstraintKind.Parent;
+            return false;
         }
     }
 }

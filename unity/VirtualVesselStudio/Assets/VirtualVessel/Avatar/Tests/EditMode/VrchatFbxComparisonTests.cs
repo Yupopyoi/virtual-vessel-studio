@@ -180,7 +180,7 @@ namespace VirtualVessel.Avatar.Tests
 
             using IAvatarModel model = await new VrchatAvatarLoader().LoadAsync(package, System.Threading.CancellationToken.None);
             VrchatSpringBones springs = ((VrchatAvatarModel)model).Springs;
-            Debug.Log($"[Springs] {model.Info.Name}: {springs.Summary}");
+            Debug.Log($"[Springs] {model.Info.Name}: {springs.Summary}; {((VrchatAvatarModel)model).Constraints.Count} rotation constraints");
 
             // The secondary motion alone, after a warm-up. Apply also runs it with the Editor's frame time, which
             // is not controlled here. The jobs run without Burst when the Editor's Burst compilation is off.

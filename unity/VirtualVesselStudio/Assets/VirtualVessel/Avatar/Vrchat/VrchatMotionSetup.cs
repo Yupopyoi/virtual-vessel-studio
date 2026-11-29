@@ -6,7 +6,7 @@ namespace VirtualVessel.Avatar.Vrchat
 {
     /// <summary>
     /// A transform of the avatar: a node of the model by its file ID, or an object the prefab adds
-    /// (<see cref="VrchatSpringSetup.Added"/>) by its index. <see cref="IsNone"/> when it could not be found.
+    /// (<see cref="VrchatMotionSetup.Added"/>) by its index. <see cref="IsNone"/> when it could not be found.
     /// </summary>
     public readonly struct SpringObject
     {
@@ -18,7 +18,7 @@ namespace VirtualVessel.Avatar.Vrchat
 
         public long ModelFileId { get; }
 
-        /// <summary>The index in <see cref="VrchatSpringSetup.Added"/>, or -1.</summary>
+        /// <summary>The index in <see cref="VrchatMotionSetup.Added"/>, or -1.</summary>
         public int Added { get; }
 
         public bool IsNone => ModelFileId == 0 && Added < 0;
@@ -78,7 +78,7 @@ namespace VirtualVessel.Avatar.Vrchat
         public float MaxAngleZ { get; set; }
         public Vector3 LimitRotation { get; set; }
 
-        /// <summary>Indices in <see cref="VrchatSpringSetup.Colliders"/>.</summary>
+        /// <summary>Indices in <see cref="VrchatMotionSetup.Colliders"/>.</summary>
         public List<int> Colliders { get; } = new List<int>();
     }
 
@@ -95,12 +95,39 @@ namespace VirtualVessel.Avatar.Vrchat
     }
 
     /// <summary>
-    /// The avatar's PhysBones and colliders, read from the prefab and its sources (VRChat avatar import
-    /// detailed design 6.6), with the transforms they refer to: model nodes by file ID, and objects the prefab
-    /// adds by their local transforms, so loading can create them. Reading only; no Unity objects.
+    /// A Unity rotation constraint (VRChat avatar import detailed design 6.14): the constrained object, its
+    /// sources with their weights, and the Inspector's values (angles in degrees, as Unity's Euler angles).
     /// </summary>
-    public sealed class VrchatSpringSetup
+    public sealed class RotationConstraintSetup
     {
+        public SpringObject Target { get; set; }
+
+        public List<(SpringObject Source, float Weight)> Sources { get; } = new List<(SpringObject, float)>();
+
+        public float Weight { get; set; } = 1f;
+
+        public Vector3 RotationAtRest { get; set; }
+
+        public Vector3 RotationOffset { get; set; }
+
+        public bool AffectX { get; set; } = true;
+
+        public bool AffectY { get; set; } = true;
+
+        public bool AffectZ { get; set; } = true;
+    }
+
+    /// <summary>
+    /// What moves an avatar after its pose and face, read from the prefab and its sources (VRChat avatar
+    /// import detailed design 6.6, 6.14): PhysBones and their colliders, and Unity rotation constraints, with
+    /// the transforms they refer to: model nodes by file ID, and objects the prefab adds by their local
+    /// transforms, so loading can create them. Reading only; no Unity objects.
+    /// </summary>
+    public sealed class VrchatMotionSetup
+    {
+        /// <summary>Unity's class ID of RotationConstraint in scene and prefab files.</summary>
+        public const int UnityRotationConstraintClass = 1818360609;
+
         // Prefab objects nest at most this deep under a model node; deeper ones are left out.
         private const int MaxAddedDepth = 16;
 
@@ -113,24 +140,30 @@ namespace VirtualVessel.Avatar.Vrchat
 
         public List<AddedObject> Added { get; } = new List<AddedObject>();
 
+        public List<RotationConstraintSetup> RotationConstraints { get; } = new List<RotationConstraintSetup>();
+
         /// <summary>PhysBones whose root is not on this model, left out.</summary>
         public int Unresolved { get; private set; }
 
-        public static VrchatSpringSetup None { get; } = new VrchatSpringSetup();
+        public static VrchatMotionSetup None { get; } = new VrchatMotionSetup();
 
         /// <summary>Reads every PhysBone of <paramref name="documents"/> (the prefab and its sources) on the model <paramref name="modelGuid"/>.</summary>
-        public static VrchatSpringSetup Read(
+        public static VrchatMotionSetup Read(
             PrefabResolver resolver,
             IReadOnlyDictionary<string, UnityAsset> assets,
             IReadOnlyList<KeyValuePair<string, UnityYamlDocument>> documents,
             string modelGuid)
         {
-            var setup = new VrchatSpringSetup();
+            var setup = new VrchatMotionSetup();
             foreach (KeyValuePair<string, UnityYamlDocument> document in documents)
             {
                 if (VrchatComponents.Classify(document.Value, assets) == VrchatComponent.PhysBone)
                 {
                     setup.ReadPhysBone(resolver, document.Key, document.Value.Body, modelGuid);
+                }
+                else if (document.Value.ClassId == UnityRotationConstraintClass && !document.Value.Stripped)
+                {
+                    setup.ReadRotationConstraint(resolver, document.Key, document.Value.Body, modelGuid);
                 }
             }
 
@@ -188,6 +221,45 @@ namespace VirtualVessel.Avatar.Vrchat
             }
 
             PhysBones.Add(physBone);
+        }
+
+        private void ReadRotationConstraint(PrefabResolver resolver, string prefabGuid, YamlNode body, string modelGuid)
+        {
+            // An inactive or disabled constraint does nothing in Unity either.
+            if (Int(body, "m_Enabled", 1) == 0 || Int(body, "m_Active", 1) == 0)
+            {
+                return;
+            }
+
+            SpringObject target = Find(resolver, prefabGuid, body, "m_GameObject", modelGuid);
+            if (target.IsNone)
+            {
+                return;
+            }
+
+            var constraint = new RotationConstraintSetup
+            {
+                Target = target,
+                Weight = body["m_Weight"] != null ? Float(body, "m_Weight") : 1f,
+                RotationAtRest = Vector(body["m_RotationAtRest"]),
+                RotationOffset = Vector(body["m_RotationOffset"]),
+                AffectX = Int(body, "m_AffectRotationX", 1) != 0,
+                AffectY = Int(body, "m_AffectRotationY", 1) != 0,
+                AffectZ = Int(body, "m_AffectRotationZ", 1) != 0,
+            };
+            foreach (YamlNode source in body["m_Sources"]?.Items ?? new YamlNode[0])
+            {
+                SpringObject found = FindRef(resolver, prefabGuid, source["sourceTransform"], modelGuid);
+                if (!found.IsNone)
+                {
+                    constraint.Sources.Add((found, source["weight"] != null ? Float(source, "weight") : 1f));
+                }
+            }
+
+            if (constraint.Sources.Count > 0)
+            {
+                RotationConstraints.Add(constraint);
+            }
         }
 
         private int ReadCollider(PrefabResolver resolver, string prefabGuid, YamlNode reference, string modelGuid)
@@ -348,9 +420,9 @@ namespace VirtualVessel.Avatar.Vrchat
             return node[field] != null && node[field].TryGetFloat(out float value) ? value : 0f;
         }
 
-        private static int Int(YamlNode node, string field)
+        private static int Int(YamlNode node, string field, int otherwise = 0)
         {
-            return node[field] != null && node[field].TryGetLong(out long value) ? (int)value : 0;
+            return node[field] != null && node[field].TryGetLong(out long value) ? (int)value : otherwise;
         }
     }
 }

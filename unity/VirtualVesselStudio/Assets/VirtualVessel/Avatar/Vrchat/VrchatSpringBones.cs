@@ -207,7 +207,7 @@ namespace VirtualVessel.Avatar.Vrchat
         /// transform of a <see cref="SpringObject"/>; <paramref name="created"/> receives the objects made
         /// for endpoints, destroyed with the model.
         /// </summary>
-        internal static VrchatSpringBones Build(VrchatSpringSetup setup, Transform root, Func<SpringObject, Transform> find, List<Object> created)
+        internal static VrchatSpringBones Build(VrchatMotionSetup setup, Transform root, Func<SpringObject, Transform> find, List<Object> created)
         {
             var springs = new List<FastSpringBoneSpring>();
             var claimed = new HashSet<Transform>();
@@ -265,7 +265,7 @@ namespace VirtualVessel.Avatar.Vrchat
             return new VrchatSpringBones(springs.ToArray(), root, summary);
         }
 
-        private static FastSpringBoneCollider[] Colliders(VrchatSpringSetup setup, PhysBoneSetup physBone, Func<SpringObject, Transform> find)
+        private static FastSpringBoneCollider[] Colliders(VrchatMotionSetup setup, PhysBoneSetup physBone, Func<SpringObject, Transform> find)
         {
             var result = new List<FastSpringBoneCollider>();
             foreach (int index in physBone.Colliders)
