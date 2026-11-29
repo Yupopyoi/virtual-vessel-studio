@@ -16,7 +16,7 @@ namespace VirtualVessel.Avatar
         private readonly Transform _root;
         private readonly Transform[] _bones = new Transform[AvatarBones.Count];
         private readonly Quaternion[] _reference = new Quaternion[AvatarBones.Count];
-        private readonly float[] _lengths = new float[AvatarBones.Count];
+        private readonly float[] _lengths;
         private readonly Quaternion[] _rotations = new Quaternion[AvatarBones.Count];
         private readonly bool[] _set = new bool[AvatarBones.Count];
 
@@ -37,8 +37,6 @@ namespace VirtualVessel.Avatar
                 throw new ArgumentNullException(nameof(bones));
             }
 
-            var depths = new int[AvatarBones.Count];
-            int count = 0;
             foreach (KeyValuePair<AvatarBone, Transform> pair in bones)
             {
                 int i = (int)pair.Key;
@@ -51,39 +49,10 @@ namespace VirtualVessel.Avatar
                 _reference[i] = reference != null && reference.TryGetValue(pair.Key, out Quaternion r)
                     ? r
                     : Quaternion.Inverse(root.rotation) * pair.Value.rotation;
-                depths[i] = DepthOf(pair.Value, root);
-                count++;
             }
 
-            for (int i = 0; i < AvatarBones.Count; i++)
-            {
-                if (_bones[i] == null)
-                {
-                    continue;
-                }
-
-                foreach (AvatarBone child in AvatarBones.ChildCandidates((AvatarBone)i))
-                {
-                    Transform childBone = _bones[(int)child];
-                    if (childBone != null)
-                    {
-                        _lengths[i] = Vector3.Distance(_bones[i].position, childBone.position);
-                        break;
-                    }
-                }
-            }
-
-            _order = new int[count];
-            int next = 0;
-            for (int i = 0; i < AvatarBones.Count; i++)
-            {
-                if (_bones[i] != null)
-                {
-                    _order[next++] = i;
-                }
-            }
-
-            Array.Sort(_order, (a, b) => depths[a] != depths[b] ? depths[a].CompareTo(depths[b]) : a.CompareTo(b));
+            _lengths = RigBones.Lengths(_bones);
+            _order = RigBones.ParentFirstOrder(_bones, root);
         }
 
         public bool Has(AvatarBone bone)
@@ -164,17 +133,6 @@ namespace VirtualVessel.Avatar
             }
 
             return result;
-        }
-
-        private static int DepthOf(Transform bone, Transform root)
-        {
-            int depth = 0;
-            for (Transform current = bone; current != null && current != root; current = current.parent)
-            {
-                depth++;
-            }
-
-            return depth;
         }
     }
 }

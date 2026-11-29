@@ -96,7 +96,7 @@ namespace VirtualVessel.Avatar.Vrchat
             foreach (KeyValuePair<Transform, (Vector3 Position, Quaternion Rotation, Vector3 Scale)> t in transforms)
             {
                 t.Key.localPosition = t.Value.Position;
-                t.Key.localRotation = Normalized(t.Value.Rotation);
+                t.Key.localRotation = VrchatReferencePose.Normalized(t.Value.Rotation);
                 t.Key.localScale = t.Value.Scale;
             }
 
@@ -260,12 +260,6 @@ namespace VirtualVessel.Avatar.Vrchat
         private static bool TryFloat(string text, out float value)
         {
             return float.TryParse(text, NumberStyles.Float, CultureInfo.InvariantCulture, out value);
-        }
-
-        private static Quaternion Normalized(Quaternion q)
-        {
-            float length = Mathf.Sqrt(q.x * q.x + q.y * q.y + q.z * q.z + q.w * q.w);
-            return length > 1e-6f ? new Quaternion(q.x / length, q.y / length, q.z / length, q.w / length) : Quaternion.identity;
         }
     }
 }

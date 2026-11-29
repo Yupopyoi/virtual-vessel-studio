@@ -13,7 +13,7 @@ namespace VirtualVessel.Avatar.Vrm
     {
         private readonly Transform _root;
         private readonly Transform[] _bones = new Transform[AvatarBones.Count];
-        private readonly float[] _lengths = new float[AvatarBones.Count];
+        private readonly float[] _lengths;
         private readonly Quaternion[] _rotations = new Quaternion[AvatarBones.Count];
         private readonly bool[] _set = new bool[AvatarBones.Count];
 
@@ -32,39 +32,8 @@ namespace VirtualVessel.Avatar.Vrm
                 }
             }
 
-            int count = 0;
-            var depths = new int[AvatarBones.Count];
-            for (int i = 0; i < AvatarBones.Count; i++)
-            {
-                if (_bones[i] == null)
-                {
-                    continue;
-                }
-
-                count++;
-                depths[i] = DepthOf(_bones[i], root);
-                foreach (AvatarBone child in AvatarBones.ChildCandidates((AvatarBone)i))
-                {
-                    Transform childBone = _bones[(int)child];
-                    if (childBone != null)
-                    {
-                        _lengths[i] = Vector3.Distance(_bones[i].position, childBone.position);
-                        break;
-                    }
-                }
-            }
-
-            _order = new int[count];
-            int next = 0;
-            for (int i = 0; i < AvatarBones.Count; i++)
-            {
-                if (_bones[i] != null)
-                {
-                    _order[next++] = i;
-                }
-            }
-
-            Array.Sort(_order, (a, b) => depths[a] != depths[b] ? depths[a].CompareTo(depths[b]) : a.CompareTo(b));
+            _lengths = RigBones.Lengths(_bones);
+            _order = RigBones.ParentFirstOrder(_bones, root);
         }
 
         public bool Has(AvatarBone bone)
@@ -118,17 +87,6 @@ namespace VirtualVessel.Avatar.Vrm
                     _set[i] = false;
                 }
             }
-        }
-
-        private static int DepthOf(Transform bone, Transform root)
-        {
-            int depth = 0;
-            for (Transform current = bone; current != null && current != root; current = current.parent)
-            {
-                depth++;
-            }
-
-            return depth;
         }
     }
 }
