@@ -339,6 +339,28 @@
     overflow: hidden;
 }
 
+/* The avatar named in the unregister dialog (user's report, 2026-11-29): a small thumbnail, then the name. */
+.vv-avatar-card__removed {
+    flex-direction: row;
+    align-items: center;
+    margin-top: var(--vv-space-m);
+}
+
+.vv-avatar-card__removed-thumbnail {
+    width: 48px;
+    height: 48px;
+    flex-shrink: 0;
+    margin-right: var(--vv-space-s);
+    border-radius: var(--vv-radius-s);
+    background-color: var(--vv-color-surface-3);
+}
+
+.vv-avatar-card__removed-name {
+    flex-shrink: 1;
+    white-space: normal;
+    -unity-font-style: bold;
+}
+
 /* Register and the sample, one above the other, at the right like any row's control. */
 .vv-avatar-card__register-buttons {
     flex-direction: column;

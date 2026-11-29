@@ -585,6 +585,8 @@ namespace VirtualVessel.UI.Tests
             Submit(card.RemoveButton);
             yield return null;
             Assert.That(_root.Dialogs.Current, Is.Not.Null);
+            Label named = _root.Dialogs.Current.Q<Label>(className: AvatarCard.RemovedNameClass);
+            Assert.That(named?.text, Is.EqualTo("A"), "The dialog names the avatar it unregisters.");
             Submit(_root.Dialogs.Current.Confirm);
             yield return null;
             yield return null;

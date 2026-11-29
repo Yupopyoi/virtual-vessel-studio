@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.IO;
+using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
 using UnityEngine;
@@ -121,6 +122,11 @@ namespace VirtualVessel.UI.Screens
 
         /// <summary>The two register buttons, one above the other: side by side they overflowed the 260px control (user's report, 2026-11-22).</summary>
         public const string RegisterButtonsClass = UssClass + "__register-buttons";
+
+        /// <summary>The avatar named in the unregister dialog: its thumbnail and its name in one row.</summary>
+        public const string RemovedAvatarClass = UssClass + "__removed";
+        public const string RemovedThumbnailClass = UssClass + "__removed-thumbnail";
+        public const string RemovedNameClass = UssClass + "__removed-name";
 
         private readonly IAvatarService _avatars;
         private readonly IFileDialog _files;
@@ -557,13 +563,41 @@ namespace VirtualVessel.UI.Screens
 
             await Guarded(async () =>
             {
-                if (_services?.Dialogs != null && !await _services.Dialogs.ConfirmAsync(AvatarStrings.RemoveTitle, AvatarStrings.RemoveBody, AvatarStrings.RemoveButton, ConfirmStyle.Danger))
+                if (_services?.Dialogs != null && !await _services.Dialogs.ConfirmAsync(
+                    AvatarStrings.RemoveTitle, AvatarStrings.RemoveBody, AvatarStrings.RemoveButton, ConfirmStyle.Danger, CancellationToken.None, RemovedAvatar(current)))
                 {
                     return;
                 }
 
                 await _avatars.RemoveAsync(current, CancellationToken.None);
             });
+        }
+
+        /// <summary>
+        /// Which avatar is unregistered: its thumbnail, when it has one, and its name, so the dialog does not
+        /// depend on the card behind it (user's report, 2026-11-29). The thumbnail is the card's own texture,
+        /// shown while the dialog is open.
+        /// </summary>
+        private VisualElement RemovedAvatar(string avatarId)
+        {
+            string name = _avatars.Avatars.Value.FirstOrDefault(e => e.Id == avatarId)?.DisplayName;
+            var row = new VisualElement();
+            row.AddToClassList(RemovedAvatarClass);
+            if (_thumbnailTexture != null)
+            {
+                var image = new Image { image = _thumbnailTexture, scaleMode = ScaleMode.ScaleToFit, pickingMode = PickingMode.Ignore };
+                image.AddToClassList(RemovedThumbnailClass);
+                row.Add(image);
+            }
+
+            // The model's own name is shown as written, never parsed as markup.
+            Label label = string.IsNullOrWhiteSpace(name)
+                ? Ui.Text(AvatarStrings.Unusable, "vv-text-body", RemovedNameClass)
+                : new Label(name) { enableRichText = false };
+            label.AddToClassList("vv-text-body");
+            label.AddToClassList(RemovedNameClass);
+            row.Add(label);
+            return row;
         }
 
         /// <summary>Runs one operation at a time, with the buttons disabled, and reports what fails unexpectedly.</summary>
