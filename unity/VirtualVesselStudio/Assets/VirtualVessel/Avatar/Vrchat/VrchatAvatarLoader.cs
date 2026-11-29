@@ -14,7 +14,7 @@ namespace VirtualVessel.Avatar.Vrchat
     /// <summary>
     /// Builds a VRChat avatar from its unitypackage (VRChat avatar import detailed design 8.2): the package
     /// read, the avatar's prefab and model resolved, the FBX built as Unity would, the prefab's changes
-    /// applied, a provisional look, and the normalized skeleton. Reading runs off the main thread; Unity
+    /// applied, its materials drawn with lilToon, and the normalized skeleton. Reading runs off the main thread; Unity
     /// objects are made on it. The package is extracted into a temporary folder that is deleted afterwards.
     /// </summary>
     public sealed class VrchatAvatarLoader : IAvatarLoader
@@ -79,7 +79,7 @@ namespace VirtualVessel.Avatar.Vrchat
             public ModelImporterSettings Model;
             public FbxScene Scene;
             public IReadOnlyList<ModelModification> Changes;
-            public Dictionary<string, ProvisionalMaterial> Materials;
+            public PreparedLooks Looks;
             public IReadOnlyList<ExpressionClip> Clips;
             public VrchatMotionSetup Motion;
         }
@@ -149,7 +149,7 @@ namespace VirtualVessel.Avatar.Vrchat
                 Model = model,
                 Scene = scene,
                 Changes = changes,
-                Materials = VrchatProvisionalLook.Read(package.Assets, references),
+                Looks = VrchatLook.Read(package.Assets, references),
                 Clips = VrchatExpressionClips.Read(package.Assets, UnityYamlLimits.Default, VrchatPackageScanner.MaxTextBytes),
                 Motion = VrchatMotionSetup.Read(resolver, package.Assets, resolver.DocumentsWithSources(id).ToList(), description.ModelGuid),
             };
@@ -162,7 +162,8 @@ namespace VirtualVessel.Avatar.Vrchat
             VrchatSpringBones springs = null;
             try
             {
-                Dictionary<string, Material> materials = VrchatProvisionalLook.Build(prepared.Materials, created);
+                AvatarShaderCatalog catalog = AvatarShaderCatalog.Load();
+                Dictionary<string, Material> materials = VrchatLook.Build(prepared.Looks, name => AvatarShaderCatalog.Find(catalog, name), created);
                 IReadOnlyDictionary<string, UnityObjectRef> remaps = prepared.Model.MaterialRemaps;
                 objects = FbxSceneLoader.Build(prepared.Scene, prepared.Name, prepared.Model.Meshes.SortHierarchyByName, name =>
                     remaps.TryGetValue(name, out UnityObjectRef remap) && remap.Guid != null && materials.TryGetValue(remap.Guid, out Material m) ? m : null);

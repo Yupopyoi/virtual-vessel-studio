@@ -167,6 +167,26 @@ namespace VirtualVessel.Avatar.Tests
         }
 
         /// <remarks>
+        /// Every material of the checked avatars must be drawn with lilToon (no fallback); what each became is
+        /// logged for review.
+        /// </remarks>
+        [TestCaseSource(nameof(Packages))]
+        public async System.Threading.Tasks.Task Loader_DrawsEveryMaterialWithLilToon(string package)
+        {
+            if (!File.Exists(package))
+            {
+                Assert.Ignore($"No package at {package}.");
+            }
+
+            using IAvatarModel model = await new VrchatAvatarLoader().LoadAsync(package, System.Threading.CancellationToken.None);
+            var materials = model.Root.GetComponentsInChildren<Renderer>(true).SelectMany(r => r.sharedMaterials).Where(m => m != null).Distinct().ToList();
+            string lines = string.Join("\n", materials.Select(m => $"  {m.name}: {m.shader.name}, main {(m.mainTexture != null ? m.mainTexture.name : "none")}, queue {m.renderQueue}"));
+            Debug.Log($"[Looks] {model.Info.Name}: {materials.Count} materials\n{lines}");
+
+            Assert.That(materials.Where(m => !m.shader.name.Contains("lilToon")).Select(m => m.name), Is.Empty, lines);
+        }
+
+        /// <remarks>
         /// Every checked avatar but Seed has PhysBones (2026-11-29). The avatar turns and sways for two
         /// seconds; every moved bone must stay finite, and the per-frame cost is logged.
         /// </remarks>

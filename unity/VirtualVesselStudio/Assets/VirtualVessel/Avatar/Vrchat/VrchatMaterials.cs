@@ -99,7 +99,7 @@ namespace VirtualVessel.Avatar.Vrchat
             }
         }
 
-        private static string ShaderName(UnityYamlDocument material, IReadOnlyDictionary<string, UnityAsset> assets, long maxTextBytes)
+        internal static string ShaderName(UnityYamlDocument material, IReadOnlyDictionary<string, UnityAsset> assets, long maxTextBytes)
         {
             if (material.Body["m_Shader"] != null && material.Body["m_Shader"].TryGetObjectRef(out UnityObjectRef shader)
                 && shader.Guid != null && assets.TryGetValue(shader.Guid, out UnityAsset asset)

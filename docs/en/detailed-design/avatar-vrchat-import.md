@@ -325,6 +325,12 @@ public sealed class MaterialLook
 - `ShaderCatalog` (ScriptableObject) references the shaders the application includes. Referenced shaders are included in builds (`Shader.Find` alone can lose them).
 - Only the lilToon variants used with URP are included (opaque, cutout, transparent, with outline). Unused features such as glitter are turned off in lilToon's settings to keep builds small.
 - Images are loaded according to their `.meta` settings (sRGB, wrap, filter, maximum size). Only PNG and JPEG are read.
+- Implementation (2026-11-29, `VrchatMaterialLooks`, `VrchatLook`, `AvatarShaderCatalog`):
+  - A lilToon material's variant (plain, Cutout, transparent, each with or without an outline; Lite and the one- and two-pass transparent variants map to the nearest) comes from its shader GUID (lilToon 2.4.1's `.shader.meta` values, kept as constants), and every saved value (numbers, colors, images with their tiling) and its drawing order (`m_CustomRenderQueue`) are carried over as they are. Values the shader lacks are skipped. A lilToon material of an unknown GUID takes its saved `_TransparentMode`, without an outline (every material keeps outline values, so they do not tell).
+  - Other shaders carry over only the main image and color, `_Cutoff`, `_Cull`, and emission (when it has an image and a color). The render mode (opaque, Cutout, transparent) comes from the material's `RenderType` tag, else its drawing order (Cutout from 2450, transparent from 3000), else Poiyomi's and Unity Standard's `_Mode`. The order alone misleads (Saji's lashes are transparent, but the author put them at 2001). The author's order is kept. VRChat's Toon Lit has no shadow; Poiyomi gets a shadow strength of 0.6, Unity's Standard and unknown shaders 0.3.
+  - Normal maps are read as they are (linear). On PC lilToon takes a normal from `a × r` and `g`, so a PNG with alpha 1 reads correctly.
+  - `Resources/AvatarShaderCatalog.asset` references the shaders so builds include them. When one is missing, URP's Unlit draws the image and color only (the avatar still shows). Whether release builds include them is not checked yet.
+  - In the five checked avatars, every material is drawn with lilToon (U-tan's two with outlines, Saji's lashes transparent and shirt Cutout).
 
 ### 6.11 Avatar Profile (added fields)
 
@@ -561,5 +567,6 @@ Each step includes its tests and is committed (CLAUDE.md 29.2).
 4. **Secondary motion and constraints.**
    - Status (2026-11-29): PhysBones are read (`VrchatMotionSetup`), split into chains, mapped to SpringBone values, and run by UniVRM's SpringBone runtime (`VrchatSpringBones`). Collider GameObjects the prefab adds are made too. Unity's rotation constraints are applied (`VrchatConstraints`). In the five checked avatars, 0 to 22 chains were made with none left out, and swaying kept every value finite. Saji's two rotation constraints are applied. Not yet seen in the application.
 5. **Appearance:** add lilToon (SBOM), [3] for lilToon, `AppearanceBuilder`, the appearance settings screen, and choosing which meshes are shown.
+   - Status (2026-11-29): lilToon is installed by UPM (decision record). Mapping and building the materials (the implementation of 6.10) is done; `VrchatLook` builds them, and the name `AppearanceBuilder` is not used. The appearance settings screen and choosing which meshes are shown come after the screen text is proofread.
 6. **Other shaders:** VRChat standard, Unity standard, the Poiyomi approximation, MToon.
 7. **Help:** a VRM included with the work may be used instead, and how to check the terms.

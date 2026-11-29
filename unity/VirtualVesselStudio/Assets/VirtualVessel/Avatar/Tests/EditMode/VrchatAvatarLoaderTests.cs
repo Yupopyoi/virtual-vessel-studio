@@ -16,7 +16,7 @@ namespace VirtualVessel.Avatar.Tests
 {
     /// <summary>
     /// A whole VRChat avatar loaded from a self-made package around the test FBX (VRChat avatar import
-    /// detailed design 8.2): the prefab's changes, the provisional look, and the normalized skeleton.
+    /// detailed design 8.2): the prefab's changes, the look drawn with lilToon, and the normalized skeleton.
     /// </summary>
     public sealed class VrchatAvatarLoaderTests
     {
@@ -93,6 +93,8 @@ namespace VirtualVessel.Avatar.Tests
             Assert.That(root.Find("Armature/Hips/Spine/Chest/Neck/Head/Prop").gameObject.activeSelf, Is.False, "the prefab hides Prop");
             Assert.That(((Vector4)body.sharedMaterials[0].color - new Vector4(0.2f, 0.4f, 0.8f, 1f)).magnitude, Is.LessThan(1e-3f), "Cloth through the model's remap");
             Assert.That(body.sharedMaterials[1].mainTexture, Is.Not.Null, "Skin through the prefab's slot, with its texture");
+            Assert.That(body.sharedMaterials[0].shader.name, Is.EqualTo("lilToon"), "drawn with lilToon, from the shader catalog");
+            Assert.That(body.sharedMaterials[0].GetFloat("_ShadowStrength"), Is.EqualTo(0.3f).Within(1e-5f), "Unity's Standard shader: a weak shadow");
             Assert.That(body.enabled, Is.False, "hidden until placed");
 
             model.SetVisible(true);

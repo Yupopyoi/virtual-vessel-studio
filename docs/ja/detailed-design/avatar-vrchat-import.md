@@ -325,6 +325,12 @@ public sealed class MaterialLook
 - `ShaderCatalog`（ScriptableObject）が、アプリが持つシェーダーを参照する。参照しておくと、Buildに含まれる（`Shader.Find`だけでは消えることがあるため）。
 - lilToonは、URPで使う種類だけを入れる（不透明、Cutout、半透明、輪郭線つき）。ラメ等の使わない機能は、lilToonの設定で切ってBuildを小さくする。
 - 画像は、`.meta`の設定（sRGB、繰り返し、Filter、最大の大きさ）に合わせて読み込む。PNGとJPEGだけを読む。
+- 実装（2026-11-29、`VrchatMaterialLooks`、`VrchatLook`、`AvatarShaderCatalog`）：
+  - lilToonのマテリアルは、シェーダーのGUID（lilToon 2.4.1の`.shader.meta`の値を定数で持つ）から種類（通常、Cutout、半透明、それぞれの輪郭線つき。Lite、1パスと2パスの半透明は近い種類へ）を決め、保存された値（数、色、画像と繰り返し）と描く順（`m_CustomRenderQueue`）をすべてそのまま写す。シェーダーにない値は飛ばす。知らないGUIDのlilToonは、保存された`_TransparentMode`で決め、輪郭線はなしとする（どのマテリアルも輪郭線の値を持つため、値からは分からない）。
+  - ほかのシェーダーは、主な画像と色、`_Cutoff`、`_Cull`、発光（画像と色があるとき）だけを写す。描き方（不透明、Cutout、半透明）は、マテリアルの`RenderType`の印、なければ描く順（2450からCutout、3000から半透明）、なければPoiyomiとUnity標準の`_Mode`で決める。描く順だけでは誤る（Sajiのまつ毛は半透明だが、作者が2001に置いている）。作者の描く順は残す。VRChatのToon Litは影なし、Poiyomiは影の強さ0.6、Unityの標準と不明は0.3。
+  - 法線の画像は、そのまま（Linear）読む。lilToonはPCで`a × r`と`g`から法線を求めるため、アルファが1のPNGでも正しく読める。
+  - シェーダーは、`Resources/AvatarShaderCatalog.asset`が参照し、Buildに含める。見つからないときはURPのUnlitで画像と色だけを描く（アバターは見える）。リリースのBuildで含まれるかは、まだ確かめていない。
+  - 確かめた5体で、すべてのマテリアルがlilToonで描かれた（うーたんは輪郭線つきの2つ、Sajiのまつ毛は半透明、シャツはCutout）。
 
 ### 6.11 Avatar Profile（追加の項目）
 
@@ -561,5 +567,6 @@ tests/samples/fbx/              make_test_fbx.pyが作るTest用のFBX（Apache-
 4. **揺れものとコンストレイント。**
    - 実装の状況（2026-11-29）：PhysBoneを読み（`VrchatMotionSetup`）、鎖に分けてSpringBoneの値へ写し、UniVRMのSpringBoneの実行で動かす（`VrchatSpringBones`）。プレハブで足したコライダーのGameObjectも作る。Unityの回転コンストレイントを当てる（`VrchatConstraints`）。確かめた5体で、揺れものは0〜22本作られ、外れたものはなく、揺らしても値が壊れなかった。Sajiの回転コンストレイント2つも当てた。アプリでの揺れ方の確認はまだ。
 5. **見た目：** lilToonを入れ（SBOM）、[3]のlilToon、`AppearanceBuilder`、見た目の設定の画面、メッシュの表示の選択。
+   - 実装の状況（2026-11-29）：lilToonはUPMで入れた（決定記録）。マテリアルの写し方と組み立て（6.10の実装）は済み。`AppearanceBuilder`の名前は使わず、`VrchatLook`が組み立てる。見た目の設定の画面とメッシュの表示の選択は、画面の文章の校正の後に作る。
 6. **ほかのシェーダー：** VRChatの標準、Unityの標準、Poiyomiの近似、MToon。
 7. **ヘルプ：** VRMが同梱されていればVRMでもよいこと、規約の確かめ方。
