@@ -25,6 +25,8 @@ namespace VirtualVessel.Avatar.Tests
         private const string ClothGuid = "c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3";
         private const string SkinGuid = "d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4";
         private const string TextureGuid = "e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5";
+        private const string SmileClipGuid = "f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6";
+        private const string SmileOffClipGuid = "a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7";
 
         // Node, parent, and Unity's Humanoid name for the bones of the test rig.
         private static readonly string[][] s_bones =
@@ -63,6 +65,8 @@ namespace VirtualVessel.Avatar.Tests
             entries.AddRange(Asset(ClothGuid, "Assets/Rig/Cloth.mat", "guid: " + ClothGuid, Material("Cloth", null, "{r: 0.2, g: 0.4, b: 0.8, a: 1}")));
             entries.AddRange(Asset(SkinGuid, "Assets/Rig/Skin.mat", "guid: " + SkinGuid, Material("Skin", TextureGuid, "{r: 1, g: 1, b: 1, a: 1}")));
             entries.AddRange(Asset(TextureGuid, "Assets/Rig/Skin.png", "guid: " + TextureGuid, png));
+            entries.AddRange(Asset(SmileClipGuid, "Assets/Rig/Face/smile.anim", "guid: " + SmileClipGuid, Clip("smile", 80f)));
+            entries.AddRange(Asset(SmileOffClipGuid, "Assets/Rig/Face/smile_off.anim", "guid: " + SmileOffClipGuid, Clip("smile_off", 0f)));
             _package = Path.Combine(_folder, "test-avatar.unitypackage");
             File.WriteAllBytes(_package, Package(entries));
         }
@@ -113,6 +117,55 @@ namespace VirtualVessel.Avatar.Tests
             var lowered = new Vector3(-(0.05f + 0.25f * Mathf.Cos(Mathf.PI / 6f)), 1.40f - 0.125f, 0f);
             Assert.That(Vector3.Distance(lowerArm.position, lowered), Is.LessThan(1e-4f), $"lowered, at {lowerArm.position}");
             Assert.That(model.Rig.BoneLength(AvatarBone.LeftUpperArm), Is.EqualTo(0.25f).Within(1e-4f));
+        }
+
+        [Test]
+        public async Task LoadAsync_MovesTheMouthBlinkAndExpressionsFromThePrefabsValues()
+        {
+            var loader = new VrchatAvatarLoader(Path.Combine(_folder, "temp"));
+            using IAvatarModel model = await loader.LoadAsync(_package, CancellationToken.None);
+            var body = model.Root.Find("Body").GetComponent<SkinnedMeshRenderer>();
+            IAvatarExpressions expressions = model.Expressions;
+
+            Assert.That(expressions.Has(AvatarExpression.Aa) && expressions.Has(AvatarExpression.Blink) && expressions.Has(AvatarExpression.Happy), Is.True);
+            Assert.That(expressions.Has(AvatarExpression.Ih), Is.False, "the descriptor names no shape for it");
+            Assert.That(body.GetBlendShapeWeight(0), Is.EqualTo(20f), "the prefab's Smile value");
+
+            expressions.SetWeight(AvatarExpression.Happy, 0.5f);
+            expressions.SetWeight(AvatarExpression.Blink, 1f);
+            model.Apply();
+
+            Assert.That(body.GetBlendShapeWeight(0), Is.EqualTo(50f).Within(1e-3f), "half way from the prefab's 20 to the clip's 80; not smile_off");
+            Assert.That(body.GetBlendShapeWeight(1), Is.EqualTo(100f).Within(1e-3f), "Blink, by the descriptor's eyelid index");
+
+            expressions.SetWeight(AvatarExpression.Happy, 0f);
+            expressions.SetWeight(AvatarExpression.Blink, 0f);
+            expressions.SetWeight(AvatarExpression.Aa, 1f);
+            model.Apply();
+
+            Assert.That(body.GetBlendShapeWeight(0), Is.EqualTo(100f).Within(1e-3f), "Aa is Smile in the descriptor");
+            Assert.That(body.GetBlendShapeWeight(1), Is.EqualTo(0f).Within(1e-3f));
+        }
+
+        [Test]
+        public async Task LoadAsync_TurnsTheDescriptorsEyesByItsRotations()
+        {
+            var loader = new VrchatAvatarLoader(Path.Combine(_folder, "temp"));
+            using IAvatarModel model = await loader.LoadAsync(_package, CancellationToken.None);
+
+            // The test rig has no eyes; the descriptor names the two Hair nodes as eyes.
+            Transform left = model.Root.Find("Armature/Hips/Spine/Chest/Neck/Head/Hair");
+            Transform right = model.Root.Find("Armature/Hips/Spine/Chest/Neck/Head/Hair 1");
+            model.Expressions.SetLook(1f, 0f);
+            model.Apply();
+
+            Assert.That(Quaternion.Angle(left.localRotation, Quaternion.AngleAxis(30f, Vector3.up)), Is.LessThan(0.01f), "fully to the avatar's right");
+            Assert.That(Quaternion.Angle(right.localRotation, Quaternion.AngleAxis(30f, Vector3.up)), Is.LessThan(0.01f));
+
+            model.Expressions.SetLook(0f, -0.5f);
+            model.Apply();
+
+            Assert.That(Quaternion.Angle(left.localRotation, Quaternion.AngleAxis(5f, Vector3.right)), Is.LessThan(0.01f), "half way down");
         }
 
         [Test]
@@ -169,6 +222,18 @@ namespace VirtualVessel.Avatar.Tests
             long root = UnityFileId.FromKey(UnityFileId.GameObjectKey(Array.Empty<string>()));
             long prop = UnityFileId.FromKey(UnityFileId.GameObjectKey(new[] { "Armature", "Hips", "Spine", "Chest", "Neck", "Head", "Prop" }));
             long body = UnityFileId.FromKey(UnityFileId.ComponentKey(new[] { "Body" }, "SkinnedMeshRenderer"));
+            string[] head = { "Armature", "Hips", "Spine", "Chest", "Neck", "Head" };
+            long leftEye = UnityFileId.FromKey(UnityFileId.ComponentKey(head.Append("Hair").ToArray(), "Transform"));
+            long rightEye = UnityFileId.FromKey(UnityFileId.ComponentKey(head.Append("Hair 1").ToArray(), "Transform"));
+
+            // Looking right turns 30 degrees about Y, down 10 degrees about X; the other directions do not turn.
+            string still = "{x: 0, y: 0, z: 0, w: 1}";
+            string right = Rotation(0f, Mathf.Sin(Mathf.PI / 12f), Mathf.Cos(Mathf.PI / 12f));
+            string down = Rotation(Mathf.Sin(Mathf.PI / 36f), 0f, Mathf.Cos(Mathf.PI / 36f));
+            string Look(string name, string rotation) => "    " + name + ":\n      linked: 1\n      left: " + rotation + "\n      right: " + rotation + "\n";
+
+            // The visemes in the descriptor's order: sil, PP, FF, TH, DD, kk, CH, SS, nn, RR, aa, E, ih, oh, ou.
+            string visemes = string.Concat(Enumerable.Range(0, 15).Select(i => "  - " + (i == 10 ? "Smile" : "-none-") + "\n"));
             return
                 "--- !u!1001 &500\n" +
                 "PrefabInstance:\n" +
@@ -177,6 +242,10 @@ namespace VirtualVessel.Avatar.Tests
                 "    - target: {fileID: " + prop + ", guid: " + ModelGuid + ", type: 3}\n" +
                 "      propertyPath: m_IsActive\n" +
                 "      value: 0\n" +
+                "      objectReference: {fileID: 0}\n" +
+                "    - target: {fileID: " + body + ", guid: " + ModelGuid + ", type: 3}\n" +
+                "      propertyPath: m_BlendShapeWeights.Array.data[0]\n" +
+                "      value: 20\n" +
                 "      objectReference: {fileID: 0}\n" +
                 "    - target: {fileID: " + body + ", guid: " + ModelGuid + ", type: 3}\n" +
                 "      propertyPath: m_Materials.Array.data[1]\n" +
@@ -191,7 +260,58 @@ namespace VirtualVessel.Avatar.Tests
                 "MonoBehaviour:\n" +
                 "  m_GameObject: {fileID: 501}\n" +
                 "  m_Script: {fileID: 542108242, guid: " + VrchatScripts.AvatarsDllGuid + ", type: 3}\n" +
-                "  lipSync: 0\n";
+                "  lipSync: 3\n" +
+                "  VisemeSkinnedMesh: {fileID: 520}\n" +
+                "  VisemeBlendShapes:\n" + visemes +
+                "  customEyeLookSettings:\n" +
+                "    leftEye: {fileID: 521}\n" +
+                "    rightEye: {fileID: 522}\n" +
+                Look("eyesLookingStraight", still) + Look("eyesLookingUp", still) + Look("eyesLookingDown", down) +
+                Look("eyesLookingLeft", still) + Look("eyesLookingRight", right) +
+                "    eyelidType: 2\n" +
+                "    eyelidsSkinnedMesh: {fileID: 520}\n" +
+                "    eyelidsBlendshapes: 01000000ffffffffffffffff\n" +
+                "--- !u!137 &520 stripped\n" +
+                "SkinnedMeshRenderer:\n" +
+                "  m_CorrespondingSourceObject: {fileID: " + body + ", guid: " + ModelGuid + ", type: 3}\n" +
+                "  m_PrefabInstance: {fileID: 500}\n" +
+                "--- !u!4 &521 stripped\n" +
+                "Transform:\n" +
+                "  m_CorrespondingSourceObject: {fileID: " + leftEye + ", guid: " + ModelGuid + ", type: 3}\n" +
+                "  m_PrefabInstance: {fileID: 500}\n" +
+                "--- !u!4 &522 stripped\n" +
+                "Transform:\n" +
+                "  m_CorrespondingSourceObject: {fileID: " + rightEye + ", guid: " + ModelGuid + ", type: 3}\n" +
+                "  m_PrefabInstance: {fileID: 500}\n";
+        }
+
+        private static string Rotation(float x, float y, float w)
+        {
+            System.Globalization.CultureInfo invariant = System.Globalization.CultureInfo.InvariantCulture;
+            return "{x: " + x.ToString("R", invariant) + ", y: " + y.ToString("R", invariant) + ", z: 0, w: " + w.ToString("R", invariant) + "}";
+        }
+
+        /// <summary>An expression clip setting the Smile of Body to <paramref name="smile"/>, and of an object this model lacks.</summary>
+        private static string Clip(string name, float smile)
+        {
+            string Curve(string path) =>
+                "  - serializedVersion: 2\n" +
+                "    curve:\n" +
+                "      serializedVersion: 2\n" +
+                "      m_Curve:\n" +
+                "      - serializedVersion: 3\n" +
+                "        time: 0\n" +
+                "        value: " + smile.ToString(System.Globalization.CultureInfo.InvariantCulture) + "\n" +
+                "    attribute: blendShape.Smile\n" +
+                "    path: " + path + "\n" +
+                "    classID: 137\n";
+            return
+                "--- !u!74 &7400000\n" +
+                "AnimationClip:\n" +
+                "  m_Name: " + name + "\n" +
+                "  m_FloatCurves:\n" +
+                Curve("Other Avatar/Face") +
+                Curve("Body");
         }
 
         private static string Material(string name, string textureGuid, string color)

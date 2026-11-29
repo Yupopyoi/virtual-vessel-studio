@@ -112,7 +112,7 @@ flowchart LR
 | `VrchatAvatarLoader` | [1] | Class (`IAvatarLoader`) | Assembles one avatar (8.2). `Format` is `vrchat`; the extension is `.unitypackage` |
 | `VrchatAvatarModel` | [1] | Class (`IAvatarModel`) | One loaded avatar: rig, expressions, face shapes, appearance, running secondary motion |
 | `HumanoidRig` | Avatar | Class (`IAvatarRig`) | A normalized skeleton built from the Humanoid bone mapping (6.3). Also used for standalone FBX avatars |
-| `BlendShapeExpressions` | Avatar | Class (`IAvatarExpressions`) | Expressions made from BlendShape names and weights (6.8) |
+| `VrchatAvatarExpressions` | [1] | Class (`IAvatarExpressions`) | Mouth, blinks, expression clips, and gaze (6.8). Moving face shapes by name is `BlendShapeFaceShapes`, shared with VRM |
 | `MaterialLook` | Avatar | Class | The appearance description (6.9). Format independent |
 | `AppearanceSettings` | Avatar | Class | The appearance the user changed, per material. Saved in the Avatar Profile (7.2) |
 | `AppearanceBuilder` | Avatar | Class | Creates Unity Materials from `MaterialLook` and `AppearanceSettings` and applies them to renderers (6.10) |
@@ -281,9 +281,11 @@ Mesh       :  "Type:Mesh-><mesh name>" + collision number
 ### 6.8 Mouth, blinks, gaze, and expressions
 
 - Mouth: of the descriptor's `VisemeBlendShapes` (15, `v_sil` to `v_ou`), `v_aa`, `v_ih`, `v_ou`, `v_e`, and `v_oh` become `Aa`, `Ih`, `Ou`, `Ee`, and `Oh`. When `lipSync` is not a shape mapping (for example jaw-bone driven), the mouth is not moved and this is listed among what cannot be read.
-- Blinks: when `eyelidType` is shapes (2), the first of `eyelidsBlendshapes` becomes `Blink`. Separate left and right shapes, if present, become `BlinkLeft` and `BlinkRight`.
-- Gaze: the left and right eye bones in `customEyeLookSettings`, or Humanoid `LeftEye` and `RightEye` otherwise.
-- Expressions: expression `.anim` files (BlendShape curves) are listed as candidates. The set of values at time 0 forms one expression. Assignment to `Happy` and so on is guessed from names (smile, angry, sad, surprise, 笑, 怒, 悲, 驚, and so on), and the user can change it (setup screen).
+- Blinks: when `eyelidType` is shapes (2), the first of `eyelidsBlendshapes` (closed) on `eyelidsSkinnedMesh` becomes `Blink`. The second and third are the eyelids for looking up and down, not separate left and right shapes (from the values of the five checked avatars), so `BlinkLeft` and `BlinkRight` are not made.
+- Gaze: the left and right eye bones in `customEyeLookSettings` and their rotations for five directions (straight, up, down, left, right). Sideways, the rotation moves from straight toward left or right by `|yaw|`; vertically, the difference of up or down from straight is added by `|pitch|`. Without eye bones, or when all five directions are the same, Humanoid `LeftEye` and `RightEye` turn within Unity's default eye muscle range (20 degrees in and out, 15 up, 10 down). With neither, the eyes do not move.
+- Expressions: expression `.anim` files (BlendShape curves of a SkinnedMeshRenderer) are listed as candidates. The values at the first key form one expression. Assignment to `Happy` and so on is guessed from names (smile, angry, upset, sad, cry, surprise, omg, relax, 笑, 怒, 悲, 泣, 驚, and so on; names ending in `_off` are left out). With several candidates for an expression, they are tried by the order of the matched word, then the shorter name, and the first that moves at least one shape of this model is used (so clips for another avatar of the same package are skipped). Letting the user change the assignment comes with the setup screen.
+- Mixing: each shape's value moves from the value the prefab gives toward each expression's target by that expression's weight, within 0 to 100 (`VrchatAvatarExpressions.Mix`). Clips often write the prefab's value for shapes they do not change, so they are mixed as differences from the prefab's values. The mouth and blink targets are 100.
+- Finding: the mouth and blink meshes and the eye bones are found in the built model by the model file IDs the descriptor refers to (6.4). A clip's `path` is from the avatar's root; when the model sits under it, the leading model name is dropped.
 - If the face shape names match the current per-part mapping (`FacePartProfile`, `avatar.md` 7.4), parts are moved individually as for VRM.
 
 ### 6.9 The appearance description (MaterialLook)
@@ -394,7 +396,7 @@ Differences in the step 2 implementation (2026-11-28, `VrchatAvatarLoader`):
 - The package is extracted into a temporary folder for every load and deleted afterwards; `.cache/` (6.1) is not made yet. The five checked avatars load in 0.2 to 1.1 seconds, extraction included (under the 5-second goal of chapter 15).
 - The avatar is the package's first full version (in `VrchatPackageScanner`'s order). Keeping the user's choice (6.2) in the profile comes with the registration screen.
 - The look is provisional: each material's `_MainTex` (or `_BaseMap`) image and `_Color` on URP's Unlit. Which material a slot shows follows Unity: the prefab's change to the slot, else the model's `externalObjects` remap.
-- The skeleton is a `HumanoidRig`, put in the `.meta`'s T pose before returning. Expressions, gaze, secondary motion, constraints, and the body measurement (`BodyShape`) are not there yet (step 3 and later).
+- The skeleton is a `HumanoidRig`, put in the `.meta`'s T pose before returning. The mouth, blinks, expressions, and gaze were added in step 3 (6.8). Secondary motion, constraints, and the body measurement (`BodyShape`) are not there yet (step 4 and later).
 
 ### 8.3 Every frame
 
@@ -494,7 +496,8 @@ The limits are revisited by measuring the five checked avatars and popular paid 
 ```text
 Assets/VirtualVessel/Avatar/
 ├─ Runtime/Appearance/          MaterialLook, AppearanceSettings, AppearanceBuilder, ShaderCatalog
-├─ Runtime/Loading/Humanoid/    HumanoidRig, BlendShapeExpressions (also for standalone FBX)
+├─ Runtime/Loading/Humanoid/    HumanoidRig (also for standalone FBX)
+├─ Runtime/Core/                BlendShapeFaceShapes, RigBones (shared with VRM)
 ├─ UnityAssets/                 VirtualVessel.Avatar.UnityAssets ([4], noEngineReferences)
 ├─ Fbx/                         VirtualVessel.Avatar.Fbx ([5])
 │  └─ Plugins/x86_64/VirtualVessel.Model.Native.dll
@@ -523,7 +526,8 @@ tests/samples/fbx/              test FBX files generated by make_test_fbx.py (Ap
 - The PhysBone to SpringBone mapping formulas (6.6). Decided by comparing motion.
 - Whether UniVRM's SpringBone runtime works without Vrm10Instance (6.6).
 - How detailed the Poiyomi approximation is (6.7).
-- How expression candidates are guessed from names (6.8).
+- How expression candidates are guessed from names (6.8). The word list found the happy, angry, sad, and surprised clips of the five checked avatars (Saji's Scared is not taken as surprised). The screen for the user's changes is not decided yet.
+- The face animation VRChat always plays (the FX layer's default expression) is not reproduced; the prefab's values are the usual face.
 - Changing into separately sold outfits (Modular Avatar).
 - Extending to other unitypackage distributions such as ChilloutVR (adding [1] and [2]).
 
@@ -538,6 +542,7 @@ Each step includes its tests and is committed (CLAUDE.md 29.2).
 2. **FBX loading:** `native/model` (ufbx), [5], `HumanoidRig`. Displayed with a provisional look (`_MainTex` only) and moved by tracking. ufbx is added to the SBOM.
    - Status (2026-11-28): `native/model` (the C API, ufbx fetched with its hash, native tests, CI, SBOM, the shipped license) is implemented. [5] (`FbxReader`, `FbxSceneLoader`) is implemented too and matches Unity's import on the self-made FBX files and the five checked avatars. `HumanoidRig`, the prefab's changes (`PrefabModifications`, `VrchatModelOverrides`), and the assembly (`VrchatAvatarLoader`, the provisional look) are implemented too; the five checked avatars load and stand in the T pose. `AvatarService` chooses the loader by format with `AvatarLoaders`. Registering checks that a unitypackage starts with the gzip magic (up to 2 GB) and tries its first full version. The registration screen that shows what can and cannot be read comes after the text is proofread. Left: checking display and tracking in the application.
 3. **Mouth, blinks, gaze, expressions.**
+   - Status (2026-11-29): `VrchatFaceSetup` (reads the descriptor's face settings by file ID), `VrchatExpressionClips` (reads clips and guesses from names), and `VrchatAvatarExpressions` (mixing and gaze) are implemented. Moving face shapes by name moved to `BlendShapeFaceShapes`, shared with VRM. In the five checked avatars, the five mouth shapes, the blink, and three or four expressions each were found. For the eyes, U-tan and Saji use the descriptor's rotations, petit Naoya and petit Yuzuki the Humanoid eyes, and Seed has no eye bones, so its eyes do not move. Not yet seen in the application.
 4. **Secondary motion and constraints.**
 5. **Appearance:** add lilToon (SBOM), [3] for lilToon, `AppearanceBuilder`, the appearance settings screen, and choosing which meshes are shown.
 6. **Other shaders:** VRChat standard, Unity standard, the Poiyomi approximation, MToon.

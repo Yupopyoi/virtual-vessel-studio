@@ -37,7 +37,7 @@ namespace VirtualVessel.Avatar.Vrchat
 
     /// <summary>
     /// The VRChat avatar of one prefab in this system's terms ([2] of VRChat avatar import detailed
-    /// design 4). Only what step 1 reads; later steps add what loading needs.
+    /// design 4): what the report needs (step 1) and what loading needs (steps 2 and 3).
     /// </summary>
     public sealed class VrchatAvatarDescription
     {
@@ -49,7 +49,8 @@ namespace VirtualVessel.Avatar.Vrchat
             string mouthMeshPath,
             IReadOnlyList<int> blinkShapeIndices,
             IReadOnlyList<PhysBoneInfo> physBones,
-            IReadOnlyDictionary<ShaderFamily, int> materialFamilies)
+            IReadOnlyDictionary<ShaderFamily, int> materialFamilies,
+            VrchatFaceSetup face = null)
         {
             PrefabGuid = prefabGuid;
             ModelGuid = modelGuid;
@@ -59,6 +60,7 @@ namespace VirtualVessel.Avatar.Vrchat
             BlinkShapeIndices = blinkShapeIndices;
             PhysBones = physBones;
             MaterialFamilies = materialFamilies;
+            Face = face ?? VrchatFaceSetup.None;
         }
 
         public string PrefabGuid { get; }
@@ -74,12 +76,15 @@ namespace VirtualVessel.Avatar.Vrchat
 
         public string MouthMeshPath { get; }
 
-        /// <summary>BlendShape indices on the mouth mesh for closing both eyes, then left and right when given.</summary>
+        /// <summary>The descriptor's eyelid BlendShape indices: closed, looking up, looking down (-1 when not set).</summary>
         public IReadOnlyList<int> BlinkShapeIndices { get; }
 
         public IReadOnlyList<PhysBoneInfo> PhysBones { get; }
 
         /// <summary>How many of the avatar's materials use each shader family.</summary>
         public IReadOnlyDictionary<ShaderFamily, int> MaterialFamilies { get; }
+
+        /// <summary>What moves the face, by the model's file IDs (step 3).</summary>
+        public VrchatFaceSetup Face { get; }
     }
 }

@@ -8,22 +8,33 @@ namespace VirtualVessel.Avatar.Vrchat
 {
     /// <summary>
     /// One VRChat avatar built from its package (VRChat avatar import detailed design 8.2): the model's
-    /// objects, its normalized skeleton, and the materials and textures made for it. Expressions, gaze, and
-    /// secondary motion come in later steps (18). Disposing destroys everything it made.
+    /// objects, its normalized skeleton, its expressions and gaze, and the materials and textures made for
+    /// it. Secondary motion comes in a later step (18). Disposing destroys everything it made.
     /// </summary>
     internal sealed class VrchatAvatarModel : IAvatarModel
     {
         private readonly FbxSceneObjects _objects;
         private readonly HumanoidRig _rig;
+        private readonly VrchatAvatarExpressions _expressions;
+        private readonly BlendShapeFaceShapes _faceShapes;
         private readonly List<Object> _created;
 
         // Renderers the prefab leaves on; SetVisible never turns on one the prefab turned off.
         private readonly List<Renderer> _shown = new List<Renderer>();
 
-        public VrchatAvatarModel(FbxSceneObjects objects, HumanoidRig rig, AvatarModelInfo info, List<Object> created)
+        /// <param name="faceShapes">The model's face shapes by name; null when it has none.</param>
+        public VrchatAvatarModel(
+            FbxSceneObjects objects,
+            HumanoidRig rig,
+            VrchatAvatarExpressions expressions,
+            BlendShapeFaceShapes faceShapes,
+            AvatarModelInfo info,
+            List<Object> created)
         {
             _objects = objects ?? throw new ArgumentNullException(nameof(objects));
             _rig = rig ?? throw new ArgumentNullException(nameof(rig));
+            _expressions = expressions ?? throw new ArgumentNullException(nameof(expressions));
+            _faceShapes = faceShapes;
             Info = info ?? throw new ArgumentNullException(nameof(info));
             _created = created ?? new List<Object>();
             foreach (Renderer renderer in objects.Root.GetComponentsInChildren<Renderer>(true))
@@ -39,9 +50,9 @@ namespace VirtualVessel.Avatar.Vrchat
 
         public IAvatarRig Rig => _rig;
 
-        public IAvatarExpressions Expressions { get; } = new NoExpressions();
+        public IAvatarExpressions Expressions => _expressions;
 
-        public IAvatarFaceShapes FaceShapes => null;
+        public IAvatarFaceShapes FaceShapes => _faceShapes;
 
         /// <summary>Not measured yet; the arms move as tracked (avatar detailed design 7.6).</summary>
         public AvatarBodyShape BodyShape => null;
@@ -61,9 +72,13 @@ namespace VirtualVessel.Avatar.Vrchat
 
         public void Apply()
         {
+            // The pose first, then the face on it; the face shapes set part by part win over the expressions
+            // (avatar detailed design 8.3).
             if (_objects.Root != null)
             {
                 _rig.Apply();
+                _expressions.Apply();
+                _faceShapes?.Apply();
             }
         }
 
@@ -86,25 +101,6 @@ namespace VirtualVessel.Avatar.Vrchat
             }
 
             _created.Clear();
-        }
-
-        /// <summary>No expressions until step 3 reads the visemes, blinks, and gaze.</summary>
-        private sealed class NoExpressions : IAvatarExpressions
-        {
-            public IReadOnlyList<string> CustomNames { get; } = Array.Empty<string>();
-
-            public bool Has(AvatarExpression expression)
-            {
-                return false;
-            }
-
-            public void SetWeight(AvatarExpression expression, float weight)
-            {
-            }
-
-            public void SetLook(float yaw, float pitch)
-            {
-            }
         }
     }
 }

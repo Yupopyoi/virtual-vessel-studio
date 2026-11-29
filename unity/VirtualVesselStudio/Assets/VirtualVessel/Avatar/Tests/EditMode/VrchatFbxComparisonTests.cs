@@ -165,5 +165,58 @@ namespace VirtualVessel.Avatar.Tests
             Assert.That(rightHand.x, Is.GreaterThan(-leftHand.x - 0.05f), pose);
             Assert.That(head.y, Is.GreaterThan(leftArm.y), pose);
         }
+
+        /// <remarks>
+        /// Every checked avatar moves its mouth by shapes and has blink shapes (2026-11-29), so those must be
+        /// found; which clips and eyes each uses is logged for review.
+        /// </remarks>
+        [TestCaseSource(nameof(Packages))]
+        public async System.Threading.Tasks.Task Loader_FindsTheMouthBlinkAndExpressions(string package)
+        {
+            if (!File.Exists(package))
+            {
+                Assert.Ignore($"No package at {package}.");
+            }
+
+            using IAvatarModel model = await new VrchatAvatarLoader().LoadAsync(package, System.Threading.CancellationToken.None);
+            IAvatarExpressions expressions = model.Expressions;
+            string has = string.Join(", ", Enum.GetValues(typeof(AvatarExpression)).Cast<AvatarExpression>().Where(expressions.Has));
+            string summary = $"{model.Info.Name}: has {has}; {((VrchatAvatarExpressions)expressions).Summary}";
+            Debug.Log("[Face] " + summary);
+
+            Assert.That(expressions.Has(AvatarExpression.Aa) && expressions.Has(AvatarExpression.Oh), Is.True, summary);
+            Assert.That(expressions.Has(AvatarExpression.Blink), Is.True, summary);
+
+            // Every expression at full weight keeps every shape within Unity's range.
+            foreach (AvatarExpression expression in Enum.GetValues(typeof(AvatarExpression)))
+            {
+                expressions.SetWeight(expression, 1f);
+            }
+
+            expressions.SetLook(1f, 1f);
+            model.Apply();
+
+            // Per-frame cost with every expression on (the most shapes written), for the 0.3 ms budget of a
+            // frame's avatar work (avatar detailed design 15).
+            var times = new List<double>();
+            var clock = new System.Diagnostics.Stopwatch();
+            for (int frame = 0; frame < 300; frame++)
+            {
+                clock.Restart();
+                expressions.SetLook(Mathf.Sin(frame * 0.1f), 0.3f);
+                model.Apply();
+                times.Add(clock.Elapsed.TotalMilliseconds);
+            }
+
+            times.Sort();
+            Debug.Log($"[Face] {model.Info.Name}: Apply median {times[times.Count / 2]:F4} ms, 95th {times[times.Count * 95 / 100]:F4} ms");
+            foreach (SkinnedMeshRenderer renderer in model.Root.GetComponentsInChildren<SkinnedMeshRenderer>(true))
+            {
+                for (int i = 0; i < renderer.sharedMesh.blendShapeCount; i++)
+                {
+                    Assert.That(renderer.GetBlendShapeWeight(i), Is.InRange(0f, 100f), $"{renderer.name} shape {i}");
+                }
+            }
+        }
     }
 }

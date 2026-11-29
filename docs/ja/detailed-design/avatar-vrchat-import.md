@@ -112,7 +112,7 @@ flowchart LR
 | `VrchatAvatarLoader` | [1] | Class（`IAvatarLoader`） | 1体を組み立てる（8.2）。`Format`は`vrchat`、拡張子は`.unitypackage` |
 | `VrchatAvatarModel` | [1] | Class（`IAvatarModel`） | 読み込んだ1体。Rig、表情、顔の形、見た目、揺れものの実行 |
 | `HumanoidRig` | Avatar | Class（`IAvatarRig`） | Humanoidの骨の対応から作る正規化した骨格（6.3）。FBX単体のアバターでも使う |
-| `BlendShapeExpressions` | Avatar | Class（`IAvatarExpressions`） | BlendShapeの名前と重みで表情を作る（6.8） |
+| `VrchatAvatarExpressions` | [1] | Class（`IAvatarExpressions`） | 口、瞬き、表情のクリップ、視線（6.8）。顔の形を名前で動かすのは、VRMと共通の`BlendShapeFaceShapes` |
 | `MaterialLook` | Avatar | Class | 見た目の記述（6.9）。形式に依存しない |
 | `AppearanceSettings` | Avatar | Class | 利用者が直した見た目（マテリアルごと）。Avatar Profileに保存する（7.2） |
 | `AppearanceBuilder` | Avatar | Class | `MaterialLook`と`AppearanceSettings`からUnityのMaterialを作り、Rendererへ当てる（6.10） |
@@ -281,9 +281,11 @@ Mesh       :  "Type:Mesh-><メッシュの名前>" + 衝突の番号
 ### 6.8 口、瞬き、視線、表情
 
 - 口：アバター設定の`VisemeBlendShapes`（15個、`v_sil`〜`v_ou`）のうち、`v_aa`、`v_ih`、`v_ou`、`v_e`、`v_oh`を、`Aa`、`Ih`、`Ou`、`Ee`、`Oh`にする。`lipSync`が形の対応でないとき（あごの骨で動かす等）は、口は動かさず、読めないものに出す。
-- 瞬き：`eyelidType`が形（2）のとき、`eyelidsBlendshapes`の最初を`Blink`にする。左右別の形があれば`BlinkLeft`、`BlinkRight`にする。
-- 視線：`customEyeLookSettings`の左右の目の骨。なければHumanoidの`LeftEye`、`RightEye`。
-- 表情：表情の`.anim`（BlendShapeの曲線）を候補として並べる。時刻0の値の組を、1つの表情とする。`Happy`等への割り当ては、名前（smile、angry、sad、surprise、笑、怒、悲、驚等）から推し、利用者が直せる（セットアップ画面）。
+- 瞬き：`eyelidType`が形（2）のとき、`eyelidsSkinnedMesh`の`eyelidsBlendshapes`の最初（閉じる）を`Blink`にする。2番目と3番目は上と下を見るときのまぶたで、左右別の形ではない（確かめた5体の値から）。そのため`BlinkLeft`、`BlinkRight`は作らない。
+- 視線：`customEyeLookSettings`の左右の目の骨と、5つの向き（正面、上、下、左、右）の回転。横は正面から左右の回転へ`|yaw|`だけ寄せ、縦は正面との差の回転を`|pitch|`だけ足す。目の骨がない、または5つの向きがすべて同じときは、Humanoidの`LeftEye`、`RightEye`を、Unityの目の筋肉の既定の範囲（左右20度、上15度、下10度）で回す。どちらもなければ動かさない。
+- 表情：表情の`.anim`（SkinnedMeshRendererのBlendShapeの曲線）を候補として並べる。最初の鍵の値の組を、1つの表情とする。`Happy`等への割り当ては、名前から推す（smile、angry、upset、sad、cry、surprise、omg、relax、笑、怒、悲、泣、驚等。`_off`で終わる名前は外す）。同じ表情の候補が複数あれば、合った語の順、短い名前の順に試し、このモデルの形を1つでも動かす最初のものを使う（同じパッケージのほかのアバター用のクリップを避けるため）。利用者が直すのは、セットアップ画面と一緒に作る。
+- 重ね方：各形の値は、プレハブが与える値から、各表情の目標へ、その表情の重みだけ動かし、0〜100に収める（`VrchatAvatarExpressions.Mix`）。クリップは、変えない形にもプレハブと同じ値を書くことが多いため、プレハブの値からの差で重ねる。口と瞬きの目標は100。
+- 見つける：口と瞬きのメッシュ、目の骨は、アバター設定が指すモデルのFile IDで、組み立てたモデルから探す（6.4）。クリップの`path`は、アバターの根からの経路で、モデルが根の下にあるときは先頭のモデルの名前を外して探す。
 - 顔の形の名前が、今の部位ごとの対応（`FacePartProfile`、`avatar.md` 7.4）に合えば、VRMと同じく部位ごとに動かす。
 
 ### 6.9 見た目の記述（MaterialLook）
@@ -394,7 +396,7 @@ public sealed class MaterialLook
 - パッケージは、読み込みのたびに一時Folderへ展開し、読み終えたら消す。`.cache/`（6.1）はまだ作らない。確かめた5体は、展開を含めて0.2〜1.1秒で読み込めた（15章の目標の5秒より短い）。
 - アバターは、パッケージの最初の完全版（`VrchatPackageScanner`の順）とする。利用者の選んだもの（6.2）をProfileに残すのは、登録の画面と一緒に行う。
 - 見た目は仮のもの：各マテリアルの`_MainTex`（または`_BaseMap`）の画像と`_Color`を、URPのUnlitで見せる。枠のマテリアルは、Unityと同じく、プレハブの枠の上書き、なければモデルの`externalObjects`の差し替えで決める。
-- 骨格は`HumanoidRig`で作り、`.meta`のT姿勢にしてから返す。表情、視線、揺れもの、コンストレイント、体の測定（`BodyShape`）はまだない（3段目以降）。
+- 骨格は`HumanoidRig`で作り、`.meta`のT姿勢にしてから返す。口、瞬き、表情、視線は3段目で足した（6.8）。揺れもの、コンストレイント、体の測定（`BodyShape`）はまだない（4段目以降）。
 
 ### 8.3 毎Frame
 
@@ -494,7 +496,8 @@ public sealed class MaterialLook
 ```text
 Assets/VirtualVessel/Avatar/
 ├─ Runtime/Appearance/          MaterialLook、AppearanceSettings、AppearanceBuilder、ShaderCatalog
-├─ Runtime/Loading/Humanoid/    HumanoidRig、BlendShapeExpressions（FBX単体でも使う）
+├─ Runtime/Loading/Humanoid/    HumanoidRig（FBX単体でも使う）
+├─ Runtime/Core/                BlendShapeFaceShapes、RigBones（VRMと共通）
 ├─ UnityAssets/                 VirtualVessel.Avatar.UnityAssets（[4]、noEngineReferences）
 ├─ Fbx/                         VirtualVessel.Avatar.Fbx（[5]）
 │  └─ Plugins/x86_64/VirtualVessel.Model.Native.dll
@@ -523,7 +526,8 @@ tests/samples/fbx/              make_test_fbx.pyが作るTest用のFBX（Apache-
 - PhysBoneからSpringBoneへの写し方の式（6.6）。動きを見比べて決める。
 - UniVRMのSpringBoneの実行が、Vrm10Instanceなしで使えるか（6.6）。
 - Poiyomiの近似の細かさ（6.7）。
-- 表情の候補の名前からの推し方（6.8）。
+- 表情の候補の名前からの推し方（6.8）。語の一覧で、確かめた5体の喜怒哀驚が当たった（Sajiの驚きにあたるScaredは当てない）。利用者が直す画面は未定。
+- VRChatで常に流れる顔のアニメーション（FXの既定の表情）は再現しない。プレハブの値を通常の顔とする。
 - 別売りの衣装（Modular Avatar）の着せ替え。
 - ChilloutVR等、ほかのunitypackageの配布への広げ方（[1]と[2]を足す）。
 
@@ -538,6 +542,7 @@ tests/samples/fbx/              make_test_fbx.pyが作るTest用のFBX（Apache-
 2. **FBXの読み込み：** `native/model`（ufbx）、[5]、`HumanoidRig`。仮の見た目（`_MainTex`だけ）で表示し、トラッキングで動く。SBOMにufbxを足す。
    - 実装の状況（2026-11-28）：`native/model`（CのAPI、ハッシュを確かめるufbxの取得、NativeのTest、CI、SBOM、同梱のライセンス）は実装した。[5]（`FbxReader`、`FbxSceneLoader`）も実装し、自作のFBXと確かめた5体で、Unityの読み込みと一致した。`HumanoidRig`、プレハブの上書き（`PrefabModifications`、`VrchatModelOverrides`）、組み立て（`VrchatAvatarLoader`、仮の見た目）も実装し、確かめた5体が読み込めてT姿勢になった。`AvatarService`は`AvatarLoaders`で形式ごとのLoaderを選ぶ。登録は、unitypackageの先頭がgzipの印であること（2 GBまで）を確かめ、最初の完全版で確かめる。読めるもの・読めないものの報告を見せる登録の画面は、文章の校正の後に作る。残りは、アプリでの表示とトラッキングの確認。
 3. **口、瞬き、視線、表情。**
+   - 実装の状況（2026-11-29）：`VrchatFaceSetup`（アバター設定の顔の設定をFile IDで読む）、`VrchatExpressionClips`（クリップの読み取りと名前からの推し）、`VrchatAvatarExpressions`（重ね方と視線）を実装した。顔の形を名前で動かす部品は、VRMと共通の`BlendShapeFaceShapes`に移した。確かめた5体で、口の5つの形、瞬き、表情（各3〜4個）が見つかった。目は、うーたんとSajiがアバター設定の回転、ぷち尚也とぷち柚希がHumanoidの目、Seedは目の骨がなく動かない。アプリでの見た目の確認はまだ。
 4. **揺れものとコンストレイント。**
 5. **見た目：** lilToonを入れ（SBOM）、[3]のlilToon、`AppearanceBuilder`、見た目の設定の画面、メッシュの表示の選択。
 6. **ほかのシェーダー：** VRChatの標準、Unityの標準、Poiyomiの近似、MToon。

@@ -80,6 +80,7 @@ namespace VirtualVessel.Avatar.Vrchat
             public FbxScene Scene;
             public IReadOnlyList<ModelModification> Changes;
             public Dictionary<string, ProvisionalMaterial> Materials;
+            public IReadOnlyDictionary<AvatarExpression, IReadOnlyList<ExpressionClip>> Clips;
         }
 
         private static Prepared Prepare(string path, string folder, string avatarId, CancellationToken cancellationToken)
@@ -148,6 +149,7 @@ namespace VirtualVessel.Avatar.Vrchat
                 Scene = scene,
                 Changes = changes,
                 Materials = VrchatProvisionalLook.Read(package.Assets, references),
+                Clips = VrchatExpressionClips.Read(package.Assets, UnityYamlLimits.Default, VrchatPackageScanner.MaxTextBytes),
             };
         }
 
@@ -171,7 +173,16 @@ namespace VirtualVessel.Avatar.Vrchat
 
                 HumanoidRig rig = CreateRig(objects, prepared);
                 rig.ResetPose();
-                var model = new VrchatAvatarModel(objects, rig, new AvatarModelInfo(prepared.Name, FormatName, "1", converted: false, new AvatarLicense(), null), created);
+                VrchatAvatarExpressions expressions = VrchatAvatarExpressions.Build(
+                    prepared.Description.Face, prepared.Clips, VrchatModelOverrides.ObjectsById(objects), RenderersByPath(objects), rig);
+                var faceShapes = new BlendShapeFaceShapes(objects.Renderers.OfType<SkinnedMeshRenderer>());
+                var model = new VrchatAvatarModel(
+                    objects,
+                    rig,
+                    expressions,
+                    faceShapes.Names.Count > 0 ? faceShapes : null,
+                    new AvatarModelInfo(prepared.Name, FormatName, "1", converted: false, new AvatarLicense(), null),
+                    created);
 
                 // Hidden until placed, as VRM avatars are (avatar detailed design 8.2).
                 model.SetVisible(false);
@@ -218,6 +229,26 @@ namespace VirtualVessel.Avatar.Vrchat
             }
 
             return new HumanoidRig(objects.Root.transform, bones, VrchatReferencePose.Rotations(prepared.Model.Skeleton, prepared.Description.HumanBones));
+        }
+
+        /// <summary>The skinned renderers by their path under the model's root ("Body", "Armature/Hair"), as clips name them.</summary>
+        private static Dictionary<string, SkinnedMeshRenderer> RenderersByPath(FbxSceneObjects objects)
+        {
+            var result = new Dictionary<string, SkinnedMeshRenderer>(StringComparer.Ordinal);
+            var path = new List<string>();
+            foreach (SkinnedMeshRenderer renderer in objects.Renderers.OfType<SkinnedMeshRenderer>())
+            {
+                path.Clear();
+                for (Transform t = renderer.transform; t != null && t != objects.Root.transform; t = t.parent)
+                {
+                    path.Insert(0, t.name);
+                }
+
+                // Sibling names are unique (FbxReader renames duplicates as Unity does), so paths are too.
+                result[string.Join("/", path)] = renderer;
+            }
+
+            return result;
         }
 
         private static void DeleteQuietly(string folder)

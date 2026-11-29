@@ -65,7 +65,8 @@ namespace VirtualVessel.Avatar.Vrchat
                 mouthMeshPath,
                 face.Blink,
                 components.PhysBones,
-                materials.Counts);
+                materials.Counts,
+                VrchatFaceSetup.Read(resolver, descriptor.Key, body, face.Mouth));
             return (description, BuildReport(face, eyes, components, materials));
         }
 
