@@ -4,7 +4,9 @@
     "references": [
         "VirtualVessel.Avatar",
         "VirtualVessel.Avatar.Fbx",
-        "VirtualVessel.Avatar.UnityAssets"
+        "VirtualVessel.Avatar.UnityAssets",
+        "SpringBoneJobs",
+        "Unity.Mathematics"
     ],
     "includePlatforms": [],
     "excludePlatforms": [],

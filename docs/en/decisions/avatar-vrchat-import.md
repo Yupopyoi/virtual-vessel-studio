@@ -96,3 +96,12 @@ Checked against the original texts at the distribution sources.
 - Written in-house: XXH64 from the published algorithm specification (xxHash code is not copied), and the readers for unitypackage and Unity's text format.
 - Poiyomi is not bundled. Only the user's material values are read.
 - ufbx and lilToon are recorded in the SBOM (`sbom/virtual-vessel-studio.cdx.json`) in the change that adds them.
+
+## 2026-11-29: Mapping secondary motion (provisional)
+
+The formulas that map PhysBones to SpringBone values were decided provisionally (detailed design 6.6). They are the first formulas, before comparing with videos of the motion in VRChat.
+
+- Reasoning: a PhysBone's `pull` is the strength of returning to the rest direction, which is SpringBone's `stiffnessForce`. `spring` is how readily momentum remains, the opposite of SpringBone's `dragForce` (damping). `immobile` is how little the bones follow the body's movement; SpringBone has nothing alike, so stronger damping approximates it.
+- Coefficients: chosen so the five avatars' values (`pull` 0.04 to 0.53, `spring` 0 to 0.96) fall within the ranges VRM models commonly use (`stiffnessForce` about 0.5 to 2, `dragForce` 0.4 to 0.8). `gravity` 1 means hanging straight down, so it is made proportional to `stiffnessForce` to outweigh the returning force.
+- Not used: value curves (change along the bones), `gravityFalloff`, `immobileType`, plane colliders, grabbing, and stretching.
+- Next: watch the motion in the application, correct the coefficients if needed, and add to this record.

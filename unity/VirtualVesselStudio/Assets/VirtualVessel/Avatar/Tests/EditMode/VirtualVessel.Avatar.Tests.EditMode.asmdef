@@ -11,7 +11,9 @@
         "VirtualVessel.Core",
         "VirtualVessel.Diagnostics",
         "VirtualVessel.ProjectData",
-        "VirtualVessel.Tracking"
+        "VirtualVessel.Tracking",
+        "SpringBoneJobs",
+        "Unity.Mathematics"
     ],
     "includePlatforms": [
         "Editor"

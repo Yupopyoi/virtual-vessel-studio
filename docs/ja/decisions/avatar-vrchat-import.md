@@ -96,3 +96,12 @@ VRChat向けのアバター（unitypackage）を、アプリの中だけで読�
 - 自分で書くもの：XXH64は公開されたアルゴリズムを仕様から書く（xxHashのコードは写さない）。unitypackageとUnityのテキスト形式の読み取りも自前。
 - Poiyomiは同梱しない。利用者のマテリアルの値を読むだけである。
 - ufbxとlilToonは、入れる変更の中でSBOM（`sbom/virtual-vessel-studio.cdx.json`）に記録する。
+
+## 2026-11-29：揺れものの写し方（仮）
+
+PhysBoneをSpringBoneの値へ写す式を、仮に決めた（詳細設計6.6）。VRChatでの動きの動画と見比べる前の、最初の式である。
+
+- 考え方：PhysBoneの`pull`は元の向きへ戻る強さで、SpringBoneの`stiffnessForce`にあたる。`spring`は勢いの残りやすさで、SpringBoneでは`dragForce`（減衰）の逆にあたる。`immobile`は体の動きに付いていかない度合いで、SpringBoneには同じものがないため、減衰を強めて近づけた。
+- 係数：5体の値（`pull`は0.04〜0.53、`spring`は0〜0.96）が、VRMでよく使われる範囲（`stiffnessForce`はおよそ0.5〜2、`dragForce`は0.4〜0.8）に入るように選んだ。`gravity`は1で真下へ垂れる値なので、戻る強さより強くなるよう、`stiffnessForce`に比例させた。
+- 使わないもの：値の曲線（骨ごとの変化）、`gravityFalloff`、`immobileType`、平面のコライダー、つかむ、伸び縮み。
+- 次：アプリで揺れ方を見て、必要なら係数を直し、この記録に追記する。

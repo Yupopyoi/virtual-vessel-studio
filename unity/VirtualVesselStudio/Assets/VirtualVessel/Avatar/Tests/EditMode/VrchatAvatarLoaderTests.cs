@@ -169,6 +169,30 @@ namespace VirtualVessel.Avatar.Tests
         }
 
         [Test]
+        public async Task LoadAsync_RunsThePhysBones_WithTheirEndpointsAndTheCollidersThePrefabAdds()
+        {
+            var loader = new VrchatAvatarLoader(Path.Combine(_folder, "temp"));
+            using IAvatarModel model = await loader.LoadAsync(_package, CancellationToken.None);
+            VrchatSpringBones springs = ((VrchatAvatarModel)model).Springs;
+            Transform head = model.Root.Find("Armature/Hips/Spine/Chest/Neck/Head");
+            Transform prop = head.Find("Prop");
+
+            Assert.That(springs.SpringCount, Is.EqualTo(1), springs.Summary);
+            Assert.That(springs.Summary, Does.Contain("1 colliders"));
+            Assert.That(prop.Find("Prop_end").localPosition, Is.EqualTo(new Vector3(0f, 0.05f, 0f)), "the endpoint, so the leaf moves");
+            Assert.That(head.Find("HeadCollider").localPosition, Is.EqualTo(new Vector3(0f, 0.1f, 0f)), "the prefab's collider object under the head");
+
+            // Gravity pulls Prop, which points up from the head, away from its rest direction.
+            Quaternion rest = prop.localRotation;
+            for (int i = 0; i < 30; i++)
+            {
+                springs.Process(1f / 60f);
+            }
+
+            Assert.That(Quaternion.Angle(prop.localRotation, rest), Is.GreaterThan(1f));
+        }
+
+        [Test]
         public async Task LoadAsync_PackageWithoutAvatar_FailsAsNotAnAvatar()
         {
             string empty = Path.Combine(_folder, "empty.unitypackage");
@@ -232,6 +256,9 @@ namespace VirtualVessel.Avatar.Tests
             string down = Rotation(Mathf.Sin(Mathf.PI / 36f), 0f, Mathf.Cos(Mathf.PI / 36f));
             string Look(string name, string rotation) => "    " + name + ":\n      linked: 1\n      left: " + rotation + "\n      right: " + rotation + "\n";
 
+            long propObject = UnityFileId.FromKey(UnityFileId.GameObjectKey(head.Append("Prop").ToArray()));
+            long headTransform = UnityFileId.FromKey(UnityFileId.ComponentKey(head, "Transform"));
+
             // The visemes in the descriptor's order: sil, PP, FF, TH, DD, kk, CH, SS, nn, RR, aa, E, ih, oh, ou.
             string visemes = string.Concat(Enumerable.Range(0, 15).Select(i => "  - " + (i == 10 ? "Smile" : "-none-") + "\n"));
             return
@@ -282,6 +309,60 @@ namespace VirtualVessel.Avatar.Tests
                 "--- !u!4 &522 stripped\n" +
                 "Transform:\n" +
                 "  m_CorrespondingSourceObject: {fileID: " + rightEye + ", guid: " + ModelGuid + ", type: 3}\n" +
+                "  m_PrefabInstance: {fileID: 500}\n" +
+
+                // A PhysBone on Prop, which has no children, with an endpoint and a collider.
+                "--- !u!1 &530 stripped\n" +
+                "GameObject:\n" +
+                "  m_CorrespondingSourceObject: {fileID: " + propObject + ", guid: " + ModelGuid + ", type: 3}\n" +
+                "  m_PrefabInstance: {fileID: 500}\n" +
+                "--- !u!114 &531\n" +
+                "MonoBehaviour:\n" +
+                "  m_GameObject: {fileID: 530}\n" +
+                "  m_Script: {fileID: " + VrchatScripts.PhysBoneClass + ", guid: " + VrchatScripts.DynamicsDllGuid + ", type: 3}\n" +
+                "  integrationType: 0\n" +
+                "  rootTransform: {fileID: 0}\n" +
+                "  ignoreTransforms: []\n" +
+                "  endpointPosition: {x: 0, y: 0.05, z: 0}\n" +
+                "  multiChildType: 0\n" +
+                "  pull: 0.2\n" +
+                "  spring: 0.2\n" +
+                "  stiffness: 0.2\n" +
+                "  gravity: 1\n" +
+                "  immobile: 0\n" +
+                "  radius: 0.01\n" +
+                "  colliders:\n" +
+                "  - {fileID: 542}\n" +
+                "  limitType: 0\n" +
+
+                // The collider sits on an object the prefab adds under the head.
+                "--- !u!1 &540\n" +
+                "GameObject:\n" +
+                "  m_Component:\n" +
+                "  - component: {fileID: 541}\n" +
+                "  - component: {fileID: 542}\n" +
+                "  m_Name: HeadCollider\n" +
+                "--- !u!4 &541\n" +
+                "Transform:\n" +
+                "  m_GameObject: {fileID: 540}\n" +
+                "  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}\n" +
+                "  m_LocalPosition: {x: 0, y: 0.1, z: 0}\n" +
+                "  m_LocalScale: {x: 1, y: 1, z: 1}\n" +
+                "  m_Father: {fileID: 543}\n" +
+                "--- !u!114 &542\n" +
+                "MonoBehaviour:\n" +
+                "  m_GameObject: {fileID: 540}\n" +
+                "  m_Script: {fileID: " + VrchatScripts.PhysBoneColliderClass + ", guid: " + VrchatScripts.DynamicsDllGuid + ", type: 3}\n" +
+                "  rootTransform: {fileID: 0}\n" +
+                "  shapeType: 0\n" +
+                "  radius: 0.05\n" +
+                "  height: 0\n" +
+                "  position: {x: 0, y: 0, z: 0}\n" +
+                "  rotation: {x: 0, y: 0, z: 0, w: 1}\n" +
+                "  insideBounds: 0\n" +
+                "--- !u!4 &543 stripped\n" +
+                "Transform:\n" +
+                "  m_CorrespondingSourceObject: {fileID: " + headTransform + ", guid: " + ModelGuid + ", type: 3}\n" +
                 "  m_PrefabInstance: {fileID: 500}\n";
         }
 

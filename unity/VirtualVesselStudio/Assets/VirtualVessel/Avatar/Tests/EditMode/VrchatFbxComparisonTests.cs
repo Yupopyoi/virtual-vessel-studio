@@ -167,6 +167,48 @@ namespace VirtualVessel.Avatar.Tests
         }
 
         /// <remarks>
+        /// Every checked avatar but Seed has PhysBones (2026-11-29). The avatar turns and sways for two
+        /// seconds; every moved bone must stay finite, and the per-frame cost is logged.
+        /// </remarks>
+        [TestCaseSource(nameof(Packages))]
+        public async System.Threading.Tasks.Task Loader_RunsTheSecondaryMotion(string package)
+        {
+            if (!File.Exists(package))
+            {
+                Assert.Ignore($"No package at {package}.");
+            }
+
+            using IAvatarModel model = await new VrchatAvatarLoader().LoadAsync(package, System.Threading.CancellationToken.None);
+            VrchatSpringBones springs = ((VrchatAvatarModel)model).Springs;
+            Debug.Log($"[Springs] {model.Info.Name}: {springs.Summary}");
+
+            // The secondary motion alone, after a warm-up. Apply also runs it with the Editor's frame time, which
+            // is not controlled here. The jobs run without Burst when the Editor's Burst compilation is off.
+            var times = new List<double>();
+            var clock = new System.Diagnostics.Stopwatch();
+            for (int frame = 0; frame < 600; frame++)
+            {
+                model.Root.rotation = Quaternion.Euler(0f, 40f * Mathf.Sin(frame * 0.2f), 0f);
+                model.Rig.SetRotation(AvatarBone.Head, Quaternion.Euler(20f * Mathf.Sin(frame * 0.3f), 0f, 0f));
+                model.Apply();
+                clock.Restart();
+                springs.Process(1f / 60f);
+                if (frame >= 300)
+                {
+                    times.Add(clock.Elapsed.TotalMilliseconds);
+                }
+            }
+
+            times.Sort();
+            Debug.Log($"[Springs] {model.Info.Name}: secondary motion per frame, median {times[times.Count / 2]:F4} ms, 95th {times[times.Count * 95 / 100]:F4} ms");
+            foreach (Transform t in model.Root.GetComponentsInChildren<Transform>(true))
+            {
+                Vector3 p = t.position;
+                Assert.That(float.IsNaN(p.x) || float.IsNaN(p.y) || float.IsNaN(p.z) || float.IsInfinity(p.x), Is.False, t.name);
+            }
+        }
+
+        /// <remarks>
         /// Every checked avatar moves its mouth by shapes and has blink shapes (2026-11-29), so those must be
         /// found; which clips and eyes each uses is logged for review.
         /// </remarks>

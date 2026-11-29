@@ -81,6 +81,7 @@ namespace VirtualVessel.Avatar.Vrchat
             public IReadOnlyList<ModelModification> Changes;
             public Dictionary<string, ProvisionalMaterial> Materials;
             public IReadOnlyDictionary<AvatarExpression, IReadOnlyList<ExpressionClip>> Clips;
+            public VrchatSpringSetup Springs;
         }
 
         private static Prepared Prepare(string path, string folder, string avatarId, CancellationToken cancellationToken)
@@ -150,6 +151,7 @@ namespace VirtualVessel.Avatar.Vrchat
                 Changes = changes,
                 Materials = VrchatProvisionalLook.Read(package.Assets, references),
                 Clips = VrchatExpressionClips.Read(package.Assets, UnityYamlLimits.Default, VrchatPackageScanner.MaxTextBytes),
+                Springs = VrchatSpringSetup.Read(resolver, package.Assets, resolver.DocumentsWithSources(id).ToList(), description.ModelGuid),
             };
         }
 
@@ -157,6 +159,7 @@ namespace VirtualVessel.Avatar.Vrchat
         {
             var created = new List<Object>();
             FbxSceneObjects objects = null;
+            VrchatSpringBones springs = null;
             try
             {
                 Dictionary<string, Material> materials = VrchatProvisionalLook.Build(prepared.Materials, created);
@@ -173,14 +176,20 @@ namespace VirtualVessel.Avatar.Vrchat
 
                 HumanoidRig rig = CreateRig(objects, prepared);
                 rig.ResetPose();
+                Dictionary<long, Component> objectsById = VrchatModelOverrides.ObjectsById(objects);
                 VrchatAvatarExpressions expressions = VrchatAvatarExpressions.Build(
-                    prepared.Description.Face, prepared.Clips, VrchatModelOverrides.ObjectsById(objects), RenderersByPath(objects), rig);
+                    prepared.Description.Face, prepared.Clips, objectsById, RenderersByPath(objects), rig);
                 var faceShapes = new BlendShapeFaceShapes(objects.Renderers.OfType<SkinnedMeshRenderer>());
+
+                // The chains take their rest rotations now, in the T pose with the prefab's changes applied.
+                Transform[] added = CreateAddedObjects(prepared.Springs, objectsById, created);
+                springs = VrchatSpringBones.Build(prepared.Springs, objects.Root.transform, o => Find(o, objectsById, added), created);
                 var model = new VrchatAvatarModel(
                     objects,
                     rig,
                     expressions,
                     faceShapes.Names.Count > 0 ? faceShapes : null,
+                    springs,
                     new AvatarModelInfo(prepared.Name, FormatName, "1", converted: false, new AvatarLicense(), null),
                     created);
 
@@ -190,6 +199,7 @@ namespace VirtualVessel.Avatar.Vrchat
             }
             catch
             {
+                springs?.Dispose();
                 objects?.Dispose();
                 foreach (Object o in created)
                 {
@@ -229,6 +239,44 @@ namespace VirtualVessel.Avatar.Vrchat
             }
 
             return new HumanoidRig(objects.Root.transform, bones, VrchatReferencePose.Rotations(prepared.Model.Skeleton, prepared.Description.HumanBones));
+        }
+
+        /// <summary>
+        /// Creates the objects the prefab adds under the model that PhysBones and colliders use, parents
+        /// first (<see cref="VrchatSpringSetup.Added"/> keeps that order); one whose parent is missing is null.
+        /// </summary>
+        private static Transform[] CreateAddedObjects(VrchatSpringSetup springs, Dictionary<long, Component> objectsById, List<Object> created)
+        {
+            var result = new Transform[springs.Added.Count];
+            for (int i = 0; i < result.Length; i++)
+            {
+                AddedObject added = springs.Added[i];
+                Transform parent = Find(added.Parent, objectsById, result);
+                if (parent == null)
+                {
+                    continue;
+                }
+
+                var gameObject = new GameObject(added.Name);
+                gameObject.transform.SetParent(parent, false);
+                gameObject.transform.localPosition = added.Position;
+                gameObject.transform.localRotation = added.Rotation;
+                gameObject.transform.localScale = added.Scale;
+                created.Add(gameObject);
+                result[i] = gameObject.transform;
+            }
+
+            return result;
+        }
+
+        private static Transform Find(SpringObject o, Dictionary<long, Component> objectsById, Transform[] added)
+        {
+            if (o.Added >= 0)
+            {
+                return o.Added < added.Length ? added[o.Added] : null;
+            }
+
+            return o.ModelFileId != 0 && objectsById.TryGetValue(o.ModelFileId, out Component c) && c != null ? c.transform : null;
         }
 
         /// <summary>The skinned renderers by their path under the model's root ("Body", "Armature/Hair"), as clips name them.</summary>

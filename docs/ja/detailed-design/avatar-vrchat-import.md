@@ -260,10 +260,17 @@ Mesh       :  "Type:Mesh-><メッシュの名前>" + 衝突の番号
 
 ### 6.6 揺れもの（PhysBoneMapping）
 
-- プレハブのPhysBoneを読み、`rootTransform`（なければ部品が付いたGameObject）から下の骨を、1本の揺れものとする。`ignoreTransforms`を除く。
-- 値は、SpringBoneの値へ写す（純粋関数）。PhysBoneの`pull`、`spring`、`stiffness`、`gravity`、`immobile`、`radius`、角度の上限を、SpringBoneの`stiffness`、`dragForce`、`gravityPower`、`hitRadius`へ対応させる。写し方の式は、実装の段階で、同じアバターのVRChat上の動き（動画）と見比べて決め、決定記録に残す。
-- PhysBoneColliderは、球とカプセルをSpringBoneのコライダーへ写す。平面は写さない。
-- 実行は、UniVRMのSpringBoneの実行の部品（`UniGLTF.SpringBoneJobs`）を使う。VRMのアバターと同じく、姿勢の後に動かす（`avatar.md` 8.3）。Vrm10Instanceなしで使えるかは段階4の最初に確かめ、使えなければ自前の実行を作る（17章）。
+- プレハブとその元のPhysBoneを読み（`VrchatSpringSetup`）、`rootTransform`（なければ部品が付いたGameObject）から下の骨を揺らす。`ignoreTransforms`を除く。
+- 鎖：SpringBoneの1本は、枝分かれのない骨の並びである。そのため木を鎖に分ける（`VrchatSpringBones.Chains`）。子が2つ以上ある骨は、上の鎖の先端（動かない尾）とし、子ごとに鎖を始める。根に子が2つ以上あるとき、`multiChildType`が無視（0）なら根は動かさず、それ以外なら根は最初の子と1本の鎖になる。末端は、`endpointPosition`があれば、その位置に作った点を尾として動かし、なければ尾として動かさない。骨1本だけの鎖は動かないので作らない。2つのPhysBoneが同じ骨を動かすときは、先のものが持つ。
+- 値の写し方（純粋関数`VrchatSpringBones.ToJoint`、仮の式。決定記録2026-11-29）：
+  - `stiffnessForce` = 4 × `pull`（advancedの積分のときは + 2 × `stiffness`）
+  - `dragForce` = 1 − `spring`（0.05〜0.95に収める）に、`immobile`の分だけ0.95へ近づけた値（半分まで）
+  - `gravityPower` = 2 × `gravity` × max(1, `stiffnessForce`)、向きは下
+  - 半径 = `radius` × 根の世界の拡大率
+  - 角度の上限：Angle → Cone、Hinge → Hinge、Polar → Spherical（度をラジアンへ）。`limitRotation`は上限の向き。
+  - 曲線（`pullCurve`等）は使わず、値だけを使う。
+- PhysBoneColliderは、球とカプセルをSpringBoneのコライダーへ写す（`ToCollider`）。カプセルの高さは両端の丸みを含み、軸は`rotation`で回したY。`insideBounds`は内側の形にする。平面は写さない。コライダーがプレハブで足したGameObject（骨の下に置いた当たり判定等）にあれば、そのGameObjectを、プレハブの位置、回転、拡大率で作る。
+- 実行は、UniVRMのSpringBoneの実行の部品（`UniGLTF.SpringBoneJobs`。com.vrmc.gltfの中）を、Vrm10Instanceなしで使う（`FastSpringBoneBufferCombiner`、`FastSpringBoneScheduler`）。アバターごとに1つ持ち、`Apply`の最後（姿勢、表情の後）に、そのFrameの時間（1/20秒まで）だけ進める（`avatar.md` 8.3）。
 
 ### 6.7 シェーダーの見分け（[3]）
 
@@ -514,7 +521,7 @@ native/model/                   VirtualVessel.Model.Native（C、ufbxを包む�
 tests/samples/fbx/              make_test_fbx.pyが作るTest用のFBX（Apache-2.0）
 ```
 
-- 依存の向き：`Vrchat` → `Avatar`、`UnityAssets`、`Fbx`、`VRM10`（揺れもの）。`Fbx`と`UnityAssets`は何にも依存しない（`Fbx`は、Avatarの型を使わずに済んだ）。
+- 依存の向き：`Vrchat` → `Avatar`、`UnityAssets`、`Fbx`、UniVRMの`SpringBoneJobs`と`Unity.Mathematics`（揺れもの。`VRM10`は使わない）。`Fbx`と`UnityAssets`は何にも依存しない（`Fbx`は、Avatarの型を使わずに済んだ）。
 - ufbxとlilToonは、入れる変更の中でSBOMに記録する（CLAUDE.md 35）。`tools/native/build-model.ps1`でNativeのDLLを作る。
 
 ---
@@ -523,8 +530,9 @@ tests/samples/fbx/              make_test_fbx.pyが作るTest用のFBX（Apache-
 
 - 一番上のノードが1つだけのFBX（`.meta`の`preserveHierarchy`が切のとき、Unityはそのノードを根にまとめる）と、同じ名前の骨が並ぶFBXでの番号（6.4）。名前の付け直しは確かめた（6.5）。番号は、読み込みの組み立て（8.2）で確かめる。
 - `bakeAxisConversion`を入れたFBX（6.5）。
-- PhysBoneからSpringBoneへの写し方の式（6.6）。動きを見比べて決める。
-- UniVRMのSpringBoneの実行が、Vrm10Instanceなしで使えるか（6.6）。
+- PhysBoneからSpringBoneへの写し方の式（6.6）。仮の式で実装した。VRChatでの動きと見比べて直す。
+- UniVRMのSpringBoneの実行は、Vrm10Instanceなしで使えた（2026-11-29）。
+- 揺れものの1Frameの時間：Burstなし（この開発PCのEditorの設定）で、Sajiの22本、45関節、コライダー9個が中央値0.36 ms。Burstありの値は測っていない（15章の目標0.3 ms）。
 - Poiyomiの近似の細かさ（6.7）。
 - 表情の候補の名前からの推し方（6.8）。語の一覧で、確かめた5体の喜怒哀驚が当たった（Sajiの驚きにあたるScaredは当てない）。利用者が直す画面は未定。
 - VRChatで常に流れる顔のアニメーション（FXの既定の表情）は再現しない。プレハブの値を通常の顔とする。

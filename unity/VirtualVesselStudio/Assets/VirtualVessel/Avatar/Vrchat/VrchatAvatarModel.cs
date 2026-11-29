@@ -9,7 +9,7 @@ namespace VirtualVessel.Avatar.Vrchat
     /// <summary>
     /// One VRChat avatar built from its package (VRChat avatar import detailed design 8.2): the model's
     /// objects, its normalized skeleton, its expressions and gaze, and the materials and textures made for
-    /// it. Secondary motion comes in a later step (18). Disposing destroys everything it made.
+    /// it, and its secondary motion. Disposing destroys everything it made.
     /// </summary>
     internal sealed class VrchatAvatarModel : IAvatarModel
     {
@@ -17,6 +17,7 @@ namespace VirtualVessel.Avatar.Vrchat
         private readonly HumanoidRig _rig;
         private readonly VrchatAvatarExpressions _expressions;
         private readonly BlendShapeFaceShapes _faceShapes;
+        private readonly VrchatSpringBones _springs;
         private readonly List<Object> _created;
 
         // Renderers the prefab leaves on; SetVisible never turns on one the prefab turned off.
@@ -28,6 +29,7 @@ namespace VirtualVessel.Avatar.Vrchat
             HumanoidRig rig,
             VrchatAvatarExpressions expressions,
             BlendShapeFaceShapes faceShapes,
+            VrchatSpringBones springs,
             AvatarModelInfo info,
             List<Object> created)
         {
@@ -35,6 +37,7 @@ namespace VirtualVessel.Avatar.Vrchat
             _rig = rig ?? throw new ArgumentNullException(nameof(rig));
             _expressions = expressions ?? throw new ArgumentNullException(nameof(expressions));
             _faceShapes = faceShapes;
+            _springs = springs ?? throw new ArgumentNullException(nameof(springs));
             Info = info ?? throw new ArgumentNullException(nameof(info));
             _created = created ?? new List<Object>();
             foreach (Renderer renderer in objects.Root.GetComponentsInChildren<Renderer>(true))
@@ -72,18 +75,24 @@ namespace VirtualVessel.Avatar.Vrchat
 
         public void Apply()
         {
-            // The pose first, then the face on it; the face shapes set part by part win over the expressions
-            // (avatar detailed design 8.3).
+            // The pose first, then the face on it, then secondary motion on the posed bones; the face shapes set
+            // part by part win over the expressions (avatar detailed design 8.3).
             if (_objects.Root != null)
             {
                 _rig.Apply();
                 _expressions.Apply();
                 _faceShapes?.Apply();
+                _springs.Process(Time.deltaTime);
             }
         }
 
+        /// <summary>For diagnostics and tests: the secondary motion.</summary>
+        internal VrchatSpringBones Springs => _springs;
+
         public void Dispose()
         {
+            // The jobs read the bones; they stop before the objects go.
+            _springs.Dispose();
             _objects.Dispose();
             foreach (Object o in _created)
             {
