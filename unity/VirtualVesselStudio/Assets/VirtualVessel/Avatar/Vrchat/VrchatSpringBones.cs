@@ -16,7 +16,7 @@ namespace VirtualVessel.Avatar.Vrchat
     /// <see cref="ToJoint"/>, and its colliders become SpringBone colliders. Runs after the pose and the
     /// face, as VRM's secondary motion does (avatar detailed design 8.3). Main thread only.
     /// </summary>
-    internal sealed class VrchatSpringBones : IDisposable
+    internal sealed class VrchatSpringBones : IDisposable, IAvatarSway
     {
         // Longer frames are cut to this, so a hitch does not throw hair across the scene.
         private const float MaxDeltaTime = 1f / 20f;
@@ -25,11 +25,20 @@ namespace VirtualVessel.Avatar.Vrchat
         private readonly FastSpringBoneScheduler _scheduler;
         private FastSpringBoneBuffer _buffer;
 
+        // Each moving joint with the values its PhysBone gave, which the user's tuning starts from.
+        private readonly (Transform Joint, BlittableJointMutable Values)[] _joints;
+        private SwayTuning _tuning = new SwayTuning();
+        private bool _tuningPending;
+
         private VrchatSpringBones(FastSpringBoneSpring[] springs, Transform root, string summary)
         {
             _scheduler = new FastSpringBoneScheduler(_combiner);
             Summary = summary;
             SpringCount = springs.Length;
+            _joints = springs
+                .SelectMany(s => s.joints.Take(s.joints.Length - 1))
+                .Select(j => (j.Transform, j.Joint))
+                .ToArray();
             if (springs.Length > 0)
             {
                 _buffer = new FastSpringBoneBuffer(root, springs);
@@ -43,6 +52,34 @@ namespace VirtualVessel.Avatar.Vrchat
         /// <summary>For diagnostics: how the PhysBones turned into chains.</summary>
         internal string Summary { get; }
 
+        public bool HasSway => _joints.Length > 0;
+
+        /// <summary>The tuning in use, for tests.</summary>
+        internal SwayTuning Tuning => _tuning;
+
+        /// <summary>Changes every joint's values by <paramref name="tuning"/>, from the next frame.</summary>
+        public void SetSway(SwayTuning tuning)
+        {
+            _tuning = SwayTuning.Normalized(tuning);
+            _tuningPending = true;
+        }
+
+        /// <summary>A joint's values changed by the user's tuning; the angle limits and radius stay. Pure.</summary>
+        internal static BlittableJointMutable Tuned(BlittableJointMutable joint, SwayTuning tuning)
+        {
+            (float stiffness, float drag, float gravity) = SwayTuning.Apply(joint.stiffnessForce, joint.dragForce, joint.gravityPower, tuning);
+            return new BlittableJointMutable(
+                stiffnessForce: stiffness,
+                gravityPower: gravity,
+                gravityDir: joint.gravityDir,
+                dragForce: drag,
+                radius: joint.radius,
+                angleLimitType: (float)joint.anglelimitType,
+                angleLimit1: joint.anglelimit1,
+                angleLimit2: joint.anglelimit2,
+                angleLimitOffset: joint.anglelimitOffset);
+        }
+
         /// <summary>Moves the chains by <paramref name="deltaTime"/> seconds.</summary>
         public void Process(float deltaTime)
         {
@@ -52,6 +89,17 @@ namespace VirtualVessel.Avatar.Vrchat
             }
 
             _scheduler.Schedule(Mathf.Min(deltaTime, MaxDeltaTime)).Complete();
+
+            // The combined buffer exists once a frame has run; the tuning waits for it.
+            if (_tuningPending && _combiner.Combined is FastSpringBoneCombinedBuffer combined)
+            {
+                foreach ((Transform joint, BlittableJointMutable values) in _joints)
+                {
+                    combined.SetJointLevel(joint, Tuned(values, _tuning));
+                }
+
+                _tuningPending = false;
+            }
         }
 
         public void Dispose()

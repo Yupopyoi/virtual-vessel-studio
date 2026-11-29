@@ -127,6 +127,28 @@ namespace VirtualVessel.Avatar.Tests
             Assert.That(Quaternion.Angle(hair.rotation, root.rotation * before), Is.GreaterThan(1f), "gravity bent the hair from its rest direction");
         }
 
+        [Test]
+        public void SetSway_ChangesTheJointsOnceTheBufferExists_AndKeepsTheirLimits()
+        {
+            Transform root = Node("root", null);
+            Transform hair = Node("hair", root);
+            Node("tip", hair);
+            var setup = new VrchatMotionSetup();
+            setup.PhysBones.Add(new PhysBoneSetup { Root = SpringObject.Model(1), Pull = 0.25f, Spring = 0.5f, LimitType = 1, MaxAngleX = 30f });
+            using VrchatSpringBones springs = VrchatSpringBones.Build(setup, root, o => o.ModelFileId == 1 ? hair : null, new List<Object>());
+
+            Assert.That(springs.HasSway, Is.True);
+            springs.SetSway(new SwayTuning { Softness = 1f, Weight = 3f });
+            springs.Process(1f / 60f);
+
+            Assert.That(springs.Tuning.Weight, Is.EqualTo(1f), "held within range");
+            BlittableJointMutable tuned = VrchatSpringBones.Tuned(VrchatSpringBones.ToJoint(setup.PhysBones[0], 1f), springs.Tuning);
+            Assert.That(tuned.stiffnessForce, Is.EqualTo(1f / Mathf.Pow(2f, 1.5f)).Within(1e-4f));
+            Assert.That(tuned.gravityPower, Is.GreaterThan(0f), "weight adds gravity where the PhysBone had none");
+            Assert.That(tuned.anglelimitType, Is.EqualTo(AnglelimitTypes.Cone));
+            Assert.That(tuned.anglelimit1, Is.EqualTo(math.PI / 6f).Within(1e-5f));
+        }
+
         private Transform Node(string name, Transform parent)
         {
             var gameObject = new GameObject(name);

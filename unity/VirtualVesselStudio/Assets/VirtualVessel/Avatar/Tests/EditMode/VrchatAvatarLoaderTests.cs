@@ -148,6 +148,33 @@ namespace VirtualVessel.Avatar.Tests
         }
 
         [Test]
+        public async Task ExpressionClips_CanBeChosen_AndAShapeNoLongerUsedGoesBackToThePrefabsValue()
+        {
+            var loader = new VrchatAvatarLoader(Path.Combine(_folder, "temp"));
+            using IAvatarModel model = await loader.LoadAsync(_package, CancellationToken.None);
+            var body = model.Root.Find("Body").GetComponent<SkinnedMeshRenderer>();
+            var choices = (IAvatarExpressionChoices)model.Expressions;
+
+            Assert.That(choices.Clips, Is.EqualTo(new[] { "smile", "smile_off" }));
+            Assert.That(choices.ClipOf(AvatarExpression.Happy), Is.EqualTo("smile"), "guessed from the name");
+            Assert.That(choices.ClipOf(AvatarExpression.Sad), Is.Null);
+
+            choices.SetClip(AvatarExpression.Happy, "smile_off");
+            model.Expressions.SetWeight(AvatarExpression.Happy, 1f);
+            model.Apply();
+            Assert.That(body.GetBlendShapeWeight(0), Is.EqualTo(0f).Within(1e-3f), "smile_off sets Smile to 0");
+
+            choices.SetClip(AvatarExpression.Happy, null);
+            Assert.That(model.Expressions.Has(AvatarExpression.Happy), Is.False);
+            model.Expressions.SetWeight(AvatarExpression.Aa, 0f);
+            model.Apply();
+            Assert.That(body.GetBlendShapeWeight(0), Is.EqualTo(20f).Within(1e-3f), "back to the prefab's value");
+
+            choices.SetClip(AvatarExpression.Happy, "no such clip");
+            Assert.That(choices.ClipOf(AvatarExpression.Happy), Is.Null);
+        }
+
+        [Test]
         public async Task LoadAsync_TurnsTheDescriptorsEyesByItsRotations()
         {
             var loader = new VrchatAvatarLoader(Path.Combine(_folder, "temp"));

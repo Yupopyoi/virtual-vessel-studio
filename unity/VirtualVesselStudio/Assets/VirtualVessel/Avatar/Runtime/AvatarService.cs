@@ -40,6 +40,7 @@ namespace VirtualVessel.Avatar
         private readonly ObservableValue<AvatarState> _state = new ObservableValue<AvatarState>(AvatarState.None);
         private readonly ObservableValue<AvatarProblem> _problem = new ObservableValue<AvatarProblem>(AvatarProblem.None);
         private readonly ObservableValue<float?> _height = new ObservableValue<float?>(null);
+        private readonly ObservableValue<AvatarAdjustments> _adjustments = new ObservableValue<AvatarAdjustments>(null);
         private readonly CancellationTokenSource _lifetime = new CancellationTokenSource();
         private readonly PerfTimer _applyTimer;
         private readonly PerfTimer _loadTimer;
@@ -54,6 +55,10 @@ namespace VirtualVessel.Avatar
         private long _lastFrame;
         private TimeSpan _longestLoadingFrame;
         private IDisposable _tick;
+
+        // The profile of the avatar on the stream, where the user's changes to it are saved.
+        private ConfigSaveScheduler<AvatarProfile> _profileSaves;
+        private AvatarProfile _profile;
 
         /// <param name="placement">Where the avatar goes; asked each time one is placed.</param>
         /// <param name="saves">Where changes of the avatar in use go; null to save nothing, as in tests.</param>
@@ -108,6 +113,11 @@ namespace VirtualVessel.Avatar
 
         public IReadOnlyObservable<FingerTuning> FingerTuning => _fingerTuning;
 
+        public IReadOnlyObservable<AvatarAdjustments> Adjustments => _adjustments;
+
+        /// <summary>How long a change to an avatar's profile waits before it is written, so a slider drag is one write.</summary>
+        public static readonly TimeSpan ProfileSaveDelay = TimeSpan.FromSeconds(1);
+
         public FaceTarget Face => _controller?.Face;
 
         public BodyTarget Body => _controller?.Body;
@@ -143,6 +153,18 @@ namespace VirtualVessel.Avatar
         public static IReadOnlyList<AvatarEntry> With(IReadOnlyList<AvatarEntry> entries, AvatarEntry added)
         {
             var next = new List<AvatarEntry>(entries) { added };
+            return next;
+        }
+
+        /// <summary>A copy of <paramref name="entries"/> with the entry of the same id as <paramref name="replacement"/> replaced, in place. Pure.</summary>
+        public static IReadOnlyList<AvatarEntry> Replaced(IReadOnlyList<AvatarEntry> entries, AvatarEntry replacement)
+        {
+            var next = new List<AvatarEntry>(entries.Count);
+            foreach (AvatarEntry entry in entries)
+            {
+                next.Add(entry.Id == replacement.Id ? replacement : entry);
+            }
+
             return next;
         }
 
@@ -207,10 +229,16 @@ namespace VirtualVessel.Avatar
         public async Task ShutdownAsync(CancellationToken cancellationToken)
         {
             _lifetime.Cancel();
+            ConfigSaveScheduler<AvatarProfile> profileSaves = _profileSaves;
             Unload();
             if (_saves != null)
             {
                 await _saves.FlushAsync().ConfigureAwait(false);
+            }
+
+            if (profileSaves != null)
+            {
+                await profileSaves.FlushAsync().ConfigureAwait(false);
             }
         }
 
@@ -362,6 +390,7 @@ namespace VirtualVessel.Avatar
         private void OnStream(string avatarId, AvatarEntry entry, IAvatarModel old, long started)
         {
             old?.Dispose();
+            OpenProfile(avatarId, entry.Profile);
             SetCurrent(avatarId);
             _state.Value = AvatarState.Ready;
             _problem.Value = AvatarProblem.None;
@@ -394,6 +423,108 @@ namespace VirtualVessel.Avatar
             {
                 _state.Value = AvatarState.Ready;
             }
+        }
+
+        public void SetSway(SwayTuning tuning)
+        {
+            if (_model == null || _profile == null)
+            {
+                return;
+            }
+
+            SwayTuning next = SwayTuning.Normalized(tuning);
+            if (next.Equals(_profile.Sway))
+            {
+                return;
+            }
+
+            (_model as IAvatarSway)?.SetSway(next);
+            AvatarProfile profile = _profile.Clone();
+            profile.Sway = next;
+            SaveProfile(profile);
+        }
+
+        public void SetExpressionClip(AvatarExpression expression, string clip)
+        {
+            if (!(_model?.Expressions is IAvatarExpressionChoices choices) || _profile == null)
+            {
+                return;
+            }
+
+            choices.SetClip(expression, clip);
+            AvatarProfile profile = _profile.Clone();
+            profile.Vrchat ??= new AvatarVrchatProfile();
+            profile.Vrchat.Expressions[AvatarVrchatProfile.KeyOf(expression)] = choices.ClipOf(expression) ?? string.Empty;
+            SaveProfile(profile);
+        }
+
+        /// <summary>
+        /// The clip each expression shows by the profile: the chosen clip, an empty name for none, and
+        /// expressions left out of the profile keep their guess (null in the result). Pure.
+        /// </summary>
+        public static IReadOnlyDictionary<AvatarExpression, string> ChosenClips(AvatarProfile profile)
+        {
+            var chosen = new Dictionary<AvatarExpression, string>();
+            foreach (KeyValuePair<string, string> pair in profile?.Vrchat?.Expressions ?? new Dictionary<string, string>())
+            {
+                foreach (AvatarExpression expression in (AvatarExpression[])Enum.GetValues(typeof(AvatarExpression)))
+                {
+                    if (AvatarVrchatProfile.KeyOf(expression) == pair.Key)
+                    {
+                        chosen[expression] = pair.Value ?? string.Empty;
+                    }
+                }
+            }
+
+            return chosen;
+        }
+
+        // Starts keeping the profile of the avatar now on the stream, and gives the model what it says.
+        private void OpenProfile(string avatarId, AvatarProfile profile)
+        {
+            CloseProfile();
+            _profile = profile?.Clone() ?? new AvatarProfile { AvatarId = avatarId };
+            _profileSaves = new ConfigSaveScheduler<AvatarProfile>(
+                _store.ProfileStoreOf(avatarId),
+                _clock,
+                ProfileSaveDelay,
+                failure => _log?.Warning($"Failed to save the profile of avatar {avatarId}.", failure));
+            (_model as IAvatarSway)?.SetSway(_profile.Sway);
+            if (_model?.Expressions is IAvatarExpressionChoices choices)
+            {
+                foreach (KeyValuePair<AvatarExpression, string> choice in ChosenClips(_profile))
+                {
+                    choices.SetClip(choice.Key, choice.Value.Length > 0 ? choice.Value : null);
+                }
+            }
+
+            _adjustments.Value = AvatarAdjustments.Of(_model, _profile.Sway);
+        }
+
+        // Writes what is waiting for the avatar leaving the stream, and stops keeping its profile.
+        private void CloseProfile()
+        {
+            ConfigSaveScheduler<AvatarProfile> saves = _profileSaves;
+            _profileSaves = null;
+            _profile = null;
+            _adjustments.Value = null;
+            if (saves != null && saves.Pending)
+            {
+                _ = saves.FlushAsync();
+            }
+        }
+
+        private void SaveProfile(AvatarProfile profile)
+        {
+            _profile = profile;
+            _profileSaves?.Changed(profile.Clone());
+            AvatarEntry entry = AvatarEntries.Find(_avatars.Value, profile.AvatarId);
+            if (entry != null)
+            {
+                _avatars.Value = Replaced(_avatars.Value, new AvatarEntry(entry.Id, profile.Clone(), entry.ThumbnailPath));
+            }
+
+            _adjustments.Value = AvatarAdjustments.Of(_model, profile.Sway);
         }
 
         public void SetFaceTuning(FaceTuning tuning)
@@ -449,6 +580,8 @@ namespace VirtualVessel.Avatar
 
             if (avatarId == _current.Value)
             {
+                // Its folder is about to go; a waiting save must not write it back.
+                _profileSaves = null;
                 Unload();
                 SetCurrent(null);
                 _state.Value = AvatarState.None;
@@ -533,6 +666,7 @@ namespace VirtualVessel.Avatar
             }
 
             _saves?.Tick();
+            _profileSaves?.Tick();
         }
 
         private void CancelLoad()
@@ -544,6 +678,7 @@ namespace VirtualVessel.Avatar
 
         private void Unload()
         {
+            CloseProfile();
             IAvatarModel model = _model;
             _model = null;
             _controller = null;

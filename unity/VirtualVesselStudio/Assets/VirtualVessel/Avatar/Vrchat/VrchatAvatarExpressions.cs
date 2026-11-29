@@ -1,15 +1,17 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using UnityEngine;
 
 namespace VirtualVessel.Avatar.Vrchat
 {
     /// <summary>
     /// <see cref="IAvatarExpressions"/> for a VRChat avatar (VRChat avatar import detailed design 6.8): the
-    /// mouth and blink shapes the descriptor names, expression clips guessed from their names, and the eyes
-    /// turned by the descriptor's rotations or, without them, as Humanoid eyes. Main thread only.
+    /// mouth and blink shapes the descriptor names, expression clips (guessed from their names, or chosen by
+    /// the user), and the eyes turned by the descriptor's rotations or, without them, as Humanoid eyes.
+    /// Main thread only.
     /// </summary>
-    internal sealed class VrchatAvatarExpressions : IAvatarExpressions
+    internal sealed class VrchatAvatarExpressions : IAvatarExpressions, IAvatarExpressionChoices
     {
         // Unity's blend shape weights run to 100.
         private const float UnityFull = 100f;
@@ -21,37 +23,60 @@ namespace VirtualVessel.Avatar.Vrchat
 
         private static readonly int s_expressionCount = Enum.GetValues(typeof(AvatarExpression)).Length;
 
-        private readonly SkinnedMeshRenderer[] _renderers;
-        private readonly int[] _indices;
-        private readonly float[] _base;
-        private readonly int[][] _slots;
-        private readonly float[][] _targets;
-        private readonly float[] _weights = new float[s_expressionCount];
-        private readonly float[] _values;
-        private readonly Eyes _eyes;
-
-        private VrchatAvatarExpressions(ShapeTable table, Eyes eyes, string summary)
+        // The expressions tracking drives (ExpressionMapping), which the user chooses clips for.
+        private static readonly AvatarExpression[] s_choosable =
         {
-            Summary = summary;
-            _renderers = table.Renderers.ToArray();
-            _indices = table.Indices.ToArray();
-            _base = table.Base.ToArray();
-            _slots = new int[s_expressionCount][];
-            _targets = new float[s_expressionCount][];
-            for (int i = 0; i < s_expressionCount; i++)
-            {
-                _slots[i] = table.Slots[i].ToArray();
-                _targets[i] = table.Targets[i].ToArray();
-            }
+            AvatarExpression.Happy, AvatarExpression.Angry, AvatarExpression.Sad, AvatarExpression.Surprised,
+        };
 
-            _values = new float[_renderers.Length];
+        private readonly float[] _weights = new float[s_expressionCount];
+        private readonly Eyes _eyes;
+        private readonly Speech _speech;
+        private readonly Dictionary<string, ResolvedShape[]> _clips;
+        private readonly Dictionary<AvatarExpression, string> _chosen;
+        private readonly Dictionary<(SkinnedMeshRenderer, int), float> _prefabValues;
+
+        // The shapes the expressions set, rebuilt when a clip is chosen; Apply reads them every frame.
+        private SkinnedMeshRenderer[] _renderers = Array.Empty<SkinnedMeshRenderer>();
+        private int[] _indices = Array.Empty<int>();
+        private float[] _base = Array.Empty<float>();
+        private int[][] _slots = new int[s_expressionCount][];
+        private float[][] _targets = new float[s_expressionCount][];
+        private float[] _values = Array.Empty<float>();
+
+        private VrchatAvatarExpressions(
+            Speech speech,
+            Dictionary<string, ResolvedShape[]> clips,
+            Dictionary<AvatarExpression, string> chosen,
+            Dictionary<(SkinnedMeshRenderer, int), float> prefabValues,
+            Eyes eyes)
+        {
+            _speech = speech;
+            _clips = clips;
+            _chosen = chosen;
+            _prefabValues = prefabValues;
             _eyes = eyes;
+            Clips = clips.Keys.OrderBy(n => n, StringComparer.OrdinalIgnoreCase).ToArray();
+            Rebuild();
         }
 
         public IReadOnlyList<string> CustomNames { get; } = Array.Empty<string>();
 
+        public IReadOnlyList<AvatarExpression> Choosable => s_choosable;
+
+        public IReadOnlyList<string> Clips { get; }
+
         /// <summary>For diagnostics: the clip each expression uses and how the eyes turn.</summary>
-        internal string Summary { get; }
+        internal string Summary
+        {
+            get
+            {
+                string eyeMode = _eyes.Left != null ? "descriptor eyes" : _eyes.Rig != null ? "Humanoid eyes" : "no eyes";
+                string used = string.Join(", ", _chosen.Where(c => c.Value != null).Select(c => c.Key + " = " + c.Value));
+                return $"mouth {_speech.MouthShapes} shapes on {_speech.MouthName}, blink {_speech.BlinkName}, {eyeMode}; " +
+                    $"clips: {(used.Length > 0 ? used : "none")} of {Clips.Count}";
+            }
+        }
 
         public bool Has(AvatarExpression expression)
         {
@@ -74,6 +99,28 @@ namespace VirtualVessel.Avatar.Vrchat
                 _eyes.Rig.SetRotation(AvatarBone.LeftEye, look);
                 _eyes.Rig.SetRotation(AvatarBone.RightEye, look);
             }
+        }
+
+        public string ClipOf(AvatarExpression expression)
+        {
+            return _chosen.TryGetValue(expression, out string clip) ? clip : null;
+        }
+
+        public void SetClip(AvatarExpression expression, string clip)
+        {
+            if (Array.IndexOf(s_choosable, expression) < 0)
+            {
+                return;
+            }
+
+            string known = clip != null && _clips.ContainsKey(clip) ? clip : null;
+            if (ClipOf(expression) == known)
+            {
+                return;
+            }
+
+            _chosen[expression] = known;
+            Rebuild();
         }
 
         /// <summary>Writes the face shapes and the descriptor's eyes; called after the rig is applied.</summary>
@@ -156,56 +203,125 @@ namespace VirtualVessel.Avatar.Vrchat
         }
 
         /// <summary>
+        /// The first clip of each expression's guesses (best first) that this model can show, for the
+        /// expressions the user chooses for. Pure.
+        /// </summary>
+        internal static Dictionary<AvatarExpression, string> Guess(IEnumerable<string> clips)
+        {
+            var chosen = new Dictionary<AvatarExpression, string>();
+            IReadOnlyDictionary<AvatarExpression, IReadOnlyList<string>> candidates = VrchatExpressionClips.Candidates(clips);
+            foreach (AvatarExpression expression in s_choosable)
+            {
+                chosen[expression] = candidates.TryGetValue(expression, out IReadOnlyList<string> names) && names.Count > 0 ? names[0] : null;
+            }
+
+            return chosen;
+        }
+
+        /// <summary>
         /// Builds the expressions of a built avatar: <paramref name="objectsById"/> finds the model's objects
         /// by file ID, <paramref name="renderersByPath"/> by their path under the model's root (for clips).
-        /// Shapes the model lacks are left out, so an expression may end up with none (<see cref="Has"/> false).
+        /// Clips that move none of this model's shapes (another avatar's in the same package) are left out;
+        /// each expression starts with the clip guessed from the names.
         /// </summary>
         internal static VrchatAvatarExpressions Build(
             VrchatFaceSetup face,
-            IReadOnlyDictionary<AvatarExpression, IReadOnlyList<ExpressionClip>> clips,
+            IReadOnlyList<ExpressionClip> clips,
             IReadOnlyDictionary<long, Component> objectsById,
             IReadOnlyDictionary<string, SkinnedMeshRenderer> renderersByPath,
             HumanoidRig rig)
         {
-            var table = new ShapeTable(s_expressionCount);
-            var used = new List<string>();
+            // Every shape's value as the prefab gives it, read before anything writes them.
+            var prefabValues = new Dictionary<(SkinnedMeshRenderer, int), float>();
+            foreach (SkinnedMeshRenderer renderer in renderersByPath.Values)
+            {
+                for (int i = 0; renderer.sharedMesh != null && i < renderer.sharedMesh.blendShapeCount; i++)
+                {
+                    prefabValues[(renderer, i)] = renderer.GetBlendShapeWeight(i);
+                }
+            }
+
+            var speech = new Speech();
             SkinnedMeshRenderer mouth = Renderer(objectsById, face.MouthMesh);
             foreach (KeyValuePair<AvatarExpression, string> vowel in face.MouthShapes)
             {
-                table.Add(vowel.Key, mouth, ShapeIndex(mouth, vowel.Value), UnityFull);
+                int index = ShapeIndex(mouth, vowel.Value);
+                if (index >= 0)
+                {
+                    speech.Shapes.Add(new ResolvedShape(vowel.Key, mouth, index, UnityFull));
+                }
             }
 
             SkinnedMeshRenderer eyelids = Renderer(objectsById, face.EyelidMesh);
             if (eyelids != null && face.BlinkShape >= 0 && face.BlinkShape < eyelids.sharedMesh.blendShapeCount)
             {
-                table.Add(AvatarExpression.Blink, eyelids, face.BlinkShape, UnityFull);
+                speech.Shapes.Add(new ResolvedShape(AvatarExpression.Blink, eyelids, face.BlinkShape, UnityFull));
             }
 
-            foreach (KeyValuePair<AvatarExpression, IReadOnlyList<ExpressionClip>> candidates in clips ?? new Dictionary<AvatarExpression, IReadOnlyList<ExpressionClip>>())
-            {
-                // The best clip that sets at least one shape of this model; clips for other avatars of the
-                // package name objects this one does not have.
-                foreach (ExpressionClip clip in candidates.Value)
-                {
-                    int added = 0;
-                    foreach (ClipShape shape in clip.Shapes)
-                    {
-                        SkinnedMeshRenderer renderer = RendererAt(renderersByPath, shape.Path);
-                        added += table.Add(candidates.Key, renderer, ShapeIndex(renderer, shape.Shape), shape.Value) ? 1 : 0;
-                    }
+            speech.MouthShapes = speech.Shapes.Count(s => s.Expression != AvatarExpression.Blink);
+            speech.MouthName = mouth != null ? mouth.name : "none";
+            speech.BlinkName = eyelids != null && face.BlinkShape >= 0 ? face.BlinkShape.ToString() : "none";
 
-                    if (added > 0)
+            var resolved = new Dictionary<string, ResolvedShape[]>(StringComparer.Ordinal);
+            foreach (ExpressionClip clip in clips ?? Array.Empty<ExpressionClip>())
+            {
+                ResolvedShape[] shapes = clip.Shapes
+                    .Select(s => (Renderer: RendererAt(renderersByPath, s.Path), Shape: s))
+                    .Select(r => new ResolvedShape(default, r.Renderer, ShapeIndex(r.Renderer, r.Shape.Shape), r.Shape.Value))
+                    .Where(r => r.Renderer != null && r.Index >= 0)
+                    .ToArray();
+                if (shapes.Length > 0 && !resolved.ContainsKey(clip.Name))
+                {
+                    resolved.Add(clip.Name, shapes);
+                }
+            }
+
+            return new VrchatAvatarExpressions(speech, resolved, Guess(resolved.Keys), prefabValues, EyesOf(face, objectsById, rig));
+        }
+
+        /// <summary>
+        /// Rebuilds the shapes from the mouth, the blink, and the chosen clips. Shapes no longer used go back
+        /// to the prefab's value, as Apply stops writing them.
+        /// </summary>
+        private void Rebuild()
+        {
+            var table = new ShapeTable(s_expressionCount, _prefabValues);
+            foreach (ResolvedShape shape in _speech.Shapes)
+            {
+                table.Add(shape.Expression, shape.Renderer, shape.Index, shape.Target);
+            }
+
+            foreach (KeyValuePair<AvatarExpression, string> choice in _chosen)
+            {
+                if (choice.Value != null && _clips.TryGetValue(choice.Value, out ResolvedShape[] shapes))
+                {
+                    foreach (ResolvedShape shape in shapes)
                     {
-                        used.Add(candidates.Key + " = " + clip.Name);
-                        break;
+                        table.Add(choice.Key, shape.Renderer, shape.Index, shape.Target);
                     }
                 }
             }
 
-            Eyes eyes = EyesOf(face, objectsById, rig);
-            string eyeMode = eyes.Left != null ? "descriptor eyes" : eyes.Rig != null ? "Humanoid eyes" : "no eyes";
-            string summary = $"mouth {face.MouthShapes.Count} shapes on {(mouth != null ? mouth.name : "none")}, blink {(eyelids != null && face.BlinkShape >= 0 ? face.BlinkShape.ToString() : "none")}, {eyeMode}; clips: {(used.Count > 0 ? string.Join(", ", used) : "none")}";
-            return new VrchatAvatarExpressions(table, eyes, summary);
+            for (int i = 0; i < _renderers.Length; i++)
+            {
+                if (_renderers[i] != null && !table.Contains(_renderers[i], _indices[i]))
+                {
+                    _renderers[i].SetBlendShapeWeight(_indices[i], _base[i]);
+                }
+            }
+
+            _renderers = table.Renderers.ToArray();
+            _indices = table.Indices.ToArray();
+            _base = table.Base.ToArray();
+            _slots = new int[s_expressionCount][];
+            _targets = new float[s_expressionCount][];
+            for (int i = 0; i < s_expressionCount; i++)
+            {
+                _slots[i] = table.Slots[i].ToArray();
+                _targets[i] = table.Targets[i].ToArray();
+            }
+
+            _values = new float[_renderers.Length];
         }
 
         private static Eyes EyesOf(VrchatFaceSetup face, IReadOnlyDictionary<long, Component> objectsById, HumanoidRig rig)
@@ -253,6 +369,38 @@ namespace VirtualVessel.Avatar.Vrchat
             return renderer != null && renderer.sharedMesh != null && name != null ? renderer.sharedMesh.GetBlendShapeIndex(name) : -1;
         }
 
+        /// <summary>One shape an expression moves, found on the model, with its target (0 to 100).</summary>
+        private readonly struct ResolvedShape
+        {
+            public ResolvedShape(AvatarExpression expression, SkinnedMeshRenderer renderer, int index, float target)
+            {
+                Expression = expression;
+                Renderer = renderer;
+                Index = index;
+                Target = Mathf.Clamp(target, 0f, UnityFull);
+            }
+
+            public AvatarExpression Expression { get; }
+
+            public SkinnedMeshRenderer Renderer { get; }
+
+            public int Index { get; }
+
+            public float Target { get; }
+        }
+
+        /// <summary>The mouth and blink shapes, which the user does not choose.</summary>
+        private sealed class Speech
+        {
+            public List<ResolvedShape> Shapes { get; } = new List<ResolvedShape>();
+
+            public int MouthShapes { get; set; }
+
+            public string MouthName { get; set; }
+
+            public string BlinkName { get; set; }
+        }
+
         private sealed class Eyes
         {
             public Transform Left;
@@ -268,9 +416,11 @@ namespace VirtualVessel.Avatar.Vrchat
         private sealed class ShapeTable
         {
             private readonly Dictionary<(SkinnedMeshRenderer, int), int> _slotOf = new Dictionary<(SkinnedMeshRenderer, int), int>();
+            private readonly IReadOnlyDictionary<(SkinnedMeshRenderer, int), float> _prefabValues;
 
-            public ShapeTable(int expressions)
+            public ShapeTable(int expressions, IReadOnlyDictionary<(SkinnedMeshRenderer, int), float> prefabValues)
             {
+                _prefabValues = prefabValues;
                 Slots = new List<int>[expressions];
                 Targets = new List<float>[expressions];
                 for (int i = 0; i < expressions; i++)
@@ -290,27 +440,24 @@ namespace VirtualVessel.Avatar.Vrchat
 
             public List<float>[] Targets { get; }
 
-            public bool Add(AvatarExpression expression, SkinnedMeshRenderer renderer, int index, float target)
+            public bool Contains(SkinnedMeshRenderer renderer, int index)
             {
-                if (renderer == null || index < 0)
-                {
-                    return false;
-                }
+                return _slotOf.ContainsKey((renderer, index));
+            }
 
+            public void Add(AvatarExpression expression, SkinnedMeshRenderer renderer, int index, float target)
+            {
                 if (!_slotOf.TryGetValue((renderer, index), out int slot))
                 {
                     slot = Renderers.Count;
                     _slotOf.Add((renderer, index), slot);
                     Renderers.Add(renderer);
                     Indices.Add(index);
-
-                    // The value the prefab gives, read after its changes are applied.
-                    Base.Add(renderer.GetBlendShapeWeight(index));
+                    Base.Add(_prefabValues.TryGetValue((renderer, index), out float value) ? value : 0f);
                 }
 
                 Slots[(int)expression].Add(slot);
-                Targets[(int)expression].Add(Mathf.Clamp(target, 0f, UnityFull));
-                return true;
+                Targets[(int)expression].Add(target);
             }
         }
     }

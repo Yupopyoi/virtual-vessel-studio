@@ -35,7 +35,7 @@ namespace VirtualVessel.Avatar.Vrchat
     /// objects, its normalized skeleton, its expressions and gaze, and the materials and textures made for
     /// it, and its secondary motion. Disposing destroys everything it made.
     /// </summary>
-    internal sealed class VrchatAvatarModel : IAvatarModel
+    internal sealed class VrchatAvatarModel : IAvatarModel, IAvatarSway
     {
         private readonly FbxSceneObjects _objects;
         private readonly HumanoidRig _rig;
@@ -97,6 +97,13 @@ namespace VirtualVessel.Avatar.Vrchat
                 _motion.Constraints.Apply();
                 _motion.Springs.Process(Time.deltaTime);
             }
+        }
+
+        public bool HasSway => _motion.Springs.HasSway;
+
+        public void SetSway(SwayTuning tuning)
+        {
+            _motion.Springs.SetSway(tuning);
         }
 
         /// <summary>For diagnostics and tests: the secondary motion.</summary>

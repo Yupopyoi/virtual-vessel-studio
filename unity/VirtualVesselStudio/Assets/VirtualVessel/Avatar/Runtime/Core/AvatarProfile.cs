@@ -36,11 +36,40 @@ namespace VirtualVessel.Avatar
 
         public AvatarLicense License { get; set; } = new AvatarLicense();
 
+        /// <summary>The user's change to the avatar's secondary motion; neutral in profiles written before it existed.</summary>
+        public SwayTuning Sway { get; set; } = new SwayTuning();
+
+        /// <summary>What only a VRChat avatar keeps (VRChat avatar import detailed design 6.11); null for other formats.</summary>
+        public AvatarVrchatProfile Vrchat { get; set; }
+
         public AvatarProfile Clone()
         {
             var copy = (AvatarProfile)MemberwiseClone();
             copy.License = License?.Clone() ?? new AvatarLicense();
+            copy.Sway = SwayTuning.Normalized(Sway);
+            copy.Vrchat = Vrchat?.Clone();
             return copy;
+        }
+    }
+
+    /// <summary>The "vrchat" part of a VRChat avatar's profile (VRChat avatar import detailed design 6.11).</summary>
+    public sealed class AvatarVrchatProfile
+    {
+        /// <summary>
+        /// The clip the user chose for each expression, by the expression's name in lower case ("happy");
+        /// an empty name shows none. An expression left out shows the clip guessed from the names.
+        /// </summary>
+        public Dictionary<string, string> Expressions { get; set; } = new Dictionary<string, string>();
+
+        public AvatarVrchatProfile Clone()
+        {
+            return new AvatarVrchatProfile { Expressions = new Dictionary<string, string>(Expressions ?? new Dictionary<string, string>()) };
+        }
+
+        /// <summary>The key of <paramref name="expression"/> in <see cref="Expressions"/>. Pure.</summary>
+        public static string KeyOf(AvatarExpression expression)
+        {
+            return expression.ToString().ToLowerInvariant();
         }
     }
 

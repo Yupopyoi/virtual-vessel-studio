@@ -68,6 +68,19 @@ namespace VirtualVessel.Avatar
         /// <summary>Applies <paramref name="tuning"/> from the next observation and saves it.</summary>
         void SetFaceTuning(FaceTuning tuning);
 
+        /// <summary>
+        /// What the user can change on the avatar on the stream, kept in its avatar-profile.json (VRChat avatar
+        /// import detailed design 6.11): its secondary motion and which clips its expressions show. Null
+        /// without an avatar on the stream.
+        /// </summary>
+        IReadOnlyObservable<AvatarAdjustments> Adjustments { get; }
+
+        /// <summary>Applies to the avatar on the stream at once and saves it with that avatar; nothing without one.</summary>
+        void SetSway(SwayTuning tuning);
+
+        /// <summary>Shows <paramref name="clip"/> (null for none) for <paramref name="expression"/> and saves it with the avatar.</summary>
+        void SetExpressionClip(AvatarExpression expression, string clip);
+
         /// <summary>How strongly the user's fingers bend the avatar's; the user's, kept when the avatar changes.</summary>
         IReadOnlyObservable<FingerTuning> FingerTuning { get; }
 

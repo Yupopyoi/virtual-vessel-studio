@@ -80,7 +80,7 @@ namespace VirtualVessel.Avatar.Vrchat
             public FbxScene Scene;
             public IReadOnlyList<ModelModification> Changes;
             public Dictionary<string, ProvisionalMaterial> Materials;
-            public IReadOnlyDictionary<AvatarExpression, IReadOnlyList<ExpressionClip>> Clips;
+            public IReadOnlyList<ExpressionClip> Clips;
             public VrchatMotionSetup Motion;
         }
 

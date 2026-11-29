@@ -1,5 +1,7 @@
 using System;
+using System.Linq;
 using UniGLTF;
+using UniGLTF.SpringBoneJobs.Blittables;
 using UnityEngine;
 using UniVRM10;
 
@@ -10,12 +12,19 @@ namespace VirtualVessel.Avatar.Vrm
     /// <see cref="Apply"/> runs it after the pose is set and secondary motion follows the pose
     /// (avatar detailed design 8.3).
     /// </summary>
-    internal sealed class VrmAvatarModel : IAvatarModel
+    internal sealed class VrmAvatarModel : IAvatarModel, IAvatarSway
     {
+        // UniVRM builds its combined spring buffer over the first frames after loading; a tuning set before
+        // it exists is lost, so it is written again for this many frames.
+        private const int TuningFrames = 3;
+
         private readonly Vrm10Instance _instance;
         private readonly RuntimeGltfInstance _gltf;
         private readonly VrmAvatarRig _rig;
         private readonly BlendShapeFaceShapes _faceShapes;
+        private readonly VRM10SpringBoneJoint[] _joints;
+        private SwayTuning _sway = new SwayTuning();
+        private int _swayFrames;
 
         public VrmAvatarModel(Vrm10Instance instance, AvatarModelInfo info)
         {
@@ -29,6 +38,9 @@ namespace VirtualVessel.Avatar.Vrm
             Expressions = new VrmAvatarExpressions(runtime, _instance.Vrm != null ? _instance.Vrm.LookAt : null);
             var faceShapes = new BlendShapeFaceShapes(_instance.GetComponentsInChildren<SkinnedMeshRenderer>(true));
             _faceShapes = faceShapes.Names.Count > 0 ? faceShapes : null;
+            _joints = _instance.SpringBone != null
+                ? _instance.SpringBone.Springs.SelectMany(s => s.Joints).Where(j => j != null).Distinct().ToArray()
+                : Array.Empty<VRM10SpringBoneJoint>();
 
             // Before anything poses it, while the meshes and the rig are in the reference pose.
             BodyShape = MeasureBody();
@@ -83,9 +95,44 @@ namespace VirtualVessel.Avatar.Vrm
 
             _rig.Apply();
             _instance.Runtime.Process();
+            if (_swayFrames > 0)
+            {
+                _swayFrames--;
+                foreach (VRM10SpringBoneJoint joint in _joints)
+                {
+                    _instance.Runtime.SpringBone.SetJointLevel(joint.transform, Tuned(joint.Blittable, _sway));
+                }
+            }
 
             // After UniVRM, which sets the shapes its expressions use, so the face parts win.
             _faceShapes?.Apply();
+        }
+
+        public bool HasSway => _joints.Length > 0;
+
+        public void SetSway(SwayTuning tuning)
+        {
+            _sway = SwayTuning.Normalized(tuning);
+            _swayFrames = TuningFrames;
+        }
+
+        /// <summary>
+        /// A joint's values as its VRM file gives them, changed by the user's tuning; the angle limits and
+        /// radius stay. The same as the VRChat avatar's (the math is <see cref="SwayTuning.Apply"/>). Pure.
+        /// </summary>
+        internal static BlittableJointMutable Tuned(BlittableJointMutable joint, SwayTuning tuning)
+        {
+            (float stiffness, float drag, float gravity) = SwayTuning.Apply(joint.stiffnessForce, joint.dragForce, joint.gravityPower, tuning);
+            return new BlittableJointMutable(
+                stiffnessForce: stiffness,
+                gravityPower: gravity,
+                gravityDir: joint.gravityDir,
+                dragForce: drag,
+                radius: joint.radius,
+                angleLimitType: (float)joint.anglelimitType,
+                angleLimit1: joint.anglelimit1,
+                angleLimit2: joint.anglelimit2,
+                angleLimitOffset: joint.anglelimitOffset);
         }
 
         public void Dispose()

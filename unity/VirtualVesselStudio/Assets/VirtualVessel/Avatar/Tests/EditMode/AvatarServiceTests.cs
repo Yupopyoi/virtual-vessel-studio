@@ -302,6 +302,67 @@ namespace VirtualVessel.Avatar.Tests
             return path;
         }
 
+        [Test]
+        public async Task SwayAndExpressionClips_AreSavedWithTheAvatar_AndGivenToItAtTheNextStart()
+        {
+            _service = await StartAsync();
+            AvatarImportResult result = await _service.ImportAsync(Source(), null, CancellationToken.None);
+
+            Assert.That(_service.Adjustments.Value.HasSway, Is.True);
+            Assert.That(_service.Adjustments.Value.Chosen[AvatarExpression.Happy], Is.EqualTo("smile"), "the model's own guess");
+
+            _service.SetSway(new SwayTuning { Softness = 0.5f, Weight = -2f });
+            _service.SetExpressionClip(AvatarExpression.Happy, "grin");
+            _service.SetExpressionClip(AvatarExpression.Sad, null);
+
+            Assert.That(((FakeModel)_service.Model).Sway.Weight, Is.EqualTo(-1f), "held within range");
+            Assert.That(_service.Adjustments.Value.Chosen[AvatarExpression.Happy], Is.EqualTo("grin"));
+            Assert.That(AvatarEntries.Find(_service.Avatars.Value, result.Entry.Id).Profile.Sway.Softness, Is.EqualTo(0.5f));
+            Assert.That(_service.Avatars.Value, Has.Count.EqualTo(1), "the entry is replaced, not added");
+
+            await _service.ShutdownAsync(CancellationToken.None);
+            _service.Dispose();
+            _service = await StartAsync();
+
+            var model = (FakeModel)_service.Model;
+            Assert.That(model.Sway.Softness, Is.EqualTo(0.5f));
+            Assert.That(model.ClipOf(AvatarExpression.Happy), Is.EqualTo("grin"));
+            Assert.That(model.ClipOf(AvatarExpression.Sad), Is.Null, "an empty name in the profile shows none");
+        }
+
+        [Test]
+        public void ChosenClips_ReadTheProfilesNames_AndAnEmptyOneMeansNone()
+        {
+            var profile = new AvatarProfile { Vrchat = new AvatarVrchatProfile() };
+            profile.Vrchat.Expressions["happy"] = "Smile";
+            profile.Vrchat.Expressions["sad"] = string.Empty;
+            profile.Vrchat.Expressions["unknown"] = "x";
+
+            IReadOnlyDictionary<AvatarExpression, string> chosen = AvatarService.ChosenClips(profile);
+
+            Assert.That(chosen[AvatarExpression.Happy], Is.EqualTo("Smile"));
+            Assert.That(chosen[AvatarExpression.Sad], Is.EqualTo(string.Empty));
+            Assert.That(chosen.ContainsKey(AvatarExpression.Angry), Is.False, "left out: the model's guess stays");
+            Assert.That(AvatarService.ChosenClips(new AvatarProfile()), Is.Empty);
+        }
+
+        [Test]
+        public void SwayTuning_NeutralKeepsTheAuthorsValues_SoftnessScales_WeightAddsGravity()
+        {
+            Assert.That(SwayTuning.Apply(1f, 0.4f, 0f, new SwayTuning()), Is.EqualTo((1f, 0.4f, 0f)));
+
+            (float stiffness, float drag, float gravity) = SwayTuning.Apply(1f, 0.4f, 0f, new SwayTuning { Softness = 1f });
+            Assert.That(stiffness, Is.EqualTo(1f / Mathf.Pow(2f, 1.5f)).Within(1e-5f));
+            Assert.That(drag, Is.EqualTo(0f).Within(1e-5f), "0.6 of motion kept, times 2.83, is all of it");
+
+            (_, float stiffDrag, _) = SwayTuning.Apply(1f, 0.4f, 0f, new SwayTuning { Softness = -1f });
+            Assert.That(stiffDrag, Is.EqualTo(1f - 0.6f / Mathf.Pow(2f, 1.5f)).Within(1e-5f));
+
+            Assert.That(SwayTuning.Apply(2f, 0.4f, 0.1f, new SwayTuning { Weight = 1f }).Gravity, Is.EqualTo(2.1f).Within(1e-5f));
+            Assert.That(SwayTuning.Apply(2f, 0.4f, 0.1f, new SwayTuning { Weight = -1f }).Gravity, Is.EqualTo(0f), "never below zero");
+            Assert.That(SwayTuning.Normalized(null).IsNeutral, Is.True);
+        }
+
         private sealed class FakeLoader : IAvatarLoader
         {
             private readonly List<FakeModel> _made = new List<FakeModel>();
@@ -338,8 +399,10 @@ namespace VirtualVessel.Avatar.Tests
             }
         }
 
-        private sealed class FakeModel : IAvatarModel, IAvatarRig, IAvatarExpressions
+        private sealed class FakeModel : IAvatarModel, IAvatarRig, IAvatarExpressions, IAvatarSway, IAvatarExpressionChoices
         {
+            private readonly Dictionary<AvatarExpression, string> _clips = new Dictionary<AvatarExpression, string> { [AvatarExpression.Happy] = "smile" };
+
             private readonly GameObject _root = new GameObject("FakeAvatar");
 
             public FakeModel(AvatarModelInfo info)
@@ -418,6 +481,29 @@ namespace VirtualVessel.Avatar.Tests
             public void SetVisible(bool visible)
             {
                 Visible = visible;
+            }
+
+            public bool HasSway => true;
+
+            public SwayTuning Sway { get; private set; }
+
+            public void SetSway(SwayTuning tuning)
+            {
+                Sway = tuning;
+            }
+
+            public IReadOnlyList<AvatarExpression> Choosable { get; } = new[] { AvatarExpression.Happy, AvatarExpression.Sad };
+
+            public IReadOnlyList<string> Clips { get; } = new[] { "grin", "smile" };
+
+            public string ClipOf(AvatarExpression expression)
+            {
+                return _clips.TryGetValue(expression, out string clip) ? clip : null;
+            }
+
+            public void SetClip(AvatarExpression expression, string clip)
+            {
+                _clips[expression] = clip != null && ((IList<string>)Clips).Contains(clip) ? clip : null;
             }
 
             public void Apply()

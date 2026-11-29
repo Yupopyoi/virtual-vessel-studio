@@ -209,6 +209,12 @@ namespace VirtualVessel.Avatar
             }
         }
 
+        /// <summary>The avatar-profile.json of a registered avatar, for saving the user's changes to it.</summary>
+        public ConfigFileStore<AvatarProfile> ProfileStoreOf(string avatarId)
+        {
+            return CreateProfileStore(FolderOf(avatarId));
+        }
+
         private ConfigFileStore<AvatarProfile> CreateProfileStore(string folder)
         {
             return new ConfigFileStore<AvatarProfile>(folder, AvatarProfile.FileName, AvatarProfile.SchemaVersion, () => new AvatarProfile(), _clock);

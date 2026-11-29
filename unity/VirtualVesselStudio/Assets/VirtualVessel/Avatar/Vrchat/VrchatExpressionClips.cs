@@ -176,50 +176,50 @@ namespace VirtualVessel.Avatar.Vrchat
         }
 
         /// <summary>
-        /// Reads the clips whose names guess a standard expression, best first per expression, from
-        /// <paramref name="assets"/>. Clips that cannot be read are left out.
+        /// Reads every clip of <paramref name="assets"/> that sets face shapes, by name (the first of a name by
+        /// path, so loading gives the same result each time). Clips that cannot be read are left out.
         /// </summary>
-        public static IReadOnlyDictionary<AvatarExpression, IReadOnlyList<ExpressionClip>> Read(
-            IReadOnlyDictionary<string, UnityAsset> assets, UnityYamlLimits limits, long maxTextBytes)
+        public static IReadOnlyList<ExpressionClip> Read(IReadOnlyDictionary<string, UnityAsset> assets, UnityYamlLimits limits, long maxTextBytes)
         {
-            var byName = new Dictionary<string, UnityAsset>(StringComparer.Ordinal);
+            var clips = new List<ExpressionClip>();
+            var names = new HashSet<string>(StringComparer.Ordinal);
             foreach (UnityAsset asset in assets.Values.OrderBy(a => a.PathName, StringComparer.Ordinal))
             {
-                if (asset.Extension == ".anim" && asset.BodyFile != null && asset.BodyLength <= maxTextBytes)
+                if (asset.Extension != ".anim" || asset.BodyFile == null || asset.BodyLength > maxTextBytes)
                 {
-                    // Two clips of one name: the first by path is kept, so loading gives the same result each time.
-                    string name = System.IO.Path.GetFileNameWithoutExtension(asset.PathName);
-                    if (!byName.ContainsKey(name))
+                    continue;
+                }
+
+                string name = System.IO.Path.GetFileNameWithoutExtension(asset.PathName);
+                if (names.Contains(name))
+                {
+                    continue;
+                }
+
+                try
+                {
+                    string text = UnityPackageReader.ReadText(asset, maxTextBytes);
+
+                    // Most clips move bones or toggle objects; only those that set blend shapes are parsed.
+                    if (!text.Contains("attribute: " + BlendShapePrefix))
                     {
-                        byName.Add(name, asset);
+                        continue;
                     }
+
+                    IReadOnlyList<ClipShape> shapes = ReadShapes(text, limits);
+                    if (shapes.Count > 0)
+                    {
+                        names.Add(name);
+                        clips.Add(new ExpressionClip(name, shapes));
+                    }
+                }
+                catch (UnityYamlException)
+                {
+                    // A clip that is not readable Unity text is not a candidate; the others still are.
                 }
             }
 
-            var result = new Dictionary<AvatarExpression, IReadOnlyList<ExpressionClip>>();
-            foreach (KeyValuePair<AvatarExpression, IReadOnlyList<string>> candidates in Candidates(byName.Keys))
-            {
-                var clips = new List<ExpressionClip>();
-                foreach (string name in candidates.Value)
-                {
-                    try
-                    {
-                        IReadOnlyList<ClipShape> shapes = ReadShapes(UnityPackageReader.ReadText(byName[name], maxTextBytes), limits);
-                        if (shapes.Count > 0)
-                        {
-                            clips.Add(new ExpressionClip(name, shapes));
-                        }
-                    }
-                    catch (UnityYamlException)
-                    {
-                        // A clip that is not readable Unity text is not a candidate; the others still are.
-                    }
-                }
-
-                result[candidates.Key] = clips;
-            }
-
-            return result;
+            return clips;
         }
     }
 }

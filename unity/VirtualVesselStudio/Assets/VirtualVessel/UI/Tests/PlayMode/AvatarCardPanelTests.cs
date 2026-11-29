@@ -861,6 +861,24 @@ namespace VirtualVessel.UI.Tests
                 _fingerTuning.Value = tuning;
             }
 
+            public ObservableValue<AvatarAdjustments> AdjustmentsValue { get; } = new ObservableValue<AvatarAdjustments>(null);
+
+            public IReadOnlyObservable<AvatarAdjustments> Adjustments => AdjustmentsValue;
+
+            public List<SwayTuning> SwaysSet { get; } = new List<SwayTuning>();
+
+            public List<(AvatarExpression Expression, string Clip)> ClipsSet { get; } = new List<(AvatarExpression, string)>();
+
+            public void SetSway(SwayTuning tuning)
+            {
+                SwaysSet.Add(tuning);
+            }
+
+            public void SetExpressionClip(AvatarExpression expression, string clip)
+            {
+                ClipsSet.Add((expression, clip));
+            }
+
             public void Add(string id, string name)
             {
                 var license = new AvatarLicense { Authors = { "Author " + name }, AvatarPermission = AvatarPermission.Everyone };
