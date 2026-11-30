@@ -879,7 +879,7 @@ Assets/VirtualVessel/Avatar/
 │  ├─ AvatarService.cs      AvatarService
 │  ├─ Core/                 IAvatarModel, IAvatarRig, IAvatarExpressions, AvatarBone, AvatarExpression,
 │  │                        AvatarProfile, AvatarSettings, AvatarEntry, AvatarLicense, AvatarModelInfo,
-│  │                        BlendShapeFaceShapes, RigBones (shared by VRM and VRChat)
+│  │                        BlendShapeFaceShapes, RigBones, AvatarBodyMeasure (shared by VRM and VRChat; AvatarBodyMeasure measures the body right after loading, 7.6)
 │  ├─ Loading/              IAvatarLoader, AvatarProblem, AvatarFileCheck, AvatarImporter, AvatarStore
 │  ├─ Pose/                 AvatarRestPose, HeadPose, PoseRetargeting, BodyTarget, ArmSide, AvatarBodyShape, ArmClearance, PlacedPart, HandRetargeting,
 │  │                        FingerPose, FingerRetargeting
@@ -890,7 +890,6 @@ Assets/VirtualVessel/Avatar/
 │  ├─ VrmAvatarLoader.cs
 │  ├─ VrmAvatarModel.cs     IAvatarModel; turns UniVRM's own update off and runs it in Apply
 │  ├─ VrmAvatarRig.cs       IAvatarRig on the control rig
-│  ├─ VrmBodyShape.cs       Measures the body shape right after loading (7.6)
 │  ├─ VrmAvatarExpressions.cs
 │  └─ VrmLicense.cs         VRM meta to AvatarLicense (pure functions)
 └─ Tests/

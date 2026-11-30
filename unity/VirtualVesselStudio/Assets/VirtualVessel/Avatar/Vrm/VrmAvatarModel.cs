@@ -70,7 +70,8 @@ namespace VirtualVessel.Avatar.Vrm
         /// <summary>Measures the body as it is now; right after loading, the reference pose. Also timed by tests.</summary>
         internal AvatarBodyShape MeasureBody()
         {
-            return VrmBodyShape.Measure(_instance, _instance.Runtime.ControlRig);
+            Vrm10RuntimeControlRig rig = _instance.Runtime.ControlRig;
+            return rig == null ? null : AvatarBodyMeasure.Measure(_instance.transform, bone => rig.GetBoneTransform((HumanBodyBones)bone), bone => _instance.Humanoid.GetBoneTransform((HumanBodyBones)bone));
         }
 
         public void SetVisible(bool visible)

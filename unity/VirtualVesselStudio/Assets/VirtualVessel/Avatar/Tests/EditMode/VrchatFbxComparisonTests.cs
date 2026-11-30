@@ -158,12 +158,17 @@ namespace VirtualVessel.Avatar.Tests
             Vector3 leftHand = rig.BoneTransform(AvatarBone.LeftHand).position;
             Vector3 rightHand = rig.BoneTransform(AvatarBone.RightHand).position;
             Vector3 head = rig.BoneTransform(AvatarBone.Head).position;
-            string pose = $"{model.Info.Name}: loaded in {clock.Elapsed.TotalSeconds:F1} s; left arm {leftArm}, left hand {leftHand}, right hand {rightHand}, head {head}";
+            string pose = $"{model.Info.Name}: loaded in {clock.Elapsed.TotalSeconds:F1} s; left arm {leftArm}, left hand {leftHand}, right hand {rightHand}, head {head}, height {AvatarBodyShape.HeightOf(model.BodyShape):F2} m (measured {model.BodyShape != null})";
             Debug.Log("[Loader] " + pose);
             Assert.That(Mathf.Abs(leftHand.y - leftArm.y), Is.LessThan(0.05f), pose);
             Assert.That(leftHand.x, Is.LessThan(leftArm.x - 0.1f), pose);
             Assert.That(rightHand.x, Is.GreaterThan(-leftHand.x - 0.05f), pose);
             Assert.That(head.y, Is.GreaterThan(leftArm.y), pose);
+
+            // Measured at load, so the stream frames the avatar by its own height (avatar detailed design 6.5,
+            // 7.6); the test rig is too plain to measure (2026-11-30: 0.75 to 1.82 m on these five).
+            Assert.That(model.BodyShape, Is.Not.Null, pose);
+            Assert.That(AvatarBodyShape.HeightOf(model.BodyShape), Is.InRange(0.5f, 2.5f), pose);
         }
 
         /// <remarks>

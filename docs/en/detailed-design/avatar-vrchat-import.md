@@ -414,7 +414,7 @@ Differences in the step 2 implementation (2026-11-28, `VrchatAvatarLoader`):
 - The package is extracted into a temporary folder for every load and deleted afterwards; `.cache/` (6.1) is not made yet. The five checked avatars load in 0.2 to 1.1 seconds, extraction included (under the 5-second goal of chapter 15).
 - The avatar is the package's first full version (in `VrchatPackageScanner`'s order). Keeping the user's choice (6.2) in the profile comes with the registration screen.
 - The look is provisional: each material's `_MainTex` (or `_BaseMap`) image and `_Color` on URP's Unlit. Which material a slot shows follows Unity: the prefab's change to the slot, else the model's `externalObjects` remap.
-- The skeleton is a `HumanoidRig`, put in the `.meta`'s T pose before returning. The mouth, blinks, expressions, and gaze were added in step 3 (6.8). Secondary motion, constraints, and the body measurement (`BodyShape`) are not there yet (step 4 and later).
+- The skeleton is a `HumanoidRig`, put in the `.meta`'s T pose before returning. The mouth, blinks, expressions, and gaze were added in step 3 (6.8). Secondary motion and constraints were added in step 4. The body measurement (`BodyShape`) uses `AvatarBodyMeasure`, shared with VRM, in the T pose with only the meshes the prefab shows (2026-11-30; without it the height was the typical value, and the stream's frame did not fit a small avatar).
 
 ### 8.3 Every frame
 

@@ -1,16 +1,17 @@
+using System;
 using System.Collections.Generic;
 using UnityEngine;
-using UniVRM10;
 
-namespace VirtualVessel.Avatar.Vrm
+namespace VirtualVessel.Avatar
 {
     /// <summary>
-    /// Measures a VRM's <see cref="AvatarBodyShape"/> right after it loads, while it is still in the
-    /// reference pose (avatar detailed design 7.6): the bones from the control rig, and each mesh point
-    /// in the reference pose grouped by the nearest humanoid bone that the bone moving it most is or hangs
-    /// from, so a sleeve goes with its arm and the hair with the head, not with the chest above them.
+    /// Measures a model's <see cref="AvatarBodyShape"/> right after it loads, while it is still in the
+    /// reference pose (avatar detailed design 7.6): the bones in the reference pose, and each point of the
+    /// meshes shown, in the reference pose, grouped by the nearest humanoid bone that the bone moving it most
+    /// is or hangs from, so a sleeve goes with its arm and the hair with the head, not with the chest above
+    /// them. Shared by the formats; reads the objects and changes nothing.
     /// </summary>
-    internal static class VrmBodyShape
+    public static class AvatarBodyMeasure
     {
         private static readonly AvatarBone[] s_measured =
         {
@@ -26,19 +27,22 @@ namespace VirtualVessel.Avatar.Vrm
             AvatarBone.RightHand,
         };
 
-        public static AvatarBodyShape Measure(Vrm10Instance instance, Vrm10RuntimeControlRig controlRig)
+        /// <param name="root">The avatar's root, facing +Z.</param>
+        /// <param name="restBone">Each standard bone in the reference pose (VRM: UniVRM's control rig), or null.</param>
+        /// <param name="modelBone">Each standard bone of the model's own skeleton, which its meshes are skinned to, or null.</param>
+        /// <param name="counts">Whether a renderer's mesh is part of the body; every one when null.</param>
+        public static AvatarBodyShape Measure(Transform root, Func<AvatarBone, Transform> restBone, Func<AvatarBone, Transform> modelBone, Func<Renderer, bool> counts = null)
         {
-            if (instance == null || controlRig == null)
+            if (root == null || restBone == null || modelBone == null)
             {
                 return null;
             }
 
-            Transform root = instance.transform;
             var rest = new Vector3[AvatarBones.Count];
             var has = new bool[AvatarBones.Count];
             for (int i = 0; i < AvatarBones.Count; i++)
             {
-                Transform bone = controlRig.GetBoneTransform((HumanBodyBones)i);
+                Transform bone = restBone((AvatarBone)i);
                 if (bone != null)
                 {
                     rest[i] = root.InverseTransformPoint(bone.position);
@@ -51,7 +55,7 @@ namespace VirtualVessel.Avatar.Vrm
             var groups = new Dictionary<Transform, AvatarBone>();
             for (int i = 0; i < AvatarBones.Count; i++)
             {
-                Transform transform = instance.Humanoid.GetBoneTransform((HumanBodyBones)i);
+                Transform transform = modelBone((AvatarBone)i);
                 if (transform != null)
                 {
                     groups[transform] = Region((AvatarBone)i);
@@ -65,14 +69,19 @@ namespace VirtualVessel.Avatar.Vrm
             }
 
             Matrix4x4 toRoot = root.worldToLocalMatrix;
-            foreach (SkinnedMeshRenderer renderer in instance.GetComponentsInChildren<SkinnedMeshRenderer>(true))
+            foreach (SkinnedMeshRenderer renderer in root.GetComponentsInChildren<SkinnedMeshRenderer>(true))
             {
-                AddSkinned(renderer, groups, toRoot, points);
+                if (counts == null || counts(renderer))
+                {
+                    AddSkinned(renderer, groups, toRoot, points);
+                }
             }
 
-            foreach (MeshFilter filter in instance.GetComponentsInChildren<MeshFilter>(true))
+            foreach (MeshFilter filter in root.GetComponentsInChildren<MeshFilter>(true))
             {
-                if (filter.sharedMesh != null && Group(filter.transform, groups) is AvatarBone bone && points.ContainsKey(bone))
+                Renderer renderer = filter.GetComponent<Renderer>();
+                bool counted = counts == null || (renderer != null && counts(renderer));
+                if (counted && filter.sharedMesh != null && Group(filter.transform, groups) is AvatarBone bone && points.ContainsKey(bone))
                 {
                     Matrix4x4 toRootSpace = toRoot * filter.transform.localToWorldMatrix;
                     foreach (Vector3 vertex in filter.sharedMesh.vertices)
