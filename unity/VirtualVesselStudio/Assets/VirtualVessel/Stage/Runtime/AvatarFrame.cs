@@ -64,6 +64,9 @@ namespace VirtualVessel.Stage
 
         public bool CanFlip => false;
 
+        /// <summary>No crop: the frame holds the whole avatar (Stage detailed design 7.2).</summary>
+        public bool CanCrop => false;
+
         public void PreviewLayout(FrameLayout layout)
         {
             if (ScreenPlacementMath.IsUsable(layout))
@@ -92,10 +95,14 @@ namespace VirtualVessel.Stage
             _camera.SetFraming(null);
         }
 
-        /// <summary>The layout as kept: in front, and never flipped, which the avatar does not support. Pure.</summary>
+        /// <summary>
+        /// The layout as kept: in front, never flipped, and without a crop, none of which the avatar supports. A crop
+        /// saved before becomes the frame of the whole square that shows the avatar exactly as it did (Stage detailed
+        /// design 7.2). Pure.
+        /// </summary>
         public static FrameLayout InFront(FrameLayout layout)
         {
-            return layout.WithOrder(FrontOrder).WithFlipHorizontal(false);
+            return AvatarFramingMath.WholeSquare(layout).WithOrder(FrontOrder).WithFlipHorizontal(false);
         }
 
         private void Apply(FrameLayout layout)

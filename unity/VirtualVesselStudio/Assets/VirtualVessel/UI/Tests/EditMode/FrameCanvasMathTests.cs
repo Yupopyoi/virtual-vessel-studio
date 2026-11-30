@@ -26,6 +26,9 @@ namespace VirtualVessel.UI.Tests
             Assert.That(FrameCanvasMath.Supports(FrameAction.ToggleFlip, canFlip: false, staysInFront: false), Is.False);
             Assert.That(FrameCanvasMath.Supports(FrameAction.ToggleFlip, canFlip: true, staysInFront: false), Is.True);
             Assert.That(FrameCanvasMath.Supports(FrameAction.BringToFront, canFlip: true, staysInFront: false), Is.True);
+            Assert.That(FrameCanvasMath.Supports(FrameAction.ToggleCropMode, canFlip: true, staysInFront: true, canCrop: false), Is.False, "The avatar's frame has no crop.");
+            Assert.That(FrameCanvasMath.Supports(FrameAction.ResetCrop, canFlip: true, staysInFront: true, canCrop: false), Is.False);
+            Assert.That(FrameCanvasMath.Supports(FrameAction.ToggleCropMode, canFlip: true, staysInFront: false), Is.True);
         }
 
         // A frame at 25%–75% × 25%–75% of a 400 × 200 px stream area: corners at (100, 50) and (300, 150).

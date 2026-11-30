@@ -75,5 +75,12 @@ namespace VirtualVessel.UI.Frames
 
         /// <summary>Whether it can be flipped left to right.</summary>
         bool CanFlip => true;
+
+        /// <summary>
+        /// Whether part of it can be cut out (crop mode). False for the avatar's frame, which always holds the whole
+        /// avatar: the avatar is not clipped to its frame, so a crop only zoomed and shifted it, which the frame's size
+        /// and place already do (user's decision, 2026-11-30).
+        /// </summary>
+        bool CanCrop => true;
     }
 }
