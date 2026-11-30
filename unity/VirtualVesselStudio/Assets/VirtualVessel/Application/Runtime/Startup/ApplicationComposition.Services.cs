@@ -375,7 +375,7 @@ namespace VirtualVessel.Application.Startup
         // (desktop mascot design). Optional: without it the mascot is not offered.
         private static IEnumerable<ApplicationServiceDescriptor> MascotDescriptors(ApplicationCompositionContext context, Built built)
         {
-            if (context.FrameLoop == null)
+            if (context.FrameLoop == null || context.ConfigDirectory == null)
             {
                 yield break;
             }
@@ -383,13 +383,23 @@ namespace VirtualVessel.Application.Startup
             yield return new ApplicationServiceDescriptor(
                 DesktopMascotService.ServiceName,
                 ServiceCriticality.Optional,
-                () => built.Mascot = new DesktopMascotService(
-                    built.Video,
-                    () => built.Avatar?.State.Value == AvatarState.Ready && built.Stage != null
-                        ? new MascotSubject(built.Stage.SpawnPoints.Default, built.AvatarHeight.Value ?? 0f)
-                        : (MascotSubject?)null,
-                    context.FrameLoop,
-                    built.Log("Video", "Mascot")),
+                () =>
+                {
+                    // The window's place belongs to this PC's screens, so it is kept with the application's
+                    // settings, not with a project.
+                    ILog log = built.Log("Video", "Mascot");
+                    (MascotSettings settings, ConfigSaveScheduler<MascotSettings> saves) = LoadSettings(
+                        DesktopMascotService.CreateStore(context.ConfigDirectory, context.SystemClock), "Mascot", context, log);
+                    return built.Mascot = new DesktopMascotService(
+                        built.Video,
+                        () => built.Avatar?.State.Value == AvatarState.Ready && built.Stage != null
+                            ? new MascotSubject(built.Stage.SpawnPoints.Default, built.AvatarHeight.Value ?? 0f)
+                            : (MascotSubject?)null,
+                        context.FrameLoop,
+                        settings,
+                        saves,
+                        log);
+                },
                 new[] { LoggingService.ServiceName, VideoService.ServiceName, StageService.ServiceName, AvatarService.ServiceName });
         }
 

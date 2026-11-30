@@ -126,6 +126,14 @@ namespace vv::mascot
         }
     }
 
+    void MascotWindow::SetResizable(bool canGrow, bool canShrink)
+    {
+        // Read when the menu opens; nothing to redraw.
+        std::lock_guard<std::mutex> guard(_lock);
+        _canGrow = canGrow;
+        _canShrink = canShrink;
+    }
+
     Rect MascotWindow::Bounds()
     {
         std::lock_guard<std::mutex> guard(_lock);
@@ -322,14 +330,18 @@ namespace vv::mascot
     void MascotWindow::ShowMenu()
     {
         bool topmost;
+        bool canGrow;
+        bool canShrink;
         {
             std::lock_guard<std::mutex> guard(_lock);
             topmost = _topmost;
+            canGrow = _canGrow;
+            canShrink = _canShrink;
         }
 
         HMENU menu = CreatePopupMenu();
-        AppendMenuW(menu, MF_STRING, MenuLarger, _labels.larger.c_str());
-        AppendMenuW(menu, MF_STRING, MenuSmaller, _labels.smaller.c_str());
+        AppendMenuW(menu, MF_STRING | (canGrow ? 0 : MF_GRAYED), MenuLarger, _labels.larger.c_str());
+        AppendMenuW(menu, MF_STRING | (canShrink ? 0 : MF_GRAYED), MenuSmaller, _labels.smaller.c_str());
         AppendMenuW(menu, MF_STRING | (topmost ? MF_CHECKED : MF_UNCHECKED), MenuTopmost, _labels.topmost.c_str());
         AppendMenuW(menu, MF_SEPARATOR, 0, nullptr);
         AppendMenuW(menu, MF_STRING, MenuLeave, _labels.leave.c_str());

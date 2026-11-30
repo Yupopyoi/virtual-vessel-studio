@@ -49,7 +49,7 @@ namespace VirtualVessel.Video.Tests
             Cube(new Vector3(0f, 0.8f, 0f), layer);
             Cube(new Vector3(0.45f, 0.8f, 0f), 0);
             var loop = new ManualFrameLoop();
-            _mascot = new DesktopMascotService(new FakeOutput(layer), () => new MascotSubject(new Pose(Vector3.zero, Quaternion.identity), 1.6f), loop, null);
+            _mascot = new DesktopMascotService(new FakeOutput(layer), () => new MascotSubject(new Pose(Vector3.zero, Quaternion.identity), 1.6f), loop, null, null, null);
 
             Assert.That(_mascot.Enter(new MascotLabels("Back", "On top", "Larger", "Smaller", "Mascot")), Is.True);
             Assert.That(_mascot.Active.Value, Is.True);
@@ -72,8 +72,10 @@ namespace VirtualVessel.Video.Tests
             Assert.That(_mascot.Bounds?.width, Is.EqualTo(width));
             Assert.That(_mascot.Bounds?.height, Is.EqualTo(height));
 
+            RectInt shown = _mascot.Bounds.Value;
             _mascot.Leave();
             Assert.That(_mascot.Active.Value, Is.False);
+            Assert.That((_mascot.Settings.X, _mascot.Settings.Y), Is.EqualTo(((int?)shown.x, (int?)shown.y)), "the place is kept for next time");
             Assert.That(_mascot.Target, Is.Null);
             Assert.That(_mascot.Bounds, Is.Null);
         }
@@ -86,7 +88,7 @@ namespace VirtualVessel.Video.Tests
                 Assert.Ignore("The mascot plugin is not built (tools/native/build-mascot.ps1).");
             }
 
-            _mascot = new DesktopMascotService(new FakeOutput(-1), () => null, new ManualFrameLoop(), null);
+            _mascot = new DesktopMascotService(new FakeOutput(-1), () => null, new ManualFrameLoop(), null, null, null);
 
             Assert.That(_mascot.Enter(new MascotLabels("Back", "On top", "Larger", "Smaller", "Mascot")), Is.False, "before the video starts");
             Assert.That(_mascot.Active.Value, Is.False);

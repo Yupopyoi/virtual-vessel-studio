@@ -43,6 +43,7 @@ namespace vv::mascot
         void Submit(const uint8_t* rgba, int32_t width, int32_t height, bool bottomUp);
         bool Poll(int32_t* command);
         void SetTopmost(bool topmost);
+        void SetResizable(bool canGrow, bool canShrink);
         Rect Bounds();
 
     private:
@@ -58,6 +59,8 @@ namespace vv::mascot
         Labels _labels;
         Rect _bounds;
         bool _topmost;
+        bool _canGrow = true;
+        bool _canShrink = true;
 
         std::thread _thread;
         std::mutex _lock;

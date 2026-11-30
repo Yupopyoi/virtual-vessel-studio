@@ -6,7 +6,7 @@ namespace VirtualVessel.Video.Mascot
     /// <summary>The C API of VirtualVessel.Mascot.Native (native/mascot/include/vv_mascot.h). Main thread only.</summary>
     internal static unsafe class MascotNative
     {
-        public const int ApiVersion = 1;
+        public const int ApiVersion = 2;
 
         public const int Ok = 0;
 
@@ -50,6 +50,22 @@ namespace VirtualVessel.Video.Mascot
             }
         }
 
+        // GetSystemMetrics indices of the virtual screen, which covers every monitor.
+        private const int VirtualScreenX = 76;
+        private const int VirtualScreenY = 77;
+        private const int VirtualScreenWidth = 78;
+        private const int VirtualScreenHeight = 79;
+
+        /// <summary>Every monitor together, in physical screen pixels.</summary>
+        public static UnityEngine.RectInt VirtualScreen()
+        {
+            return new UnityEngine.RectInt(
+                GetSystemMetrics(VirtualScreenX), GetSystemMetrics(VirtualScreenY), GetSystemMetrics(VirtualScreenWidth), GetSystemMetrics(VirtualScreenHeight));
+        }
+
+        [DllImport("user32.dll")]
+        private static extern int GetSystemMetrics(int index);
+
         [DllImport(Library)]
         public static extern int vv_mascot_api_version();
 
@@ -64,6 +80,9 @@ namespace VirtualVessel.Video.Mascot
 
         [DllImport(Library)]
         public static extern int vv_mascot_set_topmost(IntPtr mascot, int topmost);
+
+        [DllImport(Library)]
+        public static extern int vv_mascot_set_resizable(IntPtr mascot, int canGrow, int canShrink);
 
         [DllImport(Library)]
         public static extern int vv_mascot_bounds(IntPtr mascot, out int x, out int y, out int width, out int height);

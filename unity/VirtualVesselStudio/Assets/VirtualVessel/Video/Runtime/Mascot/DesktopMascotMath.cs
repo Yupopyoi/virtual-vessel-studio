@@ -6,7 +6,7 @@ namespace VirtualVessel.Video.Mascot
     public static class DesktopMascotMath
     {
         /// <summary>The window heights the menu steps through, in physical pixels.</summary>
-        public static readonly int[] Heights = { 320, 420, 540, 700, 900 };
+        public static readonly int[] Heights = { 320, 420, 540, 700, 900, 1100 };
 
         /// <summary>The height the mascot starts at.</summary>
         public const int DefaultSizeIndex = 2;
@@ -27,6 +27,12 @@ namespace VirtualVessel.Video.Mascot
             return (Mathf.RoundToInt(height * Aspect), height);
         }
 
+        /// <summary>Whether the window can still grow and shrink from <paramref name="sizeIndex"/>, for the menu. Pure.</summary>
+        public static (bool CanGrow, bool CanShrink) CanResize(int sizeIndex)
+        {
+            return (sizeIndex < Heights.Length - 1, sizeIndex > 0);
+        }
+
         /// <summary>The size index after one step larger (+1) or smaller (-1), held within range.</summary>
         public static int Step(int sizeIndex, int step)
         {
@@ -45,6 +51,17 @@ namespace VirtualVessel.Video.Mascot
             Vector3 up = spawn.rotation * Vector3.up;
             Vector3 position = spawn.position + forward * Distance + up * (height * 0.5f);
             return (position, Quaternion.LookRotation(-forward, up), height * Margin * 0.5f);
+        }
+
+        /// <summary>
+        /// Whether at least half of <paramref name="window"/> lies on <paramref name="screens"/>, so the user can
+        /// still see and drag it.
+        /// </summary>
+        public static bool MostlyOn(RectInt window, RectInt screens)
+        {
+            int width = Mathf.Max(0, Mathf.Min(window.xMax, screens.xMax) - Mathf.Max(window.xMin, screens.xMin));
+            int height = Mathf.Max(0, Mathf.Min(window.yMax, screens.yMax) - Mathf.Max(window.yMin, screens.yMin));
+            return (long)width * height * 2 >= (long)window.width * window.height;
         }
 
         /// <summary>Where the window first appears: near the bottom right of a screen of the given size.</summary>

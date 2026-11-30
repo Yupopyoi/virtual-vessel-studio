@@ -80,6 +80,7 @@ namespace
         CHECK(vv_mascot_submit(nullptr, nullptr, 1, 1, 0) == VV_MASCOT_INVALID_ARGUMENT);
         int32_t command = 0;
         CHECK(vv_mascot_poll(nullptr, &command) == VV_MASCOT_INVALID_ARGUMENT);
+        CHECK(vv_mascot_set_resizable(nullptr, 1, 1) == VV_MASCOT_INVALID_ARGUMENT);
         vv_mascot_close(nullptr);
     }
 
@@ -113,6 +114,7 @@ namespace
         int32_t command = 0;
         CHECK(vv_mascot_poll(mascot, &command) == 0);
         CHECK(vv_mascot_set_topmost(mascot, 0) == VV_MASCOT_OK);
+        CHECK(vv_mascot_set_resizable(mascot, 0, 1) == VV_MASCOT_OK);
         vv_mascot_close(mascot);
     }
 }

@@ -9,6 +9,7 @@ using UnityEngine.Rendering.Universal;
 using VirtualVessel.Core.Lifecycle;
 using VirtualVessel.Core.State;
 using VirtualVessel.Diagnostics.Logging;
+using VirtualVessel.ProjectData.Config;
 using VirtualVessel.UI.Mascot;
 
 namespace VirtualVessel.Video.Mascot
@@ -50,20 +51,37 @@ namespace VirtualVessel.Video.Mascot
         private RenderTexture _target;
         private bool _readbackPending;
         private int _generation;
-        private int _sizeIndex = DesktopMascotMath.DefaultSizeIndex;
-        private bool _topmost = true;
+        private readonly ConfigSaveScheduler<MascotSettings> _saves;
 
-        // Where the window was last, kept while the application runs so it comes back to the same place.
-        private Vector2Int? _position;
+        // The place, size, and always-on-top the window comes back with; saved as they change.
+        private MascotSettings _settings;
 
         /// <param name="subject">Where the avatar stands and its height, asked every frame; null hides it.</param>
-        public DesktopMascotService(IStreamOutput video, Func<MascotSubject?> subject, IFrameLoop frameLoop, ILog log)
+        /// <param name="saves">Where changes to <paramref name="settings"/> go; null to save nothing, as in tests.</param>
+        public DesktopMascotService(
+            IStreamOutput video,
+            Func<MascotSubject?> subject,
+            IFrameLoop frameLoop,
+            MascotSettings settings,
+            ConfigSaveScheduler<MascotSettings> saves,
+            ILog log)
         {
             _video = video ?? throw new ArgumentNullException(nameof(video));
             _subject = subject ?? throw new ArgumentNullException(nameof(subject));
             _frameLoop = frameLoop ?? throw new ArgumentNullException(nameof(frameLoop));
+            _settings = settings?.Clone() ?? new MascotSettings();
+            _saves = saves;
             _log = log;
             Available = MascotNative.IsAvailable();
+        }
+
+        /// <summary>The settings the window comes back with, for tests.</summary>
+        internal MascotSettings Settings => _settings.Clone();
+
+        /// <summary>Creates the store of mascot-settings.json in <paramref name="directory"/>, the application's settings folder.</summary>
+        public static ConfigFileStore<MascotSettings> CreateStore(string directory, VirtualVessel.Core.Time.ISystemClock clock)
+        {
+            return new ConfigFileStore<MascotSettings>(directory, MascotSettings.FileName, MascotSettings.SchemaVersion, () => new MascotSettings(), clock);
         }
 
         public string Name => ServiceName;
@@ -90,10 +108,13 @@ namespace VirtualVessel.Video.Mascot
             return Task.CompletedTask;
         }
 
-        public Task ShutdownAsync(CancellationToken cancellationToken)
+        public async Task ShutdownAsync(CancellationToken cancellationToken)
         {
             Leave();
-            return Task.CompletedTask;
+            if (_saves != null)
+            {
+                await _saves.FlushAsync().ConfigureAwait(false);
+            }
         }
 
         public void Dispose()
@@ -108,8 +129,12 @@ namespace VirtualVessel.Video.Mascot
                 return false;
             }
 
-            (int width, int height) = DesktopMascotMath.WindowSize(_sizeIndex);
-            Vector2Int position = _position ?? DesktopMascotMath.StartPosition(Display.main.systemWidth, Display.main.systemHeight, width, height);
+            // A place saved on a monitor that is gone is dropped, and the window starts at the bottom right.
+            _settings = MascotSettings.Usable(_settings, MascotNative.VirtualScreen());
+            (int width, int height) = DesktopMascotMath.WindowSize(_settings.SizeIndex);
+            Vector2Int position = _settings.X is int x && _settings.Y is int y
+                ? new Vector2Int(x, y)
+                : DesktopMascotMath.StartPosition(Display.main.systemWidth, Display.main.systemHeight, width, height);
             var native = new MascotNative.Labels
             {
                 Leave = labels.Leave,
@@ -118,7 +143,7 @@ namespace VirtualVessel.Video.Mascot
                 Smaller = labels.Smaller,
                 Tooltip = labels.Tooltip,
             };
-            int result = MascotNative.vv_mascot_open(ref native, position.x, position.y, width, height, _topmost ? 1 : 0, out _window);
+            int result = MascotNative.vv_mascot_open(ref native, position.x, position.y, width, height, _settings.Topmost ? 1 : 0, out _window);
             if (result != MascotNative.Ok)
             {
                 _window = IntPtr.Zero;
@@ -127,6 +152,7 @@ namespace VirtualVessel.Video.Mascot
             }
 
             CreateCamera(width, height);
+            ShowResizable();
             _tick = _frameLoop.Register(Tick);
             ShowHost(false);
             _active.Value = true;
@@ -144,9 +170,12 @@ namespace VirtualVessel.Video.Mascot
             _generation++;
             _tick?.Dispose();
             _tick = null;
-            if (MascotNative.vv_mascot_bounds(_window, out int x, out int y, out _, out _) == MascotNative.Ok)
+            KeepPlace();
+
+            // The frame loop stops ticking the saves; what waits is written now.
+            if (_saves != null && _saves.Pending)
             {
-                _position = new Vector2Int(x, y);
+                _ = _saves.FlushAsync();
             }
 
             MascotNative.vv_mascot_close(_window);
@@ -159,6 +188,7 @@ namespace VirtualVessel.Video.Mascot
 
         private void Tick()
         {
+            _saves?.Tick();
             while (_window != IntPtr.Zero && MascotNative.vv_mascot_poll(_window, out int command) == 1)
             {
                 Handle(command);
@@ -209,15 +239,19 @@ namespace VirtualVessel.Video.Mascot
                     Leave();
                     break;
                 case MascotNative.CommandTopmost:
-                    _topmost = !_topmost;
-                    MascotNative.vv_mascot_set_topmost(_window, _topmost ? 1 : 0);
+                    Save(s => s.Topmost = !s.Topmost);
+                    MascotNative.vv_mascot_set_topmost(_window, _settings.Topmost ? 1 : 0);
+                    break;
+                case MascotNative.CommandMoved:
+                    KeepPlace();
                     break;
                 case MascotNative.CommandLarger:
                 case MascotNative.CommandSmaller:
-                    int next = DesktopMascotMath.Step(_sizeIndex, command == MascotNative.CommandLarger ? 1 : -1);
-                    if (next != _sizeIndex)
+                    int next = DesktopMascotMath.Step(_settings.SizeIndex, command == MascotNative.CommandLarger ? 1 : -1);
+                    if (next != _settings.SizeIndex)
                     {
-                        _sizeIndex = next;
+                        Save(s => s.SizeIndex = next);
+                        ShowResizable();
                         (int width, int height) = DesktopMascotMath.WindowSize(next);
                         _generation++;
                         _readbackPending = false;
@@ -227,6 +261,36 @@ namespace VirtualVessel.Video.Mascot
 
                     break;
             }
+        }
+
+        // The window's place now, saved; the native window keeps it up to date as the user drags. A resize moves
+        // the window too (its feet stay), which the next drag or leaving saves.
+        private void KeepPlace()
+        {
+            if (MascotNative.vv_mascot_bounds(_window, out int x, out int y, out _, out _) == MascotNative.Ok
+                && (_settings.X != x || _settings.Y != y))
+            {
+                Save(s =>
+                {
+                    s.X = x;
+                    s.Y = y;
+                });
+            }
+        }
+
+        // The menu grays out "larger" at the largest size and "smaller" at the smallest.
+        private void ShowResizable()
+        {
+            (bool canGrow, bool canShrink) = DesktopMascotMath.CanResize(_settings.SizeIndex);
+            MascotNative.vv_mascot_set_resizable(_window, canGrow ? 1 : 0, canShrink ? 1 : 0);
+        }
+
+        private void Save(Action<MascotSettings> change)
+        {
+            MascotSettings next = _settings.Clone();
+            change(next);
+            _settings = next;
+            _saves?.Changed(next.Clone());
         }
 
         private void CreateCamera(int width, int height)

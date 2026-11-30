@@ -146,6 +146,17 @@ extern "C"
         return VV_MASCOT_OK;
     }
 
+    int32_t vv_mascot_set_resizable(vv_mascot* mascot, int32_t can_grow, int32_t can_shrink)
+    {
+        if (mascot == nullptr)
+        {
+            return VV_MASCOT_INVALID_ARGUMENT;
+        }
+
+        mascot->window->SetResizable(can_grow != 0, can_shrink != 0);
+        return VV_MASCOT_OK;
+    }
+
     int32_t vv_mascot_bounds(vv_mascot* mascot, int32_t* x, int32_t* y, int32_t* width, int32_t* height)
     {
         if (mascot == nullptr || x == nullptr || y == nullptr || width == nullptr || height == nullptr)

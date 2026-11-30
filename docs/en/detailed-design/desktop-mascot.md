@@ -43,9 +43,10 @@ At the summary stage, the plan was to make Unity's own window transparent. Check
 
 ## 6. The window
 
-- Size: a height of 320, 420, 540, 700, or 900 px (540 first), and a width of the height × 0.75. "Larger" and "Smaller" in the menu step once. When the size changes, the bottom center (the feet) stays.
-- First place: the bottom right of the screen (48 px from the right edge, 96 px from the bottom). After that, where it was when the user last came back (remembered while the application runs).
+- Size: a height of 320, 420, 540, 700, 900, or 1100 px (540 first; 1100 added at the user's request), and a width of the height × 0.75. "Larger" and "Smaller" in the menu step once. At the largest size "Larger", and at the smallest "Smaller", is grayed out and cannot be chosen (`vv_mascot_set_resizable`). When the size changes, the bottom center (the feet) stays.
+- First place: the bottom right of the screen (48 px from the right edge, 96 px from the bottom). After that, where it was last.
 - Always on top: on at first, switched from the menu.
+- Saving: the place, the size step, and always-on-top are saved in `mascot-settings.json` in the application's settings folder (`MascotSettings`; a place on this PC's screens, so not part of a project). They are written when a drag ends, when the size or always-on-top changes, and when leaving (gathered after 0.5 s). On opening, when more than half of the window at the saved place would be off the screens (all monitors together), the place is dropped and the window starts at the bottom right (as after unplugging a monitor).
 - It has no taskbar button (`WS_EX_TOOLWINDOW`) and shows a notification-area icon instead, added again when Explorer restarts.
 
 ## 7. Threads
@@ -61,8 +62,6 @@ At the summary stage, the plan was to make Unity's own window transparent. Check
 
 ## 9. Open issues
 
-- Saving the place, size, and always-on-top (now only while the application runs).
 - A frame-rate cap while neither streaming nor recording (power saving).
 - A shortcut to enter and leave (a global one that works while the application's window is hidden).
 - A notice to check the avatar's terms of use.
-- The screen text is the draft as it is (awaiting the user's proofreading).

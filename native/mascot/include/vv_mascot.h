@@ -24,7 +24,7 @@ extern "C"
 #endif
 
 // Changes whenever a function or a structure changes; the managed side refuses another version.
-#define VV_MASCOT_API_VERSION 1
+#define VV_MASCOT_API_VERSION 2
 
 // Function results.
 #define VV_MASCOT_OK 0
@@ -67,6 +67,9 @@ VV_MASCOT_API int32_t vv_mascot_submit(vv_mascot* mascot, const uint8_t* rgba, i
 VV_MASCOT_API int32_t vv_mascot_poll(vv_mascot* mascot, int32_t* command);
 
 VV_MASCOT_API int32_t vv_mascot_set_topmost(vv_mascot* mascot, int32_t topmost);
+
+// Whether the menu's "larger" and "smaller" can be chosen; at the largest or smallest size they show grayed.
+VV_MASCOT_API int32_t vv_mascot_set_resizable(vv_mascot* mascot, int32_t can_grow, int32_t can_shrink);
 
 // The window's place and size now, physical screen pixels.
 VV_MASCOT_API int32_t vv_mascot_bounds(vv_mascot* mascot, int32_t* x, int32_t* y, int32_t* width, int32_t* height);

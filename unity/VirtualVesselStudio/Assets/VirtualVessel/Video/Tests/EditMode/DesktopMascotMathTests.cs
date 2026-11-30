@@ -15,6 +15,10 @@ namespace VirtualVessel.Video.Tests
             Assert.That(DesktopMascotMath.Step(0, -1), Is.EqualTo(0));
             Assert.That(DesktopMascotMath.Step(DesktopMascotMath.Heights.Length - 1, 1), Is.EqualTo(DesktopMascotMath.Heights.Length - 1));
             Assert.That(DesktopMascotMath.Step(2, 1), Is.EqualTo(3));
+            Assert.That(DesktopMascotMath.WindowSize(DesktopMascotMath.Heights.Length - 1).Height, Is.EqualTo(1100), "one step above 900 (user's request)");
+            Assert.That(DesktopMascotMath.CanResize(0), Is.EqualTo((true, false)));
+            Assert.That(DesktopMascotMath.CanResize(2), Is.EqualTo((true, true)));
+            Assert.That(DesktopMascotMath.CanResize(DesktopMascotMath.Heights.Length - 1), Is.EqualTo((false, true)));
         }
 
         [Test]
@@ -28,6 +32,31 @@ namespace VirtualVessel.Video.Tests
             Assert.That(Vector3.Angle(rotation * Vector3.forward, Vector3.forward), Is.LessThan(0.01f), "looking back at the avatar");
             Assert.That(size, Is.EqualTo(1.5f * 1.15f / 2f).Within(1e-5f));
             Assert.That(DesktopMascotMath.Framing(spawn, 0f).OrthographicSize, Is.GreaterThan(0f), "an unknown height uses a typical one");
+        }
+
+        [Test]
+        public void Settings_KeepAPlaceOnTheScreens_AndDropOneMostlyOff()
+        {
+            var screens = new RectInt(-1920, 0, 3840, 1080);
+            var kept = new MascotSettings { X = -1800, Y = 300, SizeIndex = 2 };
+            Assert.That(MascotSettings.Usable(kept, screens).X, Is.EqualTo(-1800), "on the left monitor");
+
+            var gone = new MascotSettings { X = 3000, Y = 300 };
+            Assert.That(MascotSettings.Usable(gone, screens).X, Is.Null, "a monitor that is not there any more");
+
+            var halfMissing = new MascotSettings { X = 100, Y = null };
+            Assert.That(MascotSettings.Usable(halfMissing, screens).X, Is.Null);
+            Assert.That(MascotSettings.Usable(new MascotSettings { SizeIndex = 99 }, screens).SizeIndex, Is.EqualTo(DesktopMascotMath.Heights.Length - 1));
+            Assert.That(MascotSettings.Usable(null, screens).Topmost, Is.True, "the defaults");
+        }
+
+        [Test]
+        public void MostlyOn_NeedsHalfTheWindowOnTheScreens()
+        {
+            var screens = new RectInt(0, 0, 1000, 1000);
+            Assert.That(DesktopMascotMath.MostlyOn(new RectInt(900, 0, 200, 100), screens), Is.True, "exactly half");
+            Assert.That(DesktopMascotMath.MostlyOn(new RectInt(901, 0, 200, 100), screens), Is.False);
+            Assert.That(DesktopMascotMath.MostlyOn(new RectInt(-500, -500, 100, 100), screens), Is.False);
         }
 
         [Test]
