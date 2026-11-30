@@ -38,6 +38,25 @@ jobs:
           if-no-files-found: error
           retention-days: 14
 
+  mascot:
+    name: Mascot plugin
+    runs-on: windows-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+
+      # The native tests open a layered window, which the runner's desktop session allows.
+      - name: Build and test
+        shell: pwsh
+        run: ./tools/native/build-mascot.ps1
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: VirtualVessel.Mascot.Native
+          path: native/mascot/build/Release/VirtualVessel.Mascot.Native.dll
+          if-no-files-found: error
+          retention-days: 14
+
   encode:
     name: Encoder plugin
     runs-on: windows-latest
