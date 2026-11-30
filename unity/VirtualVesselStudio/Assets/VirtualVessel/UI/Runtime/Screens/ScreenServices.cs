@@ -11,6 +11,7 @@ using VirtualVessel.UI.Credits;
 using VirtualVessel.UI.Dialogs;
 using VirtualVessel.UI.Frames;
 using VirtualVessel.UI.Lighting;
+using VirtualVessel.UI.Mascot;
 using VirtualVessel.UI.StageEditing;
 using VirtualVessel.UI.Preview;
 using VirtualVessel.UI.Recording;
@@ -95,6 +96,9 @@ namespace VirtualVessel.UI.Screens
 
         /// <summary>Avatars (Avatar); null says they are unavailable.</summary>
         public IAvatarService Avatars { get; set; }
+
+        /// <summary>The desktop mascot (Video); null when this PC cannot show it, which offers nothing.</summary>
+        public IDesktopMascot Mascot { get; set; }
 
         /// <summary>The file-picking screen, such as for registering avatars; null disables picking files.</summary>
         public IFileDialog FileDialog { get; set; }
