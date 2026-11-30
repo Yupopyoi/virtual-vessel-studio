@@ -478,7 +478,7 @@ VRMには、作者がアバターの使い方の条件を書く（アバター�
 
 - アバターは、アプリが持つPersistentな場所（Stage Sceneの外）に置く（方式設計7.10）。
 - Stage SceneのSpawn Pointができるまでは、Stageが既定のSpawn Pointを1つ出す（`IAvatarSpawnPoints`、Stage詳細設計7.1）：原点、カメラの方（-Z）を向く。Main Cameraの既定の位置は、上半身が配信画面に収まるように合わせる（Video詳細設計7.5）。
-- アバターの高さ（基準の姿勢での、足元から頭の上まで、m）を`IAvatarService.Height`で出す。読み込んだときに測った体の形（`AvatarBodyShape`、7.6）の頭の上端から求める。アバターがなければnull。Stageがアバターの枠（Stage詳細設計7.2）に使う。
+- アバターの高さ（基準の姿勢での、足元から頭の上まで、m）を`IAvatarService.Height`で出す。読み込んだときに測った体の形（`AvatarBodyShape`、7.6）の、頭とそこから生えているもの（耳、帽子、跳ねた髪）の一番高い点から求める。頭の箱（腕を頭から離すためのもの）は外れた点を除くため、それを使うと長い耳や帽子が枠の外に出た（利用者の指摘、2026-11-30）。アバターがなければnull。Stageがアバターの枠（Stage詳細設計7.2）に使う。
 - 置くときは、全部の部分の層を`Avatar`にし、Spawn Pointへ動かし、腕を下ろした姿勢（`AvatarRestPose`、既定70°）にしてから表示する。読み込みは非表示で行うため、原点や違う層に一瞬出ることはない。
 - 描く層はUnityの層`Avatar`とし、VideoのAvatar Camera（Video詳細設計7.2、Main Cameraと同じ位置と画角、Overlay）が描く。平面の映像の前に出る（利用者の決定、2026-10-17）。
 
