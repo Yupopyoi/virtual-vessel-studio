@@ -86,7 +86,10 @@ else
     # category they carry; a filter that names them still runs them.
     $arguments += @('-testCategory', '"!Explicit"')
 }
-$process = Start-Process -FilePath $unity -ArgumentList $arguments -PassThru -Wait
+# Wait for Unity alone. Start-Process -Wait also waits for every process Unity started, and a helper that outlives
+# it (its licensing client) kept this script waiting after the tests had finished.
+$process = Start-Process -FilePath $unity -ArgumentList $arguments -PassThru
+$process.WaitForExit()
 
 if (-not (Test-Path $results))
 {
