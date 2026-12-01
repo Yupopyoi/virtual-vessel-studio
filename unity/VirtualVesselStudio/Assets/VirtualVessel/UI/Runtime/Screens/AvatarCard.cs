@@ -56,6 +56,7 @@ namespace VirtualVessel.UI.Screens
         public const string ConfirmButton = "setup.avatar.confirm.button";
         public const string RemoveTitle = "setup.avatar.remove.title";
         public const string RemoveBody = "setup.avatar.remove.body";
+        public const string Advanced = "setup.avatar.advanced";
         public const string Sway = "setup.avatar.sway";
         public const string SwayHelp = "setup.avatar.sway.help";
         public const string SwaySoftness = "setup.avatar.sway.softness";
@@ -158,6 +159,9 @@ namespace VirtualVessel.UI.Screens
         /// <summary>The register row at the top, set apart from the rows about the avatar in use.</summary>
         public const string RegisterRowClass = UssClass + "__register";
 
+        /// <summary>The closed group of fine tuning.</summary>
+        public const string AdvancedClass = UssClass + "__advanced";
+
         /// <summary>The avatar named in the unregister dialog: its thumbnail and its name in one row.</summary>
         public const string RemovedAvatarClass = UssClass + "__removed";
         public const string RemovedThumbnailClass = UssClass + "__removed-thumbnail";
@@ -236,8 +240,13 @@ namespace VirtualVessel.UI.Screens
             card.Add(Ui.ControlRow(AvatarStrings.Format, _format, helpKey: AvatarStrings.FormatHelp));
 
             // What the user can change on the avatar in use: its sway and its expression clips.
+            // The fine tuning sits in a closed group, as most users never need it (user's decision, 2026-12-01).
+            Advanced = Ui.Card(AvatarStrings.Advanced, alternate: true, collapsible: true);
+            Advanced.AddToClassList(AdvancedClass);
+            Advanced.Expanded = false;
             Adjustments = new AvatarAdjustmentsView(avatars);
-            card.Add(Adjustments);
+            Advanced.Add(Adjustments);
+            card.Add(Advanced);
 
             RemoveButton = Ui.Button(AvatarStrings.RemoveButton, ButtonVariant.Danger);
             RemoveButton.clicked += () => _ = RemoveAsync();
@@ -263,8 +272,21 @@ namespace VirtualVessel.UI.Screens
         /// <summary>"Use the sample avatar"; hidden when the application has no sample.</summary>
         public ActionButton SampleButton { get; }
 
-        /// <summary>The sway and expression clips of the avatar in use.</summary>
+        /// <summary>The sway, expression clips, look, and shown parts of the avatar in use.</summary>
         public AvatarAdjustmentsView Adjustments { get; }
+
+        /// <summary>The closed "Advanced settings" group holding <see cref="Adjustments"/>.</summary>
+        public Card Advanced { get; }
+
+        /// <summary>Whether the avatar in use offers anything to tune; without, the group does not show. Pure.</summary>
+        public static bool OffersAny(AvatarAdjustments adjustments)
+        {
+            return adjustments != null
+                && (adjustments.HasSway
+                    || (adjustments.Choosable.Count > 0 && adjustments.Clips.Count > 0)
+                    || adjustments.Materials.Count > 0
+                    || adjustments.Meshes.Count > 0);
+        }
 
         public ActionButton RemoveButton { get; }
 
@@ -437,7 +459,11 @@ namespace VirtualVessel.UI.Screens
                 _avatars.CurrentAvatarId.Subscribe(_ => Show()),
                 _avatars.State.Subscribe(_ => Show()),
                 _avatars.Problem.Subscribe(_ => Show()),
-                _avatars.Adjustments.Subscribe(adjustments => Adjustments.Show(adjustments)),
+                _avatars.Adjustments.Subscribe(adjustments =>
+                {
+                    Adjustments.Show(adjustments);
+                    Advanced.style.display = OffersAny(adjustments) ? DisplayStyle.Flex : DisplayStyle.None;
+                }),
                 new DisposeAction(ReleaseThumbnail),
                 new DisposeAction(() =>
                 {

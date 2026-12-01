@@ -404,6 +404,11 @@
     margin-top: var(--vv-space-s);
 }
 
+/* The closed group of fine tuning, set apart from the rows above it. */
+.vv-avatar-card__advanced {
+    margin-top: var(--vv-space-m);
+}
+
 /* Register and the sample, one above the other, at the right like any row's control. */
 .vv-avatar-card__register-buttons {
     flex-direction: column;

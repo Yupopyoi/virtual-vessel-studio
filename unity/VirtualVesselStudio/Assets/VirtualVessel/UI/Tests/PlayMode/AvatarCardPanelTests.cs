@@ -590,6 +590,11 @@ namespace VirtualVessel.UI.Tests
                 true, new SwayTuning { Softness = 0.3f }, new[] { AvatarExpression.Happy, AvatarExpression.Sad }, new[] { "Smile", "Upset" }, chosen);
             yield return null;
 
+            AvatarCard owner = _root.Content.Q<AvatarCard>();
+            Assert.That(owner.Advanced.resolvedStyle.display, Is.EqualTo(DisplayStyle.Flex), "the group shows once the avatar offers something");
+            Assert.That(owner.Advanced.Expanded, Is.False, "closed at first (user's decision, 2026-12-01)");
+            Assert.That(AvatarCard.OffersAny(null), Is.False);
+            Assert.That(AvatarCard.OffersAny(new AvatarAdjustments(false, new SwayTuning(), null, null, null)), Is.False, "nothing to tune: no group");
             Assert.That(view.Softness.value, Is.EqualTo(30f));
             Assert.That(view.ExpressionChoices[AvatarExpression.Happy].value, Is.EqualTo("Smile"));
             Assert.That(view.ExpressionChoices[AvatarExpression.Sad].value, Is.EqualTo(string.Empty), "none");

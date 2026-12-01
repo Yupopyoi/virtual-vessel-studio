@@ -104,6 +104,8 @@ Shows `IAvatarService` (Avatar) directly (Avatar detailed design 5.1, 6.2, 6.4).
 | Unregister | Button (Danger) "Unregister" | Unregisters the avatar in use, after a Danger confirmation dialog ("The copy of the model in this app is deleted. Your original file is kept."). Under the body, the dialog shows the avatar's thumbnail (when it has one) and its name in one row (user's report, 2026-11-29) |
 | Terms of use (set by the model's author) | Rows of name and value (values in Text 2) | Model name, authors, who may use it as an avatar, commercial use, excessive violence, excessive sexual content, political or religious use, antisocial or hateful content, credit, redistribution, modification, (VRM 0.x only) the license name, the license URL, and other terms' URLs. Conditions the file does not state say "Not stated". Only `https` URLs get an "Open" button beside them, which opens the browser only when pressed |
 
+Sway, Expressions, Look, and Shown parts sit in a collapsible Card "Advanced settings" inside the avatar Card, closed at first; with none of them to show, the whole group does not show (user's decision, 2026-12-01).
+
 - During an operation (picking a file, registering, unregistering, loading) the buttons are disabled; one operation runs at a time.
 - A failed registration (not VRM, too large, missing bones, cannot load, already registered, cannot save) shows the explanation of 5.1 in a failure notice (`components.md` Notice).
 - Text written by the author is shown as plain text (never read as rich text).
