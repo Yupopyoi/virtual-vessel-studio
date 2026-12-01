@@ -71,9 +71,9 @@ Neutrals are defined in HSL using the palette hue H. Saturation is kept low so t
 | Surface 2 | Cards, input backgrounds | 6% / 16% | 15% / 95% |
 | Surface 3 | Pressable surfaces, tracks | 6% / 21% | 14% / 91% |
 | Border | Borders, dividers | 6% / 26% | 10% / 86% |
-| Text | Body text | 15% / 95% | 12% / 16% |
-| Text 2 | Supporting text, labels | 5% / 74% | 8% / 34% |
-| Text 3 | Notes, metadata | 4% / 62% | 6% / 40% |
+| Text | Body text | 15% / 95% | 12% / 10% |
+| Text 2 | Supporting text, labels | 5% / 74% | 8% / 26% |
+| Text 3 | Notes, metadata | 4% / 62% | 6% / 32% |
 | Disabled | Text and thumbs of disabled parts | 3% / 40% | 4% / 72% |
 | On Accent | Text on accent colors | 45% / 14% | 45% / 14% |
 | Accent Line | Thin lines, small accent text | Same as Primary | 58% / 38% |
