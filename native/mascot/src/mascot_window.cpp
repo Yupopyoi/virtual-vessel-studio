@@ -18,6 +18,13 @@ namespace vv::mascot
         constexpr UINT IconMessage = WM_APP + 3;
         constexpr UINT IconId = 1;
 
+        // The caller polls every frame. When it stops for this long, it has most likely lost the mascot without
+        // closing it (an Editor's Play stopped abnormally, a crash in managed code), and the window hides with its
+        // icon rather than staying on the desktop until the process ends. It comes back when contact resumes.
+        constexpr uint64_t AbandonedAfterMs = 5000;
+        constexpr UINT_PTR WatchdogTimer = 1;
+        constexpr UINT WatchdogIntervalMs = 1000;
+
         // The menu's item IDs are the commands themselves.
         constexpr UINT MenuLeave = VV_MASCOT_COMMAND_LEAVE;
         constexpr UINT MenuTopmost = VV_MASCOT_COMMAND_TOPMOST;
@@ -71,14 +78,29 @@ namespace vv::mascot
 
     bool MascotWindow::Start()
     {
+        // The window thread runs code of this DLL. Unity unloads plugins while quitting, also when the caller never
+        // closed the mascot (the Editor closed during Play); unloading under the running thread kept the process
+        // alive with the window shown (user's report, 2026-12-01). Pinned, the DLL stays until the process ends,
+        // which takes the thread and the window with it.
+        HMODULE self = nullptr;
+        GetModuleHandleExW(
+            GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS | GET_MODULE_HANDLE_EX_FLAG_PIN,
+            reinterpret_cast<LPCWSTR>(&MascotWindow::WindowProcedure),
+            &self);
         _thread = std::thread([this] { Run(); });
         std::unique_lock<std::mutex> guard(_lock);
         _started.wait(guard, [this] { return _ready || _failed; });
         return _ready;
     }
 
+    void MascotWindow::Touch()
+    {
+        _lastContact.store(GetTickCount64());
+    }
+
     void MascotWindow::Submit(const uint8_t* rgba, int32_t width, int32_t height, bool bottomUp)
     {
+        Touch();
         HWND window;
         {
             std::lock_guard<std::mutex> guard(_lock);
@@ -100,6 +122,7 @@ namespace vv::mascot
 
     bool MascotWindow::Poll(int32_t* command)
     {
+        Touch();
         std::lock_guard<std::mutex> guard(_lock);
         if (_commands.empty())
         {
@@ -191,6 +214,8 @@ namespace vv::mascot
         }
 
         AddIcon();
+        Touch();
+        SetTimer(_window, WatchdogTimer, WatchdogIntervalMs, nullptr);
         HDC screen = GetDC(nullptr);
         _memory = CreateCompatibleDC(screen);
         ReleaseDC(nullptr, screen);
@@ -223,6 +248,13 @@ namespace vv::mascot
         {
             case FrameMessage:
                 Draw();
+                return 0;
+            case WM_TIMER:
+                if (wParam == WatchdogTimer)
+                {
+                    CheckContact();
+                }
+
                 return 0;
             case TopmostMessage:
             {
@@ -275,15 +307,8 @@ namespace vv::mascot
                 DestroyWindow(_window);
                 return 0;
             case WM_DESTROY:
-                if (_iconAdded)
-                {
-                    NOTIFYICONDATAW icon = {};
-                    icon.cbSize = sizeof(icon);
-                    icon.hWnd = _window;
-                    icon.uID = IconId;
-                    Shell_NotifyIconW(NIM_DELETE, &icon);
-                    _iconAdded = false;
-                }
+                KillTimer(_window, WatchdogTimer);
+                RemoveIcon();
 
                 {
                     std::lock_guard<std::mutex> guard(_lock);
@@ -294,7 +319,7 @@ namespace vv::mascot
                 return 0;
             default:
                 // Explorer restarted: its notification area lost the icon.
-                if (message == _taskbarCreated && _taskbarCreated != 0)
+                if (message == _taskbarCreated && _taskbarCreated != 0 && !_abandoned)
                 {
                     _iconAdded = false;
                     AddIcon();
@@ -319,6 +344,40 @@ namespace vv::mascot
         if (!topmost)
         {
             SetWindowPos(_window, HWND_NOTOPMOST, 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE);
+        }
+    }
+
+    void MascotWindow::CheckContact()
+    {
+        bool stale = GetTickCount64() - _lastContact.load() > AbandonedAfterMs;
+        if (stale && !_abandoned)
+        {
+            _abandoned = true;
+            ShowWindow(_window, SW_HIDE);
+            RemoveIcon();
+        }
+        else if (!stale && _abandoned)
+        {
+            _abandoned = false;
+            if (_shown)
+            {
+                ShowWindow(_window, SW_SHOWNOACTIVATE);
+            }
+
+            AddIcon();
+        }
+    }
+
+    void MascotWindow::RemoveIcon()
+    {
+        if (_iconAdded)
+        {
+            NOTIFYICONDATAW icon = {};
+            icon.cbSize = sizeof(icon);
+            icon.hWnd = _window;
+            icon.uID = IconId;
+            Shell_NotifyIconW(NIM_DELETE, &icon);
+            _iconAdded = false;
         }
     }
 
@@ -443,7 +502,7 @@ namespace vv::mascot
         HDC screen = GetDC(nullptr);
         UpdateLayeredWindow(_window, screen, resized || !_shown ? &position : nullptr, &size, _memory, &origin, 0, &blend, ULW_ALPHA);
         ReleaseDC(nullptr, screen);
-        if (!_shown)
+        if (!_shown && !_abandoned)
         {
             ShowWindow(_window, SW_SHOWNOACTIVATE);
             _shown = true;

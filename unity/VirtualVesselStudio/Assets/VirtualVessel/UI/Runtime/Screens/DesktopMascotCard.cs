@@ -15,6 +15,7 @@ namespace VirtualVessel.UI.Screens
         public const string Title = "setup.mascot.title";
         public const string Show = "setup.mascot.show";
         public const string ShowHelp = "setup.mascot.show.help";
+        public const string ShowDescription = "setup.mascot.show.description";
         public const string ShowButton = "setup.mascot.show.button";
         public const string NeedsAvatar = "setup.mascot.needsavatar";
         public const string MenuLeave = "mascot.menu.leave";
@@ -47,7 +48,7 @@ namespace VirtualVessel.UI.Screens
 
             ShowButton = Ui.Button(DesktopMascotStrings.ShowButton, ButtonVariant.Primary);
             ShowButton.clicked += Enter;
-            card.Add(Ui.ControlRow(DesktopMascotStrings.Show, ShowButton, helpKey: DesktopMascotStrings.ShowHelp));
+            card.Add(Ui.ControlRow(DesktopMascotStrings.Show, ShowButton, DesktopMascotStrings.ShowDescription, DesktopMascotStrings.ShowHelp));
             _needsAvatar = Ui.Text(DesktopMascotStrings.NeedsAvatar, CaptureSourceCard.InfoClass, "vv-text-body");
             card.Add(_needsAvatar);
             PanelLifetime.WhileAttached(this, services => Attach(services));

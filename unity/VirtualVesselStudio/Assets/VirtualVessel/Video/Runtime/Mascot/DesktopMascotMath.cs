@@ -14,8 +14,11 @@ namespace VirtualVessel.Video.Mascot
         /// <summary>Width over height: room for the arms beside the body.</summary>
         public const float Aspect = 0.75f;
 
-        // The camera's view is this much taller than the avatar, so the hair and raised hands stay in.
-        private const float Margin = 1.15f;
+        // The view runs from just below the feet to above a hand raised straight up, which reaches about 1.26
+        // times the height (the shoulder at about 0.82, the arm about 0.44); a raised hand was cut at 1.08
+        // (user's report, 2026-12-01).
+        private const float ViewTop = 1.3f;
+        private const float ViewBottom = -0.02f;
 
         // Far enough in front that the whole avatar is within the near and far planes.
         private const float Distance = 3f;
@@ -56,7 +59,7 @@ namespace VirtualVessel.Video.Mascot
 
         /// <summary>
         /// Where the camera stands to show the whole avatar from the front: in front of the spawn point,
-        /// facing back at it, at half the avatar's height, with an orthographic half height that fits it.
+        /// facing back at it, with an orthographic view from the feet to above a raised hand.
         /// The avatar faces its spawn point's +Z (avatar detailed design 5.2).
         /// </summary>
         public static (Vector3 Position, Quaternion Rotation, float OrthographicSize) Framing(Pose spawn, float avatarHeight)
@@ -64,8 +67,8 @@ namespace VirtualVessel.Video.Mascot
             float height = avatarHeight > 0f ? avatarHeight : 1.6f;
             Vector3 forward = spawn.rotation * Vector3.forward;
             Vector3 up = spawn.rotation * Vector3.up;
-            Vector3 position = spawn.position + forward * Distance + up * (height * 0.5f);
-            return (position, Quaternion.LookRotation(-forward, up), height * Margin * 0.5f);
+            Vector3 position = spawn.position + forward * Distance + up * (height * (ViewTop + ViewBottom) * 0.5f);
+            return (position, Quaternion.LookRotation(-forward, up), height * (ViewTop - ViewBottom) * 0.5f);
         }
 
         /// <summary>

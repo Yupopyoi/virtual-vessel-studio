@@ -64,9 +64,9 @@ namespace VirtualVessel.Video.Tests
             Assert.That(image.GetPixelBilinear(0.5f, 0.45f).a, Is.EqualTo(1f).Within(0.01f), "the avatar's layer is drawn opaque");
             Assert.That(image.GetPixelBilinear(0.05f, 0.95f).a, Is.EqualTo(0f).Within(0.01f), "the background is clear");
 
-            // The other box would be at about 0.45 m right of center, in the image's 0.69 m half width.
-            Assert.That(image.GetPixelBilinear(0.5f - 0.45f / 1.38f, 0.45f).a, Is.EqualTo(0f).Within(0.01f), "other layers are not drawn");
-            Assert.That(image.GetPixelBilinear(0.5f + 0.45f / 1.38f, 0.45f).a, Is.EqualTo(0f).Within(0.01f));
+            // The other box would be at 0.45 m right of center, in the image's 0.79 m half width (1.6 × 0.66 × 0.75).
+            Assert.That(image.GetPixelBilinear(0.5f - 0.45f / 1.584f, 0.45f).a, Is.EqualTo(0f).Within(0.01f), "other layers are not drawn");
+            Assert.That(image.GetPixelBilinear(0.5f + 0.45f / 1.584f, 0.45f).a, Is.EqualTo(0f).Within(0.01f));
 
             (int width, int height) = DesktopMascotMath.WindowSize(DesktopMascotMath.DefaultSizeIndex);
             Assert.That(_mascot.Bounds?.width, Is.EqualTo(width));

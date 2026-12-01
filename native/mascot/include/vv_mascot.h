@@ -5,7 +5,9 @@
 // on the icon brings the window in front of the others.
 //
 // The caller uses a mascot from one thread at a time (the managed main thread). The window thread never
-// calls back into the caller: commands wait in a queue for vv_mascot_poll.
+// calls back into the caller: commands wait in a queue for vv_mascot_poll. The caller polls every frame; when
+// it has not polled or submitted for 5 seconds, the window and its icon hide until it does again, so a mascot
+// its caller lost without closing does not stay on the desktop.
 
 #ifndef VV_MASCOT_H
 #define VV_MASCOT_H

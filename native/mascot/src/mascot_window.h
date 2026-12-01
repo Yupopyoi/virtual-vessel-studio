@@ -5,6 +5,7 @@
 
 #include <windows.h>
 
+#include <atomic>
 #include <condition_variable>
 #include <cstdint>
 #include <deque>
@@ -56,6 +57,9 @@ namespace vv::mascot
         void Push(int32_t command);
         Rect Current() const;
         void AddIcon();
+        void RemoveIcon();
+        void CheckContact();
+        void Touch();
 
         Labels _labels;
         Rect _bounds;
@@ -77,6 +81,9 @@ namespace vv::mascot
         bool _hasPending = false;
         std::deque<int32_t> _commands;
 
+        // When the caller last submitted or polled, in GetTickCount64 milliseconds; read by the watchdog.
+        std::atomic<uint64_t> _lastContact{ 0 };
+
         // Owned by the window thread.
         HDC _memory = nullptr;
         HBITMAP _bitmap = nullptr;
@@ -86,6 +93,7 @@ namespace vv::mascot
         int32_t _bitmapHeight = 0;
         bool _shown = false;
         bool _iconAdded = false;
+        bool _abandoned = false;
         UINT _taskbarCreated = 0;
     };
 }

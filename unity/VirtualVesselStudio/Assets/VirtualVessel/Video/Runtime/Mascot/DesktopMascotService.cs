@@ -154,6 +154,13 @@ namespace VirtualVessel.Video.Mascot
             CreateCamera(width, height);
             ShowResizable();
             _tick = _frameLoop.Register(Tick);
+
+            // Closing the Editor during Play quits Unity without the application's shutdown (user's report,
+            // 2026-12-01); the mascot must go then too.
+            UnityEngine.Application.quitting += Leave;
+#if UNITY_EDITOR
+            UnityEditor.EditorApplication.quitting += Leave;
+#endif
             ShowHost(false);
             _active.Value = true;
             _log?.Information($"The desktop mascot is out, {width}×{height} at {position}.");
@@ -169,20 +176,32 @@ namespace VirtualVessel.Video.Mascot
 
             _generation++;
             _tick?.Dispose();
+            UnityEngine.Application.quitting -= Leave;
+#if UNITY_EDITOR
+            UnityEditor.EditorApplication.quitting -= Leave;
+#endif
             _tick = null;
-            KeepPlace();
-
-            // The frame loop stops ticking the saves; what waits is written now.
-            if (_saves != null && _saves.Pending)
+            try
             {
-                _ = _saves.FlushAsync();
+                KeepPlace();
+
+                // The frame loop stops ticking the saves; what waits is written now.
+                if (_saves != null && _saves.Pending)
+                {
+                    _ = _saves.FlushAsync();
+                }
+            }
+            finally
+            {
+                // Whatever failed above, the window must not stay on the desktop, and the application's window
+                // must come back.
+                MascotNative.vv_mascot_close(_window);
+                _window = IntPtr.Zero;
+                DestroyCamera();
+                ShowHost(true);
+                _active.Value = false;
             }
 
-            MascotNative.vv_mascot_close(_window);
-            _window = IntPtr.Zero;
-            DestroyCamera();
-            ShowHost(true);
-            _active.Value = false;
             _log?.Information("The desktop mascot went back to the application's window.");
         }
 

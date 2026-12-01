@@ -31,9 +31,10 @@ namespace VirtualVessel.Video.Tests
             var spawn = new Pose(new Vector3(1f, 0f, 2f), Quaternion.Euler(0f, 180f, 0f));
             (Vector3 position, Quaternion rotation, float size) = DesktopMascotMath.Framing(spawn, 1.5f);
 
-            Assert.That(Vector3.Distance(position, new Vector3(1f, 0.75f, -1f)), Is.LessThan(1e-4f), "in front, at half the height");
+            Assert.That(Vector3.Distance(position, new Vector3(1f, 1.5f * 0.64f, -1f)), Is.LessThan(1e-4f), "in front, at the middle of the view");
             Assert.That(Vector3.Angle(rotation * Vector3.forward, Vector3.forward), Is.LessThan(0.01f), "looking back at the avatar");
-            Assert.That(size, Is.EqualTo(1.5f * 1.15f / 2f).Within(1e-5f));
+            Assert.That(size, Is.EqualTo(1.5f * 0.66f).Within(1e-5f));
+            Assert.That(position.y + size, Is.EqualTo(1.5f * 1.3f).Within(1e-4f), "a hand raised straight up stays in (user's report, 2026-12-01)");
             Assert.That(DesktopMascotMath.Framing(spawn, 0f).OrthographicSize, Is.GreaterThan(0f), "an unknown height uses a typical one");
         }
 

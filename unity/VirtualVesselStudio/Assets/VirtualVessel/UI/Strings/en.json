@@ -990,6 +990,7 @@
         "setup.mascot.title": "Desktop mascot",
         "setup.mascot.show": "Mascot view",
         "setup.mascot.show.help": "Hides the app's window and shows only the avatar, moved by tracking, on the screen. Streaming and recording continue. To go back to the app, right-click the avatar or the icon and choose \"Back to the app\".",
+        "setup.mascot.show.description": "Place just the avatar anywhere on your desktop.",
         "setup.mascot.show.button": "Show on the desktop",
         "setup.mascot.needsavatar": "Available once an avatar is shown.",
         "mascot.menu.leave": "Back to the app",

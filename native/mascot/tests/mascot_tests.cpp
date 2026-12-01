@@ -7,6 +7,7 @@
 #include <chrono>
 #include <cstdio>
 #include <cstring>
+#include <cwchar>
 #include <thread>
 #include <vector>
 
@@ -65,6 +66,59 @@ namespace
     vv_mascot_labels Labels()
     {
         return vv_mascot_labels{ L"Leave", L"Always on top", L"Larger", L"Smaller", L"Mascot" };
+    }
+
+    // This process's mascot window; another program (a running copy of the application) may show its own.
+    HWND OwnMascotWindow()
+    {
+        struct Search
+        {
+            DWORD process;
+            HWND found;
+        } search{ GetCurrentProcessId(), nullptr };
+        EnumWindows([](HWND window, LPARAM state) -> BOOL {
+            auto s = reinterpret_cast<Search*>(state);
+            DWORD process = 0;
+            GetWindowThreadProcessId(window, &process);
+            wchar_t name[64] = {};
+            GetClassNameW(window, name, 64);
+            if (process == s->process && std::wcscmp(name, L"VirtualVesselMascot") == 0)
+            {
+                s->found = window;
+                return FALSE;
+            }
+
+            return TRUE;
+        }, reinterpret_cast<LPARAM>(&search));
+        return search.found;
+    }
+
+    // A caller that stops polling (lost without closing) leaves no window on the desktop; polling again brings it back.
+    void AWindowItsCallerLostHides()
+    {
+        vv_mascot_labels labels = Labels();
+        vv_mascot* mascot = nullptr;
+        CHECK(vv_mascot_open(&labels, 100, 100, 32, 32, 0, &mascot) == VV_MASCOT_OK);
+        if (mascot == nullptr)
+        {
+            return;
+        }
+
+        std::vector<uint8_t> frame(32 * 32 * 4, 255);
+        CHECK(vv_mascot_submit(mascot, frame.data(), 32, 32, 0) == VV_MASCOT_OK);
+        std::this_thread::sleep_for(std::chrono::milliseconds(300));
+        HWND window = OwnMascotWindow();
+        CHECK(window != nullptr && IsWindowVisible(window));
+
+        std::this_thread::sleep_for(std::chrono::milliseconds(6500));
+        CHECK(window != nullptr && !IsWindowVisible(window));
+
+        int32_t command = 0;
+        vv_mascot_poll(mascot, &command);
+        std::this_thread::sleep_for(std::chrono::milliseconds(1500));
+        CHECK(window != nullptr && IsWindowVisible(window));
+        vv_mascot_close(mascot);
+        CHECK(OwnMascotWindow() == nullptr);
     }
 
     void TheAbiChecksItsArguments()
@@ -126,6 +180,7 @@ int main(int argc, char** argv)
     ResizingKeepsTheBottomCenter();
     TheAbiChecksItsArguments();
     AWindowOpensTakesFramesAndCloses(hardware);
+    AWindowItsCallerLostHides();
     if (s_failures == 0)
     {
         std::printf("mascot_tests: all passed\n");

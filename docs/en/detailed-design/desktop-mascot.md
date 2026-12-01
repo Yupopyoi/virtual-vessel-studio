@@ -38,7 +38,7 @@ At the summary stage, the plan was to make Unity's own window transparent. Check
 
 - Orthographic. It draws only the avatar's layer (`cullingMask`) on a clear background (`(0, 0, 0, 0)`).
 - Post-processing is off, as it writes opaque alpha; so is anti-aliasing.
-- Placement (`DesktopMascotMath.Framing`): 3 m in front of the spawn point, at half the avatar's height, facing the avatar. The half height of the view is the height × 1.15 ÷ 2. An unknown height counts as 1.6 m.
+- Placement (`DesktopMascotMath.Framing`): 3 m in front of the spawn point, facing the avatar. The view runs from just below the feet (the height × -0.02) to above a hand raised straight up (the height × 1.3), as a raised hand was cut (the user's report, 2026-12-01). An unknown height counts as 1.6 m.
 - It draws into an sRGB ARGB32 texture, as the stream's render target is.
 
 ## 6. The window
@@ -53,6 +53,15 @@ At the summary stage, the plan was to make Unity's own window transparent. Check
 
 - A thread of its own creates the window and runs its messages. Unity's main thread hands images and settings over under a lock and posts a message; it never touches the window's drawing.
 - A newer image replaces the one waiting (only one waits). Up to 64 commands wait.
+
+### 7.1 Leaving no window behind
+
+When the application ends with the mascot out, the window must not stay on the desktop (the user's report, 2026-12-01: closing the Editor during Play left it).
+
+- The shutdown (`ShutdownAsync`, `Dispose`) brings the mascot back. Even when a step of that fails, closing the window and showing the application's window always happen.
+- `Application.quitting` (and `EditorApplication.quitting` in the Editor) brings it back too, as closing the Editor during Play ends Unity without the application's shutdown.
+- The native DLL pins itself in memory when it opens a window (`GET_MODULE_HANDLE_EX_FLAG_PIN`). Unity unloads plugins when it ends; unloaded under the running window thread, the process did not end and the window stayed. Pinned, the window goes when the process ends.
+- The last guard: when the caller has not been in touch (`vv_mascot_poll`, `vv_mascot_submit`) for 5 seconds, the window and its icon hide themselves, and come back when it is again.
 
 ## 8. Tests
 
