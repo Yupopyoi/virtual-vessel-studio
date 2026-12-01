@@ -42,12 +42,24 @@ namespace VirtualVessel.Avatar
         /// <summary>What only a VRChat avatar keeps (VRChat avatar import detailed design 6.11); null for other formats.</summary>
         public AvatarVrchatProfile Vrchat { get; set; }
 
+        /// <summary>The user's change to each material's look, by material key (6.11); a material left out keeps the author's.</summary>
+        public Dictionary<string, MaterialLookOverride> Appearance { get; set; } = new Dictionary<string, MaterialLookOverride>();
+
         public AvatarProfile Clone()
         {
             var copy = (AvatarProfile)MemberwiseClone();
             copy.License = License?.Clone() ?? new AvatarLicense();
             copy.Sway = SwayTuning.Normalized(Sway);
             copy.Vrchat = Vrchat?.Clone();
+            copy.Appearance = new Dictionary<string, MaterialLookOverride>();
+            foreach (KeyValuePair<string, MaterialLookOverride> pair in Appearance ?? new Dictionary<string, MaterialLookOverride>())
+            {
+                if (pair.Value != null)
+                {
+                    copy.Appearance[pair.Key] = pair.Value.Clone();
+                }
+            }
+
             return copy;
         }
     }
@@ -61,9 +73,16 @@ namespace VirtualVessel.Avatar
         /// </summary>
         public Dictionary<string, string> Expressions { get; set; } = new Dictionary<string, string>();
 
+        /// <summary>Whether each mesh shows, by its path under the avatar, where the user chose; others show as the prefab does.</summary>
+        public Dictionary<string, bool> Meshes { get; set; } = new Dictionary<string, bool>();
+
         public AvatarVrchatProfile Clone()
         {
-            return new AvatarVrchatProfile { Expressions = new Dictionary<string, string>(Expressions ?? new Dictionary<string, string>()) };
+            return new AvatarVrchatProfile
+            {
+                Expressions = new Dictionary<string, string>(Expressions ?? new Dictionary<string, string>()),
+                Meshes = new Dictionary<string, bool>(Meshes ?? new Dictionary<string, bool>()),
+            };
         }
 
         /// <summary>The key of <paramref name="expression"/> in <see cref="Expressions"/>. Pure.</summary>

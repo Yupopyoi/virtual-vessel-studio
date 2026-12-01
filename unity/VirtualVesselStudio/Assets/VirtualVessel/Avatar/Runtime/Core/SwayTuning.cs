@@ -91,8 +91,12 @@ namespace VirtualVessel.Avatar
             SwayTuning sway,
             IReadOnlyList<AvatarExpression> choosable,
             IReadOnlyList<string> clips,
-            IReadOnlyDictionary<AvatarExpression, string> chosen)
+            IReadOnlyDictionary<AvatarExpression, string> chosen,
+            IReadOnlyList<AvatarMaterialState> materials = null,
+            IReadOnlyList<AvatarMeshState> meshes = null)
         {
+            Materials = materials ?? Array.Empty<AvatarMaterialState>();
+            Meshes = meshes ?? Array.Empty<AvatarMeshState>();
             HasSway = hasSway;
             Sway = SwayTuning.Normalized(sway);
             Choosable = choosable ?? Array.Empty<AvatarExpression>();
@@ -112,6 +116,12 @@ namespace VirtualVessel.Avatar
         /// <summary>The clip each of <see cref="Choosable"/> shows; null for none.</summary>
         public IReadOnlyDictionary<AvatarExpression, string> Chosen { get; }
 
+        /// <summary>The materials whose look the user can change; empty when the model offers none (VRM).</summary>
+        public IReadOnlyList<AvatarMaterialState> Materials { get; }
+
+        /// <summary>The meshes the user can show or hide; empty when the model offers none (VRM).</summary>
+        public IReadOnlyList<AvatarMeshState> Meshes { get; }
+
         /// <summary>
         /// The adjustments of <paramref name="model"/>, with the sway kept in its profile. Reads the model and
         /// changes nothing.
@@ -130,12 +140,15 @@ namespace VirtualVessel.Avatar
                 }
             }
 
+            var appearance = model as IAvatarAppearance;
             return new AvatarAdjustments(
                 swayable != null && swayable.HasSway,
                 sway,
                 hasClips ? choices.Choosable : null,
                 hasClips ? choices.Clips : null,
-                chosen);
+                chosen,
+                appearance?.Materials,
+                appearance?.Meshes);
         }
     }
 

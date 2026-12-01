@@ -81,6 +81,12 @@ namespace VirtualVessel.Avatar
         /// <summary>Shows <paramref name="clip"/> (null for none) for <paramref name="expression"/> and saves it with the avatar.</summary>
         void SetExpressionClip(AvatarExpression expression, string clip);
 
+        /// <summary>Draws the material <paramref name="key"/> with <paramref name="change"/> (null for the author's) and saves it with the avatar.</summary>
+        void SetMaterialLook(string key, MaterialLookOverride change);
+
+        /// <summary>Shows or hides the mesh at <paramref name="path"/> and saves it with the avatar.</summary>
+        void SetMeshShown(string path, bool shown);
+
         /// <summary>How strongly the user's fingers bend the avatar's; the user's, kept when the avatar changes.</summary>
         IReadOnlyObservable<FingerTuning> FingerTuning { get; }
 

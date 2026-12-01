@@ -458,6 +458,42 @@ namespace VirtualVessel.Avatar
             SaveProfile(profile);
         }
 
+        public void SetMaterialLook(string key, MaterialLookOverride change)
+        {
+            if (!(_model is IAvatarAppearance appearance) || _profile == null || key == null)
+            {
+                return;
+            }
+
+            MaterialLookOverride next = MaterialLookOverride.Normalized(change);
+            appearance.SetMaterial(key, next);
+            AvatarProfile profile = _profile.Clone();
+            if (next == null)
+            {
+                profile.Appearance.Remove(key);
+            }
+            else
+            {
+                profile.Appearance[key] = next;
+            }
+
+            SaveProfile(profile);
+        }
+
+        public void SetMeshShown(string path, bool shown)
+        {
+            if (!(_model is IAvatarAppearance appearance) || _profile == null || path == null)
+            {
+                return;
+            }
+
+            appearance.SetMeshShown(path, shown);
+            AvatarProfile profile = _profile.Clone();
+            profile.Vrchat ??= new AvatarVrchatProfile();
+            profile.Vrchat.Meshes[path] = shown;
+            SaveProfile(profile);
+        }
+
         /// <summary>
         /// The clip each expression shows by the profile: the chosen clip, an empty name for none, and
         /// expressions left out of the profile keep their guess (null in the result). Pure.
@@ -495,6 +531,19 @@ namespace VirtualVessel.Avatar
                 foreach (KeyValuePair<AvatarExpression, string> choice in ChosenClips(_profile))
                 {
                     choices.SetClip(choice.Key, choice.Value.Length > 0 ? choice.Value : null);
+                }
+            }
+
+            if (_model is IAvatarAppearance appearance)
+            {
+                foreach (KeyValuePair<string, MaterialLookOverride> change in _profile.Appearance)
+                {
+                    appearance.SetMaterial(change.Key, change.Value);
+                }
+
+                foreach (KeyValuePair<string, bool> mesh in _profile.Vrchat?.Meshes ?? new Dictionary<string, bool>())
+                {
+                    appearance.SetMeshShown(mesh.Key, mesh.Value);
                 }
             }
 

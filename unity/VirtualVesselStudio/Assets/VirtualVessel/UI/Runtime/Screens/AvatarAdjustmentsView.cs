@@ -50,12 +50,18 @@ namespace VirtualVessel.UI.Screens
             _expressionRows = new VisualElement();
             _expressions.Add(_expressionRows);
             Add(_expressions);
+
+            Look = new AvatarLookView(avatars);
+            Add(Look);
             Show(null);
         }
 
         public ValueSlider Softness { get; }
 
         public ValueSlider Weight { get; }
+
+        /// <summary>The look and meshes of the avatar in use.</summary>
+        public AvatarLookView Look { get; }
 
         /// <summary>The clip choice of each expression the avatar offers, for tests.</summary>
         public IReadOnlyDictionary<AvatarExpression, SelectField> ExpressionChoices => _selects;
@@ -78,6 +84,7 @@ namespace VirtualVessel.UI.Screens
         /// <summary>Shows what <paramref name="adjustments"/> offers; nothing for null (no avatar on the stream).</summary>
         public void Show(AvatarAdjustments adjustments)
         {
+            Look?.Show(adjustments);
             bool sway = adjustments != null && adjustments.HasSway;
             _sway.style.display = sway ? DisplayStyle.Flex : DisplayStyle.None;
             if (sway)
@@ -120,7 +127,8 @@ namespace VirtualVessel.UI.Screens
             _avatars.SetSway(new SwayTuning { Softness = softness / PercentPerUnit, Weight = weight / PercentPerUnit });
         }
 
-        private static VisualElement Section(string titleKey, string helpKey)
+        /// <summary>A section with a bold heading and its help hint, shared with <see cref="AvatarLookView"/>.</summary>
+        internal static VisualElement Section(string titleKey, string helpKey)
         {
             var section = new VisualElement();
             section.AddToClassList(SectionClass);

@@ -388,6 +388,11 @@ public sealed class MaterialLook
 ### 7.2 Saving
 
 - Each change saves `appearance` and `vrchat.hiddenRenderers` in `avatar-profile.json` (as with the current expression tuning, writes are batched after a short wait).
+- Implementation (2026-12-01, `VrchatAppearance`, `IAvatarAppearance`, `AvatarLookView`):
+  - `appearance` maps a material key (the material's GUID in the package) to a `MaterialLookOverride` holding only what was changed (`shader` as a name: "toon", "lit", "simplelit", "unlit"; `shadowStrength`; `outlineWidth`; `rimStrength`). Mesh visibility is `vrchat.meshes` (a path under the avatar to whether it shows) rather than `vrchat.hiddenRenderers`, so that ones the prefab hides can be shown too.
+  - Shaders: Toon is the author's lilToon material itself (going back is exact). Lit, Simple Lit, and Unlit get a URP material made once, carrying the main image, color, render mode (Cutout, transparent), and culling. Changing colors waits for a color picker.
+  - lilToon values: shadow strength is `_UseShadow` and `_ShadowStrength`; outline width is `_OutlineWidth`, and above 0 the outline variant is used; rim light is `_UseRim` and `_RimColor`'s alpha. The author's values show as 0 where the shadow is off, the variant has no outline, or the rim is off.
+  - Meshes: a GameObject the prefab left inactive is activated when shown, and set back when hidden.
 
 ---
 

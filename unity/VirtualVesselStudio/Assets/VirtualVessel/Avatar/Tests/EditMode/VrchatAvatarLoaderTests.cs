@@ -222,6 +222,56 @@ namespace VirtualVessel.Avatar.Tests
         }
 
         [Test]
+        public async Task Appearance_SwitchesShadersAndToonValues_AndGoesBackToTheAuthors()
+        {
+            var loader = new VrchatAvatarLoader(Path.Combine(_folder, "temp"));
+            using IAvatarModel model = await loader.LoadAsync(_package, CancellationToken.None);
+            var appearance = (IAvatarAppearance)model;
+            var body = model.Root.Find("Body").GetComponent<SkinnedMeshRenderer>();
+            AvatarMaterialState cloth = appearance.Materials.Single(m => m.Name == "Cloth");
+
+            Assert.That(cloth.Shader, Is.EqualTo(AvatarShaderChoice.Toon));
+            Assert.That(cloth.ShadowStrength, Is.EqualTo(0.3f).Within(1e-5f), "Unity's Standard material: a weak shadow");
+            Assert.That(cloth.Changed, Is.False);
+
+            appearance.SetMaterial(cloth.Key, new MaterialLookOverride { Shader = "unlit" });
+            Assert.That(body.sharedMaterials[0].shader.name, Is.EqualTo("Universal Render Pipeline/Unlit"));
+            Assert.That(((Vector4)body.sharedMaterials[0].GetColor("_BaseColor") - new Vector4(0.2f, 0.4f, 0.8f, 1f)).magnitude, Is.LessThan(1e-3f), "the color carries over");
+
+            appearance.SetMaterial(cloth.Key, new MaterialLookOverride { Shader = "toon", ShadowStrength = 0.8f, OutlineWidth = 0.1f, RimStrength = 0.5f });
+            Material toon = body.sharedMaterials[0];
+            Assert.That(toon.shader.name, Is.EqualTo("Hidden/lilToonOutline"), "an outline needs the outline variant");
+            Assert.That(toon.GetFloat("_ShadowStrength"), Is.EqualTo(0.8f).Within(1e-5f));
+            Assert.That(toon.GetColor("_RimColor").a, Is.EqualTo(0.5f).Within(1e-5f));
+            Assert.That(appearance.Materials.Single(m => m.Key == cloth.Key).Changed, Is.True);
+
+            appearance.SetMaterial(cloth.Key, null);
+            Assert.That(body.sharedMaterials[0].shader.name, Is.EqualTo("lilToon"), "back to the author's variant");
+            Assert.That(appearance.Materials.Single(m => m.Key == cloth.Key).ShadowStrength, Is.EqualTo(0.3f).Within(1e-5f));
+        }
+
+        [Test]
+        public async Task Meshes_ShowAsThePrefabDoes_AndTheUserCanShowAHiddenOne()
+        {
+            var loader = new VrchatAvatarLoader(Path.Combine(_folder, "temp"));
+            using IAvatarModel model = await loader.LoadAsync(_package, CancellationToken.None);
+            var appearance = (IAvatarAppearance)model;
+            Renderer prop = model.Root.Find("Armature/Hips/Spine/Chest/Neck/Head/Prop").GetComponent<Renderer>();
+
+            Assert.That(appearance.Meshes.Single(m => m.Name == "Prop").Shown, Is.False, "the prefab hides it");
+            Assert.That(appearance.Meshes.Single(m => m.Name == "Body").Shown, Is.True);
+
+            model.SetVisible(true);
+            appearance.SetMeshShown(appearance.Meshes.Single(m => m.Name == "Prop").Path, true);
+            Assert.That(prop.gameObject.activeInHierarchy && prop.enabled, Is.True);
+
+            model.SetVisible(false);
+            Assert.That(prop.enabled, Is.False, "hidden with the avatar");
+            appearance.SetMeshShown(appearance.Meshes.Single(m => m.Name == "Prop").Path, false);
+            Assert.That(prop.gameObject.activeSelf, Is.False, "inactive again, as the prefab left it");
+        }
+
+        [Test]
         public async Task LoadAsync_PackageWithoutAvatar_FailsAsNotAnAvatar()
         {
             string empty = Path.Combine(_folder, "empty.unitypackage");

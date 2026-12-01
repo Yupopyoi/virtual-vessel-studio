@@ -163,7 +163,8 @@ namespace VirtualVessel.Avatar.Vrchat
             try
             {
                 AvatarShaderCatalog catalog = AvatarShaderCatalog.Load();
-                Dictionary<string, Material> materials = VrchatLook.Build(prepared.Looks, name => AvatarShaderCatalog.Find(catalog, name), created);
+                Func<string, Shader> findShader = name => AvatarShaderCatalog.Find(catalog, name);
+                Dictionary<string, Material> materials = VrchatLook.Build(prepared.Looks, findShader, created, out Dictionary<string, Texture2D> textures);
                 IReadOnlyDictionary<string, UnityObjectRef> remaps = prepared.Model.MaterialRemaps;
                 objects = FbxSceneLoader.Build(prepared.Scene, prepared.Name, prepared.Model.Meshes.SortHierarchyByName, name =>
                     remaps.TryGetValue(name, out UnityObjectRef remap) && remap.Guid != null && materials.TryGetValue(remap.Guid, out Material m) ? m : null);
@@ -188,10 +189,12 @@ namespace VirtualVessel.Avatar.Vrchat
                 VrchatConstraints constraints = VrchatConstraints.Build(prepared.Motion, find);
                 springs = VrchatSpringBones.Build(prepared.Motion, objects.Root.transform, find, created);
                 var motion = new VrchatAvatarMotion(expressions, faceShapes.Names.Count > 0 ? faceShapes : null, constraints, springs);
+                var appearance = new VrchatAppearance(objects.Root.transform, materials, prepared.Looks.Materials, textures, findShader, created);
                 var model = new VrchatAvatarModel(
                     objects,
                     rig,
                     motion,
+                    appearance,
                     new AvatarModelInfo(prepared.Name, FormatName, "1", converted: false, new AvatarLicense(), null),
                     created);
 

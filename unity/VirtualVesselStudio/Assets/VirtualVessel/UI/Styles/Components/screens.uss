@@ -384,6 +384,26 @@
     margin-left: var(--vv-space-xs);
 }
 
+/* A mesh of the avatar in use: its name, then the switch at the right (setup.md 5). */
+.vv-avatar-look__mesh {
+    flex-direction: row;
+    align-items: center;
+    justify-content: space-between;
+    padding: var(--vv-space-xs) 0;
+}
+
+.vv-avatar-look__mesh > Label {
+    flex-shrink: 1;
+    white-space: normal;
+    color: var(--vv-color-text);
+}
+
+/* Back to the author's look, at the right like a row's control. */
+.vv-avatar-look__reset {
+    align-items: flex-end;
+    margin-top: var(--vv-space-s);
+}
+
 /* Register and the sample, one above the other, at the right like any row's control. */
 .vv-avatar-card__register-buttons {
     flex-direction: column;

@@ -129,9 +129,10 @@ namespace VirtualVessel.Avatar.Vrchat
         /// <paramref name="findShader"/> gives a shader by name; a look whose shader is missing is drawn with
         /// URP's unlit shader and its main texture and color, so the avatar still shows.
         /// </summary>
-        public static Dictionary<string, Material> Build(PreparedLooks prepared, Func<string, Shader> findShader, List<Object> created)
+        /// <param name="textures">The images made, by GUID, for materials made later with other shaders.</param>
+        public static Dictionary<string, Material> Build(PreparedLooks prepared, Func<string, Shader> findShader, List<Object> created, out Dictionary<string, Texture2D> textures)
         {
-            var textures = new Dictionary<string, Texture2D>(StringComparer.Ordinal);
+            textures = new Dictionary<string, Texture2D>(StringComparer.Ordinal);
             foreach (KeyValuePair<string, TextureData> pair in prepared.Textures)
             {
                 TextureData data = pair.Value;

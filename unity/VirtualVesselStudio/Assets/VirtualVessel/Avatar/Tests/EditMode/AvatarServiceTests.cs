@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.IO;
+using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
 using NUnit.Framework;
@@ -331,6 +332,32 @@ namespace VirtualVessel.Avatar.Tests
         }
 
         [Test]
+        public async Task MaterialLooksAndMeshes_AreSavedWithTheAvatar_AndGivenToItAtTheNextStart()
+        {
+            _service = await StartAsync();
+            await _service.ImportAsync(Source(), null, CancellationToken.None);
+
+            Assert.That(_service.Adjustments.Value.Materials.Single().Shader, Is.EqualTo(AvatarShaderChoice.Toon));
+
+            _service.SetMaterialLook("m1", new MaterialLookOverride { Shader = "lit", ShadowStrength = 2f });
+            _service.SetMeshShown("Coat", false);
+
+            Assert.That(_service.Adjustments.Value.Materials.Single().Shader, Is.EqualTo(AvatarShaderChoice.Lit));
+            Assert.That(((FakeModel)_service.Model).Looks["m1"].ShadowStrength, Is.EqualTo(1f), "held within range");
+
+            await _service.ShutdownAsync(CancellationToken.None);
+            _service.Dispose();
+            _service = await StartAsync();
+
+            var model = (FakeModel)_service.Model;
+            Assert.That(model.Looks["m1"].Shader, Is.EqualTo("lit"));
+            Assert.That(model.Shown["Coat"], Is.False);
+
+            _service.SetMaterialLook("m1", null);
+            Assert.That(model.Looks.ContainsKey("m1"), Is.False, "back to the author's");
+        }
+
+        [Test]
         public void ChosenClips_ReadTheProfilesNames_AndAnEmptyOneMeansNone()
         {
             var profile = new AvatarProfile { Vrchat = new AvatarVrchatProfile() };
@@ -399,8 +426,36 @@ namespace VirtualVessel.Avatar.Tests
             }
         }
 
-        private sealed class FakeModel : IAvatarModel, IAvatarRig, IAvatarExpressions, IAvatarSway, IAvatarExpressionChoices
+        private sealed class FakeModel : IAvatarModel, IAvatarRig, IAvatarExpressions, IAvatarSway, IAvatarExpressionChoices, IAvatarAppearance
         {
+            public Dictionary<string, MaterialLookOverride> Looks { get; } = new Dictionary<string, MaterialLookOverride>();
+
+            public Dictionary<string, bool> Shown { get; } = new Dictionary<string, bool> { ["Coat"] = true };
+
+            public IReadOnlyList<AvatarMaterialState> Materials => new[]
+            {
+                new AvatarMaterialState("m1", "Body", MaterialLookOverride.ShaderOf(Looks.TryGetValue("m1", out MaterialLookOverride o) ? o?.Shader : null) ?? AvatarShaderChoice.Toon, 1f, 0f, 0f, Looks.ContainsKey("m1")),
+            };
+
+            public IReadOnlyList<AvatarMeshState> Meshes => Shown.Select(p => new AvatarMeshState(p.Key, p.Key, p.Value)).ToList();
+
+            public void SetMaterial(string key, MaterialLookOverride change)
+            {
+                if (change == null)
+                {
+                    Looks.Remove(key);
+                }
+                else
+                {
+                    Looks[key] = change;
+                }
+            }
+
+            public void SetMeshShown(string path, bool shown)
+            {
+                Shown[path] = shown;
+            }
+
             private readonly Dictionary<AvatarExpression, string> _clips = new Dictionary<AvatarExpression, string> { [AvatarExpression.Happy] = "smile" };
 
             private readonly GameObject _root = new GameObject("FakeAvatar");

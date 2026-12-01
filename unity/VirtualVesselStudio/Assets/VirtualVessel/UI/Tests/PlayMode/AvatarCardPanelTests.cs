@@ -608,6 +608,44 @@ namespace VirtualVessel.UI.Tests
             Assert.That(view.ExpressionChoices[AvatarExpression.Happy].worldBound.height, Is.EqualTo(0f).Within(0.5f));
         }
 
+        [UnityTest]
+        public IEnumerator Look_ShowsToonControlsOnlyForToon_AndSendsTheUsersChanges()
+        {
+            _avatars.Add("a", "A");
+            yield return null;
+            AvatarLookView look = _root.Content.Q<AvatarCard>().Adjustments.Look;
+            var materials = new[]
+            {
+                new AvatarMaterialState("m1", "_body", AvatarShaderChoice.Toon, 0.6f, 0.08f, 0f, false),
+                new AvatarMaterialState("m2", "_hair", AvatarShaderChoice.Unlit, 1f, 0f, 0f, true),
+            };
+            var meshes = new[] { new AvatarMeshState("Body", "Body", true), new AvatarMeshState("Armature/Glasses", "Glasses", false) };
+            _avatars.AdjustmentsValue.Value = new AvatarAdjustments(true, new SwayTuning(), null, null, null, materials, meshes);
+            yield return null;
+
+            Assert.That(look.Material.value, Is.EqualTo("m1"));
+            Assert.That(look.Shadow.value, Is.EqualTo(60f).Within(1e-3f));
+            Assert.That(look.Shadow.resolvedStyle.display == DisplayStyle.None, Is.False);
+            Assert.That(look.Reset.enabledSelf, Is.False, "nothing changed yet");
+
+            look.Outline.value = 20f;
+            Assert.That(_avatars.LooksSet.Last().Key, Is.EqualTo("m1"));
+            Assert.That(_avatars.LooksSet.Last().Change.OutlineWidth, Is.EqualTo(0.2f).Within(1e-5f));
+            Assert.That(_avatars.LooksSet.Last().Change.ShadowStrength, Is.EqualTo(0.6f).Within(1e-5f), "the others as shown");
+
+            look.Material.value = "m2";
+            yield return null;
+            Assert.That(look.Shader.value, Is.EqualTo("unlit"));
+            Assert.That(look.Shadow.worldBound.height, Is.EqualTo(0f).Within(0.5f), "no toon controls for Unlit");
+            Assert.That(look.Reset.enabledSelf, Is.True);
+            Submit(look.Reset);
+            Assert.That(_avatars.LooksSet.Last(), Is.EqualTo(("m2", (MaterialLookOverride)null)));
+
+            Assert.That(look.MeshToggles["Armature/Glasses"].value, Is.False);
+            look.MeshToggles["Armature/Glasses"].value = true;
+            Assert.That(_avatars.MeshesSet.Last(), Is.EqualTo(("Armature/Glasses", true)));
+        }
+
         [Test]
         public void ClipChoices_StartWithNone_AndKeepTheAuthorsNames()
         {
@@ -920,6 +958,20 @@ namespace VirtualVessel.UI.Tests
             public void SetExpressionClip(AvatarExpression expression, string clip)
             {
                 ClipsSet.Add((expression, clip));
+            }
+
+            public List<(string Key, MaterialLookOverride Change)> LooksSet { get; } = new List<(string, MaterialLookOverride)>();
+
+            public List<(string Path, bool Shown)> MeshesSet { get; } = new List<(string, bool)>();
+
+            public void SetMaterialLook(string key, MaterialLookOverride change)
+            {
+                LooksSet.Add((key, change));
+            }
+
+            public void SetMeshShown(string path, bool shown)
+            {
+                MeshesSet.Add((path, shown));
             }
 
             public void Add(string id, string name)

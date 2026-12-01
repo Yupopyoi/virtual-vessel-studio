@@ -35,30 +35,22 @@ namespace VirtualVessel.Avatar.Vrchat
     /// objects, its normalized skeleton, its expressions and gaze, and the materials and textures made for
     /// it, and its secondary motion. Disposing destroys everything it made.
     /// </summary>
-    internal sealed class VrchatAvatarModel : IAvatarModel, IAvatarSway
+    internal sealed class VrchatAvatarModel : IAvatarModel, IAvatarSway, IAvatarAppearance
     {
         private readonly FbxSceneObjects _objects;
         private readonly HumanoidRig _rig;
         private readonly VrchatAvatarMotion _motion;
+        private readonly VrchatAppearance _appearance;
         private readonly List<Object> _created;
 
-        // Renderers the prefab leaves on; SetVisible never turns on one the prefab turned off.
-        private readonly List<Renderer> _shown = new List<Renderer>();
-
-        public VrchatAvatarModel(FbxSceneObjects objects, HumanoidRig rig, VrchatAvatarMotion motion, AvatarModelInfo info, List<Object> created)
+        public VrchatAvatarModel(FbxSceneObjects objects, HumanoidRig rig, VrchatAvatarMotion motion, VrchatAppearance appearance, AvatarModelInfo info, List<Object> created)
         {
+            _appearance = appearance ?? throw new ArgumentNullException(nameof(appearance));
             _objects = objects ?? throw new ArgumentNullException(nameof(objects));
             _rig = rig ?? throw new ArgumentNullException(nameof(rig));
             _motion = motion ?? throw new ArgumentNullException(nameof(motion));
             Info = info ?? throw new ArgumentNullException(nameof(info));
             _created = created ?? new List<Object>();
-            foreach (Renderer renderer in objects.Root.GetComponentsInChildren<Renderer>(true))
-            {
-                if (renderer.enabled)
-                {
-                    _shown.Add(renderer);
-                }
-            }
 
             // Before anything poses or hides it: the loader hands it over in the T pose, as the prefab shows it.
             // Only what the prefab shows counts; an outfit it hides would make the body look wider than it is.
@@ -79,15 +71,24 @@ namespace VirtualVessel.Avatar.Vrchat
 
         public AvatarModelInfo Info { get; }
 
+        /// <summary>Shows or hides the avatar; each mesh shows as the prefab or the user chose.</summary>
         public void SetVisible(bool visible)
         {
-            foreach (Renderer renderer in _shown)
-            {
-                if (renderer != null)
-                {
-                    renderer.enabled = visible;
-                }
-            }
+            _appearance.SetVisible(visible);
+        }
+
+        public IReadOnlyList<AvatarMaterialState> Materials => _appearance.Materials;
+
+        public IReadOnlyList<AvatarMeshState> Meshes => _appearance.Meshes;
+
+        public void SetMaterial(string key, MaterialLookOverride change)
+        {
+            _appearance.SetMaterial(key, change);
+        }
+
+        public void SetMeshShown(string path, bool shown)
+        {
+            _appearance.SetMeshShown(path, shown);
         }
 
         public void Apply()

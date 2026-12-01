@@ -388,6 +388,11 @@ public sealed class MaterialLook
 ### 7.2 保存
 
 - 変えるたびに`avatar-profile.json`の`appearance`と`vrchat.hiddenRenderers`を保存する（今の表情の調整と同じく、少し待ってからまとめて書く）。
+- 実装（2026-12-01、`VrchatAppearance`、`IAvatarAppearance`、`AvatarLookView`）：
+  - `appearance`は、マテリアルのキー（パッケージの中のマテリアルのGUID）から、変えた項目だけの`MaterialLookOverride`（`shader`は"toon"、"lit"、"simplelit"、"unlit"の名前、`shadowStrength`、`outlineWidth`、`rimStrength`）へ。メッシュの表示は、`vrchat.hiddenRenderers`ではなく`vrchat.meshes`（アバターの下の経路から、表示するかの真偽）とした。プレハブが隠しているものも出せるようにするため。
+  - シェーダー：トゥーンは作者のlilToonのマテリアルそのもの（戻すと元どおり）。Lit、Simple Lit、UnlitはURPのマテリアルを1度だけ作り、主な画像、色、描き方（Cutout、半透明）、Cullを写す。色の変更は、色を選ぶ部品ができてから。
+  - lilToonの値：影の強さは`_UseShadow`と`_ShadowStrength`、輪郭線の太さは`_OutlineWidth`で、0より大きいと輪郭線つきの種類へ替える。リムライトは`_UseRim`と`_RimColor`のアルファ。作者の値は、影が切なら0、輪郭線つきでなければ0、リムが切なら0として出す。
+  - メッシュ：プレハブが動かないようにしたGameObjectは、出すときに動かし、隠すときに元へ戻す。
 
 ---
 
