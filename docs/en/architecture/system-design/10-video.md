@@ -181,6 +181,12 @@ This puts the avatar wherever the user likes on the screen, at any size, seen fr
 
 For Stage Scenes where the avatar stands in the stage, whether it is shot by the Main Camera and Camera Points or by the frame is decided with the Stage Scene design.
 
+### Desktop mascot
+
+The application's screens are hidden and only the avatar is shown on the desktop (the user's decision, 2026-11-30; desktop mascot detailed design). A camera of its own (the Mascot Camera) draws only the avatar's layer on a clear background. The Mascot Camera is never the stream output. The stream video is a separate render target (10.5), so streaming and recording go on during the mascot view.
+
+What it draws is shown not in Unity's window but in a separate transparent window (a layered window) that a small native part shows. Unity's window cannot have a transparent background with its swapchain (the flip model), and turning that off would change how the whole application presents. In a window with per-pixel transparency, Windows passes clicks on transparent pixels to the windows behind.
+
 ---
 
 ## 10.4 Camera Switching

@@ -1,0 +1,103 @@
+using System;
+using System.Collections.Generic;
+using UnityEngine.UIElements;
+using VirtualVessel.Avatar;
+using VirtualVessel.UI.Binding;
+using VirtualVessel.UI.Controls;
+using VirtualVessel.UI.Localization;
+using VirtualVessel.UI.Mascot;
+
+namespace VirtualVessel.UI.Screens
+{
+    [StringKeys]
+    public static class DesktopMascotStrings
+    {
+        public const string Title = "setup.mascot.title";
+        public const string Show = "setup.mascot.show";
+        public const string ShowHelp = "setup.mascot.show.help";
+        public const string ShowDescription = "setup.mascot.show.description";
+        public const string ShowButton = "setup.mascot.show.button";
+        public const string NeedsAvatar = "setup.mascot.needsavatar";
+        public const string MenuLeave = "mascot.menu.leave";
+        public const string MenuTopmost = "mascot.menu.topmost";
+        public const string MenuLarger = "mascot.menu.larger";
+        public const string MenuSmaller = "mascot.menu.smaller";
+        public const string Tooltip = "mascot.tooltip";
+    }
+
+    /// <summary>
+    /// Puts the avatar on the desktop alone (desktop mascot design). Only offered on a PC that can show it;
+    /// the button works once an avatar is on the stream. Leaving is from the mascot's own menu or icon.
+    /// </summary>
+    public sealed class DesktopMascotCard : VisualElement
+    {
+        public const string UssClass = "vv-desktop-mascot-card";
+
+        private readonly IDesktopMascot _mascot;
+        private readonly IAvatarService _avatars;
+        private readonly Label _needsAvatar;
+        private ILocalizer _localizer;
+
+        public DesktopMascotCard(IDesktopMascot mascot, IAvatarService avatars)
+        {
+            _mascot = mascot ?? throw new ArgumentNullException(nameof(mascot));
+            _avatars = avatars ?? throw new ArgumentNullException(nameof(avatars));
+            AddToClassList(UssClass);
+            Card card = Ui.Card(DesktopMascotStrings.Title);
+            Add(card);
+
+            ShowButton = Ui.Button(DesktopMascotStrings.ShowButton, ButtonVariant.Primary);
+            ShowButton.clicked += Enter;
+            card.Add(Ui.ControlRow(DesktopMascotStrings.Show, ShowButton, DesktopMascotStrings.ShowDescription, DesktopMascotStrings.ShowHelp));
+            _needsAvatar = Ui.Text(DesktopMascotStrings.NeedsAvatar, CaptureSourceCard.InfoClass, "vv-text-body");
+            card.Add(_needsAvatar);
+            PanelLifetime.WhileAttached(this, services => Attach(services));
+        }
+
+        public ActionButton ShowButton { get; }
+
+        /// <summary>Whether the mascot can go out now: an avatar is on the stream and it is not out already. Pure.</summary>
+        public static bool CanEnter(AvatarState avatar, bool active)
+        {
+            return avatar == AvatarState.Ready && !active;
+        }
+
+        private IDisposable Attach(UiServices services)
+        {
+            _localizer = services?.Localizer;
+            var subscriptions = new List<IDisposable>
+            {
+                _avatars.State.Subscribe(_ => Refresh()),
+                _mascot.Active.Subscribe(_ => Refresh()),
+            };
+            return new DisposeAll(subscriptions);
+        }
+
+        private void Refresh()
+        {
+            bool avatar = _avatars.State.Value == AvatarState.Ready;
+            ShowButton.SetEnabled(CanEnter(_avatars.State.Value, _mascot.Active.Value));
+            _needsAvatar.style.display = avatar ? DisplayStyle.None : DisplayStyle.Flex;
+        }
+
+        private void Enter()
+        {
+            if (!CanEnter(_avatars.State.Value, _mascot.Active.Value))
+            {
+                return;
+            }
+
+            _mascot.Enter(new MascotLabels(
+                Text(DesktopMascotStrings.MenuLeave),
+                Text(DesktopMascotStrings.MenuTopmost),
+                Text(DesktopMascotStrings.MenuLarger),
+                Text(DesktopMascotStrings.MenuSmaller),
+                Text(DesktopMascotStrings.Tooltip)));
+        }
+
+        private string Text(string key)
+        {
+            return _localizer?.Get(key) ?? key;
+        }
+    }
+}

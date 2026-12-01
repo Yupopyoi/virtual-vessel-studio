@@ -35,6 +35,7 @@ using VirtualVessel.UI.Shortcuts;
 using VirtualVessel.UI.Streaming;
 using VirtualVessel.UI.VoiceLab;
 using VirtualVessel.Video;
+using VirtualVessel.Video.Mascot;
 using VirtualVessel.Video.Recording;
 using VirtualVessel.VoiceLab;
 using VirtualVessel.VoiceLab.Activation;
@@ -69,6 +70,7 @@ namespace VirtualVessel.Application.Startup
             public TrackingService Tracking;
             public TrackingRecordings Recordings;
             public AvatarService Avatar;
+            public DesktopMascotService Mascot;
 
             // The avatar's height for Stage's avatar frame. Stage starts before Avatar, which stands at Stage's spawn
             // point, so Stage gets this relay and Avatar fills it once it starts (Stage detailed design 7.2).
@@ -369,6 +371,38 @@ namespace VirtualVessel.Application.Startup
                 new[] { LoggingService.ServiceName, VideoService.ServiceName, StageService.ServiceName });
         }
 
+        // The desktop mascot shows the avatar on Video's avatar layer at Stage's spawn point, alone on the desktop
+        // (desktop mascot design). Optional: without it the mascot is not offered.
+        private static IEnumerable<ApplicationServiceDescriptor> MascotDescriptors(ApplicationCompositionContext context, Built built)
+        {
+            if (context.FrameLoop == null || context.ConfigDirectory == null)
+            {
+                yield break;
+            }
+
+            yield return new ApplicationServiceDescriptor(
+                DesktopMascotService.ServiceName,
+                ServiceCriticality.Optional,
+                () =>
+                {
+                    // The window's place belongs to this PC's screens, so it is kept with the application's
+                    // settings, not with a project.
+                    ILog log = built.Log("Video", "Mascot");
+                    (MascotSettings settings, ConfigSaveScheduler<MascotSettings> saves) = LoadSettings(
+                        DesktopMascotService.CreateStore(context.ConfigDirectory, context.SystemClock), "Mascot", context, log);
+                    return built.Mascot = new DesktopMascotService(
+                        built.Video,
+                        () => built.Avatar?.State.Value == AvatarState.Ready && built.Stage != null
+                            ? new MascotSubject(built.Stage.SpawnPoints.Default, built.AvatarHeight.Value ?? 0f)
+                            : (MascotSubject?)null,
+                        context.FrameLoop,
+                        settings,
+                        saves,
+                        log);
+                },
+                new[] { LoggingService.ServiceName, VideoService.ServiceName, StageService.ServiceName, AvatarService.ServiceName });
+        }
+
         // The UI comes last so that it is built after every service it shows has started, and it stops first. It is
         // Optional: without a UI the bootstrap shows the startup problem screen.
         private static IEnumerable<ApplicationServiceDescriptor> UiDescriptors(ApplicationCompositionContext context, Built built)
@@ -430,6 +464,7 @@ namespace VirtualVessel.Application.Startup
                 Tracking = built.Tracking,
                 TrackingRecordings = built.Recordings,
                 Avatars = built.Avatar,
+                Mascot = built.Mascot != null && built.Mascot.Available ? built.Mascot : null,
                 FileDialog = new WindowsFileDialog(),
                 SampleAvatar = ExistingOrNull(GetSampleAvatar(context.Environment, UnityEngine.Application.dataPath)),
                 Credits = CreateCreditFiles(context.Environment, UnityEngine.Application.dataPath, built.Log("UI", "Credits")),
