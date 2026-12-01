@@ -404,9 +404,10 @@
     margin-top: var(--vv-space-s);
 }
 
-/* The closed group of fine tuning, set apart from the rows above it. */
+/* The closed group of fine tuning, set apart from the rows above and below it (user's report, 2026-12-01: cramped). */
 .vv-avatar-card__advanced {
-    margin-top: var(--vv-space-m);
+    margin-top: var(--vv-space-l);
+    margin-bottom: var(--vv-space-l);
 }
 
 /* Register and the sample, one above the other, at the right like any row's control. */
@@ -427,8 +428,9 @@
     margin-top: var(--vv-space-s);
 }
 
+/* L above the terms, as a part of its own after unregistering (user's report, 2026-12-01). */
 .vv-avatar-card__license-title {
-    margin-top: var(--vv-space-m);
+    margin-top: var(--vv-space-l);
     color: var(--vv-color-text);
 }
 
