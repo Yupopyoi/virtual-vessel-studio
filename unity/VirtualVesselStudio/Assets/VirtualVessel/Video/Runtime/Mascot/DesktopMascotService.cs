@@ -131,7 +131,7 @@ namespace VirtualVessel.Video.Mascot
 
             // A place saved on a monitor that is gone is dropped, and the window starts at the bottom right.
             _settings = MascotSettings.Usable(_settings, MascotNative.VirtualScreen());
-            (int width, int height) = DesktopMascotMath.WindowSize(_settings.SizeIndex);
+            (int width, int height) = DesktopMascotMath.WindowSize(_settings.SizeIndex());
             Vector2Int position = _settings.X is int x && _settings.Y is int y
                 ? new Vector2Int(x, y)
                 : DesktopMascotMath.StartPosition(Display.main.systemWidth, Display.main.systemHeight, width, height);
@@ -247,10 +247,10 @@ namespace VirtualVessel.Video.Mascot
                     break;
                 case MascotNative.CommandLarger:
                 case MascotNative.CommandSmaller:
-                    int next = DesktopMascotMath.Step(_settings.SizeIndex, command == MascotNative.CommandLarger ? 1 : -1);
-                    if (next != _settings.SizeIndex)
+                    int next = DesktopMascotMath.Step(_settings.SizeIndex(), command == MascotNative.CommandLarger ? 1 : -1);
+                    if (next != _settings.SizeIndex())
                     {
-                        Save(s => s.SizeIndex = next);
+                        Save(s => s.Height = DesktopMascotMath.Heights[next]);
                         ShowResizable();
                         (int width, int height) = DesktopMascotMath.WindowSize(next);
                         _generation++;
@@ -281,7 +281,7 @@ namespace VirtualVessel.Video.Mascot
         // The menu grays out "larger" at the largest size and "smaller" at the smallest.
         private void ShowResizable()
         {
-            (bool canGrow, bool canShrink) = DesktopMascotMath.CanResize(_settings.SizeIndex);
+            (bool canGrow, bool canShrink) = DesktopMascotMath.CanResize(_settings.SizeIndex());
             MascotNative.vv_mascot_set_resizable(_window, canGrow ? 1 : 0, canShrink ? 1 : 0);
         }
 

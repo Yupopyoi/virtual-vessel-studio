@@ -6,10 +6,10 @@ namespace VirtualVessel.Video.Mascot
     public static class DesktopMascotMath
     {
         /// <summary>The window heights the menu steps through, in physical pixels.</summary>
-        public static readonly int[] Heights = { 320, 420, 540, 700, 900, 1100 };
+        public static readonly int[] Heights = { 200, 260, 320, 420, 540, 700, 900, 1100, 1400 };
 
-        /// <summary>The height the mascot starts at.</summary>
-        public const int DefaultSizeIndex = 2;
+        /// <summary>The height the mascot starts at, 540 px.</summary>
+        public const int DefaultSizeIndex = 4;
 
         /// <summary>Width over height: room for the arms beside the body.</summary>
         public const float Aspect = 0.75f;
@@ -25,6 +25,21 @@ namespace VirtualVessel.Video.Mascot
         {
             int height = Heights[Mathf.Clamp(sizeIndex, 0, Heights.Length - 1)];
             return (Mathf.RoundToInt(height * Aspect), height);
+        }
+
+        /// <summary>The step whose height is nearest to <paramref name="height"/>, for a saved height. Pure.</summary>
+        public static int NearestIndex(int height)
+        {
+            int best = 0;
+            for (int i = 1; i < Heights.Length; i++)
+            {
+                if (Mathf.Abs(Heights[i] - height) < Mathf.Abs(Heights[best] - height))
+                {
+                    best = i;
+                }
+            }
+
+            return best;
         }
 
         /// <summary>Whether the window can still grow and shrink from <paramref name="sizeIndex"/>, for the menu. Pure.</summary>

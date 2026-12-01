@@ -256,7 +256,7 @@ namespace vv::mascot
             case IconMessage:
                 if (LOWORD(lParam) == WM_LBUTTONUP)
                 {
-                    Push(VV_MASCOT_COMMAND_LEAVE);
+                    BringToFront();
                 }
                 else if (LOWORD(lParam) == WM_RBUTTONUP || LOWORD(lParam) == WM_CONTEXTMENU)
                 {
@@ -302,6 +302,23 @@ namespace vv::mascot
                 }
 
                 return DefWindowProcW(_window, message, wParam, lParam);
+        }
+    }
+
+    void MascotWindow::BringToFront()
+    {
+        bool topmost;
+        {
+            std::lock_guard<std::mutex> guard(_lock);
+            topmost = _topmost;
+        }
+
+        // Raising through the topmost band puts the window above every ordinary window without taking the focus;
+        // it then drops back to ordinary when "always on top" is off.
+        SetWindowPos(_window, HWND_TOPMOST, 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE);
+        if (!topmost)
+        {
+            SetWindowPos(_window, HWND_NOTOPMOST, 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE);
         }
     }
 

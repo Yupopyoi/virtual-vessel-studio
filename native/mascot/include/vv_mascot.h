@@ -1,7 +1,8 @@
 // VirtualVessel.Mascot.Native: the desktop mascot window (desktop mascot design). A borderless layered
 // window, on a thread of its own, shows frames the caller renders with their alpha, so the desktop shows
 // through around the avatar and clicks on transparent pixels reach the windows behind it. Dragging the
-// avatar moves the window; its right-click menu and a notification-area icon give commands back.
+// avatar moves the window; its right-click menu and a notification-area icon give commands back. A click
+// on the icon brings the window in front of the others.
 //
 // The caller uses a mascot from one thread at a time (the managed main thread). The window thread never
 // calls back into the caller: commands wait in a queue for vv_mascot_poll.
@@ -33,7 +34,7 @@ extern "C"
 #define VV_MASCOT_SYSTEM_ERROR (-3)
 
 // Commands from the menu and the icon (vv_mascot_poll).
-#define VV_MASCOT_COMMAND_LEAVE 1    // Back to the application's window: the menu's item, or a click on the icon.
+#define VV_MASCOT_COMMAND_LEAVE 1    // Back to the application's window: the menu's item.
 #define VV_MASCOT_COMMAND_TOPMOST 2  // The user turned "always on top" over; the caller decides and sets it.
 #define VV_MASCOT_COMMAND_LARGER 3
 #define VV_MASCOT_COMMAND_SMALLER 4

@@ -32,7 +32,7 @@ At the summary stage, the plan was to make Unity's own window transparent. Check
 1. "Show on the desktop" calls `Enter`: it opens the window (`vv_mascot_open`), makes the Mascot Camera, and hides the application's window (`vv_mascot_show_host(0)`; not in the Editor).
 2. Every frame: take the menu's commands (`vv_mascot_poll`), put the camera in front of the avatar, and read back what it drew asynchronously (`AsyncGPUReadback`, one at a time). The read image goes to the window (`vv_mascot_submit`).
 3. The window's thread turns the pixels into premultiplied BGRA (`ToPremultipliedBgra`) and shows them with `UpdateLayeredWindow`.
-4. "Back to the app" in the menu, or a click on the icon, calls `Leave`: it closes the window, removes the camera, and shows the application's window. Entering is the button; leaving is the menu on the avatar and the icon, as the application's window is hidden.
+4. "Back to the app" in the right-click menu of the avatar or the icon calls `Leave`: it closes the window, removes the camera, and shows the application's window. Entering is the button; leaving is the menu, as the application's window is hidden. A left click on the icon brings the mascot in front of windows that hid it (the user's report, 2026-12-01; it does not take the focus).
 
 ## 5. The Mascot Camera
 
@@ -43,10 +43,10 @@ At the summary stage, the plan was to make Unity's own window transparent. Check
 
 ## 6. The window
 
-- Size: a height of 320, 420, 540, 700, 900, or 1100 px (540 first; 1100 added at the user's request), and a width of the height × 0.75. "Larger" and "Smaller" in the menu step once. At the largest size "Larger", and at the smallest "Smaller", is grayed out and cannot be chosen (`vv_mascot_set_resizable`). When the size changes, the bottom center (the feet) stays.
+- Size: a height of 200, 260, 320, 420, 540, 700, 900, 1100, or 1400 px (540 first; both ends widened at the user's request), and a width of the height × 0.75. "Larger" and "Smaller" in the menu step once. At the largest size "Larger", and at the smallest "Smaller", is grayed out and cannot be chosen (`vv_mascot_set_resizable`). When the size changes, the bottom center (the feet) stays.
 - First place: the bottom right of the screen (48 px from the right edge, 96 px from the bottom). After that, where it was last.
 - Always on top: on at first, switched from the menu.
-- Saving: the place, the size step, and always-on-top are saved in `mascot-settings.json` in the application's settings folder (`MascotSettings`; a place on this PC's screens, so not part of a project). They are written when a drag ends, when the size or always-on-top changes, and when leaving (gathered after 0.5 s). On opening, when more than half of the window at the saved place would be off the screens (all monitors together), the place is dropped and the window starts at the bottom right (as after unplugging a monitor).
+- Saving: the place, the height (in px, matched to the nearest step, so it still works when the steps change), and always-on-top are saved in `mascot-settings.json` in the application's settings folder (`MascotSettings`; a place on this PC's screens, so not part of a project). They are written when a drag ends, when the size or always-on-top changes, and when leaving (gathered after 0.5 s). On opening, when more than half of the window at the saved place would be off the screens (all monitors together), the place is dropped and the window starts at the bottom right (as after unplugging a monitor).
 - It has no taskbar button (`WS_EX_TOOLWINDOW`) and shows a notification-area icon instead, added again when Explorer restarts.
 
 ## 7. Threads

@@ -14,10 +14,13 @@ namespace VirtualVessel.Video.Tests
             Assert.That(DesktopMascotMath.WindowSize(99), Is.EqualTo(DesktopMascotMath.WindowSize(DesktopMascotMath.Heights.Length - 1)));
             Assert.That(DesktopMascotMath.Step(0, -1), Is.EqualTo(0));
             Assert.That(DesktopMascotMath.Step(DesktopMascotMath.Heights.Length - 1, 1), Is.EqualTo(DesktopMascotMath.Heights.Length - 1));
-            Assert.That(DesktopMascotMath.Step(2, 1), Is.EqualTo(3));
-            Assert.That(DesktopMascotMath.WindowSize(DesktopMascotMath.Heights.Length - 1).Height, Is.EqualTo(1100), "one step above 900 (user's request)");
+            Assert.That(DesktopMascotMath.Step(4, 1), Is.EqualTo(5));
+            Assert.That(DesktopMascotMath.WindowSize(0).Height, Is.EqualTo(200), "smaller and larger than at first (user's request)");
+            Assert.That(DesktopMascotMath.WindowSize(DesktopMascotMath.Heights.Length - 1).Height, Is.EqualTo(1400));
+            Assert.That(DesktopMascotMath.NearestIndex(560), Is.EqualTo(DesktopMascotMath.DefaultSizeIndex));
+            Assert.That(DesktopMascotMath.NearestIndex(5000), Is.EqualTo(DesktopMascotMath.Heights.Length - 1));
             Assert.That(DesktopMascotMath.CanResize(0), Is.EqualTo((true, false)));
-            Assert.That(DesktopMascotMath.CanResize(2), Is.EqualTo((true, true)));
+            Assert.That(DesktopMascotMath.CanResize(4), Is.EqualTo((true, true)));
             Assert.That(DesktopMascotMath.CanResize(DesktopMascotMath.Heights.Length - 1), Is.EqualTo((false, true)));
         }
 
@@ -38,7 +41,7 @@ namespace VirtualVessel.Video.Tests
         public void Settings_KeepAPlaceOnTheScreens_AndDropOneMostlyOff()
         {
             var screens = new RectInt(-1920, 0, 3840, 1080);
-            var kept = new MascotSettings { X = -1800, Y = 300, SizeIndex = 2 };
+            var kept = new MascotSettings { X = -1800, Y = 300, Height = 540 };
             Assert.That(MascotSettings.Usable(kept, screens).X, Is.EqualTo(-1800), "on the left monitor");
 
             var gone = new MascotSettings { X = 3000, Y = 300 };
@@ -46,7 +49,7 @@ namespace VirtualVessel.Video.Tests
 
             var halfMissing = new MascotSettings { X = 100, Y = null };
             Assert.That(MascotSettings.Usable(halfMissing, screens).X, Is.Null);
-            Assert.That(MascotSettings.Usable(new MascotSettings { SizeIndex = 99 }, screens).SizeIndex, Is.EqualTo(DesktopMascotMath.Heights.Length - 1));
+            Assert.That(MascotSettings.Usable(new MascotSettings { Height = 99999 }, screens).Height, Is.EqualTo(1400), "the nearest step");
             Assert.That(MascotSettings.Usable(null, screens).Topmost, Is.True, "the defaults");
         }
 

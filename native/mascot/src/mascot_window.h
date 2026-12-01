@@ -52,6 +52,7 @@ namespace vv::mascot
         void Run();
         void Draw();
         void ShowMenu();
+        void BringToFront();
         void Push(int32_t command);
         Rect Current() const;
         void AddIcon();

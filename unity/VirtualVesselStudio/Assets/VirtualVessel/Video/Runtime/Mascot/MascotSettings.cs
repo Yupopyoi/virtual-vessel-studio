@@ -16,8 +16,17 @@ namespace VirtualVessel.Video.Mascot
 
         public int? Y { get; set; }
 
-        /// <summary>The step of <see cref="DesktopMascotMath.Heights"/>.</summary>
-        public int SizeIndex { get; set; } = DesktopMascotMath.DefaultSizeIndex;
+        /// <summary>
+        /// The window's height in physical pixels; the nearest of <see cref="DesktopMascotMath.Heights"/> is
+        /// used, so a saved size still works when the steps change.
+        /// </summary>
+        public int Height { get; set; } = DesktopMascotMath.Heights[DesktopMascotMath.DefaultSizeIndex];
+
+        /// <summary>The step <see cref="Height"/> stands for.</summary>
+        public int SizeIndex()
+        {
+            return DesktopMascotMath.NearestIndex(Height);
+        }
 
         public bool Topmost { get; set; } = true;
 
@@ -33,7 +42,7 @@ namespace VirtualVessel.Video.Mascot
         public static MascotSettings Usable(MascotSettings settings, RectInt screens)
         {
             var usable = settings?.Clone() ?? new MascotSettings();
-            usable.SizeIndex = Mathf.Clamp(usable.SizeIndex, 0, DesktopMascotMath.Heights.Length - 1);
+            usable.Height = DesktopMascotMath.Heights[usable.SizeIndex()];
             if (usable.X.HasValue != usable.Y.HasValue)
             {
                 usable.X = null;
@@ -42,7 +51,7 @@ namespace VirtualVessel.Video.Mascot
 
             if (usable.X is int x && usable.Y is int y)
             {
-                (int width, int height) = DesktopMascotMath.WindowSize(usable.SizeIndex);
+                (int width, int height) = DesktopMascotMath.WindowSize(usable.SizeIndex());
                 if (!DesktopMascotMath.MostlyOn(new RectInt(x, y, width, height), screens))
                 {
                     usable.X = null;
