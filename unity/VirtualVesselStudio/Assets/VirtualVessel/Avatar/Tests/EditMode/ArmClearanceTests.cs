@@ -280,7 +280,11 @@ namespace VirtualVessel.Avatar.Tests
             });
 
             Assert.That(shape, Is.Not.Null);
-            Assert.That(AvatarBodyShape.HeightOf(shape), Is.EqualTo(rest[(int)AvatarBone.Head].y + shape.Head.Center.y + shape.Head.Radii.y).Within(1e-5f), "Up to the top of the head.");
+            // The head's box leaves its outermost points out; the height reaches the highest, as tall ears and hats
+            // stick up past the box (user's report with a rabbit-eared avatar, 2026-11-30).
+            Assert.That(shape.Top, Is.GreaterThan(rest[(int)AvatarBone.Head].y + shape.Head.Center.y + shape.Head.Radii.y));
+            Assert.That(shape.Top, Is.EqualTo(center.y + 0.14f).Within(0.005f), "The top of the head's points.");
+            Assert.That(AvatarBodyShape.HeightOf(shape), Is.EqualTo(shape.Top), "Up to the highest point of the head.");
             Assert.That(AvatarBodyShape.HeightOf(null), Is.EqualTo(AvatarBodyShape.TypicalHeight), "A model not measured gets a typical height.");
             Assert.That(Vector3.Distance(shape.Head.Center, center - rest[(int)AvatarBone.Head]), Is.LessThan(0.01f), "The hair below the neck is left out.");
             // Evenly over a sphere, each coordinate is even between its ends, so leaving out the outermost

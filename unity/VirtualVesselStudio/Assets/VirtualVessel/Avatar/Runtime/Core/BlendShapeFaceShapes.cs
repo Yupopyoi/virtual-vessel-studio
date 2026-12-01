@@ -2,14 +2,14 @@ using System;
 using System.Collections.Generic;
 using UnityEngine;
 
-namespace VirtualVessel.Avatar.Vrm
+namespace VirtualVessel.Avatar
 {
     /// <summary>
     /// <see cref="IAvatarFaceShapes"/> on the model's blend shapes (avatar detailed design 7.4). A
-    /// name may be on several meshes; each gets the weight. Weights are written after UniVRM's own
-    /// processing, which sets the shapes its expressions use, so the values set here win.
+    /// name may be on several meshes; each gets the weight. Weights are written after the model's own
+    /// expressions (UniVRM's, or the clips of a VRChat avatar), so the values set here win. Shared by the formats.
     /// </summary>
-    internal sealed class VrmAvatarFaceShapes : IAvatarFaceShapes
+    public sealed class BlendShapeFaceShapes : IAvatarFaceShapes
     {
         // Unity's blend shape weights run to 100.
         private const float UnityFull = 100f;
@@ -19,7 +19,7 @@ namespace VirtualVessel.Avatar.Vrm
         private readonly float[] _weights;
         private readonly bool[] _set;
 
-        public VrmAvatarFaceShapes(IEnumerable<SkinnedMeshRenderer> renderers)
+        public BlendShapeFaceShapes(IEnumerable<SkinnedMeshRenderer> renderers)
         {
             var byName = new Dictionary<string, List<(SkinnedMeshRenderer, int)>>(StringComparer.Ordinal);
             foreach (SkinnedMeshRenderer renderer in renderers ?? Array.Empty<SkinnedMeshRenderer>())

@@ -24,3 +24,4 @@
 | [youtube-integration.md](youtube-integration.md) | 方式設計10.11：YouTube APIでの連携（ログイン、コメントの表示）を見送った理由と、後で作るための下準備 |
 | [setup-guidance.md](setup-guidance.md) | 方式設計14.32：初回の案内の画面を作らず、設定の画面のヘルプで説明する理由 |
 | [voice-conversion.md](voice-conversion.md) | Voice詳細設計、Voice Lab詳細設計：試作の測定、アクティベーション、ライセンス、重みの差し替え |
+| [avatar-vrchat-import.md](avatar-vrchat-import.md) | 方式設計7.3、7.15、VRChat向けアバターの取り込みの詳細設計：配られている形の調査、5体での確認、骨を指す番号の計算、見た目を分けること、ライセンス |

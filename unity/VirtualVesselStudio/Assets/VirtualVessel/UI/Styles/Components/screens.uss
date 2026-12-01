@@ -339,6 +339,77 @@
     overflow: hidden;
 }
 
+/* The avatar named in the unregister dialog (user's report, 2026-11-29): a small thumbnail, then the name. */
+.vv-avatar-card__removed {
+    flex-direction: row;
+    align-items: center;
+    margin-top: var(--vv-space-m);
+}
+
+.vv-avatar-card__removed-thumbnail {
+    width: 48px;
+    height: 48px;
+    flex-shrink: 0;
+    margin-right: var(--vv-space-s);
+    border-radius: var(--vv-radius-s);
+    background-color: var(--vv-color-surface-3);
+}
+
+/* The dialog sets no text color for its details, and a Label's default color is dark: name the token. */
+.vv-avatar-card__removed-name {
+    flex-shrink: 1;
+    white-space: normal;
+    -unity-font-style: bold;
+    color: var(--vv-color-text);
+}
+
+/* Registering comes first and stands apart from the rows about the avatar in use (user's decision, 2026-11-29). */
+.vv-avatar-card__register {
+    margin-bottom: var(--vv-space-l);
+}
+
+/* The sway and expression sections of the avatar in use (setup.md 5): a bold heading with its help hint above the rows. */
+.vv-avatar-adjustments__title {
+    flex-direction: row;
+    align-items: center;
+    margin-top: var(--vv-space-m);
+}
+
+/* Named on the label itself: a Label's default color is dark and does not inherit. */
+.vv-avatar-adjustments__title > .vv-bold {
+    color: var(--vv-color-text);
+}
+
+.vv-avatar-adjustments__title > .vv-help-hint {
+    margin-left: var(--vv-space-xs);
+}
+
+/* A mesh of the avatar in use: its name, then the switch at the right (setup.md 5). */
+.vv-avatar-look__mesh {
+    flex-direction: row;
+    align-items: center;
+    justify-content: space-between;
+    padding: var(--vv-space-xs) 0;
+}
+
+.vv-avatar-look__mesh > Label {
+    flex-shrink: 1;
+    white-space: normal;
+    color: var(--vv-color-text);
+}
+
+/* Back to the author's look, at the right like a row's control. */
+.vv-avatar-look__reset {
+    align-items: flex-end;
+    margin-top: var(--vv-space-s);
+}
+
+/* The closed group of fine tuning, set apart from the rows above and below it (user's report, 2026-12-01: cramped). */
+.vv-avatar-card__advanced {
+    margin-top: var(--vv-space-l);
+    margin-bottom: var(--vv-space-l);
+}
+
 /* Register and the sample, one above the other, at the right like any row's control. */
 .vv-avatar-card__register-buttons {
     flex-direction: column;
@@ -357,8 +428,9 @@
     margin-top: var(--vv-space-s);
 }
 
+/* L above the terms, as a part of its own after unregistering (user's report, 2026-12-01). */
 .vv-avatar-card__license-title {
-    margin-top: var(--vv-space-m);
+    margin-top: var(--vv-space-l);
     color: var(--vv-color-text);
 }
 

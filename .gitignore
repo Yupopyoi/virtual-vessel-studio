@@ -151,6 +151,9 @@ Desktop.ini
 /unity/VirtualVesselStudio/Assets/VirtualVessel/Audio/Plugins.meta
 /unity/VirtualVesselStudio/Assets/VirtualVessel/Streaming/Plugins/
 /unity/VirtualVesselStudio/Assets/VirtualVessel/Streaming/Plugins.meta
+/native/model/third_party/
+/unity/VirtualVesselStudio/Assets/VirtualVessel/Avatar/Fbx/Plugins/
+/unity/VirtualVesselStudio/Assets/VirtualVessel/Avatar/Fbx/Plugins.meta
 
 # ------------------------------------------------------------
 # UI screenshots written by tools/ui/capture-ui.ps1 (UI foundation detailed design 7.10)

@@ -63,14 +63,14 @@ namespace VirtualVessel.Avatar
     public sealed class AvatarImporter
     {
         private readonly AvatarStore _store;
-        private readonly IAvatarLoader _loader;
+        private readonly AvatarLoaders _loaders;
         private readonly ISystemClock _clock;
         private readonly ILog _log;
 
-        public AvatarImporter(AvatarStore store, IAvatarLoader loader, ISystemClock clock, ILog log)
+        public AvatarImporter(AvatarStore store, AvatarLoaders loaders, ISystemClock clock, ILog log)
         {
             _store = store ?? throw new ArgumentNullException(nameof(store));
-            _loader = loader ?? throw new ArgumentNullException(nameof(loader));
+            _loaders = loaders ?? throw new ArgumentNullException(nameof(loaders));
             _clock = clock ?? throw new ArgumentNullException(nameof(clock));
             _log = log;
         }
@@ -89,7 +89,7 @@ namespace VirtualVessel.Avatar
             AvatarProblem checkedProblem;
             try
             {
-                checkedProblem = await Task.Run(() => CheckFile(path, _loader.Extensions), cancellationToken);
+                checkedProblem = await Task.Run(() => CheckFile(path, _loaders.Extensions), cancellationToken);
             }
             catch (Exception exception) when (exception is IOException || exception is UnauthorizedAccessException)
             {
@@ -103,11 +103,13 @@ namespace VirtualVessel.Avatar
                 return AvatarImportResult.Failed(checkedProblem);
             }
 
+            // The check above accepts only extensions a loader reads.
+            IAvatarLoader loader = _loaders.ForExtension(Path.GetExtension(path));
             string id = AvatarStore.NewId();
             bool committed = false;
             try
             {
-                string sha256 = await Task.Run(() => _store.CopyIn(path, id, _loader.Format, cancellationToken), cancellationToken);
+                string sha256 = await Task.Run(() => _store.CopyIn(path, id, loader.Format, cancellationToken), cancellationToken);
                 AvatarEntry same = AvatarEntries.FindBySha256(existing ?? Array.Empty<AvatarEntry>(), sha256);
                 if (same != null)
                 {
@@ -115,7 +117,7 @@ namespace VirtualVessel.Avatar
                     return AvatarImportResult.Duplicate(same);
                 }
 
-                AvatarModelInfo info = await ReadModelAsync(id, cancellationToken);
+                AvatarModelInfo info = await ReadModelAsync(loader, id, cancellationToken);
                 if (confirm != null && !await confirm(info))
                 {
                     _log?.Information($"Registering avatar file {fileName} was declined.");
@@ -208,10 +210,10 @@ namespace VirtualVessel.Avatar
             return AvatarFileCheck.Check(file.Extension, file.Length, header, extensions);
         }
 
-        private async Task<AvatarModelInfo> ReadModelAsync(string id, CancellationToken cancellationToken)
+        private async Task<AvatarModelInfo> ReadModelAsync(IAvatarLoader loader, string id, CancellationToken cancellationToken)
         {
-            string model = Path.Combine(_store.ImportFolderOf(id), AvatarStore.ModelFile(_loader.Format));
-            using (IAvatarModel loaded = await _loader.LoadAsync(model, cancellationToken))
+            string model = Path.Combine(_store.ImportFolderOf(id), AvatarStore.ModelFile(loader.Format));
+            using (IAvatarModel loaded = await loader.LoadAsync(model, cancellationToken))
             {
                 IReadOnlyList<AvatarBone> missing = AvatarBones.MissingRequired(loaded.Rig.Has);
                 if (missing.Count > 0)

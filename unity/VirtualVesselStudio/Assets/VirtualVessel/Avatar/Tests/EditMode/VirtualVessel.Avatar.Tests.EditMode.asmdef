@@ -5,10 +5,15 @@
         "UnityEngine.TestRunner",
         "UnityEditor.TestRunner",
         "VirtualVessel.Avatar",
+        "VirtualVessel.Avatar.Fbx",
+        "VirtualVessel.Avatar.UnityAssets",
+        "VirtualVessel.Avatar.Vrchat",
         "VirtualVessel.Core",
         "VirtualVessel.Diagnostics",
         "VirtualVessel.ProjectData",
-        "VirtualVessel.Tracking"
+        "VirtualVessel.Tracking",
+        "SpringBoneJobs",
+        "Unity.Mathematics"
     ],
     "includePlatforms": [
         "Editor"

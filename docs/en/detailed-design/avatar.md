@@ -14,7 +14,7 @@ The scope built here (v0.1.0):
 
 Out of scope, handled by later designs:
 
-- Loading FBX (system design 7.3; starting with the choice of library)
+- Loading FBX (system design 7.3). The loading part (ufbx), loading VRChat avatars (unitypackage), and appearance settings (system design 7.15) are designed in `avatar-vrchat-import.md`
 - Extension bones and Extension Motion (cat ears, tails, and so on; system design 7.8). The Expression Signal is output already (7.4)
 - Applying full body (`BodyRange.FullBody`): hip movement, legs, foot contact
 - Showing several avatars at once (system design 7.9; internally not limited to one)
@@ -88,6 +88,7 @@ flowchart LR
 | `AvatarFileCheck` | Static class | Checks before parsing: extension, size, glTF magic (pure functions, 6.2) |
 | `AvatarImporter` | Class | Checks the file, copies it into the Data Root, and creates the profile (6.2). Returns an `AvatarImportResult` |
 | `IAvatarLoader` | Interface | Per-format loading (system design 7.3) |
+| `AvatarLoaders` | Class | The loaders, one per format. A picked file goes to the loader of its extension, a registered avatar to the loader of its profile's `format` (VRChat avatar import detailed design 6.2) |
 | `VrmAvatarLoader` | Class | Loads VRM with UniVRM. The only UniVRM-side class, created by the composition root |
 | `IAvatarModel` | Interface | One loaded avatar: root, rig, expressions, model information (`AvatarModelInfo`), visibility, per-frame application, disposal (system design 7.2) |
 | `AvatarLicense` | Class | The terms of use the author set, independent of the format (6.4) |
@@ -280,7 +281,6 @@ classDiagram
         class VrmAvatarModel
         class VrmAvatarRig
         class VrmAvatarExpressions
-        class VrmAvatarFaceShapes
     }
 
     namespace UI {
@@ -324,7 +324,7 @@ classDiagram
     VrmAvatarModel ..|> IAvatarModel
     VrmAvatarRig ..|> IAvatarRig
     VrmAvatarExpressions ..|> IAvatarExpressions
-    VrmAvatarFaceShapes ..|> IAvatarFaceShapes
+    BlendShapeFaceShapes ..|> IAvatarFaceShapes
     FaceTuningCard --> IAvatarService
 ```
 
@@ -351,6 +351,9 @@ public interface IAvatarService
 
     IReadOnlyObservable<FaceTuning> FaceTuning { get; }                        // Face tuning (7.4)
     void SetFaceTuning(FaceTuning tuning);                                     // Applies at once and saves
+    IReadOnlyObservable<AvatarAdjustments> Adjustments { get; }              // The sway and expression clips of the avatar on the stream (null without one)
+    void SetSway(SwayTuning tuning);                                           // Saved in that avatar's profile
+    void SetExpressionClip(AvatarExpression expression, string clip);          // The same (VRChat avatars)
     FaceTarget Face { get; }                                                   // The face this frame; null without an avatar
     BodyTarget Body { get; }                                                   // The upper body this frame, for the skeleton comparison on the Diagnostics screen; null without an avatar
 }
@@ -475,7 +478,7 @@ In VRM, the author writes the conditions for using the avatar (who may use it as
 
 - The avatar is placed in the persistent area owned by the application (outside Stage Scenes) (system design 7.10).
 - Until Stage Scene spawn points exist, Stage provides one default spawn point (`IAvatarSpawnPoints`, Stage detailed design 7.1): at the origin, facing the camera (-Z). The default Main Camera position is set so the upper body fits the stream (Video detailed design 7.5).
-- The avatar's height (from the feet to the top of the head in the reference pose, in m) is given as `IAvatarService.Height`, from the top of the head in the body shape measured on loading (`AvatarBodyShape`, 7.6); null without an avatar. Stage uses it for the avatar frame (Stage detailed design 7.2).
+- The avatar's height (from the feet to the top of the head in the reference pose, in m) is given as `IAvatarService.Height`, from the highest point of the head and what grows from it (ears, a hat, hair tufts) in the body shape measured on loading (`AvatarBodyShape`, 7.6). The head's box (for keeping the arms off the head) leaves outlying points out, and with it tall ears and hats fell outside the frame (user's report, 2026-11-30); null without an avatar. Stage uses it for the avatar frame (Stage detailed design 7.2).
 - Placing puts every part on the `Avatar` layer, moves it to the spawn point, and lowers the arms (`AvatarRestPose`, 70° by default) before showing it. Loading happens hidden, so it never shows for a moment at the origin or on the wrong layer.
 - It is drawn on the Unity layer `Avatar`, by Video's Avatar Camera (Video detailed design 7.2: same position and field of view as the Main Camera, overlay). It appears in front of the flat videos (user's decision, 2026-10-17).
 
@@ -875,7 +878,8 @@ Assets/VirtualVessel/Avatar/
 │  ├─ IAvatarService.cs     IAvatarService, AvatarState, AvatarPlacement
 │  ├─ AvatarService.cs      AvatarService
 │  ├─ Core/                 IAvatarModel, IAvatarRig, IAvatarExpressions, AvatarBone, AvatarExpression,
-│  │                        AvatarProfile, AvatarSettings, AvatarEntry, AvatarLicense, AvatarModelInfo
+│  │                        AvatarProfile, AvatarSettings, AvatarEntry, AvatarLicense, AvatarModelInfo,
+│  │                        BlendShapeFaceShapes, RigBones, AvatarBodyMeasure (shared by VRM and VRChat; AvatarBodyMeasure measures the body right after loading, 7.6)
 │  ├─ Loading/              IAvatarLoader, AvatarProblem, AvatarFileCheck, AvatarImporter, AvatarStore
 │  ├─ Pose/                 AvatarRestPose, HeadPose, PoseRetargeting, BodyTarget, ArmSide, AvatarBodyShape, ArmClearance, PlacedPart, HandRetargeting,
 │  │                        FingerPose, FingerRetargeting
@@ -886,16 +890,14 @@ Assets/VirtualVessel/Avatar/
 │  ├─ VrmAvatarLoader.cs
 │  ├─ VrmAvatarModel.cs     IAvatarModel; turns UniVRM's own update off and runs it in Apply
 │  ├─ VrmAvatarRig.cs       IAvatarRig on the control rig
-│  ├─ VrmBodyShape.cs       Measures the body shape right after loading (7.6)
 │  ├─ VrmAvatarExpressions.cs
-│  ├─ VrmAvatarFaceShapes.cs  IAvatarFaceShapes: blend shapes by name, written after UniVRM's processing
 │  └─ VrmLicense.cs         VRM meta to AvatarLicense (pure functions)
 └─ Tests/
    ├─ EditMode/
    └─ PlayMode/
 ```
 
-- References: Core, Diagnostics, ProjectData, Tracking (from step 4). The VRM assembly references Avatar and UniVRM (`UniGLTF`, `UniGLTF.Utils`, `UniHumanoid`, `VRM10`, `VrmLib`). The composition root (Application) creates `VrmAvatarLoader`.
+- References: Core, Diagnostics, ProjectData, Tracking (from step 4). The VRM assembly references Avatar and UniVRM (`UniGLTF`, `UniGLTF.Utils`, `UniHumanoid`, `VRM10`, `VrmLib`). The composition root (Application) creates `VrmAvatarLoader` and `VrchatAvatarLoader` (`avatar-vrchat-import.md`) and passes them to `AvatarService` as `AvatarLoaders`.
 - UniVRM was added by UPM Git URL with a pinned version tag (v0.131.4: `https://github.com/vrm-c/UniVRM.git?path=/Packages/UniGLTF#v0.131.4` and `...?path=/Packages/VRM10#v0.131.4`). `packages-lock.json` pins the commit (`efd20f6`). It was confirmed to run on Unity 6.6. The license is MIT. The SBOM records `com.vrmc.gltf`, `com.vrmc.vrm`, and the `com.unity.mathematics` they depend on. The repository checks read a Git package's version from its tag and fail for one without a tag.
 - UniVRM finds the shaders of run-time loaded models' materials by name, so MToon 1.0 (URP), UniUnlit, and URP Lit are in the Graphics Settings' always-included shaders. The release package's licenses include UniVRM's `LICENSE.txt` (`tools/release/licenses`) and UniGLTF's `LICENSE.md`.
 
@@ -921,7 +923,7 @@ Assets/VirtualVessel/Avatar/
 | Puffing the cheeks | MediaPipe's `CheekPuff` hardly responds, and VRM has no standard expression for it. The three samples (VRoid) have neither such an expression nor a blend shape for it. Considered together with Perfect Sync (user's request, 2026-10-21) |
 | The cropped video of the face tuning Card | Decided: the user moves it up and down (UI `setup.md` chapter 9; where the face is depends on the avatar's height). Not saved. Choosing the part from the head's position automatically is considered with Camera Points |
 | Expression defaults | Decided: the values the user tuned on a camera became the defaults (7.4, 2026-10-21). Someone whose face moves differently changes them on the tuning screen |
-| FBX | Starting with the choice of library. After v0.1.0 |
+| FBX | Uses ufbx (user's decision, 2026-11-25). The loading part is designed in `avatar-vrchat-import.md`. Guessing bone mapping for standalone FBX avatars comes later |
 | Screens for adjusting the spawn point and camera position | In the flat composition, with the avatar frame of the placement editor (Stage detailed design 7.2, 2026-11-18). Adjusting with Stage Scenes and Camera Points comes with their design |
 | Moving settings to Project / Profile | Done (2026-10-27): `avatar-settings.json` is in the project's folder (project data detailed design) |
 

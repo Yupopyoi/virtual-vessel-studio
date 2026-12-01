@@ -23,7 +23,7 @@ namespace VirtualVessel.UI.Frames
                 return;
             }
 
-            if (!FrameCanvasMath.Supports(action, frame.Source.CanFlip, frame.Source.StaysInFront))
+            if (!FrameCanvasMath.Supports(action, frame.Source.CanFlip, frame.Source.StaysInFront, frame.Source.CanCrop))
             {
                 return;
             }
@@ -224,8 +224,8 @@ namespace VirtualVessel.UI.Frames
                 Entry(FrameAction.ToggleLock, FrameStrings.Lock, FrameStrings.LockTip, "L", layout.Locked),
                 Entry(FrameAction.ToggleAllowOutside, FrameStrings.AllowOutside, FrameStrings.AllowOutsideTip, "O", layout.AllowOutside),
                 MenuEntry.Separator,
-                Entry(FrameAction.ToggleCropMode, FrameStrings.CropMode, FrameStrings.CropModeTip, "C", cropMode),
-                Entry(FrameAction.ResetCrop, FrameStrings.ResetCrop, FrameStrings.ResetCropTip, "R"),
+                Entry(FrameAction.ToggleCropMode, FrameStrings.CropMode, FrameStrings.CropModeTip, "C", cropMode, _selected.Source.CanCrop),
+                Entry(FrameAction.ResetCrop, FrameStrings.ResetCrop, FrameStrings.ResetCropTip, "R", null, _selected.Source.CanCrop),
                 MenuEntry.Separator,
                 Entry(FrameAction.Fit, FrameStrings.Fit, FrameStrings.FitTip, "Shift+1"),
                 Entry(FrameAction.Fill, FrameStrings.Fill, FrameStrings.FillTip, "Shift+2"),

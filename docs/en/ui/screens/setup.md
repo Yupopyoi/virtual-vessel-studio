@@ -92,13 +92,19 @@ Shows `IAvatarService` (Avatar) directly (Avatar detailed design 5.1, 6.2, 6.4).
 
 | Row | Part | Content |
 |---|---|---|
+| Register | Button (Primary) "Register an avatar…", Button (Secondary) "Use the sample avatar" | "Register an avatar…" opens the file-picking screen (VRM files and 3D avatars' unitypackages; the type is named "VRM and 3D avatars (unitypackage)". The screens do not name the other application (VRChat): user's decision, 2026-11-29) and registers after the confirmation dialog (5.2). "Use the sample avatar" registers the sample shipped with the application (`Samples\otoha-chan.vrm`; `tests/samples/` in the Editor) without picking a file, after the same confirmation. Not shown when there is no sample (user's decision, 2026-11-22; decision record `setup-guidance.md`). The two buttons are one above the other: side by side they overflowed the 260px control (user's report, 2026-11-22). Registering has nothing to do with the avatar in use, so it comes first in the Card, with an L space below it that sets it apart from the rows about the avatar in use (user's decision, 2026-11-29) |
 | State | Status Indicator | The state, and an explanation when there is a problem (5.1) |
 | Image | Image (96×96, fitted in a square) | The image in the model of the avatar in use; "No image" when there is none |
 | Avatar to use | Dropdown | "None" first, then the registered avatars' names. One that cannot be loaded is "Avatar that cannot be loaded". Choosing loads and swaps at once |
-| Format | Description (Text 2) | "VRM 1.0". VRM 0.x is "VRM 0.x (converted to 1.0 when loaded)". "—" when none |
-| Register | Button (Primary) "Register an avatar…", Button (Secondary) "Use the sample avatar" | "Register an avatar…" opens the file-picking screen (VRM files only) and registers after the confirmation dialog (5.2). "Use the sample avatar" registers the sample shipped with the application (`Samples\otoha-chan.vrm`; `tests/samples/` in the Editor) without picking a file, after the same confirmation. Not shown when there is no sample (user's decision, 2026-11-22; decision record `setup-guidance.md`). The two buttons are one above the other: side by side they overflowed the 260px control (user's report, 2026-11-22) |
-| Unregister | Button (Danger) "Unregister" | Unregisters the avatar in use, after a Danger confirmation dialog ("The copy of the model in this app is deleted. Your original file is kept.") |
+| Format | Description (Text 2) | "VRM 1.0". VRM 0.x is "VRM 0.x (converted to 1.0 when loaded)". An avatar registered from a unitypackage is "unitypackage". "—" when none |
+| Sway | Heading "Sway" (Help Hint), Sliders "Softness" and "Weight" (-100 to +100 in steps of 10; the middle keeps the author's values) | Shown only when the avatar in use has secondary motion (VRM and unitypackage alike). Takes effect at once and is saved in the avatar's avatar-profile.json (VRChat avatar import detailed design 6.11). Softness: further right sways more easily and longer, further left is stiffer and settles sooner. Weight: further right hangs down more (user's decision, 2026-11-29) |
+| Expressions | Heading "Expressions" (Help Hint), a Dropdown per row: "Joy", "Anger", "Sadness", "Surprise" | Shown only for an avatar registered from a unitypackage that has animations moving face shapes. The choices are "None" first, then the animations' names (as their authors wrote them; not translated). At first, the one guessed from the names. Takes effect at once and is saved in the avatar's avatar-profile.json |
+| Look | Heading "Look" (Help Hint), Dropdowns "Material" and "Shader", Sliders "Shadow strength", "Outline width", and "Rim light" (0 to 100% in steps of 5), Button "Back to automatic" | Shown only for an avatar registered from a unitypackage. Material names are the author's (not translated). The shaders are Toon (lilToon), Realistic (Lit), Light shading (Simple Lit), and No shading (Unlit); the image and color carry over to each. The three sliders show only for Toon. "Back to automatic" works only when that material was changed. Takes effect at once and is saved in the avatar's avatar-profile.json (VRChat avatar import detailed design 7). Changing colors comes in a later version |
+| Shown parts | Heading "Shown parts" (Help Hint), a name and a Switch per mesh | Shown only for an avatar registered from a unitypackage. Names are the author's. At first as the prefab shows them; ones the prefab hides can be shown too. Takes effect at once and is saved |
+| Unregister | Button (Danger) "Unregister" | Unregisters the avatar in use, after a Danger confirmation dialog ("The copy of the model in this app is deleted. Your original file is kept."). Under the body, the dialog shows the avatar's thumbnail (when it has one) and its name in one row (user's report, 2026-11-29) |
 | Terms of use (set by the model's author) | Rows of name and value (values in Text 2) | Model name, authors, who may use it as an avatar, commercial use, excessive violence, excessive sexual content, political or religious use, antisocial or hateful content, credit, redistribution, modification, (VRM 0.x only) the license name, the license URL, and other terms' URLs. Conditions the file does not state say "Not stated". Only `https` URLs get an "Open" button beside them, which opens the browser only when pressed |
+
+Sway, Expressions, Look, and Shown parts sit in a collapsible Card "Advanced settings" inside the avatar Card, closed at first; with none of them to show, the whole group does not show (user's decision, 2026-12-01).
 
 - During an operation (picking a file, registering, unregistering, loading) the buttons are disabled; one operation runs at a time.
 - A failed registration (not VRM, too large, missing bones, cannot load, already registered, cannot save) shows the explanation of 5.1 in a failure notice (`components.md` Notice).
@@ -117,8 +123,8 @@ Explanations of registration problems:
 
 | Problem | Explanation |
 |---|---|
-| Not VRM | This is not a VRM file. Choose a file ending in .vrm. |
-| Too large | The file is too large. Choose a file of 1 GB or less. |
+| Unreadable type | This file cannot be registered. Choose a file with the extension .vrm or .unitypackage. |
+| Too large | The file is larger than the limit. Choose a VRM file of up to 1 GB, or a unitypackage of up to 2 GB. |
 | Already registered | This model is already registered. |
 
 ### 5.2 Registration Confirmation Dialog

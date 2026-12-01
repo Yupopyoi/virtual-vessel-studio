@@ -7,12 +7,14 @@ on:
     paths:
       - "native/**"
       - "tools/native/**"
+      - "tests/samples/fbx/**"
       - ".github/workflows/native-plugins.yml"
   push:
     branches: [main, develop]
     paths:
       - "native/**"
       - "tools/native/**"
+      - "tests/samples/fbx/**"
       - ".github/workflows/native-plugins.yml"
 
 permissions:
@@ -118,5 +120,25 @@ jobs:
         with:
           name: VirtualVessel.Stream.Native
           path: native/stream/build/Release/VirtualVessel.Stream.Native.dll
+          if-no-files-found: error
+          retention-days: 14
+
+  model:
+    name: Model plugin
+    runs-on: windows-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+
+      # FBX reading with ufbx, tested with the generated files in tests/samples/fbx: both coordinate
+      # systems must come out the same in Unity's space, and broken copies must fail without crashing.
+      - name: Build and test
+        shell: pwsh
+        run: ./tools/native/build-model.ps1
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: VirtualVessel.Model.Native
+          path: native/model/build/Release/VirtualVessel.Model.Native.dll
           if-no-files-found: error
           retention-days: 14

@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.IO;
+using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
 using UnityEngine;
@@ -55,6 +56,39 @@ namespace VirtualVessel.UI.Screens
         public const string ConfirmButton = "setup.avatar.confirm.button";
         public const string RemoveTitle = "setup.avatar.remove.title";
         public const string RemoveBody = "setup.avatar.remove.body";
+        public const string Advanced = "setup.avatar.advanced";
+        public const string Sway = "setup.avatar.sway";
+        public const string SwayHelp = "setup.avatar.sway.help";
+        public const string SwaySoftness = "setup.avatar.sway.softness";
+        public const string SwaySoftnessHelp = "setup.avatar.sway.softness.help";
+        public const string SwayWeight = "setup.avatar.sway.weight";
+        public const string SwayWeightHelp = "setup.avatar.sway.weight.help";
+        public const string Expressions = "setup.avatar.expressions";
+        public const string ExpressionsHelp = "setup.avatar.expressions.help";
+        public const string ExpressionHappy = "setup.avatar.expressions.happy";
+        public const string ExpressionAngry = "setup.avatar.expressions.angry";
+        public const string ExpressionSad = "setup.avatar.expressions.sad";
+        public const string ExpressionSurprised = "setup.avatar.expressions.surprised";
+        public const string ExpressionNone = "setup.avatar.expressions.none";
+        public const string Appearance = "setup.avatar.appearance";
+        public const string AppearanceHelp = "setup.avatar.appearance.help";
+        public const string AppearanceMaterial = "setup.avatar.appearance.material";
+        public const string AppearanceShader = "setup.avatar.appearance.shader";
+        public const string AppearanceShaderHelp = "setup.avatar.appearance.shader.help";
+        public const string ShaderToon = "setup.avatar.appearance.shader.toon";
+        public const string ShaderLit = "setup.avatar.appearance.shader.lit";
+        public const string ShaderSimpleLit = "setup.avatar.appearance.shader.simplelit";
+        public const string ShaderUnlit = "setup.avatar.appearance.shader.unlit";
+        public const string AppearanceShadow = "setup.avatar.appearance.shadow";
+        public const string AppearanceShadowHelp = "setup.avatar.appearance.shadow.help";
+        public const string AppearanceOutline = "setup.avatar.appearance.outline";
+        public const string AppearanceOutlineHelp = "setup.avatar.appearance.outline.help";
+        public const string AppearanceRim = "setup.avatar.appearance.rim";
+        public const string AppearanceRimHelp = "setup.avatar.appearance.rim.help";
+        public const string AppearanceReset = "setup.avatar.appearance.reset";
+        public const string AppearanceResetHelp = "setup.avatar.appearance.reset.help";
+        public const string Meshes = "setup.avatar.meshes";
+        public const string MeshesHelp = "setup.avatar.meshes.help";
         public const string LicenseTitle = "setup.avatar.license.title";
         public const string LicenseName = "setup.avatar.license.name";
         public const string LicenseAuthors = "setup.avatar.license.authors";
@@ -122,6 +156,17 @@ namespace VirtualVessel.UI.Screens
         /// <summary>The two register buttons, one above the other: side by side they overflowed the 260px control (user's report, 2026-11-22).</summary>
         public const string RegisterButtonsClass = UssClass + "__register-buttons";
 
+        /// <summary>The register row at the top, set apart from the rows about the avatar in use.</summary>
+        public const string RegisterRowClass = UssClass + "__register";
+
+        /// <summary>The closed group of fine tuning.</summary>
+        public const string AdvancedClass = UssClass + "__advanced";
+
+        /// <summary>The avatar named in the unregister dialog: its thumbnail and its name in one row.</summary>
+        public const string RemovedAvatarClass = UssClass + "__removed";
+        public const string RemovedThumbnailClass = UssClass + "__removed-thumbnail";
+        public const string RemovedNameClass = UssClass + "__removed-name";
+
         private readonly IAvatarService _avatars;
         private readonly IFileDialog _files;
         private readonly string _sample;
@@ -150,6 +195,25 @@ namespace VirtualVessel.UI.Screens
 
             Status = Ui.Chip(StatusKind.Idle, AvatarStrings.StateNone);
             card.HeaderEnd.Add(Status);
+
+            // Registering adds an avatar and has nothing to do with the one in use, so it comes first, apart
+            // from the rows about the current avatar (user's decision, 2026-11-29).
+            RegisterButton = Ui.Button(AvatarStrings.RegisterButton, ButtonVariant.Primary);
+            RegisterButton.clicked += () => _ = RegisterAsync(PickFileAsync);
+            RegisterButton.SetEnabled(files != null);
+
+            // Registers the shipped sample without the file screen; its terms are confirmed as for any model.
+            SampleButton = Ui.Button(AvatarStrings.SampleButton).WithTooltip(AvatarStrings.SampleHelp);
+            SampleButton.clicked += () => _ = RegisterAsync(PickSampleAsync);
+            SampleButton.style.display = sample == null ? DisplayStyle.None : DisplayStyle.Flex;
+            var registerControls = new VisualElement();
+            registerControls.AddToClassList(RegisterButtonsClass);
+            registerControls.Add(RegisterButton);
+            registerControls.Add(SampleButton);
+            SettingRow registerRow = Ui.ControlRow(AvatarStrings.Register, registerControls, helpKey: AvatarStrings.RegisterHelp);
+            registerRow.AddToClassList(RegisterRowClass);
+            card.Add(registerRow);
+
             _problem = new Label();
             _problem.AddToClassList(CaptureSourceCard.ProblemClass);
             _problem.AddToClassList("vv-text-body");
@@ -175,19 +239,14 @@ namespace VirtualVessel.UI.Screens
             _format.AddToClassList("vv-text-body");
             card.Add(Ui.ControlRow(AvatarStrings.Format, _format, helpKey: AvatarStrings.FormatHelp));
 
-            RegisterButton = Ui.Button(AvatarStrings.RegisterButton, ButtonVariant.Primary);
-            RegisterButton.clicked += () => _ = RegisterAsync(PickFileAsync);
-            RegisterButton.SetEnabled(files != null);
-
-            // Registers the shipped sample without the file screen; its terms are confirmed as for any model.
-            SampleButton = Ui.Button(AvatarStrings.SampleButton).WithTooltip(AvatarStrings.SampleHelp);
-            SampleButton.clicked += () => _ = RegisterAsync(PickSampleAsync);
-            SampleButton.style.display = sample == null ? DisplayStyle.None : DisplayStyle.Flex;
-            var registerControls = new VisualElement();
-            registerControls.AddToClassList(RegisterButtonsClass);
-            registerControls.Add(RegisterButton);
-            registerControls.Add(SampleButton);
-            card.Add(Ui.ControlRow(AvatarStrings.Register, registerControls, helpKey: AvatarStrings.RegisterHelp));
+            // What the user can change on the avatar in use: its sway and its expression clips.
+            // The fine tuning sits in a closed group, as most users never need it (user's decision, 2026-12-01).
+            Advanced = Ui.Card(AvatarStrings.Advanced, alternate: true, collapsible: true);
+            Advanced.AddToClassList(AdvancedClass);
+            Advanced.Expanded = false;
+            Adjustments = new AvatarAdjustmentsView(avatars);
+            Advanced.Add(Adjustments);
+            card.Add(Advanced);
 
             RemoveButton = Ui.Button(AvatarStrings.RemoveButton, ButtonVariant.Danger);
             RemoveButton.clicked += () => _ = RemoveAsync();
@@ -212,6 +271,22 @@ namespace VirtualVessel.UI.Screens
 
         /// <summary>"Use the sample avatar"; hidden when the application has no sample.</summary>
         public ActionButton SampleButton { get; }
+
+        /// <summary>The sway, expression clips, look, and shown parts of the avatar in use.</summary>
+        public AvatarAdjustmentsView Adjustments { get; }
+
+        /// <summary>The closed "Advanced settings" group holding <see cref="Adjustments"/>.</summary>
+        public Card Advanced { get; }
+
+        /// <summary>Whether the avatar in use offers anything to tune; without, the group does not show. Pure.</summary>
+        public static bool OffersAny(AvatarAdjustments adjustments)
+        {
+            return adjustments != null
+                && (adjustments.HasSway
+                    || (adjustments.Choosable.Count > 0 && adjustments.Clips.Count > 0)
+                    || adjustments.Materials.Count > 0
+                    || adjustments.Meshes.Count > 0);
+        }
 
         public ActionButton RemoveButton { get; }
 
@@ -335,6 +410,14 @@ namespace VirtualVessel.UI.Screens
                 return (null, Array.Empty<(string, object)>());
             }
 
+            // The other application a package was made for is not named anywhere a user sees (user's decision,
+            // 2026-11-29): such an avatar shows the file type it came in, and the profile's own version (1)
+            // means nothing to a user.
+            if (string.Equals(profile.Format, "vrchat", StringComparison.Ordinal))
+            {
+                return (AvatarStrings.FormatValue, new (string, object)[] { ("format", "unitypackage"), ("version", string.Empty) });
+            }
+
             string format = profile.Format?.ToUpperInvariant() ?? string.Empty;
             return (profile.Converted ? AvatarStrings.FormatConverted : AvatarStrings.FormatValue, new (string, object)[] { ("format", format), ("version", profile.FormatVersion ?? string.Empty) });
         }
@@ -376,6 +459,11 @@ namespace VirtualVessel.UI.Screens
                 _avatars.CurrentAvatarId.Subscribe(_ => Show()),
                 _avatars.State.Subscribe(_ => Show()),
                 _avatars.Problem.Subscribe(_ => Show()),
+                _avatars.Adjustments.Subscribe(adjustments =>
+                {
+                    Adjustments.Show(adjustments);
+                    Advanced.style.display = OffersAny(adjustments) ? DisplayStyle.Flex : DisplayStyle.None;
+                }),
                 new DisposeAction(ReleaseThumbnail),
                 new DisposeAction(() =>
                 {
@@ -557,13 +645,41 @@ namespace VirtualVessel.UI.Screens
 
             await Guarded(async () =>
             {
-                if (_services?.Dialogs != null && !await _services.Dialogs.ConfirmAsync(AvatarStrings.RemoveTitle, AvatarStrings.RemoveBody, AvatarStrings.RemoveButton, ConfirmStyle.Danger))
+                if (_services?.Dialogs != null && !await _services.Dialogs.ConfirmAsync(
+                    AvatarStrings.RemoveTitle, AvatarStrings.RemoveBody, AvatarStrings.RemoveButton, ConfirmStyle.Danger, CancellationToken.None, RemovedAvatar(current)))
                 {
                     return;
                 }
 
                 await _avatars.RemoveAsync(current, CancellationToken.None);
             });
+        }
+
+        /// <summary>
+        /// Which avatar is unregistered: its thumbnail, when it has one, and its name, so the dialog does not
+        /// depend on the card behind it (user's report, 2026-11-29). The thumbnail is the card's own texture,
+        /// shown while the dialog is open.
+        /// </summary>
+        private VisualElement RemovedAvatar(string avatarId)
+        {
+            string name = _avatars.Avatars.Value.FirstOrDefault(e => e.Id == avatarId)?.DisplayName;
+            var row = new VisualElement();
+            row.AddToClassList(RemovedAvatarClass);
+            if (_thumbnailTexture != null)
+            {
+                var image = new Image { image = _thumbnailTexture, scaleMode = ScaleMode.ScaleToFit, pickingMode = PickingMode.Ignore };
+                image.AddToClassList(RemovedThumbnailClass);
+                row.Add(image);
+            }
+
+            // The model's own name is shown as written, never parsed as markup.
+            Label label = string.IsNullOrWhiteSpace(name)
+                ? Ui.Text(AvatarStrings.Unusable, "vv-text-body", RemovedNameClass)
+                : new Label(name) { enableRichText = false };
+            label.AddToClassList("vv-text-body");
+            label.AddToClassList(RemovedNameClass);
+            row.Add(label);
+            return row;
         }
 
         /// <summary>Runs one operation at a time, with the buttons disabled, and reports what fails unexpectedly.</summary>

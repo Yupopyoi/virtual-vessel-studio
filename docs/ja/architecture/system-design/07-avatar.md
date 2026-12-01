@@ -40,11 +40,15 @@ flowchart TB
     subgraph Format["モデル形式固有層"]
         VRM["VRM 1.0 Model"]
         FBX["FBX Model"]
+        VRC["VRChat Avatar（unitypackage）"]
         VRMLoader["VRM Loader"]
         FBXLoader["FBX Loader"]
+        VRCLoader["VRChat Avatar Loader"]
 
         VRM --> VRMLoader
         FBX --> FBXLoader
+        VRC --> VRCLoader
+        VRCLoader -->|"形と骨"| FBXLoader
     end
 
     subgraph Abstract["アバター抽象層"]
@@ -64,6 +68,7 @@ flowchart TB
 
     VRMLoader --> Runtime
     FBXLoader --> Runtime
+    VRCLoader --> Runtime
 
     Profile --> Runtime
     Skeleton --> Runtime
@@ -181,6 +186,7 @@ UnityのGameObjectだけをアバターとして扱うと、ボーンマッピ�
 - 初期回転
 - トラッキング適用時の補正情報
 - モデル固有の制御設定
+- 見た目の設定（7.15）
 
 ### 採用理由
 
@@ -254,8 +260,9 @@ classDiagram
 |---|---|
 | VRM | VRM 1.0以降を対象とする。VRM 0.xのモデルも、読み込み時にVRM 1.0へ変換して受け付ける（利用者の決定、2026-10-18。0.xのモデルが今も多く使われているため） |
 | FBX | 対応対象とする |
+| VRChat向けアバター（unitypackage） | 対応対象とする（利用者の決定、2026-11-25。下の「VRChat向けアバター（unitypackage）の読み込み」） |
 
-FBXのランタイム読み込み方法については、使用ライブラリ等を詳細設計時に決定する。
+FBXのランタイム読み込みには、ufbx（MIT）を使う（利用者の決定、2026-11-25。ライセンスの確認は決定記録`avatar-vrchat-import.md`）。細部は詳細設計で決定する。
 
 Loaderは標準人体ボーンだけでなく、モデル内に存在する拡張ボーンについても後続処理から参照可能な状態で読み込む。
 
@@ -266,6 +273,33 @@ Loaderは標準人体ボーンだけでなく、モデル内に存在する拡�
 Loaderを形式ごとに独立させることで、新しい形式を追加する場合は原則としてLoaderの追加だけで対応可能とする。
 
 また、VRMライブラリ等の外部依存をLoader内部に限定することで、外部ライブラリ更新による影響範囲も限定する。
+
+### VRChat向けアバター（unitypackage）の読み込み
+
+BOOTH等で配られているVRChat向けのアバターを、配られている形（unitypackage）のまま、アプリの中だけで読み込む（利用者の決定、2026-11-25）。古いUnity、VRChatのSDK、変換の道具を利用者に求めない。VRMを同梱している作品は、そのVRMでも使える。
+
+読み込み役（`IAvatarLoader`の1つ）の中を、次の層に分ける。
+
+```text
+[1] VRChat向けアバターの読み込み役（IAvatarLoader）  … [2]〜[5]を組み合わせる順番だけを知る
+[2] VRChatの解釈        … VRChatのアバター設定、PhysBone、コンストレイントを、本システムの形に直す
+[3] シェーダーの解釈    … lilToon、Poiyomi、VRChatの標準ごとに1つ。見た目の記述（7.15）に直す
+[4] Unityの素材の読み取り … unitypackageの展開、Unityのテキスト形式の設定、設定が骨を指す番号の計算
+[5] FBXの読み込み       … 形と骨。FBXのアバターと共通
+```
+
+- VRChatの部品の名前と値の意味は[2]だけが知る。[4]はVRChatもシェーダーも知らない。新しいシェーダーは[3]に、unitypackageで配る別のプラットフォームは[1]と[2]に足す。
+- 読み取るもの：形と骨、人の骨の対応（Humanoid）、口の形と瞬き、表情の候補、揺れもの、マテリアルの値と画像。
+- 揺れもの（PhysBone）は、値をVRMの揺れもの（SpringBone）の値に写し、VRMと同じ仕組みで動かす。
+- 読まないもの（最初の版）：Modular Avatar等で着せる別売りの衣装、VRChatのメニューのギミック、Contacts。中のスクリプトとDLLは読まず、実行しない。
+- unitypackageは信頼できない入力として扱う。展開ではフォルダーの外へ出るPathと大きすぎるものを断り、大きさの上限を持つ。
+- アバターの利用条件は作品ごとに違う（VRChatの外での使用、企業での使用、VRMへの変換等）。取り込むときに作者の規約を確かめるよう伝え、使ってよいかは利用者が判断する。
+
+#### 採用理由
+
+VRChat向けのアバターは、BOOTHの3Dモデルの中で最も多い（2026-11-24の調査）。これをVRMへ変える道具は古いUnityを前提とし、利用者の負担が大きい。5体のアバターで、必要な情報がUnityなしで読めることを確かめた（決定記録`avatar-vrchat-import.md`）。
+
+層に分けるのは、VRChatの仕様、シェーダー、Unityのファイルの形が、それぞれ別の理由で変わるためである。変わったものの層だけを直せばよい。
 
 ---
 
@@ -941,6 +975,8 @@ DataRoot/
 
 FBXについても、必要な関連ファイルを同様に管理する。
 
+VRChat向けアバターは、配られたunitypackageを元のまま保存し、読み込むたびに組み立てる。VRMへ変換した結果は保存しない。VRMへの変換を禁じる作者がいるためである（7.3）。
+
 Extension Motion Profileについて、Avatar Profile内部へ直接保存するか別ファイルとして管理するかは詳細設計で決定する。
 
 ### 採用理由
@@ -1105,7 +1141,12 @@ Avatar/
 ├─ Loading/
 │  ├─ IAvatarLoader
 │  ├─ VrmAvatarLoader
-│  └─ FbxAvatarLoader
+│  ├─ FbxAvatarLoader
+│  └─ VrchatAvatarLoader
+│
+├─ Appearance/
+│  ├─ AppearanceDescription
+│  └─ AppearanceSettings
 │
 ├─ Skeleton/
 │  ├─ SkeletonMapping
@@ -1164,3 +1205,21 @@ Avatar/
 ことを目的とする。
 
 なお、ここで示すディレクトリ構造やクラス名は責務分割の考え方を示すものであり、実装時に詳細を調整する。
+
+---
+
+## 7.15 見た目の設定方式
+
+アバターの見た目（マテリアルごとに、どのシェーダーで描くかと、その主な値）を、モデルの読み込みと分けて持つ（利用者の決定、2026-11-25）。
+
+- 読み込み役は、元のマテリアルから、本システム共通の**見た目の記述**（シェーダーの種類、色、画像、影、輪郭線等）を作る。VRMのMToonも同じ形に直す。
+- 最初は自動で選ぶ。lilToonはlilToon、VRChatの標準は近いもの、Poiyomiは値をlilToonへ写す。
+- 利用者は、アバターの設定画面で、マテリアルごとにシェーダーと主な値を直せる。プレビューを見ながら直し、「自動に戻す」がある。細かい値をすべては見せない。
+- 直した設定はAvatar Profileの側に保存し、元のモデルのファイルは書き換えない（7.4）。作者の新しい版を取り込み直しても残る。
+- アプリが持つシェーダーは、lilToon（URP）、MToon、VRChatの標準に近いものに絞る。
+
+### 採用理由
+
+シェーダーは作者ごとに違い、本システムのURPでは完全に再現できないもの（PoiyomiはBuilt-inのRender Pipeline用）もある。取り込みの中で見た目を決め切ろうとすると、取り込みが複雑になり、合わないときに利用者が直せない。
+
+見た目を分けて後から直せるようにすると、取り込みは「読むだけ」で済み、再現が足りないときも利用者が自分で寄せられる。同じ仕組みをVRMとFBXのアバターにも使える。

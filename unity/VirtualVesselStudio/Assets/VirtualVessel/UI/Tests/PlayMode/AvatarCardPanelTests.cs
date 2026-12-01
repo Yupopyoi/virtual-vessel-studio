@@ -576,6 +576,104 @@ namespace VirtualVessel.UI.Tests
         }
 
         [UnityTest]
+        public IEnumerator Adjustments_ShowOnlyWhatTheAvatarOffers_AndSendTheUsersChanges()
+        {
+            _avatars.Add("a", "A");
+            yield return null;
+            AvatarCard card = _root.Content.Q<AvatarCard>();
+            AvatarAdjustmentsView view = card.Adjustments;
+
+            Assert.That(view.Softness.resolvedStyle.display == DisplayStyle.None || view.Softness.worldBound.height == 0f, Is.True, "nothing without an avatar on the stream");
+
+            var chosen = new Dictionary<AvatarExpression, string> { [AvatarExpression.Happy] = "Smile", [AvatarExpression.Sad] = null };
+            _avatars.AdjustmentsValue.Value = new AvatarAdjustments(
+                true, new SwayTuning { Softness = 0.3f }, new[] { AvatarExpression.Happy, AvatarExpression.Sad }, new[] { "Smile", "Upset" }, chosen);
+            yield return null;
+
+            AvatarCard owner = _root.Content.Q<AvatarCard>();
+            Assert.That(owner.Advanced.resolvedStyle.display, Is.EqualTo(DisplayStyle.Flex), "the group shows once the avatar offers something");
+            Assert.That(owner.Advanced.Expanded, Is.False, "closed at first (user's decision, 2026-12-01)");
+            Assert.That(AvatarCard.OffersAny(null), Is.False);
+            Assert.That(AvatarCard.OffersAny(new AvatarAdjustments(false, new SwayTuning(), null, null, null)), Is.False, "nothing to tune: no group");
+            Assert.That(view.Softness.value, Is.EqualTo(30f));
+            Assert.That(view.ExpressionChoices[AvatarExpression.Happy].value, Is.EqualTo("Smile"));
+            Assert.That(view.ExpressionChoices[AvatarExpression.Sad].value, Is.EqualTo(string.Empty), "none");
+
+            view.Weight.value = 50f;
+            view.ExpressionChoices[AvatarExpression.Sad].value = "Upset";
+            view.ExpressionChoices[AvatarExpression.Happy].value = string.Empty;
+
+            Assert.That(_avatars.SwaysSet.Last().Softness, Is.EqualTo(0.3f).Within(1e-5f));
+            Assert.That(_avatars.SwaysSet.Last().Weight, Is.EqualTo(0.5f).Within(1e-5f));
+            Assert.That(_avatars.ClipsSet, Is.EqualTo(new[] { (AvatarExpression.Sad, "Upset"), (AvatarExpression.Happy, (string)null) }));
+
+            // A VRM avatar has sway but no clips: the expression section goes.
+            _avatars.AdjustmentsValue.Value = new AvatarAdjustments(true, new SwayTuning(), null, null, null);
+            yield return null;
+            Assert.That(view.ExpressionChoices[AvatarExpression.Happy].worldBound.height, Is.EqualTo(0f).Within(0.5f));
+        }
+
+        [UnityTest]
+        public IEnumerator Look_ShowsToonControlsOnlyForToon_AndSendsTheUsersChanges()
+        {
+            _avatars.Add("a", "A");
+            yield return null;
+            AvatarLookView look = _root.Content.Q<AvatarCard>().Adjustments.Look;
+            var materials = new[]
+            {
+                new AvatarMaterialState("m1", "_body", AvatarShaderChoice.Toon, 0.6f, 0.08f, 0f, false),
+                new AvatarMaterialState("m2", "_hair", AvatarShaderChoice.Unlit, 1f, 0f, 0f, true),
+            };
+            var meshes = new[] { new AvatarMeshState("Body", "Body", true), new AvatarMeshState("Armature/Glasses", "Glasses", false) };
+            _avatars.AdjustmentsValue.Value = new AvatarAdjustments(true, new SwayTuning(), null, null, null, materials, meshes);
+            yield return null;
+
+            Assert.That(look.Material.value, Is.EqualTo("m1"));
+            Assert.That(look.Shadow.value, Is.EqualTo(60f).Within(1e-3f));
+            Assert.That(look.Shadow.resolvedStyle.display == DisplayStyle.None, Is.False);
+            Assert.That(look.Reset.enabledSelf, Is.False, "nothing changed yet");
+
+            look.Outline.value = 20f;
+            Assert.That(_avatars.LooksSet.Last().Key, Is.EqualTo("m1"));
+            Assert.That(_avatars.LooksSet.Last().Change.OutlineWidth, Is.EqualTo(0.2f).Within(1e-5f));
+            Assert.That(_avatars.LooksSet.Last().Change.ShadowStrength, Is.EqualTo(0.6f).Within(1e-5f), "the others as shown");
+
+            look.Material.value = "m2";
+            yield return null;
+            Assert.That(look.Shader.value, Is.EqualTo("unlit"));
+            Assert.That(look.Shadow.worldBound.height, Is.EqualTo(0f).Within(0.5f), "no toon controls for Unlit");
+            Assert.That(look.Reset.enabledSelf, Is.True);
+            Submit(look.Reset);
+            Assert.That(_avatars.LooksSet.Last(), Is.EqualTo(("m2", (MaterialLookOverride)null)));
+
+            Assert.That(look.MeshToggles["Armature/Glasses"].value, Is.False);
+            look.MeshToggles["Armature/Glasses"].value = true;
+            Assert.That(_avatars.MeshesSet.Last(), Is.EqualTo(("Armature/Glasses", true)));
+        }
+
+        [Test]
+        public void ClipChoices_StartWithNone_AndKeepTheAuthorsNames()
+        {
+            IReadOnlyList<SelectChoice> choices = AvatarAdjustmentsView.ClipChoices(new[] { "Smile", "怒り" });
+
+            Assert.That(choices.Select(c => c.Id), Is.EqualTo(new[] { string.Empty, "Smile", "怒り" }));
+            Assert.That(choices[0].TextKey, Is.EqualTo(AvatarStrings.ExpressionNone));
+            Assert.That(choices[2].Text, Is.EqualTo("怒り"));
+        }
+
+        [UnityTest]
+        public IEnumerator Registering_ComesFirst_ApartFromTheAvatarInUse()
+        {
+            _avatars.Add("a", "A");
+            yield return null;
+            AvatarCard card = _root.Content.Q<AvatarCard>();
+
+            // User's decision, 2026-11-29: registering has nothing to do with the avatar in use.
+            Assert.That(card.RegisterButton.worldBound.yMax, Is.LessThan(card.Choice.worldBound.yMin));
+            Assert.That(card.RegisterButton.worldBound.yMax, Is.LessThan(card.RemoveButton.worldBound.yMin));
+        }
+
+        [UnityTest]
         public IEnumerator Unregistering_AsksFirst_AsADangerousOperation()
         {
             _avatars.Add("a", "A");
@@ -585,6 +683,10 @@ namespace VirtualVessel.UI.Tests
             Submit(card.RemoveButton);
             yield return null;
             Assert.That(_root.Dialogs.Current, Is.Not.Null);
+            Label named = _root.Dialogs.Current.Q<Label>(className: AvatarCard.RemovedNameClass);
+            Assert.That(named?.text, Is.EqualTo("A"), "The dialog names the avatar it unregisters.");
+            Label title = _root.Dialogs.Current.Q<Label>(className: "vv-dialog__title");
+            Assert.That(named.resolvedStyle.color, Is.EqualTo(title.resolvedStyle.color), "Readable like the title (user's report, 2026-11-29: it was dark on dark).");
             Submit(_root.Dialogs.Current.Confirm);
             yield return null;
             yield return null;
@@ -629,6 +731,16 @@ namespace VirtualVessel.UI.Tests
             Assert.That(choices.Select(c => c.Id), Is.EqualTo(new[] { string.Empty, "a", "b" }));
             Assert.That(choices[1].Text, Is.EqualTo("A"));
             Assert.That(choices[2].TextKey, Is.EqualTo(AvatarStrings.Unusable));
+        }
+
+        [Test]
+        public void FormatText_ShowsAPackagedAvatar_ByItsFileType()
+        {
+            var (key, args) = AvatarCard.FormatText(new AvatarProfile { Format = "vrchat", FormatVersion = "1" });
+
+            Assert.That(key, Is.EqualTo(AvatarStrings.FormatValue));
+            Assert.That(args, Is.EqualTo(new (string, object)[] { ("format", "unitypackage"), ("version", string.Empty) }), "The other application is not named (user's decision, 2026-11-29).");
+            Assert.That(AvatarCard.FormatText(new AvatarProfile { Format = "vrm", FormatVersion = "1.0" }).Args[0].Value, Is.EqualTo("VRM"));
         }
 
         [Test]
@@ -833,6 +945,38 @@ namespace VirtualVessel.UI.Tests
             public void SetFingerTuning(FingerTuning tuning)
             {
                 _fingerTuning.Value = tuning;
+            }
+
+            public ObservableValue<AvatarAdjustments> AdjustmentsValue { get; } = new ObservableValue<AvatarAdjustments>(null);
+
+            public IReadOnlyObservable<AvatarAdjustments> Adjustments => AdjustmentsValue;
+
+            public List<SwayTuning> SwaysSet { get; } = new List<SwayTuning>();
+
+            public List<(AvatarExpression Expression, string Clip)> ClipsSet { get; } = new List<(AvatarExpression, string)>();
+
+            public void SetSway(SwayTuning tuning)
+            {
+                SwaysSet.Add(tuning);
+            }
+
+            public void SetExpressionClip(AvatarExpression expression, string clip)
+            {
+                ClipsSet.Add((expression, clip));
+            }
+
+            public List<(string Key, MaterialLookOverride Change)> LooksSet { get; } = new List<(string, MaterialLookOverride)>();
+
+            public List<(string Path, bool Shown)> MeshesSet { get; } = new List<(string, bool)>();
+
+            public void SetMaterialLook(string key, MaterialLookOverride change)
+            {
+                LooksSet.Add((key, change));
+            }
+
+            public void SetMeshShown(string path, bool shown)
+            {
+                MeshesSet.Add((path, shown));
             }
 
             public void Add(string id, string name)
