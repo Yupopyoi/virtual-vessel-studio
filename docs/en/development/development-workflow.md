@@ -763,8 +763,9 @@ Examples:
 | Target | Command |
 |---|---|
 | Unity EditMode / PlayMode tests | `pwsh tools/unity/run-tests.ps1 -Platform EditMode` (or `PlayMode`); `-Filter` narrows them. Only the test assemblies under `Assets/VirtualVessel` run (not packages' own tests). `[Explicit]` tests carry the `Explicit` category and run only when named |
-| MediaPipeUnityPlugin and models | `pwsh tools/deps/fetch-mediapipe.ps1`. Run it before opening the project for the first time and after changing the version (Tracking detailed design 16.2) |
-| Native plugins | `pwsh tools/native/build-capture.ps1` (build and tests) |
+| Development setup (right after cloning) | `pwsh tools/setup-dev.ps1`. Checks the tools needed (PowerShell 7, CMake, Git LFS), then runs every `tools/native/build-*.ps1` (build and tests) and `tools/deps/fetch-mediapipe.ps1`, making the same parts as the release build. Run it before opening the project for the first time and after pulling a change to `native/` or to the MediaPipe version. `-SkipTests` skips the native tests |
+| MediaPipeUnityPlugin and models | `pwsh tools/deps/fetch-mediapipe.ps1`. Run it before opening the project for the first time and after changing the version (Tracking detailed design 16.2; `setup-dev.ps1` runs it too) |
+| One native plugin | `pwsh tools/native/build-capture.ps1` and so on (build and tests). Each native plugin has one script; `setup-dev.ps1` runs them all |
 | Repository checks | `python tools/ci/repo_checks.py` |
 | UI images | `pwsh tools/ui/capture-ui.ps1` |
 

@@ -771,8 +771,9 @@ Pull Requestを作る前に、可能な範囲でLocal Testを実行する。
 | 対象 | コマンド |
 |---|---|
 | UnityのEditMode / PlayMode Test | `pwsh tools/unity/run-tests.ps1 -Platform EditMode`（または`PlayMode`）。`-Filter`で絞る。`Assets/VirtualVessel`のTest Assemblyだけが動く（PackageのTestは動かさない）。`[Explicit]`のTestは`Explicit`のCategoryを付け、名前を指定したときだけ動く |
-| MediaPipeUnityPluginとモデル | `pwsh tools/deps/fetch-mediapipe.ps1`。初めてProjectを開く前と、版を変えたときに実行する（Tracking詳細設計16.2） |
-| Native Plugin | `pwsh tools/native/build-capture.ps1`（BuildとTest） |
+| 開発の準備（clone直後） | `pwsh tools/setup-dev.ps1`。必要な道具（PowerShell 7、CMake、Git LFS）を確かめ、`tools/native/build-*.ps1`のすべて（BuildとTest）と`tools/deps/fetch-mediapipe.ps1`を実行する。リリースのBuildと同じ部品を作る。初めてProjectを開く前と、`native/`やMediaPipeの版が変わる変更を取り込んだあとに実行する。`-SkipTests`でNativeのTestを飛ばす |
+| MediaPipeUnityPluginとモデル | `pwsh tools/deps/fetch-mediapipe.ps1`。初めてProjectを開く前と、版を変えたときに実行する（Tracking詳細設計16.2。`setup-dev.ps1`も実行する） |
+| Native Plugin（1つだけ） | `pwsh tools/native/build-capture.ps1`等（BuildとTest）。Native Pluginは1つにつき1つのScriptがあり、`setup-dev.ps1`はすべてを実行する |
 | Repository checks | `python tools/ci/repo_checks.py` |
 | UIの画像 | `pwsh tools/ui/capture-ui.ps1` |
 

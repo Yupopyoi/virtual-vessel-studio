@@ -226,6 +226,7 @@ virtual-vessel-studio/
 
 - **Unity 6.6**：Unity Hub から `unity/VirtualVesselStudio` を開きます。正確な版は [`ProjectVersion.txt`](unity/VirtualVesselStudio/ProjectSettings/ProjectVersion.txt) にあります。
 - **Git LFS**：Git LFS を入れてから clone してください。`tests/samples/` のサンプルモデルを取得するためです。
+- **プロジェクトを開く前に**：Native のプラグインと MediaPipe は Git に入っていません。Visual Studio の「C++ によるデスクトップ開発」（CMake とコンパイラー）と PowerShell 7 を入れてから、リポジトリの一番上で `pwsh tools/setup-dev.ps1` を実行してください。MediaPipe を取得し、すべての Native のプラグインをビルドしてテストします。実行しないとプロジェクトは開けますが、キャプチャー、配信、デスクトップマスコットなどが動きません。`native/` や MediaPipe の版が変わる変更を取り込んだあとも、もう一度実行してください。
 - **ドキュメント**：
   - [方式設計](docs/ja/architecture/system-design.md)
   - [開発の進め方](docs/ja/development/development-workflow.md)（ブランチの運用とリリースの手順を含む）

@@ -221,6 +221,7 @@ virtual-vessel-studio/
 
 - **Unity 6.6:** open `unity/VirtualVesselStudio` from Unity Hub. The exact version is in [`ProjectVersion.txt`](unity/VirtualVesselStudio/ProjectSettings/ProjectVersion.txt).
 - **Git LFS:** clone with Git LFS installed, so you get the sample model in `tests/samples/`.
+- **Before opening the project:** the native plugins and MediaPipe are not in Git. Install Visual Studio's "Desktop development with C++" (for CMake and the compiler) and PowerShell 7, then run `pwsh tools/setup-dev.ps1` from the repository root. It fetches MediaPipe and builds and tests every native plugin. Without it the project opens, but capture, streaming, the desktop mascot, and other features do not work. Run it again after pulling a change to `native/` or to the MediaPipe version.
 - **Documentation:**
   - [system design](docs/en/architecture/system-design.md);
   - [development workflow](docs/en/development/development-workflow.md), with the branch model and the release steps;
