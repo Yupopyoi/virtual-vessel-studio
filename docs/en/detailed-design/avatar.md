@@ -345,7 +345,8 @@ public interface IAvatarService
     IReadOnlyList<string> Extensions { get; }                           // Extensions that can be registered (for the file-picking screen)
 
     // Registers (6.2). confirm shows the model's information and terms before registering; false declines
-    Task<AvatarImportResult> ImportAsync(string path, Func<AvatarModelInfo, Task<bool>> confirm, CancellationToken cancellationToken);
+    Task<AvatarImportResult> ImportAsync(string path, Func<AvatarModelInfo, Task<bool>> confirm, CancellationToken cancellationToken,
+        Func<IReadOnlyList<AvatarCandidate>, Task<AvatarCandidate>> choose = null);   // asks which avatar to register from a file of several (IAvatarVariantLoader)
     Task SelectAsync(string avatarId, CancellationToken cancellationToken);   // Loads and swaps; null takes the avatar away
     Task RemoveAsync(string avatarId, CancellationToken cancellationToken);   // Unregisters (UI confirms)
 

@@ -76,10 +76,14 @@ namespace VirtualVessel.Avatar
         /// <summary>Whether each mesh shows, by its path under the avatar, where the user chose; others show as the prefab does.</summary>
         public Dictionary<string, bool> Meshes { get; set; } = new Dictionary<string, bool>();
 
+        /// <summary>The avatar of the package the user registered (its prefab's GUID); null for the first full one.</summary>
+        public string PrefabGuid { get; set; }
+
         public AvatarVrchatProfile Clone()
         {
             return new AvatarVrchatProfile
             {
+                PrefabGuid = PrefabGuid,
                 Expressions = new Dictionary<string, string>(Expressions ?? new Dictionary<string, string>()),
                 Meshes = new Dictionary<string, bool>(Meshes ?? new Dictionary<string, bool>()),
             };

@@ -126,12 +126,17 @@ Explanations of registration problems:
 | Unreadable type | This file cannot be registered. Choose a file with the extension .vrm or .unitypackage. |
 | Too large | The file is larger than the limit. Choose a VRM file of up to 1 GB, or a unitypackage of up to 2 GB. |
 | Already registered | This model is already registered. |
+| Unreadable package | The file could not be read. Check that the unitypackage is not broken. |
+| No avatar | This package contains no avatar that can be used. |
+| Not humanoid | This avatar cannot be used: its bones are not set up as a humanoid. |
 
 ### 5.2 Registration Confirmation Dialog
 
 - Title "Register this avatar?", action button "Register" (Primary).
 - The body is "Check the terms of use set by the author before registering." When who may use it as an avatar is not "everyone", it is "This model is not set to be usable as an avatar by everyone. Check the terms of use to see whether you may use it."
 - Under the body, the terms rows of chapter 5 are shown (read only: no "Open" buttons, and Tab moves only between the buttons). When long, only that part scrolls (up to 280px high).
+- A unitypackage (2026-12-02): its file states no conditions, so the body is "This avatar's file does not state its conditions of use. Be sure to check this avatar's terms of use." Under the body, instead of the terms rows, the heading "What this avatar can use" and the "Usable" and "Not usable yet" lines with their counts (the report of VRChat avatar import detailed design 11). When the package has files that look like terms (documents whose names include 利用規約, terms, readme, and so on), their names are shown with a reminder to check them. It scrolls up to 320px high.
+- When the package has two or more usable avatars (such as for PC and Quest), a dialog "Which avatar do you want to register?" comes first. Body "This package contains {count} avatars. Lighter versions, such as for Quest, are listed lower."; a Dropdown of the avatars' names (as the author wrote them); action button "Choose". The first full version is chosen at first. The choice is kept in the profile, and the same avatar loads from then on.
 
 ## 6. Capture State Display
 

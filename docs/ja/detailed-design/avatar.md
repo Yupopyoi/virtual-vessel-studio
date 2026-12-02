@@ -345,7 +345,8 @@ public interface IAvatarService
     IReadOnlyList<string> Extensions { get; }                           // 登録できる拡張子（ファイルを選ぶ画面用）
 
     // 登録（6.2）。confirmは登録の前にモデルの情報と利用条件を見せ、falseなら登録しない
-    Task<AvatarImportResult> ImportAsync(string path, Func<AvatarModelInfo, Task<bool>> confirm, CancellationToken cancellationToken);
+    Task<AvatarImportResult> ImportAsync(string path, Func<AvatarModelInfo, Task<bool>> confirm, CancellationToken cancellationToken,
+        Func<IReadOnlyList<AvatarCandidate>, Task<AvatarCandidate>> choose = null);   // 複数のアバターのファイルで、どれを登録するか尋ねる（IAvatarVariantLoader）
     Task SelectAsync(string avatarId, CancellationToken cancellationToken);   // 読み込んで差し替える。nullで外す
     Task RemoveAsync(string avatarId, CancellationToken cancellationToken);   // 登録を消す（確認はUI）
 

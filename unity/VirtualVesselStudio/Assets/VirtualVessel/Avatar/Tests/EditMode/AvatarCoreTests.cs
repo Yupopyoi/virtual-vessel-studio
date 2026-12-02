@@ -97,6 +97,36 @@ namespace VirtualVessel.Avatar.Tests
         }
 
         [Test]
+        public void Usable_KeepsTheCandidatesThatCanMove_OrSaysWhyNone()
+        {
+            var good = new AvatarReportCandidate("a", usable: true);
+            var flat = new AvatarReportCandidate("b", unreadable: AvatarImportTopic.NotHumanoid);
+            var broken = new AvatarReportCandidate("c", unreadable: AvatarImportTopic.MissingRequiredBones);
+
+            Assert.That(AvatarImporter.Usable(new[] { flat.Candidate, good.Candidate }).Usable.Select(c => c.Id), Is.EqualTo(new[] { "a" }));
+            Assert.That(AvatarImporter.Usable(new AvatarCandidate[0]).Problem, Is.EqualTo(AvatarProblem.NoAvatar));
+            Assert.That(AvatarImporter.Usable(new[] { flat.Candidate, broken.Candidate }).Problem, Is.EqualTo(AvatarProblem.NotHumanoid));
+            Assert.That(AvatarImporter.Usable(new[] { broken.Candidate }).Problem, Is.EqualTo(AvatarProblem.MissingBones));
+        }
+
+        private sealed class AvatarReportCandidate
+        {
+            public AvatarReportCandidate(string id, bool usable = false, AvatarImportTopic? unreadable = null)
+            {
+                var readable = new List<AvatarImportFinding> { new AvatarImportFinding(AvatarImportTopic.HumanBones, 55, string.Empty) };
+                var missing = new List<AvatarImportFinding>();
+                if (unreadable is AvatarImportTopic topic)
+                {
+                    missing.Add(new AvatarImportFinding(topic, 1, string.Empty));
+                }
+
+                Candidate = new AvatarCandidate(id, id, "Assets/" + id + ".prefab", false, new AvatarImportReport(readable, missing));
+            }
+
+            public AvatarCandidate Candidate { get; }
+        }
+
+        [Test]
         public void FileCheck_AShortFile_IsNotVrm()
         {
             Assert.That(AvatarFileCheck.Check(".vrm", 2, new byte[] { 0x67, 0x6C }, new[] { ".vrm" }), Is.EqualTo(AvatarProblem.NotVrm));

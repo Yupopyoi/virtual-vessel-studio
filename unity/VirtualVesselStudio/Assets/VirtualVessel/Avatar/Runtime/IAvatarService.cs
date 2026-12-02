@@ -51,7 +51,12 @@ namespace VirtualVessel.Avatar
         /// model's information and conditions before it is registered; false declines. The first avatar
         /// registered is put into use.
         /// </summary>
-        Task<AvatarImportResult> ImportAsync(string path, Func<AvatarModelInfo, Task<bool>> confirm, CancellationToken cancellationToken);
+        /// <param name="choose">Asks which avatar to register when the file holds several usable ones; a null answer cancels. Null takes the first.</param>
+        Task<AvatarImportResult> ImportAsync(
+            string path,
+            Func<AvatarModelInfo, Task<bool>> confirm,
+            CancellationToken cancellationToken,
+            Func<IReadOnlyList<AvatarCandidate>, Task<AvatarCandidate>> choose = null);
 
         /// <summary>
         /// Loads the avatar and puts it on the stream in place of the current one, which stays if loading

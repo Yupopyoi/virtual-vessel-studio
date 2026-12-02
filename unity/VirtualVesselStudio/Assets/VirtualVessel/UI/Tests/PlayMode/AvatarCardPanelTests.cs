@@ -662,6 +662,58 @@ namespace VirtualVessel.UI.Tests
         }
 
         [UnityTest]
+        public IEnumerator RegisteringAPackage_AsksWhichAvatar_ThenShowsItsReportAndTheTermsReminder()
+        {
+            var full = new AvatarCandidate("p1", "Saji_PC", "Assets/Saji_PC.prefab", false, new AvatarImportReport(
+                new[] { new AvatarImportFinding(AvatarImportTopic.HumanBones, 55, string.Empty) },
+                new[] { new AvatarImportFinding(AvatarImportTopic.Contacts, 3, string.Empty) }));
+            var quest = new AvatarCandidate("p2", "Saji_Quest", "Assets/Saji_Quest.prefab", true, full.Report);
+            _avatars.NextCandidates = new[] { full, quest };
+            _avatars.NextInfo = new AvatarModelInfo("Saji_Quest", "vrchat", "1", false, new AvatarLicense(), null, full.Report, new[] { "利用規約.txt" });
+            _files.Path = @"C:\avatars\Saji.unitypackage";
+            AvatarCard card = _root.Content.Q<AvatarCard>();
+
+            Submit(card.RegisterButton);
+            yield return null;
+            yield return null;
+
+            // The choice: the full version first and chosen; Quest picked here.
+            Assert.That(_root.Dialogs.Current, Is.Not.Null);
+            SelectField choice = _root.Dialogs.Current.Q<SelectField>();
+            Assert.That(choice.value, Is.EqualTo("p1"));
+            Assert.That(_root.Dialogs.Current.Q<Label>(className: "vv-dialog__body").text, Does.Contain("2"), "the count of avatars");
+            choice.value = "p2";
+            Submit(_root.Dialogs.Current.Confirm);
+            yield return null;
+            yield return null;
+
+            Assert.That(_avatars.Chosen?.Id, Is.EqualTo("p2"));
+            Assert.That(_root.Dialogs.Current, Is.Not.Null, "then the confirmation");
+            var lines = _root.Dialogs.Current.Query<Label>(className: AvatarImportView.LineClass).ToList().Select(l => l.text).ToList();
+            Assert.That(lines.Any(l => l.Contains("55")), Is.True, "what can be used, with counts");
+            Assert.That(lines.Any(l => l.Contains("3")), Is.True, "what cannot yet");
+            Assert.That(lines.Any(l => l.Contains("利用規約.txt")), Is.True, "the terms file");
+            Submit(_root.Dialogs.Current.Confirm);
+            yield return null;
+            yield return null;
+
+            Assert.That(_avatars.Imported, Is.Not.Empty);
+        }
+
+        [Test]
+        public void ReportLines_TurnEachFindingIntoItsKey_WithTheCount()
+        {
+            var lines = AvatarImportView.Lines(new[]
+            {
+                new AvatarImportFinding(AvatarImportTopic.MouthShapes, 5, "aa, ih"),
+                new AvatarImportFinding(AvatarImportTopic.OtherToolComponents, 12, "scripts"),
+            });
+
+            Assert.That(lines, Is.EqualTo(new[] { (AvatarImportStrings.TopicMouthShapes, 5), (AvatarImportStrings.TopicOtherToolComponents, 12) }));
+            Assert.That(AvatarCard.ProblemKeyOf(AvatarProblem.NotPackage), Is.EqualTo(AvatarImportStrings.ProblemNotPackage));
+        }
+
+        [UnityTest]
         public IEnumerator Registering_ComesFirst_ApartFromTheAvatarInUse()
         {
             _avatars.Add("a", "A");
@@ -996,10 +1048,31 @@ namespace VirtualVessel.UI.Tests
                 _state.Value = state;
             }
 
-            public async Task<AvatarImportResult> ImportAsync(string path, Func<AvatarModelInfo, Task<bool>> confirm, CancellationToken cancellationToken)
+            /// <summary>A package's avatars, to be offered through the choice; null imports a VRM file.</summary>
+            public IReadOnlyList<AvatarCandidate> NextCandidates { get; set; }
+
+            /// <summary>What the confirmation is shown; null shows a VRM model's.</summary>
+            public AvatarModelInfo NextInfo { get; set; }
+
+            public AvatarCandidate Chosen { get; private set; }
+
+            public async Task<AvatarImportResult> ImportAsync(
+                string path,
+                Func<AvatarModelInfo, Task<bool>> confirm,
+                CancellationToken cancellationToken,
+                Func<IReadOnlyList<AvatarCandidate>, Task<AvatarCandidate>> choose = null)
             {
+                if (NextCandidates != null && choose != null)
+                {
+                    Chosen = await choose(NextCandidates);
+                    if (Chosen == null)
+                    {
+                        return AvatarImportResult.UserDeclined();
+                    }
+                }
+
                 var license = new AvatarLicense { Authors = { "Author A" }, AvatarPermission = AvatarPermission.OnlyAuthor };
-                if (!await confirm(new AvatarModelInfo("A", "vrm", "1.0", false, license, null)))
+                if (!await confirm(NextInfo ?? new AvatarModelInfo("A", "vrm", "1.0", false, license, null)))
                 {
                     return AvatarImportResult.UserDeclined();
                 }

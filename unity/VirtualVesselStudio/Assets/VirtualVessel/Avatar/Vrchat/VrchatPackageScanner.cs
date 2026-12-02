@@ -53,6 +53,27 @@ namespace VirtualVessel.Avatar.Vrchat
                 .ToList();
         }
 
+        // Words in the names of the files authors put their terms in, in English and Japanese.
+        private static readonly string[] s_termsWords = { "terms", "license", "licence", "readme", "read me", "eula", "利用規約", "規約", "ライセンス", "はじめに", "お読みください", "注意事項" };
+
+        private static readonly string[] s_termsExtensions = { ".txt", ".pdf", ".md", ".html", ".htm", ".rtf" };
+
+        /// <summary>
+        /// The names of files in the package that look like its terms of use (a text, PDF, or web page whose name
+        /// says terms, license, readme, 利用規約, and so on), for the user to read before registering. Pure.
+        /// </summary>
+        public static IReadOnlyList<string> TermsFiles(IReadOnlyDictionary<string, UnityAsset> assets)
+        {
+            return (assets?.Values ?? Enumerable.Empty<UnityAsset>())
+                .Select(a => a.PathName ?? string.Empty)
+                .Where(path => s_termsExtensions.Contains(Path.GetExtension(path).ToLowerInvariant()))
+                .Select(Path.GetFileName)
+                .Where(name => s_termsWords.Any(w => name.ToLowerInvariant().Contains(w)))
+                .Distinct(StringComparer.Ordinal)
+                .OrderBy(name => name, StringComparer.Ordinal)
+                .ToList();
+        }
+
         /// <summary>Whether a prefab name or path looks like a Quest, mobile, or fallback version. Pure.</summary>
         public static bool IsLightweightVariant(string name)
         {

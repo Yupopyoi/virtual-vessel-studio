@@ -410,6 +410,22 @@
     margin-bottom: var(--vv-space-l);
 }
 
+/* The report of a unitypackage in the registration dialog (setup.md 5.2): headings, then one line per finding. */
+.vv-avatar-report {
+    max-height: 320px;
+}
+
+.vv-avatar-report__heading {
+    margin-top: var(--vv-space-s);
+    color: var(--vv-color-text);
+}
+
+.vv-avatar-report__line {
+    margin-left: var(--vv-space-m);
+    white-space: normal;
+    color: var(--vv-color-text-2);
+}
+
 /* Register and the sample, one above the other, at the right like any row's control. */
 .vv-avatar-card__register-buttons {
     flex-direction: column;

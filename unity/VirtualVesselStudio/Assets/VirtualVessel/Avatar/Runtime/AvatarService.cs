@@ -254,11 +254,15 @@ namespace VirtualVessel.Avatar
             Unload();
         }
 
-        public async Task<AvatarImportResult> ImportAsync(string path, Func<AvatarModelInfo, Task<bool>> confirm, CancellationToken cancellationToken)
+        public async Task<AvatarImportResult> ImportAsync(
+            string path,
+            Func<AvatarModelInfo, Task<bool>> confirm,
+            CancellationToken cancellationToken,
+            Func<IReadOnlyList<AvatarCandidate>, Task<AvatarCandidate>> choose = null)
         {
             using (var linked = CancellationTokenSource.CreateLinkedTokenSource(_lifetime.Token, cancellationToken))
             {
-                AvatarImportResult result = await _importer.ImportAsync(path, _avatars.Value, confirm, linked.Token);
+                AvatarImportResult result = await _importer.ImportAsync(path, _avatars.Value, confirm, linked.Token, choose);
                 if (result.Imported)
                 {
                     _avatars.Value = With(_avatars.Value, result.Entry);
@@ -352,7 +356,11 @@ namespace VirtualVessel.Avatar
 
             IAvatarLoader loader = _loaders.ForFormat(entry.Profile.Format)
                 ?? throw new AvatarLoadException(AvatarProblem.LoadFailed, $"No loader reads the format {entry.Profile.Format}.");
-            IAvatarModel model = await loader.LoadAsync(_store.ModelPathOf(entry), cancellationToken);
+            // The avatar the user chose from a file of several; without a choice, the loader's first.
+            string variant = entry.Profile.Vrchat?.PrefabGuid;
+            IAvatarModel model = variant != null && loader is IAvatarVariantLoader variants
+                ? await variants.LoadAsync(_store.ModelPathOf(entry), variant, cancellationToken)
+                : await loader.LoadAsync(_store.ModelPathOf(entry), cancellationToken);
             try
             {
                 IReadOnlyList<AvatarBone> missing = AvatarBones.MissingRequired(model.Rig.Has);

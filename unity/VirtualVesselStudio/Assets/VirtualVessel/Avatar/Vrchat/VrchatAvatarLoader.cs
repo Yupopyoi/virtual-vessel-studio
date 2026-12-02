@@ -17,7 +17,7 @@ namespace VirtualVessel.Avatar.Vrchat
     /// applied, its materials drawn with lilToon, and the normalized skeleton. Reading runs off the main thread; Unity
     /// objects are made on it. The package is extracted into a temporary folder that is deleted afterwards.
     /// </summary>
-    public sealed class VrchatAvatarLoader : IAvatarLoader
+    public sealed class VrchatAvatarLoader : IAvatarLoader, IAvatarVariantLoader
     {
         public const string FormatName = "vrchat";
 
@@ -43,6 +43,37 @@ namespace VirtualVessel.Avatar.Vrchat
         public Task<IAvatarModel> LoadAsync(string path, CancellationToken cancellationToken)
         {
             return LoadAsync(path, null, cancellationToken);
+        }
+
+        /// <summary>
+        /// The avatars of the package, full versions first, each with its report (detailed design 6.2). The package
+        /// is extracted into a temporary folder that is deleted afterwards.
+        /// </summary>
+        public async Task<IReadOnlyList<AvatarCandidate>> FindVariantsAsync(string path, CancellationToken cancellationToken)
+        {
+            string folder = Path.Combine(_temporaryRoot, Guid.NewGuid().ToString("N"));
+            try
+            {
+                return await Task.Run(() =>
+                {
+                    try
+                    {
+                        return VrchatPackageScanner.Scan(path, folder, UnityPackageLimits.Default);
+                    }
+                    catch (UnityPackageException exception)
+                    {
+                        throw new AvatarLoadException(AvatarProblem.NotPackage, "The file is not a readable unitypackage.", exception);
+                    }
+                    catch (UnityYamlException exception)
+                    {
+                        throw new AvatarLoadException(AvatarProblem.LoadFailed, "An asset of the package is not readable Unity text.", exception);
+                    }
+                }, cancellationToken);
+            }
+            finally
+            {
+                await Task.Run(() => DeleteQuietly(folder));
+            }
         }
 
         /// <param name="avatarId">The prefab GUID of the avatar (<see cref="AvatarCandidate.Id"/>); null for the first full one.</param>
@@ -75,6 +106,8 @@ namespace VirtualVessel.Avatar.Vrchat
         private sealed class Prepared
         {
             public string Name;
+            public AvatarImportReport Report;
+            public IReadOnlyList<string> TermsFiles;
             public VrchatAvatarDescription Description;
             public ModelImporterSettings Model;
             public FbxScene Scene;
@@ -93,7 +126,7 @@ namespace VirtualVessel.Avatar.Vrchat
             }
             catch (UnityPackageException exception)
             {
-                throw new AvatarLoadException(AvatarProblem.NotVrm, "The file is not a readable unitypackage.", exception);
+                throw new AvatarLoadException(AvatarProblem.NotPackage, "The file is not a readable unitypackage.", exception);
             }
             catch (IOException exception)
             {
@@ -106,19 +139,19 @@ namespace VirtualVessel.Avatar.Vrchat
             if (id == null)
             {
                 AvatarCandidate first = VrchatPackageScanner.FindCandidates(package.Assets).FirstOrDefault();
-                id = first?.Id ?? throw new AvatarLoadException(AvatarProblem.NotVrm, "The package has no VRChat avatar.");
+                id = first?.Id ?? throw new AvatarLoadException(AvatarProblem.NoAvatar, "The package has no VRChat avatar.");
             }
 
-            VrchatAvatarDescription description = VrchatAvatarReader.Read(resolver, package.Assets, id, VrchatPackageScanner.MaxTextBytes).Description;
+            (VrchatAvatarDescription description, AvatarImportReport report) = VrchatAvatarReader.Read(resolver, package.Assets, id, VrchatPackageScanner.MaxTextBytes);
             if (description == null || description.ModelGuid == null || !package.Assets.TryGetValue(description.ModelGuid, out UnityAsset modelAsset) || modelAsset.BodyFile == null)
             {
-                throw new AvatarLoadException(AvatarProblem.NotVrm, "The avatar's prefab or model is not in the package.");
+                throw new AvatarLoadException(AvatarProblem.NoAvatar, "The avatar's prefab or model is not in the package.");
             }
 
             ModelImporterSettings model = resolver.Model(description.ModelGuid);
             if (model == null || !model.IsHumanoid)
             {
-                throw new AvatarLoadException(AvatarProblem.MissingBones, "The model has no Humanoid mapping.");
+                throw new AvatarLoadException(AvatarProblem.NotHumanoid, "The model has no Humanoid mapping.");
             }
 
             IReadOnlyList<AvatarBone> missing = AvatarBones.MissingRequired(description.HumanBones.ContainsKey);
@@ -145,6 +178,8 @@ namespace VirtualVessel.Avatar.Vrchat
             return new Prepared
             {
                 Name = Path.GetFileNameWithoutExtension(package.Assets.TryGetValue(id, out UnityAsset prefab) ? prefab.PathName : id),
+                Report = report,
+                TermsFiles = VrchatPackageScanner.TermsFiles(package.Assets),
                 Description = description,
                 Model = model,
                 Scene = scene,
@@ -195,7 +230,7 @@ namespace VirtualVessel.Avatar.Vrchat
                     rig,
                     motion,
                     appearance,
-                    new AvatarModelInfo(prepared.Name, FormatName, "1", converted: false, new AvatarLicense(), null),
+                    new AvatarModelInfo(prepared.Name, FormatName, "1", converted: false, new AvatarLicense(), null, prepared.Report, prepared.TermsFiles),
                     created);
 
                 // Hidden until placed, as VRM avatars are (avatar detailed design 8.2).

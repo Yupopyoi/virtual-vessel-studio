@@ -358,6 +358,46 @@ namespace VirtualVessel.Avatar.Tests
         }
 
         [Test]
+        public async Task TheAvatarChosenFromAPackage_IsKeptInTheProfile_AndLoadedAtTheNextStart()
+        {
+            var report = new AvatarImportReport(new[] { new AvatarImportFinding(AvatarImportTopic.HumanBones, 55, string.Empty) }, new AvatarImportFinding[0]);
+            _loader.Variants.Add(new AvatarCandidate("p1", "PC", "Assets/PC.prefab", false, report));
+            _loader.Variants.Add(new AvatarCandidate("p2", "Quest", "Assets/Quest.prefab", true, report));
+            _service = await StartAsync();
+            IReadOnlyList<AvatarCandidate> offered = null;
+
+            AvatarImportResult result = await _service.ImportAsync(Source(), null, CancellationToken.None, candidates =>
+            {
+                offered = candidates;
+                return Task.FromResult(candidates[1]);
+            });
+
+            Assert.That(offered.Select(c => c.Id), Is.EqualTo(new[] { "p1", "p2" }));
+            Assert.That(result.Entry.Profile.Vrchat.PrefabGuid, Is.EqualTo("p2"));
+
+            await _service.ShutdownAsync(CancellationToken.None);
+            _service.Dispose();
+            _loader.LoadedVariants.Clear();
+            _service = await StartAsync();
+
+            Assert.That(_loader.LoadedVariants, Is.EqualTo(new[] { "p2" }), "the chosen avatar, not the package's first");
+        }
+
+        [Test]
+        public async Task CancelingTheChoice_RegistersNothing()
+        {
+            var report = new AvatarImportReport(new[] { new AvatarImportFinding(AvatarImportTopic.HumanBones, 55, string.Empty) }, new AvatarImportFinding[0]);
+            _loader.Variants.Add(new AvatarCandidate("p1", "PC", "Assets/PC.prefab", false, report));
+            _loader.Variants.Add(new AvatarCandidate("p2", "Quest", "Assets/Quest.prefab", true, report));
+            _service = await StartAsync();
+
+            AvatarImportResult result = await _service.ImportAsync(Source(), null, CancellationToken.None, _ => Task.FromResult<AvatarCandidate>(null));
+
+            Assert.That(result.Declined, Is.True);
+            Assert.That(_service.Avatars.Value, Is.Empty);
+        }
+
+        [Test]
         public void ChosenClips_ReadTheProfilesNames_AndAnEmptyOneMeansNone()
         {
             var profile = new AvatarProfile { Vrchat = new AvatarVrchatProfile() };
@@ -390,9 +430,29 @@ namespace VirtualVessel.Avatar.Tests
             Assert.That(SwayTuning.Normalized(null).IsNeutral, Is.True);
         }
 
-        private sealed class FakeLoader : IAvatarLoader
+        private sealed class FakeLoader : IAvatarLoader, IAvatarVariantLoader
         {
             private readonly List<FakeModel> _made = new List<FakeModel>();
+
+            /// <summary>The avatars the file holds; empty for a file of one, as a VRM file.</summary>
+            public List<AvatarCandidate> Variants { get; } = new List<AvatarCandidate>();
+
+            /// <summary>The variant each load asked for, null for the plain load.</summary>
+            public List<string> LoadedVariants { get; } = new List<string>();
+
+            public Task<IReadOnlyList<AvatarCandidate>> FindVariantsAsync(string path, CancellationToken cancellationToken)
+            {
+                IReadOnlyList<AvatarCandidate> found = Variants.Count > 0
+                    ? Variants
+                    : new[] { new AvatarCandidate("only", "Only", "Assets/Only.prefab", false, new AvatarImportReport(new[] { new AvatarImportFinding(AvatarImportTopic.HumanBones, 55, string.Empty) }, new AvatarImportFinding[0])) };
+                return Task.FromResult(found);
+            }
+
+            public Task<IAvatarModel> LoadAsync(string path, string variant, CancellationToken cancellationToken)
+            {
+                LoadedVariants.Add(variant);
+                return LoadAsync(path, cancellationToken);
+            }
 
             public Exception Failure { get; set; }
 

@@ -272,6 +272,35 @@ namespace VirtualVessel.Avatar.Tests
         }
 
         [Test]
+        public async Task Variants_ListThePackagesAvatars_AndTheInfoCarriesTheReport()
+        {
+            var loader = new VrchatAvatarLoader(Path.Combine(_folder, "temp"));
+            IReadOnlyList<AvatarCandidate> variants = await loader.FindVariantsAsync(_package, CancellationToken.None);
+
+            Assert.That(variants.Select(v => v.Id), Is.EqualTo(new[] { PrefabGuid }));
+            Assert.That(variants[0].Report.Usable, Is.True);
+
+            using IAvatarModel model = await loader.LoadAsync(_package, PrefabGuid, CancellationToken.None);
+            Assert.That(model.Info.Report, Is.Not.Null, "shown before registering");
+            Assert.That(model.Info.Report.Readable.Any(f => f.Topic == AvatarImportTopic.HumanBones), Is.True);
+            Assert.That(Directory.Exists(Path.Combine(_folder, "temp")) ? Directory.GetDirectories(Path.Combine(_folder, "temp")) : new string[0], Is.Empty);
+        }
+
+        [Test]
+        public void TermsFiles_AreTheTextsAndPdfsNamedLikeTerms()
+        {
+            var assets = new Dictionary<string, UnityAsset>
+            {
+                ["1"] = new UnityAsset("1", "Assets/A/利用規約.txt", null, null, 0),
+                ["2"] = new UnityAsset("2", "Assets/A/Terms_of_Use.pdf", null, null, 0),
+                ["3"] = new UnityAsset("3", "Assets/A/body.png", null, null, 0),
+                ["4"] = new UnityAsset("4", "Assets/A/notes.txt", null, null, 0),
+            };
+
+            Assert.That(VrchatPackageScanner.TermsFiles(assets), Is.EqualTo(new[] { "Terms_of_Use.pdf", "利用規約.txt" }));
+        }
+
+        [Test]
         public async Task LoadAsync_PackageWithoutAvatar_FailsAsNotAnAvatar()
         {
             string empty = Path.Combine(_folder, "empty.unitypackage");
@@ -291,7 +320,7 @@ namespace VirtualVessel.Avatar.Tests
                 exception = e;
             }
 
-            Assert.That(exception?.Problem, Is.EqualTo(AvatarProblem.NotVrm));
+            Assert.That(exception?.Problem, Is.EqualTo(AvatarProblem.NoAvatar));
         }
 
         private static string ModelMeta()
