@@ -135,7 +135,15 @@ namespace VirtualVessel.Avatar
         {
             string folder = ImportFolderOf(avatarId);
             System.IO.Directory.CreateDirectory(folder);
-            string target = Path.Combine(folder, ModelFile(format));
+            return CopyHashed(sourcePath, Path.Combine(folder, ModelFile(format)), cancellationToken);
+        }
+
+        /// <summary>
+        /// Copies <paramref name="sourcePath"/> to the new file <paramref name="target"/> and returns the SHA-256 of
+        /// what was copied; one pass reads the file for both.
+        /// </summary>
+        public static string CopyHashed(string sourcePath, string target, CancellationToken cancellationToken)
+        {
             using (var hash = SHA256.Create())
             using (var input = new FileStream(sourcePath, FileMode.Open, FileAccess.Read, FileShare.Read, CopyBufferBytes, FileOptions.SequentialScan))
             using (var output = new FileStream(target, FileMode.CreateNew, FileAccess.Write, FileShare.None, CopyBufferBytes))

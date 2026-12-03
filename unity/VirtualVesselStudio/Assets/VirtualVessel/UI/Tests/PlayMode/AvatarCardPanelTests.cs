@@ -1031,6 +1031,66 @@ namespace VirtualVessel.UI.Tests
                 MeshesSet.Add((path, shown));
             }
 
+            public ObservableValue<IReadOnlyList<AvatarOutfitView>> OutfitsValue { get; } = new ObservableValue<IReadOnlyList<AvatarOutfitView>>(Array.Empty<AvatarOutfitView>());
+
+            public ObservableValue<bool> CanWearOutfitsValue { get; } = new ObservableValue<bool>(false);
+
+            public IReadOnlyObservable<IReadOnlyList<AvatarOutfitView>> Outfits => OutfitsValue;
+
+            public IReadOnlyObservable<bool> CanWearOutfits => CanWearOutfitsValue;
+
+            /// <summary>What adding an outfit offers to choose from; null skips the choice.</summary>
+            public IReadOnlyList<OutfitCandidate> NextOutfits { get; set; }
+
+            public List<string> OutfitsAdded { get; } = new List<string>();
+
+            public List<string> OutfitCalls { get; } = new List<string>();
+
+            public async Task<OutfitImportResult> AddOutfitAsync(
+                string avatarId,
+                string path,
+                Func<IReadOnlyList<OutfitCandidate>, Task<OutfitCandidate>> choose,
+                Func<OutfitInfo, Task<bool>> confirm,
+                CancellationToken cancellationToken)
+            {
+                OutfitCandidate chosen = null;
+                if (NextOutfits != null)
+                {
+                    chosen = await choose(NextOutfits);
+                    if (chosen == null)
+                    {
+                        return OutfitImportResult.UserDeclined();
+                    }
+                }
+
+                var report = new AvatarImportReport(new[] { new AvatarImportFinding(AvatarImportTopic.OutfitBones, 40, string.Empty) }, Array.Empty<AvatarImportFinding>());
+                if (!await confirm(new OutfitInfo(chosen?.Name ?? "Outfit", chosen?.Report ?? report, Array.Empty<string>())))
+                {
+                    return OutfitImportResult.UserDeclined();
+                }
+
+                OutfitsAdded.Add(path);
+                return OutfitImportResult.Succeeded("outfit");
+            }
+
+            public Task<VirtualVessel.ProjectData.Records.CrudResult> RemoveOutfitAsync(string avatarId, string outfitId, CancellationToken cancellationToken)
+            {
+                OutfitCalls.Add($"remove {outfitId}");
+                return Task.FromResult(VirtualVessel.ProjectData.Records.CrudResult.Success);
+            }
+
+            public Task<VirtualVessel.ProjectData.Records.CrudResult> WearOutfitAsync(string avatarId, string outfitId, bool worn, CancellationToken cancellationToken)
+            {
+                OutfitCalls.Add($"wear {outfitId} {worn}");
+                return Task.FromResult(VirtualVessel.ProjectData.Records.CrudResult.Success);
+            }
+
+            public Task<VirtualVessel.ProjectData.Records.CrudResult> SetOutfitShapeAsync(string avatarId, string outfitId, string shape, bool on, CancellationToken cancellationToken)
+            {
+                OutfitCalls.Add($"shape {outfitId} {shape} {on}");
+                return Task.FromResult(VirtualVessel.ProjectData.Records.CrudResult.Success);
+            }
+
             public void Add(string id, string name)
             {
                 var license = new AvatarLicense { Authors = { "Author " + name }, AvatarPermission = AvatarPermission.Everyone };

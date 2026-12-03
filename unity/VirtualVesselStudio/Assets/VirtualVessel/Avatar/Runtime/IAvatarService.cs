@@ -4,6 +4,7 @@ using System.Threading;
 using System.Threading.Tasks;
 using UnityEngine;
 using VirtualVessel.Core.State;
+using VirtualVessel.ProjectData.Records;
 
 namespace VirtualVessel.Avatar
 {
@@ -91,6 +92,37 @@ namespace VirtualVessel.Avatar
 
         /// <summary>Shows or hides the mesh at <paramref name="path"/> and saves it with the avatar.</summary>
         void SetMeshShown(string path, bool shown);
+
+        /// <summary>
+        /// The outfits added to the avatar on the stream and how each stands (avatar outfits detailed design 5); empty
+        /// without an avatar on the stream.
+        /// </summary>
+        IReadOnlyObservable<IReadOnlyList<AvatarOutfitView>> Outfits { get; }
+
+        /// <summary>Whether the avatar on the stream can wear outfits from packages; VRM avatars cannot.</summary>
+        IReadOnlyObservable<bool> CanWearOutfits { get; }
+
+        /// <summary>
+        /// Adds an outfit package to <paramref name="avatarId"/>, which must be the avatar on the stream, and puts it
+        /// on (avatar outfits detailed design 8.1). <paramref name="choose"/> asks which outfit when the file holds
+        /// several that fit (a null answer cancels; null takes the best); <paramref name="confirm"/> is shown what
+        /// can be read and the terms files before it is added (false declines).
+        /// </summary>
+        Task<OutfitImportResult> AddOutfitAsync(
+            string avatarId,
+            string path,
+            Func<IReadOnlyList<OutfitCandidate>, Task<OutfitCandidate>> choose,
+            Func<OutfitInfo, Task<bool>> confirm,
+            CancellationToken cancellationToken);
+
+        /// <summary>Removes the outfit and its stored file; the avatar reloads without it. The UI asks first.</summary>
+        Task<CrudResult> RemoveOutfitAsync(string avatarId, string outfitId, CancellationToken cancellationToken);
+
+        /// <summary>Puts the outfit on or takes it off; the avatar reloads (system design 7.11 keeps no assembled result).</summary>
+        Task<CrudResult> WearOutfitAsync(string avatarId, string outfitId, bool worn, CancellationToken cancellationToken);
+
+        /// <summary>Keeps or undoes the outfit's change of the avatar's body shape <paramref name="shape"/>; the avatar reloads.</summary>
+        Task<CrudResult> SetOutfitShapeAsync(string avatarId, string outfitId, string shape, bool on, CancellationToken cancellationToken);
 
         /// <summary>How strongly the user's fingers bend the avatar's; the user's, kept when the avatar changes.</summary>
         IReadOnlyObservable<FingerTuning> FingerTuning { get; }

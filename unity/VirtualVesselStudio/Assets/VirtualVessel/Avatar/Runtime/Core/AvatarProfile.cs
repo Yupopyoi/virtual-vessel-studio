@@ -45,6 +45,9 @@ namespace VirtualVessel.Avatar
         /// <summary>The user's change to each material's look, by material key (6.11); a material left out keeps the author's.</summary>
         public Dictionary<string, MaterialLookOverride> Appearance { get; set; } = new Dictionary<string, MaterialLookOverride>();
 
+        /// <summary>The outfits added to this avatar, oldest first (avatar outfits detailed design 6.2); empty in older profiles.</summary>
+        public List<AvatarOutfit> Outfits { get; set; } = new List<AvatarOutfit>();
+
         public AvatarProfile Clone()
         {
             var copy = (AvatarProfile)MemberwiseClone();
@@ -60,6 +63,53 @@ namespace VirtualVessel.Avatar
                 }
             }
 
+            copy.Outfits = new List<AvatarOutfit>();
+            foreach (AvatarOutfit outfit in Outfits ?? new List<AvatarOutfit>())
+            {
+                if (outfit != null)
+                {
+                    copy.Outfits.Add(outfit.Clone());
+                }
+            }
+
+            return copy;
+        }
+    }
+
+    /// <summary>
+    /// One outfit added to an avatar, in its avatar-profile.json (avatar outfits detailed design 6.2). Its package
+    /// is kept in <c>outfits/&lt;OutfitId&gt;/source.unitypackage</c> of the avatar's folder. Which of its meshes show
+    /// is kept with the avatar's own meshes (<see cref="AvatarVrchatProfile.Meshes"/>).
+    /// </summary>
+    public sealed class AvatarOutfit
+    {
+        /// <summary>A GUID in the N format, like avatar ids, so it is a safe folder name.</summary>
+        public string OutfitId { get; set; }
+
+        /// <summary>The outfit's prefab name at adding.</summary>
+        public string DisplayName { get; set; }
+
+        /// <summary>The picked file's name, for reference only.</summary>
+        public string SourceFileName { get; set; }
+
+        public string Sha256 { get; set; }
+
+        /// <summary>UTC, ISO 8601.</summary>
+        public string ImportedAt { get; set; }
+
+        /// <summary>The outfit's prefab in the package.</summary>
+        public string PrefabGuid { get; set; }
+
+        /// <summary>Whether the avatar wears it.</summary>
+        public bool Worn { get; set; } = true;
+
+        /// <summary>The user's choice for the body shapes the outfit changes: 0 leaves a shape as the avatar has it.</summary>
+        public Dictionary<string, float> Shapes { get; set; } = new Dictionary<string, float>();
+
+        public AvatarOutfit Clone()
+        {
+            var copy = (AvatarOutfit)MemberwiseClone();
+            copy.Shapes = new Dictionary<string, float>(Shapes ?? new Dictionary<string, float>());
             return copy;
         }
     }
