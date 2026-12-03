@@ -42,6 +42,12 @@ namespace VirtualVessel.UI.Screens
         public const string TopicOtherToolComponents = "setup.avatar.topic.othertoolcomponents";
         public const string TopicContacts = "setup.avatar.topic.contacts";
         public const string TopicMissingReferences = "setup.avatar.topic.missingreferences";
+        public const string TopicOutfitBones = "setup.avatar.topic.outfitbones";
+        public const string TopicOutfitBodyShapes = "setup.avatar.topic.outfitbodyshapes";
+        public const string TopicOutfitFaceShapes = "setup.avatar.topic.outfitfaceshapes";
+        public const string TopicOutfitAnimations = "setup.avatar.topic.outfitanimations";
+        public const string TopicOutfitMenus = "setup.avatar.topic.outfitmenus";
+        public const string TopicOutfitOtherFeatures = "setup.avatar.topic.outfitotherfeatures";
     }
 
     /// <summary>
@@ -76,6 +82,12 @@ namespace VirtualVessel.UI.Screens
             [AvatarImportTopic.OtherToolComponents] = AvatarImportStrings.TopicOtherToolComponents,
             [AvatarImportTopic.Contacts] = AvatarImportStrings.TopicContacts,
             [AvatarImportTopic.MissingReferences] = AvatarImportStrings.TopicMissingReferences,
+            [AvatarImportTopic.OutfitBones] = AvatarImportStrings.TopicOutfitBones,
+            [AvatarImportTopic.OutfitBodyShapes] = AvatarImportStrings.TopicOutfitBodyShapes,
+            [AvatarImportTopic.OutfitFaceShapes] = AvatarImportStrings.TopicOutfitFaceShapes,
+            [AvatarImportTopic.OutfitAnimations] = AvatarImportStrings.TopicOutfitAnimations,
+            [AvatarImportTopic.OutfitMenus] = AvatarImportStrings.TopicOutfitMenus,
+            [AvatarImportTopic.OutfitOtherFeatures] = AvatarImportStrings.TopicOutfitOtherFeatures,
         };
 
         /// <summary>The line of each finding: its text key and count, in the report's order. Pure.</summary>
@@ -93,15 +105,21 @@ namespace VirtualVessel.UI.Screens
         /// </summary>
         public static VisualElement Report(AvatarModelInfo info, ILocalizer localizer)
         {
+            return Report(info.Report, info.TermsFiles, localizer);
+        }
+
+        /// <summary>The same report for an outfit, or anything else read from a package (avatar outfits detailed design 8.1).</summary>
+        public static VisualElement Report(AvatarImportReport findings, IReadOnlyList<string> termsFiles, ILocalizer localizer)
+        {
             var report = new ScrollView(ScrollViewMode.Vertical);
             report.AddToClassList(ReportClass);
             report.Add(Ui.Text(AvatarImportStrings.CheckTitle, "vv-bold", HeadingClass));
-            AddGroup(report, AvatarImportStrings.Readable, Lines(info.Report?.Readable), localizer);
-            AddGroup(report, AvatarImportStrings.Unreadable, Lines(info.Report?.Unreadable), localizer);
-            if (info.TermsFiles.Count > 0)
+            AddGroup(report, AvatarImportStrings.Readable, Lines(findings?.Readable), localizer);
+            AddGroup(report, AvatarImportStrings.Unreadable, Lines(findings?.Unreadable), localizer);
+            if (termsFiles != null && termsFiles.Count > 0)
             {
                 // File names are the author's, shown as written.
-                var terms = new Label(Text(localizer, AvatarImportStrings.TermsFiles, ("names", string.Join(", ", info.TermsFiles)))) { enableRichText = false };
+                var terms = new Label(Text(localizer, AvatarImportStrings.TermsFiles, ("names", string.Join(", ", termsFiles)))) { enableRichText = false };
                 terms.AddToClassList("vv-text-body");
                 terms.AddToClassList(LineClass);
                 report.Add(terms);

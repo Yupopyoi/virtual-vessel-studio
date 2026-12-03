@@ -700,6 +700,103 @@ namespace VirtualVessel.UI.Tests
             Assert.That(_avatars.Imported, Is.Not.Empty);
         }
 
+        [UnityTest]
+        public IEnumerator Outfits_ShowOnlyForAvatarsThatCanWearThem_AndTheirSwitchesChangeTheAvatar()
+        {
+            _avatars.Add("a", "A");
+            AvatarOutfitsView view = _root.Content.Q<AvatarCard>().Outfits;
+            yield return null;
+            Assert.That(view.resolvedStyle.display, Is.EqualTo(DisplayStyle.None), "Hidden for a VRM avatar.");
+
+            _avatars.CanWearOutfitsValue.Value = true;
+            _avatars.OutfitsValue.Value = new[]
+            {
+                new AvatarOutfitView("o1", "Dress", AvatarOutfitStatus.Worn, new[] { new AvatarOutfitShapeView("Shrink_Chest", true, true) }),
+                new AvatarOutfitView("o2", "Coat", AvatarOutfitStatus.Failed, Array.Empty<AvatarOutfitShapeView>()),
+                new AvatarOutfitView("o3", "Hat", AvatarOutfitStatus.Missing, Array.Empty<AvatarOutfitShapeView>()),
+            };
+            yield return null;
+            Assert.That(view.resolvedStyle.display, Is.EqualTo(DisplayStyle.Flex));
+            Assert.That(view.Query(className: AvatarOutfitsView.RowClass).ToList(), Has.Count.EqualTo(3));
+            Assert.That(view.WornToggles["o1"].value, Is.True);
+            Assert.That(view.WornToggles["o2"].value, Is.True, "A failed outfit is still asked to be worn.");
+            Assert.That(view.WornToggles.ContainsKey("o3"), Is.False, "A missing outfit cannot be put on, only removed.");
+            Assert.That(view.Query<StatusChip>().ToList().Select(c => c.Status), Is.EqualTo(new[] { StatusKind.Error, StatusKind.Warning }), "Status by shape, color, and text.");
+            Assert.That(view.Query(className: AvatarOutfitsView.ShapeRowClass).ToList(), Has.Count.EqualTo(1));
+
+            view.WornToggles["o1"].value = false;
+            view.Q(className: AvatarOutfitsView.ShapeRowClass).Q<SwitchToggle>().value = false;
+            Assert.That(_avatars.OutfitCalls, Is.EqualTo(new[] { "wear o1 False", "shape o1 Shrink_Chest False" }));
+        }
+
+        [UnityTest]
+        public IEnumerator AddingAnOutfit_AsksWhichOne_ThenShowsItsReport_BeforeAdding()
+        {
+            _avatars.Add("a", "A");
+            _avatars.CanWearOutfitsValue.Value = true;
+            var report = new AvatarImportReport(
+                new[] { new AvatarImportFinding(AvatarImportTopic.OutfitBones, 63, string.Empty) },
+                new[] { new AvatarImportFinding(AvatarImportTopic.OutfitMenus, 1, string.Empty) });
+            _avatars.NextOutfits = new[]
+            {
+                new OutfitCandidate("c1", "Dress", "Assets/Outfit/Saji/Dress.prefab", 1f, report),
+                new OutfitCandidate("c2", "Dress", "Assets/Outfit/Other/Dress.prefab", 0.5f, report),
+            };
+            _files.Path = @"C:\outfits\Dress.unitypackage";
+            _files.Extension = ".unitypackage";
+            AvatarOutfitsView view = _root.Content.Q<AvatarCard>().Outfits;
+            yield return null;
+
+            Submit(view.AddButton);
+            yield return null;
+            yield return null;
+
+            SelectField choice = _root.Dialogs.Current.Q<SelectField>();
+            Assert.That(choice.value, Is.EqualTo("c1"), "The best fitting first.");
+            choice.value = "c2";
+            Submit(_root.Dialogs.Current.Confirm);
+            yield return null;
+            yield return null;
+
+            var lines = _root.Dialogs.Current.Query<Label>(className: AvatarImportView.LineClass).ToList().Select(l => l.text).ToList();
+            Assert.That(lines.Any(l => l.Contains("63")), Is.True, "What is fitted.");
+            Assert.That(lines.Any(l => l.Contains("1")), Is.True, "What cannot be used yet.");
+            Submit(_root.Dialogs.Current.Confirm);
+            yield return null;
+            yield return null;
+
+            Assert.That(_avatars.OutfitsAdded, Is.EqualTo(new[] { @"C:\outfits\Dress.unitypackage" }));
+        }
+
+        [UnityTest]
+        public IEnumerator RemovingAnOutfit_AsksFirst()
+        {
+            _avatars.Add("a", "A");
+            _avatars.CanWearOutfitsValue.Value = true;
+            _avatars.OutfitsValue.Value = new[] { new AvatarOutfitView("o1", "Dress", AvatarOutfitStatus.Off, Array.Empty<AvatarOutfitShapeView>()) };
+            AvatarOutfitsView view = _root.Content.Q<AvatarCard>().Outfits;
+            yield return null;
+            ActionButton remove = view.Q(className: AvatarOutfitsView.RowClass).Q<ActionButton>();
+
+            Submit(remove);
+            yield return null;
+            Assert.That(_root.Dialogs.Current, Is.Not.Null);
+            Assert.That(_avatars.OutfitCalls, Is.Empty, "Nothing removed before the answer.");
+            Submit(_root.Dialogs.Current.Confirm);
+            yield return null;
+            yield return null;
+
+            Assert.That(_avatars.OutfitCalls, Is.EqualTo(new[] { "remove o1" }));
+        }
+
+        [Test]
+        public void OutfitCandidates_AreNamedWithTheirFolder()
+        {
+            var report = new AvatarImportReport(Array.Empty<AvatarImportFinding>(), Array.Empty<AvatarImportFinding>());
+            Assert.That(AvatarOutfitsView.CandidateText(new OutfitCandidate("c", "Dress", "Assets/Outfit/PC/Dress.prefab", 1f, report)), Is.EqualTo("Dress (Outfit/PC)"));
+            Assert.That(AvatarOutfitsView.CandidateText(new OutfitCandidate("c", "Dress", "Assets/Dress.prefab", 1f, report)), Is.EqualTo("Dress"));
+        }
+
         [Test]
         public void ReportLines_TurnEachFindingIntoItsKey_WithTheCount()
         {
@@ -844,12 +941,15 @@ namespace VirtualVessel.UI.Tests
         {
             public string Path { get; set; }
 
+            /// <summary>The file type the dialog is expected to offer.</summary>
+            public string Extension { get; set; } = ".vrm";
+
             public int Opened { get; private set; }
 
             public Task<string> OpenAsync(FileDialogOptions options)
             {
                 Opened++;
-                Assert.That(options.Filters.Single().Extensions, Is.EqualTo(new[] { ".vrm" }));
+                Assert.That(options.Filters.Single().Extensions, Is.EqualTo(new[] { Extension }));
                 return Task.FromResult(Path);
             }
 

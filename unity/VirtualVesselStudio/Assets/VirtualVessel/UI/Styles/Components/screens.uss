@@ -385,6 +385,41 @@
 }
 
 /* A mesh of the avatar in use: its name, then the switch at the right (setup.md 5). */
+/* An outfit: its name, a chip when it is not on as asked, the on-or-off switch, and removing it. */
+.vv-avatar-outfits__row {
+    flex-direction: row;
+    align-items: center;
+    flex-wrap: wrap;
+    padding: var(--vv-space-xs) 0;
+}
+
+.vv-avatar-outfits__name {
+    flex-grow: 1;
+    flex-shrink: 1;
+    white-space: normal;
+    color: var(--vv-color-text);
+    margin-right: var(--vv-space-s);
+}
+
+.vv-avatar-outfits__row > .vv-chip,
+.vv-avatar-outfits__row > .vv-switch {
+    margin-right: var(--vv-space-s);
+}
+
+/* The body shapes an outfit changes, set in under it. */
+.vv-avatar-outfits__shape {
+    flex-direction: row;
+    align-items: center;
+    justify-content: space-between;
+    padding: var(--vv-space-xs) 0 var(--vv-space-xs) var(--vv-space-l);
+}
+
+.vv-avatar-outfits__shape > Label {
+    flex-shrink: 1;
+    white-space: normal;
+    color: var(--vv-color-text-2);
+}
+
 .vv-avatar-look__mesh {
     flex-direction: row;
     align-items: center;

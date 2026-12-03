@@ -239,6 +239,10 @@ namespace VirtualVessel.UI.Screens
             _format.AddToClassList("vv-text-body");
             card.Add(Ui.ControlRow(AvatarStrings.Format, _format, helpKey: AvatarStrings.FormatHelp));
 
+            // Outfits of the avatar in use; shown only for avatars that can wear them.
+            Outfits = new AvatarOutfitsView(avatars, files);
+            card.Add(Outfits);
+
             // What the user can change on the avatar in use: its sway and its expression clips.
             // The fine tuning sits in a closed group, as most users never need it (user's decision, 2026-12-01).
             Advanced = Ui.Card(AvatarStrings.Advanced, alternate: true, collapsible: true);
@@ -271,6 +275,9 @@ namespace VirtualVessel.UI.Screens
 
         /// <summary>"Use the sample avatar"; hidden when the application has no sample.</summary>
         public ActionButton SampleButton { get; }
+
+        /// <summary>The outfits of the avatar in use.</summary>
+        public AvatarOutfitsView Outfits { get; }
 
         /// <summary>The sway, expression clips, look, and shown parts of the avatar in use.</summary>
         public AvatarAdjustmentsView Adjustments { get; }
