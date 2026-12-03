@@ -1,6 +1,6 @@
 # Separately Sold Outfits Detailed Design
 
-Status: approved (2026-12-03) and reflected in system design 7.3 and 7.11. Keeping outfits per avatar (6.1) is the user's decision too.
+Status: approved (2026-12-03) and reflected in system design 7.3 and 7.11. Keeping outfits per avatar (6.1) is the user's decision too. Implemented (2026-12-04); where the implementation differs from the first draft, this document says what was built and why (6.2, 6.4, 7).
 
 ## 1. Purpose
 
@@ -40,8 +40,12 @@ Outfit fitted to the avatar's bones → spring bones, constraints, and looks are
 | `OutfitScanner` | [2] | static | Finds the prefabs in a package that can be worn (with an MA Merge Armature or Outfit Root, or bone names matching the avatar) and ranks them by the share of matching bones |
 | `ModularAvatarReader` | [2] | static, pure | Reads MA components from a prefab's YAML into an `OutfitPlan` |
 | `OutfitPlan` | Core | immutable data | How bones are matched, where objects attach, body shape changes, copied face shapes, mesh settings, initial visibility, unreadable items |
-| `OutfitAssembler` | Core | static | Applies an `OutfitPlan` to the avatar's `Transform` tree (rebinding bones, reparenting, BlendShapes, removing triangles) |
+| `OutfitAssembler` | Core | static | Applies an `OutfitPlan` to the avatar's `Transform` tree (moving matched bones under the avatar's, attaching, BlendShapes, removing triangles); `OutfitAvatar` is the avatar it applies to |
+| `OutfitInference` | Core | static, pure | Finds the bone root, prefix, and suffix of an outfit without MA (6.4) |
 | `OutfitStore` | Core | class | Stores and deletes `Avatars/<AvatarId>/outfits/<OutfitId>/` |
+| `OutfitImporter` | Core | internal class | Registration (8.1): scanning, choosing, confirming, storing |
+| `AvatarOutfits` | Core | static, pure | The profile's outfit list: adding, removing, wearing, shape choices, and the rows shown (`AvatarOutfitView`) |
+| `VrchatOutfitSource`, `VrchatOutfits` | [2] | internal | Reading an outfit's package and building it on the avatar while the avatar loads (8.2) |
 
 ## 5. Public API (added to IAvatarService)
 
@@ -51,9 +55,12 @@ Task<OutfitImportResult> AddOutfitAsync(string avatarId, string path,
     Func<OutfitInfo, Task<bool>> confirm, CancellationToken cancellationToken);
 Task<CrudResult> RemoveOutfitAsync(string avatarId, string outfitId, CancellationToken cancellationToken);
 Task<CrudResult> WearOutfitAsync(string avatarId, string outfitId, bool worn, CancellationToken cancellationToken);
+Task<CrudResult> SetOutfitShapeAsync(string avatarId, string outfitId, string shape, bool on, CancellationToken cancellationToken);
+IReadOnlyObservable<IReadOnlyList<AvatarOutfitView>> Outfits { get; }   // the avatar in use: status (Worn, Off, Failed, Missing) and body shapes
+IReadOnlyObservable<bool> CanWearOutfits { get; }                       // true for avatars registered from a unitypackage
 ```
 
-- Failures return a `CrudResult` (system design 6.31).
+- Failures return a `CrudResult` (system design 6.31). Changes apply to the avatar on the stream only; another avatar, or one still loading, returns `Busy`.
 - Wearing and taking off reload the avatar (as 7.11 says, the assembled result is not stored).
 
 ## 6. Data model
@@ -78,14 +85,15 @@ Avatars/<AvatarId>/
     "outfitId": "…", "displayName": "…", "sourceFileName": "….unitypackage",
     "sha256": "…", "importedAt": "…", "prefabGuid": "…",
     "worn": true,
-    "parts": { "<path in the outfit>": false },
     "shapes": { "<body shape name>": 0.0 }
   }
 ]
 ```
 
 - Additive only; an older profile without it means "no outfits". `schemaVersion` stays. Unknown items are kept, not dropped (CLAUDE.md 25).
-- `parts` holds only the visibility the user changed, and `shapes` only the body shapes the user changed.
+- `shapes` holds only the body shapes the user turned off (0 = off; a missing key means as the outfit's author set it).
+- The visibility of an outfit's parts needs no field of its own: the parts are meshes of the assembled avatar, kept in the existing `vrchat.meshes` by their path (the first draft had a `parts` field).
+- Unknown items at the top of the profile are kept; unknown items inside an outfit entry are not yet (17).
 
 ### 6.3 OutfitPlan
 
@@ -102,17 +110,20 @@ Avatars/<AvatarId>/
 
 ### 6.4 Outfits without MA
 
-When a prefab has no Merge Armature, the child holding a bone with the avatar's `Hips` name (apart from a prefix and suffix) is taken as the bone root and matched the same way. The prefix and suffix come from how the `Hips` names differ, following MA's `InferPrefixSuffix`.
+When a prefab has no Merge Armature, an object with the avatar's `Hips` name (apart from a prefix and suffix), at most 6 levels deep, is taken as the outfit's hips, and its parent as the bone root; they are matched the same way. The prefix and suffix come from how the `Hips` names differ, following MA's `InferPrefixSuffix`.
+
+When several objects qualify, the one with the most bones matching the avatar's hierarchy wins (each name, without the prefix and suffix, must exist at the same place under the avatar's hips), then the shallower, then the shorter path. An outfit that adds a short stub chain (such as `Armature/Hips/Spine/Chest/Neck` for an accessory) beside its real armature found the stub by depth alone; this rule was added after a real outfit did so.
 
 ## 7. Matching bones (OutfitAssembler)
 
 The result is the same as MA's Merge Armature (per MA's documentation and source; MIT).
 
 1. Walk the outfit's bone tree from the top. With the prefix and suffix removed from a name, a child of the corresponding avatar bone with the same name is its match.
-2. Matched bones: the outfit meshes' bone references are rebound to the avatar's bones. The outfit bones' positions are not used and the meshes' bindposes stay (as MA's default, positions are not fitted again).
-3. Unmatched bones (such as the outfit's own spring bones): moved under the matched parent bone, keeping their position within the outfit.
+2. Matched bones: each is moved under its avatar bone, keeping its world pose, and the outfit's meshes keep their bone references and bindposes. The skin follows the avatar's bone through it. For an outfit made for the avatar the two bones sit at the same place, so the result equals MA's rebinding; an offset the author left (a hair piece a few centimeters off) stays, as MA keeps it too. The first draft rebound the meshes to the avatar's bones; moving the bones was chosen because spring bones, constraints, and Bone Proxy targets of the outfit keep pointing at the same objects.
+3. Unmatched bones (such as the outfit's own spring bones): stay under their parent, which has moved with it, keeping their position within the outfit.
 4. Objects under bones that are not bones (accessories and the like) move under the corresponding bone the same way.
 5. Spring bones (PhysBone) and constraints are built by the existing flow on the moved `Transform`s.
+6. Only the avatar's own objects are matched, never another outfit's: two outfits with the same bone names both go onto the avatar's bones.
 
 Body shapes: `Set` applies the weight. `Delete` removes, from a copy of the avatar's mesh, the triangles with a vertex the shape moves (by more than the threshold), so skin does not poke through clothes. The user can change each shape (`shapes`).
 
@@ -156,7 +167,9 @@ One line per outfit: the counts of matched and unmatched bones, the count of unr
 
 - `ModularAvatarReader`, `OutfitScanner`'s ranking, 6.4's prefix and suffix, and triangle removal are pure functions, checked with YAML and meshes made for the tests (`TestPackages`).
 - `OutfitAssembler` is checked on a small bone tree: rebinding, reparenting, and keeping bindposes.
-- A real outfit: one that fits an avatar the user owns, compared with Unity (with MA) by bone and vertex positions (an explicit test; outfits stay out of the repository).
+- A real outfit: `VrchatOutfitPackageTests` (explicit; the packages stay outside the repository and are named by `VV_OUTFIT_AVATAR`, `VV_OUTFIT_AVATAR_NAME`, and `VV_OUTFIT_PACKAGES`) puts every outfit of the packages on the avatar and checks that each merged bone sits on its avatar bone. In place of a comparison with Unity, a merged bone's distance from the avatar's bone is the measure: 0 for an outfit made for the avatar.
+- Results (2026-12-04, a free avatar and 7 free packages, 19 outfits with and without MA): all loaded; merged bones at 0.00 cm except two hair and tail pieces at 3.6 and 4.6 cm, offsets their authors left. A dress without MA merged 63 bones. Loading took about 2.2 s for the avatar alone and 2.3 to 4.8 s with one outfit.
+- `AvatarService` and the avatar Card (UI PlayMode) are checked with fakes: adding, wearing, shape switches, removing, and reloads.
 
 ## 15. Performance
 
@@ -165,13 +178,18 @@ An outfit is expected to add 0.2 to 1 second to loading (from the avatars' resul
 ## 16. Directory / namespace
 
 ```text
-Avatar/Runtime/Outfits/   OutfitPlan, OutfitAssembler, OutfitStore (VirtualVessel.Avatar.Outfits)
-Avatar/Vrchat/Outfits/    OutfitScanner, ModularAvatarReader (VirtualVessel.Avatar.Vrchat)
+Avatar/Runtime/Outfits/   OutfitPlan, OutfitAssembler, OutfitInference, OutfitStore, OutfitImporter (VirtualVessel.Avatar.Outfits);
+                          OutfitContracts, AvatarOutfitViews (VirtualVessel.Avatar)
+Avatar/Vrchat/Outfits/    OutfitScanner, ModularAvatarReader, VrchatOutfitSource, VrchatOutfits (VirtualVessel.Avatar.Vrchat)
+UI/Runtime/Screens/       AvatarOutfitsView (the outfit section of the avatar Card)
 ```
 
 ## 17. Open issues
 
-- A real outfit to check with (one fitting any of the user's five avatars).
+- Japanese text of the outfit section awaits the user's proofreading.
+- An outfit folder may be left behind if the app ends between storing it and saving the profile.
+- The avatar used to rank candidates at registration includes the outfits already worn.
+- Unknown items inside an outfit entry of the profile are not kept yet.
 - Outfit parts switched by MA menus (at first, replaced by the initial visibility and the user's visibility switches).
 - Mesh Cutter, conditional reactions (Reactive Components), Merge Animator.
 - Outfits on VRM avatars.

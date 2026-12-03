@@ -406,6 +406,7 @@ public sealed class MaterialLook
 
 1. `.cache/`を確かめ、なければ`source.unitypackage`から作る（別のThread）。
 2. プレハブを開き、入れ子を解く（[4]）。VRChatのアバター設定を読む（[2]）。
+   - 入れ子のプレハブのObjectへの参照は、Unityが書くとおり`(元でのID ^ インスタンスのID) & long.MaxValue`のIDを使う。最上位のbitが消え、モデルのIDは最上位のbitが立ちうるHashなので、両方の候補を試す（`UnityFileId.InSource`）。人型でないモデルの`.meta`にはObjectの一覧がないため、FBXから求めたID（6.4）を解く側に渡す（`PrefabResolver.KnowModelObjects`）。Modular Avatarの衣装のプレハブVariantで見つかった（2026-12-04）。
 3. FBXを読む（[5]、Nativeは別のThread、Objectの作成はMain Thread）。
 4. プレハブの上書き（位置、回転、名前、表示、マテリアル）をFBXの木に当てる。参照はfileIDで解く（6.4）。解けない上書きは、Unityと同じく無視する。
    - 実装：`PrefabModifications`（[4]）が、プレハブとその元のプレハブ（Variant、入れ子）の`m_Modifications`のうち、モデルのObjectを指すものを、内側のプレハブから順に集める（外側の値が勝つ）。`VrchatModelOverrides`（[2]）が、名前、表示（`m_IsActive`）、位置・回転・拡大率、Rendererの有効、BlendShapeの重み、マテリアルの枠を当てる。

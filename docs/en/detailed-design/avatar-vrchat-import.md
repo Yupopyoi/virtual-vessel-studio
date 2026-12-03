@@ -406,6 +406,7 @@ As in 6.2. Reading the contents and the check assembly are split between another
 
 1. Check `.cache/`, and build it from `source.unitypackage` if missing (on another thread).
 2. Open the prefab and resolve nesting ([4]). Read the VRChat avatar descriptor ([2]).
+   - A reference to an object of a nested prefab instance uses the ID `(ID in the source ^ instance ID) & long.MaxValue`, as Unity writes it. As this loses the top bit and model IDs are hashes that may have it set, both candidates are tried (`UnityFileId.InSource`). A non-humanoid model's `.meta` lists no objects, so the IDs computed from the FBX (6.4) are given to the resolver (`PrefabResolver.KnowModelObjects`). Found with outfit prefab variants of Modular Avatar (2026-12-04).
 3. Read the FBX ([5]; native on another thread, object creation on the main thread).
 4. Apply the prefab overrides (position, rotation, name, visibility, materials) to the FBX tree. References are resolved by fileID (6.4). Overrides that cannot be resolved are ignored, as in Unity.
    - Implementation: `PrefabModifications` ([4]) collects the entries of `m_Modifications` in the prefab and the prefabs it comes from (variants, nesting) that point at the model's objects, innermost prefab first (an outer value wins). `VrchatModelOverrides` ([2]) applies names, visibility (`m_IsActive`), positions, rotations, scales, renderer enabling, blend shape weights, and material slots.

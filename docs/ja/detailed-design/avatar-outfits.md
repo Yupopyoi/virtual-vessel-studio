@@ -1,6 +1,6 @@
 # 別売りの衣装（着せ替え） 詳細設計
 
-状態：承認済み（2026-12-03）。方式設計7.3、7.11に反映した。衣装をアバターごとに持つ（6.1）のも利用者の決定。
+状態：承認済み（2026-12-03）。方式設計7.3、7.11に反映した。衣装をアバターごとに持つ（6.1）のも利用者の決定。実装済み（2026-12-04）。最初の案と実装が違うところは、作ったものとその理由を書いた（6.2、6.4、7）。
 
 ## 1. 目的
 
@@ -40,8 +40,12 @@ OutfitPlan + 衣装のObject
 | `OutfitScanner` | [2] | static | パッケージのプレハブから、着せられるもの（MAのMerge ArmatureかOutfit Rootがある、または骨の名前がアバターと合う）を探し、合う骨の割合で並べる |
 | `ModularAvatarReader` | [2] | static、純粋 | プレハブのYAMLからMAの部品を読み、`OutfitPlan`を作る |
 | `OutfitPlan` | Core | 不変のData | 骨の合わせ方、付ける先、体の形の変更、表情の形の写し、Meshの設定、最初の表示、読めないもの |
-| `OutfitAssembler` | Core | static | `OutfitPlan`をアバターの`Transform`の木に当てる（骨の付け替え、親の付け替え、BlendShape、三角形の削除） |
+| `OutfitAssembler` | Core | static | `OutfitPlan`をアバターの`Transform`の木に当てる（合った骨をアバターの骨の下へ移す、付ける、BlendShape、三角形の削除）。当てる先のアバターは`OutfitAvatar` |
+| `OutfitInference` | Core | static、純粋 | MAを使わない衣装の骨の根と前後の文字を求める（6.4） |
 | `OutfitStore` | Core | Class | `Avatars/<AvatarId>/outfits/<OutfitId>/`の保存と削除 |
+| `OutfitImporter` | Core | internal Class | 登録（8.1）：探す、選ぶ、確かめる、保存する |
+| `AvatarOutfits` | Core | static、純粋 | Profileの衣装の一覧：追加、削除、着る、体の形の選択、表示する行（`AvatarOutfitView`） |
+| `VrchatOutfitSource`、`VrchatOutfits` | [2] | internal | 衣装のパッケージを読み、アバターの読み込みの中で着せる（8.2） |
 
 ## 5. Public API（IAvatarServiceへの追加）
 
@@ -51,9 +55,12 @@ Task<OutfitImportResult> AddOutfitAsync(string avatarId, string path,
     Func<OutfitInfo, Task<bool>> confirm, CancellationToken cancellationToken);
 Task<CrudResult> RemoveOutfitAsync(string avatarId, string outfitId, CancellationToken cancellationToken);
 Task<CrudResult> WearOutfitAsync(string avatarId, string outfitId, bool worn, CancellationToken cancellationToken);
+Task<CrudResult> SetOutfitShapeAsync(string avatarId, string outfitId, string shape, bool on, CancellationToken cancellationToken);
+IReadOnlyObservable<IReadOnlyList<AvatarOutfitView>> Outfits { get; }   // 使っているアバターの衣装：状態（着ている、脱いでいる、失敗、ファイルなし）と体の形
+IReadOnlyObservable<bool> CanWearOutfits { get; }                       // unitypackageから登録したアバターでtrue
 ```
 
-- 失敗は`CrudResult`で返す（方式設計6.31）。
+- 失敗は`CrudResult`で返す（方式設計6.31）。変えられるのは配信に出ているアバターだけで、ほかのアバターや読み込み中のときは`Busy`を返す。
 - 着る・脱ぐは、アバターを読み直して反映する（7.11のとおり、組み立てた結果は保存しない）。
 
 ## 6. Data Model
@@ -78,14 +85,15 @@ Avatars/<AvatarId>/
     "outfitId": "…", "displayName": "…", "sourceFileName": "….unitypackage",
     "sha256": "…", "importedAt": "…", "prefabGuid": "…",
     "worn": true,
-    "parts": { "<衣装の中のPath>": false },
     "shapes": { "<体の形の名前>": 0.0 }
   }
 ]
 ```
 
 - 足すだけの項目で、ない古いProfileは「衣装なし」。`schemaVersion`は変えない。知らない項目は消さずに残す（CLAUDE.md 25）。
-- `parts`は利用者が変えた表示だけ、`shapes`は利用者が変えた体の形だけを持つ。
+- `shapes`は利用者が切った体の形だけを持つ（0が切った状態。Keyがなければ衣装の作者の設定のまま）。
+- 衣装の部品の表示には専用の項目を持たない。部品は組み立てたアバターのMeshなので、今の`vrchat.meshes`にPathで持つ（最初の案には`parts`があった）。
+- Profileの最上位の知らない項目は残す。衣装の項目の中の知らない項目は、まだ残さない（17）。
 
 ### 6.3 OutfitPlan
 
@@ -102,17 +110,20 @@ Avatars/<AvatarId>/
 
 ### 6.4 MAを使わない衣装
 
-プレハブにMerge Armatureがないとき、子のうち、アバターの`Hips`と同じ名前（前後の文字を除いて）の骨を持つものを骨の根とし、同じ合わせ方にする。前後の文字は、MAの`InferPrefixSuffix`と同じ考え方で、`Hips`の名前の違いから求める。
+プレハブにMerge Armatureがないとき、アバターの`Hips`と同じ名前（前後の文字を除いて）で、深さ6までのObjectを衣装の腰とし、その親を骨の根として、同じ合わせ方にする。前後の文字は、MAの`InferPrefixSuffix`と同じ考え方で、`Hips`の名前の違いから求める。
+
+当てはまるObjectが複数あるときは、アバターの骨の並びと合う骨の多いものを選ぶ（前後の文字を除いた名前が、アバターの腰の下の同じ場所にあること）。同じなら浅いもの、次にPathの短いもの。飾りのために短い骨の並び（`Armature/Hips/Spine/Chest/Neck`等）を本物の骨の横に足した衣装では、深さだけで選ぶとそちらを選んでしまった。実物の衣装でそうなったため、この決め方を足した。
 
 ## 7. 骨の合わせ方（OutfitAssembler）
 
 MAのMerge Armatureと同じ結果にする（MAの説明書と源のとおり。MIT）。
 
 1. 衣装の骨の木を上から辿る。名前から前後の文字を除き、対応するアバターの骨の子に同じ名前があれば、その骨に合わせる。
-2. 合った骨：衣装のMeshの骨の参照を、アバターの骨へ付け替える。衣装の骨の位置は使わず、Meshのbindposeはそのまま（MAの既定と同じく、位置を合わせ直さない）。
-3. 合わない骨（衣装だけの揺れものの骨等）：合った親の骨の下へ、衣装の中での位置のまま移す。
+2. 合った骨：その骨を、世界での位置と向きを保ったまま、アバターの骨の下へ移す。衣装のMeshの骨の参照とbindposeはそのまま。肌は移した骨を通してアバターの骨に付いて動く。アバター向けに作られた衣装では2つの骨は同じ場所にあるので、MAの付け替えと同じ結果になる。作者が残したずれ（数cmずれた髪の飾り等）は、MAと同じく残る。最初の案はMeshをアバターの骨へ付け替えるものだった。骨を移す方にしたのは、衣装の揺れもの、コンストレイント、Bone Proxyの先が同じObjectを指したままで済むため。
+3. 合わない骨（衣装だけの揺れものの骨等）：一緒に移った親の下に、衣装の中での位置のまま残る。
 4. 骨の下の、骨でないObject（飾り等）も、同じく対応する骨の下へ移す。
 5. 揺れもの（PhysBone）とコンストレイントは、移したあとの`Transform`で、今の流れのまま作る。
+6. 合わせる先はアバター自身のObjectだけで、ほかの衣装の骨には合わせない。同じ骨の名前の衣装を2つ着ても、どちらもアバターの骨に付く。
 
 体の形：`Set`は重みを当てる。`Delete`は、その形で動く頂点（移動が閾値より大きい）を含む三角形を、アバターのMeshの複製から外す（服の下の肌が突き抜けないように）。利用者は形ごとに変えられる（`shapes`）。
 
@@ -156,7 +167,9 @@ MAのMerge Armatureと同じ結果にする（MAの説明書と源のとおり�
 
 - `ModularAvatarReader`、`OutfitScanner`の並べ方、6.4の前後の文字、三角形の削除は、純粋な関数として、テスト用に作ったYAMLとMeshで確かめる（`TestPackages`）。
 - `OutfitAssembler`は、小さな骨の木で、付け替え、親の付け替え、bindposeを保つことを確かめる。
-- 実物の衣装：利用者の持つアバターに合う衣装で、Unity（MAつき）で着せた形と、骨の位置と頂点の位置を比べる（明示のテスト。衣装はリポジトリに入れない）。
+- 実物の衣装：`VrchatOutfitPackageTests`（明示のテスト。パッケージはリポジトリの外に置き、`VV_OUTFIT_AVATAR`、`VV_OUTFIT_AVATAR_NAME`、`VV_OUTFIT_PACKAGES`で指す）で、パッケージのすべての衣装をアバターに着せ、合わせた骨がアバターの骨の上にあることを確かめる。Unityとの比較の代わりに、合わせた骨とアバターの骨の距離を物差しにする（アバター向けの衣装なら0）。
+- 結果（2026-12-04。無料のアバター1体と無料のパッケージ7つ、MAありとなしの衣装19着）：すべて読み込めた。合わせた骨は0.00cm。例外は髪と尻尾の飾りの3.6cmと4.6cmで、作者が残したずれ。MAを使わないドレスは63本の骨を合わせた。読み込みは、アバターだけで約2.2秒、衣装1つで2.3〜4.8秒。
+- `AvatarService`とアバターのCard（UIのPlayMode）は、偽物を使って、追加、着る、体の形の切り替え、削除、読み直しを確かめる。
 
 ## 15. 性能
 
@@ -165,13 +178,18 @@ MAのMerge Armatureと同じ結果にする（MAの説明書と源のとおり�
 ## 16. Directory / Namespace
 
 ```text
-Avatar/Runtime/Outfits/   OutfitPlan、OutfitAssembler、OutfitStore（VirtualVessel.Avatar.Outfits）
-Avatar/Vrchat/Outfits/    OutfitScanner、ModularAvatarReader（VirtualVessel.Avatar.Vrchat）
+Avatar/Runtime/Outfits/   OutfitPlan、OutfitAssembler、OutfitInference、OutfitStore、OutfitImporter（VirtualVessel.Avatar.Outfits）、
+                          OutfitContracts、AvatarOutfitViews（VirtualVessel.Avatar）
+Avatar/Vrchat/Outfits/    OutfitScanner、ModularAvatarReader、VrchatOutfitSource、VrchatOutfits（VirtualVessel.Avatar.Vrchat）
+UI/Runtime/Screens/       AvatarOutfitsView（アバターのCardの衣装の欄）
 ```
 
 ## 17. 未決事項
 
-- 確かめに使う実物の衣装（利用者の持つ5体のどれかに合うもの）。
+- 衣装の欄の日本語の文章は、利用者の校正待ち。
+- 衣装を保存してからProfileを保存するまでにアプリが終わると、衣装のFolderが残ることがある。
+- 登録のときに候補を並べる基準のアバターに、すでに着ている衣装が含まれる。
+- Profileの衣装の項目の中の知らない項目は、まだ残さない。
 - MAのメニューで切り替える衣装の部品（最初は「最初の表示」と、利用者の表示の切り替えで代える）。
 - Mesh Cutter、条件つきの反応（Reactive Component）、Merge Animator。
 - VRMのアバターへの着せ替え。
