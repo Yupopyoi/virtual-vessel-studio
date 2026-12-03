@@ -257,8 +257,32 @@ namespace VirtualVessel.Avatar.Vrchat
         /// </summary>
         internal static VrchatSpringBones Build(VrchatMotionSetup setup, Transform root, Func<SpringObject, Transform> find, List<Object> created)
         {
+            return Build(new[] { (setup, find) }, root, created);
+        }
+
+        /// <summary>
+        /// The same for several setups, each with how it finds its objects: the avatar's and its worn outfits'
+        /// (avatar outfits detailed design 7). A bone already moved by an earlier setup stays with it.
+        /// </summary>
+        internal static VrchatSpringBones Build(IReadOnlyList<(VrchatMotionSetup Setup, Func<SpringObject, Transform> Find)> parts, Transform root, List<Object> created)
+        {
             var springs = new List<FastSpringBoneSpring>();
             var claimed = new HashSet<Transform>();
+            int skipped = 0, physBones = 0, colliders = 0;
+            foreach ((VrchatMotionSetup setup, Func<SpringObject, Transform> find) in parts)
+            {
+                skipped += AddSprings(setup, find, springs, claimed, created);
+                physBones += setup.PhysBones.Count;
+                colliders += setup.Colliders.Count;
+            }
+
+            int jointCount = springs.Sum(s => s.joints.Length - 1);
+            string summary = $"{physBones} PhysBones, {springs.Count} chains of {jointCount} joints, {colliders} colliders, {skipped} left out";
+            return new VrchatSpringBones(springs.ToArray(), root, summary);
+        }
+
+        private static int AddSprings(VrchatMotionSetup setup, Func<SpringObject, Transform> find, List<FastSpringBoneSpring> springs, HashSet<Transform> claimed, List<Object> created)
+        {
             int skipped = 0;
             foreach (PhysBoneSetup physBone in setup.PhysBones)
             {
@@ -308,9 +332,7 @@ namespace VirtualVessel.Avatar.Vrchat
                 }
             }
 
-            int jointCount = springs.Sum(s => s.joints.Length - 1);
-            string summary = $"{setup.PhysBones.Count} PhysBones, {springs.Count} chains of {jointCount} joints, {setup.Colliders.Count} colliders, {skipped + setup.Unresolved} left out";
-            return new VrchatSpringBones(springs.ToArray(), root, summary);
+            return skipped + setup.Unresolved;
         }
 
         private static FastSpringBoneCollider[] Colliders(VrchatMotionSetup setup, PhysBoneSetup physBone, Func<SpringObject, Transform> find)

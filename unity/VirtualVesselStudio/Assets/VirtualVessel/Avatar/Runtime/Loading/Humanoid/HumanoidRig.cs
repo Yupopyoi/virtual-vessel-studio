@@ -11,7 +11,7 @@ namespace VirtualVessel.Avatar
     /// whatever its bone axes, as UniVRM's control rig gives for VRM. Used for FBX-based models.
     /// Main thread only.
     /// </summary>
-    public sealed class HumanoidRig : IAvatarRig
+    public sealed class HumanoidRig : IAvatarRig, IAvatarBoneTransforms
     {
         private readonly Transform _root;
         private readonly Transform[] _bones = new Transform[AvatarBones.Count];

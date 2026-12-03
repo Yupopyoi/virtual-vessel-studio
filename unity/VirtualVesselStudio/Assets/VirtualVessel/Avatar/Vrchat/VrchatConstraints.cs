@@ -77,7 +77,26 @@ namespace VirtualVessel.Avatar.Vrchat
         /// <summary>Builds the constraints of <paramref name="setup"/>; one whose target is missing is left out.</summary>
         internal static VrchatConstraints Build(VrchatMotionSetup setup, Func<SpringObject, Transform> find)
         {
+            return Build(new[] { (setup, find) });
+        }
+
+        /// <summary>
+        /// Builds the constraints of several setups, each with how it finds its objects: the avatar's and its
+        /// worn outfits' (avatar outfits detailed design 7).
+        /// </summary>
+        internal static VrchatConstraints Build(IReadOnlyList<(VrchatMotionSetup Setup, Func<SpringObject, Transform> Find)> parts)
+        {
             var constraints = new List<Constraint>();
+            foreach ((VrchatMotionSetup setup, Func<SpringObject, Transform> find) in parts)
+            {
+                Add(constraints, setup, find);
+            }
+
+            return new VrchatConstraints(constraints.ToArray());
+        }
+
+        private static void Add(List<Constraint> constraints, VrchatMotionSetup setup, Func<SpringObject, Transform> find)
+        {
             foreach (RotationConstraintSetup c in setup.RotationConstraints)
             {
                 Transform target = find(c.Target);
@@ -103,8 +122,6 @@ namespace VirtualVessel.Avatar.Vrchat
                     Setup = c,
                 });
             }
-
-            return new VrchatConstraints(constraints.ToArray());
         }
 
         private sealed class Constraint

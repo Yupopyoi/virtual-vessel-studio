@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using UnityEngine;
 using VirtualVessel.Avatar.Fbx;
+using VirtualVessel.Avatar.Outfits;
 using Object = UnityEngine.Object;
 
 namespace VirtualVessel.Avatar.Vrchat
@@ -13,12 +14,14 @@ namespace VirtualVessel.Avatar.Vrchat
     /// </summary>
     internal sealed class VrchatAvatarMotion
     {
-        public VrchatAvatarMotion(VrchatAvatarExpressions expressions, BlendShapeFaceShapes faceShapes, VrchatConstraints constraints, VrchatSpringBones springs)
+        public VrchatAvatarMotion(
+            VrchatAvatarExpressions expressions, BlendShapeFaceShapes faceShapes, VrchatConstraints constraints, VrchatSpringBones springs, OutfitShapeSyncs outfitShapes = null)
         {
             Expressions = expressions ?? throw new ArgumentNullException(nameof(expressions));
             FaceShapes = faceShapes;
             Constraints = constraints ?? throw new ArgumentNullException(nameof(constraints));
             Springs = springs ?? throw new ArgumentNullException(nameof(springs));
+            OutfitShapes = outfitShapes ?? OutfitShapeSyncs.None;
         }
 
         public VrchatAvatarExpressions Expressions { get; }
@@ -28,6 +31,9 @@ namespace VirtualVessel.Avatar.Vrchat
         public VrchatConstraints Constraints { get; }
 
         public VrchatSpringBones Springs { get; }
+
+        /// <summary>The face shapes worn outfits follow (avatar outfits detailed design 6.3).</summary>
+        public OutfitShapeSyncs OutfitShapes { get; }
     }
 
     /// <summary>
@@ -35,7 +41,7 @@ namespace VirtualVessel.Avatar.Vrchat
     /// objects, its normalized skeleton, its expressions and gaze, and the materials and textures made for
     /// it, and its secondary motion. Disposing destroys everything it made.
     /// </summary>
-    internal sealed class VrchatAvatarModel : IAvatarModel, IAvatarSway, IAvatarAppearance
+    internal sealed class VrchatAvatarModel : IAvatarModel, IAvatarSway, IAvatarAppearance, IAvatarOutfits
     {
         private readonly FbxSceneObjects _objects;
         private readonly HumanoidRig _rig;
@@ -43,8 +49,16 @@ namespace VirtualVessel.Avatar.Vrchat
         private readonly VrchatAppearance _appearance;
         private readonly List<Object> _created;
 
-        public VrchatAvatarModel(FbxSceneObjects objects, HumanoidRig rig, VrchatAvatarMotion motion, VrchatAppearance appearance, AvatarModelInfo info, List<Object> created)
+        public VrchatAvatarModel(
+            FbxSceneObjects objects,
+            HumanoidRig rig,
+            VrchatAvatarMotion motion,
+            VrchatAppearance appearance,
+            AvatarModelInfo info,
+            List<Object> created,
+            IReadOnlyList<OutfitLoadState> outfits = null)
         {
+            Outfits = outfits ?? Array.Empty<OutfitLoadState>();
             _appearance = appearance ?? throw new ArgumentNullException(nameof(appearance));
             _objects = objects ?? throw new ArgumentNullException(nameof(objects));
             _rig = rig ?? throw new ArgumentNullException(nameof(rig));
@@ -70,6 +84,9 @@ namespace VirtualVessel.Avatar.Vrchat
         public AvatarBodyShape BodyShape { get; }
 
         public AvatarModelInfo Info { get; }
+
+        /// <summary>How each worn outfit went (avatar outfits detailed design 12).</summary>
+        public IReadOnlyList<OutfitLoadState> Outfits { get; }
 
         /// <summary>Shows or hides the avatar; each mesh shows as the prefab or the user chose.</summary>
         public void SetVisible(bool visible)
@@ -100,6 +117,7 @@ namespace VirtualVessel.Avatar.Vrchat
                 _rig.Apply();
                 _motion.Expressions.Apply();
                 _motion.FaceShapes?.Apply();
+                _motion.OutfitShapes.Apply();
                 _motion.Constraints.Apply();
                 _motion.Springs.Process(Time.deltaTime);
             }
