@@ -1,6 +1,6 @@
 # Separately Sold Outfits Detailed Design
 
-Status: proposal (2026-12-02). It includes taking "separately sold outfits" out of what system design 7.3 does not read, so it waits for the user's approval.
+Status: approved (2026-12-03) and reflected in system design 7.3 and 7.11. Keeping outfits per avatar (6.1) is the user's decision too.
 
 ## 1. Purpose
 
