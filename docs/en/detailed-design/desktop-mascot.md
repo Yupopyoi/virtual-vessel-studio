@@ -29,10 +29,10 @@ At the summary stage, the plan was to make Unity's own window transparent. Check
 
 ## 4. Flow
 
-1. "Show on the desktop" calls `Enter`: it opens the window (`vv_mascot_open`), makes the Mascot Camera, and hides the application's window (`vv_mascot_show_host(0)`; not in the Editor).
+1. "Show on the desktop" calls `Enter`: it opens the window (`vv_mascot_open`), makes the Mascot Camera, and minimizes the application's window (`vv_mascot_show_host(0)`; not in the Editor). With the window hidden (`SW_HIDE`), the built application drew the avatar small and with parts missing in the Mascot Camera; minimized, or still shown, it drew it right (the user's report, 2026-12-02). So the application stays on the taskbar.
 2. Every frame: take the menu's commands (`vv_mascot_poll`), put the camera in front of the avatar, and read back what it drew asynchronously (`AsyncGPUReadback`, one at a time). The read image goes to the window (`vv_mascot_submit`).
 3. The window's thread turns the pixels into premultiplied BGRA (`ToPremultipliedBgra`) and shows them with `UpdateLayeredWindow`.
-4. "Back to the app" in the right-click menu of the avatar or the icon calls `Leave`: it closes the window, removes the camera, and shows the application's window. Entering is the button; leaving is the menu, as the application's window is hidden. A left click on the icon brings the mascot in front of windows that hid it (the user's report, 2026-12-01; it does not take the focus).
+4. "Back to the app" in the right-click menu of the avatar or the icon calls `Leave`: it closes the window, removes the camera, and restores the application's window to its size before (`SW_RESTORE`). Entering is the button; leaving is the menu, as the application's window is minimized. Opening the application's window from the taskbar leaves the mascot out. A left click on the icon brings the mascot in front of windows that hid it (the user's report, 2026-12-01; it does not take the focus).
 
 ## 5. The Mascot Camera
 

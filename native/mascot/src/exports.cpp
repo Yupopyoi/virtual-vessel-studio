@@ -186,7 +186,10 @@ extern "C"
             return VV_MASCOT_SYSTEM_ERROR;
         }
 
-        ShowWindow(search.found, show != 0 ? SW_SHOW : SW_HIDE);
+        // Minimized, not hidden: with its window hidden (SW_HIDE), Unity's player drew the Mascot Camera's avatar
+        // small and with parts missing, while minimized or still shown it drew it right (desktop mascot detailed
+        // design 4). SW_RESTORE brings it back to its size before, maximized or not.
+        ShowWindow(search.found, show != 0 ? SW_RESTORE : SW_SHOWMINNOACTIVE);
         if (show != 0)
         {
             SetForegroundWindow(search.found);
