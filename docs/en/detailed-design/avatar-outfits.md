@@ -44,6 +44,7 @@ Outfit fitted to the avatar's bones → spring bones, constraints, and looks are
 | `OutfitInference` | Core | static, pure | Finds the bone root, prefix, and suffix of an outfit without MA (6.4) |
 | `OutfitStore` | Core | class | Stores and deletes `Avatars/<AvatarId>/outfits/<OutfitId>/` |
 | `OutfitImporter` | Core | internal class | Registration (8.1): scanning, choosing, confirming, storing |
+| `StreamedOutfits` | Core | internal class | The outfit operations of the avatar on the stream (adding, removing, wearing, body shapes of 5) and the rows the card shows. `AvatarService` gives it the avatar on the stream, its profile, and reloading through a narrow interface (`StreamedOutfits.IHost`) |
 | `AvatarOutfits` | Core | static, pure | The profile's outfit list: adding, removing, wearing, shape choices, and the rows shown (`AvatarOutfitView`) |
 | `VrchatOutfitSource`, `VrchatOutfits` | [2] | internal | Reading an outfit's package and building it on the avatar while the avatar loads (8.2) |
 
@@ -178,7 +179,7 @@ An outfit is expected to add 0.2 to 1 second to loading (from the avatars' resul
 ## 16. Directory / namespace
 
 ```text
-Avatar/Runtime/Outfits/   OutfitPlan, OutfitAssembler, OutfitInference, OutfitStore, OutfitImporter (VirtualVessel.Avatar.Outfits);
+Avatar/Runtime/Outfits/   OutfitPlan, OutfitAssembler, OutfitInference, OutfitStore, OutfitImporter, StreamedOutfits (VirtualVessel.Avatar.Outfits);
                           OutfitContracts, AvatarOutfitViews (VirtualVessel.Avatar)
 Avatar/Vrchat/Outfits/    OutfitScanner, ModularAvatarReader, VrchatOutfitSource, VrchatOutfits (VirtualVessel.Avatar.Vrchat)
 UI/Runtime/Screens/       AvatarOutfitsView (the outfit section of the avatar Card)

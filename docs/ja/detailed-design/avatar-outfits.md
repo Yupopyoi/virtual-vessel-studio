@@ -44,6 +44,7 @@ OutfitPlan + 衣装のObject
 | `OutfitInference` | Core | static、純粋 | MAを使わない衣装の骨の根と前後の文字を求める（6.4） |
 | `OutfitStore` | Core | Class | `Avatars/<AvatarId>/outfits/<OutfitId>/`の保存と削除 |
 | `OutfitImporter` | Core | internal Class | 登録（8.1）：探す、選ぶ、確かめる、保存する |
+| `StreamedOutfits` | Core | internal Class | 配信に出ているアバターの衣装の操作（5の追加、削除、着る、体の形）と、カードに出す行。`AvatarService`は、配信中のアバター、Profile、読み直しを、狭いInterface（`StreamedOutfits.IHost`）で渡す |
 | `AvatarOutfits` | Core | static、純粋 | Profileの衣装の一覧：追加、削除、着る、体の形の選択、表示する行（`AvatarOutfitView`） |
 | `VrchatOutfitSource`、`VrchatOutfits` | [2] | internal | 衣装のパッケージを読み、アバターの読み込みの中で着せる（8.2） |
 
@@ -178,7 +179,7 @@ MAのMerge Armatureと同じ結果にする（MAの説明書と源のとおり�
 ## 16. Directory / Namespace
 
 ```text
-Avatar/Runtime/Outfits/   OutfitPlan、OutfitAssembler、OutfitInference、OutfitStore、OutfitImporter（VirtualVessel.Avatar.Outfits）、
+Avatar/Runtime/Outfits/   OutfitPlan、OutfitAssembler、OutfitInference、OutfitStore、OutfitImporter、StreamedOutfits（VirtualVessel.Avatar.Outfits）、
                           OutfitContracts、AvatarOutfitViews（VirtualVessel.Avatar）
 Avatar/Vrchat/Outfits/    OutfitScanner、ModularAvatarReader、VrchatOutfitSource、VrchatOutfits（VirtualVessel.Avatar.Vrchat）
 UI/Runtime/Screens/       AvatarOutfitsView（アバターのCardの衣装の欄）

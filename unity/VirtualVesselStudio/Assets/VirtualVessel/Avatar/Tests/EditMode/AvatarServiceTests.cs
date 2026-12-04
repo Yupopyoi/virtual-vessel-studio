@@ -40,6 +40,9 @@ namespace VirtualVessel.Avatar.Tests
         [TearDown]
         public void TearDown()
         {
+            // As the application does, writes are waited for before the folder goes; a profile written on another
+            // thread otherwise sometimes held the folder while it was deleted.
+            _service?.ShutdownAsync(CancellationToken.None).Wait();
             _service?.Dispose();
             _loader.DestroyAll();
             if (Directory.Exists(_root))
@@ -525,12 +528,12 @@ namespace VirtualVessel.Avatar.Tests
             profile.Vrchat.Expressions["sad"] = string.Empty;
             profile.Vrchat.Expressions["unknown"] = "x";
 
-            IReadOnlyDictionary<AvatarExpression, string> chosen = AvatarService.ChosenClips(profile);
+            IReadOnlyDictionary<AvatarExpression, string> chosen = StreamedAvatarProfile.ChosenClips(profile);
 
             Assert.That(chosen[AvatarExpression.Happy], Is.EqualTo("Smile"));
             Assert.That(chosen[AvatarExpression.Sad], Is.EqualTo(string.Empty));
             Assert.That(chosen.ContainsKey(AvatarExpression.Angry), Is.False, "left out: the model's guess stays");
-            Assert.That(AvatarService.ChosenClips(new AvatarProfile()), Is.Empty);
+            Assert.That(StreamedAvatarProfile.ChosenClips(new AvatarProfile()), Is.Empty);
         }
 
         [Test]
