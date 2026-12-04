@@ -508,7 +508,7 @@ public interface IUiCommand
 
 **アプリの設定**（Setup画面に仮置き）
 
-- 言語、パレット、背景、UIの大きさ、動きを減らす設定は、Setup画面の「アプリの設定」に置く。Live画面には置かない。
+- 言語、パレット、背景、UIの大きさ、動きを減らす設定、お知らせ（7.8.1）は、Setup画面の「アプリの設定」に置く。Live画面には置かない。
 - Setup画面の仕様（`docs/<lang>/ui/screens/`）ができるまでは、Setup画面に「アプリの設定」のCardだけを置く。配置はSetup画面の仕様を決めるときに見直す。
 - 項目はSetting Rowで並べる。
 
@@ -600,6 +600,47 @@ public interface IUiCommand
 | 表示と消去の変化の長さ | 0.15秒（`design-system.md` 7） | `TransitionDuration` |
 
 隅に近い側に新しい通知を置く。右下・左下では下、右上・左上では上に追加する（`NotificationPolicy.NewestFirst`）。
+
+#### 7.8.1 表示するお知らせの範囲
+
+- 利用者は「アプリの設定」の「お知らせ」で、すべて（`all`）、注意とエラー（`warnings`）、エラーだけ（`errors`）から選ぶ。既定は「すべて」（利用者の決定、2026-12-05）。設定を変えない人にも、お知らせの機能が見えるためである。
+- エラーは常に表示する。配信を止める問題を見落とさないためである。「何も出さない」は設けない。
+- 判断は`NotificationPolicy.Shows(kind, level)`（純粋関数）。InfoとSuccessは「すべて」だけ、Warningは「エラーだけ」以外で表示する。範囲から外れた通知は待ち行列にも入れず、捨てる。
+- 選んだ範囲は`ui-settings.json`の`noticeLevel`に保存し（8.1）、`NotificationOptions.Level`に入れる。変えると次の通知から効く。
+
+#### 7.8.2 通知の文（NoticeText）
+
+- 見出しと本文は`NoticeText`（文字列表のKeyと、差し込む値）で渡す。値に`NoticeText`を入れると、その文も今の言語で引く。例：「{feature}：{state}」に、カードの見出しと状態の文を入れる。
+- 言語を変えると、表示中の通知も書き直す。作者が付けた名前（アバターや衣装、ファイルの名前）は、そのまま差し込む。
+
+#### 7.8.3 進捗つきの通知
+
+- `BeginProgress(title, detail)`は、時間のかかる処理を追う通知（Info）を出し、`NoticeProgress`を返す。`Report(fraction, detail)`で今の段階と割合を書き換える。割合が分からない間はバーを出さない。
+- 処理が終わるまで自動では消えない。`Finish(kind, title, body)`で結果の通知に置き換え、`Dismiss()`で結果なしに消す（利用者が止めた場合等）。
+- 範囲が「すべて」でないときは、進捗の通知は出さない。それでも結果の通知は、その種類が範囲に入れば出す（例：「エラーだけ」でも、声づくりの失敗は出る）。
+- 優先度はInfoと同じで、枠が埋まれば待ち行列に戻る。戻っても、表示されたときには最新の進み具合を示す。
+
+#### 7.8.4 アプリの状態から出すお知らせ（AppNotices）
+
+`AppNotices`が、`ScreenServices`の各機能の状態を0.25秒ごとに読み、変化をお知らせにする。状態には、別のThreadで変わるものや、変化の通知がないもの（Voice Lab）があるため、Eventを追わずに読む。読む間に一瞬で過ぎた状態は見落としうるため、判断（`AppNoticeRules`、純粋関数）は、間の状態を飛ばした変化も受け付ける。
+
+| 出来事 | 種類 | 内容 |
+|---|---|---|
+| 配信の開始、つなぎ直し、終了 | Success | 「配信を始めました」等 |
+| 配信が途切れてつなぎ直している | Warning | 回線の確認を促す |
+| 配信の失敗 | Error | ライブ画面と同じ説明（`StreamControl.ProblemKey`） |
+| 配信が不安定（新しく検知） | Warning | 10秒に30コマ以上落ちたら。続けて出さないよう、出したあと5分は出さない（`DropWatch`） |
+| 録画の開始、保存 | Success | 保存したファイルの名前を本文に出す |
+| 録画の失敗 | Error | ライブ画面と同じ説明（`RecordControl.ProblemKey`） |
+| 録画の保存先の空きが少ない（新しく検知） | Warning | 録画の開始時と、録画中1分ごとに空きを読み、5 GBを切ったら1回だけ出す |
+| 取り込み、トラッキング、音声の問題 | Warning、Error | カードの状態と同じ判断（`CaptureSourceCard.Describe`等）で、問題が始まったときだけ出す。見出しは「{機能}：{状態}」、本文はカードと同じ「何をすればよいか」 |
+| アバターの読み込み | 進捗 | 読み込みの間だけ。失敗したらErrorに置き換える |
+| 声づくり、Voice Labの準備 | 進捗 | 段階と割合を出し、終わったら成功かエラーに置き換える。利用者が止めたときは消すだけ |
+| アバターの登録、衣装・BGM・SEの追加 | Success | 操作した画面が出す。名前を差し込む |
+
+- 起動して最初に読んだ状態は、変化として扱わない。設定していない機能の注意を、起動のたびに並べないためである。あとから増えた取り込み等も、最初の1回は同じ。
+- 利用者が選んだ状態（ミュート等）は、問題の説明がないため出さない。トラッキングの「人が映っていない」は、席を立つたびに起きるため、カードには出すが、お知らせにはしない。
+- 同じ状態が続く間は、繰り返し出さない。状態が変わったときだけ出す。
 
 ### 7.9 UiRoot（UIの入口）
 
@@ -706,7 +747,8 @@ public interface IUiCommand
   "lastScreen": "live",
   "lastSetupPage": "video",
   "stageViewInvertX": false,
-  "stageViewInvertY": false
+  "stageViewInvertY": false,
+  "noticeLevel": "all"
 }
 ```
 
@@ -721,6 +763,7 @@ public interface IUiCommand
 | `developerMode` | `false` | |
 | `lastScreen` | `live` | |
 | `lastSetupPage` | なし（先頭のページ） | 設定画面で最後に開いたページ（`video`、`audio`、`avatar`、`output`、`app`） |
+| `noticeLevel` | `all` | 表示するお知らせの範囲（7.8.1）。`all`、`warnings`、`errors`。知らない値は`all`とし、Warningを記録する |
 | `stageViewInvertX`、`stageViewInvertY` | false | ステージビューでドラッグしたときに視点が回る向きを、左右、上下で反転するか（UI `setup.md` 15.2）。人によって自然に感じる向きが違うため（利用者の要望、2026-11-22） |
 
 - 読み書きはProjectDataの`ConfigFileStore`が行う（8.3）。
