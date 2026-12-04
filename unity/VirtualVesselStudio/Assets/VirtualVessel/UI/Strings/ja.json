@@ -1018,7 +1018,7 @@
         "setup.avatar.topic.outfitmenus": "衣装の切り替えメニュー（{count} 個）。現段階では使用できません",
         "setup.avatar.topic.outfitotherfeatures": "そのほかの仕組み（{count} 個）。現段階では使用できません",
         "setup.avatar.outfits": "衣装",
-        "setup.avatar.outfits.help": "別売りの衣装（unitypackage）を、アバターに着せられます。衣装はアバターごとに設定できます。複数の衣装を同時に着られるので、髪型などの小物と組み合わせられます。服を2着着ると重なるので、服は1着だけオンにしてください",
+        "setup.avatar.outfits.help": "別売りの衣装（unitypackage）を、アバターに着せられます。衣装はアバターごとに設定できます。複数の衣装を同時に着られるので、髪型などの小物と組み合わせられます。服を2着着ると重なるため、服は1着だけオンにしてください",
         "setup.avatar.outfits.add": "衣装を追加",
         "setup.avatar.outfits.none": "衣装はまだありません",
         "setup.avatar.outfits.worn": "着る",
