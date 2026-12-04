@@ -662,6 +662,159 @@ namespace VirtualVessel.UI.Tests
         }
 
         [UnityTest]
+        public IEnumerator RegisteringAPackage_AsksWhichAvatar_ThenShowsItsReportAndTheTermsReminder()
+        {
+            var full = new AvatarCandidate("p1", "Saji_PC", "Assets/Saji_PC.prefab", false, new AvatarImportReport(
+                new[] { new AvatarImportFinding(AvatarImportTopic.HumanBones, 55, string.Empty) },
+                new[] { new AvatarImportFinding(AvatarImportTopic.Contacts, 3, string.Empty) }));
+            var quest = new AvatarCandidate("p2", "Saji_Quest", "Assets/Saji_Quest.prefab", true, full.Report);
+            _avatars.NextCandidates = new[] { full, quest };
+            _avatars.NextInfo = new AvatarModelInfo("Saji_Quest", "vrchat", "1", false, new AvatarLicense(), null, full.Report, new[] { "利用規約.txt" });
+            _files.Path = @"C:\avatars\Saji.unitypackage";
+            AvatarCard card = _root.Content.Q<AvatarCard>();
+
+            Submit(card.RegisterButton);
+            yield return null;
+            yield return null;
+
+            // The choice: the full version first and chosen; Quest picked here.
+            Assert.That(_root.Dialogs.Current, Is.Not.Null);
+            SelectField choice = _root.Dialogs.Current.Q<SelectField>();
+            Assert.That(choice.value, Is.EqualTo("p1"));
+            Assert.That(_root.Dialogs.Current.Q<Label>(className: "vv-dialog__body").text, Does.Contain("2"), "the count of avatars");
+            choice.value = "p2";
+            Submit(_root.Dialogs.Current.Confirm);
+            yield return null;
+            yield return null;
+
+            Assert.That(_avatars.Chosen?.Id, Is.EqualTo("p2"));
+            Assert.That(_root.Dialogs.Current, Is.Not.Null, "then the confirmation");
+            var lines = _root.Dialogs.Current.Query<Label>(className: AvatarImportView.LineClass).ToList().Select(l => l.text).ToList();
+            Assert.That(lines.Any(l => l.Contains("55")), Is.True, "what can be used, with counts");
+            Assert.That(lines.Any(l => l.Contains("3")), Is.True, "what cannot yet");
+            Assert.That(lines.Any(l => l.Contains("利用規約.txt")), Is.True, "the terms file");
+            Submit(_root.Dialogs.Current.Confirm);
+            yield return null;
+            yield return null;
+
+            Assert.That(_avatars.Imported, Is.Not.Empty);
+        }
+
+        [UnityTest]
+        public IEnumerator Outfits_ShowOnlyForAvatarsThatCanWearThem_AndTheirSwitchesChangeTheAvatar()
+        {
+            _avatars.Add("a", "A");
+            AvatarOutfitsView view = _root.Content.Q<AvatarCard>().Outfits;
+            yield return null;
+            Assert.That(view.resolvedStyle.display, Is.EqualTo(DisplayStyle.None), "Hidden for a VRM avatar.");
+
+            _avatars.CanWearOutfitsValue.Value = true;
+            _avatars.OutfitsValue.Value = new[]
+            {
+                new AvatarOutfitView("o1", "Dress", AvatarOutfitStatus.Worn, new[] { new AvatarOutfitShapeView("Shrink_Chest", true, true) }),
+                new AvatarOutfitView("o2", "Coat", AvatarOutfitStatus.Failed, Array.Empty<AvatarOutfitShapeView>()),
+                new AvatarOutfitView("o3", "Hat", AvatarOutfitStatus.Missing, Array.Empty<AvatarOutfitShapeView>()),
+                new AvatarOutfitView("o4", "Scarf", AvatarOutfitStatus.Loading, Array.Empty<AvatarOutfitShapeView>()),
+            };
+            yield return null;
+            Assert.That(view.resolvedStyle.display, Is.EqualTo(DisplayStyle.Flex));
+            Assert.That(view.Query(className: AvatarOutfitsView.RowClass).ToList(), Has.Count.EqualTo(4));
+            Assert.That(view.WornToggles["o1"].value, Is.True);
+            Assert.That(view.WornToggles["o2"].value, Is.True, "A failed outfit is still asked to be worn.");
+            Assert.That(view.WornToggles.ContainsKey("o3"), Is.False, "A missing outfit cannot be put on, only removed.");
+            Assert.That(view.Rows.Query<StatusChip>().ToList().Select(c => c.Status), Is.EqualTo(new[] { StatusKind.Error, StatusKind.Warning, StatusKind.Idle }), "Status by shape, color, and text; one being put on is loading, not failed.");
+            Assert.That(view.Adding.resolvedStyle.display, Is.EqualTo(DisplayStyle.None), "Nothing is being read.");
+            Assert.That(view.Query(className: AvatarOutfitsView.ShapeRowClass).ToList(), Has.Count.EqualTo(1));
+
+            view.WornToggles["o1"].value = false;
+            view.Q(className: AvatarOutfitsView.ShapeRowClass).Q<SwitchToggle>().value = false;
+            Assert.That(_avatars.OutfitCalls, Is.EqualTo(new[] { "wear o1 False", "shape o1 Shrink_Chest False" }));
+        }
+
+        [UnityTest]
+        public IEnumerator AddingAnOutfit_AsksWhichOne_ThenShowsItsReport_BeforeAdding()
+        {
+            _avatars.Add("a", "A");
+            _avatars.CanWearOutfitsValue.Value = true;
+            var report = new AvatarImportReport(
+                new[] { new AvatarImportFinding(AvatarImportTopic.OutfitBones, 63, string.Empty) },
+                new[] { new AvatarImportFinding(AvatarImportTopic.OutfitMenus, 1, string.Empty) });
+            _avatars.NextOutfits = new[]
+            {
+                new OutfitCandidate("c1", "Dress", "Assets/Outfit/Saji/Dress.prefab", 1f, report),
+                new OutfitCandidate("c2", "Dress", "Assets/Outfit/Other/Dress.prefab", 0.5f, report),
+            };
+            _files.Path = @"C:\outfits\Dress.unitypackage";
+            _files.Extension = ".unitypackage";
+            AvatarOutfitsView view = _root.Content.Q<AvatarCard>().Outfits;
+            yield return null;
+
+            Submit(view.AddButton);
+            yield return null;
+            yield return null;
+
+            Assert.That(view.Adding.resolvedStyle.display, Is.EqualTo(DisplayStyle.Flex), "Shows the package is being read.");
+            SelectField choice = _root.Dialogs.Current.Q<SelectField>();
+            Assert.That(choice.value, Is.EqualTo("c1"), "The best fitting first.");
+            choice.value = "c2";
+            Submit(_root.Dialogs.Current.Confirm);
+            yield return null;
+            yield return null;
+
+            var lines = _root.Dialogs.Current.Query<Label>(className: AvatarImportView.LineClass).ToList().Select(l => l.text).ToList();
+            Assert.That(lines.Any(l => l.Contains("63")), Is.True, "What is fitted.");
+            Assert.That(lines.Any(l => l.Contains("1")), Is.True, "What cannot be used yet.");
+            Submit(_root.Dialogs.Current.Confirm);
+            yield return null;
+            yield return null;
+
+            Assert.That(_avatars.OutfitsAdded, Is.EqualTo(new[] { @"C:\outfits\Dress.unitypackage" }));
+            Assert.That(view.Adding.resolvedStyle.display, Is.EqualTo(DisplayStyle.None), "Done reading.");
+        }
+
+        [UnityTest]
+        public IEnumerator RemovingAnOutfit_AsksFirst()
+        {
+            _avatars.Add("a", "A");
+            _avatars.CanWearOutfitsValue.Value = true;
+            _avatars.OutfitsValue.Value = new[] { new AvatarOutfitView("o1", "Dress", AvatarOutfitStatus.Off, Array.Empty<AvatarOutfitShapeView>()) };
+            AvatarOutfitsView view = _root.Content.Q<AvatarCard>().Outfits;
+            yield return null;
+            ActionButton remove = view.Q(className: AvatarOutfitsView.RowClass).Q<ActionButton>();
+
+            Submit(remove);
+            yield return null;
+            Assert.That(_root.Dialogs.Current, Is.Not.Null);
+            Assert.That(_avatars.OutfitCalls, Is.Empty, "Nothing removed before the answer.");
+            Submit(_root.Dialogs.Current.Confirm);
+            yield return null;
+            yield return null;
+
+            Assert.That(_avatars.OutfitCalls, Is.EqualTo(new[] { "remove o1" }));
+        }
+
+        [Test]
+        public void OutfitCandidates_AreNamedWithTheirFolder()
+        {
+            var report = new AvatarImportReport(Array.Empty<AvatarImportFinding>(), Array.Empty<AvatarImportFinding>());
+            Assert.That(AvatarOutfitsView.CandidateText(new OutfitCandidate("c", "Dress", "Assets/Outfit/PC/Dress.prefab", 1f, report)), Is.EqualTo("Dress (Outfit/PC)"));
+            Assert.That(AvatarOutfitsView.CandidateText(new OutfitCandidate("c", "Dress", "Assets/Dress.prefab", 1f, report)), Is.EqualTo("Dress"));
+        }
+
+        [Test]
+        public void ReportLines_TurnEachFindingIntoItsKey_WithTheCount()
+        {
+            var lines = AvatarImportView.Lines(new[]
+            {
+                new AvatarImportFinding(AvatarImportTopic.MouthShapes, 5, "aa, ih"),
+                new AvatarImportFinding(AvatarImportTopic.OtherToolComponents, 12, "scripts"),
+            });
+
+            Assert.That(lines, Is.EqualTo(new[] { (AvatarImportStrings.TopicMouthShapes, 5), (AvatarImportStrings.TopicOtherToolComponents, 12) }));
+            Assert.That(AvatarCard.ProblemKeyOf(AvatarProblem.NotPackage), Is.EqualTo(AvatarImportStrings.ProblemNotPackage));
+        }
+
+        [UnityTest]
         public IEnumerator Registering_ComesFirst_ApartFromTheAvatarInUse()
         {
             _avatars.Add("a", "A");
@@ -792,12 +945,15 @@ namespace VirtualVessel.UI.Tests
         {
             public string Path { get; set; }
 
+            /// <summary>The file type the dialog is expected to offer.</summary>
+            public string Extension { get; set; } = ".vrm";
+
             public int Opened { get; private set; }
 
             public Task<string> OpenAsync(FileDialogOptions options)
             {
                 Opened++;
-                Assert.That(options.Filters.Single().Extensions, Is.EqualTo(new[] { ".vrm" }));
+                Assert.That(options.Filters.Single().Extensions, Is.EqualTo(new[] { Extension }));
                 return Task.FromResult(Path);
             }
 
@@ -979,6 +1135,66 @@ namespace VirtualVessel.UI.Tests
                 MeshesSet.Add((path, shown));
             }
 
+            public ObservableValue<IReadOnlyList<AvatarOutfitView>> OutfitsValue { get; } = new ObservableValue<IReadOnlyList<AvatarOutfitView>>(Array.Empty<AvatarOutfitView>());
+
+            public ObservableValue<bool> CanWearOutfitsValue { get; } = new ObservableValue<bool>(false);
+
+            public IReadOnlyObservable<IReadOnlyList<AvatarOutfitView>> Outfits => OutfitsValue;
+
+            public IReadOnlyObservable<bool> CanWearOutfits => CanWearOutfitsValue;
+
+            /// <summary>What adding an outfit offers to choose from; null skips the choice.</summary>
+            public IReadOnlyList<OutfitCandidate> NextOutfits { get; set; }
+
+            public List<string> OutfitsAdded { get; } = new List<string>();
+
+            public List<string> OutfitCalls { get; } = new List<string>();
+
+            public async Task<OutfitImportResult> AddOutfitAsync(
+                string avatarId,
+                string path,
+                Func<IReadOnlyList<OutfitCandidate>, Task<OutfitCandidate>> choose,
+                Func<OutfitInfo, Task<bool>> confirm,
+                CancellationToken cancellationToken)
+            {
+                OutfitCandidate chosen = null;
+                if (NextOutfits != null)
+                {
+                    chosen = await choose(NextOutfits);
+                    if (chosen == null)
+                    {
+                        return OutfitImportResult.UserDeclined();
+                    }
+                }
+
+                var report = new AvatarImportReport(new[] { new AvatarImportFinding(AvatarImportTopic.OutfitBones, 40, string.Empty) }, Array.Empty<AvatarImportFinding>());
+                if (!await confirm(new OutfitInfo(chosen?.Name ?? "Outfit", chosen?.Report ?? report, Array.Empty<string>())))
+                {
+                    return OutfitImportResult.UserDeclined();
+                }
+
+                OutfitsAdded.Add(path);
+                return OutfitImportResult.Succeeded("outfit");
+            }
+
+            public Task<VirtualVessel.ProjectData.Records.CrudResult> RemoveOutfitAsync(string avatarId, string outfitId, CancellationToken cancellationToken)
+            {
+                OutfitCalls.Add($"remove {outfitId}");
+                return Task.FromResult(VirtualVessel.ProjectData.Records.CrudResult.Success);
+            }
+
+            public Task<VirtualVessel.ProjectData.Records.CrudResult> WearOutfitAsync(string avatarId, string outfitId, bool worn, CancellationToken cancellationToken)
+            {
+                OutfitCalls.Add($"wear {outfitId} {worn}");
+                return Task.FromResult(VirtualVessel.ProjectData.Records.CrudResult.Success);
+            }
+
+            public Task<VirtualVessel.ProjectData.Records.CrudResult> SetOutfitShapeAsync(string avatarId, string outfitId, string shape, bool on, CancellationToken cancellationToken)
+            {
+                OutfitCalls.Add($"shape {outfitId} {shape} {on}");
+                return Task.FromResult(VirtualVessel.ProjectData.Records.CrudResult.Success);
+            }
+
             public void Add(string id, string name)
             {
                 var license = new AvatarLicense { Authors = { "Author " + name }, AvatarPermission = AvatarPermission.Everyone };
@@ -996,10 +1212,31 @@ namespace VirtualVessel.UI.Tests
                 _state.Value = state;
             }
 
-            public async Task<AvatarImportResult> ImportAsync(string path, Func<AvatarModelInfo, Task<bool>> confirm, CancellationToken cancellationToken)
+            /// <summary>A package's avatars, to be offered through the choice; null imports a VRM file.</summary>
+            public IReadOnlyList<AvatarCandidate> NextCandidates { get; set; }
+
+            /// <summary>What the confirmation is shown; null shows a VRM model's.</summary>
+            public AvatarModelInfo NextInfo { get; set; }
+
+            public AvatarCandidate Chosen { get; private set; }
+
+            public async Task<AvatarImportResult> ImportAsync(
+                string path,
+                Func<AvatarModelInfo, Task<bool>> confirm,
+                CancellationToken cancellationToken,
+                Func<IReadOnlyList<AvatarCandidate>, Task<AvatarCandidate>> choose = null)
             {
+                if (NextCandidates != null && choose != null)
+                {
+                    Chosen = await choose(NextCandidates);
+                    if (Chosen == null)
+                    {
+                        return AvatarImportResult.UserDeclined();
+                    }
+                }
+
                 var license = new AvatarLicense { Authors = { "Author A" }, AvatarPermission = AvatarPermission.OnlyAuthor };
-                if (!await confirm(new AvatarModelInfo("A", "vrm", "1.0", false, license, null)))
+                if (!await confirm(NextInfo ?? new AvatarModelInfo("A", "vrm", "1.0", false, license, null)))
                 {
                     return AvatarImportResult.UserDeclined();
                 }

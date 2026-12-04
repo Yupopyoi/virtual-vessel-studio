@@ -82,6 +82,7 @@ flowchart LR
 |---|---|---|
 | `IAvatarService` | Interface | The list of registered avatars, registering, choosing, the state of the current avatar (5.1) |
 | `AvatarService` | Class (`IApplicationService`) | Implements the above. Loads, places, and calls the per-frame application |
+| `StreamedAvatarProfile` | internal class | The profile of the avatar on the stream: applies it to the model when the avatar comes on, keeps the user's changes (sway, expressions, looks, shown meshes), and saves them a moment later. Loading the same avatar again keeps its saver, so two never write the same file |
 | `AvatarPlacement` | Struct | Where the avatar goes: Video's avatar layer and Stage's spawn point (chapter 3) |
 | `AvatarEntry` | Class | A registered avatar: id, profile (null when unreadable), thumbnail path |
 | `AvatarStore` | Class | The avatar folders in the Data Root: listing, the temporary folder, moving in, deleting (6.1) |
@@ -298,6 +299,7 @@ classDiagram
     AvatarService --> ITrackingSource : reads
     AvatarService --> IAvatarModel : Apply()
     AvatarService *-- AvatarController
+    AvatarService *-- StreamedAvatarProfile
     AvatarService ..> ExpressionMapping : For(tuning)
     AvatarController *-- FaceMotion
     AvatarController *-- BodyMotion
@@ -345,7 +347,8 @@ public interface IAvatarService
     IReadOnlyList<string> Extensions { get; }                           // Extensions that can be registered (for the file-picking screen)
 
     // Registers (6.2). confirm shows the model's information and terms before registering; false declines
-    Task<AvatarImportResult> ImportAsync(string path, Func<AvatarModelInfo, Task<bool>> confirm, CancellationToken cancellationToken);
+    Task<AvatarImportResult> ImportAsync(string path, Func<AvatarModelInfo, Task<bool>> confirm, CancellationToken cancellationToken,
+        Func<IReadOnlyList<AvatarCandidate>, Task<AvatarCandidate>> choose = null);   // asks which avatar to register from a file of several (IAvatarVariantLoader)
     Task SelectAsync(string avatarId, CancellationToken cancellationToken);   // Loads and swaps; null takes the avatar away
     Task RemoveAsync(string avatarId, CancellationToken cancellationToken);   // Unregisters (UI confirms)
 

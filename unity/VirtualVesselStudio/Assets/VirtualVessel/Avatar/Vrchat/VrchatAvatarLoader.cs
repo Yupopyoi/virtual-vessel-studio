@@ -6,6 +6,7 @@ using System.Threading;
 using System.Threading.Tasks;
 using UnityEngine;
 using VirtualVessel.Avatar.Fbx;
+using VirtualVessel.Avatar.Outfits;
 using VirtualVessel.Avatar.UnityAssets;
 using Object = UnityEngine.Object;
 
@@ -17,7 +18,7 @@ namespace VirtualVessel.Avatar.Vrchat
     /// applied, its materials drawn with lilToon, and the normalized skeleton. Reading runs off the main thread; Unity
     /// objects are made on it. The package is extracted into a temporary folder that is deleted afterwards.
     /// </summary>
-    public sealed class VrchatAvatarLoader : IAvatarLoader
+    public sealed class VrchatAvatarLoader : IAvatarLoader, IAvatarVariantLoader, IAvatarOutfitLoader
     {
         public const string FormatName = "vrchat";
 
@@ -45,8 +46,73 @@ namespace VirtualVessel.Avatar.Vrchat
             return LoadAsync(path, null, cancellationToken);
         }
 
+        /// <summary>
+        /// The avatars of the package, full versions first, each with its report (detailed design 6.2). The package
+        /// is extracted into a temporary folder that is deleted afterwards.
+        /// </summary>
+        public async Task<IReadOnlyList<AvatarCandidate>> FindVariantsAsync(string path, CancellationToken cancellationToken)
+        {
+            string folder = Path.Combine(_temporaryRoot, Guid.NewGuid().ToString("N"));
+            try
+            {
+                return await Task.Run(() =>
+                {
+                    try
+                    {
+                        return VrchatPackageScanner.Scan(path, folder, UnityPackageLimits.Default);
+                    }
+                    catch (UnityPackageException exception)
+                    {
+                        throw new AvatarLoadException(AvatarProblem.NotPackage, "The file is not a readable unitypackage.", exception);
+                    }
+                    catch (UnityYamlException exception)
+                    {
+                        throw new AvatarLoadException(AvatarProblem.LoadFailed, "An asset of the package is not readable Unity text.", exception);
+                    }
+                }, cancellationToken);
+            }
+            finally
+            {
+                await Task.Run(() => DeleteQuietly(folder));
+            }
+        }
+
         /// <param name="avatarId">The prefab GUID of the avatar (<see cref="AvatarCandidate.Id"/>); null for the first full one.</param>
-        public async Task<IAvatarModel> LoadAsync(string path, string avatarId, CancellationToken cancellationToken)
+        public Task<IAvatarModel> LoadAsync(string path, string avatarId, CancellationToken cancellationToken)
+        {
+            return LoadAsync(path, avatarId, null, cancellationToken);
+        }
+
+        /// <summary>
+        /// The outfits of a package that fit the avatar <paramref name="target"/> (avatar outfits detailed design
+        /// 8.1). The package is extracted into a temporary folder that is deleted afterwards.
+        /// </summary>
+        public async Task<OutfitScan> FindOutfitsAsync(string path, OutfitTarget target, CancellationToken cancellationToken)
+        {
+            string folder = Path.Combine(_temporaryRoot, Guid.NewGuid().ToString("N"));
+            try
+            {
+                return await Task.Run(() =>
+                {
+                    try
+                    {
+                        return OutfitScanner.Scan(path, folder, target, UnityPackageLimits.Default);
+                    }
+                    catch (UnityPackageException exception)
+                    {
+                        throw new AvatarLoadException(AvatarProblem.NotPackage, "The file is not a readable unitypackage.", exception);
+                    }
+                }, cancellationToken);
+            }
+            finally
+            {
+                await Task.Run(() => DeleteQuietly(folder));
+            }
+        }
+
+        /// <param name="avatarId">The prefab GUID of the avatar (<see cref="AvatarCandidate.Id"/>); null for the first full one.</param>
+        /// <param name="outfits">The outfits to put on (avatar outfits detailed design 8.2); one that fails is left off.</param>
+        public async Task<IAvatarModel> LoadAsync(string path, string avatarId, IReadOnlyList<OutfitRequest> outfits, CancellationToken cancellationToken)
         {
             string folder = Path.Combine(_temporaryRoot, Guid.NewGuid().ToString("N"));
             try
@@ -54,7 +120,12 @@ namespace VirtualVessel.Avatar.Vrchat
                 Prepared prepared;
                 try
                 {
-                    prepared = await Task.Run(() => Prepare(path, folder, avatarId, cancellationToken), cancellationToken);
+                    prepared = await Task.Run(() =>
+                    {
+                        Prepared avatar = Prepare(path, folder, avatarId, cancellationToken);
+                        avatar.Outfits = VrchatOutfits.Prepare(outfits, folder, cancellationToken);
+                        return avatar;
+                    }, cancellationToken);
                 }
                 catch (UnityYamlException exception)
                 {
@@ -75,6 +146,8 @@ namespace VirtualVessel.Avatar.Vrchat
         private sealed class Prepared
         {
             public string Name;
+            public AvatarImportReport Report;
+            public IReadOnlyList<string> TermsFiles;
             public VrchatAvatarDescription Description;
             public ModelImporterSettings Model;
             public FbxScene Scene;
@@ -82,6 +155,7 @@ namespace VirtualVessel.Avatar.Vrchat
             public PreparedLooks Looks;
             public IReadOnlyList<ExpressionClip> Clips;
             public VrchatMotionSetup Motion;
+            public IReadOnlyList<PreparedOutfit> Outfits = Array.Empty<PreparedOutfit>();
         }
 
         private static Prepared Prepare(string path, string folder, string avatarId, CancellationToken cancellationToken)
@@ -89,11 +163,11 @@ namespace VirtualVessel.Avatar.Vrchat
             UnityPackageReader package;
             try
             {
-                package = UnityPackageReader.Extract(path, folder, UnityPackageLimits.Default);
+                package = UnityPackageReader.Extract(path, Path.Combine(folder, "avatar"), UnityPackageLimits.Default);
             }
             catch (UnityPackageException exception)
             {
-                throw new AvatarLoadException(AvatarProblem.NotVrm, "The file is not a readable unitypackage.", exception);
+                throw new AvatarLoadException(AvatarProblem.NotPackage, "The file is not a readable unitypackage.", exception);
             }
             catch (IOException exception)
             {
@@ -106,19 +180,19 @@ namespace VirtualVessel.Avatar.Vrchat
             if (id == null)
             {
                 AvatarCandidate first = VrchatPackageScanner.FindCandidates(package.Assets).FirstOrDefault();
-                id = first?.Id ?? throw new AvatarLoadException(AvatarProblem.NotVrm, "The package has no VRChat avatar.");
+                id = first?.Id ?? throw new AvatarLoadException(AvatarProblem.NoAvatar, "The package has no VRChat avatar.");
             }
 
-            VrchatAvatarDescription description = VrchatAvatarReader.Read(resolver, package.Assets, id, VrchatPackageScanner.MaxTextBytes).Description;
+            (VrchatAvatarDescription description, AvatarImportReport report) = VrchatAvatarReader.Read(resolver, package.Assets, id, VrchatPackageScanner.MaxTextBytes);
             if (description == null || description.ModelGuid == null || !package.Assets.TryGetValue(description.ModelGuid, out UnityAsset modelAsset) || modelAsset.BodyFile == null)
             {
-                throw new AvatarLoadException(AvatarProblem.NotVrm, "The avatar's prefab or model is not in the package.");
+                throw new AvatarLoadException(AvatarProblem.NoAvatar, "The avatar's prefab or model is not in the package.");
             }
 
             ModelImporterSettings model = resolver.Model(description.ModelGuid);
             if (model == null || !model.IsHumanoid)
             {
-                throw new AvatarLoadException(AvatarProblem.MissingBones, "The model has no Humanoid mapping.");
+                throw new AvatarLoadException(AvatarProblem.NotHumanoid, "The model has no Humanoid mapping.");
             }
 
             IReadOnlyList<AvatarBone> missing = AvatarBones.MissingRequired(description.HumanBones.ContainsKey);
@@ -145,6 +219,8 @@ namespace VirtualVessel.Avatar.Vrchat
             return new Prepared
             {
                 Name = Path.GetFileNameWithoutExtension(package.Assets.TryGetValue(id, out UnityAsset prefab) ? prefab.PathName : id),
+                Report = report,
+                TermsFiles = VrchatPackageScanner.TermsFiles(package.Assets),
                 Description = description,
                 Model = model,
                 Scene = scene,
@@ -177,6 +253,9 @@ namespace VirtualVessel.Avatar.Vrchat
                 }
 
                 HumanoidRig rig = CreateRig(objects, prepared);
+
+                // Outfits are fitted in the pose the prefab shows, which they were made in (avatar outfits detailed design 8.2).
+                List<BuiltOutfit> outfits = BuildOutfits(prepared, objects, rig, findShader, created, out IReadOnlyList<OutfitLoadState> outfitStates);
                 rig.ResetPose();
                 Dictionary<long, Component> objectsById = VrchatModelOverrides.ObjectsById(objects);
                 VrchatAvatarExpressions expressions = VrchatAvatarExpressions.Build(
@@ -186,17 +265,29 @@ namespace VirtualVessel.Avatar.Vrchat
                 // The chains take their rest rotations now, in the T pose with the prefab's changes applied.
                 Transform[] added = CreateAddedObjects(prepared.Motion, objectsById, created);
                 Func<SpringObject, Transform> find = o => Find(o, objectsById, added);
-                VrchatConstraints constraints = VrchatConstraints.Build(prepared.Motion, find);
-                springs = VrchatSpringBones.Build(prepared.Motion, objects.Root.transform, find, created);
-                var motion = new VrchatAvatarMotion(expressions, faceShapes.Names.Count > 0 ? faceShapes : null, constraints, springs);
-                var appearance = new VrchatAppearance(objects.Root.transform, materials, prepared.Looks.Materials, textures, findShader, created);
+                var parts = new List<(VrchatMotionSetup Setup, Func<SpringObject, Transform> Find)> { (prepared.Motion, find) };
+                parts.AddRange(outfits.Select(o => (o.Motion, o.Find)));
+                VrchatConstraints constraints = VrchatConstraints.Build(parts);
+                springs = VrchatSpringBones.Build(parts, objects.Root.transform, created);
+                var motion = new VrchatAvatarMotion(
+                    expressions, faceShapes.Names.Count > 0 ? faceShapes : null, constraints, springs, OutfitShapeSyncs.Combine(outfits.Select(o => o.Syncs)));
+                var looks = new Dictionary<string, MaterialLook>(prepared.Looks.Materials, StringComparer.Ordinal);
+                foreach (BuiltOutfit outfit in outfits)
+                {
+                    AddMissing(materials, outfit.Materials);
+                    AddMissing(looks, outfit.Looks);
+                    AddMissing(textures, outfit.Textures);
+                }
+
+                var appearance = new VrchatAppearance(objects.Root.transform, materials, looks, textures, findShader, created);
                 var model = new VrchatAvatarModel(
                     objects,
                     rig,
                     motion,
                     appearance,
-                    new AvatarModelInfo(prepared.Name, FormatName, "1", converted: false, new AvatarLicense(), null),
-                    created);
+                    new AvatarModelInfo(prepared.Name, FormatName, "1", converted: false, new AvatarLicense(), null, prepared.Report, prepared.TermsFiles),
+                    created,
+                    outfitStates);
 
                 // Hidden until placed, as VRM avatars are (avatar detailed design 8.2).
                 model.SetVisible(false);
@@ -213,6 +304,76 @@ namespace VirtualVessel.Avatar.Vrchat
 
                 throw;
             }
+        }
+
+        /// <summary>
+        /// Puts each prepared outfit on the avatar; one that cannot be read or built is left off, with its state
+        /// saying so (avatar outfits detailed design 12).
+        /// </summary>
+        private static List<BuiltOutfit> BuildOutfits(
+            Prepared prepared, FbxSceneObjects objects, HumanoidRig rig, Func<string, Shader> findShader, List<Object> created, out IReadOnlyList<OutfitLoadState> states)
+        {
+            var built = new List<BuiltOutfit>();
+            var stateList = new List<OutfitLoadState>();
+            Transform root = objects.Root.transform;
+            Transform hips = rig.BoneTransform(AvatarBone.Hips);
+            var host = new OutfitHost
+            {
+                Avatar = new OutfitAvatar(root, bone => rig.Has(bone) ? rig.BoneTransform(bone) : null, created),
+                Target = new OutfitTarget(
+                    root.GetComponentsInChildren<Transform>(true).Where(t => t != root).Select(t => PathUnder(t, root)).ToList(),
+                    hips != null ? PathUnder(hips, root) : null),
+                FindShader = findShader,
+            };
+            foreach (PreparedOutfit outfit in prepared.Outfits)
+            {
+                if (outfit.Source == null)
+                {
+                    stateList.Add(OutfitLoadState.Failed(outfit.Request.OutfitId, Describe(outfit.Failure)));
+                    continue;
+                }
+
+                try
+                {
+                    BuiltOutfit result = VrchatOutfits.Build(outfit, host);
+                    built.Add(result);
+                    stateList.Add(result.State);
+                }
+                catch (Exception exception) when (!(exception is OperationCanceledException))
+                {
+                    stateList.Add(OutfitLoadState.Failed(outfit.Request.OutfitId, Describe(exception)));
+                }
+            }
+
+            states = stateList;
+            return built;
+        }
+
+        private static string Describe(Exception exception)
+        {
+            return exception == null ? null : exception.GetType().Name + ": " + exception.Message;
+        }
+
+        private static void AddMissing<TValue>(Dictionary<string, TValue> into, IReadOnlyDictionary<string, TValue> from)
+        {
+            foreach (KeyValuePair<string, TValue> pair in from ?? new Dictionary<string, TValue>())
+            {
+                if (!into.ContainsKey(pair.Key))
+                {
+                    into.Add(pair.Key, pair.Value);
+                }
+            }
+        }
+
+        private static string PathUnder(Transform t, Transform root)
+        {
+            var names = new List<string>();
+            for (Transform p = t; p != null && p != root; p = p.parent)
+            {
+                names.Insert(0, p.name);
+            }
+
+            return string.Join("/", names);
         }
 
         private static HumanoidRig CreateRig(FbxSceneObjects objects, Prepared prepared)
@@ -250,7 +411,7 @@ namespace VirtualVessel.Avatar.Vrchat
         /// Creates the objects the prefab adds under the model that PhysBones and colliders use, parents
         /// first (<see cref="VrchatMotionSetup.Added"/> keeps that order); one whose parent is missing is null.
         /// </summary>
-        private static Transform[] CreateAddedObjects(VrchatMotionSetup setup, Dictionary<long, Component> objectsById, List<Object> created)
+        internal static Transform[] CreateAddedObjects(VrchatMotionSetup setup, Dictionary<long, Component> objectsById, List<Object> created)
         {
             var result = new Transform[setup.Added.Count];
             for (int i = 0; i < result.Length; i++)
@@ -274,7 +435,7 @@ namespace VirtualVessel.Avatar.Vrchat
             return result;
         }
 
-        private static Transform Find(SpringObject o, Dictionary<long, Component> objectsById, Transform[] added)
+        internal static Transform Find(SpringObject o, Dictionary<long, Component> objectsById, Transform[] added)
         {
             if (o.Added >= 0)
             {

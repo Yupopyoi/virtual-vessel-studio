@@ -285,7 +285,8 @@ The loader (one `IAvatarLoader`) is divided into the following layers.
 - Only [2] knows the names and meanings of VRChat components. [4] knows neither VRChat nor shaders. A new shader is added to [3]; another platform that distributes unitypackages is added to [1] and [2].
 - What is read: shape and skeleton, the human bone mapping (Humanoid), mouth shapes and blinks, expression candidates, secondary motion, material values, and textures.
 - Secondary motion (PhysBone) values are mapped to VRM secondary motion (SpringBone) values and run by the same mechanism as VRM.
-- Not read (first version): separately sold outfits dressed with Modular Avatar and similar tools, VRChat menu gimmicks, and Contacts. Scripts and DLLs inside the package are neither read nor executed.
+- Not read (first version): VRChat menu gimmicks and Contacts. Scripts and DLLs inside the package are neither read nor executed.
+- Separately sold outfits (the user's decision, 2026-12-03): outfits dressed with Modular Avatar, and outfits whose bone names match the avatar, are put on a registered avatar. Modular Avatar's settings are read as values (only [2] knows their meaning), turned into the system's own description of how to dress, and then assembled. Modular Avatar's code is neither used nor executed. Menus, animations, and conditional reactions are not read. Details are in the detailed design `avatar-outfits.md`.
 - A unitypackage is treated as untrusted input. Extraction refuses paths that leave the folder and oversized content, and has size limits.
 - Usage terms differ per work (use outside VRChat, corporate use, conversion to VRM, and so on). At import the user is told to check the author's terms; whether the avatar may be used is the user's judgment.
 
@@ -956,6 +957,8 @@ DataRoot/
 For FBX, required related files are managed in the same way.
 
 For VRChat avatars, the distributed unitypackage is stored as it is and assembled each time it is loaded. A result converted to VRM is not stored, because some authors forbid conversion to VRM (7.3).
+
+Separately sold outfits are stored as distributed under the folder of each avatar wearing them (`outfits/<OutfitId>/`) and assembled with the avatar (the user's decision, 2026-12-03). An outfit worn by two avatars is stored twice. Removing an avatar removes its outfits.
 
 Whether the extension motion profile is saved directly inside the avatar profile or managed as a separate file is decided in the detailed design.
 

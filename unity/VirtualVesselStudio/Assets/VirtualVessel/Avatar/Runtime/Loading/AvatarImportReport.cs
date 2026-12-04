@@ -68,6 +68,24 @@ namespace VirtualVessel.Avatar
 
         /// <summary>References to objects or assets that are not in the package (count).</summary>
         MissingReferences,
+
+        /// <summary>An outfit's bones that fit the avatar's (count; avatar outfits detailed design 8.1).</summary>
+        OutfitBones,
+
+        /// <summary>Body shapes of the avatar an outfit changes or hides (count).</summary>
+        OutfitBodyShapes,
+
+        /// <summary>Face shapes an outfit follows (count).</summary>
+        OutfitFaceShapes,
+
+        /// <summary>An outfit's animations and parameters, which are not used (count).</summary>
+        OutfitAnimations,
+
+        /// <summary>An outfit's menus, which are not used; its parts are switched in the application instead (count).</summary>
+        OutfitMenus,
+
+        /// <summary>Other outfit features not used yet, such as replacing objects or cutting meshes (count).</summary>
+        OutfitOtherFeatures,
     }
 
     /// <summary>One finding: a topic, a count, and developer detail (never shown as is).</summary>

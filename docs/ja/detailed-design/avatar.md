@@ -82,6 +82,7 @@ flowchart LR
 |---|---|---|
 | `IAvatarService` | Interface | 登録済みのアバターの一覧、登録、選択、現在のアバターの状態（5.1） |
 | `AvatarService` | Class（`IApplicationService`） | 上の実装。読み込み、配置、毎Frameの適用の呼び出し |
+| `StreamedAvatarProfile` | internal Class | 配信に出ているアバターのProfile：出たときにModelへ当て、利用者の変更（揺れもの、表情、見た目、表示）を持ち、少し待ってから保存する。同じアバターを読み直すときは保存役を使い回し、同じファイルへ2つが書かないようにする |
 | `AvatarPlacement` | Struct | 置く場所：Videoのアバターの層と、StageのSpawn Point（3章） |
 | `AvatarEntry` | Class | 登録済みのアバター：Id、Profile（読めないときはnull）、サムネイルのPath |
 | `AvatarStore` | Class | Data Rootのアバターのフォルダー：一覧、一時フォルダー、移動、削除（6.1） |
@@ -298,6 +299,7 @@ classDiagram
     AvatarService --> ITrackingSource : reads
     AvatarService --> IAvatarModel : Apply()
     AvatarService *-- AvatarController
+    AvatarService *-- StreamedAvatarProfile
     AvatarService ..> ExpressionMapping : For(tuning)
     AvatarController *-- FaceMotion
     AvatarController *-- BodyMotion
@@ -345,7 +347,8 @@ public interface IAvatarService
     IReadOnlyList<string> Extensions { get; }                           // 登録できる拡張子（ファイルを選ぶ画面用）
 
     // 登録（6.2）。confirmは登録の前にモデルの情報と利用条件を見せ、falseなら登録しない
-    Task<AvatarImportResult> ImportAsync(string path, Func<AvatarModelInfo, Task<bool>> confirm, CancellationToken cancellationToken);
+    Task<AvatarImportResult> ImportAsync(string path, Func<AvatarModelInfo, Task<bool>> confirm, CancellationToken cancellationToken,
+        Func<IReadOnlyList<AvatarCandidate>, Task<AvatarCandidate>> choose = null);   // 複数のアバターのファイルで、どれを登録するか尋ねる（IAvatarVariantLoader）
     Task SelectAsync(string avatarId, CancellationToken cancellationToken);   // 読み込んで差し替える。nullで外す
     Task RemoveAsync(string avatarId, CancellationToken cancellationToken);   // 登録を消す（確認はUI）
 

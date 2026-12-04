@@ -239,6 +239,10 @@ namespace VirtualVessel.UI.Screens
             _format.AddToClassList("vv-text-body");
             card.Add(Ui.ControlRow(AvatarStrings.Format, _format, helpKey: AvatarStrings.FormatHelp));
 
+            // Outfits of the avatar in use; shown only for avatars that can wear them.
+            Outfits = new AvatarOutfitsView(avatars, files);
+            card.Add(Outfits);
+
             // What the user can change on the avatar in use: its sway and its expression clips.
             // The fine tuning sits in a closed group, as most users never need it (user's decision, 2026-12-01).
             Advanced = Ui.Card(AvatarStrings.Advanced, alternate: true, collapsible: true);
@@ -271,6 +275,9 @@ namespace VirtualVessel.UI.Screens
 
         /// <summary>"Use the sample avatar"; hidden when the application has no sample.</summary>
         public ActionButton SampleButton { get; }
+
+        /// <summary>The outfits of the avatar in use.</summary>
+        public AvatarOutfitsView Outfits { get; }
 
         /// <summary>The sway, expression clips, look, and shown parts of the avatar in use.</summary>
         public AvatarAdjustmentsView Adjustments { get; }
@@ -316,6 +323,9 @@ namespace VirtualVessel.UI.Screens
                 AvatarProblem.LoadFailed => AvatarStrings.ProblemLoadFailed,
                 AvatarProblem.AlreadyImported => AvatarStrings.ProblemAlreadyImported,
                 AvatarProblem.StorageFailed => AvatarStrings.ProblemStorage,
+                AvatarProblem.NotPackage => AvatarImportStrings.ProblemNotPackage,
+                AvatarProblem.NoAvatar => AvatarImportStrings.ProblemNoAvatar,
+                AvatarProblem.NotHumanoid => AvatarImportStrings.ProblemNotHumanoid,
                 _ => null,
             };
         }
@@ -614,7 +624,7 @@ namespace VirtualVessel.UI.Screens
                     return;
                 }
 
-                AvatarImportResult result = await _avatars.ImportAsync(path, ConfirmAsync, CancellationToken.None);
+                AvatarImportResult result = await _avatars.ImportAsync(path, ConfirmAsync, CancellationToken.None, ChooseAsync);
                 if (!result.Imported && !result.Declined)
                 {
                     _services?.ShowFailure?.Invoke(ProblemKeyOf(result.Problem) ?? AvatarStrings.ProblemLoadFailed);
@@ -629,10 +639,37 @@ namespace VirtualVessel.UI.Screens
                 return true;
             }
 
+            // A unitypackage says nothing of its conditions: its report, and the reminder to read its terms.
+            if (info.Report != null)
+            {
+                return await _services.Dialogs.ConfirmAsync(
+                    AvatarStrings.ConfirmTitle, AvatarImportStrings.Notice, AvatarStrings.ConfirmButton, ConfirmStyle.Normal, CancellationToken.None, AvatarImportView.Report(info, _localizer));
+            }
+
             var details = new ScrollView(ScrollViewMode.Vertical);
             ShowLicense(details, LicenseLines(info.Name, info.License), interactive: false);
             string body = info.License.NeedsNotice ? AvatarStrings.ConfirmNotice : AvatarStrings.ConfirmBody;
             return await _services.Dialogs.ConfirmAsync(AvatarStrings.ConfirmTitle, body, AvatarStrings.ConfirmButton, ConfirmStyle.Normal, CancellationToken.None, details);
+        }
+
+        /// <summary>Asks which of a package's avatars to register; null when the user cancels.</summary>
+        private async Task<AvatarCandidate> ChooseAsync(IReadOnlyList<AvatarCandidate> candidates)
+        {
+            if (_services?.Dialogs == null || candidates.Count == 0)
+            {
+                return candidates.FirstOrDefault();
+            }
+
+            SelectField choice = AvatarImportView.Choice(candidates);
+            bool chosen = await _services.Dialogs.ConfirmAsync(
+                AvatarImportStrings.ChooseTitle,
+                AvatarImportStrings.ChooseBody,
+                AvatarImportStrings.ChooseButton,
+                ConfirmStyle.Normal,
+                CancellationToken.None,
+                choice,
+                new (string, object)[] { ("count", candidates.Count) });
+            return chosen ? candidates.FirstOrDefault(c => c.Id == choice.value) : null;
         }
 
         private async Task RemoveAsync()

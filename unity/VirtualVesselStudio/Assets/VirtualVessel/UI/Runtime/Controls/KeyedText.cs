@@ -14,6 +14,7 @@ namespace VirtualVessel.UI.Controls
         private readonly Action<string> _apply;
         private ILocalizer _localizer;
         private string _key;
+        private (string Name, object Value)[] _args;
 
         public KeyedText(VisualElement owner, Action<string> apply)
         {
@@ -51,23 +52,39 @@ namespace VirtualVessel.UI.Controls
             }
         }
 
+        /// <summary>Values for the key's placeholders, such as {count}; null for none.</summary>
+        public (string Name, object Value)[] Args
+        {
+            get => _args;
+            set
+            {
+                _args = value;
+                Apply();
+            }
+        }
+
         /// <summary>
         /// The text for <paramref name="key"/>: empty without a key, and <c>[key]</c> outside a scope so
         /// that layouts in the UI Builder still show which text goes where.
         /// </summary>
-        public static string Resolve(ILocalizer localizer, string key)
+        public static string Resolve(ILocalizer localizer, string key, (string Name, object Value)[] args = null)
         {
             if (string.IsNullOrEmpty(key))
             {
                 return string.Empty;
             }
 
-            return localizer != null ? localizer.Get(key) : "[" + key + "]";
+            if (localizer == null)
+            {
+                return "[" + key + "]";
+            }
+
+            return args != null && args.Length > 0 ? localizer.Get(key, args) : localizer.Get(key);
         }
 
         private void Apply()
         {
-            _apply(Resolve(_localizer, _key));
+            _apply(Resolve(_localizer, _key, _args));
         }
     }
 }

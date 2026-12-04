@@ -407,6 +407,7 @@ public sealed class MaterialLook
 
 1. `.cache/`を確かめ、なければ`source.unitypackage`から作る（別のThread）。
 2. プレハブを開き、入れ子を解く（[4]）。VRChatのアバター設定を読む（[2]）。
+   - 入れ子のプレハブのObjectへの参照は、Unityが書くとおり`(元でのID ^ インスタンスのID) & long.MaxValue`のIDを使う。最上位のbitが消え、モデルのIDは最上位のbitが立ちうるHashなので、両方の候補を試す（`UnityFileId.InSource`）。人型でないモデルの`.meta`にはObjectの一覧がないため、FBXから求めたID（6.4）を解く側に渡す（`PrefabResolver.KnowModelObjects`）。Modular Avatarの衣装のプレハブVariantで見つかった（2026-12-04）。
 3. FBXを読む（[5]、Nativeは別のThread、Objectの作成はMain Thread）。
 4. プレハブの上書き（位置、回転、名前、表示、マテリアル）をFBXの木に当てる。参照はfileIDで解く（6.4）。解けない上書きは、Unityと同じく無視する。
    - 実装：`PrefabModifications`（[4]）が、プレハブとその元のプレハブ（Variant、入れ子）の`m_Modifications`のうち、モデルのObjectを指すものを、内側のプレハブから順に集める（外側の値が勝つ）。`VrchatModelOverrides`（[2]）が、名前、表示（`m_IsActive`）、位置・回転・拡大率、Rendererの有効、BlendShapeの重み、マテリアルの枠を当てる。
@@ -565,7 +566,7 @@ tests/samples/fbx/              make_test_fbx.pyが作るTest用のFBX（Apache-
 各段階で、そのTestを入れてCommitする（CLAUDE.md 29.2）。
 
 1. **中身の読み取り：** [4]（`UnityPackageReader`、`UnityYaml`、`UnityFileId`、`PrefabResolver`）と、[2]の読み取りだけ。登録の画面で「入っているアバター」と「読めるもの・読めないもの」を出す（まだ描かない）。自作のFBXとパッケージのTest。
-   - 実装の状況（2026-11-28）：[4]と[2]の読み取り、報告（`AvatarImportReport`）、候補の一覧は実装した。番号の計算のTestは、自作のFBXではなく、Unityから取り出した本物の番号で確かめた（自作のFBXのTestは2段目で足す）。登録の画面はまだ（文章の校正待ち）。
+   - 実装の状況（2026-11-28）：[4]と[2]の読み取り、報告（`AvatarImportReport`）、候補の一覧は実装した。番号の計算のTestは、自作のFBXではなく、Unityから取り出した本物の番号で確かめた（自作のFBXのTestは2段目で足す）。登録の画面は2026-12-02に作った：`IAvatarVariantLoader`（`FindVariantsAsync`と、選んだアバターの`LoadAsync`）で候補を出し、使えるものが2体以上なら選ばせ、選んだものを`vrchat.prefabGuid`に残す。報告と利用規約らしいファイルの名前は`AvatarModelInfo`の`Report`、`TermsFiles`で登録の確認に渡す。問題は`NotPackage`、`NoAvatar`、`NotHumanoid`を足した。
 2. **FBXの読み込み：** `native/model`（ufbx）、[5]、`HumanoidRig`。仮の見た目（`_MainTex`だけ）で表示し、トラッキングで動く。SBOMにufbxを足す。
    - 実装の状況（2026-11-28）：`native/model`（CのAPI、ハッシュを確かめるufbxの取得、NativeのTest、CI、SBOM、同梱のライセンス）は実装した。[5]（`FbxReader`、`FbxSceneLoader`）も実装し、自作のFBXと確かめた5体で、Unityの読み込みと一致した。`HumanoidRig`、プレハブの上書き（`PrefabModifications`、`VrchatModelOverrides`）、組み立て（`VrchatAvatarLoader`、仮の見た目）も実装し、確かめた5体が読み込めてT姿勢になった。`AvatarService`は`AvatarLoaders`で形式ごとのLoaderを選ぶ。登録は、unitypackageの先頭がgzipの印であること（2 GBまで）を確かめ、最初の完全版で確かめる。読めるもの・読めないものの報告を見せる登録の画面は、文章の校正の後に作る。残りは、アプリでの表示とトラッキングの確認。
 3. **口、瞬き、視線、表情。**

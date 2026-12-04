@@ -66,6 +66,8 @@ namespace VirtualVessel.Avatar.UnityAssets
         private readonly Dictionary<string, Dictionary<long, UnityYamlDocument>> _prefabs = new Dictionary<string, Dictionary<long, UnityYamlDocument>>();
         private readonly Dictionary<string, ModelImporterSettings> _models = new Dictionary<string, ModelImporterSettings>();
         private readonly Dictionary<string, IReadOnlyDictionary<long, ModelObject>> _modelTables = new Dictionary<string, IReadOnlyDictionary<long, ModelObject>>();
+        private readonly Dictionary<string, ISet<long>> _modelIds = new Dictionary<string, ISet<long>>();
+        private readonly Dictionary<string, (string ModelGuid, IReadOnlyDictionary<long, long> FileIds)> _aliases = new Dictionary<string, (string, IReadOnlyDictionary<long, long>)>();
 
         public PrefabResolver(IReadOnlyDictionary<string, UnityAsset> assets, UnityYamlLimits limits, long maxTextBytes)
         {
@@ -113,6 +115,26 @@ namespace VirtualVessel.Avatar.UnityAssets
             }
 
             return settings;
+        }
+
+        /// <summary>
+        /// Makes the objects of the unpacked prefab <paramref name="prefabGuid"/> stand for the objects of the model
+        /// <paramref name="modelGuid"/> given by <paramref name="fileIds"/> (<see cref="UnpackedPrefab.Aliases"/>), so
+        /// references to them resolve as references to the model, as for a prefab instance.
+        /// </summary>
+        public void Alias(string prefabGuid, string modelGuid, IReadOnlyDictionary<long, long> fileIds)
+        {
+            _aliases[prefabGuid ?? throw new ArgumentNullException(nameof(prefabGuid))] = (modelGuid, fileIds ?? throw new ArgumentNullException(nameof(fileIds)));
+        }
+
+        /// <summary>
+        /// Tells the IDs of every object of the model <paramref name="modelGuid"/>, as read from its FBX. The .meta
+        /// lists only a humanoid model's skeleton, and an object of a nested prefab instance is found only when its
+        /// model is known to have it (<see cref="UnityFileId.InSource"/>).
+        /// </summary>
+        public void KnowModelObjects(string modelGuid, IEnumerable<long> fileIds)
+        {
+            _modelIds[modelGuid ?? throw new ArgumentNullException(nameof(modelGuid))] = new HashSet<long>(fileIds ?? throw new ArgumentNullException(nameof(fileIds)));
         }
 
         /// <summary>Resolves <paramref name="reference"/> written in the prefab <paramref name="prefabGuid"/>.</summary>
@@ -208,7 +230,8 @@ namespace VirtualVessel.Avatar.UnityAssets
             IReadOnlyDictionary<long, UnityYamlDocument> documents = Prefab(assetGuid);
             if (documents == null || !documents.TryGetValue(reference.FileId, out UnityYamlDocument document))
             {
-                return new ResolvedObject(ResolvedKind.Missing, assetGuid, reference.FileId, null, null);
+                return documents == null ? new ResolvedObject(ResolvedKind.Missing, assetGuid, reference.FileId, null, null)
+                    : ResolveInInstances(assetGuid, documents, reference.FileId, depth);
             }
 
             if (document.Stripped && document.Body["m_CorrespondingSourceObject"] != null
@@ -217,7 +240,43 @@ namespace VirtualVessel.Avatar.UnityAssets
                 return Resolve(assetGuid, source, depth + 1);
             }
 
+            if (_aliases.TryGetValue(assetGuid, out (string ModelGuid, IReadOnlyDictionary<long, long> FileIds) alias)
+                && alias.FileIds.TryGetValue(reference.FileId, out long modelFileId))
+            {
+                return ResolveInAsset(alias.ModelGuid, modelFileId, depth + 1);
+            }
+
             return new ResolvedObject(ResolvedKind.Prefab, assetGuid, reference.FileId, document, null);
+        }
+
+        /// <summary>
+        /// An object of a nested prefab instance that the prefab does not write out, as nothing in it refers to
+        /// the object (<see cref="UnityFileId.InSource"/>): the instance whose source has the object is the one.
+        /// </summary>
+        private ResolvedObject ResolveInInstances(string prefabGuid, IReadOnlyDictionary<long, UnityYamlDocument> documents, long fileId, int depth)
+        {
+            foreach (UnityYamlDocument instance in documents.Values)
+            {
+                if (instance.ClassId != 1001 || instance.Body["m_SourcePrefab"] == null
+                    || !instance.Body["m_SourcePrefab"].TryGetObjectRef(out UnityObjectRef source) || source.Guid == null)
+                {
+                    continue;
+                }
+
+                (long clear, long set) = UnityFileId.InSource(fileId, instance.FileId);
+                foreach (long id in new[] { clear, set })
+                {
+                    ResolvedObject found = ResolveInAsset(source.Guid, id, depth + 1);
+                    bool inModel = found.Kind == ResolvedKind.Model
+                        && (found.ModelObject != null || (_modelIds.TryGetValue(source.Guid, out ISet<long> known) && known.Contains(id)));
+                    if (inModel || found.Kind == ResolvedKind.Prefab)
+                    {
+                        return found;
+                    }
+                }
+            }
+
+            return new ResolvedObject(ResolvedKind.Missing, prefabGuid, fileId, null, null);
         }
 
         private ResolvedObject ResolveInAsset(string assetGuid, long fileId, int depth)

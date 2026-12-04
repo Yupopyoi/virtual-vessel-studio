@@ -86,6 +86,17 @@ namespace VirtualVessel.Avatar.UnityAssets
         }
 
         /// <summary>
+        /// The IDs an object of a nested prefab instance may have in the instance's source, from its ID in the
+        /// prefab holding the instance: Unity writes <c>(source ID ^ instance ID) &amp; long.MaxValue</c>, which loses
+        /// the top bit, and IDs of model objects are hashes that may have it set; so both are returned. Pure.
+        /// </summary>
+        public static (long Clear, long Set) InSource(long idInPrefab, long instanceId)
+        {
+            long clear = (idInPrefab ^ instanceId) & long.MaxValue;
+            return (clear, clear | long.MinValue);
+        }
+
+        /// <summary>
         /// The ID of <paramref name="key"/> that is not yet in <paramref name="taken"/>, starting at collision
         /// number 0, as Unity does while it walks a model. Adds the ID to <paramref name="taken"/>, which the
         /// caller owns for one model.

@@ -63,6 +63,7 @@ namespace VirtualVessel.Avatar.Tests
             _folder = Path.Combine(Path.GetTempPath(), "vv-prefab-tests-" + Guid.NewGuid().ToString("N"));
             long hairTransform = UnityFileId.FromKey(UnityFileId.ComponentKey(new[] { "Armature", "Hips", "Hair" }, "Transform"));
             long bodyRenderer = UnityFileId.FromKey(UnityFileId.ComponentKey(new[] { "Body" }, "SkinnedMeshRenderer"));
+            long hipsTransform = UnityFileId.FromKey(UnityFileId.ComponentKey(new[] { "Armature", "Hips" }, "Transform"));
             string basePrefab =
                 "--- !u!1001 &500\n" +
                 "PrefabInstance:\n" +
@@ -94,6 +95,13 @@ namespace VirtualVessel.Avatar.Tests
                 "--- !u!114 &601 stripped\n" +
                 "MonoBehaviour:\n" +
                 "  m_CorrespondingSourceObject: {fileID: 504, guid: " + BaseGuid + ", type: 3}\n" +
+                "  m_PrefabInstance: {fileID: 600}\n" +
+
+                // The base prefab does not write the model's Hips, as nothing in it refers to it; Unity names it
+                // there by the ID of its instance (500).
+                "--- !u!4 &602 stripped\n" +
+                "Transform:\n" +
+                "  m_CorrespondingSourceObject: {fileID: " + ((hipsTransform ^ 500) & long.MaxValue) + ", guid: " + BaseGuid + ", type: 3}\n" +
                 "  m_PrefabInstance: {fileID: 600}\n";
             var entries = new List<Entry>();
             entries.AddRange(Asset(ModelGuid, "Assets/Avatar.fbx", ModelMeta, "Kaydara FBX Binary"));
@@ -114,6 +122,27 @@ namespace VirtualVessel.Avatar.Tests
             {
                 Directory.Delete(_folder, true);
             }
+        }
+
+        [Test]
+        public void Resolve_FindsAnObjectOfANestedInstanceThatTheNestingPrefabDoesNotWrite()
+        {
+            ResolvedObject hips = _resolver.Resolve(VariantGuid, new UnityObjectRef(602, null, 0));
+
+            Assert.That(hips.Kind, Is.EqualTo(ResolvedKind.Model));
+            Assert.That(hips.ModelObject.Path, Is.EqualTo(new[] { "Armature", "Hips" }));
+            Assert.That(_resolver.Resolve(BaseGuid, new UnityObjectRef(12345, null, 0)).Kind, Is.EqualTo(ResolvedKind.Missing), "an ID no instance's source has");
+        }
+
+        [Test]
+        public void InSource_UndoesUnitysIdOfANestedObject_WithEitherTopBit()
+        {
+            long negative = unchecked((long)0xF000000000000123UL);
+
+            (long clear, long set) = UnityFileId.InSource((negative ^ 500) & long.MaxValue, 500);
+
+            Assert.That(set, Is.EqualTo(negative));
+            Assert.That(clear, Is.EqualTo(negative & long.MaxValue));
         }
 
         [Test]

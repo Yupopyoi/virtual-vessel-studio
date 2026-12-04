@@ -20,11 +20,11 @@ namespace VirtualVessel.Avatar.Tests
     /// </summary>
     public sealed class VrchatAvatarLoaderTests
     {
-        private const string ModelGuid = "a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1";
-        private const string PrefabGuid = "b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2";
-        private const string ClothGuid = "c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3";
-        private const string SkinGuid = "d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4";
-        private const string TextureGuid = "e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5";
+        internal const string ModelGuid = "a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1";
+        internal const string PrefabGuid = "b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2";
+        internal const string ClothGuid = "c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3";
+        internal const string SkinGuid = "d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4";
+        internal const string TextureGuid = "e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5";
         private const string SmileClipGuid = "f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6";
         private const string SmileOffClipGuid = "a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7";
 
@@ -48,7 +48,7 @@ namespace VirtualVessel.Avatar.Tests
         private string _folder;
         private string _package;
 
-        private static string Fbx => Path.GetFullPath(Path.Combine(UnityEngine.Application.dataPath, "..", "..", "..", "tests", "samples", "fbx", "test-rig-yup-cm.fbx"));
+        internal static string Fbx => Path.GetFullPath(Path.Combine(UnityEngine.Application.dataPath, "..", "..", "..", "tests", "samples", "fbx", "test-rig-yup-cm.fbx"));
 
         [SetUp]
         public void SetUp()
@@ -272,6 +272,35 @@ namespace VirtualVessel.Avatar.Tests
         }
 
         [Test]
+        public async Task Variants_ListThePackagesAvatars_AndTheInfoCarriesTheReport()
+        {
+            var loader = new VrchatAvatarLoader(Path.Combine(_folder, "temp"));
+            IReadOnlyList<AvatarCandidate> variants = await loader.FindVariantsAsync(_package, CancellationToken.None);
+
+            Assert.That(variants.Select(v => v.Id), Is.EqualTo(new[] { PrefabGuid }));
+            Assert.That(variants[0].Report.Usable, Is.True);
+
+            using IAvatarModel model = await loader.LoadAsync(_package, PrefabGuid, CancellationToken.None);
+            Assert.That(model.Info.Report, Is.Not.Null, "shown before registering");
+            Assert.That(model.Info.Report.Readable.Any(f => f.Topic == AvatarImportTopic.HumanBones), Is.True);
+            Assert.That(Directory.Exists(Path.Combine(_folder, "temp")) ? Directory.GetDirectories(Path.Combine(_folder, "temp")) : new string[0], Is.Empty);
+        }
+
+        [Test]
+        public void TermsFiles_AreTheTextsAndPdfsNamedLikeTerms()
+        {
+            var assets = new Dictionary<string, UnityAsset>
+            {
+                ["1"] = new UnityAsset("1", "Assets/A/利用規約.txt", null, null, 0),
+                ["2"] = new UnityAsset("2", "Assets/A/Terms_of_Use.pdf", null, null, 0),
+                ["3"] = new UnityAsset("3", "Assets/A/body.png", null, null, 0),
+                ["4"] = new UnityAsset("4", "Assets/A/notes.txt", null, null, 0),
+            };
+
+            Assert.That(VrchatPackageScanner.TermsFiles(assets), Is.EqualTo(new[] { "Terms_of_Use.pdf", "利用規約.txt" }));
+        }
+
+        [Test]
         public async Task LoadAsync_PackageWithoutAvatar_FailsAsNotAnAvatar()
         {
             string empty = Path.Combine(_folder, "empty.unitypackage");
@@ -291,10 +320,10 @@ namespace VirtualVessel.Avatar.Tests
                 exception = e;
             }
 
-            Assert.That(exception?.Problem, Is.EqualTo(AvatarProblem.NotVrm));
+            Assert.That(exception?.Problem, Is.EqualTo(AvatarProblem.NoAvatar));
         }
 
-        private static string ModelMeta()
+        internal static string ModelMeta()
         {
             var text = new StringBuilder();
             text.Append("guid: ").Append(ModelGuid).Append('\n');
@@ -320,7 +349,7 @@ namespace VirtualVessel.Avatar.Tests
             return text.ToString();
         }
 
-        private static string AvatarPrefab()
+        internal static string AvatarPrefab()
         {
             long root = UnityFileId.FromKey(UnityFileId.GameObjectKey(Array.Empty<string>()));
             long prop = UnityFileId.FromKey(UnityFileId.GameObjectKey(new[] { "Armature", "Hips", "Spine", "Chest", "Neck", "Head", "Prop" }));
@@ -474,7 +503,7 @@ namespace VirtualVessel.Avatar.Tests
                 Curve("Body");
         }
 
-        private static string Material(string name, string textureGuid, string color)
+        internal static string Material(string name, string textureGuid, string color)
         {
             return
                 "--- !u!21 &2100000\n" +

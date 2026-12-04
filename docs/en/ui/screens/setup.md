@@ -97,6 +97,7 @@ Shows `IAvatarService` (Avatar) directly (Avatar detailed design 5.1, 6.2, 6.4).
 | Image | Image (96×96, fitted in a square) | The image in the model of the avatar in use; "No image" when there is none |
 | Avatar to use | Dropdown | "None" first, then the registered avatars' names. One that cannot be loaded is "Avatar that cannot be loaded". Choosing loads and swaps at once |
 | Format | Description (Text 2) | "VRM 1.0". VRM 0.x is "VRM 0.x (converted to 1.0 when loaded)". An avatar registered from a unitypackage is "unitypackage". "—" when none |
+| Outfits | Row "Outfits" (Help Hint) with Button "Add outfit", and a row per outfit | Only for avatars registered from a unitypackage (5.3) |
 | Sway | Heading "Sway" (Help Hint), Sliders "Softness" and "Weight" (-100 to +100 in steps of 10; the middle keeps the author's values) | Shown only when the avatar in use has secondary motion (VRM and unitypackage alike). Takes effect at once and is saved in the avatar's avatar-profile.json (VRChat avatar import detailed design 6.11). Softness: further right sways more easily and longer, further left is stiffer and settles sooner. Weight: further right hangs down more (user's decision, 2026-11-29) |
 | Expressions | Heading "Expressions" (Help Hint), a Dropdown per row: "Joy", "Anger", "Sadness", "Surprise" | Shown only for an avatar registered from a unitypackage that has animations moving face shapes. The choices are "None" first, then the animations' names (as their authors wrote them; not translated). At first, the one guessed from the names. Takes effect at once and is saved in the avatar's avatar-profile.json |
 | Look | Heading "Look" (Help Hint), Dropdowns "Material" and "Shader", Sliders "Shadow strength", "Outline width", and "Rim light" (0 to 100% in steps of 5), Button "Back to automatic" | Shown only for an avatar registered from a unitypackage. Material names are the author's (not translated). The shaders are Toon (lilToon), Realistic (Lit), Light shading (Simple Lit), and No shading (Unlit); the image and color carry over to each. The three sliders show only for Toon. "Back to automatic" works only when that material was changed. Takes effect at once and is saved in the avatar's avatar-profile.json (VRChat avatar import detailed design 7). Changing colors comes in a later version |
@@ -126,12 +127,30 @@ Explanations of registration problems:
 | Unreadable type | This file cannot be registered. Choose a file with the extension .vrm or .unitypackage. |
 | Too large | The file is larger than the limit. Choose a VRM file of up to 1 GB, or a unitypackage of up to 2 GB. |
 | Already registered | This model is already registered. |
+| Unreadable package | The file could not be read. Check that the unitypackage is not broken. |
+| No avatar | This package contains no avatar that can be used. |
+| Not humanoid | This avatar cannot be used: its bones are not set up as a humanoid. |
 
 ### 5.2 Registration Confirmation Dialog
 
 - Title "Register this avatar?", action button "Register" (Primary).
 - The body is "Check the terms of use set by the author before registering." When who may use it as an avatar is not "everyone", it is "This model is not set to be usable as an avatar by everyone. Check the terms of use to see whether you may use it."
 - Under the body, the terms rows of chapter 5 are shown (read only: no "Open" buttons, and Tab moves only between the buttons). When long, only that part scrolls (up to 280px high).
+- A unitypackage (2026-12-02): its file states no conditions, so the body is "This avatar's file does not state its conditions of use. Be sure to check this avatar's terms of use." Under the body, instead of the terms rows, the heading "What this avatar can use" and the "Usable" and "Not available at this stage" lines with their counts (the report of VRChat avatar import detailed design 11). When the package has files that look like terms (documents whose names include 利用規約, terms, readme, and so on), their names are shown with a reminder to check them. It scrolls up to 320px high.
+- When the package has two or more usable avatars (such as for PC and Quest), a dialog "Which avatar do you want to register?" comes first. Body "This package contains {count} avatars. Lighter versions, such as for Quest, are listed lower."; a Dropdown of the avatars' names (as the author wrote them); action button "Choose". The first full version is chosen at first. The choice is kept in the profile, and the same avatar loads from then on.
+
+### 5.3 Outfit Section
+
+The screen of the separately sold outfits detailed design (`avatar-outfits.md`). The text was proofread by the user (2026-12-04).
+
+- "Add outfit" opens a file dialog offering unitypackages only. When the package has two or more outfits, "Which outfit do you want to add?" comes first, with a Dropdown. Each is named by the author's prefab name with its folder in parentheses (many share a name, such as for PC and Quest). The body is "This file has {count} outfits.". The best fitting come first, and the first of them is chosen at first.
+- The confirmation then is the same as registering an avatar (5.2, unitypackage): the terms reminder and the "Usable" and "Not available at this stage" lines. The action button is "Add".
+- For the seconds the package takes to read, a Chip (Idle "Reading the outfit") shows under the title row. Without it the button seemed not to have been pressed (user's remark, 2026-12-04).
+- A row per outfit: its name (as the author wrote it), a Chip when it could not be put on (Error "Could not be put on") or its file is gone (Warning "Outfit file not found"), Switch "Wear", and Button (Danger) "Delete". An outfit without its file cannot be worn, so it has no Switch. An outfit just put on, before the avatar has loaded again, has a Chip (Idle "Loading"), to tell it from a failure (user's remark, 2026-12-04).
+- Several outfits can be worn at once. Accessories such as hairstyles and tails are added as outfits too, so limiting it to one would rule out combining them. Two clothes overlap, and the help says so (user's decision, 2026-12-04).
+- When an outfit changes body shapes, a line per shape follows its row: "Hide body (shape name)" or "Fit body shape (shape name)" with a Switch. Shape names are the author's.
+- Deleting asks first with a Danger confirmation ("The copy of "{name}" in this app is deleted. Your original file is kept").
+- Wearing, taking off, and switching shapes reload the avatar, so every control of the section is disabled meanwhile. Failures show as failure notices.
 
 ## 6. Capture State Display
 

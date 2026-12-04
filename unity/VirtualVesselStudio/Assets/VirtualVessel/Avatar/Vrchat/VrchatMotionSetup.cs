@@ -308,6 +308,16 @@ namespace VirtualVessel.Avatar.Vrchat
             return index;
         }
 
+        /// <summary>
+        /// The object <paramref name="reference"/> (written in <paramref name="prefabGuid"/>) points at: a node of
+        /// the model, or a prefab object under one, which is registered in <see cref="Added"/> so loading creates
+        /// it. Other readers of the same prefab (outfits' Modular Avatar components) use it to share those objects.
+        /// </summary>
+        public SpringObject FindObject(PrefabResolver resolver, string prefabGuid, YamlNode reference, string modelGuid)
+        {
+            return FindRef(resolver, prefabGuid, reference, modelGuid);
+        }
+
         private SpringObject Find(PrefabResolver resolver, string prefabGuid, YamlNode body, string field, string modelGuid)
         {
             return FindRef(resolver, prefabGuid, body?[field], modelGuid);
