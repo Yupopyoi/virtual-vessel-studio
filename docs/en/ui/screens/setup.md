@@ -141,13 +141,13 @@ Explanations of registration problems:
 
 ### 5.3 Outfit Section
 
-The screen of the separately sold outfits detailed design (`avatar-outfits.md`). The text is a draft awaiting proofreading (2026-12-04).
+The screen of the separately sold outfits detailed design (`avatar-outfits.md`). The text was proofread by the user (2026-12-04).
 
-- "Add outfit" opens a file dialog offering unitypackages only. When the package has two or more outfits, "Which outfit do you want to add?" comes first, with a Dropdown. Each is named by the author's prefab name with its folder in parentheses (many share a name, such as for PC and Quest). The best fitting come first, and the first of them is chosen at first.
+- "Add outfit" opens a file dialog offering unitypackages only. When the package has two or more outfits, "Which outfit do you want to add?" comes first, with a Dropdown. Each is named by the author's prefab name with its folder in parentheses (many share a name, such as for PC and Quest). The body is "This file has {count} outfits.". The best fitting come first, and the first of them is chosen at first.
 - The confirmation then is the same as registering an avatar (5.2, unitypackage): the terms reminder and the "usable" and "not yet usable" lines. The action button is "Add".
 - A row per outfit: its name (as the author wrote it), a Chip when it could not be put on (Error "Could not be put on") or its file is gone (Warning "Outfit file not found"), Switch "Wear", and Button (Danger) "Delete". An outfit without its file cannot be worn, so it has no Switch.
 - When an outfit changes body shapes, a line per shape follows its row: "Hide body (shape name)" or "Fit body shape (shape name)" with a Switch. Shape names are the author's.
-- Deleting asks first with a Danger confirmation ("The copy of "{name}" in this app is deleted. Your original file is kept.").
+- Deleting asks first with a Danger confirmation ("The copy of "{name}" in this app is deleted. Your original file is kept").
 - Wearing, taking off, and switching shapes reload the avatar, so every control of the section is disabled meanwhile. Failures show as failure notices.
 
 ## 6. Capture State Display

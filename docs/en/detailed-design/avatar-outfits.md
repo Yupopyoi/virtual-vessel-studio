@@ -186,7 +186,6 @@ UI/Runtime/Screens/       AvatarOutfitsView (the outfit section of the avatar Ca
 
 ## 17. Open issues
 
-- Japanese text of the outfit section awaits the user's proofreading.
 - An outfit folder may be left behind if the app ends between storing it and saving the profile.
 - The avatar used to rank candidates at registration includes the outfits already worn.
 - Unknown items inside an outfit entry of the profile are not kept yet.
