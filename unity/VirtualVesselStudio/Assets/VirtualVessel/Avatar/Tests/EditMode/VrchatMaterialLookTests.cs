@@ -10,6 +10,18 @@ namespace VirtualVessel.Avatar.Tests
     public sealed class VrchatMaterialLookTests
     {
         [Test]
+        public void LilToonsBuildOptimization_IsOff_SoAvatarsLoadedAtRuntimeKeepEveryFeature()
+        {
+            // lilToon's pre-build step turns off every feature no material in the build scenes uses. Avatars come
+            // in at runtime, so that would strip outlines, MatCaps and the rest from the player (detailed design 6.10).
+#if LILTOON_DISABLE_OPTIMIZATION
+            Assert.Pass();
+#else
+            Assert.Fail("Add LILTOON_DISABLE_OPTIMIZATION to the Standalone scripting define symbols.");
+#endif
+        }
+
+        [Test]
         public void ALilToonMaterial_KeepsItsVariantAndEveryValue()
         {
             UnityYamlDocument material = Material("efa77a80ca0344749b4f19fdd5891cbe", 2460,

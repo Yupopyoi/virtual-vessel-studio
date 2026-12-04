@@ -324,6 +324,7 @@ public sealed class MaterialLook
 
 - `ShaderCatalog` (ScriptableObject) references the shaders the application includes. Referenced shaders are included in builds (`Shader.Find` alone can lose them).
 - Only the lilToon variants used with URP are included (opaque, cutout, transparent, with outline). Unused features such as glitter are turned off in lilToon's settings to keep builds small.
+- lilToon's pre-build optimization (turning off the features no material in the build scenes uses) is stopped by `LILTOON_DISABLE_OPTIMIZATION` (the Standalone scripting define symbols). Avatars are loaded at runtime, so with the optimization outlines, MatCaps, and the rest would be gone from the player. Features are reduced, when needed, in `lilToonSetting.json`.
 - Images are loaded according to their `.meta` settings (sRGB, wrap, filter, maximum size). Only PNG and JPEG are read.
 - Implementation (2026-11-29, `VrchatMaterialLooks`, `VrchatLook`, `AvatarShaderCatalog`):
   - A lilToon material's variant (plain, Cutout, transparent, each with or without an outline; Lite and the one- and two-pass transparent variants map to the nearest) comes from its shader GUID (lilToon 2.4.1's `.shader.meta` values, kept as constants), and every saved value (numbers, colors, images with their tiling) and its drawing order (`m_CustomRenderQueue`) are carried over as they are. Values the shader lacks are skipped. A lilToon material of an unknown GUID takes its saved `_TransparentMode`, without an outline (every material keeps outline values, so they do not tell).
