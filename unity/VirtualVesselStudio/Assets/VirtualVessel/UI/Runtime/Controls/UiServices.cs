@@ -4,6 +4,7 @@ using VirtualVessel.Core.Threading;
 using VirtualVessel.Diagnostics.Logging;
 using VirtualVessel.UI.Dialogs;
 using VirtualVessel.UI.Localization;
+using VirtualVessel.UI.Notifications;
 
 namespace VirtualVessel.UI.Controls
 {
@@ -20,9 +21,11 @@ namespace VirtualVessel.UI.Controls
         /// <c>NotificationService.ShowFailure</c>.
         /// </param>
         /// <param name="dialogs">Optional; asks for confirmation before a <c>DangerCommand</c> runs.</param>
-        public UiServices(ILocalizer localizer, IMainThreadDispatcher dispatcher, ILog log, Action<string> showFailure = null, IDialogService dialogs = null)
+        /// <param name="notices">Optional; shows notices such as a finished registration (UI foundation detailed design 7.8).</param>
+        public UiServices(ILocalizer localizer, IMainThreadDispatcher dispatcher, ILog log, Action<string> showFailure = null, IDialogService dialogs = null, INotificationService notices = null)
         {
             Dialogs = dialogs;
+            Notices = notices;
             Localizer = localizer ?? throw new ArgumentNullException(nameof(localizer));
             Dispatcher = dispatcher;
             Log = log;
@@ -38,6 +41,8 @@ namespace VirtualVessel.UI.Controls
         public Action<string> ShowFailure { get; }
 
         public IDialogService Dialogs { get; }
+
+        public INotificationService Notices { get; }
 
         /// <summary>The services of the nearest scope above <paramref name="element"/>, or null outside any scope.</summary>
         public static UiServices Find(VisualElement element)

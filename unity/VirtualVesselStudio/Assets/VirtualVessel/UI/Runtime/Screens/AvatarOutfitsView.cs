@@ -11,6 +11,7 @@ using VirtualVessel.UI.Binding;
 using VirtualVessel.UI.Controls;
 using VirtualVessel.UI.Dialogs;
 using VirtualVessel.UI.Localization;
+using VirtualVessel.UI.Notifications;
 
 namespace VirtualVessel.UI.Screens
 {
@@ -279,7 +280,12 @@ namespace VirtualVessel.UI.Screens
                     _reading = false;
                 }
 
-                if (!result.Added && !result.Declined)
+                if (result.Added)
+                {
+                    string name = _avatars.Outfits.Value?.FirstOrDefault(o => o.OutfitId == result.OutfitId)?.DisplayName;
+                    _services?.Notices?.Show(NoticeKind.Success, new NoticeText(AppNoticeRules.Added, ("name", name ?? string.Empty)), null);
+                }
+                else if (!result.Declined)
                 {
                     _services?.ShowFailure?.Invoke(ProblemKeyOf(result.Problem) ?? AvatarOutfitStrings.ProblemLoadFailed);
                 }

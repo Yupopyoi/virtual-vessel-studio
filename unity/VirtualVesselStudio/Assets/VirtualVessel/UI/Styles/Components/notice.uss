@@ -122,6 +122,15 @@
     color: var(--vv-color-text-2);
 }
 
+/* The bar of a notice that follows work; the title and the body already say what and where. */
+.vv-notice__progress {
+    margin-top: var(--vv-space-xs);
+}
+
+.vv-notice__progress .vv-progress__header {
+    display: none;
+}
+
 /* A quiet close button: still a 28px target, but without the Icon Button surface. */
 .vv-notice__close {
     flex-shrink: 0;

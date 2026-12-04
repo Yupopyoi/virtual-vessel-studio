@@ -5,6 +5,7 @@ using System.Threading.Tasks;
 using VirtualVessel.Core.Time;
 using VirtualVessel.Diagnostics.Logging;
 using VirtualVessel.ProjectData.Config;
+using VirtualVessel.UI.Notifications;
 using VirtualVessel.UI.Theme;
 
 namespace VirtualVessel.UI.Settings
@@ -128,6 +129,11 @@ namespace VirtualVessel.UI.Settings
         public void SetDeveloperMode(bool enabled)
         {
             Change(settings => settings.DeveloperMode = enabled);
+        }
+
+        public void SetNoticeLevel(NoticeLevel level)
+        {
+            Change(settings => settings.NoticeLevel = UiSettingsResolver.ToText(level));
         }
 
         public void SetLastScreen(string screen)

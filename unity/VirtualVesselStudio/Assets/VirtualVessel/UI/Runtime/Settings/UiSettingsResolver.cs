@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Globalization;
 using System.Linq;
 using System.Text;
+using VirtualVessel.UI.Notifications;
 using VirtualVessel.UI.Theme;
 
 namespace VirtualVessel.UI.Settings
@@ -57,7 +58,8 @@ namespace VirtualVessel.UI.Settings
             string fontSet,
             float uiScale,
             bool developerMode,
-            string lastScreen)
+            string lastScreen,
+            NoticeLevel noticeLevel = NoticeLevel.All)
         {
             Language = language;
             Theme = theme;
@@ -66,6 +68,7 @@ namespace VirtualVessel.UI.Settings
             UiScale = uiScale;
             DeveloperMode = developerMode;
             LastScreen = lastScreen;
+            NoticeLevel = noticeLevel;
         }
 
         public string Language { get; }
@@ -85,6 +88,8 @@ namespace VirtualVessel.UI.Settings
         /// <summary>Kept as written; the screen host checks it against its screens.</summary>
         public string LastScreen { get; }
 
+        public NoticeLevel NoticeLevel { get; }
+
         public bool Equals(ResolvedUiSettings other)
         {
             return string.Equals(Language, other.Language, StringComparison.Ordinal)
@@ -93,7 +98,8 @@ namespace VirtualVessel.UI.Settings
                 && string.Equals(FontSet, other.FontSet, StringComparison.Ordinal)
                 && UiScale.Equals(other.UiScale)
                 && DeveloperMode == other.DeveloperMode
-                && string.Equals(LastScreen, other.LastScreen, StringComparison.Ordinal);
+                && string.Equals(LastScreen, other.LastScreen, StringComparison.Ordinal)
+                && NoticeLevel == other.NoticeLevel;
         }
 
         public override bool Equals(object obj)
@@ -141,6 +147,12 @@ namespace VirtualVessel.UI.Settings
 
         public const string MotionOff = "off";
 
+        public const string NoticesAll = "all";
+
+        public const string NoticesWarnings = "warnings";
+
+        public const string NoticesErrors = "errors";
+
         // Long enough to recognize a value in a warning, short enough that a planted value cannot flood the log.
         private const int MaxQuotedLength = 40;
 
@@ -180,7 +192,8 @@ namespace VirtualVessel.UI.Settings
                 fontSet,
                 uiScale,
                 settings.DeveloperMode,
-                lastScreen);
+                lastScreen,
+                ParseNoticeLevel(settings.NoticeLevel, warnings));
             return (resolved, warnings);
         }
 
@@ -221,6 +234,16 @@ namespace VirtualVessel.UI.Settings
                 ReducedMotionMode.On => MotionOn,
                 ReducedMotionMode.Off => MotionOff,
                 _ => MotionSystem,
+            };
+        }
+
+        public static string ToText(NoticeLevel level)
+        {
+            return level switch
+            {
+                NoticeLevel.WarningsAndErrors => NoticesWarnings,
+                NoticeLevel.ErrorsOnly => NoticesErrors,
+                _ => NoticesAll,
             };
         }
 
@@ -296,6 +319,22 @@ namespace VirtualVessel.UI.Settings
                 default:
                     warnings.Add($"Unknown reducedMotion {Quote(value)} in {UiSettings.FileName}; using '{MotionSystem}'.");
                     return ReducedMotionMode.System;
+            }
+        }
+
+        private static NoticeLevel ParseNoticeLevel(string value, List<string> warnings)
+        {
+            switch (value)
+            {
+                case NoticesAll:
+                    return NoticeLevel.All;
+                case NoticesWarnings:
+                    return NoticeLevel.WarningsAndErrors;
+                case NoticesErrors:
+                    return NoticeLevel.ErrorsOnly;
+                default:
+                    warnings.Add($"Unknown noticeLevel {Quote(value)} in {UiSettings.FileName}; using '{NoticesAll}'.");
+                    return NoticeLevel.All;
             }
         }
 

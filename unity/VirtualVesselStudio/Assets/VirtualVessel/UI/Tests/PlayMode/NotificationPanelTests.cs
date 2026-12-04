@@ -1,6 +1,7 @@
 using System;
 using System.Collections;
 using System.Collections.Generic;
+using System.Linq;
 using NUnit.Framework;
 using UnityEngine;
 using UnityEngine.TestTools;
@@ -33,6 +34,7 @@ namespace VirtualVessel.UI.Tests
                         ("q.2", "通知2"),
                         ("q.3", "通知3"),
                         ("q.4", "通知4"),
+                        ("q.nest", "{feature}：{count}"),
                         ("common.close", "閉じる"),
                         ("notice.failure.title", "操作を完了できませんでした"),
                         ("notice.more.other", "ほかに {count} 件の通知"),
@@ -43,6 +45,7 @@ namespace VirtualVessel.UI.Tests
                         ("q.2", "Notice 2"),
                         ("q.3", "Notice 3"),
                         ("q.4", "Notice 4"),
+                        ("q.nest", "{feature}: {count}"),
                         ("common.close", "Close"),
                         ("notice.failure.title", "Couldn't complete the action"),
                         ("notice.more.other", "{count} more notices"),
@@ -66,6 +69,86 @@ namespace VirtualVessel.UI.Tests
         {
             Object.Destroy(_host);
             Object.Destroy(_panelSettings);
+        }
+
+        [UnityTest]
+        public IEnumerator TheLevel_HidesWhatTheUserLeftOut_ButNeverErrors()
+        {
+            var notices = new NotificationService(new NotificationOptions { Level = NoticeLevel.ErrorsOnly, TransitionDuration = TimeSpan.Zero });
+            notices.Attach(_scope);
+
+            notices.Show(NoticeKind.Info, "q.1");
+            notices.Show(NoticeKind.Success, "q.2");
+            notices.Show(NoticeKind.Warning, "q.3");
+            notices.Show(NoticeKind.Error, "capture.busy");
+            notices.Level = NoticeLevel.WarningsAndErrors;
+            notices.Show(NoticeKind.Warning, "q.4");
+            yield return null;
+
+            Assert.That(notices.Visible.Select(n => n.Kind).ToList(), Is.EqualTo(new[] { NoticeKind.Error, NoticeKind.Warning }));
+            Assert.That(notices.Waiting, Is.Empty, "Left out, not kept waiting.");
+        }
+
+        [UnityTest]
+        public IEnumerator ANoticeText_NamesAnotherText_AndFollowsTheLanguage()
+        {
+            var notices = new NotificationService(new NotificationOptions { TransitionDuration = TimeSpan.Zero });
+            notices.Attach(_scope);
+
+            notices.Show(NoticeKind.Warning, new NoticeText("q.nest", ("feature", new NoticeText("q.1")), ("count", 3)), null);
+            yield return null;
+            Assert.That(notices.Visible[0].Title.text, Is.EqualTo("通知1：3"));
+
+            _localizer.SetLocale("en");
+            yield return null;
+            Assert.That(notices.Visible[0].Title.text, Is.EqualTo("Notice 1: 3"));
+        }
+
+        [UnityTest]
+        public IEnumerator Progress_ShowsABarUntilTheWorkEnds_ThenItsResult()
+        {
+            var notices = new NotificationService(new NotificationOptions { InfoDuration = TimeSpan.FromMilliseconds(50), TransitionDuration = TimeSpan.Zero });
+            notices.Attach(_scope);
+
+            NoticeProgress progress = notices.BeginProgress(NoticeText.Of("q.1"), NoticeText.Of("q.2"));
+            yield return null;
+            Notice shown = notices.Visible[0];
+            Assert.That(shown.Body.text, Is.EqualTo("通知2"), "The detail is the body.");
+            Assert.That(shown.Meter.resolvedStyle.display, Is.EqualTo(DisplayStyle.None), "No bar while how far it is is unknown.");
+
+            progress.Report(0.4f, NoticeText.Of("q.3"));
+            yield return null;
+            Assert.That(shown.Meter.resolvedStyle.display, Is.EqualTo(DisplayStyle.Flex));
+            Assert.That(shown.Meter.Progress, Is.EqualTo(0.4f));
+            Assert.That(shown.Body.text, Is.EqualTo("通知3"));
+
+            yield return new WaitForSecondsRealtime(0.2f);
+            Assert.That(notices.Visible, Has.Count.EqualTo(1), "Progress stays until the work ends.");
+
+            progress.Finish(NoticeKind.Success, NoticeText.Of("q.4"));
+            progress.Report(0.9f);
+            yield return null;
+            Assert.That(notices.Visible, Has.Count.EqualTo(1));
+            Assert.That(notices.Visible[0].Kind, Is.EqualTo(NoticeKind.Success));
+            Assert.That(notices.Visible[0].Title.text, Is.EqualTo("通知4"));
+            Assert.That(notices.Visible[0].Meter, Is.Null);
+        }
+
+        [UnityTest]
+        public IEnumerator HiddenProgress_StillShowsAResultThatPassesTheLevel()
+        {
+            var notices = new NotificationService(new NotificationOptions { Level = NoticeLevel.WarningsAndErrors, TransitionDuration = TimeSpan.Zero });
+            notices.Attach(_scope);
+
+            NoticeProgress done = notices.BeginProgress(NoticeText.Of("q.1"));
+            NoticeProgress failed = notices.BeginProgress(NoticeText.Of("q.2"));
+            yield return null;
+            Assert.That(notices.Visible, Is.Empty, "Progress is information.");
+
+            done.Finish(NoticeKind.Success, NoticeText.Of("q.3"));
+            failed.Finish(NoticeKind.Error, NoticeText.Of("q.4"));
+            yield return null;
+            Assert.That(notices.Visible.Select(n => n.Title.text).ToList(), Is.EqualTo(new[] { "通知4" }));
         }
 
         [UnityTest]

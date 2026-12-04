@@ -44,6 +44,11 @@ namespace VirtualVessel.UI.Screens
         public const string MotionSystem = "settings.motion.system";
         public const string MotionOn = "settings.motion.on";
         public const string MotionOff = "settings.motion.off";
+        public const string Notices = "settings.notices";
+        public const string NoticesHelp = "settings.notices.help";
+        public const string NoticesAll = "settings.notices.all";
+        public const string NoticesWarnings = "settings.notices.warnings";
+        public const string NoticesErrors = "settings.notices.errors";
         public const string Developer = "settings.developer";
         public const string DeveloperHelp = "settings.developer.help";
 

@@ -12,6 +12,20 @@ namespace VirtualVessel.UI.Notifications
         Error,
     }
 
+    /// <summary>
+    /// Which notices the user wants to see (UI foundation detailed design 7.8.1). Errors always show, so that
+    /// nothing that stops the stream goes unseen.
+    /// </summary>
+    public enum NoticeLevel
+    {
+        /// <summary>Information and progress, successes, warnings, and errors.</summary>
+        All,
+
+        WarningsAndErrors,
+
+        ErrorsOnly,
+    }
+
     /// <summary>Screen corner where notices stack.</summary>
     public enum NoticeCorner
     {
@@ -25,21 +39,34 @@ namespace VirtualVessel.UI.Notifications
     public readonly struct NoticeRequest
     {
         public NoticeRequest(NoticeKind kind, string titleKey, string bodyKey, long sequence)
+            : this(kind, NoticeText.Of(titleKey), NoticeText.Of(bodyKey), sequence, null)
+        {
+        }
+
+        public NoticeRequest(NoticeKind kind, NoticeText title, NoticeText body, long sequence, NoticeProgress progress)
         {
             Kind = kind;
-            TitleKey = titleKey;
-            BodyKey = bodyKey;
+            Title = title;
+            Body = body;
             Sequence = sequence;
+            Progress = progress;
         }
 
         public NoticeKind Kind { get; }
 
-        public string TitleKey { get; }
+        public NoticeText Title { get; }
 
-        public string BodyKey { get; }
+        public NoticeText Body { get; }
+
+        public string TitleKey => Title?.Key;
+
+        public string BodyKey => Body?.Key;
 
         /// <summary>Arrival order; earlier requests of the same priority go first.</summary>
         public long Sequence { get; }
+
+        /// <summary>The work this notice follows, or null for an ordinary notice.</summary>
+        public NoticeProgress Progress { get; }
     }
 
     /// <summary>
@@ -56,6 +83,9 @@ namespace VirtualVessel.UI.Notifications
         public TimeSpan? SuccessDuration { get; set; } = TimeSpan.FromSeconds(5);
 
         public TimeSpan? WarningDuration { get; set; } = TimeSpan.FromSeconds(8);
+
+        /// <summary>Which notices show; read at each request, so a change applies to the next notice.</summary>
+        public NoticeLevel Level { get; set; } = NoticeLevel.All;
 
         /// <summary>Errors stay by default, so that they are not missed.</summary>
         public TimeSpan? ErrorDuration { get; set; }
@@ -85,6 +115,23 @@ namespace VirtualVessel.UI.Notifications
                 NoticeKind.Error => options.ErrorDuration,
                 _ => options.InfoDuration,
             };
+        }
+
+        /// <summary>Whether a notice of <paramref name="kind"/> shows at <paramref name="level"/>; errors always do.</summary>
+        public static bool Shows(NoticeKind kind, NoticeLevel level)
+        {
+            return kind switch
+            {
+                NoticeKind.Error => true,
+                NoticeKind.Warning => level != NoticeLevel.ErrorsOnly,
+                _ => level == NoticeLevel.All,
+            };
+        }
+
+        /// <summary>How long a notice stays: one that follows work stays until the work ends.</summary>
+        public static TimeSpan? AutoHideAfter(NoticeRequest request, NotificationOptions options)
+        {
+            return request.Progress != null ? null : AutoHideAfter(request.Kind, options);
         }
 
         /// <summary>Whether another notice can be shown now, or must wait. At least one always fits.</summary>
