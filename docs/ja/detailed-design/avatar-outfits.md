@@ -56,7 +56,7 @@ Task<OutfitImportResult> AddOutfitAsync(string avatarId, string path,
 Task<CrudResult> RemoveOutfitAsync(string avatarId, string outfitId, CancellationToken cancellationToken);
 Task<CrudResult> WearOutfitAsync(string avatarId, string outfitId, bool worn, CancellationToken cancellationToken);
 Task<CrudResult> SetOutfitShapeAsync(string avatarId, string outfitId, string shape, bool on, CancellationToken cancellationToken);
-IReadOnlyObservable<IReadOnlyList<AvatarOutfitView>> Outfits { get; }   // 使っているアバターの衣装：状態（着ている、脱いでいる、失敗、ファイルなし）と体の形
+IReadOnlyObservable<IReadOnlyList<AvatarOutfitView>> Outfits { get; }   // 使っているアバターの衣装：状態（着ている、脱いでいる、失敗、ファイルなし、読み込み中）と体の形
 IReadOnlyObservable<bool> CanWearOutfits { get; }                       // unitypackageから登録したアバターでtrue
 ```
 

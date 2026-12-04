@@ -714,14 +714,16 @@ namespace VirtualVessel.UI.Tests
                 new AvatarOutfitView("o1", "Dress", AvatarOutfitStatus.Worn, new[] { new AvatarOutfitShapeView("Shrink_Chest", true, true) }),
                 new AvatarOutfitView("o2", "Coat", AvatarOutfitStatus.Failed, Array.Empty<AvatarOutfitShapeView>()),
                 new AvatarOutfitView("o3", "Hat", AvatarOutfitStatus.Missing, Array.Empty<AvatarOutfitShapeView>()),
+                new AvatarOutfitView("o4", "Scarf", AvatarOutfitStatus.Loading, Array.Empty<AvatarOutfitShapeView>()),
             };
             yield return null;
             Assert.That(view.resolvedStyle.display, Is.EqualTo(DisplayStyle.Flex));
-            Assert.That(view.Query(className: AvatarOutfitsView.RowClass).ToList(), Has.Count.EqualTo(3));
+            Assert.That(view.Query(className: AvatarOutfitsView.RowClass).ToList(), Has.Count.EqualTo(4));
             Assert.That(view.WornToggles["o1"].value, Is.True);
             Assert.That(view.WornToggles["o2"].value, Is.True, "A failed outfit is still asked to be worn.");
             Assert.That(view.WornToggles.ContainsKey("o3"), Is.False, "A missing outfit cannot be put on, only removed.");
-            Assert.That(view.Query<StatusChip>().ToList().Select(c => c.Status), Is.EqualTo(new[] { StatusKind.Error, StatusKind.Warning }), "Status by shape, color, and text.");
+            Assert.That(view.Rows.Query<StatusChip>().ToList().Select(c => c.Status), Is.EqualTo(new[] { StatusKind.Error, StatusKind.Warning, StatusKind.Idle }), "Status by shape, color, and text; one being put on is loading, not failed.");
+            Assert.That(view.Adding.resolvedStyle.display, Is.EqualTo(DisplayStyle.None), "Nothing is being read.");
             Assert.That(view.Query(className: AvatarOutfitsView.ShapeRowClass).ToList(), Has.Count.EqualTo(1));
 
             view.WornToggles["o1"].value = false;
@@ -751,6 +753,7 @@ namespace VirtualVessel.UI.Tests
             yield return null;
             yield return null;
 
+            Assert.That(view.Adding.resolvedStyle.display, Is.EqualTo(DisplayStyle.Flex), "Shows the package is being read.");
             SelectField choice = _root.Dialogs.Current.Q<SelectField>();
             Assert.That(choice.value, Is.EqualTo("c1"), "The best fitting first.");
             choice.value = "c2";
@@ -766,6 +769,7 @@ namespace VirtualVessel.UI.Tests
             yield return null;
 
             Assert.That(_avatars.OutfitsAdded, Is.EqualTo(new[] { @"C:\outfits\Dress.unitypackage" }));
+            Assert.That(view.Adding.resolvedStyle.display, Is.EqualTo(DisplayStyle.None), "Done reading.");
         }
 
         [UnityTest]

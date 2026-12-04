@@ -14,7 +14,7 @@ using VirtualVessel.UI.Localization;
 
 namespace VirtualVessel.UI.Screens
 {
-    /// <summary>String table keys of the outfits of the avatar Card (setup.md 5.4; avatar outfits detailed design 8).</summary>
+    /// <summary>String table keys of the outfits of the avatar Card (setup.md 5.3; avatar outfits detailed design 8).</summary>
     [StringKeys]
     public static class AvatarOutfitStrings
     {
@@ -42,10 +42,11 @@ namespace VirtualVessel.UI.Screens
         public const string ProblemNoOutfit = "setup.avatar.outfits.problem.nooutfit";
         public const string ProblemAlreadyAdded = "setup.avatar.outfits.problem.already";
         public const string ProblemLoadFailed = "setup.avatar.outfits.problem.loadfailed";
+        public const string Adding = "setup.avatar.outfits.adding";
     }
 
     /// <summary>
-    /// The outfits of the avatar on the stream, on its Card (setup.md 5.4): adding one from a unitypackage, putting
+    /// The outfits of the avatar on the stream, on its Card (setup.md 5.3): adding one from a unitypackage, putting
     /// each on or off, removing it, and the body shapes it changes. Shown only for avatars that can wear outfits.
     /// </summary>
     public sealed class AvatarOutfitsView : VisualElement
@@ -59,10 +60,12 @@ namespace VirtualVessel.UI.Screens
         private readonly IFileDialog _files;
         private readonly VisualElement _rows;
         private readonly Label _none;
+        private readonly StatusChip _adding;
         private readonly Dictionary<string, SwitchToggle> _wornToggles = new Dictionary<string, SwitchToggle>();
         private ILocalizer _localizer;
         private UiServices _services;
         private bool _busy;
+        private bool _reading;
 
         public AvatarOutfitsView(IAvatarService avatars, IFileDialog files)
         {
@@ -76,6 +79,10 @@ namespace VirtualVessel.UI.Screens
 
             _none = Ui.Text(AvatarOutfitStrings.None, "vv-text-caption", CaptureSourceCard.InfoClass);
             Add(_none);
+
+            // Reading a package takes seconds before anything else shows; without this the button seemed to do nothing.
+            _adding = Ui.Chip(StatusKind.Idle, AvatarOutfitStrings.Adding);
+            Add(_adding);
             _rows = new VisualElement();
             Add(_rows);
             style.display = DisplayStyle.None;
@@ -87,6 +94,9 @@ namespace VirtualVessel.UI.Screens
 
         /// <summary>The on-or-off switch of each outfit, by its id, for tests.</summary>
         public IReadOnlyDictionary<string, SwitchToggle> WornToggles => _wornToggles;
+
+        /// <summary>The line telling an outfit is being read, for tests.</summary>
+        public VisualElement Adding => _adding;
 
         /// <summary>The rows as shown, for tests.</summary>
         public VisualElement Rows => _rows;
@@ -128,10 +138,11 @@ namespace VirtualVessel.UI.Screens
         }
 
         /// <summary>The chip of an outfit that is not on the avatar as asked, or null: shape, color, and text together. Pure.</summary>
-        public static (StatusKind Kind, string TextKey)? Problem(AvatarOutfitStatus status)
+        public static (StatusKind Kind, string TextKey)? ChipOf(AvatarOutfitStatus status)
         {
             return status switch
             {
+                AvatarOutfitStatus.Loading => (StatusKind.Idle, AvatarStrings.StateLoading),
                 AvatarOutfitStatus.Failed => (StatusKind.Error, AvatarOutfitStrings.StateFailed),
                 AvatarOutfitStatus.Missing => (StatusKind.Warning, AvatarOutfitStrings.StateMissing),
                 _ => ((StatusKind, string)?)null,
@@ -174,7 +185,8 @@ namespace VirtualVessel.UI.Screens
             IReadOnlyList<AvatarOutfitView> outfits = _avatars.Outfits.Value ?? Array.Empty<AvatarOutfitView>();
             bool idle = !_busy && _avatars.State.Value != AvatarState.Loading;
             AddButton.SetEnabled(can && _files != null && idle);
-            _none.style.display = outfits.Count == 0 ? DisplayStyle.Flex : DisplayStyle.None;
+            _none.style.display = outfits.Count == 0 && !_reading ? DisplayStyle.Flex : DisplayStyle.None;
+            _adding.style.display = _reading ? DisplayStyle.Flex : DisplayStyle.None;
 
             _rows.Clear();
             _wornToggles.Clear();
@@ -195,10 +207,10 @@ namespace VirtualVessel.UI.Screens
             name.AddToClassList("vv-text-body");
             name.AddToClassList(NameClass);
             row.Add(name);
-            (StatusKind Kind, string TextKey)? problem = Problem(outfit.Status);
-            if (problem.HasValue)
+            (StatusKind Kind, string TextKey)? chip = ChipOf(outfit.Status);
+            if (chip.HasValue)
             {
-                row.Add(Ui.Chip(problem.Value.Kind, problem.Value.TextKey));
+                row.Add(Ui.Chip(chip.Value.Kind, chip.Value.TextKey));
             }
 
             if (outfit.Status != AvatarOutfitStatus.Missing)
@@ -255,7 +267,18 @@ namespace VirtualVessel.UI.Screens
                     return;
                 }
 
-                OutfitImportResult result = await _avatars.AddOutfitAsync(_avatars.CurrentAvatarId.Value, path, ChooseAsync, ConfirmAsync, CancellationToken.None);
+                OutfitImportResult result;
+                _reading = true;
+                Show();
+                try
+                {
+                    result = await _avatars.AddOutfitAsync(_avatars.CurrentAvatarId.Value, path, ChooseAsync, ConfirmAsync, CancellationToken.None);
+                }
+                finally
+                {
+                    _reading = false;
+                }
+
                 if (!result.Added && !result.Declined)
                 {
                     _services?.ShowFailure?.Invoke(ProblemKeyOf(result.Problem) ?? AvatarOutfitStrings.ProblemLoadFailed);

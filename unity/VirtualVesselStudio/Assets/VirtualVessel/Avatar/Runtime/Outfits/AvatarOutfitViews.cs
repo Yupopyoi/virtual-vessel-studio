@@ -19,6 +19,9 @@ namespace VirtualVessel.Avatar
 
         /// <summary>Its stored file is gone; the row suggests removing it (12).</summary>
         Missing,
+
+        /// <summary>Worn, and the avatar is being loaded again to put it on; not a failure yet.</summary>
+        Loading,
     }
 
     /// <summary>One body shape an outfit changes, and the user's choice for it.</summary>
@@ -151,7 +154,8 @@ namespace VirtualVessel.Avatar
 
         /// <summary>
         /// The rows of the avatar card: each outfit of <paramref name="profile"/> with how loading went
-        /// (<paramref name="states"/>, from the model) and whether its file <paramref name="exists"/>.
+        /// (<paramref name="states"/>, from the model) and whether its file <paramref name="exists"/>. A worn outfit the
+        /// model has no state for was put on after the model loaded, so it is loading, not failed.
         /// </summary>
         public static IReadOnlyList<AvatarOutfitView> Views(AvatarProfile profile, IReadOnlyList<OutfitLoadState> states, Func<string, bool> exists)
         {
@@ -166,7 +170,8 @@ namespace VirtualVessel.Avatar
                 OutfitLoadState state = states?.FirstOrDefault(s => s.OutfitId == outfit.OutfitId);
                 AvatarOutfitStatus status = !exists(outfit.OutfitId) ? AvatarOutfitStatus.Missing
                     : !outfit.Worn ? AvatarOutfitStatus.Off
-                    : state != null && state.Loaded ? AvatarOutfitStatus.Worn
+                    : state == null ? AvatarOutfitStatus.Loading
+                    : state.Loaded ? AvatarOutfitStatus.Worn
                     : AvatarOutfitStatus.Failed;
                 IReadOnlyList<AvatarOutfitShapeView> shapes = status == AvatarOutfitStatus.Worn
                     ? state.Shapes.Select(s => new AvatarOutfitShapeView(s.Shape, s.Delete, s.Applied)).ToList()

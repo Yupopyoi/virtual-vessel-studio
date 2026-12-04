@@ -132,7 +132,7 @@ namespace VirtualVessel.Avatar.Tests
         }
 
         [Test]
-        public void Views_TellWornOffFailedAndMissing_AndShowTheShapesOfWornOnes()
+        public void Views_TellWornOffFailedMissingAndLoading_AndShowTheShapesOfWornOnes()
         {
             var profile = new AvatarProfile { AvatarId = "a" };
             profile.Outfits.Add(Outfit("worn"));
@@ -141,6 +141,7 @@ namespace VirtualVessel.Avatar.Tests
             profile.Outfits.Add(off);
             profile.Outfits.Add(Outfit("failed"));
             profile.Outfits.Add(Outfit("missing"));
+            profile.Outfits.Add(Outfit("loading"));
             var states = new[]
             {
                 new OutfitLoadState("worn", true, 40, 3, new[] { new OutfitShapeState("Shrink", true, false) }),
@@ -149,7 +150,7 @@ namespace VirtualVessel.Avatar.Tests
 
             IReadOnlyList<AvatarOutfitView> views = AvatarOutfits.Views(profile, states, id => id != "missing");
 
-            Assert.That(views.Select(v => v.Status), Is.EqualTo(new[] { AvatarOutfitStatus.Worn, AvatarOutfitStatus.Off, AvatarOutfitStatus.Failed, AvatarOutfitStatus.Missing }));
+            Assert.That(views.Select(v => v.Status), Is.EqualTo(new[] { AvatarOutfitStatus.Worn, AvatarOutfitStatus.Off, AvatarOutfitStatus.Failed, AvatarOutfitStatus.Missing, AvatarOutfitStatus.Loading }), "One just put on, before the avatar has loaded with it, is loading.");
             Assert.That(views[0].Shapes.Single().Shape, Is.EqualTo("Shrink"));
             Assert.That(views[0].Shapes.Single().Deletes, Is.True);
             Assert.That(views[0].Shapes.Single().On, Is.False);

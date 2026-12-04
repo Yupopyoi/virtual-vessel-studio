@@ -56,7 +56,7 @@ Task<OutfitImportResult> AddOutfitAsync(string avatarId, string path,
 Task<CrudResult> RemoveOutfitAsync(string avatarId, string outfitId, CancellationToken cancellationToken);
 Task<CrudResult> WearOutfitAsync(string avatarId, string outfitId, bool worn, CancellationToken cancellationToken);
 Task<CrudResult> SetOutfitShapeAsync(string avatarId, string outfitId, string shape, bool on, CancellationToken cancellationToken);
-IReadOnlyObservable<IReadOnlyList<AvatarOutfitView>> Outfits { get; }   // the avatar in use: status (Worn, Off, Failed, Missing) and body shapes
+IReadOnlyObservable<IReadOnlyList<AvatarOutfitView>> Outfits { get; }   // the avatar in use: status (Worn, Off, Failed, Missing, Loading) and body shapes
 IReadOnlyObservable<bool> CanWearOutfits { get; }                       // true for avatars registered from a unitypackage
 ```
 
