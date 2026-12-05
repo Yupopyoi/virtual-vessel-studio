@@ -92,7 +92,7 @@ Shows `IAvatarService` (Avatar) directly (Avatar detailed design 5.1, 6.2, 6.4).
 
 | Row | Part | Content |
 |---|---|---|
-| Register | Button (Primary) "Register an avatar…", Button (Secondary) "Use the sample avatar" | "Register an avatar…" opens the file-picking screen (VRM files and 3D avatars' unitypackages; the type is named "VRM and 3D avatars (unitypackage)". The screens do not name the other application (VRChat): user's decision, 2026-11-29) and registers after the confirmation dialog (5.2). "Use the sample avatar" registers the sample shipped with the application (`Samples\otoha-chan.vrm`; `tests/samples/` in the Editor) without picking a file, after the same confirmation. Not shown when there is no sample (user's decision, 2026-11-22; decision record `setup-guidance.md`). The two buttons are one above the other: side by side they overflowed the 260px control (user's report, 2026-11-22). Registering has nothing to do with the avatar in use, so it comes first in the Card, with an L space below it that sets it apart from the rows about the avatar in use (user's decision, 2026-11-29) |
+| Register | Button (Primary) "Register an avatar…", Button (Secondary) "Use the sample avatar" | "Register an avatar…" opens the file-picking screen (VRM files, 3D avatars' unitypackages, and MMD models' zips; the type is named "VRM, 3D avatars (unitypackage), and MMD (zip)"; MMD added 2026-12-05. The screens do not name the other application (VRChat): user's decision, 2026-11-29) and registers after the confirmation dialog (5.2). "Use the sample avatar" registers the sample shipped with the application (`Samples\otoha-chan.vrm`; `tests/samples/` in the Editor) without picking a file, after the same confirmation. Not shown when there is no sample (user's decision, 2026-11-22; decision record `setup-guidance.md`). The two buttons are one above the other: side by side they overflowed the 260px control (user's report, 2026-11-22). Registering has nothing to do with the avatar in use, so it comes first in the Card, with an L space below it that sets it apart from the rows about the avatar in use (user's decision, 2026-11-29) |
 | State | Status Indicator | The state, and an explanation when there is a problem (5.1) |
 | Image | Image (96×96, fitted in a square) | The image in the model of the avatar in use; "No image" when there is none |
 | Avatar to use | Dropdown | "None" first, then the registered avatars' names. One that cannot be loaded is "Avatar that cannot be loaded". Choosing loads and swaps at once |
@@ -124,11 +124,11 @@ Explanations of registration problems:
 
 | Problem | Explanation |
 |---|---|
-| Unreadable type | This file cannot be registered. Choose a file with the extension .vrm or .unitypackage. |
-| Too large | The file is larger than the limit. Choose a VRM file of up to 1 GB, or a unitypackage of up to 2 GB. |
+| Unreadable type | This file cannot be registered. Choose a file with the extension .vrm, .unitypackage, or .zip. |
+| Too large | The file is larger than the limit. Choose a VRM file of up to 1 GB, or a unitypackage or zip of up to 2 GB. |
 | Already registered | This model is already registered. |
-| Unreadable package | The file could not be read. Check that the unitypackage is not broken. |
-| No avatar | This package contains no avatar that can be used. |
+| Unreadable package | The file could not be read. Check that the unitypackage or zip is not broken. |
+| No avatar | This file contains no avatar that can be used. |
 | Not humanoid | This avatar cannot be used: its bones are not set up as a humanoid. |
 
 ### 5.2 Registration Confirmation Dialog
