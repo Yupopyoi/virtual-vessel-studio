@@ -89,3 +89,23 @@ Model files are not put into the repository.
 **Updating:** put the same commit on the new upstream version and tag it `<version>-vvs.<number>`. Do not bring the old `TGALoader.cs` back.
 
 **Going back to upstream:** when upstream Unity MMD Tools replaces the reader with a licensed one. No proposal is sent to the author for now (user, 2026-12-05). The fork's diff can be used as a proposal as it is.
+## 2026-12-05: Removing the Romanization of Names (the Dictionaries)
+
+**Found:** Unity MMD Tools changes names in two steps. Common names become English from a fixed list (`まばたき` → `blink`), and names the list does not cover become romaji or pinyin with dictionaries (Kawazu, LibNMeCab, IPADIC, PinyinNet). The dictionaries sit under `Resources`, so they go into the build even unused (about 51 MB). This system uses only the list's English names, not the romanized ones.
+
+**Decision (user, 2026-12-05):** remove the dictionaries. They are not added later either.
+
+**Form:** one more commit on the same fork (`350baef1e573d9c9fcd35608b00e3721358fb61e`, tag `0.5.1-vvs.2`).
+
+- The romaji and pinyin conversion, the dictionaries, and what reads them (the `UMTResources` fields, the Editor menu) are removed, and the removed components' entries leave `Third Party Notices.md`.
+- Names the list does not cover keep the author's letters, Japanese included. After the conversion, Unity MMD Tools turned everything but ASCII letters, digits, and `_` into `_`. Left as it was, Japanese names would become `____`, so letters and digits of any script now stay. Symbols still become `_`.
+- Unity MMD Tools went from about 57 MB to about 5.5 MB.
+
+**Checked (three models; a temporary test, not in the repository):**
+
+- The humanoid bone mapping, the expressions found, and the registration report are the same as with `0.5.1-vvs.1`. The number of Transforms is the same, and no siblings share a name.
+- Names changed, for example `kamitomenashi` to `髪留なし` and `komarimayu` to `困り眉`. Only the list's words become English, so some names are mixed, such as `eye尻upげ` (originally `目尻上げ`). Names are not shown on screen for now.
+- Loading got faster (Editor): Gene 5.2 s → 4.1 s, Uka 4.5 s → 3.6 s, Tsunomaki Watame 5.0 s → 3.1 s.
+- MMD tests (19) pass with the version installed from the fork.
+
+**Updating:** reapply this commit together with the TGA reader commit.

@@ -70,7 +70,7 @@ flowchart LR
 
 - Unity MMD Tools types (`PMXImporter`, `PMXBone`, `PMXMaterial`, and so on) do not leave `VirtualVessel.Avatar.Mmd` (system design 3.5). Other modules and the rest of Avatar see only `IAvatarLoader` and `IAvatarModel`.
 - `VirtualVessel.Avatar.Mmd` is added to `AvatarLoaders` in the application composition (`ApplicationComposition`), next to the VRM and unitypackage loaders.
-- Unity MMD Tools is not modified apart from TGA reading (6.10). Behavior that does not fit (frame rate, shadows) is corrected on this module's side after loading.
+- Unity MMD Tools is not modified apart from TGA reading (6.10) and names (6.11). Behavior that does not fit (frame rate, shadows) is corrected on this module's side after loading.
 
 ---
 
@@ -177,12 +177,19 @@ The names of the files that look like terms (6.3) are shown with it.
 
 ### 6.10 TGA Images
 
-- The TGA reader Unity MMD Tools bundled (TGALoader) had no license. It cannot be distributed, so it is replaced with a reader written from the TGA 2.0 specification. It is `ThirdParty/ImageLoaders/TGALoader.cs` in a fork of Unity MMD Tools (`Yupopyoi/UnityMMDTools`, tag `0.5.1-vvs.1`), under MIT like the rest of Unity MMD Tools (decision record).
+- The TGA reader Unity MMD Tools bundled (TGALoader) had no license. It cannot be distributed, so it is replaced with a reader written from the TGA 2.0 specification. It is `ThirdParty/ImageLoaders/TGALoader.cs` in a fork of Unity MMD Tools (`Yupopyoi/UnityMMDTools`, tag `0.5.1-vvs.2`), under MIT like the rest of Unity MMD Tools (decision record).
 - The names and calls (`UMT.ThirdParty.TGALoader.LoadTGA`) stay as they were, and no other file of Unity MMD Tools changes.
 - Read: true color (15, 16, 24, 32 bits), grayscale (8 bits, and 16 bits with alpha), and color-mapped (8 and 16-bit indices), each plain or run-length encoded, from any of the four corners.
 - Differences from the old reader: 24-bit pixels get an alpha of 255 (the old one gave 1, nearly transparent). A file that cannot be read gives null rather than an exception. Unity MMD Tools treats a null image as no image (with a warning) or as white.
 - A 32-bit image whose every alpha is 0 is read as opaque, because some tools leave the alpha empty.
 - The size limit is Unity's texture limit (16384 per side).
+
+### 6.11 Names
+
+- Unity MMD Tools replaces bone, morph, material, and other names with English from a fixed list (`PMXRenameLists.json`; `まばたき` → `blink`, `あ` → `aa`). This module's expressions (6.6) and bone mapping (6.4) look for these English names.
+- Upstream Unity MMD Tools turned names the list does not cover into romaji or pinyin with dictionaries (Kawazu, NMeCab, IPADIC, PinyinNet). The dictionaries sit under `Resources`, so they go into the build even unused (about 51 MB). This system does not use the romanized names, so the fork (tag `0.5.1-vvs.2`) removes them with the dictionaries (decision record).
+- Names the list does not cover keep the author's letters, Japanese included. Characters other than letters, digits, and `_` still become `_`. Only the list's words become English, so some names are mixed, such as `eye尻upげ` (originally `目尻上げ`).
+- Names are not shown on screen for now. A screen that shows them, such as one for choosing a model's own expressions, uses the original names Unity MMD Tools keeps (`originalName`).
 
 ---
 
@@ -224,7 +231,7 @@ If loading fails midway, everything made so far (GameObjects, Meshes, Materials,
 ## 9. Thread / async
 
 - The zip is extracted on another thread. Cancellation (`CancellationToken`) is checked for each entry.
-- Reading and building the PMX run on the main thread, because Unity MMD Tools builds Unity objects in one go. On the models tried, the main thread stops for about 5 seconds (chapter 17).
+- Reading and building the PMX run on the main thread, because Unity MMD Tools builds Unity objects in one go. On the models tried, the main thread stops for about 3 to 4 seconds (chapter 17).
 
 ---
 
@@ -288,8 +295,8 @@ Model files are not put into the repository. Tests that read models are manual c
 ## 15. Performance
 
 - Each frame: only the pose, gaze, and expressions are applied, with no allocation. Inheritance, IK, and physics are computed by Unity MMD Tools' runtime (native).
-- Loading: the main thread stops for about 5 seconds (chapter 9). It happens only at registration and when switching avatars.
-- Distribution size: Unity MMD Tools includes dictionaries for turning Japanese names into English (Kawazu, NMeCab, IPADIC; about 51 MB).
+- Loading: the main thread stops for about 3 to 4 seconds (chapter 9). It happens only at registration and when switching avatars.
+- Distribution size: with the dictionaries removed in the fork, Unity MMD Tools is about 5.5 MB (about 57 MB upstream; 6.11). Removing them also made loading 1 to 2 seconds faster.
 
 ---
 
@@ -301,18 +308,17 @@ Assets/VirtualVessel/Avatar/
    MmdAvatarLoader, MmdAvatarModel, MmdPackage, MmdReferencePose,
    MmdExpressions, MmdMaterials, MmdReport, MmdFrameRateGuard
 
-Packages/manifest.json          Unity MMD Tools 0.5.1-vvs.1 (MIT; installed by UPM from tag 0.5.1-vvs.1 of the fork Yupopyoi/UnityMMDTools: upstream 0.5.1 with only the TGA reader replaced; 6.10)
+Packages/manifest.json          Unity MMD Tools 0.5.1-vvs.2 (MIT; installed by UPM from tag 0.5.1-vvs.2 of the fork Yupopyoi/UnityMMDTools: upstream 0.5.1 with the TGA reader replaced and the dictionaries removed; 6.10, 6.11)
 ```
 
 - Dependencies: `VirtualVessel.Avatar`, Unity MMD Tools. Unity MMD Tools uses lilToon (already installed).
-- SBOM: recorded in `sbom/virtual-vessel-studio.cdx.json`. For the bundled parts (Bullet, Kawazu, NMeCab, IPADIC, PinyinNet, BMPLoader), Unity MMD Tools' `Third Party Notices.md` goes into the distribution.
+- SBOM: recorded in `sbom/virtual-vessel-studio.cdx.json`. For the bundled parts (Bullet, BMPLoader), Unity MMD Tools' `Third Party Notices.md` goes into the distribution.
 
 ---
 
 ## 17. Open Issues
 
-- Loading stops the main thread for about 5 seconds (chapter 9). Consider a loading display or a way to split the building.
-- The dictionaries (about 51 MB) go into the distribution. Check whether they can be left out if name mapping does not need them.
+- Loading stops the main thread for about 3 to 4 seconds (chapter 9). Consider a loading display or a way to split the building.
 - Defaults of a model's own morphs (for example Gene's morph that hides the cheek lines). A screen for users to choose them per model is undecided.
 - Material morphs, sphere add/multiply, edge reproduction.
 - Expression candidates: expression morphs not under MMD's standard names (6.6) are not used. A screen for users to choose them is undecided.

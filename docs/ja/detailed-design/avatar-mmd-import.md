@@ -70,7 +70,7 @@ flowchart LR
 
 - Unity MMD Toolsの型（`PMXImporter`、`PMXBone`、`PMXMaterial`等）は、`VirtualVessel.Avatar.Mmd`の外へ出さない（方式設計3.5）。ほかのModuleとAvatarの残りは、`IAvatarLoader`と`IAvatarModel`だけを見る。
 - `VirtualVessel.Avatar.Mmd`は、Applicationの組み立て（`ApplicationComposition`）で`AvatarLoaders`へ足す。VRMとunitypackageのLoaderと並ぶ。
-- Unity MMD Toolsは、TGAの読み込み（6.10）のほかは変更しない。合わない動き（フレームレート、影）は、読み込んだ後に本Moduleの側で直す。
+- Unity MMD Toolsは、TGAの読み込み（6.10）と名前の扱い（6.11）のほかは変更しない。合わない動き（フレームレート、影）は、読み込んだ後に本Moduleの側で直す。
 
 ---
 
@@ -177,12 +177,19 @@ PMXのファイルには利用条件が書かれていない。登録の確認�
 
 ### 6.10 TGAの画像
 
-- Unity MMD Toolsが同梱していたTGAの読み込み（TGALoader）には、ライセンスがなかった。配布できないため、TGA 2.0の仕様から書いた読み込みに替えた。Unity MMD Toolsの複製（`Yupopyoi/UnityMMDTools`、Tag `0.5.1-vvs.1`）の`ThirdParty/ImageLoaders/TGALoader.cs`で、ライセンスはUnity MMD Toolsと同じMITとする（決定記録）。
+- Unity MMD Toolsが同梱していたTGAの読み込み（TGALoader）には、ライセンスがなかった。配布できないため、TGA 2.0の仕様から書いた読み込みに替えた。Unity MMD Toolsの複製（`Yupopyoi/UnityMMDTools`、Tag `0.5.1-vvs.2`）の`ThirdParty/ImageLoaders/TGALoader.cs`で、ライセンスはUnity MMD Toolsと同じMITとする（決定記録）。
 - 名前と呼び方（`UMT.ThirdParty.TGALoader.LoadTGA`）は元のままにし、Unity MMD Toolsのほかのファイルは変えない。
 - 読めるもの：フルカラー（15、16、24、32ビット）、グレー（8ビット、アルファつきの16ビット）、カラーマップ（8、16ビットの番号）。それぞれ圧縮（RLE）のありとなし、4つの角のどこから並べたものも読む。
 - 元の読み込みとの違い：24ビットの画素のアルファを255にする（元は1で、ほぼ透明になった）。読めないファイルは、例外でなくnullを返す。Unity MMD Toolsは、nullの画像を、画像なし（警告）または白として扱う。
 - 32ビットで、すべての画素のアルファが0の画像は、不透明として読む。アルファを空のまま書く道具があるためである。
 - 大きさの上限は、Unityのテクスチャの上限（一辺16384）とする。
+
+### 6.11 名前
+
+- Unity MMD Toolsは、骨、モーフ、材質等の名前を、決まった一覧（`PMXRenameLists.json`）で英語に置き換える（`まばたき`→`blink`、`あ`→`aa`）。本Moduleの表情（6.6）と骨の対応（6.4）は、この英語の名前で探す。
+- 元のUnity MMD Toolsは、一覧にない名前を、辞書（Kawazu、NMeCab、IPADIC、PinyinNet）でローマ字やピンインに変えていた。辞書は`Resources`にあり、使わなくてもビルドに入る（約51 MB）。本システムはローマ字の名前を使わないため、複製（Tag `0.5.1-vvs.2`）で辞書ごと外した（決定記録）。
+- 一覧にない名前は、作者の文字（日本語を含む）のまま残る。文字と数字と`_`のほかは、これまでどおり`_`になる。一覧の語だけが英語になるため、`eye尻upげ`（元は`目尻上げ`）のような混ざった名前もある。
+- 名前は今は画面に出ない。モデル独自の表情を選ぶ画面等で見せるときは、Unity MMD Toolsが残す元の名前（`originalName`）を使う。
 
 ---
 
@@ -224,7 +231,7 @@ PMXのファイルには利用条件が書かれていない。登録の確認�
 ## 9. Thread / async
 
 - zipの展開は別のThreadで行う。取り消し（`CancellationToken`）は、エントリーごとに確かめる。
-- PMXの読み取りと組み立ては、Unity MMD ToolsがUnityの物を一度に作るため、Main Threadで行う。試したモデルで約5秒、Main Threadが止まる（17章）。
+- PMXの読み取りと組み立ては、Unity MMD ToolsがUnityの物を一度に作るため、Main Threadで行う。試したモデルで約3〜4秒、Main Threadが止まる（17章）。
 
 ---
 
@@ -288,8 +295,8 @@ PMXのファイルには利用条件が書かれていない。登録の確認�
 ## 15. 性能
 
 - 毎Frame：姿勢、視線、表情を当てるだけで、メモリーを確保しない。付与、IK、物理はUnity MMD Toolsの実行部品（Native）が計算する。
-- 読み込み：Main Threadが約5秒止まる（9章）。登録と、アバターを替えるときだけ起きる。
-- 配布の大きさ：Unity MMD Toolsは、日本語の名前を英語に写すための辞書（Kawazu、NMeCab、IPADIC。約51 MB）を含む。
+- 読み込み：Main Threadが約3〜4秒止まる（9章）。登録と、アバターを替えるときだけ起きる。
+- 配布の大きさ：Unity MMD Toolsは、複製で辞書を外して約5.5 MBになった（元は約57 MB。6.11）。辞書を外して、読み込みも1〜2秒速くなった。
 
 ---
 
@@ -301,18 +308,17 @@ Assets/VirtualVessel/Avatar/
    MmdAvatarLoader、MmdAvatarModel、MmdPackage、MmdReferencePose、
    MmdExpressions、MmdMaterials、MmdReport、MmdFrameRateGuard
 
-Packages/manifest.json          Unity MMD Tools 0.5.1-vvs.1（MIT。複製Yupopyoi/UnityMMDToolsのTag 0.5.1-vvs.1から、UPMで入れる。元の0.5.1にTGAの読み込みの差し替えだけを足したもの。6.10）
+Packages/manifest.json          Unity MMD Tools 0.5.1-vvs.2（MIT。複製Yupopyoi/UnityMMDToolsのTag 0.5.1-vvs.2から、UPMで入れる。元の0.5.1に、TGAの読み込みの差し替えと辞書の除去を足したもの。6.10、6.11）
 ```
 
 - 依存：`VirtualVessel.Avatar`、Unity MMD Tools。Unity MMD Toolsは、lilToon（既に入っている）を使う。
-- SBOM：`sbom/virtual-vessel-studio.cdx.json`に記録する。同梱する部品（Bullet、Kawazu、NMeCab、IPADIC、PinyinNet、BMPLoader）のライセンスは、Unity MMD Toolsの`Third Party Notices.md`を配布物に入れる。
+- SBOM：`sbom/virtual-vessel-studio.cdx.json`に記録する。同梱する部品（Bullet、BMPLoader）のライセンスは、Unity MMD Toolsの`Third Party Notices.md`を配布物に入れる。
 
 ---
 
 ## 17. 未決事項
 
-- 読み込みでMain Threadが約5秒止まる（9章）。読み込み中の表示か、組み立てを分ける方法を考える。
-- 辞書（約51 MB）が配布物に入る。名前の写しに要らなければ外せるか、確かめる。
+- 読み込みでMain Threadが約3〜4秒止まる（9章）。読み込み中の表示か、組み立てを分ける方法を考える。
 - モデル独自のモーフの初期値（例：Geneの頬の斜線を消すモーフ）。モデルごとに利用者が選ぶ画面は未定。
 - 材質モーフ、スフィアの加算・乗算、エッジの再現。
 - 表情の候補：MMDの標準の名前（6.6）でない表情のモーフは使わない。利用者が選ぶ画面は未定。
