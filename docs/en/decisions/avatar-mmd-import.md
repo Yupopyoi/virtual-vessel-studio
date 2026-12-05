@@ -150,3 +150,25 @@ Cause 1 of the coat shaking (previous section) is fixed in the Unity MMD Tools f
 - **Changed:** `Runtime/MMDRuntime/MMDPhysicsManager.cs` writes the rigid bodies back to the bones on frames without a physics step too (the last step's result). `CHANGELOG.md`, `package.json` (version).
 - **Checked (a temporary test):** at rest at 240 fps, the average frame-to-frame change of the coat bones' movement went from 16.9 mm to 1.0 mm (about the same as at 60 fps). At 60 fps it does not change (0.87 mm and 0.77 mm).
 - **Updating:** reapply this commit together with the TGA reader and dictionary commits. It can be dropped when upstream fixes the same bug.
+
+## 2026-12-06: The Coat's Right Back Jumping, and Which Rotation Is Smoothed
+
+**Found:** the tracking the user recorded (`mmd`) was played on Usada Pekora in a temporary test (not in the repository) and measured bone by bone. The coat bones' average looked small, but the tip of the right back hem (`coat_4_3_R`) alone dropped about 9 mm and came back every 11 frames (its mirror on the left stays still).
+
+- Turning off its collisions with the wrists and elbows, the hair, or the rear ribbons does not change it. Making the one reverse joint whose angle range differs between right and left (`コート_ヘム_2-3_R-`) match the left does not change it.
+- Turning off collisions between coat pieces stops the jumping, but then the front hem sinks into the legs and flails. Collisions between coat pieces are how the model is made, so they are left as they are.
+- The smoothed rotations went into the next frame's physics: Unity MMD Tools reads every bone at the start of its update. "Only the shown pose changes" in the previous section was wrong.
+- Because the rotation against the parent was smoothed, the longer the time constant, the more the hair swung after the head (hair tip shake from 1.86 mm to 2.39 mm at 35 ms).
+
+**Decided:** smooth the rotation seen from the model's root, and put back the rotations physics solved at the start of the next frame (detailed design chapter 7). The time constant is 70 ms (stability has been preferred over lag before).
+
+**Checked (the recorded tracking, 60 fps, average frame-to-frame change of movement; top 5% in parentheses):**
+
+| Bone | No smoothing | 35 ms | 70 ms | 120 ms |
+|---|---|---|---|---|
+| Coat, right back tip (`coat_4_3_R`) | 3.84 mm (18.5) | 1.03 mm (4.6) | 0.53 mm (2.3) | 0.31 mm (1.3) |
+| Coat, right front tip (`coat_2_3_R`) | 1.02 mm (6.3) | 0.29 mm (2.4) | 0.15 mm (1.3) | 0.09 mm (0.8) |
+| Hair tip (`hair_tail_5_L`) | 1.83 mm (6.1) | 1.45 mm (5.5) | 1.66 mm (6.4) | 1.76 mm (6.8) |
+| Side hair (`hair_side_2_L`) | 1.08 mm (3.6) | 1.05 mm (3.6) | 1.20 mm (4.0) | 1.27 mm (4.2) |
+
+Both `MmdSwaySmoothingTests` fail on the previous implementation and pass on this one.
