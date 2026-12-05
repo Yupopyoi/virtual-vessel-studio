@@ -141,3 +141,12 @@ Model files are not put into the repository.
 | Body sway and noise (±0.3°), 60 fps | 2.6 mm (5.6) | 1.6 mm (3.2) | 1.5 mm (2.9) |
 
 The shake at the hair tips was about halved too. The time constant is 35 ms, which was also measured at rest.
+
+## 2026-12-05: Writing Back on Frames Without a Physics Step (the Fork's Third Change)
+
+Cause 1 of the coat shaking (previous section) is fixed in the Unity MMD Tools fork.
+
+- **Decision (user, 2026-12-05, fix both):** one more commit on the fork (`5577e77ca193ca5032d75b22320f3448c9dbcd98`, tag `0.5.1-vvs.3`).
+- **Changed:** `Runtime/MMDRuntime/MMDPhysicsManager.cs` writes the rigid bodies back to the bones on frames without a physics step too (the last step's result). `CHANGELOG.md`, `package.json` (version).
+- **Checked (a temporary test):** at rest at 240 fps, the average frame-to-frame change of the coat bones' movement went from 16.9 mm to 1.0 mm (about the same as at 60 fps). At 60 fps it does not change (0.87 mm and 0.77 mm).
+- **Updating:** reapply this commit together with the TGA reader and dictionary commits. It can be dropped when upstream fixes the same bug.

@@ -71,7 +71,7 @@ flowchart LR
 
 - Unity MMD Toolsの型（`PMXImporter`、`PMXBone`、`PMXMaterial`等）は、`VirtualVessel.Avatar.Mmd`の外へ出さない（方式設計3.5）。ほかのModuleとAvatarの残りは、`IAvatarLoader`と`IAvatarModel`だけを見る。
 - `VirtualVessel.Avatar.Mmd`は、Applicationの組み立て（`ApplicationComposition`）で`AvatarLoaders`へ足す。VRMとunitypackageのLoaderと並ぶ。
-- Unity MMD Toolsは、TGAの読み込み（6.10）と名前の扱い（6.11）のほかは変更しない。合わない動き（フレームレート、影）は、読み込んだ後に本Moduleの側で直す。
+- Unity MMD Toolsは、TGAの読み込み（6.10）、名前の扱い（6.11）、物理の書き戻し（7章）のほかは変更しない。合わない動き（フレームレート、影）は、読み込んだ後に本Moduleの側で直す。
 
 ---
 
@@ -182,7 +182,7 @@ PMXのファイルには利用条件が書かれていない。登録の確認�
 
 ### 6.10 TGAの画像
 
-- Unity MMD Toolsが同梱していたTGAの読み込み（TGALoader）には、ライセンスがなかった。配布できないため、TGA 2.0の仕様から書いた読み込みに替えた。Unity MMD Toolsの複製（`Yupopyoi/UnityMMDTools`、Tag `0.5.1-vvs.2`）の`ThirdParty/ImageLoaders/TGALoader.cs`で、ライセンスはUnity MMD Toolsと同じMITとする（決定記録）。
+- Unity MMD Toolsが同梱していたTGAの読み込み（TGALoader）には、ライセンスがなかった。配布できないため、TGA 2.0の仕様から書いた読み込みに替えた。Unity MMD Toolsの複製（`Yupopyoi/UnityMMDTools`、Tag `0.5.1-vvs.3`）の`ThirdParty/ImageLoaders/TGALoader.cs`で、ライセンスはUnity MMD Toolsと同じMITとする（決定記録）。
 - 名前と呼び方（`UMT.ThirdParty.TGALoader.LoadTGA`）は元のままにし、Unity MMD Toolsのほかのファイルは変えない。
 - 読めるもの：フルカラー（15、16、24、32ビット）、グレー（8ビット、アルファつきの16ビット）、カラーマップ（8、16ビットの番号）。それぞれ圧縮（RLE）のありとなし、4つの角のどこから並べたものも読む。
 - 元の読み込みとの違い：24ビットの画素のアルファを255にする（元は1で、ほぼ透明になった）。読めないファイルは、例外でなくnullを返す。Unity MMD Toolsは、nullの画像を、画像なし（警告）または白として扱う。
@@ -192,7 +192,7 @@ PMXのファイルには利用条件が書かれていない。登録の確認�
 ### 6.11 名前
 
 - Unity MMD Toolsは、骨、モーフ、材質等の名前を、決まった一覧（`PMXRenameLists.json`）で英語に置き換える（`まばたき`→`blink`、`あ`→`aa`）。本Moduleの表情（6.6）と骨の対応（6.4）は、この英語の名前で探す。
-- 元のUnity MMD Toolsは、一覧にない名前を、辞書（Kawazu、NMeCab、IPADIC、PinyinNet）でローマ字やピンインに変えていた。辞書は`Resources`にあり、使わなくてもビルドに入る（約51 MB）。本システムはローマ字の名前を使わないため、複製（Tag `0.5.1-vvs.2`）で辞書ごと外した（決定記録）。
+- 元のUnity MMD Toolsは、一覧にない名前を、辞書（Kawazu、NMeCab、IPADIC、PinyinNet）でローマ字やピンインに変えていた。辞書は`Resources`にあり、使わなくてもビルドに入る（約51 MB）。本システムはローマ字の名前を使わないため、複製（Tag `0.5.1-vvs.2`から）で辞書ごと外した（決定記録）。
 - 一覧にない名前は、作者の文字（日本語を含む）のまま残る。文字と数字と`_`のほかは、これまでどおり`_`になる。一覧の語だけが英語になるため、`eye尻upげ`（元は`目尻上げ`）のような混ざった名前もある。
 - 名前は今は画面に出ない。モデル独自の表情を選ぶ画面等で見せるときは、Unity MMD Toolsが残す元の名前（`originalName`）を使う。
 
@@ -204,6 +204,7 @@ PMXのファイルには利用条件が書かれていない。登録の確認�
 - IKは止めない。袖などを腕のIKの骨で動かすモデルがある（Ukaで確かめた）。足のIKは、モデルが立つ位置に足を保つ。
 - Unity MMD Toolsの実行部品は、開始のときに`Application.targetFrameRate`を60にする。`MmdFrameRateGuard`が、その後に（実行順10001）アプリの値へ戻して消える。
 - Animatorは止める。姿勢はトラッキングから来る。
+- Unity MMD Toolsの物理は120 Hzの刻みで進む。元のUnity MMD Toolsは、刻みが入らないフレームで剛体を骨に書き戻さず、120 fpsより速い画面で、揺れものが物理のある姿勢とない姿勢の間で震えた。複製（Tag `0.5.1-vvs.3`）で、毎フレーム書き戻すように直した（決定記録）。
 - 物理で動く骨（剛体のモードが物理、または物理と骨の位置合わせの骨。`SwayingBones`）の回転を、`MmdSwaySmoothing`が、Unity MMD Toolsが書いた後に（実行順10001）時定数35 msの指数平均でなめらかにする（`Weight`。フレームレートによらず同じ時定数）。上着が止まらずに数mm震え続けるモデルがあり、トラッキングの小さな揺れで更に震えるためである（決定記録）。変えるのは見せる姿勢だけで、次の計算はUnity MMD Toolsの剛体から行う。0.1秒を超えるフレームの後は、なめらかにせずそのまま見せる。
 
 ---
@@ -314,7 +315,7 @@ Assets/VirtualVessel/Avatar/
    MmdAvatarLoader、MmdAvatarModel、MmdPackage、MmdReferencePose、
    MmdExpressions、MmdMaterials、MmdReport、MmdFrameRateGuard、MmdSwaySmoothing
 
-Packages/manifest.json          Unity MMD Tools 0.5.1-vvs.2（MIT。複製Yupopyoi/UnityMMDToolsのTag 0.5.1-vvs.2から、UPMで入れる。元の0.5.1に、TGAの読み込みの差し替えと辞書の除去を足したもの。6.10、6.11）
+Packages/manifest.json          Unity MMD Tools 0.5.1-vvs.3（MIT。複製Yupopyoi/UnityMMDToolsのTag 0.5.1-vvs.3から、UPMで入れる。元の0.5.1に、TGAの読み込みの差し替え、辞書の除去、物理の刻みがないフレームでの書き戻しを足したもの。6.10、6.11、7章）
 ```
 
 - 依存：`VirtualVessel.Avatar`、Unity MMD Tools。Unity MMD Toolsは、lilToon（既に入っている）を使う。

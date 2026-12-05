@@ -71,7 +71,7 @@ flowchart LR
 
 - Unity MMD Tools types (`PMXImporter`, `PMXBone`, `PMXMaterial`, and so on) do not leave `VirtualVessel.Avatar.Mmd` (system design 3.5). Other modules and the rest of Avatar see only `IAvatarLoader` and `IAvatarModel`.
 - `VirtualVessel.Avatar.Mmd` is added to `AvatarLoaders` in the application composition (`ApplicationComposition`), next to the VRM and unitypackage loaders.
-- Unity MMD Tools is not modified apart from TGA reading (6.10) and names (6.11). Behavior that does not fit (frame rate, shadows) is corrected on this module's side after loading.
+- Unity MMD Tools is not modified apart from TGA reading (6.10), names (6.11), and the physics write-back (chapter 7). Behavior that does not fit (frame rate, shadows) is corrected on this module's side after loading.
 
 ---
 
@@ -182,7 +182,7 @@ The names of the files that look like terms (6.3) are shown with it.
 
 ### 6.10 TGA Images
 
-- The TGA reader Unity MMD Tools bundled (TGALoader) had no license. It cannot be distributed, so it is replaced with a reader written from the TGA 2.0 specification. It is `ThirdParty/ImageLoaders/TGALoader.cs` in a fork of Unity MMD Tools (`Yupopyoi/UnityMMDTools`, tag `0.5.1-vvs.2`), under MIT like the rest of Unity MMD Tools (decision record).
+- The TGA reader Unity MMD Tools bundled (TGALoader) had no license. It cannot be distributed, so it is replaced with a reader written from the TGA 2.0 specification. It is `ThirdParty/ImageLoaders/TGALoader.cs` in a fork of Unity MMD Tools (`Yupopyoi/UnityMMDTools`, tag `0.5.1-vvs.3`), under MIT like the rest of Unity MMD Tools (decision record).
 - The names and calls (`UMT.ThirdParty.TGALoader.LoadTGA`) stay as they were, and no other file of Unity MMD Tools changes.
 - Read: true color (15, 16, 24, 32 bits), grayscale (8 bits, and 16 bits with alpha), and color-mapped (8 and 16-bit indices), each plain or run-length encoded, from any of the four corners.
 - Differences from the old reader: 24-bit pixels get an alpha of 255 (the old one gave 1, nearly transparent). A file that cannot be read gives null rather than an exception. Unity MMD Tools treats a null image as no image (with a warning) or as white.
@@ -192,7 +192,7 @@ The names of the files that look like terms (6.3) are shown with it.
 ### 6.11 Names
 
 - Unity MMD Tools replaces bone, morph, material, and other names with English from a fixed list (`PMXRenameLists.json`; `まばたき` → `blink`, `あ` → `aa`). This module's expressions (6.6) and bone mapping (6.4) look for these English names.
-- Upstream Unity MMD Tools turned names the list does not cover into romaji or pinyin with dictionaries (Kawazu, NMeCab, IPADIC, PinyinNet). The dictionaries sit under `Resources`, so they go into the build even unused (about 51 MB). This system does not use the romanized names, so the fork (tag `0.5.1-vvs.2`) removes them with the dictionaries (decision record).
+- Upstream Unity MMD Tools turned names the list does not cover into romaji or pinyin with dictionaries (Kawazu, NMeCab, IPADIC, PinyinNet). The dictionaries sit under `Resources`, so they go into the build even unused (about 51 MB). This system does not use the romanized names, so the fork (from tag `0.5.1-vvs.2`) removes them with the dictionaries (decision record).
 - Names the list does not cover keep the author's letters, Japanese included. Characters other than letters, digits, and `_` still become `_`. Only the list's words become English, so some names are mixed, such as `eye尻upげ` (originally `目尻上げ`).
 - Names are not shown on screen for now. A screen that shows them, such as one for choosing a model's own expressions, uses the original names Unity MMD Tools keeps (`originalName`).
 
@@ -204,6 +204,7 @@ The names of the files that look like terms (6.3) are shown with it.
 - IK stays on. Some models move parts such as sleeves with arm IK bones (checked on Uka). Leg IK keeps the feet where the model stands.
 - Unity MMD Tools' runtime sets `Application.targetFrameRate` to 60 when it starts. `MmdFrameRateGuard` runs after it (execution order 10001), restores the application's value, and removes itself.
 - The Animator is disabled. The pose comes from tracking.
+- Unity MMD Tools advances physics in 120 Hz steps. Upstream did not write the rigid bodies back to the bones on frames without a step, so on screens faster than 120 fps swaying parts shook between the poses with and without physics. The fork (tag `0.5.1-vvs.3`) writes them back on every frame (decision record).
 - `MmdSwaySmoothing` smooths the rotation of the bones physics moves (bones of rigid bodies in the physics mode or the physics with bone position mode; `SwayingBones`) after Unity MMD Tools writes them (execution order 10001), with an exponential average of time constant 35 ms (`Weight`; the same time constant at any frame rate). Some models' coats never settle and keep shaking by a few millimeters, and tracking's small movements make them shake more (decision record). Only the shown pose changes; the next step is computed from Unity MMD Tools' rigid bodies. After a frame longer than 0.1 seconds the bones are shown as they are.
 
 ---
@@ -314,7 +315,7 @@ Assets/VirtualVessel/Avatar/
    MmdAvatarLoader, MmdAvatarModel, MmdPackage, MmdReferencePose,
    MmdExpressions, MmdMaterials, MmdReport, MmdFrameRateGuard, MmdSwaySmoothing
 
-Packages/manifest.json          Unity MMD Tools 0.5.1-vvs.2 (MIT; installed by UPM from tag 0.5.1-vvs.2 of the fork Yupopyoi/UnityMMDTools: upstream 0.5.1 with the TGA reader replaced and the dictionaries removed; 6.10, 6.11)
+Packages/manifest.json          Unity MMD Tools 0.5.1-vvs.3 (MIT; installed by UPM from tag 0.5.1-vvs.3 of the fork Yupopyoi/UnityMMDTools: upstream 0.5.1 with the TGA reader replaced, the dictionaries removed, and the write-back on frames without a physics step; 6.10, 6.11, chapter 7)
 ```
 
 - Dependencies: `VirtualVessel.Avatar`, Unity MMD Tools. Unity MMD Tools uses lilToon (already installed).

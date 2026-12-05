@@ -1,6 +1,6 @@
 {
   "dependencies": {
-    "com.candidumgames.unitymmdtools": "https://github.com/Yupopyoi/UnityMMDTools.git#0.5.1-vvs.2",
+    "com.candidumgames.unitymmdtools": "https://github.com/Yupopyoi/UnityMMDTools.git#0.5.1-vvs.3",
     "com.unity.ai.inference": "2.6.1",
     "com.unity.ai.navigation": "2.0.14",
     "com.unity.collab-proxy": "2.13.6",
