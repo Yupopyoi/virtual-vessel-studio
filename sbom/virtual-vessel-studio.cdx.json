@@ -74,6 +74,41 @@
     },
     {
       "type": "library",
+      "bom-ref": "unity-package:com.candidumgames.unitymmdtools",
+      "supplier": {
+        "name": "Candidum Games"
+      },
+      "name": "com.candidumgames.unitymmdtools (Unity MMD Tools)",
+      "version": "0.5.1",
+      "licenses": [
+        {
+          "license": {
+            "id": "MIT"
+          }
+        }
+      ],
+      "scope": "required",
+      "externalReferences": [
+        {
+          "type": "vcs",
+          "url": "https://github.com/CandidumGames/UnityMMDTools/tree/0.5.1",
+          "comment": "Tag 0.5.1, commit db35d9cb80ad57a8b2cbd40ad737a3c7bbe2d6c4 (Packages/packages-lock.json)"
+        }
+      ],
+      "description": "PMX (MMD model) reader and runtime for the MMD avatar prototype: bones, IK, constraints, morphs, and rigid bodies on a native Bullet. Installed from Git by UPM. It includes, under their own licenses as listed in its Third Party Notices.md: UMTNativePlugin (MIT) with Bullet Physics 2.75 (Zlib), Kawazu (MIT) with LibNMeCab and the IPADIC dictionary (NAIST license), PinyinNet (MIT), BMPLoader (MIT), and TGALoader (attribution only, no formal license; to be checked before release).",
+      "properties": [
+        {
+          "name": "virtual-vessel-studio:license-file",
+          "value": "licenses/UnityMMDTools-LICENSE.md"
+        },
+        {
+          "name": "virtual-vessel-studio:license-file",
+          "value": "licenses/UnityMMDTools-Third-Party-Notices.md"
+        }
+      ]
+    },
+    {
+      "type": "library",
       "bom-ref": "unity-package:com.github.homuler.mediapipe",
       "supplier": {
         "name": "homuler"
