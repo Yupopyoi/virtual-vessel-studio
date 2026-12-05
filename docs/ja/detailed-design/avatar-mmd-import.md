@@ -70,7 +70,7 @@ flowchart LR
 
 - Unity MMD Toolsの型（`PMXImporter`、`PMXBone`、`PMXMaterial`等）は、`VirtualVessel.Avatar.Mmd`の外へ出さない（方式設計3.5）。ほかのModuleとAvatarの残りは、`IAvatarLoader`と`IAvatarModel`だけを見る。
 - `VirtualVessel.Avatar.Mmd`は、Applicationの組み立て（`ApplicationComposition`）で`AvatarLoaders`へ足す。VRMとunitypackageのLoaderと並ぶ。
-- Unity MMD Toolsは変更しない。合わない動き（フレームレート、影）は、読み込んだ後に本Moduleの側で直す。
+- Unity MMD Toolsは、TGAの読み込み（6.10）のほかは変更しない。合わない動き（フレームレート、影）は、読み込んだ後に本Moduleの側で直す。
 
 ---
 
@@ -175,6 +175,15 @@ PMXのファイルには利用条件が書かれていない。登録の確認�
 
 規約らしいファイルの名前（6.3）も一緒に見せる。
 
+### 6.10 TGAの画像
+
+- Unity MMD Toolsが同梱していたTGAの読み込み（TGALoader）には、ライセンスがなかった。配布できないため、TGA 2.0の仕様から書いた読み込みに替えた。Unity MMD Toolsの複製（`Yupopyoi/UnityMMDTools`、Tag `0.5.1-vvs.1`）の`ThirdParty/ImageLoaders/TGALoader.cs`で、ライセンスはUnity MMD Toolsと同じMITとする（決定記録）。
+- 名前と呼び方（`UMT.ThirdParty.TGALoader.LoadTGA`）は元のままにし、Unity MMD Toolsのほかのファイルは変えない。
+- 読めるもの：フルカラー（15、16、24、32ビット）、グレー（8ビット、アルファつきの16ビット）、カラーマップ（8、16ビットの番号）。それぞれ圧縮（RLE）のありとなし、4つの角のどこから並べたものも読む。
+- 元の読み込みとの違い：24ビットの画素のアルファを255にする（元は1で、ほぼ透明になった）。読めないファイルは、例外でなくnullを返す。Unity MMD Toolsは、nullの画像を、画像なし（警告）または白として扱う。
+- 32ビットで、すべての画素のアルファが0の画像は、不透明として読む。アルファを空のまま書く道具があるためである。
+- 大きさの上限は、Unityのテクスチャの上限（一辺16384）とする。
+
 ---
 
 ## 7. 物理と骨の仕組み
@@ -268,6 +277,7 @@ PMXのファイルには利用条件が書かれていない。登録の確認�
 
 | Test | 種類 | 内容 |
 |---|---|---|
+| `MmdTgaTests` | EditMode | TGAの読み込み（6.10）：画素の並び、4つの角、圧縮、グレー、16ビット、カラーマップ、すべて透明の32ビット、壊れたファイル（nullで例外なし）、Streamの読み方 |
 | `MmdAvatarTests` | EditMode | 本体を軽量版より選ぶこと、規約らしいファイル、Shift_JISの名前、フォルダーの外へ出る名前、A姿勢からT姿勢、モーフの名前、目の回転（頭と視線）、`両目`の見つけ方、トゥーンの有無、報告の中身、腰の代わり、zipの見分け |
 | 手での確認 | アプリ | 3体（決定記録）を登録し、トラッキング、表情、視線、物理、見た目を確かめる（利用者、2026-12-05） |
 
@@ -291,18 +301,17 @@ Assets/VirtualVessel/Avatar/
    MmdAvatarLoader、MmdAvatarModel、MmdPackage、MmdReferencePose、
    MmdExpressions、MmdMaterials、MmdReport、MmdFrameRateGuard
 
-Packages/manifest.json          Unity MMD Tools 0.5.1（MIT。UPMでGitのTag 0.5.1から入れる。変更しない）
+Packages/manifest.json          Unity MMD Tools 0.5.1-vvs.1（MIT。複製Yupopyoi/UnityMMDToolsのTag 0.5.1-vvs.1から、UPMで入れる。元の0.5.1にTGAの読み込みの差し替えだけを足したもの。6.10）
 ```
 
 - 依存：`VirtualVessel.Avatar`、Unity MMD Tools。Unity MMD Toolsは、lilToon（既に入っている）を使う。
-- SBOM：`sbom/virtual-vessel-studio.cdx.json`に記録する。同梱する部品（Bullet、Kawazu、NMeCab、IPADIC、PinyinNet、BMPLoader、TGALoader）のライセンスは、Unity MMD Toolsの`Third Party Notices.md`を配布物に入れる。
+- SBOM：`sbom/virtual-vessel-studio.cdx.json`に記録する。同梱する部品（Bullet、Kawazu、NMeCab、IPADIC、PinyinNet、BMPLoader）のライセンスは、Unity MMD Toolsの`Third Party Notices.md`を配布物に入れる。
 
 ---
 
 ## 17. 未決事項
 
 - 読み込みでMain Threadが約5秒止まる（9章）。読み込み中の表示か、組み立てを分ける方法を考える。
-- TGALoaderに正式なライセンスがない（作者の表示だけ）。公開の前に確かめる。
 - 辞書（約51 MB）が配布物に入る。名前の写しに要らなければ外せるか、確かめる。
 - モデル独自のモーフの初期値（例：Geneの頬の斜線を消すモーフ）。モデルごとに利用者が選ぶ画面は未定。
 - 材質モーフ、スフィアの加算・乗算、エッジの再現。

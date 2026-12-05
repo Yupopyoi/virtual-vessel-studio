@@ -309,7 +309,7 @@ The layers are separated because the VRChat specification, shaders, and Unity's 
 
 Models handed out for MMD (MikuMikuDance) are loaded inside the application only, in the form they are handed out in (a zip of the PMX file, its images, a readme, and so on) (user's decision, 2026-12-05, after the user tried the prototype). Users are not asked for MMD, PMX Editor, or conversion tools.
 
-- Reading and building the PMX, MMD's bone mechanisms (inherited rotation, IK), and rigid-body physics use Unity MMD Tools (MIT). Its types stay inside the loader (one `IAvatarLoader`) (3.5), and Unity MMD Tools is not modified.
+- Reading and building the PMX, MMD's bone mechanisms (inherited rotation, IK), and rigid-body physics use Unity MMD Tools (MIT). Its types stay inside the loader (one `IAvatarLoader`) (3.5). Unity MMD Tools is used from a fork that only replaces its unlicensed TGA reader with our own, and is otherwise not modified (decision record `avatar-mmd-import.md`).
 - Inside the loader, extracting the zip, reading the PMX (Unity MMD Tools), and mapping to this system's form (humanoid bone mapping, the T-pose reference, expressions, gaze, corrections to the look, the registration report) are separate.
 - The model moves by MMD's conventions.
   - Arms: MMD models are made in an A pose. The arms and fingers turned to a T pose are the reference pose (7.6).

@@ -61,3 +61,31 @@ Model files are not put into the repository.
 - After the user said the eyes moved too much and looked unnatural, the eyes were changed to turn through `両目`. The user tried it and said it got better.
 - The lower limit of the gaze sensitivity went from 50% to 10% (the user's request; common to all formats; `avatar-motion.md`).
 - **Decision (user, 2026-12-05):** after trying the prototype, the user decided to support MMD models (system design 7.3), and asked for the import procedure of each format to be written down thoroughly.
+
+## 2026-12-05: Using a Fork That Replaces the TGA Reader
+
+**Found:** the TGALoader bundled with Unity MMD Tools has no license.
+
+- The file carries only its author's attribution ("made by aaro4130 on the Unity forums"). The gist it comes from (mikezila/10557162, 2014) has no license either, and none of its six comments grants one. The original forum post was not found. Unity MMD Tools itself lists it as "no formal license" in `Third Party Notices.md` (0.5.1, checked 2026-12-05).
+- Two places in Unity MMD Tools call it directly (texture loading, and the alpha check when building materials). Unity MMD Tools' hook for replacing texture loading (`loadTextures`) would neither remove the file from the distribution nor the call from the material side.
+- It also had quality problems. 24-bit pixels get an alpha of 1, which is nearly transparent (also reported in the gist's comments). It does not read run-length encoding, color maps, or pixel order.
+
+**Decision (user, 2026-12-05):** keep it out of the distribution. Write a TGA reader from the TGA 2.0 specification, and replace the old one in a fork of Unity MMD Tools.
+
+**Form:**
+
+- Fork: `https://github.com/Yupopyoi/UnityMMDTools` (public). Upstream 0.5.1 (commit `db35d9cb80ad57a8b2cbd40ad737a3c7bbe2d6c4`) plus one commit (`b10a92e4d329953e00aebdaa79ec4b2384e298f8`, branch `vvs/tga-reader`, tag `0.5.1-vvs.1`).
+- Changed: `ThirdParty/ImageLoaders/TGALoader.cs` (our implementation; class and calls as before; MIT), `Third Party Notices.md` (the TGALoader entry removed), `package.json` (version `0.5.1-vvs.1`), and `CHANGELOG.md`.
+- No other file changed.
+- Why a fork: putting the package in the repository would add 57 MB, including the 47 MB dictionary. A fork keeps the current form of installing a pinned version with UPM (the user's choice).
+
+**Checked:**
+
+- Tests with hand-built TGA files (`MmdTgaTests`, 8 tests): pixel order, the four corners, run-length encoding, grayscale, 16 bits, color maps, broken files.
+- Comparison with real images (a temporary test, not in the repository): three of Gene's images, scaled to 1024×768, written by Pillow 11.1.0 as true color, true color with alpha, grayscale, grayscale with alpha, and palette, each plain and run-length encoded, from the bottom and from the top: 60 files. All matched the PNG of the same image to the pixel. On the 9 files the old reader can read (plain, from the bottom, 8, 24, and 32 bits), the colors were the same and only the 24-bit alpha differed (1 in the old reader). Each file took 15–110 ms in the Editor.
+- MMD tests pass with Unity MMD Tools installed from the fork.
+- Not tried: loading a model that uses TGA images in the application. All three models tried use PNG.
+
+**Updating:** put the same commit on the new upstream version and tag it `<version>-vvs.<number>`. Do not bring the old `TGALoader.cs` back.
+
+**Going back to upstream:** when upstream Unity MMD Tools replaces the reader with a licensed one. No proposal is sent to the author for now (user, 2026-12-05). The fork's diff can be used as a proposal as it is.

@@ -70,7 +70,7 @@ flowchart LR
 
 - Unity MMD Tools types (`PMXImporter`, `PMXBone`, `PMXMaterial`, and so on) do not leave `VirtualVessel.Avatar.Mmd` (system design 3.5). Other modules and the rest of Avatar see only `IAvatarLoader` and `IAvatarModel`.
 - `VirtualVessel.Avatar.Mmd` is added to `AvatarLoaders` in the application composition (`ApplicationComposition`), next to the VRM and unitypackage loaders.
-- Unity MMD Tools is not modified. Behavior that does not fit (frame rate, shadows) is corrected on this module's side after loading.
+- Unity MMD Tools is not modified apart from TGA reading (6.10). Behavior that does not fit (frame rate, shadows) is corrected on this module's side after loading.
 
 ---
 
@@ -175,6 +175,15 @@ A PMX file states no conditions of use. The registration confirmation shows the 
 
 The names of the files that look like terms (6.3) are shown with it.
 
+### 6.10 TGA Images
+
+- The TGA reader Unity MMD Tools bundled (TGALoader) had no license. It cannot be distributed, so it is replaced with a reader written from the TGA 2.0 specification. It is `ThirdParty/ImageLoaders/TGALoader.cs` in a fork of Unity MMD Tools (`Yupopyoi/UnityMMDTools`, tag `0.5.1-vvs.1`), under MIT like the rest of Unity MMD Tools (decision record).
+- The names and calls (`UMT.ThirdParty.TGALoader.LoadTGA`) stay as they were, and no other file of Unity MMD Tools changes.
+- Read: true color (15, 16, 24, 32 bits), grayscale (8 bits, and 16 bits with alpha), and color-mapped (8 and 16-bit indices), each plain or run-length encoded, from any of the four corners.
+- Differences from the old reader: 24-bit pixels get an alpha of 255 (the old one gave 1, nearly transparent). A file that cannot be read gives null rather than an exception. Unity MMD Tools treats a null image as no image (with a warning) or as white.
+- A 32-bit image whose every alpha is 0 is read as opaque, because some tools leave the alpha empty.
+- The size limit is Unity's texture limit (16384 per side).
+
 ---
 
 ## 7. Physics and Bone Mechanisms
@@ -268,6 +277,7 @@ If loading fails midway, everything made so far (GameObjects, Meshes, Materials,
 
 | Test | Kind | Content |
 |---|---|---|
+| `MmdTgaTests` | EditMode | TGA reading (6.10): pixel order, the four corners, run-length encoding, grayscale, 16 bits, color maps, a 32-bit image with every alpha at 0, broken files (null, no exception), reading streams |
 | `MmdAvatarTests` | EditMode | Choosing the full model over the light one, terms files, Shift_JIS names, names that leave the folder, A pose to T pose, morph names, eye rotation (head and look), finding `両目`, whether a material has a toon, the report's content, the hips stand-in, recognizing a zip |
 | Manual check | Application | Register the three models (decision record) and check tracking, expressions, gaze, physics, and the look (user, 2026-12-05) |
 
@@ -291,18 +301,17 @@ Assets/VirtualVessel/Avatar/
    MmdAvatarLoader, MmdAvatarModel, MmdPackage, MmdReferencePose,
    MmdExpressions, MmdMaterials, MmdReport, MmdFrameRateGuard
 
-Packages/manifest.json          Unity MMD Tools 0.5.1 (MIT; installed by UPM from Git tag 0.5.1; not modified)
+Packages/manifest.json          Unity MMD Tools 0.5.1-vvs.1 (MIT; installed by UPM from tag 0.5.1-vvs.1 of the fork Yupopyoi/UnityMMDTools: upstream 0.5.1 with only the TGA reader replaced; 6.10)
 ```
 
 - Dependencies: `VirtualVessel.Avatar`, Unity MMD Tools. Unity MMD Tools uses lilToon (already installed).
-- SBOM: recorded in `sbom/virtual-vessel-studio.cdx.json`. For the bundled parts (Bullet, Kawazu, NMeCab, IPADIC, PinyinNet, BMPLoader, TGALoader), Unity MMD Tools' `Third Party Notices.md` goes into the distribution.
+- SBOM: recorded in `sbom/virtual-vessel-studio.cdx.json`. For the bundled parts (Bullet, Kawazu, NMeCab, IPADIC, PinyinNet, BMPLoader), Unity MMD Tools' `Third Party Notices.md` goes into the distribution.
 
 ---
 
 ## 17. Open Issues
 
 - Loading stops the main thread for about 5 seconds (chapter 9). Consider a loading display or a way to split the building.
-- TGALoader has no formal license (only the author's attribution). Check before release.
 - The dictionaries (about 51 MB) go into the distribution. Check whether they can be left out if name mapping does not need them.
 - Defaults of a model's own morphs (for example Gene's morph that hides the cheek lines). A screen for users to choose them per model is undecided.
 - Material morphs, sphere add/multiply, edge reproduction.

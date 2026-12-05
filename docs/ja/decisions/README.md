@@ -25,4 +25,4 @@
 | [setup-guidance.md](setup-guidance.md) | 方式設計14.32：初回の案内の画面を作らず、設定の画面のヘルプで説明する理由 |
 | [voice-conversion.md](voice-conversion.md) | Voice詳細設計、Voice Lab詳細設計：試作の測定、アクティベーション、ライセンス、重みの差し替え |
 | [avatar-vrchat-import.md](avatar-vrchat-import.md) | 方式設計7.3、7.15、VRChat向けアバターの取り込みの詳細設計：配られている形の調査、5体での確認、骨を指す番号の計算、見た目を分けること、ライセンス |
-| [avatar-mmd-import.md](avatar-mmd-import.md) | 方式設計7.3、MMDモデル（PMX）の取り込みの詳細設計：部品の比較、試したモデル、目と見た目で分かったこと |
+| [avatar-mmd-import.md](avatar-mmd-import.md) | 方式設計7.3、MMDモデル（PMX）の取り込みの詳細設計：部品の比較、試したモデル、目と見た目で分かったこと、TGAの読み込みを差し替えた複製 |
