@@ -12,14 +12,10 @@ namespace VirtualVessel.Avatar.Mmd
     /// </summary>
     internal sealed class MmdExpressions : IAvatarExpressions
     {
-        /// <summary>
-        /// How far the eyes turn at the edge of their range, in degrees. MMD eyes are textures close to the
-        /// face's surface, so a few degrees already moves the iris far; at 12 the iris reached the corner of
-        /// the eye on a test model.
-        /// </summary>
-        public const float LookYawDegrees = 6f;
+        /// <summary>How far the eyes turn at the edge of their range, in degrees.</summary>
+        public const float LookYawDegrees = 12f;
 
-        public const float LookPitchDegrees = 5f;
+        public const float LookPitchDegrees = 10f;
 
         // The names to try for each expression, the most exact first. MMD's ウィンク closes the left eye.
         private static readonly Dictionary<AvatarExpression, string[]> s_names = new Dictionary<AvatarExpression, string[]>
@@ -41,13 +37,19 @@ namespace VirtualVessel.Avatar.Mmd
 
         private readonly List<(SkinnedMeshRenderer Renderer, int Index)>[] _shapes;
         private readonly float[] _weights;
+        private readonly Eye _head;
+        private readonly Eye _leftEye;
+        private readonly Eye _rightEye;
         private float _yaw;
         private float _pitch;
 
-        private MmdExpressions(List<(SkinnedMeshRenderer, int)>[] shapes)
+        private MmdExpressions(List<(SkinnedMeshRenderer, int)>[] shapes, Eye head, Eye leftEye, Eye rightEye)
         {
             _shapes = shapes;
             _weights = new float[shapes.Length];
+            _head = head;
+            _leftEye = leftEye;
+            _rightEye = rightEye;
         }
 
         public IReadOnlyList<string> CustomNames { get; } = Array.Empty<string>();
@@ -55,8 +57,14 @@ namespace VirtualVessel.Avatar.Mmd
         /// <summary>For diagnostics: the expressions found, by name.</summary>
         public string Summary => string.Join(", ", Enum.GetValues(typeof(AvatarExpression)).Cast<AvatarExpression>().Where(Has));
 
-        public static MmdExpressions Build(IEnumerable<SkinnedMeshRenderer> renderers)
+        /// <param name="root">The model's root, which the bones' rest rotations are taken in.</param>
+        /// <param name="head">The head bone, or null; the eyes turn only with it and both eyes.</param>
+        public static MmdExpressions Build(IEnumerable<SkinnedMeshRenderer> renderers, Transform root, Transform head, Transform leftEye, Transform rightEye)
         {
+            bool eyes = root != null && head != null && leftEye != null && rightEye != null;
+            Quaternion inverseRoot = root != null ? Quaternion.Inverse(root.rotation) : Quaternion.identity;
+            Eye At(Transform bone) => eyes ? new Eye(bone, inverseRoot * bone.rotation) : default;
+
             List<SkinnedMeshRenderer> list = renderers.Where(r => r != null && r.sharedMesh != null).ToList();
             int count = Enum.GetValues(typeof(AvatarExpression)).Length;
             var shapes = new List<(SkinnedMeshRenderer, int)>[count];
@@ -78,7 +86,17 @@ namespace VirtualVessel.Avatar.Mmd
                 }
             }
 
-            return new MmdExpressions(shapes);
+            return new MmdExpressions(shapes, At(head), At(leftEye), At(rightEye));
+        }
+
+        /// <summary>
+        /// An eye's world rotation for <paramref name="look"/>, which is taken in the head's space: the head's
+        /// rotation away from its rest, then the look, on the eye's rest rotation (rests in the root's space).
+        /// Pure.
+        /// </summary>
+        public static Quaternion EyeRotation(Quaternion head, Quaternion headRest, Quaternion look, Quaternion eyeRest)
+        {
+            return head * Quaternion.Inverse(headRest) * look * eyeRest;
         }
 
         /// <summary>The index in <paramref name="shapeNames"/> of the first of <paramref name="wanted"/> found, any case; -1 for none. Pure.</summary>
@@ -119,12 +137,22 @@ namespace VirtualVessel.Avatar.Mmd
             _pitch = Mathf.Clamp(pitch, -1f, 1f);
         }
 
-        /// <summary>Turns the eyes for the gaze; before the rig applies the pose.</summary>
-        public void ApplyLook(IAvatarRig rig)
+        /// <summary>
+        /// Turns the eyes for the gaze, after the rig has posed the head. The gaze is taken from the head: a
+        /// rig rotation is in the root's space, which would keep the eyes still while the head turns, sliding
+        /// the irises across the face.
+        /// </summary>
+        public void ApplyLook()
         {
+            if (_head.Bone == null || _leftEye.Bone == null || _rightEye.Bone == null)
+            {
+                return;
+            }
+
             Quaternion look = Quaternion.Euler(-_pitch * LookPitchDegrees, _yaw * LookYawDegrees, 0f);
-            rig.SetRotation(AvatarBone.LeftEye, look);
-            rig.SetRotation(AvatarBone.RightEye, look);
+            Quaternion head = _head.Bone.rotation;
+            _leftEye.Bone.rotation = EyeRotation(head, _head.Rest, look, _leftEye.Rest);
+            _rightEye.Bone.rotation = EyeRotation(head, _head.Rest, look, _rightEye.Rest);
         }
 
         /// <summary>Sets the morphs; expressions that share a morph add up.</summary>
@@ -168,6 +196,20 @@ namespace VirtualVessel.Avatar.Mmd
             }
 
             return names;
+        }
+
+        /// <summary>A bone and its rotation in the root's space at rest.</summary>
+        private readonly struct Eye
+        {
+            public Eye(Transform bone, Quaternion rest)
+            {
+                Bone = bone;
+                Rest = rest;
+            }
+
+            public Transform Bone { get; }
+
+            public Quaternion Rest { get; }
         }
     }
 }

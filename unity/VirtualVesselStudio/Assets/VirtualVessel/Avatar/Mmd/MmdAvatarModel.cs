@@ -67,8 +67,8 @@ namespace VirtualVessel.Avatar.Mmd
                 return;
             }
 
-            _expressions.ApplyLook(_rig);
             _rig.Apply();
+            _expressions.ApplyLook();
             _expressions.Apply();
             _faceShapes?.Apply();
         }

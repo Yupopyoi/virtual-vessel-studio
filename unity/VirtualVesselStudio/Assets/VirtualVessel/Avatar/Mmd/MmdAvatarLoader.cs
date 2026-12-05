@@ -165,7 +165,8 @@ namespace VirtualVessel.Avatar.Mmd
 
             var rig = new HumanoidRig(rootTransform, bones, MmdReferencePose.Arms(rotations, positions));
             List<SkinnedMeshRenderer> renderers = result.meshes.Select(m => m.renderer).Where(r => r != null).ToList();
-            MmdExpressions expressions = MmdExpressions.Build(renderers);
+            MmdExpressions expressions = MmdExpressions.Build(
+                renderers, rootTransform, Bone(bones, AvatarBone.Head), Bone(bones, AvatarBone.LeftEye), Bone(bones, AvatarBone.RightEye));
             var faceShapes = new BlendShapeFaceShapes(renderers);
             var info = new AvatarModelInfo(
                 PMXUtilities.GetModelName(result.model, new PMXImportOptions()),
@@ -201,6 +202,11 @@ namespace VirtualVessel.Avatar.Mmd
             }
 
             return null;
+        }
+
+        private static Transform Bone(Dictionary<AvatarBone, Transform> bones, AvatarBone bone)
+        {
+            return bones.TryGetValue(bone, out Transform t) ? t : null;
         }
 
         private static List<Object> CreatedBy(PMXImportResult result)

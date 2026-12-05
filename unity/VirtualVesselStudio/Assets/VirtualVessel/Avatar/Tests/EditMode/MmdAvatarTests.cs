@@ -84,6 +84,24 @@ namespace VirtualVessel.Avatar.Tests
         }
 
         [Test]
+        public void TheEyes_TurnWithTheHead_AndLookFromIt()
+        {
+            Quaternion headRest = Quaternion.Euler(5, 0, 0);
+            Quaternion eyeRest = Quaternion.Euler(0, 0, 3);
+            Quaternion turned = Quaternion.Euler(0, 30, 0) * headRest;
+            Quaternion look = Quaternion.Euler(0, 10, 0);
+
+            Quaternion still = MmdExpressions.EyeRotation(turned, headRest, Quaternion.identity, eyeRest);
+            Assert.That(Quaternion.Angle(still, Quaternion.Euler(0, 30, 0) * eyeRest), Is.LessThan(0.01f), "Without a look the eye keeps its place on the turned head.");
+
+            Quaternion atRest = MmdExpressions.EyeRotation(headRest, headRest, look, eyeRest);
+            Assert.That(Quaternion.Angle(atRest, look * eyeRest), Is.LessThan(0.01f));
+
+            Quaternion both = MmdExpressions.EyeRotation(turned, headRest, look, eyeRest);
+            Assert.That(Quaternion.Angle(both, Quaternion.Euler(0, 40, 0) * eyeRest), Is.LessThan(0.01f), "The look adds to the head's turn.");
+        }
+
+        [Test]
         public void WithoutAWaistBone_TheBoneCarryingTheUpperBodyAndLegs_IsTheHips()
         {
             var root = new GameObject("root");
