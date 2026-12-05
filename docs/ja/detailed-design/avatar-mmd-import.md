@@ -61,6 +61,7 @@ flowchart LR
 | トゥーンに合わせて影を付ける（トゥーンのない材質は影を消す） | `MmdMaterials` |
 | 登録の報告 | `MmdReport` |
 | Unity MMD Toolsが変えるフレームレートを戻す | `MmdFrameRateGuard` |
+| 物理で動く骨の震えを、見せる前になめらかにする | `MmdSwaySmoothing` |
 | 1体の物を持ち、姿勢を当て、消す | `MmdAvatarModel` |
 | 登録の確認の画面 | UI（アバターのCard。unitypackageと同じ確認の画面） |
 
@@ -86,6 +87,7 @@ flowchart LR
 | `MmdMaterials` | internal static | マテリアルの補正 |
 | `MmdReport` | internal static | 登録の報告（純粋関数） |
 | `MmdFrameRateGuard` | internal、MonoBehaviour | フレームレートを戻して消える |
+| `MmdSwaySmoothing` | internal、MonoBehaviour | 物理で動く骨の回転をなめらかにする |
 
 人の骨の姿勢は、FBXとunitypackageと同じ`HumanoidRig`、顔の形の調整は`BlendShapeFaceShapes`を使う。
 
@@ -202,6 +204,7 @@ PMXのファイルには利用条件が書かれていない。登録の確認�
 - IKは止めない。袖などを腕のIKの骨で動かすモデルがある（Ukaで確かめた）。足のIKは、モデルが立つ位置に足を保つ。
 - Unity MMD Toolsの実行部品は、開始のときに`Application.targetFrameRate`を60にする。`MmdFrameRateGuard`が、その後に（実行順10001）アプリの値へ戻して消える。
 - Animatorは止める。姿勢はトラッキングから来る。
+- 物理で動く骨（剛体のモードが物理、または物理と骨の位置合わせの骨。`SwayingBones`）の回転を、`MmdSwaySmoothing`が、Unity MMD Toolsが書いた後に（実行順10001）時定数35 msの指数平均でなめらかにする（`Weight`。フレームレートによらず同じ時定数）。上着が止まらずに数mm震え続けるモデルがあり、トラッキングの小さな揺れで更に震えるためである（決定記録）。変えるのは見せる姿勢だけで、次の計算はUnity MMD Toolsの剛体から行う。0.1秒を超えるフレームの後は、なめらかにせずそのまま見せる。
 
 ---
 
@@ -288,7 +291,7 @@ PMXのファイルには利用条件が書かれていない。登録の確認�
 | Test | 種類 | 内容 |
 |---|---|---|
 | `MmdTgaTests` | EditMode | TGAの読み込み（6.10）：画素の並び、4つの角、圧縮、グレー、16ビット、カラーマップ、すべて透明の32ビット、壊れたファイル（nullで例外なし）、Streamの読み方 |
-| `MmdAvatarTests` | EditMode | 本体を軽量版より選ぶこと、規約らしいファイル、Shift_JISの名前、フォルダーの外へ出る名前、A姿勢からT姿勢、モーフの名前、目の回転（頭と視線）、`両目`の見つけ方、トゥーンの有無と影の色、報告の中身、腰の代わり、zipの見分け |
+| `MmdAvatarTests` | EditMode | 本体を軽量版より選ぶこと、規約らしいファイル、Shift_JISの名前、フォルダーの外へ出る名前、A姿勢からT姿勢、モーフの名前、目の回転（頭と視線）、`両目`の見つけ方、トゥーンの有無と影の色、なめらかにする骨と重み、報告の中身、腰の代わり、zipの見分け |
 | 手での確認 | アプリ | 3体（決定記録）を登録し、トラッキング、表情、視線、物理、見た目を確かめる（利用者、2026-12-05） |
 
 モデルのファイルはRepositoryに入れない。モデルを読むTestは、開発者のPCでの手での確認とする。
@@ -309,7 +312,7 @@ PMXのファイルには利用条件が書かれていない。登録の確認�
 Assets/VirtualVessel/Avatar/
 └─ Mmd/                         VirtualVessel.Avatar.Mmd
    MmdAvatarLoader、MmdAvatarModel、MmdPackage、MmdReferencePose、
-   MmdExpressions、MmdMaterials、MmdReport、MmdFrameRateGuard
+   MmdExpressions、MmdMaterials、MmdReport、MmdFrameRateGuard、MmdSwaySmoothing
 
 Packages/manifest.json          Unity MMD Tools 0.5.1-vvs.2（MIT。複製Yupopyoi/UnityMMDToolsのTag 0.5.1-vvs.2から、UPMで入れる。元の0.5.1に、TGAの読み込みの差し替えと辞書の除去を足したもの。6.10、6.11）
 ```

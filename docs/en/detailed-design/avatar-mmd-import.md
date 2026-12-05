@@ -61,6 +61,7 @@ flowchart LR
 | Shade materials as their toons do (no shadow without a toon) | `MmdMaterials` |
 | The registration report | `MmdReport` |
 | Restore the frame rate Unity MMD Tools changes | `MmdFrameRateGuard` |
+| Smooth the shake of the bones physics moves before they are shown | `MmdSwaySmoothing` |
 | Hold one model's objects, apply its pose, destroy them | `MmdAvatarModel` |
 | The registration confirmation screen | UI (the avatar Card; the same confirmation screen as for a unitypackage) |
 
@@ -86,6 +87,7 @@ flowchart LR
 | `MmdMaterials` | internal static | Material corrections |
 | `MmdReport` | internal static | The registration report (pure) |
 | `MmdFrameRateGuard` | internal, MonoBehaviour | Restores the frame rate and removes itself |
+| `MmdSwaySmoothing` | internal, MonoBehaviour | Smooths the rotation of the bones physics moves |
 
 The body pose uses `HumanoidRig`, as for FBX and unitypackage, and face tuning uses `BlendShapeFaceShapes`.
 
@@ -202,6 +204,7 @@ The names of the files that look like terms (6.3) are shown with it.
 - IK stays on. Some models move parts such as sleeves with arm IK bones (checked on Uka). Leg IK keeps the feet where the model stands.
 - Unity MMD Tools' runtime sets `Application.targetFrameRate` to 60 when it starts. `MmdFrameRateGuard` runs after it (execution order 10001), restores the application's value, and removes itself.
 - The Animator is disabled. The pose comes from tracking.
+- `MmdSwaySmoothing` smooths the rotation of the bones physics moves (bones of rigid bodies in the physics mode or the physics with bone position mode; `SwayingBones`) after Unity MMD Tools writes them (execution order 10001), with an exponential average of time constant 35 ms (`Weight`; the same time constant at any frame rate). Some models' coats never settle and keep shaking by a few millimeters, and tracking's small movements make them shake more (decision record). Only the shown pose changes; the next step is computed from Unity MMD Tools' rigid bodies. After a frame longer than 0.1 seconds the bones are shown as they are.
 
 ---
 
@@ -288,7 +291,7 @@ If loading fails midway, everything made so far (GameObjects, Meshes, Materials,
 | Test | Kind | Content |
 |---|---|---|
 | `MmdTgaTests` | EditMode | TGA reading (6.10): pixel order, the four corners, run-length encoding, grayscale, 16 bits, color maps, a 32-bit image with every alpha at 0, broken files (null, no exception), reading streams |
-| `MmdAvatarTests` | EditMode | Choosing the full model over the light one, terms files, Shift_JIS names, names that leave the folder, A pose to T pose, morph names, eye rotation (head and look), finding `両目`, whether a material has a toon and its shadow color, the report's content, the hips stand-in, recognizing a zip |
+| `MmdAvatarTests` | EditMode | Choosing the full model over the light one, terms files, Shift_JIS names, names that leave the folder, A pose to T pose, morph names, eye rotation (head and look), finding `両目`, whether a material has a toon and its shadow color, the smoothed bones and weight, the report's content, the hips stand-in, recognizing a zip |
 | Manual check | Application | Register the three models (decision record) and check tracking, expressions, gaze, physics, and the look (user, 2026-12-05) |
 
 Model files are not put into the repository. Tests that read models are manual checks on a developer's PC.
@@ -309,7 +312,7 @@ Model files are not put into the repository. Tests that read models are manual c
 Assets/VirtualVessel/Avatar/
 └─ Mmd/                         VirtualVessel.Avatar.Mmd
    MmdAvatarLoader, MmdAvatarModel, MmdPackage, MmdReferencePose,
-   MmdExpressions, MmdMaterials, MmdReport, MmdFrameRateGuard
+   MmdExpressions, MmdMaterials, MmdReport, MmdFrameRateGuard, MmdSwaySmoothing
 
 Packages/manifest.json          Unity MMD Tools 0.5.1-vvs.2 (MIT; installed by UPM from tag 0.5.1-vvs.2 of the fork Yupopyoi/UnityMMDTools: upstream 0.5.1 with the TGA reader replaced and the dictionaries removed; 6.10, 6.11)
 ```

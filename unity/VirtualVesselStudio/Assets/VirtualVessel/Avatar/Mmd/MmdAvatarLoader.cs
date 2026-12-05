@@ -123,6 +123,9 @@ namespace VirtualVessel.Avatar.Mmd
 
             MmdMaterials.ShadeAsToons(result.model.materials, result.texturesByIndex, result.materials);
 
+            Transform[] swaying = MmdSwaySmoothing.SwayingBones(result.model.rigidBodies, result.bones.Length).Select(i => result.bones[i]).ToArray();
+            root.AddComponent<MmdSwaySmoothing>().Watch(swaying);
+
             // No animation plays on the model; the pose comes from tracking.
             Animator animator = root.GetComponent<Animator>();
             if (animator != null)

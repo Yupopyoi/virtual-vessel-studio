@@ -140,6 +140,36 @@ namespace VirtualVessel.Avatar.Tests
         }
 
         [Test]
+        public void OnlyTheBonesPhysicsMoves_AreSmoothed_EachOnce()
+        {
+            var bodies = new[]
+            {
+                new PMXRigidBody { relatedBoneIndex = 1, mode = PMXRigidBody.Mode.Kinetic },
+                new PMXRigidBody { relatedBoneIndex = 2, mode = PMXRigidBody.Mode.Dynamic },
+                new PMXRigidBody { relatedBoneIndex = 3, mode = PMXRigidBody.Mode.DynamicBoneAligned },
+                new PMXRigidBody { relatedBoneIndex = 2, mode = PMXRigidBody.Mode.Dynamic },
+                new PMXRigidBody { relatedBoneIndex = -1, mode = PMXRigidBody.Mode.Dynamic },
+                new PMXRigidBody { relatedBoneIndex = 9, mode = PMXRigidBody.Mode.Dynamic },
+            };
+
+            Assert.That(MmdSwaySmoothing.SwayingBones(bodies, 5), Is.EqualTo(new[] { 2, 3 }), "Bones that follow the body, without one, or past the bones are left alone.");
+        }
+
+        [Test]
+        public void TheSmoothing_KeepsItsTimeConstant_AtAnyFrameRate()
+        {
+            // Two frames at 120 fps move as far as one at 60 fps.
+            float at120 = MmdSwaySmoothing.Weight(1f / 120f, 0.035f);
+            float twice120 = 1f - ((1f - at120) * (1f - at120));
+            Assert.That(twice120, Is.EqualTo(MmdSwaySmoothing.Weight(1f / 60f, 0.035f)).Within(1e-5f));
+            Assert.That(MmdSwaySmoothing.Weight(1f / 60f, 0.035f), Is.EqualTo(0.379f).Within(0.001f));
+
+            Assert.That(MmdSwaySmoothing.Weight(1f / 60f, 0f), Is.EqualTo(1f), "A time constant of 0 turns it off.");
+            Assert.That(MmdSwaySmoothing.Weight(0.5f, 0.035f), Is.EqualTo(1f), "After a pause the bones are shown as they are.");
+            Assert.That(MmdSwaySmoothing.Weight(0f, 0.035f), Is.EqualTo(0f), "No time, no change.");
+        }
+
+        [Test]
         public void Materials_TakeTheirToonsShadow_OrLoseIt_WithoutAToon()
         {
             Shader shader = Shader.Find("_lil/lilToonMulti");

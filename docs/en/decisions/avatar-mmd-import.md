@@ -123,3 +123,21 @@ Model files are not put into the repository.
 **Decided:** materials with the model's own toon get the shadow color and the shadow border color from the average of the toon's bottom row (detailed design 6.8). Unity MMD Tools is not changed; this module corrects it. Shared toons (`toon01`–`toon10`) ship with MMD and cannot be distributed, so they stay as they are (open issue).
 
 **Checked:** `MmdAvatarTests` (the toon's shadow color, how it is applied to materials). The hair image (TGA, 4096×4096, 32 bits) is itself white and light blue (opened with Pillow).
+
+## 2026-12-05: The Coat Shaking
+
+**Found:** when the user moved Usada Pekora, the coat's hem and the thigh ornament shook. A temporary test (not in the repository) placed the model without tracking and measured how far the bones physics moves travel each frame.
+
+- **Cause 1 (a Unity MMD Tools bug):** physics advances in 120 Hz steps. On a frame where no step runs, the bones return to the pose without physics and the rigid bodies are not written back. When the screen is faster than 120 fps, the poses with and without physics alternate (at 240 fps the coat moved about 17 mm every frame).
+- **Cause 2 (this model's coat):** even at rest, the coat keeps shaking by a few millimeters every physics step. It did not stop with 60 Hz steps, 10 or 20 iterations, all collisions off, or the joint corrections removed. The coat holds its angles between forward and reverse joints, with allowed ranges that do not include 0 degrees. Small tracking movements at the hips make it shake more.
+
+**Decided (user, 2026-12-05, fix both):** cause 2 is handled in this module by smoothing the rotation of the bones physics moves before they are shown (detailed design chapter 7, `MmdSwaySmoothing`).
+
+**Checked (the average change of the coat bones' movement from frame to frame; the top 5% in parentheses):**
+
+| Condition | No smoothing | 20 ms | 35 ms |
+|---|---|---|---|
+| At rest, 60 fps | 0.77 mm (3.9) | — | 0.21 mm (1.1) |
+| Body sway and noise (±0.3°), 60 fps | 2.6 mm (5.6) | 1.6 mm (3.2) | 1.5 mm (2.9) |
+
+The shake at the hair tips was about halved too. The time constant is 35 ms, which was also measured at rest.
