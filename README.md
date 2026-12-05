@@ -30,7 +30,7 @@ Virtual Vessel Studio is a Windows application for VTuber streaming, setup, and 
 ## What you can do in v0.3.0
 
 - **Sample avatar:** Otoha-chan (音葉ちゃん) comes with the app, so you can try it without a model of your own.
-- **Avatar:** register a VRM model (VRM 1.0, or VRM 0.x converted when loaded), and check the terms of use its author set.
+- **Avatar:** register a VRM model, a 3D avatar's unitypackage, or an MMD model, as the file it is distributed in, and check the terms of use its author set.
 - **Tracking with a webcam:** the face (expressions, eyes, and mouth), the upper body, arms, hands, and fingers move the avatar. You can tune the face, how far the fingers bend, and how fast or steady the movement is.
 - **Video capture:**
   - a game screen through a capture board;
@@ -54,7 +54,7 @@ Virtual Vessel Studio is a Windows application for VTuber streaming, setup, and 
 
 - Windows (64-bit), with a GPU that supports DirectX 11
 - A webcam, for tracking
-- A VRM model (`.vrm`) that its author allows you to use as an avatar, or the included sample avatar
+- A model its author allows you to use as an avatar (a VRM `.vrm`, a 3D avatar's `.unitypackage`, or an MMD model's `.zip`), or the included sample avatar
 - For streaming: an internet connection with upload speed to spare (more than 6 Mbit/s for the default bitrate)
 - Optional: a microphone; a capture board, for a game screen; a second monitor
 - Recommended for streaming and recording: a GPU with a hardware video encoder. AV1 needs one that encodes AV1.
@@ -100,12 +100,46 @@ The app has two main screens: **Settings**, for preparing devices before you str
 
 ### 1. Register your avatar
 
-1. Open the **Avatar** card on the **Avatar** page of **Settings**.
-2. Click **Register an avatar…** and choose your `.vrm` file, or the sample `Samples\otoha-chan.vrm` in the app folder.
-3. Check the model's terms of use, then click **Register**.
+You can register three kinds of files. For each, choose the file its author distributes as it is. You do not need Unity, MMD, or conversion tools.
 
-   The app keeps its own copy of the model, so your original file is not changed.
+| Kind | File to choose | Size limit |
+|---|---|---|
+| VRM | `.vrm` | 1 GB |
+| 3D avatar (unitypackage) | The `.unitypackage` its author distributes | 2 GB |
+| MMD model | The `.zip` its author distributes (with a `.pmx` inside) | 2 GB |
+
+The steps are the same for every kind.
+
+1. Open the **Avatar** card on the **Avatar** page of **Settings**.
+2. Click **Register an avatar…** and choose the file. To use the sample avatar, click **Use the sample avatar**.
+3. Check the terms of use on the confirmation screen, then click **Register**.
+
+   The app keeps its own copy of the file, so your original file is not changed.
 4. Choose it in **Avatar to use**.
+
+What differs by kind:
+
+#### VRM
+
+- The confirmation screen shows the terms of use written in the model (who may use it as an avatar, commercial use, and so on).
+- A VRM 0.x model is converted to VRM 1.0 when loaded. The original file is not changed.
+
+#### 3D avatar (unitypackage)
+
+- Choose the unitypackage distributed on BOOTH and elsewhere as it is, without opening it in Unity.
+- When the package has several avatars (for PC and for Quest, for example), you are asked which one to register. The full version is chosen at first.
+- A unitypackage states no terms of use. The confirmation screen shows what this avatar can use and the names of files in the package that look like terms of use. Be sure to check the terms on the distribution page or in the package.
+- After registering, you can adjust sway, expressions, look, and shown parts in the **Avatar** card. Outfits sold separately can be put on with **Add outfit**.
+- Other tools (Modular Avatar and so on) and images such as PSD cannot be used in the current version.
+
+#### MMD model (zip)
+
+- Choose the distributed zip as it is, without extracting it. The app reads the PMX and the images in it.
+- When the zip has several PMX files (a light version, for example), the one that is not the light version is loaded.
+- A PMX states no terms of use. The confirmation screen shows what this model can use and the names of files in the zip such as readme. Be sure to check the terms on the distribution page or in the readme.
+- Hair and clothes sway with the same physics as in MMD. The eyes move with the bone for both eyes, as MMD motions move them.
+- Motions (VMD), the model's own initial expression settings, and the older PMD format cannot be used in the current version. For a model in a folder, put it into a zip before choosing it.
+- Loading takes a few seconds.
 
 ### 2. Start tracking
 
@@ -192,7 +226,7 @@ See all [open issues](https://github.com/Yupopyoi/virtual-vessel-studio/issues).
 
 - **Tracking says it cannot open the camera:** another app may be using it. Close it, or choose another camera.
 - **"No person in view":** sit in front of the camera with your face and upper body in view.
-- **An avatar cannot be loaded:** the model's humanoid bones may be incomplete, or the file may be damaged. Check that it is a valid VRM file.
+- **An avatar cannot be loaded:** the model's humanoid bones may be incomplete, or the file may be damaged. Check that you chose the file its author distributes (`.vrm`, `.unitypackage`, or `.zip`) as it is.
 - **The stream stutters, or says the connection cannot keep up:** lower **Video bitrate** in **Streaming**. It needs to fit well inside your upload speed.
 - **Reporting a problem:** open a [bug report](https://github.com/Yupopyoi/virtual-vessel-studio/issues/new/choose). Include:
   - the version;
@@ -204,7 +238,7 @@ See all [open issues](https://github.com/Yupopyoi/virtual-vessel-studio/issues).
 ## Uninstall
 
 1. Delete the folder you extracted the app to.
-2. To delete your settings, registered avatars, BGM and sound effects, made voices, and logs as well, delete `%LOCALAPPDATA%\VirtualVesselStudio`. Your original `.vrm` files are not inside it.
+2. To delete your settings, registered avatars, BGM and sound effects, made voices, and logs as well, delete `%LOCALAPPDATA%\VirtualVesselStudio`. Your original avatar files (`.vrm`, `.unitypackage`, `.zip`) are not inside it.
 3. If you prepared Voice Lab's environment, delete **Voice making environment (Python)** on Voice Lab's **Made voices** tab first. After the app is gone, delete `VirtualVesselStudio` inside the folder you chose for the environment.
 
 ## For developers
