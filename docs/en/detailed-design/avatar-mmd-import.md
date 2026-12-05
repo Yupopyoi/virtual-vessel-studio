@@ -58,7 +58,7 @@ flowchart LR
 | Humanoid bone mapping, and a stand-in when there is no waist bone | `MmdAvatarLoader` |
 | The reference with the A-pose arms and fingers turned to a T pose | `MmdReferencePose` |
 | Mouth shapes, blinks, expressions, gaze | `MmdExpressions` |
-| Drop the shadow of materials without a toon | `MmdMaterials` |
+| Shade materials as their toons do (no shadow without a toon) | `MmdMaterials` |
 | The registration report | `MmdReport` |
 | Restore the frame rate Unity MMD Tools changes | `MmdFrameRateGuard` |
 | Hold one model's objects, apply its pose, destroy them | `MmdAvatarModel` |
@@ -152,9 +152,12 @@ Case is ignored. When the same morph is on several meshes, it is applied to all 
 
 ### 6.8 Look (MmdMaterials)
 
-- Unity MMD Tools builds every material with lilToon and gives it a shadow in the ambient color. Under the application's light (a directional light from above), the front of materials without a toon turns grey.
+- Unity MMD Tools builds every material with lilToon and gives it a shadow in the ambient color. It does not read toons. Under the application's light (a directional light from above), much of a model turns grey.
+- In MMD, the toon image sets the shadow color. A toon is a vertical ramp: the lit side at the top, the shadow side at the bottom.
 - MMD draws materials without a toon with a white toon (no shadow side). To match, materials without a toon have lilToon's shadow turned off (`_UseShadow` set to 0 and the keyword `_REQUIRE_UV2` disabled; lilToon does not change what it draws from the value alone).
 - A material has a toon when it points to a shared toon (`toon01`–`toon10`) or to one of the model's images that exists (`HasToon`).
+- A material with the model's own toon gets lilToon's shadow color (`_ShadowColor`) and shadow border color (`_ShadowBorderColor`) set to the average of the toon's bottom row (`ToonShadowColor`). The border color changes too because Unity MMD Tools sets it halfway to the ambient color, which draws a grey line where the shadow starts. Each toon's color is read once.
+- Shared toons ship with MMD, not with the model. Materials pointing to a shared toon keep Unity MMD Tools' shadow (chapter 17).
 - As in chapter 3, the shaders and values Unity MMD Tools makes are not otherwise changed.
 
 ### 6.9 Registration Report (MmdReport)
@@ -285,7 +288,7 @@ If loading fails midway, everything made so far (GameObjects, Meshes, Materials,
 | Test | Kind | Content |
 |---|---|---|
 | `MmdTgaTests` | EditMode | TGA reading (6.10): pixel order, the four corners, run-length encoding, grayscale, 16 bits, color maps, a 32-bit image with every alpha at 0, broken files (null, no exception), reading streams |
-| `MmdAvatarTests` | EditMode | Choosing the full model over the light one, terms files, Shift_JIS names, names that leave the folder, A pose to T pose, morph names, eye rotation (head and look), finding `両目`, whether a material has a toon, the report's content, the hips stand-in, recognizing a zip |
+| `MmdAvatarTests` | EditMode | Choosing the full model over the light one, terms files, Shift_JIS names, names that leave the folder, A pose to T pose, morph names, eye rotation (head and look), finding `両目`, whether a material has a toon and its shadow color, the report's content, the hips stand-in, recognizing a zip |
 | Manual check | Application | Register the three models (decision record) and check tracking, expressions, gaze, physics, and the look (user, 2026-12-05) |
 
 Model files are not put into the repository. Tests that read models are manual checks on a developer's PC.
@@ -320,6 +323,8 @@ Packages/manifest.json          Unity MMD Tools 0.5.1-vvs.2 (MIT; installed by U
 
 - Loading stops the main thread for about 3 to 4 seconds (chapter 9). Consider a loading display or a way to split the building.
 - Defaults of a model's own morphs (for example Gene's morph that hides the cheek lines). A screen for users to choose them per model is undecided.
-- Material morphs, sphere add/multiply, edge reproduction.
+- The shadow color of materials pointing to a shared toon (`toon01`–`toon10`). Those images ship with MMD and cannot be distributed.
+- Spheres are not drawn. Unity MMD Tools puts them in lilToon's MatCap but does not set the keyword lilToonMulti draws it with (`_SMOOTHNESS_TEXTURE_ALBEDO_CHANNEL_A`). When it is set, add and multiply (lilToon's `_MatCapBlendMode` 1 and 3) and sub-textures need handling too.
+- Material morphs, edge reproduction.
 - Expression candidates: expression morphs not under MMD's standard names (6.6) are not used. A screen for users to choose them is undecided.
 - PMD, and models in a folder.

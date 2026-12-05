@@ -40,9 +40,10 @@ Model files are not put into the repository.
 
 | Model | Source | Terms | What was checked |
 |---|---|---|---|
-| Gene | Nagoya Institute of Technology | CC BY 4.0. Personal non-commercial use of the design is allowed; commercial use needs contact | Bones, expressions, gaze, physics. Has toons |
+| Gene | Nagoya Institute of Technology | CC BY 4.0. Personal non-commercial use of the design is allowed; commercial use needs contact | Bones, expressions, gaze, physics. No toons |
 | Uka | Same | Same | Sleeves move with arm IK bones |
 | Tsunomaki Watame | Obtained by the user from its distributor | The distributor's terms (checked by the user) | Look of materials without a toon |
+| Usada Pekora | Same | Same | Look of materials with the model's own toon. The hair image is TGA |
 
 ## 2026-12-05: What the Prototype Found
 
@@ -110,3 +111,15 @@ Model files are not put into the repository.
 - MMD tests (19) pass with the version installed from the fork.
 
 **Updating:** reapply this commit together with the TGA reader commit.
+
+## 2026-12-05: Shadows of Materials with a Toon
+
+**Found:** when the user loaded Usada Pekora, the shade on the hair and clothes turned dark grey and looked metallic.
+
+- Every material of this model has an ambient color of 0.4, and the hair, clothes, and skin have the model's own toons. The bottom row of the toons (the shadow side) is nearly white: (241, 231, 242) for the hair, (222, 218, 255) for the clothes, (255, 248, 246) for the skin. In MMD, almost no shadow shows.
+- Unity MMD Tools does not read toons and uses the ambient color (0.4) as the shadow color. The shadow of materials without a toon had already been dropped, but materials with a toon kept the ambient shadow.
+- Spheres (such as the hair's add sphere) are not the cause. Unity MMD Tools puts them in lilToon's MatCap but does not set the keyword lilToonMulti draws it with, so they are not drawn (open issue).
+
+**Decided:** materials with the model's own toon get the shadow color and the shadow border color from the average of the toon's bottom row (detailed design 6.8). Unity MMD Tools is not changed; this module corrects it. Shared toons (`toon01`–`toon10`) ship with MMD and cannot be distributed, so they stay as they are (open issue).
+
+**Checked:** `MmdAvatarTests` (the toon's shadow color, how it is applied to materials). The hair image (TGA, 4096×4096, 32 bits) is itself white and light blue (opened with Pillow).

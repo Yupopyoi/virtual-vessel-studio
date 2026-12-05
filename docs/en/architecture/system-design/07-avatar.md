@@ -314,9 +314,9 @@ Models handed out for MMD (MikuMikuDance) are loaded inside the application only
 - The model moves by MMD's conventions.
   - Arms: MMD models are made in an A pose. The arms and fingers turned to a T pose are the reference pose (7.6).
   - Gaze: the bone for both eyes (`両目`) turns, and each eye takes the share of it the model sets. This is how MMD motions move the eyes. Eye bones often sit near the middle of the face, and turning them directly by a large angle pushes one eye into the face.
-  - Look: materials without a toon (the image that sets the shadow color) get no shadow, to look as MMD draws them with its white toon.
+  - Look: as in MMD, the toon (the image that sets the shadow color) decides the shadow. Materials without a toon get no shadow (MMD's white toon). Materials with the model's own toon take the color of the toon's shadow side.
   - IK stays on. Some models move parts such as sleeves with IK bones.
-- Not read (first version): motions (VMD), defaults of a model's own morphs (such as hiding cheek lines), material morphs, and the add/multiply distinction of sphere maps.
+- Not read (first version): motions (VMD), defaults of a model's own morphs (such as hiding cheek lines), material morphs, and sphere maps (gloss images).
 - The zip is treated as untrusted input. Extraction refuses paths that leave the folder and has size limits.
 - A PMX file states no conditions of use. At registration, the list of what can be read and the names of files that look like terms (readme and so on) are shown, with a reminder to check the author's terms (as for a unitypackage). Whether the model may be used is the user's judgment.
 
