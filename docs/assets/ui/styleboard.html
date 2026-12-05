@@ -221,6 +221,7 @@ button, input, select { font: inherit; color: inherit; }
   --icon-live: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 12'%3E%3Ccircle cx='6' cy='6' r='5'/%3E%3C/svg%3E");
   --icon-ok: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 12'%3E%3Cpath d='M1.8 6.4 4.6 9.2 10.4 3' fill='none' stroke='black' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
   --icon-warn: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 12'%3E%3Cpath d='M6 .8 11.6 11H.4Z'/%3E%3Cpath d='M6 4.2v3.2M6 8.9v.4' stroke='white' stroke-width='1.5' stroke-linecap='round'/%3E%3C/svg%3E");
+  --icon-info: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 12'%3E%3Ccircle cx='6' cy='6' r='4.6' fill='none' stroke='black' stroke-width='1.4'/%3E%3Cpath d='M6 5.4v3.2M6 3.4v.2' stroke='black' stroke-width='1.5' stroke-linecap='round'/%3E%3C/svg%3E");
   --icon-err: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 12'%3E%3Cpath d='M2.2 2.2l7.6 7.6M9.8 2.2 2.2 9.8' stroke='black' stroke-width='2.4' stroke-linecap='round'/%3E%3C/svg%3E");
 }
 .chip .dot { --icon: var(--icon-idle); }
@@ -350,6 +351,10 @@ input[type="range"]::-moz-range-thumb { width: 14px; height: 14px; border-radius
 .notice.success .bullet { --icon: var(--icon-ok); background: var(--success); }
 .notice.error { border-color: color-mix(in srgb, var(--error) 45%, transparent); background: color-mix(in srgb, var(--error) 8%, var(--surface-2)); }
 .notice.error .bullet { --icon: var(--icon-err); background: var(--error); }
+.notice.info .bullet { --icon: var(--icon-info); background: var(--text-2); }
+/* A notice that follows long work: its detail as the body and a bar under it (components.md 3.14). */
+.notice > div { flex: 1; min-width: 0; }
+.notice .progress { margin-top: 8px; }
 .notice b { display: block; }
 .notice span { color: var(--text-2); font-size: 13px; }
 
@@ -807,6 +812,7 @@ input[type="range"]::-moz-range-thumb { width: 14px; height: 14px; border-radius
           <span class="cap" data-i18n="c.notices">お知らせと進捗</span>
           <div class="notice success"><span class="bullet"></span><div><b data-i18n="c.ok">音声モデルを登録しました</b><span data-i18n="c.okd">Kirara v3 がライブ画面で選べるようになりました。</span></div></div>
           <div class="notice error"><span class="bullet"></span><div><b data-i18n="c.err">カメラが見つかりません</b><span data-i18n="c.errd">USB の接続を確認してから、もう一度お試しください。</span></div></div>
+          <div class="notice info"><span class="bullet"></span><div><b data-i18n="c.prog">声を作っています</b><span data-i18n="c.progd">声を学習しています</span><div class="progress"><i></i></div></div></div>
           <div class="field"><label data-i18n="c.progress">RVC 学習 · エポック 120 / 300</label><div class="progress"><i></i></div></div>
         </div>
         <div class="cell">
@@ -916,7 +922,7 @@ input[type="range"]::-moz-range-thumb { width: 14px; height: 14px; border-radius
     "c.row1": "Microphone input device", "c.row1d": "Choose the microphone that picks up your voice",
     "c.row2": "Noise suppression", "c.row2d": "Reduces keyboard and air-conditioner noise",
     "c.notices": "Notices and progress", "c.ok": "Voice model registered", "c.okd": "You can now pick Kirara v3 on the live screen.",
-    "c.err": "Camera not found", "c.errd": "Check the USB connection, then try again.", "c.progress": "RVC training · epoch 120 / 300",
+    "c.err": "Camera not found", "c.errd": "Check the USB connection, then try again.", "c.progress": "RVC training · epoch 120 / 300", "c.prog": "Building the voice", "c.progd": "Training the voice",
     "c.dialog": "Confirmation dialog", "c.dtitle": "End the stream?", "c.dbody": "Viewers will stop receiving the stream. Recording can keep going.", "c.cancel": "Cancel",
     "c.mixer": "Mixer", "m.source": "Source", "m.device": "Device", "m.gain": "Volume", "m.hear": "Hear", "m.mute": "Mute", "m.level": "Level", "m.mic": "Microphone", "m.game": "Game audio", "c.table": "Table", "t.name": "Name", "t.current": "Current", "t.max": "Max", "t.count": "Count", "c.layers": "Layer list", "c.lhint": "Top is in front", "c.lcam": "Camera", "c.lgame": "Game screen", "c.ldesk": "Second monitor", "c.locked": "Locked", "c.hidden": "Hidden",
     "c.steps": "Step indicator and candidate tile", "c.step1": "Pick a base", "c.step2": "Shape the timbre", "c.step3": "Make it", "c.cand": "Candidate 2", "c.picked": "Picked", "c.cpitch": "Pitch", "c.crange": "Range", "c.pick": "Pick this voice",

@@ -508,7 +508,7 @@ The delay and the position numbers are current defaults and may change. The numb
 
 **App settings** (temporarily on the Setup screen)
 
-- Language, palette, background, UI size, and reduced motion are in "App settings" on the Setup screen, not on the Live screen.
+- Language, palette, background, UI size, reduced motion, and notices (7.8.1) are in "App settings" on the Setup screen, not on the Live screen.
 - Until the Setup screen has a specification (`docs/<lang>/ui/screens/`), the Setup screen holds only the "App settings" card. Its place is revisited when the Setup screen is specified.
 - The items are laid out with Setting Rows.
 
@@ -600,6 +600,47 @@ The position and the times are current defaults and may change. The values live 
 | Length of the appear and leave change | 0.15 seconds (`design-system.md` 7) | `TransitionDuration` |
 
 New notices go on the side nearest the corner: at the bottom for the bottom corners, at the top for the top corners (`NotificationPolicy.NewestFirst`).
+
+#### 7.8.1 Which Notices Show
+
+- Users choose under "Notices" in App settings: all (`all`), warnings and errors (`warnings`), or errors only (`errors`). The default is all (user's decision, 2026-12-05), so that people who never change the setting still see what notices offer.
+- Errors always show, so that nothing stopping the stream goes unseen. There is no "none".
+- `NotificationPolicy.Shows(kind, level)` (pure) decides: Info and Success only at all, Warning at all but errors only. A notice outside the level is dropped, not kept waiting.
+- The choice is saved as `noticeLevel` in `ui-settings.json` (8.1) and put in `NotificationOptions.Level`; a change applies from the next notice.
+
+#### 7.8.2 Notice Text (NoticeText)
+
+- Titles and bodies are given as `NoticeText`: a string table key and values for its placeholders. A value that is a `NoticeText` is looked up in the current language too, such as a card's title and a state's text in "{feature}: {state}".
+- Changing the language rewrites the notices on screen. Names given by authors (of avatars, outfits, files) are put in as they are.
+
+#### 7.8.3 Progress Notices
+
+- `BeginProgress(title, detail)` shows a notice (Info) that follows long work and returns a `NoticeProgress`. `Report(fraction, detail)` changes the stage and the fraction; without a fraction no bar shows.
+- It does not hide on time while the work runs. `Finish(kind, title, body)` replaces it with the result; `Dismiss()` removes it without one (such as when the user stopped the work).
+- Below the "all" level the progress notice does not show, but the result still does if its own kind is within the level (for example, a failed voice build shows at errors only).
+- Its priority is Info's, so it goes back to waiting when the slots are full; shown again, it shows the latest progress.
+
+#### 7.8.4 Notices from the Application's State (AppNotices)
+
+`AppNotices` reads the state of each feature in `ScreenServices` every 0.25 seconds and turns changes into notices. Some of the state changes on other threads and some has no change events (Voice Lab), so it is read rather than followed. A state that passes between two looks may be missed, so the decisions (`AppNoticeRules`, pure) accept changes that skip states in between.
+
+| Event | Kind | Content |
+|---|---|---|
+| A stream starting, connecting again, ending | Success | "The stream started" and so on |
+| A stream cut off and connecting again | Warning | Asks to check the connection |
+| A stream failing | Error | The same advice as the Live screen (`StreamControl.ProblemKey`) |
+| An unstable stream (new detection) | Warning | 30 or more frames dropped within 10 seconds; none again for 5 minutes after one (`DropWatch`) |
+| A recording starting, being saved | Success | The saved file's name in the body |
+| A recording failing | Error | The same advice as the Live screen (`RecordControl.ProblemKey`) |
+| Little space left for recordings (new detection) | Warning | Free space is read when a recording starts and every minute while it runs; once below 5 GB, warned once |
+| Problems of capture, tracking, and sound | Warning, Error | The same decision as the cards (`CaptureSourceCard.Describe` and so on), shown when a problem begins. Titled "{feature}: {state}", with the card's "what to do" as the body |
+| Loading an avatar | Progress | Only while it loads; a failure replaces it with an Error |
+| Building a voice, preparing Voice Lab | Progress | The stage and the fraction; replaced by a success or an error when it ends, and just removed when the user stopped it |
+| Registering an avatar, adding an outfit, BGM, or SE | Success | Shown by the screen where it was done, with the name |
+
+- The first look after starting is not a change, so features not set up yet are not listed at every start. The first look at a source added later is not either.
+- States the user chose (muted and so on) have no problem text and show nothing. Nobody in view of tracking happens each time the user steps away, so the card shows it but no notice does.
+- A state that lasts is not shown again; only changes are.
 
 ### 7.9 UiRoot (the UI Entry Point)
 
@@ -706,7 +747,8 @@ A development tool that writes the real UI's screens to PNG for the visual revie
   "lastScreen": "live",
   "lastSetupPage": "video",
   "stageViewInvertX": false,
-  "stageViewInvertY": false
+  "stageViewInvertY": false,
+  "noticeLevel": "all"
 }
 ```
 
@@ -721,6 +763,7 @@ A development tool that writes the real UI's screens to PNG for the visual revie
 | `developerMode` | `false` | |
 | `lastScreen` | `live` | |
 | `lastSetupPage` | none (the first page) | The page last opened on the settings screen (`video`, `audio`, `avatar`, `output`, `app`) |
+| `noticeLevel` | `all` | Which notices show (7.8.1): `all`, `warnings`, `errors`. An unknown value is `all`, with a Warning logged |
 | `stageViewInvertX`, `stageViewInvertY` | false | Whether a drag in the stage view turns it the other way, left-right and up-down (UI `setup.md` 15.2). People find different directions natural (user's request, 2026-11-22) |
 
 - ProjectData's `ConfigFileStore` reads and writes the file (8.3).

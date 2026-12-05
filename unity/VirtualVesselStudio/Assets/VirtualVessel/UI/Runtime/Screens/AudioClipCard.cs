@@ -14,6 +14,7 @@ using VirtualVessel.UI.Commands;
 using VirtualVessel.UI.Controls;
 using VirtualVessel.UI.Dialogs;
 using VirtualVessel.UI.Localization;
+using VirtualVessel.UI.Notifications;
 using VirtualVessel.UI.Shortcuts;
 
 namespace VirtualVessel.UI.Screens
@@ -436,6 +437,7 @@ namespace VirtualVessel.UI.Screens
                     return;
                 }
 
+                UiServices.Find(this)?.Notices?.Show(NoticeKind.Success, new NoticeText(AppNoticeRules.Added, ("name", added.Value.Name ?? string.Empty)), null);
                 Refresh();
             }
             finally

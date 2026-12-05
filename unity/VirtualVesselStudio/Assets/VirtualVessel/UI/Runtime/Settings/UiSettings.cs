@@ -41,6 +41,9 @@ namespace VirtualVessel.UI.Settings
         /// <summary>Whether dragging in the stage view turns it the other way, up and down (setup.md 15.2).</summary>
         public bool StageViewInvertY { get; set; }
 
+        /// <summary>Which notices show (UI foundation detailed design 7.8.1): all, warnings, or errors.</summary>
+        public string NoticeLevel { get; set; } = UiSettingsResolver.NoticesAll;
+
         /// <summary>The settings for a first start, in <paramref name="language"/> chosen from the OS.</summary>
         public static UiSettings CreateDefault(string language)
         {
@@ -64,7 +67,8 @@ namespace VirtualVessel.UI.Settings
                 && string.Equals(a.LastScreen, b.LastScreen, StringComparison.Ordinal)
                 && string.Equals(a.LastSetupPage, b.LastSetupPage, StringComparison.Ordinal)
                 && a.StageViewInvertX == b.StageViewInvertX
-                && a.StageViewInvertY == b.StageViewInvertY;
+                && a.StageViewInvertY == b.StageViewInvertY
+                && string.Equals(a.NoticeLevel, b.NoticeLevel, StringComparison.Ordinal);
         }
     }
 }

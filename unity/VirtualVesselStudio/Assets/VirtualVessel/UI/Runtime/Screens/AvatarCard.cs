@@ -12,6 +12,7 @@ using VirtualVessel.UI.Binding;
 using VirtualVessel.UI.Controls;
 using VirtualVessel.UI.Dialogs;
 using VirtualVessel.UI.Localization;
+using VirtualVessel.UI.Notifications;
 
 namespace VirtualVessel.UI.Screens
 {
@@ -625,7 +626,12 @@ namespace VirtualVessel.UI.Screens
                 }
 
                 AvatarImportResult result = await _avatars.ImportAsync(path, ConfirmAsync, CancellationToken.None, ChooseAsync);
-                if (!result.Imported && !result.Declined)
+                if (result.Imported)
+                {
+                    // The avatar's name is the author's and is shown as written.
+                    _services?.Notices?.Show(NoticeKind.Success, new NoticeText(AppNoticeRules.AvatarRegistered, ("name", result.Entry.Profile.DisplayName)), null);
+                }
+                else if (!result.Declined)
                 {
                     _services?.ShowFailure?.Invoke(ProblemKeyOf(result.Problem) ?? AvatarStrings.ProblemLoadFailed);
                 }

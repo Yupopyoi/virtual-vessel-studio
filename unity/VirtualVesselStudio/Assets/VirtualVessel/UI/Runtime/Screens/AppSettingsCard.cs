@@ -5,14 +5,15 @@ using System.Linq;
 using UnityEngine.UIElements;
 using VirtualVessel.UI.Controls;
 using VirtualVessel.UI.Localization;
+using VirtualVessel.UI.Notifications;
 using VirtualVessel.UI.Settings;
 using VirtualVessel.UI.Theme;
 
 namespace VirtualVessel.UI.Screens
 {
     /// <summary>
-    /// The "App settings" card: language, palette, background, UI size, reduced motion, and Developer
-    /// Mode (UI foundation detailed design 7.7). Temporarily the whole Setup screen.
+    /// The "App settings" card: language, palette, background, UI size, reduced motion, which notices show,
+    /// and Developer Mode (UI foundation detailed design 7.7, 7.8.1). Temporarily the whole Setup screen.
     /// </summary>
     /// <remarks>
     /// Choices go straight to <see cref="UiSettingsService"/>, which applies and saves them. A change
@@ -66,6 +67,16 @@ namespace VirtualVessel.UI.Screens
             Motion.RegisterValueChangedCallback(evt => _settings.SetReducedMotion(ParseMotionId(evt.newValue)));
             card.Add(Ui.ControlRow(ScreenStrings.Motion, Motion, helpKey: ScreenStrings.MotionHelp));
 
+            Notices = Ui.Select(null);
+            Notices.SetChoices(new[]
+            {
+                SelectChoice.FromKey(UiSettingsResolver.NoticesAll, ScreenStrings.NoticesAll),
+                SelectChoice.FromKey(UiSettingsResolver.NoticesWarnings, ScreenStrings.NoticesWarnings),
+                SelectChoice.FromKey(UiSettingsResolver.NoticesErrors, ScreenStrings.NoticesErrors),
+            });
+            Notices.RegisterValueChangedCallback(evt => _settings.SetNoticeLevel(ParseNoticeLevelId(evt.newValue)));
+            card.Add(Ui.ControlRow(ScreenStrings.Notices, Notices, helpKey: ScreenStrings.NoticesHelp));
+
             Developer = new SwitchToggle();
             Developer.RegisterValueChangedCallback(evt => _settings.SetDeveloperMode(evt.newValue));
             card.Add(Ui.ControlRow(ScreenStrings.Developer, Developer, helpKey: ScreenStrings.DeveloperHelp));
@@ -88,6 +99,8 @@ namespace VirtualVessel.UI.Screens
         public SelectField Scale { get; }
 
         public SelectField Motion { get; }
+
+        public SelectField Notices { get; }
 
         public SwitchToggle Developer { get; }
 
@@ -116,6 +129,17 @@ namespace VirtualVessel.UI.Screens
             };
         }
 
+        /// <summary>The notice level of a choice id ("all", "warnings", "errors"). Pure.</summary>
+        public static NoticeLevel ParseNoticeLevelId(string id)
+        {
+            return id switch
+            {
+                UiSettingsResolver.NoticesWarnings => NoticeLevel.WarningsAndErrors,
+                UiSettingsResolver.NoticesErrors => NoticeLevel.ErrorsOnly,
+                _ => NoticeLevel.All,
+            };
+        }
+
         private void Show(ResolvedUiSettings settings)
         {
             Language.SetValueWithoutNotify(settings.Language);
@@ -123,6 +147,7 @@ namespace VirtualVessel.UI.Screens
             Background.SetValueWithoutNotify(settings.Theme.Background == ThemeBackground.Light ? 1 : 0);
             Scale.SetValueWithoutNotify(ScaleId(settings.UiScale));
             Motion.SetValueWithoutNotify(UiSettingsResolver.ToText(settings.ReducedMotionMode));
+            Notices.SetValueWithoutNotify(UiSettingsResolver.ToText(settings.NoticeLevel));
             Developer.SetValueWithoutNotify(settings.DeveloperMode);
         }
     }

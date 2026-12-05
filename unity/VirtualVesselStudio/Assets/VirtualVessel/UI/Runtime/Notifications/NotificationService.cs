@@ -8,10 +8,15 @@ using VirtualVessel.UI.Localization;
 
 namespace VirtualVessel.UI.Notifications
 {
-    /// <summary>Shows notices (components.md 3.14).</summary>
+    /// <summary>Shows notices (components.md 3.14) at the level the user chose (UI foundation detailed design 7.8).</summary>
     public interface INotificationService
     {
         void Show(NoticeKind kind, string titleKey, string bodyKey = null);
+
+        void Show(NoticeKind kind, NoticeText title, NoticeText body);
+
+        /// <summary>Follows long work with a notice that shows a bar until the work ends (7.8.3).</summary>
+        NoticeProgress BeginProgress(NoticeText title, NoticeText detail = null);
     }
 
     /// <summary>
@@ -42,6 +47,13 @@ namespace VirtualVessel.UI.Notifications
 
         public IReadOnlyList<NoticeRequest> Waiting => _waiting;
 
+        /// <summary>Which notices show; the user's setting (UI foundation detailed design 7.8.1).</summary>
+        public NoticeLevel Level
+        {
+            get => _options.Level;
+            set => _options.Level = value;
+        }
+
         public void Attach(VisualElement root)
         {
             if (root == null)
@@ -64,12 +76,38 @@ namespace VirtualVessel.UI.Notifications
 
         public void Show(NoticeKind kind, string titleKey, string bodyKey = null)
         {
+            Show(kind, NoticeText.Of(titleKey), NoticeText.Of(bodyKey));
+        }
+
+        public void Show(NoticeKind kind, NoticeText title, NoticeText body)
+        {
+            if (NotificationPolicy.Shows(kind, _options.Level))
+            {
+                Enqueue(new NoticeRequest(kind, title, body, _sequence++, null));
+            }
+        }
+
+        public NoticeProgress BeginProgress(NoticeText title, NoticeText detail = null)
+        {
+            var progress = new NoticeProgress(EndProgress);
+            progress.Report(null, detail);
+
+            // Progress is information: hidden below the "All" level, while its result may still show.
+            if (NotificationPolicy.Shows(NoticeKind.Info, _options.Level))
+            {
+                Enqueue(new NoticeRequest(NoticeKind.Info, title, null, _sequence++, progress));
+            }
+
+            return progress;
+        }
+
+        private void Enqueue(NoticeRequest request)
+        {
             if (_stack == null)
             {
                 throw new InvalidOperationException("The notification service is not attached to a root.");
             }
 
-            var request = new NoticeRequest(kind, titleKey, bodyKey, _sequence++);
             if (!NotificationPolicy.HasRoom(_visible.Count, _options.MaxVisible))
             {
                 int makeRoom = NotificationPolicy.ToMakeRoomFor(Requests(_visible), request);
@@ -94,6 +132,27 @@ namespace VirtualVessel.UI.Notifications
         public void ShowFailure(string messageKey)
         {
             Show(NoticeKind.Error, CommonStrings.FailureTitle, messageKey);
+        }
+
+        // The progress notice gives way to the result; with no result, the next waiting notice takes its place.
+        private void EndProgress(NoticeProgress progress, NoticeKind? kind, NoticeText title, NoticeText body)
+        {
+            _waiting.RemoveAll(request => request.Progress == progress);
+            Notice shown = _visible.Find(notice => notice.Request.Progress == progress);
+            if (shown != null)
+            {
+                Remove(shown, showNext: false);
+            }
+
+            if (kind.HasValue)
+            {
+                Show(kind.Value, title, body);
+            }
+
+            if (_stack != null)
+            {
+                ShowWaiting();
+            }
         }
 
         private static List<NoticeRequest> Requests(List<Notice> notices)
@@ -132,7 +191,7 @@ namespace VirtualVessel.UI.Notifications
                 notice.RemoveFromClassList(Notice.EnteringClass);
             };
             notice.RegisterCallback(onFirstLayout);
-            StartTimer(notice, NotificationPolicy.AutoHideAfter(request.Kind, _options));
+            StartTimer(notice, NotificationPolicy.AutoHideAfter(request, _options));
         }
 
         private void StartTimer(Notice notice, TimeSpan? duration)
@@ -195,7 +254,10 @@ namespace VirtualVessel.UI.Notifications
         }
     }
 
-    /// <summary>One notice: a status shape, a bold title, a body that says what to do next, and Close.</summary>
+    /// <summary>
+    /// One notice: a status shape, a bold title, a body that says what to do next, and Close. A notice that
+    /// follows work shows its detail as the body and a bar under it while the fraction is known.
+    /// </summary>
     public sealed class Notice : VisualElement
     {
         public const string UssClass = "vv-notice";
@@ -203,6 +265,8 @@ namespace VirtualVessel.UI.Notifications
         public const string EnteringClass = UssClass + "--entering";
 
         public const string LeavingClass = UssClass + "--leaving";
+
+        private ILocalizer _localizer;
 
         public Notice(NoticeRequest request)
         {
@@ -225,13 +289,46 @@ namespace VirtualVessel.UI.Notifications
             Body.AddToClassList("vv-text-caption");
             text.Add(Title);
             text.Add(Body);
-            Add(text);
-            new KeyedText(this, value => Title.text = value) { Key = request.TitleKey };
-            new KeyedText(this, value =>
+            if (request.Progress != null)
             {
-                Body.text = value;
-                Body.style.display = string.IsNullOrEmpty(value) ? DisplayStyle.None : DisplayStyle.Flex;
-            }) { Key = request.BodyKey };
+                Meter = new ProgressMeter();
+                Meter.AddToClassList(UssClass + "__progress");
+                text.Add(Meter);
+            }
+
+            Add(text);
+            PanelLifetime.WhileAttached(this, services =>
+            {
+                _localizer = services?.Localizer;
+                Refresh();
+                Action<LocaleInfo> onLocale = _ => Refresh();
+                if (_localizer != null)
+                {
+                    _localizer.LocaleChanged += onLocale;
+                }
+
+                NoticeProgress progress = request.Progress;
+                if (progress != null)
+                {
+                    progress.Changed += Refresh;
+                }
+
+                ILocalizer localizer = _localizer;
+                return new DisposeAction(() =>
+                {
+                    if (localizer != null)
+                    {
+                        localizer.LocaleChanged -= onLocale;
+                    }
+
+                    if (progress != null)
+                    {
+                        progress.Changed -= Refresh;
+                    }
+
+                    _localizer = null;
+                });
+            });
 
             CloseButton = new IconButton(IconName.Close) { TooltipKey = CommonStrings.Close };
             CloseButton.AddToClassList(UssClass + "__close");
@@ -243,6 +340,9 @@ namespace VirtualVessel.UI.Notifications
 
         public NoticeRequest Request { get; }
 
+        /// <summary>The bar of a notice that follows work; null for others.</summary>
+        public ProgressMeter Meter { get; }
+
         public NoticeKind Kind => Request.Kind;
 
         public Label Title { get; }
@@ -250,6 +350,20 @@ namespace VirtualVessel.UI.Notifications
         public Label Body { get; }
 
         public IconButton CloseButton { get; }
+
+        private void Refresh()
+        {
+            NoticeProgress progress = Request.Progress;
+            Title.text = NoticeText.Resolve(_localizer, Request.Title);
+            string body = NoticeText.Resolve(_localizer, progress != null ? progress.Detail ?? Request.Body : Request.Body);
+            Body.text = body;
+            Body.style.display = string.IsNullOrEmpty(body) ? DisplayStyle.None : DisplayStyle.Flex;
+            if (Meter != null)
+            {
+                Meter.style.display = progress.Fraction.HasValue ? DisplayStyle.Flex : DisplayStyle.None;
+                Meter.Progress = progress.Fraction ?? 0f;
+            }
+        }
     }
 
     /// <summary>"N more" at the corner end of the stack, so that waiting notices are not hidden. Hidden at zero.</summary>

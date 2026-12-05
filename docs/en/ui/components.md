@@ -147,6 +147,8 @@ For each component, the following states are defined:
 - Errors mix a little Error into the border and background.
 - The body says what to do next (for example "Check the USB connection, then try again.").
 - By default notices appear at the bottom right; Info and Success hide after about 5 seconds and Warning after 8 seconds. Errors stay until closed. Up to 3 are shown at once. The position and times are defaults and may change (UI foundation detailed design 7.8).
+- Long work shows as a progress notice (Info): the body says the current stage, and a Progress Bar (3.15) sits under it while the fraction is known. It stays until the work ends, then the result (a success or an error) takes its place.
+- Users choose which notices show (all, warnings and errors, or errors only); errors always show (UI foundation detailed design 7.8.1).
 - Notices that do not fit are kept waiting, not dropped, and appear in turn with errors first. The number waiting is shown at the corner end of the stack as "N more notices". It looks different from the notices so that it is not overlooked (a plus icon, bold Caption, Text on Tint, an Accent Line border, Radius S).
 
 ### 3.15 Progress Bar

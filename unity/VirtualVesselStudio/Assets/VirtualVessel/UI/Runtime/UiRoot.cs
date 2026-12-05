@@ -139,6 +139,9 @@ namespace VirtualVessel.UI
 
         public NotificationService Notifications { get; private set; }
 
+        /// <summary>What turns the application's state into notices; null without screen services.</summary>
+        public AppNotices AppNotices { get; private set; }
+
         public DialogService Dialogs { get; private set; }
 
         /// <summary>The area under the notifications and dialogs; holds <see cref="Shell"/>.</summary>
@@ -194,10 +197,10 @@ namespace VirtualVessel.UI
                 VisualElement root = CreatePanel(current.UiScale);
                 _theme = new ThemeService(_assets.Theme, _log);
                 _fonts = new FontService(_assets.Theme, _log);
-                Notifications = new NotificationService();
+                Notifications = new NotificationService(new NotificationOptions { Level = current.NoticeLevel });
                 Dialogs = new DialogService();
                 _tooltips = new TooltipService();
-                _scope = new UiServicesScope(new UiServices(_localizer, context.Dispatcher, _log, Notifications.ShowFailure, Dialogs));
+                _scope = new UiServicesScope(new UiServices(_localizer, context.Dispatcher, _log, Notifications.ShowFailure, Dialogs, Notifications));
                 root.Add(_scope);
                 _theme.Attach(_scope);
                 _fonts.Attach(_scope);
@@ -218,6 +221,12 @@ namespace VirtualVessel.UI
                 Notifications.Attach(_scope);
                 Dialogs.Attach(_scope);
                 _tooltips.Attach(_scope);
+                if (context.Screens != null)
+                {
+                    IMonotonicClock clock = context.MonotonicClock;
+                    AppNotices = new AppNotices(context.Screens, Notifications, () => clock.GetTimestamp() / (double)clock.Frequency);
+                    AppNotices.Start(_scope);
+                }
 
                 Settings = settings;
                 Settings.Changed += Apply;
@@ -339,6 +348,8 @@ namespace VirtualVessel.UI
 
             _tooltips?.Dispose();
             _tooltips = null;
+            AppNotices?.Dispose();
+            AppNotices = null;
             _scope?.RemoveFromHierarchy();
             _scope = null;
             Content = null;
@@ -447,6 +458,7 @@ namespace VirtualVessel.UI
             _localizer.SetLocale(settings.Language);
             _theme.Apply(settings.Theme);
             _fonts.Apply(settings.FontSet);
+            Notifications.Level = settings.NoticeLevel;
             if (!Mathf.Approximately(_uiScale, settings.UiScale))
             {
                 _uiScale = settings.UiScale;

@@ -468,7 +468,7 @@ namespace VirtualVessel.UI.Tests
                 Submit(button);
             }
 
-            Assert.That(_root.Notifications.Visible.Count + _root.Notifications.Waiting.Count, Is.EqualTo(4), "One sample notice of each kind.");
+            Assert.That(_root.Notifications.Visible.Count + _root.Notifications.Waiting.Count, Is.EqualTo(5), "One sample notice of each kind, and one that follows pretend work.");
 
             Submit(gallery.Sections[GalleryStrings.Dialog].Q<ActionButton>());
             yield return null;
