@@ -123,6 +123,15 @@ namespace VirtualVessel.Avatar.Tests
         }
 
         [Test]
+        public void OnlyMaterialsWithAToon_AreShaded()
+        {
+            Assert.That(MmdMaterials.HasToon(new PMXMaterial { toonTextureReferenceFlag = false, toonTextureIndex = -1, builtinToonIndex = -1 }, 5), Is.False, "No toon: MMD's white toon.");
+            Assert.That(MmdMaterials.HasToon(new PMXMaterial { toonTextureReferenceFlag = true, toonTextureIndex = -1, builtinToonIndex = 2 }, 5), Is.True, "A shared toon.");
+            Assert.That(MmdMaterials.HasToon(new PMXMaterial { toonTextureReferenceFlag = false, toonTextureIndex = 3, builtinToonIndex = -1 }, 5), Is.True, "The model's own toon.");
+            Assert.That(MmdMaterials.HasToon(new PMXMaterial { toonTextureReferenceFlag = false, toonTextureIndex = 7, builtinToonIndex = -1 }, 5), Is.False, "A toon index past the textures.");
+        }
+
+        [Test]
         public void WithoutAWaistBone_TheBoneCarryingTheUpperBodyAndLegs_IsTheHips()
         {
             var root = new GameObject("root");
