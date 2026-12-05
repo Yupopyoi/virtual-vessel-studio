@@ -165,8 +165,11 @@ namespace VirtualVessel.Avatar.Mmd
 
             var rig = new HumanoidRig(rootTransform, bones, MmdReferencePose.Arms(rotations, positions));
             List<SkinnedMeshRenderer> renderers = result.meshes.Select(m => m.renderer).Where(r => r != null).ToList();
+            Transform leftEye = Bone(bones, AvatarBone.LeftEye);
+            Transform rightEye = Bone(bones, AvatarBone.RightEye);
+            int bothEyes = BothEyesBone(result.model.bones, Array.IndexOf(result.bones, leftEye), Array.IndexOf(result.bones, rightEye));
             MmdExpressions expressions = MmdExpressions.Build(
-                renderers, rootTransform, Bone(bones, AvatarBone.Head), Bone(bones, AvatarBone.LeftEye), Bone(bones, AvatarBone.RightEye));
+                renderers, rootTransform, Bone(bones, AvatarBone.Head), leftEye, rightEye, bothEyes >= 0 ? result.bones[bothEyes] : null);
             var faceShapes = new BlendShapeFaceShapes(renderers);
             var info = new AvatarModelInfo(
                 PMXUtilities.GetModelName(result.model, new PMXImportOptions()),
@@ -202,6 +205,26 @@ namespace VirtualVessel.Avatar.Mmd
             }
 
             return null;
+        }
+
+        /// <summary>
+        /// The index of the bone both eyes take a share of their rotation from (MMD's 両目), found by the
+        /// model's structure rather than by name; -1 when the eyes do not share one. Pure.
+        /// </summary>
+        internal static int BothEyesBone(IReadOnlyList<PMXBone> bones, int leftEye, int rightEye)
+        {
+            if (bones == null || leftEye < 0 || rightEye < 0 || leftEye >= bones.Count || rightEye >= bones.Count)
+            {
+                return -1;
+            }
+
+            PMXBone left = bones[leftEye];
+            PMXBone right = bones[rightEye];
+            bool inherit = (left.flags & PMXBone.Flags.RotationConstraint) != 0 && (right.flags & PMXBone.Flags.RotationConstraint) != 0;
+            int source = left.constraintTargetIndex;
+            return inherit && source == right.constraintTargetIndex && source >= 0 && source < bones.Count && source != leftEye && source != rightEye && left.constraintInfluence > 0f
+                ? source
+                : -1;
         }
 
         private static Transform Bone(Dictionary<AvatarBone, Transform> bones, AvatarBone bone)

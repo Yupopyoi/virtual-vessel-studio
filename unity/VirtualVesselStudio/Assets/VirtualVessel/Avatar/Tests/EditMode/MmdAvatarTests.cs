@@ -2,6 +2,7 @@ using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using NUnit.Framework;
+using UMT;
 using UnityEngine;
 using VirtualVessel.Avatar.Mmd;
 
@@ -99,6 +100,26 @@ namespace VirtualVessel.Avatar.Tests
 
             Quaternion both = MmdExpressions.EyeRotation(turned, headRest, look, eyeRest);
             Assert.That(Quaternion.Angle(both, Quaternion.Euler(0, 40, 0) * eyeRest), Is.LessThan(0.01f), "The look adds to the head's turn.");
+        }
+
+        [Test]
+        public void TheBoneForBothEyes_IsTheOneBothEyesTakeTheirTurnFrom()
+        {
+            // Head, 両目, 左目, 右目, as in the test models: each eye takes 0.15 of 両目's rotation.
+            PMXBone Eye(int source) => new PMXBone
+            {
+                parentBoneIndex = 0,
+                flags = PMXBone.Flags.Rotatable | PMXBone.Flags.RotationConstraint,
+                constraintTargetIndex = source,
+                constraintInfluence = 0.15f,
+            };
+
+            var bones = new[] { new PMXBone { parentBoneIndex = -1 }, new PMXBone { parentBoneIndex = 0 }, Eye(1), Eye(1) };
+            Assert.That(MmdAvatarLoader.BothEyesBone(bones, 2, 3), Is.EqualTo(1));
+
+            bones[3] = new PMXBone { parentBoneIndex = 0, flags = PMXBone.Flags.Rotatable, constraintTargetIndex = -1 };
+            Assert.That(MmdAvatarLoader.BothEyesBone(bones, 2, 3), Is.EqualTo(-1), "Only one eye follows it.");
+            Assert.That(MmdAvatarLoader.BothEyesBone(bones, -1, 3), Is.EqualTo(-1), "An eye that is not a PMX bone.");
         }
 
         [Test]

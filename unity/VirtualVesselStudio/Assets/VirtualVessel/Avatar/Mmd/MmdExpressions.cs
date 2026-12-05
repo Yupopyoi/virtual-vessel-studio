@@ -12,10 +12,19 @@ namespace VirtualVessel.Avatar.Mmd
     /// </summary>
     internal sealed class MmdExpressions : IAvatarExpressions
     {
-        /// <summary>How far the eyes turn at the edge of their range, in degrees.</summary>
+        /// <summary>How far the eye bones turn at the edge of their range, in degrees, on a model without a bone for both eyes.</summary>
         public const float LookYawDegrees = 12f;
 
         public const float LookPitchDegrees = 10f;
+
+        /// <summary>
+        /// How far the bone for both eyes (両目) turns at the edge of the range. MMD models pass only a share
+        /// of it on to each eye (0.15 and 0.07 on the test models), chosen by the maker for where their eye
+        /// bones sit; the motions that come with the test models turn it up to about 60 degrees.
+        /// </summary>
+        public const float BothEyesYawDegrees = 50f;
+
+        public const float BothEyesPitchDegrees = 40f;
 
         // The names to try for each expression, the most exact first. MMD's ウィンク closes the left eye.
         private static readonly Dictionary<AvatarExpression, string[]> s_names = new Dictionary<AvatarExpression, string[]>
@@ -40,16 +49,18 @@ namespace VirtualVessel.Avatar.Mmd
         private readonly Eye _head;
         private readonly Eye _leftEye;
         private readonly Eye _rightEye;
+        private readonly Eye _bothEyes;
         private float _yaw;
         private float _pitch;
 
-        private MmdExpressions(List<(SkinnedMeshRenderer, int)>[] shapes, Eye head, Eye leftEye, Eye rightEye)
+        private MmdExpressions(List<(SkinnedMeshRenderer, int)>[] shapes, Eye head, Eye leftEye, Eye rightEye, Eye bothEyes)
         {
             _shapes = shapes;
             _weights = new float[shapes.Length];
             _head = head;
             _leftEye = leftEye;
             _rightEye = rightEye;
+            _bothEyes = bothEyes;
         }
 
         public IReadOnlyList<string> CustomNames { get; } = Array.Empty<string>();
@@ -59,7 +70,9 @@ namespace VirtualVessel.Avatar.Mmd
 
         /// <param name="root">The model's root, which the bones' rest rotations are taken in.</param>
         /// <param name="head">The head bone, or null; the eyes turn only with it and both eyes.</param>
-        public static MmdExpressions Build(IEnumerable<SkinnedMeshRenderer> renderers, Transform root, Transform head, Transform leftEye, Transform rightEye)
+        /// <param name="bothEyes">The bone both eyes take a share of their turn from (両目), or null.</param>
+        public static MmdExpressions Build(
+            IEnumerable<SkinnedMeshRenderer> renderers, Transform root, Transform head, Transform leftEye, Transform rightEye, Transform bothEyes)
         {
             bool eyes = root != null && head != null && leftEye != null && rightEye != null;
             Quaternion inverseRoot = root != null ? Quaternion.Inverse(root.rotation) : Quaternion.identity;
@@ -86,7 +99,7 @@ namespace VirtualVessel.Avatar.Mmd
                 }
             }
 
-            return new MmdExpressions(shapes, At(head), At(leftEye), At(rightEye));
+            return new MmdExpressions(shapes, At(head), At(leftEye), At(rightEye), bothEyes != null ? At(bothEyes) : default);
         }
 
         /// <summary>
@@ -140,7 +153,8 @@ namespace VirtualVessel.Avatar.Mmd
         /// <summary>
         /// Turns the eyes for the gaze, after the rig has posed the head. The gaze is taken from the head: a
         /// rig rotation is in the root's space, which would keep the eyes still while the head turns, sliding
-        /// the irises across the face.
+        /// the irises across the face. With a bone for both eyes, that bone turns, as MMD motions do, and the
+        /// reader's runtime gives each eye the model's share of it.
         /// </summary>
         public void ApplyLook()
         {
@@ -149,10 +163,23 @@ namespace VirtualVessel.Avatar.Mmd
                 return;
             }
 
-            Quaternion look = Quaternion.Euler(-_pitch * LookPitchDegrees, _yaw * LookYawDegrees, 0f);
             Quaternion head = _head.Bone.rotation;
-            _leftEye.Bone.rotation = EyeRotation(head, _head.Rest, look, _leftEye.Rest);
-            _rightEye.Bone.rotation = EyeRotation(head, _head.Rest, look, _rightEye.Rest);
+            Quaternion eyesLook = Quaternion.identity;
+            if (_bothEyes.Bone != null)
+            {
+                Quaternion bothLook = Quaternion.Euler(-_pitch * BothEyesPitchDegrees, _yaw * BothEyesYawDegrees, 0f);
+                _bothEyes.Bone.rotation = EyeRotation(head, _head.Rest, bothLook, _bothEyes.Rest);
+            }
+            else
+            {
+                eyesLook = Quaternion.Euler(-_pitch * LookPitchDegrees, _yaw * LookYawDegrees, 0f);
+            }
+
+            // The eyes are set every frame even when the bone for both eyes turns them: the runtime starts
+            // its solve from the bones' current rotations, so a share left on them from the last frame
+            // would add up.
+            _leftEye.Bone.rotation = EyeRotation(head, _head.Rest, eyesLook, _leftEye.Rest);
+            _rightEye.Bone.rotation = EyeRotation(head, _head.Rest, eyesLook, _rightEye.Rest);
         }
 
         /// <summary>Sets the morphs; expressions that share a morph add up.</summary>
