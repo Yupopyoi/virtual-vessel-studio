@@ -1037,7 +1037,7 @@
         "setup.avatar.topic.materialsclose": "見た目：近い見た目で描けるもの（{count} 個）",
         "setup.avatar.topic.materialsapproximate": "見た目：おおよその見た目になるもの（{count} 個）。あとから調整できます",
         "setup.avatar.topic.materialsunknown": "見た目：知らないシェーダーのもの（{count} 個）。色と画像だけで描きます",
-        "setup.avatar.topic.unreadabletextures": "PSD などの、まだ読めない画像（{count} 枚）",
+        "setup.avatar.topic.unreadabletextures": "読めない画像、または見つからない画像（{count} 枚）",
         "setup.avatar.topic.othertoolcomponents": "ほかの道具（Modular Avatar など）の部品（{count} 個）。ここでは使用しません。別売りの衣装は「衣装」から追加できます",
         "setup.avatar.topic.contacts": "当たり判定（Contacts）（{count} 個）",
         "setup.avatar.topic.unsupportedconstraints": "未対応の骨の連動（{count} 個）",

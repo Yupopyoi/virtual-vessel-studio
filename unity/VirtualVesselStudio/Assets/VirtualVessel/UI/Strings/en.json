@@ -1037,7 +1037,7 @@
         "setup.avatar.topic.materialsclose": "Look: drawn close to the original ({count})",
         "setup.avatar.topic.materialsapproximate": "Look: drawn approximately ({count}). You can adjust them later",
         "setup.avatar.topic.materialsunknown": "Look: unknown shaders ({count}). Drawn with their color and image only",
-        "setup.avatar.topic.unreadabletextures": "Images that cannot be read yet, such as PSD ({count})",
+        "setup.avatar.topic.unreadabletextures": "Images that cannot be read or are missing ({count})",
         "setup.avatar.topic.othertoolcomponents": "Parts of other tools, such as Modular Avatar ({count}). Not used here. Add separately sold outfits under \"Outfits\"",
         "setup.avatar.topic.contacts": "Contacts ({count})",
         "setup.avatar.topic.unsupportedconstraints": "Unsupported linked bones ({count})",

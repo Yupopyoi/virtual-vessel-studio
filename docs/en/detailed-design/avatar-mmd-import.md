@@ -171,7 +171,7 @@ A PMX file states no conditions of use. The registration confirmation shows the 
 | | Swaying parts (rigid bodies moved by physics) | One or more |
 | | Materials (made with a close look) | One or more |
 | Unreadable | Mouth shapes | None |
-| | Images (number that could not be read) | One or more |
+| | Images (number that cannot be read or are missing from the zip) | One or more |
 
 The names of the files that look like terms (6.3) are shown with it.
 
