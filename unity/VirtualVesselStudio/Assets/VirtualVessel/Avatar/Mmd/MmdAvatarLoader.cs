@@ -121,7 +121,7 @@ namespace VirtualVessel.Avatar.Mmd
             // The reader's runtime asks for 60 fps when it starts; the application's own rate stays.
             root.AddComponent<MmdFrameRateGuard>().Keep(frameRate);
 
-            MmdMaterials.DropShadowsWithoutToon(result.model.materials, result.texturesByIndex.Length, result.materials);
+            MmdMaterials.ShadeAsToons(result.model.materials, result.texturesByIndex, result.materials);
 
             // No animation plays on the model; the pose comes from tracking.
             Animator animator = root.GetComponent<Animator>();

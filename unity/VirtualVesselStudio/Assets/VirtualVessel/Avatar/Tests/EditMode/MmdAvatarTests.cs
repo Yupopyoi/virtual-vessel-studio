@@ -132,6 +132,69 @@ namespace VirtualVessel.Avatar.Tests
         }
 
         [Test]
+        public void TheToonsShadow_IsItsBottomRow_Averaged()
+        {
+            Color shadow = MmdMaterials.ToonShadowColor(new[] { new Color(0.8f, 0.6f, 1f, 0.5f), new Color(1f, 0.8f, 1f, 0f) });
+            AssertColor(shadow, new Color(0.9f, 0.7f, 1f, 1f), "Averaged, and opaque whatever the toon's alpha.");
+            Assert.That(MmdMaterials.ToonShadowColor(System.Array.Empty<Color>()), Is.EqualTo(Color.white), "No row: no shadow.");
+        }
+
+        [Test]
+        public void Materials_TakeTheirToonsShadow_OrLoseIt_WithoutAToon()
+        {
+            Shader shader = Shader.Find("_lil/lilToonMulti");
+            Assume.That(shader, Is.Not.Null, "lilToon's multi shader is installed.");
+
+            var toon = new Texture2D(2, 2, TextureFormat.RGBA32, false);
+            var grey = new Color(0.4f, 0.4f, 0.4f, 1f);
+            var toonShadow = new Color(0.8f, 0.7f, 0.9f, 1f);
+            var materials = new[] { new Material(shader), new Material(shader), new Material(shader) };
+            try
+            {
+                // Row 0 is the bottom of the image in Unity: the toon's shadow end.
+                toon.SetPixels(new[] { toonShadow, toonShadow, Color.white, Color.white });
+                toon.Apply();
+                foreach (Material material in materials)
+                {
+                    material.SetFloat("_UseShadow", 1f);
+                    material.SetColor("_ShadowColor", grey);
+                    material.SetColor("_ShadowBorderColor", grey);
+                }
+
+                var pmx = new[]
+                {
+                    new PMXMaterial { toonTextureReferenceFlag = false, toonTextureIndex = -1, builtinToonIndex = -1 },
+                    new PMXMaterial { toonTextureReferenceFlag = false, toonTextureIndex = 0, builtinToonIndex = -1 },
+                    new PMXMaterial { toonTextureReferenceFlag = true, toonTextureIndex = -1, builtinToonIndex = 3 },
+                };
+
+                MmdMaterials.ShadeAsToons(pmx, new[] { toon }, materials);
+
+                Assert.That(materials[0].GetFloat("_UseShadow"), Is.EqualTo(0f), "No toon: MMD's white toon.");
+                Assert.That(materials[1].GetFloat("_UseShadow"), Is.EqualTo(1f));
+                AssertColor(materials[1].GetColor("_ShadowColor"), toonShadow, "The toon's bottom row.");
+                AssertColor(materials[1].GetColor("_ShadowBorderColor"), toonShadow, "The border matches the shadow.");
+                AssertColor(materials[2].GetColor("_ShadowColor"), grey, "A shared toon ships with MMD; the reader's shadow stays.");
+            }
+            finally
+            {
+                Object.DestroyImmediate(toon);
+                foreach (Material material in materials)
+                {
+                    Object.DestroyImmediate(material);
+                }
+            }
+        }
+
+        private static void AssertColor(Color actual, Color expected, string message)
+        {
+            Assert.That(actual.r, Is.EqualTo(expected.r).Within(1f / 255f), message);
+            Assert.That(actual.g, Is.EqualTo(expected.g).Within(1f / 255f), message);
+            Assert.That(actual.b, Is.EqualTo(expected.b).Within(1f / 255f), message);
+            Assert.That(actual.a, Is.EqualTo(expected.a).Within(1f / 255f), message);
+        }
+
+        [Test]
         public void TheReport_ListsWhatTheModelCanUse()
         {
             var expressions = new FakeExpressions(AvatarExpression.Blink, AvatarExpression.Aa, AvatarExpression.Ih, AvatarExpression.Happy);
