@@ -68,6 +68,12 @@
     background-color: var(--vv-color-surface);
 }
 
+/* The options scroll inside the list when the window has no room for all of them (components.md 3.6). */
+.vv-select__list {
+    flex-shrink: 1;
+    min-height: 0;
+}
+
 .vv-select__option {
     padding: 6px 10px;
     border-radius: 6px;

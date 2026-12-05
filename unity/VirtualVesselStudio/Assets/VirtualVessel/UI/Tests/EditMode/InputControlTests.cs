@@ -196,6 +196,22 @@ namespace VirtualVessel.UI.Tests
             Assert.That(SelectField.MenuLeft(field, menuWidth, hostWidth, 8f), Is.EqualTo(expected));
         }
 
+        [TestCase(100f, 200f, 136f, 856f)]
+        [TestCase(900f, 300f, 596f, 888f)]
+        [TestCase(400f, 2000f, 436f, 556f)]
+        [TestCase(700f, 2000f, 8f, 688f)]
+        public void SelectField_MenuPlacement_KeepsTheListInsideTheWindow(float fieldTop, float wanted, float expectedTop, float expectedMaxHeight)
+        {
+            // A 32px high field in a 1000px window: below when it fits, else above when it fits, else on the
+            // side with more room, as high as that room, where the list scrolls.
+            var field = new Rect(50f, fieldTop, 100f, 32f);
+
+            (float top, float maxHeight) = SelectField.MenuPlacement(field, wanted, 1000f, 4f, 8f);
+
+            Assert.That(top, Is.EqualTo(expectedTop));
+            Assert.That(maxHeight, Is.EqualTo(expectedMaxHeight));
+        }
+
         [TestCase("48000", 48000.0)]
         [TestCase(" -3.5 ", -3.5)]
         [TestCase("−5", -5.0)]
