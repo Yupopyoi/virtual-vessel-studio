@@ -12,10 +12,14 @@ namespace VirtualVessel.Avatar.Mmd
     /// </summary>
     internal sealed class MmdExpressions : IAvatarExpressions
     {
-        /// <summary>How far the eyes turn at the edge of their range, in degrees.</summary>
-        public const float LookYawDegrees = 12f;
+        /// <summary>
+        /// How far the eyes turn at the edge of their range, in degrees. MMD eyes are textures close to the
+        /// face's surface, so a few degrees already moves the iris far; at 12 the iris reached the corner of
+        /// the eye on a test model.
+        /// </summary>
+        public const float LookYawDegrees = 6f;
 
-        public const float LookPitchDegrees = 10f;
+        public const float LookPitchDegrees = 5f;
 
         // The names to try for each expression, the most exact first. MMD's ウィンク closes the left eye.
         private static readonly Dictionary<AvatarExpression, string[]> s_names = new Dictionary<AvatarExpression, string[]>
