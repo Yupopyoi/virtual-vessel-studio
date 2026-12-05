@@ -209,6 +209,9 @@ namespace VirtualVessel.Avatar.Tests
 
             Assert.That(tuning.Get(FaceTuningPart.Gaze), Is.EqualTo(FaceTuning.Max));
             Assert.That(tuning.Get(FaceTuningPart.Smile), Is.EqualTo(FaceTuning.Min));
+            Assert.That(new FaceTuning().With(FaceTuningPart.Gaze, 0.2f).Gaze, Is.EqualTo(0.2f).Within(Tolerance), "The gaze goes below the other parts' lowest.");
+            Assert.That(new FaceTuning().With(FaceTuningPart.Gaze, 0f).Gaze, Is.EqualTo(FaceTuning.GazeMin));
+            Assert.That(new FaceTuning().With(FaceTuningPart.Mouth, 0.2f).Mouth, Is.EqualTo(FaceTuning.Min));
             Assert.That(new FaceTuning { Eyes = float.NaN }.Get(FaceTuningPart.Eyes), Is.EqualTo(1f));
             Assert.That(AvatarService.Normalized(null), Is.EqualTo(new FaceTuning()), "A file from before tuning reads the defaults.");
             Assert.That(AvatarService.Normalized(new FaceTuning { Mouth = 9f }).Mouth, Is.EqualTo(FaceTuning.Max));

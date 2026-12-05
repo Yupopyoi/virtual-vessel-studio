@@ -179,7 +179,7 @@ namespace VirtualVessel.UI.Screens
                 var part = (FaceTuningPart)i;
                 var block = new VisualElement();
                 block.AddToClassList(PartClass);
-                ValueSlider slider = Percent(s_partKeys[i], s_partHelpKeys[i], FaceTuning.Min * PercentPerUnit, FaceTuning.Max * PercentPerUnit, 10f, value => _avatars.SetFaceTuning(_avatars.FaceTuning.Value.With(part, value / PercentPerUnit)));
+                ValueSlider slider = Percent(s_partKeys[i], s_partHelpKeys[i], FaceTuning.MinOf(part) * PercentPerUnit, FaceTuning.Max * PercentPerUnit, 10f, value => _avatars.SetFaceTuning(_avatars.FaceTuning.Value.With(part, value / PercentPerUnit)));
                 ProgressMeter meter = Ui.Progress(null);
                 block.Add(slider);
                 block.Add(meter);
