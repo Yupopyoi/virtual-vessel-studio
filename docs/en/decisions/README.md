@@ -25,3 +25,4 @@ Why the design is as it is. A detailed design (`docs/en/detailed-design/`) descr
 | [setup-guidance.md](setup-guidance.md) | System design 14.32: why there is no first-run guide screen, and the settings screen's help explains instead |
 | [voice-conversion.md](voice-conversion.md) | Voice and Voice Lab detailed design: prototype measurements, activation, licenses, swapping weights |
 | [avatar-vrchat-import.md](avatar-vrchat-import.md) | System design 7.3 and 7.15, and the VRChat avatar import detailed design: the distribution survey, the five-avatar check, computing the IDs that point at bones, separating appearance, and licenses |
+| [avatar-mmd-import.md](avatar-mmd-import.md) | System design 7.3 and the MMD model (PMX) import detailed design: comparing libraries, the models tried, what was found about the eyes and the look |

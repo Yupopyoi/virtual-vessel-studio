@@ -1,0 +1,310 @@
+# MMD Model (PMX) Import Detailed Design
+
+## 1. Purpose
+
+This document defines the detailed design of loading models handed out for MMD (MikuMikuDance) (PMX) inside the application only, from the zip they are handed out in (system design 7.3, "Loading MMD Models (PMX)").
+
+This document covers:
+
+- Extracting the zip and telling the model (PMX) and the files that look like terms apart in it
+- Reading and building the PMX (Unity MMD Tools)
+- Humanoid bone mapping, the T-pose reference, mouth shapes, blinks, expressions, and gaze
+- MMD's bone mechanisms (inherited rotation, IK) and rigid-body physics (Unity MMD Tools' runtime)
+- Corrections to the materials so the model looks close to MMD
+- The registration report (what can be read, what cannot, files that look like terms)
+
+The following are out of scope and left for later designs:
+
+- Playing motions (VMD)
+- Defaults of a model's own morphs (such as hiding cheek lines) and a screen for users to choose morphs
+- Material morphs, the add/multiply distinction of sphere maps, and a close reproduction of edges (outlines)
+- PMD (the older format before PMX) and models in a folder rather than a zip
+
+Related system design: 7.2–7.4, 7.6, 7.11, 6.9–6.11 Data Root
+
+Related detailed design: Avatar detailed design (`avatar.md`). This document defines one of its per-format loaders (`avatar.md` chapter 4). It shares the form of the registration report with VRChat avatar import (`avatar-vrchat-import.md`).
+
+History of decisions: decision record `docs/en/decisions/avatar-mmd-import.md` (choice of library, checks on three models, what was found about the eyes and the look)
+
+Prototype referenced: none. The three models checked (Gene, Uka, Tsunomaki Watame) are outside the repository and are not put into it.
+
+### Overview
+
+```mermaid
+flowchart LR
+    Zip[".zip (user's file)"] --> Import["AvatarImporter<br/>check and copy to Data Root"]
+    Import --> Store["DataRoot/Avatars/&lt;AvatarId&gt;/model.mmd"]
+    Store --> Loader
+
+    subgraph Mmd["VirtualVessel.Avatar.Mmd"]
+        Loader["MmdAvatarLoader"] --> Pkg["MmdPackage<br/>extract and tell apart"]
+        Loader --> UMT["Unity MMD Tools<br/>PMXImporter"]
+        Loader --> Map["Mapping<br/>MmdReferencePose / MmdExpressions<br/>MmdMaterials / MmdReport"]
+    end
+
+    Loader --> Model["MmdAvatarModel (IAvatarModel)"]
+    Model --> Ctrl["AvatarController (unchanged)"]
+```
+
+---
+
+## 2. Responsibilities
+
+| Responsibility | Owner |
+|---|---|
+| Check the zip, copy it to Data Root, and register it | Avatar (`AvatarImporter`, `AvatarFileCheck`; zip recognition added) |
+| Extract the zip, decode names, tell the model to read and the terms files apart | `MmdPackage` |
+| Read the PMX, build Unity objects, run MMD's bone mechanisms and physics | Unity MMD Tools (`PMXImporter` and its runtime) |
+| Humanoid bone mapping, and a stand-in when there is no waist bone | `MmdAvatarLoader` |
+| The reference with the A-pose arms and fingers turned to a T pose | `MmdReferencePose` |
+| Mouth shapes, blinks, expressions, gaze | `MmdExpressions` |
+| Drop the shadow of materials without a toon | `MmdMaterials` |
+| The registration report | `MmdReport` |
+| Restore the frame rate Unity MMD Tools changes | `MmdFrameRateGuard` |
+| Hold one model's objects, apply its pose, destroy them | `MmdAvatarModel` |
+| The registration confirmation screen | UI (the avatar Card; the same confirmation screen as for a unitypackage) |
+
+---
+
+## 3. Module Boundaries
+
+- Unity MMD Tools types (`PMXImporter`, `PMXBone`, `PMXMaterial`, and so on) do not leave `VirtualVessel.Avatar.Mmd` (system design 3.5). Other modules and the rest of Avatar see only `IAvatarLoader` and `IAvatarModel`.
+- `VirtualVessel.Avatar.Mmd` is added to `AvatarLoaders` in the application composition (`ApplicationComposition`), next to the VRM and unitypackage loaders.
+- Unity MMD Tools is not modified. Behavior that does not fit (frame rate, shadows) is corrected on this module's side after loading.
+
+---
+
+## 4. Main Classes and Interfaces
+
+| Class | Kind | Role |
+|---|---|---|
+| `MmdAvatarLoader` | public, `IAvatarLoader` | Format name `mmd`, extension `.zip`. Connects extraction, reading, and mapping |
+| `MmdPackage`, `MmdPackageContents` | internal static / internal | Extracting the zip and telling its contents apart (with pure functions) |
+| `MmdAvatarModel` | internal, `IAvatarModel` | One model: Rig, Expressions, FaceShapes, visibility, disposal |
+| `MmdReferencePose` | internal static | Computes the T-pose reference from the A-pose arms and fingers (pure) |
+| `MmdExpressions` | internal, `IAvatarExpressions` | Morphs and gaze |
+| `MmdMaterials` | internal static | Material corrections |
+| `MmdReport` | internal static | The registration report (pure) |
+| `MmdFrameRateGuard` | internal, MonoBehaviour | Restores the frame rate and removes itself |
+
+The body pose uses `HumanoidRig`, as for FBX and unitypackage, and face tuning uses `BlendShapeFaceShapes`.
+
+---
+
+## 5. Public API
+
+Only `MmdAvatarLoader` is exposed (`IAvatarLoader`). Nothing is added to `AvatarService`. Registration, listing, selection, and deletion use the same operations as the other formats (`avatar.md` chapter 5).
+
+---
+
+## 6. Data Model
+
+### 6.1 Storing Avatars (System Design 7.11)
+
+- The zip handed out is stored as it is as `DataRoot/Avatars/<AvatarId>/model.mmd` (`AvatarStore` uses the format name as the extension).
+- The extracted files and the built result are not stored. Each load extracts into a temporary folder and removes it after reading.
+- The Avatar Profile's format name is `mmd` and the format version is the PMX version (`2.0`, `2.1`). The screen shows the format as "PMX".
+
+### 6.2 Registration
+
+- `AvatarFileCheck` checks a `.zip` file by its leading `PK\3\4` (PKWARE APPNOTE 4.3.7). The size limit is 2 GB, as for a unitypackage (chapter 10).
+- Registration loads the model once to check that the human bones are there and that it holds a PMX. On failure the model is not registered (chapter 12).
+
+### 6.3 Contents of the Zip (MmdPackage)
+
+- Name encoding: as it is when marked as UTF-8; otherwise as UTF-8 when it is valid UTF-8, and as Shift_JIS when it is not. Zips made by Japanese tools often have unmarked Shift_JIS names.
+- The model to read: among files with the `.pmx` extension, the first that does not look like a light version (`light`, `lite`, `軽量`, `low`), then the shallowest, then by name.
+- Files that look like terms: extension `.txt`, `.md`, `.pdf`, `.html`, `.htm`, or `.rtf`, with a name containing `readme`, `license`, `terms`, `利用規約`, `規約`, `はじめに`, `お読みください`, `ライセンス`, and so on. Their names are shown in the registration confirmation (6.9).
+
+### 6.4 Humanoid Bone Mapping
+
+- Unity MMD Tools' bone mapping (by MMD's standard bone names) is used.
+- Many models have no waist bone (`腰`). Then the nearest parent carrying both the upper body and the legs (`グルーブ` or `センター`) is the hips (`CommonParent`).
+- A model missing any of the 15 bones of the body, arms, and legs (hips, spine, head, three per arm, three per leg) cannot be used as a human body.
+
+### 6.5 Reference Pose (MmdReferencePose)
+
+MMD models are made in an A pose (arms slanting down). The upper arms, lower arms, hands, and fingers turned to point out horizontally from the shoulders are the reference pose (the T pose of `avatar.md` 7.6). PMX bones have no rotation of their own, so the directions come from the bone positions. The body size measurement (`AvatarBodyMeasure`) is also done in this pose.
+
+### 6.6 Mouth, Blinks, Expressions
+
+Unity MMD Tools maps MMD's standard morph names to English names (`まばたき` → `blink`, `あ` → `aa`). Those names are searched.
+
+| Expression | Names searched (earlier first) |
+|---|---|
+| Blink | `blink` |
+| Left blink | `winkLeft`, `leftWink`, `blinkLeft`, `leftBlink`, `wink` (MMD's `ウィンク` closes the left eye) |
+| Right blink | `winkRight`, `rightWink`, `blinkRight`, `rightBlink` |
+| Mouth (a, i, u, e, o) | `aa`, `ih`, `ou`, `ee`, `oh` |
+| Happy, angry, sad, relaxed, surprised | `happy`, `angry`, `sad`, `relaxed`, `surprised` |
+
+Case is ignored. When the same morph is on several meshes, it is applied to all of them.
+
+### 6.7 Gaze (MmdExpressions)
+
+- MMD models' eye bones often sit near the middle of the face. Turning them directly by a large angle pushes one eye into the face.
+- So the bone for both eyes (`両目`) is turned. Each eye takes the share of `両目`'s rotation the model sets (inherited rotation). This is how MMD motions move the eyes.
+- `両目` is found by the model's structure, not by name: when both eye bones inherit rotation from the same bone with a share above 0, that bone is it (`BothEyesBone`).
+- At the edge of the gaze range, `両目` turns 50 degrees left/right and 40 degrees up/down. On a model without `両目`, the eye bones are turned directly by 12 and 10 degrees.
+- An eye's rotation is the head's rotation with the look on top (`EyeRotation`). `HumanoidRig` rotates in the root's space, so the eyes are set from the head after the body pose is applied (after `rig.Apply()`).
+- Unity MMD Tools' runtime reads the bones' current rotations to compute inheritance. So that the previous frame's result does not accumulate, the eye bones are reset to their rest rotations every frame before being set.
+- The gaze sensitivity (`FaceTuning` gaze, 10%–300%) works as for the other formats.
+
+### 6.8 Look (MmdMaterials)
+
+- Unity MMD Tools builds every material with lilToon and gives it a shadow in the ambient color. Under the application's light (a directional light from above), the front of materials without a toon turns grey.
+- MMD draws materials without a toon with a white toon (no shadow side). To match, materials without a toon have lilToon's shadow turned off (`_UseShadow` set to 0 and the keyword `_REQUIRE_UV2` disabled; lilToon does not change what it draws from the value alone).
+- A material has a toon when it points to a shared toon (`toon01`–`toon10`) or to one of the model's images that exists (`HasToon`).
+- As in chapter 3, the shaders and values Unity MMD Tools makes are not otherwise changed.
+
+### 6.9 Registration Report (MmdReport)
+
+A PMX file states no conditions of use. The registration confirmation shows the same report screen as for a unitypackage, with a reminder to check the author's terms.
+
+| Group | Item | When |
+|---|---|---|
+| Readable | Number of human bones | Always |
+| | Number of mouth shapes | One or more |
+| | Blink | Both eyes, or left and right |
+| | Eye bones | Both eye bones exist |
+| | Number of expressions | One or more |
+| | Swaying parts (rigid bodies moved by physics) | One or more |
+| | Materials (made with a close look) | One or more |
+| Unreadable | Mouth shapes | None |
+| | Images (number that could not be read) | One or more |
+
+The names of the files that look like terms (6.3) are shown with it.
+
+---
+
+## 7. Physics and Bone Mechanisms
+
+- Rigid bodies and joints (PMX physics), inherited rotation and movement, and IK are computed by Unity MMD Tools' runtime after this module applies the pose (native, Bullet).
+- IK stays on. Some models move parts such as sleeves with arm IK bones (checked on Uka). Leg IK keeps the feet where the model stands.
+- Unity MMD Tools' runtime sets `Application.targetFrameRate` to 60 when it starts. `MmdFrameRateGuard` runs after it (execution order 10001), restores the application's value, and removes itself.
+- The Animator is disabled. The pose comes from tracking.
+
+---
+
+## 8. State / Lifecycle
+
+### 8.1 Registration
+
+`AvatarImporter` checks the file (6.2), copies it to Data Root, and loads it once with `MmdAvatarLoader`. The report (6.9) is shown, and registration finishes when the user confirms.
+
+### 8.2 Loading (MmdAvatarLoader)
+
+1. Extract the zip into a temporary folder (`%TEMP%/VirtualVesselStudio/mmd/<GUID>`) and tell its contents apart (on another thread).
+2. Read the PMX and build Unity objects (main thread).
+3. Set up the frame-rate guard, correct the materials, disable the Animator, map the bones, compute the reference pose, build expressions and gaze, and build the report.
+4. Create `MmdAvatarModel` and return it hidden.
+5. On success or failure, remove the temporary folder. If it cannot be removed, it is left to the system's temporary-file cleanup (nothing else reads it).
+
+If loading fails midway, everything made so far (GameObjects, Meshes, Materials, Textures, Avatar) is destroyed.
+
+### 8.3 Each Frame
+
+`MmdAvatarModel.Apply` applies the body pose (`HumanoidRig.Apply`), gaze (6.7), expressions, and face shapes in that order. Then Unity MMD Tools' runtime computes inheritance, IK, and physics.
+
+### 8.4 Disposal
+
+`Dispose` destroys the root GameObject and every object made while loading.
+
+---
+
+## 9. Thread / async
+
+- The zip is extracted on another thread. Cancellation (`CancellationToken`) is checked for each entry.
+- Reading and building the PMX run on the main thread, because Unity MMD Tools builds Unity objects in one go. On the models tried, the main thread stops for about 5 seconds (chapter 17).
+
+---
+
+## 10. Configuration
+
+| Value | Default | Reason |
+|---|---|---|
+| Zip size limit | 2 GB | Same as a unitypackage. Models with their images (a few hundred MB) fit easily |
+| Total extracted limit | 4 GB | Far above real models, and stops zip bombs |
+| `両目` angle | 50 degrees left/right, 40 up/down | With the shares on the models tried (0.15, 0.07), the eyes move naturally. Bundled motions go up to about 60 degrees |
+| Angle for turning eye bones directly | 12 degrees left/right, 10 up/down | For models without `両目` |
+
+---
+
+## 11. Logging and Diagnostics
+
+- The registration report (6.9) is shown to the user.
+- Reasons for failure (the names of missing bones, Unity MMD Tools' warnings) go into the developer message of `AvatarLoadException`.
+- Nothing is logged in the per-frame work or for each extracted file. The contents of model files are not logged.
+
+---
+
+## 12. Error Handling and Recovery
+
+| What happens | Shown to the user | Behavior |
+|---|---|---|
+| Not a zip, or broken | The file cannot be read (`AvatarProblem.NotVrm`, `NotPackage`) | Not registered |
+| No PMX inside | No avatar inside (`NoAvatar`) | Not registered |
+| Human bones missing | No human-shaped bones (`NotHumanoid`) | Not registered |
+| Over a limit | The file is too large (`TooLarge`) | Not registered |
+| The PMX cannot be read | It cannot be loaded (`LoadFailed`) | Not registered |
+| Some images cannot be read | Shown as unreadable in the registration confirmation | Used without them |
+
+- On failure, streaming continues with the previous avatar (`avatar.md` 5.1).
+
+---
+
+## 13. Security and Privacy
+
+- The zip is treated as untrusted input (system design 7.3).
+- Extraction: names that are absolute paths, leave the folder with `..`, or contain characters not allowed in paths are skipped (`TargetPath`). Extraction stops when the total exceeds the limit (chapter 10). The only destination is a temporary folder created anew for each load.
+- Executables and scripts inside are neither read nor run. Only the PMX and the images it names are read.
+- Reading the PMX is left to Unity MMD Tools. Exceptions from broken files are treated as load failures.
+- Files stay on the user's PC only and are sent nowhere.
+- Terms: a PMX has no conditions of use. Each registration reminds the user to check the author's terms (6.9). Whether the model may be used is the user's judgment.
+
+---
+
+## 14. Testing
+
+| Test | Kind | Content |
+|---|---|---|
+| `MmdAvatarTests` | EditMode | Choosing the full model over the light one, terms files, Shift_JIS names, names that leave the folder, A pose to T pose, morph names, eye rotation (head and look), finding `両目`, whether a material has a toon, the report's content, the hips stand-in, recognizing a zip |
+| Manual check | Application | Register the three models (decision record) and check tracking, expressions, gaze, physics, and the look (user, 2026-12-05) |
+
+Model files are not put into the repository. Tests that read models are manual checks on a developer's PC.
+
+---
+
+## 15. Performance
+
+- Each frame: only the pose, gaze, and expressions are applied, with no allocation. Inheritance, IK, and physics are computed by Unity MMD Tools' runtime (native).
+- Loading: the main thread stops for about 5 seconds (chapter 9). It happens only at registration and when switching avatars.
+- Distribution size: Unity MMD Tools includes dictionaries for turning Japanese names into English (Kawazu, NMeCab, IPADIC; about 51 MB).
+
+---
+
+## 16. Directory / Namespace and Dependencies
+
+```text
+Assets/VirtualVessel/Avatar/
+└─ Mmd/                         VirtualVessel.Avatar.Mmd
+   MmdAvatarLoader, MmdAvatarModel, MmdPackage, MmdReferencePose,
+   MmdExpressions, MmdMaterials, MmdReport, MmdFrameRateGuard
+
+Packages/manifest.json          Unity MMD Tools 0.5.1 (MIT; installed by UPM from Git tag 0.5.1; not modified)
+```
+
+- Dependencies: `VirtualVessel.Avatar`, Unity MMD Tools. Unity MMD Tools uses lilToon (already installed).
+- SBOM: recorded in `sbom/virtual-vessel-studio.cdx.json`. For the bundled parts (Bullet, Kawazu, NMeCab, IPADIC, PinyinNet, BMPLoader, TGALoader), Unity MMD Tools' `Third Party Notices.md` goes into the distribution.
+
+---
+
+## 17. Open Issues
+
+- Loading stops the main thread for about 5 seconds (chapter 9). Consider a loading display or a way to split the building.
+- TGALoader has no formal license (only the author's attribution). Check before release.
+- The dictionaries (about 51 MB) go into the distribution. Check whether they can be left out if name mapping does not need them.
+- Defaults of a model's own morphs (for example Gene's morph that hides the cheek lines). A screen for users to choose them per model is undecided.
+- Material morphs, sphere add/multiply, edge reproduction.
+- Expression candidates: expression morphs not under MMD's standard names (6.6) are not used. A screen for users to choose them is undecided.
+- PMD, and models in a folder.

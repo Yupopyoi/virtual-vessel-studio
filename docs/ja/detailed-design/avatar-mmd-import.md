@@ -1,0 +1,310 @@
+# MMDモデル（PMX）の取り込み 詳細設計
+
+## 1. 目的
+
+本書は、MMD（MikuMikuDance）用に配られているモデル（PMX）を、配られているzipのままアプリの中だけで読み込む仕組み（方式設計7.3「MMDモデル（PMX）の読み込み」）の詳細設計を定義する。
+
+本書で作る範囲は以下とする。
+
+- zipの展開と、中のモデル（PMX）と規約らしいファイルの見分け
+- PMXの読み取りと組み立て（Unity MMD Tools）
+- 人の骨の対応、T姿勢の基準、口の形、瞬き、表情、視線
+- MMDの骨の仕組み（回転の付与、IK）と剛体の物理（Unity MMD Toolsの実行部品）
+- MMDに近い見た目にするための、マテリアルの補正
+- 登録のときの報告（読めるもの、読めないもの、規約らしいファイル）
+
+次は本書の対象外とし、後続の設計で扱う。
+
+- モーション（VMD）の再生
+- モデル独自のモーフの初期値（頬の斜線を消す等）と、利用者がモーフを選ぶ画面
+- 材質モーフ、スフィアの加算・乗算の区別、エッジ（輪郭線）の細かな再現
+- PMD（PMXより古い形式）と、zipでなくフォルダーのままのモデル
+
+関連する方式設計：7.2〜7.4、7.6、7.11、6.9〜6.11 Data Root
+
+関連する詳細設計：Avatar詳細設計（`avatar.md`）。本書は、その形式ごとのLoader（`avatar.md` 4章）の1つを定める。VRChat向けアバターの取り込み（`avatar-vrchat-import.md`）と、登録の報告の形を共有する。
+
+決定の経緯：決定記録`docs/ja/decisions/avatar-mmd-import.md`（部品の選択、3体での確認、目と見た目で分かったこと）
+
+参照した試作：なし。確かめた3体（Gene、Uka、角巻わため）はRepositoryの外にあり、Repositoryには入れない。
+
+### 全体像
+
+```mermaid
+flowchart LR
+    Zip[".zip（利用者のファイル）"] --> Import["AvatarImporter<br/>確かめてData Rootへコピー"]
+    Import --> Store["DataRoot/Avatars/&lt;AvatarId&gt;/model.mmd"]
+    Store --> Loader
+
+    subgraph Mmd["VirtualVessel.Avatar.Mmd"]
+        Loader["MmdAvatarLoader"] --> Pkg["MmdPackage<br/>展開と見分け"]
+        Loader --> UMT["Unity MMD Tools<br/>PMXImporter"]
+        Loader --> Map["写し<br/>MmdReferencePose / MmdExpressions<br/>MmdMaterials / MmdReport"]
+    end
+
+    Loader --> Model["MmdAvatarModel（IAvatarModel）"]
+    Model --> Ctrl["AvatarController（今のまま）"]
+```
+
+---
+
+## 2. 責務
+
+| 責務 | 担当 |
+|---|---|
+| zipを確かめ、Data Rootへコピーし、登録する | Avatar（`AvatarImporter`、`AvatarFileCheck`。zipの見分けを足す） |
+| zipの展開、名前の文字コード、読むモデルと規約らしいファイルの見分け | `MmdPackage` |
+| PMXの読み取り、Unityの物の組み立て、MMDの骨の仕組みと物理 | Unity MMD Tools（`PMXImporter`と、その実行部品） |
+| 人の骨の対応と、腰の骨がないときの代わり | `MmdAvatarLoader` |
+| A姿勢の腕と指をT姿勢に直した基準 | `MmdReferencePose` |
+| 口の形、瞬き、表情、視線 | `MmdExpressions` |
+| トゥーンのない材質の影を消す | `MmdMaterials` |
+| 登録の報告 | `MmdReport` |
+| Unity MMD Toolsが変えるフレームレートを戻す | `MmdFrameRateGuard` |
+| 1体の物を持ち、姿勢を当て、消す | `MmdAvatarModel` |
+| 登録の確認の画面 | UI（アバターのCard。unitypackageと同じ確認の画面） |
+
+---
+
+## 3. Module境界
+
+- Unity MMD Toolsの型（`PMXImporter`、`PMXBone`、`PMXMaterial`等）は、`VirtualVessel.Avatar.Mmd`の外へ出さない（方式設計3.5）。ほかのModuleとAvatarの残りは、`IAvatarLoader`と`IAvatarModel`だけを見る。
+- `VirtualVessel.Avatar.Mmd`は、Applicationの組み立て（`ApplicationComposition`）で`AvatarLoaders`へ足す。VRMとunitypackageのLoaderと並ぶ。
+- Unity MMD Toolsは変更しない。合わない動き（フレームレート、影）は、読み込んだ後に本Moduleの側で直す。
+
+---
+
+## 4. 主要ClassとInterface
+
+| Class | 種類 | 役割 |
+|---|---|---|
+| `MmdAvatarLoader` | public、`IAvatarLoader` | 形式名`mmd`、拡張子`.zip`。展開、読み取り、写しをつなぐ |
+| `MmdPackage`、`MmdPackageContents` | internal static / internal | zipの展開と、中身の見分け（純粋関数を持つ） |
+| `MmdAvatarModel` | internal、`IAvatarModel` | 1体。Rig、Expressions、FaceShapes、表示、破棄 |
+| `MmdReferencePose` | internal static | A姿勢の腕と指からT姿勢の基準を計算する（純粋関数） |
+| `MmdExpressions` | internal、`IAvatarExpressions` | モーフと視線 |
+| `MmdMaterials` | internal static | マテリアルの補正 |
+| `MmdReport` | internal static | 登録の報告（純粋関数） |
+| `MmdFrameRateGuard` | internal、MonoBehaviour | フレームレートを戻して消える |
+
+人の骨の姿勢は、FBXとunitypackageと同じ`HumanoidRig`、顔の形の調整は`BlendShapeFaceShapes`を使う。
+
+---
+
+## 5. Public API
+
+外へ出すのは`MmdAvatarLoader`だけである（`IAvatarLoader`）。`AvatarService`への追加はない。登録、一覧、選択、削除は、ほかの形式と同じ操作で行う（`avatar.md` 5章）。
+
+---
+
+## 6. Data Model
+
+### 6.1 アバターの保存（方式設計7.11）
+
+- 配られたzipを、元のまま`DataRoot/Avatars/<AvatarId>/model.mmd`として保存する（`AvatarStore`は形式名を拡張子にする）。
+- 展開したファイルと組み立てた結果は保存しない。読み込むたびに一時Folderへ展開し、読み終えたら消す。
+- Avatar Profileの形式名は`mmd`、形式の版はPMXの版（`2.0`、`2.1`）。画面では形式を「PMX」と見せる。
+
+### 6.2 登録
+
+- `AvatarFileCheck`は、拡張子`.zip`のファイルを、先頭の`PK\3\4`（PKWARE APPNOTE 4.3.7）で確かめる。大きさの上限は、unitypackageと同じ2 GB（10章）。
+- 登録では一度読み込み、人の骨がそろうこと、PMXが入っていることを確かめる。失敗したら登録しない（12章）。
+
+### 6.3 zipの中身（MmdPackage）
+
+- 名前の文字コード：UTF-8の印があればそのまま、なければUTF-8として正しければUTF-8、そうでなければShift_JISとして読む。日本の道具で作ったzipは、印なしのShift_JISが多いためである。
+- 読むモデル：拡張子`.pmx`のファイルのうち、軽量版らしい名前（`light`、`lite`、`軽量`、`low`）でないもの、浅いもの、名前順の最初。
+- 規約らしいファイル：拡張子が`.txt`、`.md`、`.pdf`、`.html`、`.htm`、`.rtf`で、名前に`readme`、`license`、`terms`、`利用規約`、`規約`、`はじめに`、`お読みください`、`ライセンス`等を含むもの。登録の確認で名前を見せる（6.9）。
+
+### 6.4 人の骨の対応
+
+- Unity MMD Toolsの骨の対応（MMDの標準の骨の名前による）を使う。
+- 腰（`腰`）の骨がないモデルが多い。その場合は、上半身と足の両方を持つ一番近い親（`グルーブ`か`センター`）を腰とする（`CommonParent`）。
+- 体と腕と足の15本（腰、背骨、頭、両腕の3本ずつ、両足の3本ずつ）がそろわないモデルは、人の形として使えないものとする。
+
+### 6.5 基準の姿勢（MmdReferencePose）
+
+MMDのモデルはA姿勢（腕が斜め下）で作られている。腕、下腕、手、指を、肩から外へ水平に向くように回したものを基準の姿勢（`avatar.md` 7.6のT姿勢）とする。PMXの骨は自分の回転を持たないため、骨の位置から向きを求める。体の大きさの測定（`AvatarBodyMeasure`）も、この姿勢で行う。
+
+### 6.6 口、瞬き、表情
+
+Unity MMD Toolsは、MMDの標準のモーフの名前を英語の名前に写す（`まばたき`→`blink`、`あ`→`aa`）。その名前で探す。
+
+| 表情 | 探す名前（前ほど優先） |
+|---|---|
+| 瞬き | `blink` |
+| 左目の瞬き | `winkLeft`、`leftWink`、`blinkLeft`、`leftBlink`、`wink`（MMDの`ウィンク`は左目を閉じる） |
+| 右目の瞬き | `winkRight`、`rightWink`、`blinkRight`、`rightBlink` |
+| 口（あいうえお） | `aa`、`ih`、`ou`、`ee`、`oh` |
+| 喜怒哀楽驚 | `happy`、`angry`、`sad`、`relaxed`、`surprised` |
+
+大文字と小文字は区別しない。同じモーフが複数のメッシュにあるときは、すべてに当てる。
+
+### 6.7 視線（MmdExpressions）
+
+- MMDのモデルの目の骨は、顔の中心寄りにあることが多い。目の骨を直接大きく回すと、片目が顔にめり込む。
+- そこで、両目の骨（`両目`）を回す。それぞれの目は、モデルが決めた割合（回転の付与）で`両目`の回転を受け取る。MMDのモーションと同じ動かし方である。
+- `両目`は名前でなく、モデルの作りで見つける：左右の目の骨がどちらも回転の付与を持ち、同じ骨から、0より大きい割合で受け取っているとき、その骨とする（`BothEyesBone`）。
+- 回す角度は、視線の範囲の端で、`両目`が左右50度、上下40度。`両目`がないモデルでは、目の骨を直接、左右12度、上下10度回す。
+- 目の回転は、頭の回転に視線の回転を重ねたものとする（`EyeRotation`）。`HumanoidRig`は根の空間で回すため、体の姿勢を当てた後（`rig.Apply()`の後）に、頭から計算して当てる。
+- Unity MMD Toolsの実行部品は、骨の今の回転を読んで付与を計算する。前のFrameの結果が積み重ならないよう、毎Frame、目の骨を基準の回転に戻してから当てる。
+- 視線の感度（`FaceTuning`の視線。10%〜300%）は、ほかの形式と同じに働く。
+
+### 6.8 見た目（MmdMaterials）
+
+- Unity MMD Toolsは、すべての材質をlilToonで作り、環境色の影を付ける。アプリの光（上からの平行光）では、トゥーンのない材質の正面が灰色になる。
+- MMDは、トゥーンのない材質を白いトゥーンで描く（影の側がない）。これに合わせ、トゥーンのない材質は、lilToonの影を消す（`_UseShadow`を0にし、キーワード`_REQUIRE_UV2`を外す。lilToonは値だけでは描き方を変えない）。
+- トゥーンがあるとは、共有のトゥーン（`toon01`〜`toon10`）を指すか、モデルの画像のうち存在するものを指すことである（`HasToon`）。
+- 3章のとおり、Unity MMD Toolsの作るシェーダーと値は、これ以外は変えない。
+
+### 6.9 登録の報告（MmdReport）
+
+PMXのファイルには利用条件が書かれていない。登録の確認で、unitypackageと同じ報告の画面を見せ、作者の規約を確かめるよう伝える。
+
+| 区分 | 項目 | 条件 |
+|---|---|---|
+| 読めるもの | 人の骨の数 | 常に |
+| | 口の形の数 | 1つ以上 |
+| | 瞬き | 両目、または左右の両方 |
+| | 目の骨 | 左右の目の骨がある |
+| | 表情の数 | 1つ以上 |
+| | 揺れもの（物理で動く剛体の数） | 1つ以上 |
+| | マテリアル（近い見た目で作った数） | 1つ以上 |
+| 読めないもの | 口の形 | 1つもない |
+| | 画像（読めなかった数） | 1つ以上 |
+
+規約らしいファイルの名前（6.3）も一緒に見せる。
+
+---
+
+## 7. 物理と骨の仕組み
+
+- 剛体と関節（PMXの物理）、回転と移動の付与、IKは、Unity MMD Toolsの実行部品が、本Moduleが姿勢を当てた後に計算する（Native、Bullet）。
+- IKは止めない。袖などを腕のIKの骨で動かすモデルがある（Ukaで確かめた）。足のIKは、モデルが立つ位置に足を保つ。
+- Unity MMD Toolsの実行部品は、開始のときに`Application.targetFrameRate`を60にする。`MmdFrameRateGuard`が、その後に（実行順10001）アプリの値へ戻して消える。
+- Animatorは止める。姿勢はトラッキングから来る。
+
+---
+
+## 8. State / Lifecycle
+
+### 8.1 登録
+
+`AvatarImporter`がファイルを確かめ（6.2）、Data Rootへコピーし、`MmdAvatarLoader`で一度読み込む。報告（6.9）を見せて利用者が確かめたら、登録を終える。
+
+### 8.2 読み込み（MmdAvatarLoader）
+
+1. 一時Folder（`%TEMP%/VirtualVesselStudio/mmd/<GUID>`）へzipを展開し、中身を見分ける（別のThread）。
+2. PMXを読み、Unityの物を組み立てる（Main Thread）。
+3. フレームレートの保護、マテリアルの補正、Animatorの停止、骨の対応、基準の姿勢、表情と視線、報告を作る。
+4. `MmdAvatarModel`を作り、見えない状態で返す。
+5. 成功しても失敗しても、一時Folderを消す。消せなければ、システムの一時ファイルの掃除に任せる（ほかは読まない）。
+
+途中で失敗したら、それまでに作った物（GameObject、Mesh、Material、Texture、Avatar）をすべて消す。
+
+### 8.3 毎Frame
+
+`MmdAvatarModel.Apply`は、体の姿勢（`HumanoidRig.Apply`）、視線（6.7）、表情、顔の形の順に当てる。その後、Unity MMD Toolsの実行部品が付与、IK、物理を計算する。
+
+### 8.4 破棄
+
+`Dispose`で、根のGameObjectと、読み込みで作ったすべての物を消す。
+
+---
+
+## 9. Thread / async
+
+- zipの展開は別のThreadで行う。取り消し（`CancellationToken`）は、エントリーごとに確かめる。
+- PMXの読み取りと組み立ては、Unity MMD ToolsがUnityの物を一度に作るため、Main Threadで行う。試したモデルで約5秒、Main Threadが止まる（17章）。
+
+---
+
+## 10. 設定
+
+| 値 | 既定 | 理由 |
+|---|---|---|
+| zipの大きさの上限 | 2 GB | unitypackageと同じ。モデルと画像（数百MB）が十分に収まる |
+| 展開した合計の上限 | 4 GB | 実際のモデルよりはるかに大きく、圧縮爆弾を止める |
+| `両目`の角度 | 左右50度、上下40度 | 試したモデルの付与の割合（0.15、0.07）で、目が自然に動く範囲。付属のモーションは最大約60度 |
+| 目の骨を直接回す角度 | 左右12度、上下10度 | `両目`のないモデル向け |
+
+---
+
+## 11. ログ・診断
+
+- 登録の報告（6.9）を、利用者に見せる。
+- 失敗の理由（足りない骨の名前、Unity MMD Toolsの警告）は、`AvatarLoadException`の開発者向けの文に入れる。
+- 毎Frameの処理と展開の各ファイルでは、ログを書かない。モデルのファイルの中身はログに書かない。
+
+---
+
+## 12. エラー処理・復旧
+
+| 起きること | 利用者に見せること | 動き |
+|---|---|---|
+| zipでない、壊れている | ファイルを読めないこと（`AvatarProblem.NotVrm`、`NotPackage`） | 登録しない |
+| PMXが入っていない | アバターが入っていないこと（`NoAvatar`） | 登録しない |
+| 人の骨がそろわない | 人の形の骨がないこと（`NotHumanoid`） | 登録しない |
+| 上限を超える | ファイルが大きすぎること（`TooLarge`） | 登録しない |
+| PMXを読めない | 読み込めないこと（`LoadFailed`） | 登録しない |
+| 一部の画像が読めない | 登録の確認で、読めないものとして見せる | その部分を除いて使う |
+
+- 失敗しても、それまでのアバターのまま配信を続ける（`avatar.md` 5.1）。
+
+---
+
+## 13. セキュリティとプライバシー
+
+- zipは信頼できない入力として扱う（方式設計7.3）。
+- 展開：絶対Path、`..`でフォルダーの外へ出る名前、Pathに使えない文字を含む名前は飛ばす（`TargetPath`）。展開した合計が上限（10章）を超えたら止める。展開先は、読み込みごとに新しく作る一時Folderだけである。
+- 中の実行ファイル、スクリプトは、読まず、実行しない。読むのはPMXと、PMXが指す画像だけである。
+- PMXの読み取りは、Unity MMD Toolsに任せる。壊れたファイルでの例外は、読み込みの失敗として扱う。
+- ファイルは利用者のPCの中だけに置き、どこへも送らない。
+- 規約：PMXは利用条件を持たない。登録のたびに、作者の規約を確かめるよう伝える（6.9）。使ってよいかは利用者が判断する。
+
+---
+
+## 14. テスト方針
+
+| Test | 種類 | 内容 |
+|---|---|---|
+| `MmdAvatarTests` | EditMode | 本体を軽量版より選ぶこと、規約らしいファイル、Shift_JISの名前、フォルダーの外へ出る名前、A姿勢からT姿勢、モーフの名前、目の回転（頭と視線）、`両目`の見つけ方、トゥーンの有無、報告の中身、腰の代わり、zipの見分け |
+| 手での確認 | アプリ | 3体（決定記録）を登録し、トラッキング、表情、視線、物理、見た目を確かめる（利用者、2026-12-05） |
+
+モデルのファイルはRepositoryに入れない。モデルを読むTestは、開発者のPCでの手での確認とする。
+
+---
+
+## 15. 性能
+
+- 毎Frame：姿勢、視線、表情を当てるだけで、メモリーを確保しない。付与、IK、物理はUnity MMD Toolsの実行部品（Native）が計算する。
+- 読み込み：Main Threadが約5秒止まる（9章）。登録と、アバターを替えるときだけ起きる。
+- 配布の大きさ：Unity MMD Toolsは、日本語の名前を英語に写すための辞書（Kawazu、NMeCab、IPADIC。約51 MB）を含む。
+
+---
+
+## 16. Directory / Namespace と依存
+
+```text
+Assets/VirtualVessel/Avatar/
+└─ Mmd/                         VirtualVessel.Avatar.Mmd
+   MmdAvatarLoader、MmdAvatarModel、MmdPackage、MmdReferencePose、
+   MmdExpressions、MmdMaterials、MmdReport、MmdFrameRateGuard
+
+Packages/manifest.json          Unity MMD Tools 0.5.1（MIT。UPMでGitのTag 0.5.1から入れる。変更しない）
+```
+
+- 依存：`VirtualVessel.Avatar`、Unity MMD Tools。Unity MMD Toolsは、lilToon（既に入っている）を使う。
+- SBOM：`sbom/virtual-vessel-studio.cdx.json`に記録する。同梱する部品（Bullet、Kawazu、NMeCab、IPADIC、PinyinNet、BMPLoader、TGALoader）のライセンスは、Unity MMD Toolsの`Third Party Notices.md`を配布物に入れる。
+
+---
+
+## 17. 未決事項
+
+- 読み込みでMain Threadが約5秒止まる（9章）。読み込み中の表示か、組み立てを分ける方法を考える。
+- TGALoaderに正式なライセンスがない（作者の表示だけ）。公開の前に確かめる。
+- 辞書（約51 MB）が配布物に入る。名前の写しに要らなければ外せるか、確かめる。
+- モデル独自のモーフの初期値（例：Geneの頬の斜線を消すモーフ）。モデルごとに利用者が選ぶ画面は未定。
+- 材質モーフ、スフィアの加算・乗算、エッジの再現。
+- 表情の候補：MMDの標準の名前（6.6）でない表情のモーフは使わない。利用者が選ぶ画面は未定。
+- PMD、フォルダーのままのモデル。

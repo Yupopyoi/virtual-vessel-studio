@@ -15,6 +15,7 @@ The scope built here (v0.1.0):
 Out of scope, handled by later designs:
 
 - Loading FBX (system design 7.3). The loading part (ufbx), loading VRChat avatars (unitypackage), and appearance settings (system design 7.15) are designed in `avatar-vrchat-import.md`
+- Loading MMD models (PMX) (system design 7.3). Designed in `avatar-mmd-import.md`
 - Extension bones and Extension Motion (cat ears, tails, and so on; system design 7.8). The Expression Signal is output already (7.4)
 - Applying full body (`BodyRange.FullBody`): hip movement, legs, foot contact
 - Showing several avatars at once (system design 7.9; internally not limited to one)
@@ -900,7 +901,7 @@ Assets/VirtualVessel/Avatar/
    └─ PlayMode/
 ```
 
-- References: Core, Diagnostics, ProjectData, Tracking (from step 4). The VRM assembly references Avatar and UniVRM (`UniGLTF`, `UniGLTF.Utils`, `UniHumanoid`, `VRM10`, `VrmLib`). The composition root (Application) creates `VrmAvatarLoader` and `VrchatAvatarLoader` (`avatar-vrchat-import.md`) and passes them to `AvatarService` as `AvatarLoaders`.
+- References: Core, Diagnostics, ProjectData, Tracking (from step 4). The VRM assembly references Avatar and UniVRM (`UniGLTF`, `UniGLTF.Utils`, `UniHumanoid`, `VRM10`, `VrmLib`). The composition root (Application) creates `VrmAvatarLoader`, `VrchatAvatarLoader` (`avatar-vrchat-import.md`), and `MmdAvatarLoader` (`avatar-mmd-import.md`) and passes them to `AvatarService` as `AvatarLoaders`.
 - UniVRM was added by UPM Git URL with a pinned version tag (v0.131.4: `https://github.com/vrm-c/UniVRM.git?path=/Packages/UniGLTF#v0.131.4` and `...?path=/Packages/VRM10#v0.131.4`). `packages-lock.json` pins the commit (`efd20f6`). It was confirmed to run on Unity 6.6. The license is MIT. The SBOM records `com.vrmc.gltf`, `com.vrmc.vrm`, and the `com.unity.mathematics` they depend on. The repository checks read a Git package's version from its tag and fail for one without a tag.
 - UniVRM finds the shaders of run-time loaded models' materials by name, so MToon 1.0 (URP), UniUnlit, and URP Lit are in the Graphics Settings' always-included shaders. The release package's licenses include UniVRM's `LICENSE.txt` (`tools/release/licenses`) and UniGLTF's `LICENSE.md`.
 
@@ -927,6 +928,7 @@ Assets/VirtualVessel/Avatar/
 | The cropped video of the face tuning Card | Decided: the user moves it up and down (UI `setup.md` chapter 9; where the face is depends on the avatar's height). Not saved. Choosing the part from the head's position automatically is considered with Camera Points |
 | Expression defaults | Decided: the values the user tuned on a camera became the defaults (7.4, 2026-10-21). Someone whose face moves differently changes them on the tuning screen |
 | FBX | Uses ufbx (user's decision, 2026-11-25). The loading part is designed in `avatar-vrchat-import.md`. Guessing bone mapping for standalone FBX avatars comes later |
+| MMD models (PMX) | Supported (user's decision, 2026-12-05). Uses Unity MMD Tools; designed in `avatar-mmd-import.md` |
 | Screens for adjusting the spawn point and camera position | In the flat composition, with the avatar frame of the placement editor (Stage detailed design 7.2, 2026-11-18). Adjusting with Stage Scenes and Camera Points comes with their design |
 | Moving settings to Project / Profile | Done (2026-10-27): `avatar-settings.json` is in the project's folder (project data detailed design) |
 
