@@ -1,0 +1,122 @@
+using System.Collections.Generic;
+using System.IO;
+using System.Linq;
+using NUnit.Framework;
+using UnityEngine;
+using VirtualVessel.Avatar.Mmd;
+
+namespace VirtualVessel.Avatar.Tests
+{
+    /// <summary>The pure parts of reading MMD models (prototype).</summary>
+    public sealed class MmdAvatarTests
+    {
+        [Test]
+        public void TheFullModel_IsChosenOverTheLightOne_AndReadmesAreTerms()
+        {
+            MmdPackageContents contents = MmdPackage.Describe(new[]
+            {
+                "Gene/Gene_light.pmx", "Gene/Gene.pmx", "Gene/tex/face.png", "Gene/README.md", "Gene/motion/a.vmd", "利用規約.txt",
+            });
+
+            Assert.That(contents.Model, Is.EqualTo("Gene/Gene.pmx"));
+            Assert.That(contents.Models, Has.Count.EqualTo(2));
+            Assert.That(contents.TermsFiles, Is.EquivalentTo(new[] { "README.md", "利用規約.txt" }));
+            Assert.That(MmdPackage.Describe(new[] { "a.png" }).Model, Is.Null);
+        }
+
+        [Test]
+        public void ZipNames_AreDecodedAsShiftJis_WhenTheyAreNotUtf8()
+        {
+            // "モデル.pmx" in Shift_JIS, as read through Latin-1.
+            byte[] shiftJis = { 0x83, 0x82, 0x83, 0x66, 0x83, 0x8B, 0x2E, 0x70, 0x6D, 0x78 };
+            string latin1 = new string(shiftJis.Select(b => (char)b).ToArray());
+            Assert.That(MmdPackage.DecodeName(latin1), Is.EqualTo("モデル.pmx"));
+
+            byte[] utf8 = System.Text.Encoding.UTF8.GetBytes("モデル.pmx");
+            Assert.That(MmdPackage.DecodeName(new string(utf8.Select(b => (char)b).ToArray())), Is.EqualTo("モデル.pmx"));
+            Assert.That(MmdPackage.DecodeName("モデル.pmx"), Is.EqualTo("モデル.pmx"), "Already decoded as UTF-8 by the zip.");
+            Assert.That(MmdPackage.DecodeName("tex/a.png"), Is.EqualTo("tex/a.png"));
+        }
+
+        [Test]
+        public void ZipNames_ThatLeaveTheFolder_AreSkipped()
+        {
+            string root = Path.GetFullPath(Path.Combine(Path.GetTempPath(), "mmd-test"));
+            Assert.That(MmdPackage.TargetPath(root, "../evil.dll"), Is.Null);
+            Assert.That(MmdPackage.TargetPath(root, "a/../../evil.dll"), Is.Null);
+            Assert.That(MmdPackage.TargetPath(root, "C:/Windows/evil.dll"), Is.Null);
+            Assert.That(MmdPackage.TargetPath(root, "tex/a.png"), Is.EqualTo(Path.Combine(root, "tex", "a.png")));
+        }
+
+        [Test]
+        public void TheArms_TurnOutToTheSides_ForTheTPose()
+        {
+            // An A pose: the arms 40 degrees down, bones with no rotation of their own, as PMX bones are.
+            Vector3 down = Quaternion.Euler(0, 0, 40) * Vector3.left;
+            var positions = new Dictionary<AvatarBone, Vector3>
+            {
+                [AvatarBone.LeftUpperArm] = new Vector3(-0.2f, 1.4f, 0),
+                [AvatarBone.LeftLowerArm] = new Vector3(-0.2f, 1.4f, 0) + (down * 0.25f),
+                [AvatarBone.LeftHand] = new Vector3(-0.2f, 1.4f, 0) + (down * 0.5f),
+                [AvatarBone.LeftMiddleProximal] = new Vector3(-0.2f, 1.4f, 0) + (down * 0.58f),
+            };
+            var rotations = positions.Keys.ToDictionary(b => b, _ => Quaternion.identity);
+            rotations[AvatarBone.LeftIndexProximal] = Quaternion.identity;
+
+            Dictionary<AvatarBone, Quaternion> reference = MmdReferencePose.Arms(rotations, positions);
+
+            foreach (AvatarBone bone in new[] { AvatarBone.LeftUpperArm, AvatarBone.LeftLowerArm, AvatarBone.LeftHand, AvatarBone.LeftIndexProximal })
+            {
+                Vector3 pointed = reference[bone] * down;
+                Assert.That(Vector3.Angle(pointed, Vector3.left), Is.LessThan(0.01f), $"{bone} points out to the side.");
+            }
+
+            Assert.That(reference.ContainsKey(AvatarBone.RightUpperArm), Is.False, "A side without its bones is left out.");
+        }
+
+        [Test]
+        public void Expressions_FindTheFirstNameThatExists_AnyCase()
+        {
+            string[] shapes = { "Blink", "wink", "aa" };
+            Assert.That(MmdExpressions.FirstShape(shapes, new[] { "winkLeft", "wink" }), Is.EqualTo(1));
+            Assert.That(MmdExpressions.FirstShape(shapes, new[] { "blink" }), Is.EqualTo(0));
+            Assert.That(MmdExpressions.FirstShape(shapes, new[] { "happy" }), Is.EqualTo(-1));
+        }
+
+        [Test]
+        public void WithoutAWaistBone_TheBoneCarryingTheUpperBodyAndLegs_IsTheHips()
+        {
+            var root = new GameObject("root");
+            try
+            {
+                Transform center = Child(root.transform, "センター");
+                Transform groove = Child(center, "グルーブ");
+                Transform upper = Child(groove, "上半身");
+                Transform lower = Child(groove, "下半身");
+                Transform leg = Child(lower, "左足");
+
+                Assert.That(MmdAvatarLoader.CommonParent(upper, leg, root.transform), Is.SameAs(groove));
+                Assert.That(MmdAvatarLoader.CommonParent(center, leg, root.transform), Is.Null, "Nothing below the root carries both.");
+            }
+            finally
+            {
+                Object.DestroyImmediate(root);
+            }
+        }
+
+        [Test]
+        public void AZip_IsCheckedByItsMagic()
+        {
+            var extensions = new[] { ".vrm", ".unitypackage", ".zip" };
+            Assert.That(AvatarFileCheck.Check(".zip", 100, new byte[] { 0x50, 0x4B, 0x03, 0x04 }, extensions), Is.EqualTo(AvatarProblem.None));
+            Assert.That(AvatarFileCheck.Check(".zip", 100, new byte[] { 0x67, 0x6C, 0x54, 0x46 }, extensions), Is.EqualTo(AvatarProblem.NotVrm));
+        }
+
+        private static Transform Child(Transform parent, string name)
+        {
+            var child = new GameObject(name).transform;
+            child.SetParent(parent, false);
+            return child;
+        }
+    }
+}

@@ -8,6 +8,8 @@
         "VirtualVessel.Avatar.Fbx",
         "VirtualVessel.Avatar.UnityAssets",
         "VirtualVessel.Avatar.Vrchat",
+        "VirtualVessel.Avatar.Mmd",
+        "UMT.Runtime",
         "VirtualVessel.Core",
         "VirtualVessel.Diagnostics",
         "VirtualVessel.ProjectData",

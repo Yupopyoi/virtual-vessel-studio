@@ -29,6 +29,9 @@ namespace VirtualVessel.Avatar
         // A unitypackage is a gzip file (RFC 1952: 1F 8B, then the method 8 for deflate).
         private static readonly byte[] s_gzipMagic = { 0x1F, 0x8B, 0x08 };
 
+        // A zip file, as MMD models are handed out (PKWARE APPNOTE 4.3.7: the local file header "PK\3\4").
+        private static readonly byte[] s_zipMagic = { 0x50, 0x4B, 0x03, 0x04 };
+
         /// <summary>
         /// The problem with a file of <paramref name="extension"/> and <paramref name="length"/> bytes that
         /// starts with <paramref name="header"/>, or <see cref="AvatarProblem.None"/>. The size limit and the
@@ -53,7 +56,9 @@ namespace VirtualVessel.Avatar
                 return AvatarProblem.NotVrm;
             }
 
-            bool package = normalized == ".unitypackage";
+            bool unityPackage = normalized == ".unitypackage";
+            bool zip = normalized == ".zip";
+            bool package = unityPackage || zip;
             if (length > (maxBytes ?? (package ? MaxPackageBytes : MaxBytes)))
             {
                 return AvatarProblem.TooLarge;
@@ -64,7 +69,7 @@ namespace VirtualVessel.Avatar
                 return AvatarProblem.NotVrm;
             }
 
-            byte[] magic = package ? s_gzipMagic : s_glbMagic;
+            byte[] magic = unityPackage ? s_gzipMagic : zip ? s_zipMagic : s_glbMagic;
             for (int i = 0; i < magic.Length; i++)
             {
                 if (header[i] != magic[i])

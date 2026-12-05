@@ -1,0 +1,17 @@
+{
+    "name": "VirtualVessel.Avatar.Mmd",
+    "rootNamespace": "VirtualVessel.Avatar.Mmd",
+    "references": [
+        "VirtualVessel.Avatar",
+        "UMT.Runtime"
+    ],
+    "includePlatforms": [],
+    "excludePlatforms": [],
+    "allowUnsafeCode": false,
+    "overrideReferences": false,
+    "precompiledReferences": [],
+    "autoReferenced": false,
+    "defineConstraints": [],
+    "versionDefines": [],
+    "noEngineReferences": false
+}
