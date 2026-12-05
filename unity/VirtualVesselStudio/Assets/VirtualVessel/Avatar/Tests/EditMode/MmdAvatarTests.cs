@@ -8,7 +8,7 @@ using VirtualVessel.Avatar.Mmd;
 
 namespace VirtualVessel.Avatar.Tests
 {
-    /// <summary>The pure parts of reading MMD models (prototype).</summary>
+    /// <summary>The pure parts of reading MMD models (MMD model import detailed design 14).</summary>
     public sealed class MmdAvatarTests
     {
         [Test]

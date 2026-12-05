@@ -429,7 +429,7 @@ namespace VirtualVessel.UI.Screens
                 return (AvatarStrings.FormatValue, new (string, object)[] { ("format", "unitypackage"), ("version", string.Empty) });
             }
 
-            // An MMD model is known by its file type, PMX (prototype).
+            // An MMD model is known by its file type, PMX (MMD model import detailed design 6.1).
             string format = string.Equals(profile.Format, "mmd", StringComparison.Ordinal) ? "PMX" : profile.Format?.ToUpperInvariant() ?? string.Empty;
             return (profile.Converted ? AvatarStrings.FormatConverted : AvatarStrings.FormatValue, new (string, object)[] { ("format", format), ("version", profile.FormatVersion ?? string.Empty) });
         }
