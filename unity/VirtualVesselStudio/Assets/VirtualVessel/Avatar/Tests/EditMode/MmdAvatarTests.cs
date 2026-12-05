@@ -132,6 +132,24 @@ namespace VirtualVessel.Avatar.Tests
         }
 
         [Test]
+        public void TheReport_ListsWhatTheModelCanUse()
+        {
+            var expressions = new FakeExpressions(AvatarExpression.Blink, AvatarExpression.Aa, AvatarExpression.Ih, AvatarExpression.Happy);
+            AvatarImportReport report = MmdReport.Build(51, expressions, eyes: true, swaying: 40, materials: 13, missingTextures: 1);
+
+            Assert.That(report.Readable.Select(f => (f.Topic, f.Count)), Is.EqualTo(new[]
+            {
+                (AvatarImportTopic.HumanBones, 51), (AvatarImportTopic.MouthShapes, 2), (AvatarImportTopic.Blink, 1), (AvatarImportTopic.EyeBones, 1),
+                (AvatarImportTopic.ExpressionClips, 1), (AvatarImportTopic.SecondaryMotion, 40), (AvatarImportTopic.MaterialsClose, 13),
+            }));
+            Assert.That(report.Unreadable.Select(f => (f.Topic, f.Count)), Is.EqualTo(new[] { (AvatarImportTopic.UnreadableTextures, 1) }));
+
+            AvatarImportReport bare = MmdReport.Build(20, new FakeExpressions(), eyes: false, swaying: 0, materials: 0, missingTextures: 0);
+            Assert.That(bare.Readable.Select(f => f.Topic), Is.EqualTo(new[] { AvatarImportTopic.HumanBones }));
+            Assert.That(bare.Unreadable.Select(f => f.Topic), Is.EqualTo(new[] { AvatarImportTopic.MouthNotShapes }));
+        }
+
+        [Test]
         public void WithoutAWaistBone_TheBoneCarryingTheUpperBodyAndLegs_IsTheHips()
         {
             var root = new GameObject("root");
@@ -158,6 +176,31 @@ namespace VirtualVessel.Avatar.Tests
             var extensions = new[] { ".vrm", ".unitypackage", ".zip" };
             Assert.That(AvatarFileCheck.Check(".zip", 100, new byte[] { 0x50, 0x4B, 0x03, 0x04 }, extensions), Is.EqualTo(AvatarProblem.None));
             Assert.That(AvatarFileCheck.Check(".zip", 100, new byte[] { 0x67, 0x6C, 0x54, 0x46 }, extensions), Is.EqualTo(AvatarProblem.NotVrm));
+        }
+
+        private sealed class FakeExpressions : IAvatarExpressions
+        {
+            private readonly HashSet<AvatarExpression> _has;
+
+            public FakeExpressions(params AvatarExpression[] has)
+            {
+                _has = new HashSet<AvatarExpression>(has);
+            }
+
+            public IReadOnlyList<string> CustomNames { get; } = new string[0];
+
+            public bool Has(AvatarExpression expression)
+            {
+                return _has.Contains(expression);
+            }
+
+            public void SetWeight(AvatarExpression expression, float weight)
+            {
+            }
+
+            public void SetLook(float yaw, float pitch)
+            {
+            }
         }
 
         private static Transform Child(Transform parent, string name)

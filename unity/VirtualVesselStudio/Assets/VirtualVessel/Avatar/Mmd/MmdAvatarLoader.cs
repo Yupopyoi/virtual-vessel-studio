@@ -11,9 +11,10 @@ using Object = UnityEngine.Object;
 namespace VirtualVessel.Avatar.Mmd
 {
     /// <summary>
-    /// Loads MMD models (PMX) from the zip they are handed out in. Prototype: the only place that knows Unity
-    /// MMD Tools; the rest of Avatar sees <see cref="IAvatarModel"/>. The zip is extracted to a temporary
-    /// folder, read, and the folder removed; the zip itself is what the avatar store keeps.
+    /// Loads MMD models (PMX) from the zip they are handed out in (MMD model import detailed design). The
+    /// only place that knows Unity MMD Tools; the rest of Avatar sees <see cref="IAvatarModel"/>. The zip is
+    /// extracted to a temporary folder, read, and the folder removed; the zip itself is what the avatar
+    /// store keeps.
     /// </summary>
     public sealed class MmdAvatarLoader : IAvatarLoader
     {
@@ -173,6 +174,13 @@ namespace VirtualVessel.Avatar.Mmd
             MmdExpressions expressions = MmdExpressions.Build(
                 renderers, rootTransform, Bone(bones, AvatarBone.Head), leftEye, rightEye, bothEyes >= 0 ? result.bones[bothEyes] : null);
             var faceShapes = new BlendShapeFaceShapes(renderers);
+            AvatarImportReport report = MmdReport.Build(
+                bones.Count,
+                expressions,
+                leftEye != null && rightEye != null,
+                result.model.rigidBodies.Count(r => r.mode != PMXRigidBody.Mode.Kinetic),
+                result.materials.Count(m => m != null),
+                result.texturesByIndex.Count(t => t == null));
             var info = new AvatarModelInfo(
                 PMXUtilities.GetModelName(result.model, new PMXImportOptions()),
                 FormatName,
@@ -180,12 +188,11 @@ namespace VirtualVessel.Avatar.Mmd
                 converted: false,
                 new AvatarLicense(),
                 thumbnail: null,
-                report: null,
+                report,
                 contents.TermsFiles);
 
             var model = new MmdAvatarModel(root, rig, expressions, faceShapes, renderers.Cast<Renderer>().ToList(), info, created);
             model.SetVisible(false);
-            Debug.Log($"[MMD prototype] {info.Name}: {bones.Count} bones mapped, expressions: {expressions.Summary}, {result.warnings.Count} warnings.");
             return model;
         }
 
@@ -260,7 +267,7 @@ namespace VirtualVessel.Avatar.Mmd
             }
             catch (Exception exception) when (exception is IOException || exception is UnauthorizedAccessException)
             {
-                Debug.LogWarning($"[MMD prototype] Could not remove the temporary folder of a model: {exception.Message}");
+                // Left for the system's temporary-file cleanup, as for a unitypackage; nothing else reads it.
             }
         }
     }

@@ -65,9 +65,6 @@ namespace VirtualVessel.Avatar.Mmd
 
         public IReadOnlyList<string> CustomNames { get; } = Array.Empty<string>();
 
-        /// <summary>For diagnostics: the expressions found, by name.</summary>
-        public string Summary => string.Join(", ", Enum.GetValues(typeof(AvatarExpression)).Cast<AvatarExpression>().Where(Has));
-
         /// <param name="root">The model's root, which the bones' rest rotations are taken in.</param>
         /// <param name="head">The head bone, or null; the eyes turn only with it and both eyes.</param>
         /// <param name="bothEyes">The bone both eyes take a share of their turn from (両目), or null.</param>
