@@ -19,8 +19,7 @@ namespace VirtualVessel.Avatar.Mmd
         /// <summary>
         /// Seconds. Measured with a recorded tracking session on a model whose coat never settles (MMD model
         /// import decisions): 70 ms cut the coat's worst piece to about a seventh, where 35 ms cut it to a
-        /// quarter; at 120 ms hair swung after the head more than without smoothing. The sway lags by about
-        /// this much.
+        /// quarter. The sway relative to the part it hangs from lags by about this much.
         /// </summary>
         public const float DefaultTimeConstant = 0.07f;
 
@@ -30,7 +29,8 @@ namespace VirtualVessel.Avatar.Mmd
         private Transform[] _bones = System.Array.Empty<Transform>();
         private Quaternion[] _shown = System.Array.Empty<Quaternion>();
         private Quaternion[] _solved = System.Array.Empty<Quaternion>();
-        private Quaternion[] _rootSpace = System.Array.Empty<Quaternion>();
+        private Quaternion[] _anchorSpace = System.Array.Empty<Quaternion>();
+        private Transform[] _anchors = System.Array.Empty<Transform>();
         private bool _started;
 
         /// <summary>Seconds; 0 turns the smoothing off.</summary>
@@ -71,7 +71,9 @@ namespace VirtualVessel.Avatar.Mmd
             _bones = (bones ?? System.Array.Empty<Transform>()).Where(b => b != null).OrderBy(Depth).ToArray();
             _shown = new Quaternion[_bones.Length];
             _solved = new Quaternion[_bones.Length];
-            _rootSpace = new Quaternion[_bones.Length];
+            _anchorSpace = new Quaternion[_bones.Length];
+            var swaying = new HashSet<Transform>(_bones);
+            _anchors = _bones.Select(b => Anchor(b, swaying)).ToArray();
             _started = false;
         }
 
@@ -89,25 +91,37 @@ namespace VirtualVessel.Avatar.Mmd
             }
         }
 
-        // The rotations are smoothed relative to the model, not to each bone's parent: physics turns a bone
-        // against its parent to keep it hanging as the parent moves, and smoothing that turn would make hair
-        // swing after the head.
+        // Each rotation is smoothed relative to the part of the body its chain hangs from (the nearest parent
+        // physics does not move, such as the head for hair), not to its own parent nor to the model. Physics
+        // turns a bone against its parent to keep it hanging, and smoothing that turn makes hair swing after
+        // the head; smoothing relative to the model leaves a braid behind when the head turns.
         private void LateUpdate()
         {
             float weight = _started ? Weight(Time.deltaTime, TimeConstant) : 1f;
             _started = true;
-            Quaternion toRoot = Quaternion.Inverse(transform.rotation);
             for (int i = 0; i < _bones.Length; i++)
             {
                 _solved[i] = _bones[i].localRotation;
-                _rootSpace[i] = toRoot * _bones[i].rotation;
+                _anchorSpace[i] = Quaternion.Inverse(_anchors[i].rotation) * _bones[i].rotation;
             }
 
             for (int i = 0; i < _bones.Length; i++)
             {
-                _shown[i] = weight >= 1f ? _rootSpace[i] : Quaternion.Slerp(_shown[i], _rootSpace[i], weight);
-                _bones[i].rotation = transform.rotation * _shown[i];
+                _shown[i] = weight >= 1f ? _anchorSpace[i] : Quaternion.Slerp(_shown[i], _anchorSpace[i], weight);
+                _bones[i].rotation = _anchors[i].rotation * _shown[i];
             }
+        }
+
+        /// <summary>The nearest parent of <paramref name="bone"/> that physics does not move.</summary>
+        private Transform Anchor(Transform bone, HashSet<Transform> swaying)
+        {
+            Transform anchor = bone.parent;
+            while (anchor != null && swaying.Contains(anchor))
+            {
+                anchor = anchor.parent;
+            }
+
+            return anchor != null ? anchor : transform;
         }
 
         private static int Depth(Transform bone)

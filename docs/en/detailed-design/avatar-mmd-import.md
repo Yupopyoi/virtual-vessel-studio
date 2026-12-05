@@ -206,7 +206,7 @@ The names of the files that look like terms (6.3) are shown with it.
 - The Animator is disabled. The pose comes from tracking.
 - Unity MMD Tools advances physics in 120 Hz steps. Upstream did not write the rigid bodies back to the bones on frames without a step, so on screens faster than 120 fps swaying parts shook between the poses with and without physics. The fork (tag `0.5.1-vvs.3`) writes them back on every frame (decision record).
 - `MmdSwaySmoothing` smooths the rotation of the bones physics moves (bones of rigid bodies in the physics mode or the physics with bone position mode; `SwayingBones`) after Unity MMD Tools writes them (execution order 10001), with an exponential average of time constant 70 ms (`Weight`; the same time constant at any frame rate). Some models' coats never settle and keep shaking by a few millimeters, or pieces of a coat touch and part again several times a second (decision record).
-  - What is smoothed is the rotation seen from the model's root. Physics turns a bone back against its parent so it keeps hanging as the parent moves; smoothing the rotation against the parent delays that turn, and hair swings after the head. Bones are processed parents first.
+  - What is smoothed is the rotation seen from the part of the body the bone's chain hangs from (the first parent physics does not move: the head for hair, the hips for a coat). Smoothing the rotation against the bone's own parent delays the turn physics makes to keep a bone hanging, and the delays add up toward the chain's end, which swings. Smoothing the rotation seen from the model's root leaves a braid behind when the head turns. Bones are processed parents first.
   - Only the shown pose changes. Unity MMD Tools reads every bone at the start of its update, so the next frame's `Update` puts back the rotations physics solved. Otherwise the smoothed pose would go into the next physics step.
   - After a frame longer than 0.1 seconds the bones are shown as they are.
 
@@ -295,7 +295,7 @@ If loading fails midway, everything made so far (GameObjects, Meshes, Materials,
 | Test | Kind | Content |
 |---|---|---|
 | `MmdTgaTests` | EditMode | TGA reading (6.10): pixel order, the four corners, run-length encoding, grayscale, 16 bits, color maps, a 32-bit image with every alpha at 0, broken files (null, no exception), reading streams |
-| `MmdSwaySmoothingTests` | PlayMode | Physics reads the rotations it solved; a bone physics keeps still does not swing when its parent turns |
+| `MmdSwaySmoothingTests` | PlayMode | Physics reads the rotations it solved; a braid turns with the head without delay; a braid's end physics keeps still does not swing when the bone above it does |
 | `MmdAvatarTests` | EditMode | Choosing the full model over the light one, terms files, Shift_JIS names, names that leave the folder, A pose to T pose, morph names, eye rotation (head and look), finding `両目`, whether a material has a toon and its shadow color, the smoothed bones and weight, the report's content, the hips stand-in, recognizing a zip |
 | Manual check | Application | Register the three models (decision record) and check tracking, expressions, gaze, physics, and the look (user, 2026-12-05) |
 

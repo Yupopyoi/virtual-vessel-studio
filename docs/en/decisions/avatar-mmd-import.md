@@ -172,3 +172,14 @@ Cause 1 of the coat shaking (previous section) is fixed in the Unity MMD Tools f
 | Side hair (`hair_side_2_L`) | 1.08 mm (3.6) | 1.05 mm (3.6) | 1.20 mm (4.0) | 1.27 mm (4.2) |
 
 Both `MmdSwaySmoothingTests` fail on the previous implementation and pass on this one.
+
+## 2026-12-06: The Braids Moving Unnaturally
+
+**Found:** after the change in the previous section, the user said the braided hair moved unnaturally. Measured on the same recorded tracking as the offset from the position without smoothing: with the rotation seen from the model's root smoothed (70 ms), the braid's end was 10.5 mm off on average (28 mm in the top 5%). When the head turns, the braid attached to it is left behind.
+
+- Smoothing the rotation seen from the head the braid hangs from keeps the braid on the head. The offset is 9.3 mm on average (25 mm in the top 5%), and what remains is the delay of the braid's swing relative to the head.
+- Smoothing only back-and-forth movement was tried too, but the braid goes back and forth with the head's small movements, so the two could not be told apart, and the offset only went down to 8.2 mm on average. The gain is small for the added mechanism, so it was not taken.
+
+**Decided:** smooth the rotation seen from the part of the body the bone's chain hangs from (the first parent physics does not move; detailed design chapter 7). The time constant stays 70 ms. For the coat that part is the hips, and the result is the same seen from the hips or the root (the right back tip from 3.89 mm to 0.51 mm, top 5% from 18.4 mm to 2.2 mm).
+
+**Checked:** all three `MmdSwaySmoothingTests` pass on this implementation. On the implementation seen from the model's root, "a braid turns with the head without delay" fails; on the first one, seen from the parent, "physics reads the rotations it solved" fails. The user checks the look.
