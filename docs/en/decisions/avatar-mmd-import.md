@@ -89,6 +89,7 @@ Model files are not put into the repository.
 **Updating:** put the same commit on the new upstream version and tag it `<version>-vvs.<number>`. Do not bring the old `TGALoader.cs` back.
 
 **Going back to upstream:** when upstream Unity MMD Tools replaces the reader with a licensed one. No proposal is sent to the author for now (user, 2026-12-05). The fork's diff can be used as a proposal as it is.
+
 ## 2026-12-05: Removing the Romanization of Names (the Dictionaries)
 
 **Found:** Unity MMD Tools changes names in two steps. Common names become English from a fixed list (`まばたき` → `blink`), and names the list does not cover become romaji or pinyin with dictionaries (Kawazu, LibNMeCab, IPADIC, PinyinNet). The dictionaries sit under `Resources`, so they go into the build even unused (about 51 MB). This system uses only the list's English names, not the romanized ones.
