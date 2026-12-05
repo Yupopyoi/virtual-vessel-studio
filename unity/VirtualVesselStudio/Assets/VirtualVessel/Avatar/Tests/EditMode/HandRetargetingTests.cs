@@ -138,9 +138,13 @@ namespace VirtualVessel.Avatar.Tests
             motion.Update(frame, mirror: false, now: 1.0);
             motion.Update(frame, mirror: false, now: 1.5);
 
+            // At 60 frames a second with 30 observations, a quarter turn arrives.
+            const double Frame = 1.0 / 60.0;
+            Hand(frame.RightHand, s_palmDown, 1.6 - (2 * Frame));
+            motion.Update(frame, mirror: false, now: 1.6 - (2 * Frame));
+            motion.Update(frame, mirror: false, now: 1.6 - Frame);
             Hand(frame.RightHand, Quaternion.LookRotation(Vector3.right, Vector3.down), 1.6);
             motion.Update(frame, mirror: false, now: 1.6);
-            motion.Update(frame, mirror: false, now: 1.6 + (1.0 / 60.0));
 
             Assert.That(Quaternion.Angle(motion.RightPalm, s_palmDown), Is.EqualTo(HandMotion.MaxDegreesPerSecond / 60f).Within(0.5f), "A sixtieth of a second's turn, not half a turn.");
         }

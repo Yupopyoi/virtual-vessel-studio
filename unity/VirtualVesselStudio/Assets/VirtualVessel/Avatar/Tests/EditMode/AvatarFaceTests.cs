@@ -267,6 +267,34 @@ namespace VirtualVessel.Avatar.Tests
         }
 
         [Test]
+        public void Motion_At60Frames_On30ObservationsASecond_TurnsTheHeadEveryFrame_Evenly()
+        {
+            var motion = new FaceMotion(ExpressionMapping.Default);
+            var face = new FacePose { Status = TrackingStatus.Tracked, Confidence = 1f };
+            const double Frame = 1.0 / 60.0;
+            float before = 0f;
+            for (int frame = 0; frame < 40; frame++)
+            {
+                // The head turns at 30° a second; an observation arrives every other frame.
+                double now = 1.0 + (frame * Frame);
+                if (frame % 2 == 0)
+                {
+                    face.Timestamp = now;
+                    face.HeadRotation = Quaternion.AngleAxis((float)(now - 1.0) * 30f, Vector3.up);
+                }
+
+                motion.Update(face, false, now);
+                motion.Current.Head.ToAngleAxis(out float angle, out _);
+                if (frame >= 20)
+                {
+                    Assert.That(angle - before, Is.EqualTo(0.5f).Within(0.01f), $"Frame {frame}: a frame's share of the turn, also when an observation arrives.");
+                }
+
+                before = angle;
+            }
+        }
+
+        [Test]
         public void Motion_FadesInAFoundFace_MovesBetweenObservations_AndGoesBackWhenLost()
         {
             var motion = new FaceMotion(ExpressionMapping.Default);
@@ -285,14 +313,12 @@ namespace VirtualVessel.Avatar.Tests
             Assert.That(motion.Current[AvatarExpression.Aa], Is.EqualTo(1f).Within(Tolerance));
             AssertSame(motion.Current.Head, Quaternion.AngleAxis(20f, Vector3.up));
 
-            // The next observation, 0.1 s later, is reached over that interval.
+            // The next observation, 0.1 s later, is reached over that interval, timed from the last frame.
             face[FaceShape.JawOpen] = 0f;
             face.Timestamp = 1.1;
             motion.Update(face, false, 1.25);
-            Assert.That(motion.Current[AvatarExpression.Aa], Is.EqualTo(1f).Within(Tolerance));
+            Assert.That(motion.Current[AvatarExpression.Aa], Is.EqualTo(0.5f).Within(Tolerance), "Already a frame's share when it arrives.");
             motion.Update(face, false, 1.30);
-            Assert.That(motion.Current[AvatarExpression.Aa], Is.EqualTo(0.5f).Within(Tolerance));
-            motion.Update(face, false, 1.35);
             Assert.That(motion.Current[AvatarExpression.Aa], Is.EqualTo(0f).Within(Tolerance));
 
             // Lost: held for 0.5 s after the last observation, then back to neutral over 1 s.
