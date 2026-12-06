@@ -23,6 +23,9 @@ namespace VirtualVessel.Avatar.Mmd
         // Longer frames are cut to this, so a hitch does not throw hair across the scene.
         private const float MaxDeltaTime = 1f / 20f;
 
+        // A joint that lets its part turn this far holds it only by its spring.
+        private const float FreeTurnDegrees = 120f;
+
         private readonly FastSpringBoneBufferCombiner _combiner = new FastSpringBoneBufferCombiner();
         private readonly FastSpringBoneScheduler _scheduler;
         private FastSpringBoneBuffer _buffer;
@@ -120,18 +123,24 @@ namespace VirtualVessel.Avatar.Mmd
         }
 
         /// <summary>
-        /// SpringBone values for a bone physics moves (provisional, detailed design chapter 7): the joint's
-        /// rotation spring becomes the force back to the rest direction, on a log scale as MMD springs run
-        /// from tens to hundreds; the rigid body's angular damping becomes the drag; a little gravity, in
-        /// step with the stiffness, keeps the part hanging as the body leans; the radius is the rigid body's.
-        /// Joint angle limits are not mapped: MMD limits are per axis in the joint's own frame, often not
+        /// SpringBone values for a bone physics moves (provisional, detailed design chapter 7). In MMD a part is
+        /// held mostly by how far its joint lets it turn: ears allowed 5° stand still, braids allowed 120°
+        /// swing freely though their springs are strong. So the force back to the rest direction comes mostly
+        /// from the joint's widest allowed turn, and a little from its rotation spring on a log
+        /// scale; the rigid body's angular damping becomes the drag; a little gravity, in step with the
+        /// stiffness, keeps the part hanging as the body leans; the radius is the rigid body's. The limits are
+        /// not mapped as SpringBone angle limits: MMD limits are per axis in the joint's own frame, often not
         /// around the rest pose, and the colliders keep parts out of the body. Pure.
         /// </summary>
         /// <param name="joint">The joint that hangs the body from its parent; null for none.</param>
         internal static BlittableJointMutable ToJoint(PMXRigidBody body, PMXJoint? joint)
         {
             float spring = joint.HasValue ? math.cmax(math.abs(joint.Value.springRotation)) : 0f;
-            float stiffness = 0.5f + (1.5f * Mathf.Clamp01(Mathf.Log10(1f + spring) / Mathf.Log10(501f)));
+            float turn = joint.HasValue
+                ? math.degrees(math.max(math.cmax(math.abs(joint.Value.rotationLimitMin)), math.cmax(math.abs(joint.Value.rotationLimitMax))))
+                : FreeTurnDegrees;
+            float held = 1f - Mathf.Clamp01(turn / FreeTurnDegrees);
+            float stiffness = 0.3f + (0.8f * held) + (0.3f * Mathf.Clamp01(Mathf.Log10(1f + spring) / Mathf.Log10(501f)));
             float drag = 0.2f + (0.4f * Mathf.Clamp01(body.angularDamping));
             return new BlittableJointMutable(
                 stiffnessForce: stiffness,

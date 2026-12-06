@@ -55,19 +55,22 @@ namespace VirtualVessel.Avatar.Tests
         }
 
         [Test]
-        public void ToJoint_StifferSprings_HoldHarder_AndDampingDrags()
+        public void ToJoint_NarrowTurns_HoldHarderThanStrongSprings_AndDampingDrags()
         {
+            // Usada Pekora's ears turn 5° on springs of 60; her braids 120° on springs of 500 at the head.
             var body = new PMXRigidBody { shape = PMXRigidBody.Shape.Capsule, size = new float3(0.04f, 0.08f, 0f), angularDamping = 0.999f };
-            var root = new PMXJoint { springRotation = new float3(500f, 500f, 500f) };
-            var tip = new PMXJoint { springRotation = new float3(30f, 30f, 30f) };
+            float five = math.radians(5f);
+            float wide = math.radians(120f);
+            var ear = new PMXJoint { springRotation = new float3(60f), rotationLimitMin = new float3(-five, 0f, -five), rotationLimitMax = new float3(five, 0f, five) };
+            var braid = new PMXJoint { springRotation = new float3(500f), rotationLimitMin = new float3(-wide, 0f, -wide), rotationLimitMax = new float3(wide, 0f, wide) };
 
-            BlittableJointMutable held = MmdSpringBones.ToJoint(body, root);
-            BlittableJointMutable loose = MmdSpringBones.ToJoint(body, tip);
-            BlittableJointMutable free = MmdSpringBones.ToJoint(body, null);
+            BlittableJointMutable held = MmdSpringBones.ToJoint(body, ear);
+            BlittableJointMutable free = MmdSpringBones.ToJoint(body, braid);
+            BlittableJointMutable none = MmdSpringBones.ToJoint(body, null);
 
-            Assert.That(held.stiffnessForce, Is.EqualTo(2f).Within(1e-4f));
-            Assert.That(loose.stiffnessForce, Is.InRange(0.5f, held.stiffnessForce));
-            Assert.That(free.stiffnessForce, Is.EqualTo(0.5f));
+            Assert.That(held.stiffnessForce, Is.EqualTo(1.27f).Within(0.01f));
+            Assert.That(free.stiffnessForce, Is.EqualTo(0.6f).Within(1e-4f));
+            Assert.That(none.stiffnessForce, Is.EqualTo(0.3f).Within(1e-4f));
             Assert.That(held.dragForce, Is.EqualTo(0.6f).Within(1e-3f));
             Assert.That(held.radius, Is.EqualTo(0.04f));
             Assert.That(held.gravityDir.y, Is.EqualTo(-1f));
