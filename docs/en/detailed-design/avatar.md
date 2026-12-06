@@ -107,6 +107,7 @@ flowchart LR
 | `BodyTarget` | Class | What the avatar's upper body shows: each bone's rotation, and which parts the observation saw. Reused every frame |
 | `MotionTiming` | Static class | The timing the face, the body, and the hands share: moving toward observations, and how much is shown when lost (pure functions, 7.3, 8.4) |
 | `ObservationClock` | Class | One part's observations over time: when the newest was taken and arrived, and how far along the move toward it is (7.3). The face, the body, and each hand hold one. `FrameClock` is the seconds since the last frame alone, for the steps after them |
+| `ObservationPlayback` | Class | Plays tracking observations back a short, steady delay after their images were taken, and hands each part's next one over when its move starts (7.3). `AvatarService` holds one |
 | `ExpressionMapping` | Class | Settings for converting expression values (`FaceShape`) to expressions (7.4) |
 | `FaceFeatures` | Struct (internal) | The face values put through the curves once. The whole-face expressions, the part values, and the Expression Signal are all made from it (7.4) |
 | `ExpressionController` | Class | Applies expressions and gaze: part by part or as whole-face expressions, substituting blinks the model lacks |
@@ -198,7 +199,16 @@ classDiagram
             +Tick(now) float
             +IsNew(timestamp) bool
             +Arrive(fresh, timestamp, now)
+            +ProgressAtStartOf(fresh, timestamp, now) float
             +Progress(now) float
+        }
+        class ObservationPlayback {
+            +TrackingFrame Current
+            +double Delay
+            +Update(TrackingFrame live, double now) double
+            +TargetDelay(sampledAt, samples, count, since, scratch)$ double
+            +NextDelay(delay, target, elapsed)$ double
+            +HandOverAt(timestamp, previous)$ double
         }
         class BodyMotion {
             +BodyTarget Current
@@ -299,6 +309,7 @@ classDiagram
     AvatarService --> ITrackingSource : reads
     AvatarService --> IAvatarModel : Apply()
     AvatarService *-- AvatarController
+    AvatarService *-- ObservationPlayback
     AvatarService *-- StreamedAvatarProfile
     AvatarService ..> ExpressionMapping : For(tuning)
     AvatarController *-- FaceMotion
@@ -548,7 +559,10 @@ Why it is so, and the measurements behind it: [decisions/avatar-motion.md](../de
 
 ### 7.3 Interpolating Between Observations
 
-- For each rendered frame, the shown values move toward the newest observation over one observation interval (rotations with spherical interpolation), starting from what the frame before its arrival showed, and timed from that frame. The frame an observation arrives on moves a frame's share too (timed from the arrival frame, that frame showed the last one again: 30 observations a second at 60 fps moved only every other frame, so the head moved in steps and the physics of hair and clothes, knocked by them, shook). A frame always lies between the previous display and the newest observation. This adds one observation interval of lag (about 33 ms at 30 per second).
+- Observations are played back a short delay after their images were taken (`ObservationPlayback`, used by `AvatarService`), and the motion classes run on that playback time instead of the frame's own time. Each part's next observation is handed over when the playback reaches the start of the move toward it, which is the time of the observation before; so each move runs from one observation's time to the next one's, on the clock the images were taken on. Moved as they arrived, the avatar sped up and stopped with every observation: on the user's camera, observations reached Avatar 0 to 38 ms after their images were taken (2026-12-06), and with the head carrying long braids, that showed as a fine, fast shake that no smoothing level took away.
+- The delay waits for 95% of the observations of the last 2 s: a wait is from when one observation was taken until the next one arrived. It follows changes by at most 5% of real time (the playback runs at most 5% slower or faster), is taken at once the first time, and is at most 0.25 s. Measured on two of the user's recordings: the frame-to-frame changes in the head's speed fell to 35-39% of moving on arrival, for 18-27 ms more lag (the user accepted up to about 33 ms; waiting for all of them took little more off for about 10 ms more).
+- A lost part is handed over at once, so the avatar holds what it shows without playing on; observations still waiting are dropped.
+- For each rendered frame, the shown values move toward the newest observation handed over, over one observation interval (rotations with spherical interpolation). A move starts where the move before it has come by then: played back, that is the observation before itself, where the move toward it ends as the next one starts. Without the playback (the motion classes on their own, as in tests), the move is timed from the frame before the observation arrived, so the frame it arrives on moves a frame's share too (timed from the arrival frame, that frame showed the last one again, and 30 observations a second at 60 fps moved only every other frame). A frame always lies between the previous display and the newest observation handed over.
 - The move takes the time between the two observations, kept within 1/120 s to 0.2 s.
 - When the next observation is late, it stops at the newest one (no prediction ahead).
 - Used for the face (`FaceMotion`), the upper body (`BodyMotion`), and the palms and fingers (`HandMotion`). The timing is shared in `MotionTiming`, and each part's bookkeeping in `ObservationClock`. The clearance (7.6) and the arms' turning limit (7.8), which follow every frame, use `FrameClock`.
@@ -725,7 +739,7 @@ Measurements: [decisions/avatar-motion.md](../decisions/avatar-motion.md) (7.8).
 ### 8.3 Per-frame Application
 
 - Before the Avatar Camera renders, in this order (equivalent of `LateUpdate`, after `IFrameLoop`):
-  1. Read `ITrackingSource.Current`. Tracking registers with the per-frame work (`IFrameLoop`) before Avatar, so it reads the observation updated in the same frame.
+  1. Read `ITrackingSource.Current`. Tracking registers with the per-frame work (`IFrameLoop`) before Avatar, so it reads the observation updated in the same frame. `ObservationPlayback` takes it and gives the playback time and the parts handed over by then (7.3); the steps below use those.
   2. `AvatarController`: the face (`FaceMotion`: interpolation between observations, handling a lost face, `ExpressionMapping`) and the neck and head turn. The upper body (`BodyMotion`: interpolation, returning lost parts, `PoseRetargeting`) is set on the bones, and the neck turns from the top of the torso toward the head (step 5). Before they are set on the bones, the arms are kept out of the head and torso (`ArmClearance`, 7.6).
   3. `ExpressionController`: expressions and gaze.
   4. Call UniVRM's processing (applying the control rig, expressions, LookAt, SpringBone) explicitly once. UniVRM's automatic update is turned off and the order is decided here (so SpringBone runs after the pose).
@@ -781,6 +795,7 @@ public sealed class AvatarSettings
 | `Avatar/Load` | Timer | Loading time |
 | `Avatar/LoadLongestFrame` | Timer | The longest frame while loading |
 | `Avatar/Apply` | Timer | Per-frame pose and expression application time |
+| `Avatar/PlaybackDelayMs` | Gauge | How far the playback of observations runs behind (7.3), ms |
 
 - Problems shown to the user (`AvatarProblem`): `NotVrm` (this is not a VRM file), `TooLarge`, `MissingBones` (this model cannot be used because its humanoid bones are incomplete), `LoadFailed` (the avatar could not be loaded), `AlreadyImported`, `StorageFailed` (could not save; check free space at the save location).
 
@@ -823,6 +838,8 @@ public sealed class AvatarSettings
 | PlayMode | Loading a real VRM: bones and expressions are present, and destroying leaves nothing behind. Uses a small test model that can be committed, if one exists; otherwise the sample from the user (outside the repository) with `[Explicit]` |
 | Hardware | Camera, MediaPipe, and avatar connected and checked visually (demo branch) |
 | Performance | Loading time and the longest frame; per-frame application time |
+
+Tests for playing observations back (2026-12-06): `ObservationPlaybackTests` (EditMode: the delay waits for 95% of the recent waits and no more than its longest; it follows at most its speed; an observation is handed over when its move starts; a head taken evenly and arriving 0 to 35 ms late turns evenly every frame, where moved on arrival frames turned from 0° to over 0.25°; a lost face is handed over at once).
 
 Tests for how fast the arms turn (2026-10-24): `SteadyMotionTests` (EditMode: a turn within the limits is taken whole; where a bone points and its twist are each held to their limits; the torso is not held), `VrmRecordingTests.Body_OnTheRecordings_MovesSteadily` (Explicit: on the developer's recordings, each bone's largest turn in a frame, how often past 15°, the shake, and the worst moments with tracking's turn alone).
 
@@ -888,7 +905,7 @@ Assets/VirtualVessel/Avatar/
 │  │                        FingerPose, FingerRetargeting
 │  ├─ Expression/           ExpressionCurve, ExpressionMapping, FaceFeatures, ExpressionController, ExpressionSignal, FaceTarget, FaceTuning, FacePart, FacePartProfile
 │  └─ Runtime/              AvatarController, FaceMotion, BodyMotion, HandMotion, ClearanceMotion, SteadyMotion, MotionTiming,
-│                           ObservationClock, FrameClock
+│                           ObservationClock, FrameClock, ObservationPlayback
 ├─ Vrm/                                       VirtualVessel.Avatar.Vrm (the only assembly that references UniVRM)
 │  ├─ VrmAvatarLoader.cs
 │  ├─ VrmAvatarModel.cs     IAvatarModel; turns UniVRM's own update off and runs it in Apply
