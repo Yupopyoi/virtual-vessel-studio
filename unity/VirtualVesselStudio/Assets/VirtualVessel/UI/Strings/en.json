@@ -1100,7 +1100,7 @@
         "setup.avatar.sway.weight": "Weight",
         "setup.avatar.sway.weight.help": "Further right hangs down more.",
         "setup.avatar.sway.part": "Part",
-        "setup.avatar.sway.part.help": "Changes the sway of one part further from the whole. Part names are the names the model's author gave its bones.",
+        "setup.avatar.sway.part.help": "Adjusts the sway part by part. Part names are the names the model's author gave its bones.",
         "setup.avatar.sway.part.softness.help": "Added to the overall softness for the chosen part only. Further right sways more easily; further left is stiffer.",
         "setup.avatar.sway.part.weight.help": "Added to the overall weight for the chosen part only. Further right hangs down more.",
         "setup.avatar.sway.part.reset": "Reset part",
