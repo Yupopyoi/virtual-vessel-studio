@@ -48,6 +48,8 @@ namespace VirtualVessel.Avatar
         private readonly PerfTimer _applyTimer;
         private readonly PerfTimer _loadTimer;
         private readonly PerfTimer _loadFrameTimer;
+        private readonly PerfGauge _playbackDelay;
+        private readonly ObservationPlayback _playback = new ObservationPlayback();
         private AvatarSettings _settings;
         private ExpressionMapping _mapping;
         private IAvatarModel _model;
@@ -94,6 +96,7 @@ namespace VirtualVessel.Avatar
             _applyTimer = metrics?.Timer("Avatar", "Apply");
             _loadTimer = metrics?.Timer("Avatar", "Load");
             _loadFrameTimer = metrics?.Timer("Avatar", "LoadLongestFrame");
+            _playbackDelay = metrics?.Gauge("Avatar", "PlaybackDelayMs", "ms");
         }
 
         public string Name => ServiceName;
@@ -646,7 +649,11 @@ namespace VirtualVessel.Avatar
                 // Tracking registers with the frame loop before Avatar, so its frame is this frame's.
                 long begin = _applyTimer?.Begin() ?? 0;
                 TrackingOptions options = _tracking?.Options.Value ?? TrackingOptions.Default;
-                _controller.Update(_tracking?.Current, options.Mirror, now / (double)_clock.Frequency, options.BodyDepth == BodyDepth.Flat);
+                TrackingFrame live = _tracking?.Current;
+                double seconds = now / (double)_clock.Frequency;
+                double playback = live == null ? seconds : _playback.Update(live, seconds);
+                _playbackDelay?.Set(_playback.Delay * 1000.0);
+                _controller.Update(live == null ? null : _playback.Current, options.Mirror, playback, options.BodyDepth == BodyDepth.Flat);
                 _model.Apply();
                 _applyTimer?.End(begin);
             }

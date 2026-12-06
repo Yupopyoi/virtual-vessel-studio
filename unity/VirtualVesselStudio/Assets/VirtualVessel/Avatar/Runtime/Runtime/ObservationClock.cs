@@ -56,15 +56,35 @@ namespace VirtualVessel.Avatar
         /// toward it takes the time since the one before (<see cref="MotionTiming.Interval"/>).
         /// </summary>
         /// <remarks>
-        /// The move starts from what the last frame showed, so it is timed from that frame: timed from this
-        /// one, every frame an observation arrives would show the last frame again, and 30 observations a
-        /// second at 60 frames would move only every other frame.
+        /// The move starts from what the last frame showed, so it is timed from that frame at the earliest:
+        /// timed from this one, every frame an observation arrives would show the last frame again, and 30
+        /// observations a second at 60 frames would move only every other frame. Played back
+        /// (<see cref="ObservationPlayback"/>), an observation is handed over once its move has started, one
+        /// interval before it was taken; the move is timed from then, so it runs from one observation's time
+        /// to the next one's.
         /// </remarks>
         public void Arrive(bool fresh, double timestamp, double now)
         {
+            _arrivedAt = StartOf(fresh, timestamp, now);
             _interval = MotionTiming.Interval(fresh, timestamp, ObservedAt);
             ObservedAt = timestamp;
-            _arrivedAt = fresh || double.IsNaN(_lastFrame) ? now : _lastFrame;
+        }
+
+        /// <summary>
+        /// How far the move toward the newest observation has come when the move toward one taken at
+        /// <paramref name="timestamp"/> starts; called before <see cref="Arrive"/>. The next move starts from
+        /// there: what the last frame showed when timed from it, the newest observation itself when played
+        /// back, where the move toward it ends just as the next one starts.
+        /// </summary>
+        public float ProgressAtStartOf(bool fresh, double timestamp, double now)
+        {
+            return MotionTiming.Progress(StartOf(fresh, timestamp, now), _arrivedAt, _interval);
+        }
+
+        private double StartOf(bool fresh, double timestamp, double now)
+        {
+            double interval = MotionTiming.Interval(fresh, timestamp, ObservedAt);
+            return fresh || double.IsNaN(_lastFrame) ? now : Math.Min(now, Math.Max(_lastFrame, timestamp - interval));
         }
 
         /// <summary>How far along the move toward the newest observation is, 0 to 1 (<see cref="MotionTiming.Progress"/>).</summary>

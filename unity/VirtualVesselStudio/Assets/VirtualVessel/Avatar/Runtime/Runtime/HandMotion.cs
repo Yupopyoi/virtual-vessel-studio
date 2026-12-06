@@ -92,7 +92,8 @@ namespace VirtualVessel.Avatar
                 {
                     // Starting from nothing shown, there is no earlier palm to move from.
                     bool fresh = !_clock.HasObserved || Presence <= 0f;
-                    _from = fresh ? palm : Shown;
+                    float reached = fresh ? 1f : _clock.ProgressAtStartOf(fresh, hand.Timestamp, now);
+                    _from = fresh ? palm : Quaternion.Slerp(_from, _to, reached);
                     _to = palm;
 
                     // The person's hand on the avatar's side is the other one in a mirror; its thumb is on its own side.
@@ -101,7 +102,15 @@ namespace VirtualVessel.Avatar
                         _measured.CopyFrom(_toFingers);
                     }
 
-                    _fromFingers.CopyFrom(fresh ? _measured : _towardFingers);
+                    if (fresh)
+                    {
+                        _fromFingers.CopyFrom(_measured);
+                    }
+                    else
+                    {
+                        FingerPose.Lerp(_fromFingers, _toFingers, reached, _fromFingers);
+                    }
+
                     _toFingers.CopyFrom(_measured);
                     _clock.Arrive(fresh, hand.Timestamp, now);
                 }
