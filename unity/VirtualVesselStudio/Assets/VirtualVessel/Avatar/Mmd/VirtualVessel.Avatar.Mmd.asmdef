@@ -3,7 +3,9 @@
     "rootNamespace": "VirtualVessel.Avatar.Mmd",
     "references": [
         "VirtualVessel.Avatar",
-        "UMT.Runtime"
+        "UMT.Runtime",
+        "SpringBoneJobs",
+        "Unity.Mathematics"
     ],
     "includePlatforms": [],
     "excludePlatforms": [],

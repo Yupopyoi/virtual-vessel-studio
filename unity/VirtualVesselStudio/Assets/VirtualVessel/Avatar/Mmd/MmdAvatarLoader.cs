@@ -123,8 +123,20 @@ namespace VirtualVessel.Avatar.Mmd
 
             MmdMaterials.ShadeAsToons(result.model.materials, result.texturesByIndex, result.materials);
 
-            Transform[] swaying = MmdSwaySmoothing.SwayingBones(result.model.rigidBodies, result.bones.Length).Select(i => result.bones[i]).ToArray();
-            root.AddComponent<MmdSwaySmoothing>().Watch(swaying);
+            // The swaying parts run as SpringBones in place of the reader's Bullet physics (detailed design chapter 7).
+            foreach (MMDTransformManager manager in root.GetComponentsInChildren<MMDTransformManager>(true))
+            {
+                manager.livePhysics = false;
+            }
+
+            var bodyTransforms = new Transform[result.model.rigidBodies.Length];
+            foreach (MMDRigidBody body in root.GetComponentsInChildren<MMDRigidBody>(true))
+            {
+                if (body.rigidBodyIndex >= 0 && body.rigidBodyIndex < bodyTransforms.Length)
+                {
+                    bodyTransforms[body.rigidBodyIndex] = body.transform;
+                }
+            }
 
             // No animation plays on the model; the pose comes from tracking.
             Animator animator = root.GetComponent<Animator>();
@@ -194,7 +206,9 @@ namespace VirtualVessel.Avatar.Mmd
                 report,
                 contents.TermsFiles);
 
-            var model = new MmdAvatarModel(root, rig, expressions, faceShapes, renderers.Cast<Renderer>().ToList(), info, created);
+            MmdSpringBones springs = MmdSpringBones.Build(result.model, result.bones, bodyTransforms, rootTransform, created);
+            var model = new MmdAvatarModel(root, rig, expressions, faceShapes, springs, renderers.Cast<Renderer>().ToList(), info, created);
+            root.AddComponent<MmdSpringBoneDriver>().Drive(springs);
             model.SetVisible(false);
             return model;
         }
