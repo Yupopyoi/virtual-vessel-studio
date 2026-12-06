@@ -321,6 +321,20 @@ namespace VirtualVessel.Core.Tests
         }
 
         [Test]
+        public void ZoomWhole_MayLeaveTheScreen_AndThenAllowsOutside()
+        {
+            FrameLayout inside = FrameLayout.Create(new NormalizedRect(0.3, 0.2, 0.4, 0.6));
+
+            FrameLayout smaller = FrameEditMath.ZoomWhole(inside, 0.5, 0.5, 0.5);
+            FrameLayout larger = FrameEditMath.ZoomWhole(inside, 3, 0.5, 0.3);
+
+            Assert.That(smaller.AllowOutside, Is.False, "still on screen");
+            Assert.That(larger.Placement.Height, Is.EqualTo(1.8).Within(Tolerance), "past the screen, not stopped at it");
+            Assert.That(larger.AllowOutside, Is.True);
+            Assert.That(FrameEditMath.ZoomWhole(larger, 0.5, 0.5, 0.5).AllowOutside, Is.True, "kept when it shrinks back");
+        }
+
+        [Test]
         public void PanCrop_MovesOppositeToDragAndStaysInsideVideo()
         {
             var zoomed = new NormalizedRect(0.25, 0.25, 0.5, 0.5);

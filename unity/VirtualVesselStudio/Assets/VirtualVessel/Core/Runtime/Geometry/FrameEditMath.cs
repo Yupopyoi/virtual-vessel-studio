@@ -36,9 +36,10 @@ namespace VirtualVessel.Core.Geometry
 
         /// <summary>
         /// The largest side, as a fraction of the stream screen, the wheel makes a frame that may leave the
-        /// screen; without it a frame could grow without end.
+        /// screen; without it a frame could grow without end. At 10 the avatar's face can fill the stream
+        /// (4 was not enough, user's check, 2026-12-06).
         /// </summary>
-        public const double MaximumZoomedSize = 4;
+        public const double MaximumZoomedSize = 10;
 
         /// <summary>
         /// Moves <paramref name="start"/> by a normalized delta. Without <paramref name="allowOutside"/>,
@@ -280,6 +281,18 @@ namespace VirtualVessel.Core.Geometry
             double y = pivotY - (pivotY - placement.Y) * ratio;
             var zoomed = new NormalizedRect(x, y, width, height);
             return allowOutside ? KeepReachable(zoomed) : KeepInside(zoomed);
+        }
+
+        /// <summary>
+        /// The wheel on a frame that cannot crop (the avatar): <see cref="ZoomPlacement"/> that may leave the
+        /// screen, as zooming in on the avatar does. A frame that grows past the screen allows outside from
+        /// then on, as the avatar frame does when its square reaches past the stream. Pure.
+        /// </summary>
+        public static FrameLayout ZoomWhole(FrameLayout layout, double factor, double pivotX, double pivotY)
+        {
+            NormalizedRect placement = ZoomPlacement(layout.Placement, factor, pivotX, pivotY, allowOutside: true);
+            bool inside = placement.Left >= 0 && placement.Top >= 0 && placement.Right <= 1 && placement.Bottom <= 1;
+            return layout.WithPlacement(placement).WithAllowOutside(layout.AllowOutside || !inside);
         }
 
         /// <summary>

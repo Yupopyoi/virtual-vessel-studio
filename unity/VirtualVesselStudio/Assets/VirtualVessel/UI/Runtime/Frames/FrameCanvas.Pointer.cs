@@ -313,7 +313,7 @@ namespace VirtualVessel.UI.Frames
             else
             {
                 // A frame that shows its whole video (the avatar) can only zoom by changing its size.
-                next = shown.WithPlacement(FrameEditMath.ZoomPlacement(shown.Placement, factor, p.x / size.x, p.y / size.y, shown.AllowOutside));
+                next = FrameEditMath.ZoomWhole(shown, factor, p.x / size.x, p.y / size.y);
             }
 
             hit.ShowPending(next);
