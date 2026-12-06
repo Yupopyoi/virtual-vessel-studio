@@ -6,6 +6,7 @@ using System.Threading;
 using System.Threading.Tasks;
 using UMT;
 using UnityEngine;
+using VirtualVessel.Avatar.SpringBones;
 using Object = UnityEngine.Object;
 
 namespace VirtualVessel.Avatar.Mmd
@@ -203,7 +204,7 @@ namespace VirtualVessel.Avatar.Mmd
                 report,
                 contents.TermsFiles);
 
-            MmdSpringBones springs = MmdSpringBones.Build(result.model, result.bones, bodyTransforms, rootTransform, created);
+            SpringBoneChains springs = MmdSpringBones.Build(result.model, result.bones, bodyTransforms, rootTransform, created);
             var model = new MmdAvatarModel(root, rig, expressions, faceShapes, springs, renderers.Cast<Renderer>().ToList(), info, created);
             root.AddComponent<MmdSpringBoneDriver>().Drive(springs);
             model.SetVisible(false);

@@ -3,6 +3,7 @@
     "rootNamespace": "VirtualVessel.Avatar.Vrchat",
     "references": [
         "VirtualVessel.Avatar",
+        "VirtualVessel.Avatar.SpringBones",
         "VirtualVessel.Avatar.Fbx",
         "VirtualVessel.Avatar.UnityAssets",
         "SpringBoneJobs",

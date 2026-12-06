@@ -2,119 +2,26 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using UMT;
-using UniGLTF.SpringBoneJobs;
 using UniGLTF.SpringBoneJobs.Blittables;
 using UniGLTF.SpringBoneJobs.InputPorts;
 using Unity.Mathematics;
 using UnityEngine;
+using VirtualVessel.Avatar.SpringBones;
 using Object = UnityEngine.Object;
 
 namespace VirtualVessel.Avatar.Mmd
 {
     /// <summary>
-    /// An MMD model's swaying parts run as VRM SpringBones on UniVRM's job system (MMD model import detailed
+    /// An MMD model's swaying parts as VRM SpringBones (<see cref="SpringBoneChains"/>; MMD model import detailed
     /// design chapter 7): the bones of the rigid bodies physics moves become chains of joints, with values
     /// mapped from their rigid bodies and joints by <see cref="ToJoint"/>, and the rigid bodies that follow
     /// bones become the colliders of the chains they collide with. Unity MMD Tools' Bullet physics stays off:
     /// stepping at 120 Hz against the frame rate, it made braids judder. Main thread only.
     /// </summary>
-    internal sealed class MmdSpringBones : IDisposable, IAvatarSway
+    internal static class MmdSpringBones
     {
-        // Longer frames are cut to this, so a hitch does not throw hair across the scene.
-        private const float MaxDeltaTime = 1f / 20f;
-
         // A joint that lets its part turn this far holds it only by its spring.
         private const float FreeTurnDegrees = 120f;
-
-        private readonly FastSpringBoneBufferCombiner _combiner = new FastSpringBoneBufferCombiner();
-        private readonly FastSpringBoneScheduler _scheduler;
-        private FastSpringBoneBuffer _buffer;
-
-        // Each moving joint with the values its rigid body gave, which the user's tuning starts from.
-        private readonly (Transform Joint, BlittableJointMutable Values)[] _joints;
-        private SwayTuning _tuning = new SwayTuning();
-        private bool _tuningPending;
-
-        private MmdSpringBones(FastSpringBoneSpring[] springs, Transform root, string summary)
-        {
-            _scheduler = new FastSpringBoneScheduler(_combiner);
-            Summary = summary;
-            SpringCount = springs.Length;
-            _joints = springs
-                .SelectMany(s => s.joints.Take(s.joints.Length - 1))
-                .Select(j => (j.Transform, j.Joint))
-                .ToArray();
-            if (springs.Length > 0)
-            {
-                _buffer = new FastSpringBoneBuffer(root, springs);
-                _combiner.Register(add: _buffer, remove: null);
-            }
-        }
-
-        /// <summary>How many chains run.</summary>
-        public int SpringCount { get; }
-
-        /// <summary>For diagnostics: how the rigid bodies turned into chains.</summary>
-        internal string Summary { get; }
-
-        public bool HasSway => _joints.Length > 0;
-
-        public void SetSway(SwayTuning tuning)
-        {
-            _tuning = SwayTuning.Normalized(tuning);
-            _tuningPending = true;
-        }
-
-        /// <summary>Moves the chains by <paramref name="deltaTime"/> seconds.</summary>
-        public void Process(float deltaTime)
-        {
-            if (_buffer == null || deltaTime <= 0f)
-            {
-                return;
-            }
-
-            _scheduler.Schedule(Mathf.Min(deltaTime, MaxDeltaTime)).Complete();
-
-            // The combined buffer exists once a frame has run; the tuning waits for it.
-            if (_tuningPending && _combiner.Combined is FastSpringBoneCombinedBuffer combined)
-            {
-                foreach ((Transform joint, BlittableJointMutable values) in _joints)
-                {
-                    combined.SetJointLevel(joint, Tuned(values, _tuning));
-                }
-
-                _tuningPending = false;
-            }
-        }
-
-        public void Dispose()
-        {
-            if (_buffer != null)
-            {
-                _combiner.Register(add: null, remove: _buffer);
-                _buffer.Dispose();
-                _buffer = null;
-            }
-
-            // Disposing the scheduler disposes the combiner too; both may be disposed twice.
-            _scheduler.Dispose();
-        }
-
-        /// <summary>A joint's values changed by the user's tuning; the angle limits and radius stay. Pure.</summary>
-        internal static BlittableJointMutable Tuned(BlittableJointMutable joint, SwayTuning tuning)
-        {
-            (float stiffness, float drag, float gravity) = SwayTuning.Apply(joint.stiffnessForce, joint.dragForce, joint.gravityPower, tuning);
-            return new BlittableJointMutable(
-                stiffnessForce: stiffness,
-                gravityPower: gravity,
-                gravityDir: joint.gravityDir,
-                dragForce: drag,
-                radius: joint.radius,
-                angleLimitType: (float)joint.anglelimitType,
-                angleLimit1: joint.anglelimit1,
-                angleLimit2: joint.anglelimit2,
-                angleLimitOffset: joint.anglelimitOffset);
-        }
 
         /// <summary>Whether physics moves <paramref name="body"/> rather than its bone. Pure.</summary>
         internal static bool Sways(PMXRigidBody body)
@@ -259,7 +166,7 @@ namespace VirtualVessel.Avatar.Mmd
         /// objects made for chain ends, destroyed with the model.
         /// </summary>
         /// <param name="bodyTransforms">The objects Unity MMD Tools made for the rigid bodies, by index; they follow their bones.</param>
-        internal static MmdSpringBones Build(PMXModel model, Transform[] bones, Transform[] bodyTransforms, Transform root, List<Object> created)
+        internal static SpringBoneChains Build(PMXModel model, Transform[] bones, Transform[] bodyTransforms, Transform root, List<Object> created)
         {
             PMXRigidBody[] bodies = model.rigidBodies ?? Array.Empty<PMXRigidBody>();
             var bodyOfBone = new int[bones.Length];
@@ -311,7 +218,7 @@ namespace VirtualVessel.Avatar.Mmd
             }
 
             string summary = $"{bodies.Count(Sways)} swaying rigid bodies, {springs.Count} chains of {jointCount} joints";
-            return new MmdSpringBones(springs.ToArray(), root, summary);
+            return new SpringBoneChains(springs.ToArray(), root, summary);
         }
 
         private static PMXJoint? JointOf(PMXModel model, int body)

@@ -1,4 +1,5 @@
 using UnityEngine;
+using VirtualVessel.Avatar.SpringBones;
 
 namespace VirtualVessel.Avatar.Mmd
 {
@@ -10,9 +11,9 @@ namespace VirtualVessel.Avatar.Mmd
     [DefaultExecutionOrder(10001)]
     internal sealed class MmdSpringBoneDriver : MonoBehaviour
     {
-        private MmdSpringBones _springs;
+        private SpringBoneChains _springs;
 
-        public void Drive(MmdSpringBones springs)
+        public void Drive(SpringBoneChains springs)
         {
             _springs = springs;
         }

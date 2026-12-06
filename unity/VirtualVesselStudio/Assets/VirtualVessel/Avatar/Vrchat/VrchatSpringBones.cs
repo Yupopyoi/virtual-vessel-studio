@@ -6,115 +6,19 @@ using UniGLTF.SpringBoneJobs.Blittables;
 using UniGLTF.SpringBoneJobs.InputPorts;
 using Unity.Mathematics;
 using UnityEngine;
+using VirtualVessel.Avatar.SpringBones;
 using Object = UnityEngine.Object;
 
 namespace VirtualVessel.Avatar.Vrchat
 {
     /// <summary>
-    /// A VRChat avatar's PhysBones, run as VRM SpringBones on UniVRM's job system (VRChat avatar import
+    /// A VRChat avatar's PhysBones as VRM SpringBones (<see cref="SpringBoneChains"/>; VRChat avatar import
     /// detailed design 6.6, system design 7.3): each PhysBone becomes chains of joints with values mapped by
     /// <see cref="ToJoint"/>, and its colliders become SpringBone colliders. Runs after the pose and the
     /// face, as VRM's secondary motion does (avatar detailed design 8.3). Main thread only.
     /// </summary>
-    internal sealed class VrchatSpringBones : IDisposable, IAvatarSway
+    internal static class VrchatSpringBones
     {
-        // Longer frames are cut to this, so a hitch does not throw hair across the scene.
-        private const float MaxDeltaTime = 1f / 20f;
-
-        private readonly FastSpringBoneBufferCombiner _combiner = new FastSpringBoneBufferCombiner();
-        private readonly FastSpringBoneScheduler _scheduler;
-        private FastSpringBoneBuffer _buffer;
-
-        // Each moving joint with the values its PhysBone gave, which the user's tuning starts from.
-        private readonly (Transform Joint, BlittableJointMutable Values)[] _joints;
-        private SwayTuning _tuning = new SwayTuning();
-        private bool _tuningPending;
-
-        private VrchatSpringBones(FastSpringBoneSpring[] springs, Transform root, string summary)
-        {
-            _scheduler = new FastSpringBoneScheduler(_combiner);
-            Summary = summary;
-            SpringCount = springs.Length;
-            _joints = springs
-                .SelectMany(s => s.joints.Take(s.joints.Length - 1))
-                .Select(j => (j.Transform, j.Joint))
-                .ToArray();
-            if (springs.Length > 0)
-            {
-                _buffer = new FastSpringBoneBuffer(root, springs);
-                _combiner.Register(add: _buffer, remove: null);
-            }
-        }
-
-        /// <summary>How many chains run.</summary>
-        public int SpringCount { get; }
-
-        /// <summary>For diagnostics: how the PhysBones turned into chains.</summary>
-        internal string Summary { get; }
-
-        public bool HasSway => _joints.Length > 0;
-
-        /// <summary>The tuning in use, for tests.</summary>
-        internal SwayTuning Tuning => _tuning;
-
-        /// <summary>Changes every joint's values by <paramref name="tuning"/>, from the next frame.</summary>
-        public void SetSway(SwayTuning tuning)
-        {
-            _tuning = SwayTuning.Normalized(tuning);
-            _tuningPending = true;
-        }
-
-        /// <summary>A joint's values changed by the user's tuning; the angle limits and radius stay. Pure.</summary>
-        internal static BlittableJointMutable Tuned(BlittableJointMutable joint, SwayTuning tuning)
-        {
-            (float stiffness, float drag, float gravity) = SwayTuning.Apply(joint.stiffnessForce, joint.dragForce, joint.gravityPower, tuning);
-            return new BlittableJointMutable(
-                stiffnessForce: stiffness,
-                gravityPower: gravity,
-                gravityDir: joint.gravityDir,
-                dragForce: drag,
-                radius: joint.radius,
-                angleLimitType: (float)joint.anglelimitType,
-                angleLimit1: joint.anglelimit1,
-                angleLimit2: joint.anglelimit2,
-                angleLimitOffset: joint.anglelimitOffset);
-        }
-
-        /// <summary>Moves the chains by <paramref name="deltaTime"/> seconds.</summary>
-        public void Process(float deltaTime)
-        {
-            if (_buffer == null || deltaTime <= 0f)
-            {
-                return;
-            }
-
-            _scheduler.Schedule(Mathf.Min(deltaTime, MaxDeltaTime)).Complete();
-
-            // The combined buffer exists once a frame has run; the tuning waits for it.
-            if (_tuningPending && _combiner.Combined is FastSpringBoneCombinedBuffer combined)
-            {
-                foreach ((Transform joint, BlittableJointMutable values) in _joints)
-                {
-                    combined.SetJointLevel(joint, Tuned(values, _tuning));
-                }
-
-                _tuningPending = false;
-            }
-        }
-
-        public void Dispose()
-        {
-            if (_buffer != null)
-            {
-                _combiner.Register(add: null, remove: _buffer);
-                _buffer.Dispose();
-                _buffer = null;
-            }
-
-            // Disposing the scheduler disposes the combiner too; both may be disposed twice.
-            _scheduler.Dispose();
-        }
-
         /// <summary>
         /// SpringBone values for a PhysBone (provisional; detailed design 6.6, decision record): pull and,
         /// in the advanced integration, stiffness become the force back to the rest direction; spring (the
@@ -255,7 +159,7 @@ namespace VirtualVessel.Avatar.Vrchat
         /// transform of a <see cref="SpringObject"/>; <paramref name="created"/> receives the objects made
         /// for endpoints, destroyed with the model.
         /// </summary>
-        internal static VrchatSpringBones Build(VrchatMotionSetup setup, Transform root, Func<SpringObject, Transform> find, List<Object> created)
+        internal static SpringBoneChains Build(VrchatMotionSetup setup, Transform root, Func<SpringObject, Transform> find, List<Object> created)
         {
             return Build(new[] { (setup, find) }, root, created);
         }
@@ -264,7 +168,7 @@ namespace VirtualVessel.Avatar.Vrchat
         /// The same for several setups, each with how it finds its objects: the avatar's and its worn outfits'
         /// (avatar outfits detailed design 7). A bone already moved by an earlier setup stays with it.
         /// </summary>
-        internal static VrchatSpringBones Build(IReadOnlyList<(VrchatMotionSetup Setup, Func<SpringObject, Transform> Find)> parts, Transform root, List<Object> created)
+        internal static SpringBoneChains Build(IReadOnlyList<(VrchatMotionSetup Setup, Func<SpringObject, Transform> Find)> parts, Transform root, List<Object> created)
         {
             var springs = new List<FastSpringBoneSpring>();
             var claimed = new HashSet<Transform>();
@@ -278,7 +182,7 @@ namespace VirtualVessel.Avatar.Vrchat
 
             int jointCount = springs.Sum(s => s.joints.Length - 1);
             string summary = $"{physBones} PhysBones, {springs.Count} chains of {jointCount} joints, {colliders} colliders, {skipped} left out";
-            return new VrchatSpringBones(springs.ToArray(), root, summary);
+            return new SpringBoneChains(springs.ToArray(), root, summary);
         }
 
         private static int AddSprings(VrchatMotionSetup setup, Func<SpringObject, Transform> find, List<FastSpringBoneSpring> springs, HashSet<Transform> claimed, List<Object> created)

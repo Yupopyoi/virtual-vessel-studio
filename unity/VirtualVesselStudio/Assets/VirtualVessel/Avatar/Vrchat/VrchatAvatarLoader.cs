@@ -8,6 +8,7 @@ using UnityEngine;
 using VirtualVessel.Avatar.Fbx;
 using VirtualVessel.Avatar.Outfits;
 using VirtualVessel.Avatar.UnityAssets;
+using VirtualVessel.Avatar.SpringBones;
 using Object = UnityEngine.Object;
 
 namespace VirtualVessel.Avatar.Vrchat
@@ -235,7 +236,7 @@ namespace VirtualVessel.Avatar.Vrchat
         {
             var created = new List<Object>();
             FbxSceneObjects objects = null;
-            VrchatSpringBones springs = null;
+            SpringBoneChains springs = null;
             try
             {
                 AvatarShaderCatalog catalog = AvatarShaderCatalog.Load();

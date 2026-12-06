@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using UnityEngine;
+using VirtualVessel.Avatar.SpringBones;
 using Object = UnityEngine.Object;
 
 namespace VirtualVessel.Avatar.Mmd
@@ -9,7 +10,7 @@ namespace VirtualVessel.Avatar.Mmd
     /// One MMD model read from its zip: the objects the PMX reader built, the normalized skeleton, the
     /// expressions and gaze, the swaying parts, and everything made for it. The reader's own runtime moves
     /// the bones that follow others (inherited rotation, IK) after this applies the pose, and then the
-    /// swaying parts run as SpringBones (<see cref="MmdSpringBones"/>). Disposing destroys everything it made.
+    /// swaying parts run as SpringBones (<see cref="MmdSpringBones"/>, <see cref="SpringBoneChains"/>). Disposing destroys everything it made.
     /// </summary>
     internal sealed class MmdAvatarModel : IAvatarModel, IAvatarSway
     {
@@ -17,12 +18,12 @@ namespace VirtualVessel.Avatar.Mmd
         private readonly HumanoidRig _rig;
         private readonly MmdExpressions _expressions;
         private readonly BlendShapeFaceShapes _faceShapes;
-        private readonly MmdSpringBones _springs;
+        private readonly SpringBoneChains _springs;
         private readonly IReadOnlyList<Renderer> _renderers;
         private readonly List<Object> _created;
 
         public MmdAvatarModel(
-            GameObject root, HumanoidRig rig, MmdExpressions expressions, BlendShapeFaceShapes faceShapes, MmdSpringBones springs, IReadOnlyList<Renderer> renderers, AvatarModelInfo info, List<Object> created)
+            GameObject root, HumanoidRig rig, MmdExpressions expressions, BlendShapeFaceShapes faceShapes, SpringBoneChains springs, IReadOnlyList<Renderer> renderers, AvatarModelInfo info, List<Object> created)
         {
             _root = root != null ? root : throw new ArgumentNullException(nameof(root));
             _rig = rig ?? throw new ArgumentNullException(nameof(rig));
@@ -54,7 +55,7 @@ namespace VirtualVessel.Avatar.Mmd
         public bool HasSway => _springs.HasSway;
 
         /// <summary>For diagnostics and tests: the swaying parts.</summary>
-        internal MmdSpringBones Springs => _springs;
+        internal SpringBoneChains Springs => _springs;
 
         public void SetSway(SwayTuning tuning)
         {
