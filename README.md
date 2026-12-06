@@ -137,7 +137,7 @@ What differs by kind:
 - Choose the distributed zip as it is, without extracting it. The app reads the PMX and the images in it.
 - When the zip has several PMX files (a light version, for example), the one that is not the light version is loaded.
 - A PMX states no terms of use. The confirmation screen shows what this model can use and the names of files in the zip such as readme. Be sure to check the terms on the distribution page or in the readme.
-- Hair and clothes sway with the same physics as in MMD. The eyes move with the bone for both eyes, as MMD motions move them.
+- Hair and clothes sway as the model sets them up to. You can adjust the sway under **Sway** in the **Avatar** card. The eyes move with the bone for both eyes, as MMD motions move them.
 - Motions (VMD), the model's own initial expression settings, and the older PMD format cannot be used in the current version. For a model in a folder, put it into a zip before choosing it.
 - Loading takes a few seconds.
 
