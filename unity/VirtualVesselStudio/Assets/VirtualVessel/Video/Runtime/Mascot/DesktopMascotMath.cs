@@ -5,8 +5,11 @@ namespace VirtualVessel.Video.Mascot
     /// <summary>The desktop mascot's sizes and how its camera frames the avatar (desktop mascot design). Pure.</summary>
     public static class DesktopMascotMath
     {
-        /// <summary>The window heights the menu steps through, in physical pixels.</summary>
-        public static readonly int[] Heights = { 200, 260, 320, 420, 540, 700, 900, 1100, 1400 };
+        /// <summary>
+        /// The window heights the menu steps through, in physical pixels. 1800 and 2200 are for large screens
+        /// such as 4K (user's request, 2026-12-06).
+        /// </summary>
+        public static readonly int[] Heights = { 200, 260, 320, 420, 540, 700, 900, 1100, 1400, 1800, 2200 };
 
         /// <summary>The height the mascot starts at, 540 px.</summary>
         public const int DefaultSizeIndex = 4;
