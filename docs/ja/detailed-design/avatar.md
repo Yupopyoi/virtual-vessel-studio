@@ -107,7 +107,6 @@ flowchart LR
 | `BodyTarget` | Class | アバターの上半身に出すもの：骨ごとの回転と、観測が見た部位。毎Frame使い回す |
 | `MotionTiming` | Static Class | 顔、体、手が共有する時間の扱い：観測への移り方と、見失ったときの表示の強さ（純粋関数、7.3、8.4） |
 | `ObservationClock` | Class | 1つの部位の観測の時間：最新の観測を撮った時刻と届いた時刻、その観測へどこまで移ったか（7.3）。顔、体、左右の手がそれぞれ持つ。`FrameClock`は前のFrameからの秒数だけで、その後の段階が使う |
-| `ObservationPlayback` | Class | Trackingの観測を、画像を撮った時刻から少しの一定の遅れで再生し、各部位の次の観測を、その動きが始まるときに渡す（7.3）。`AvatarService`が持つ |
 | `ExpressionMapping` | Class | 表情の値（`FaceShape`）から表情への変換の設定（7.4） |
 | `FaceFeatures` | Struct（internal） | 顔の値を曲線に1度だけ通した結果。顔全体の表情、部位ごとの値、Expression Signalは、すべてこれから求める（7.4） |
 | `ExpressionController` | Class | 表情と視線の適用：部位ごと、または顔全体の表情。モデルにないまばたきの置き換え |
@@ -199,16 +198,7 @@ classDiagram
             +Tick(now) float
             +IsNew(timestamp) bool
             +Arrive(fresh, timestamp, now)
-            +ProgressAtStartOf(fresh, timestamp, now) float
             +Progress(now) float
-        }
-        class ObservationPlayback {
-            +TrackingFrame Current
-            +double Delay
-            +Update(TrackingFrame live, double now) double
-            +TargetDelay(sampledAt, samples, count, since, scratch)$ double
-            +NextDelay(delay, target, elapsed)$ double
-            +HandOverAt(timestamp, previous)$ double
         }
         class BodyMotion {
             +BodyTarget Current
@@ -309,7 +299,6 @@ classDiagram
     AvatarService --> ITrackingSource : reads
     AvatarService --> IAvatarModel : Apply()
     AvatarService *-- AvatarController
-    AvatarService *-- ObservationPlayback
     AvatarService *-- StreamedAvatarProfile
     AvatarService ..> ExpressionMapping : For(tuning)
     AvatarController *-- FaceMotion
@@ -559,10 +548,7 @@ VRMには、作者がアバターの使い方の条件を書く（アバター�
 
 ### 7.3 観測の間の補間
 
-- 観測は、その画像を撮った時刻から少し遅らせて再生する（`ObservationPlayback`、`AvatarService`が使う）。動きのClassは、Frameの時刻の代わりにこの再生の時刻で動く。各部位の次の観測は、再生がその観測へ向かう動きの始まり（1つ前の観測の時刻）に来たときに渡す。そのため、どの動きも1つの観測の時刻から次の観測の時刻までを、画像を撮った時計で動く。届いた時点で動かすと、観測ごとに速くなっては止まった。利用者のCameraでは、観測は画像を撮ってから0〜38ms後にAvatarへ届き（2026-12-06）、長い三つ編みを持つ頭では、どのなめらかさの段階でも消えない細かく速い震えに見えていた。
-- 遅らせる時間は、直近2秒の観測の95%を待つ長さとする。待つ時間は、1つの観測を撮ってから次の観測が届くまで。変化には実時間の5%までの速さで追従し（再生は最大5%遅く、または速く進む）、最初は一度に合わせ、0.25秒を上限とする。利用者の記録2本で測ると、Frameごとの頭の速さの変化は届いた時点で動かす場合の35〜39%に下がり、遅れは18〜27ms増えた（利用者は約33msまで許容。すべての観測を待つと、さらに約10ms遅れるわりに減り方は小さかった）。
-- 見失った部位はすぐに渡し、アバターは先へ再生せず表示を保つ。待っている観測は捨てる。
-- 描画するFrameごとに、表示する値を、渡された最新の観測へ1観測間隔かけて動かす（回転は球面補間）。動きは、その時点で前の動きが来ているところから始める。再生するときは、それは1つ前の観測そのもので、その観測への動きは次の動きが始まるときに終わる。再生しないとき（テストのように動きのClassだけを使うとき）は、観測が届く前のFrameから時間を数えるので、観測が届いたFrameも1Frame分動く（届いたFrameから数えると、そのFrameが前のFrameと同じ表示になり、30回/秒の観測を60 fpsで描くと1Frameおきにしか動かなかった）。どのFrameも、前の表示と渡された最新の観測の間にある。
+- 描画するFrameごとに、表示する値を、最新の観測へ1観測間隔かけて動かす（回転は球面補間）。動かし始めるのは、観測が届く前のFrameで表示していた値からで、時間もそのFrameから数える。観測が届いたFrameも1Frame分動く（届いたFrameから数えると、そのFrameが前のFrameと同じ表示になり、30回/秒の観測を60 fpsで描くと1Frameおきにしか動かず、頭がカクカク動き、髪や服の物理がそれに小突かれて震えていた）。どのFrameも、前の表示と最新の観測の間にある。遅れは1観測間隔分増える（30回/秒で約33ms）。
 - 動かす時間は2つの観測の間の時間とし、1/120秒〜0.2秒に収める。
 - 次の観測が遅れたときは、最新の観測で止まる（先の予測はしない）。
 - 顔（`FaceMotion`）、上半身（`BodyMotion`）、手のひらと指（`HandMotion`）に使う。時間の扱いは`MotionTiming`で共有し、各部位の観測の管理は`ObservationClock`で行う。毎Frameに従う腕の回避（7.6）と腕の回る速さの上限（7.8）は、`FrameClock`を使う。
@@ -739,7 +725,7 @@ VRMには、作者がアバターの使い方の条件を書く（アバター�
 ### 8.3 毎Frameの適用
 
 - Avatar CameraがRenderingする前に、次の順で行う（`LateUpdate`相当、`IFrameLoop`の後段）：
-  1. `ITrackingSource.Current`を読む。Trackingは、Avatarより先に毎Frameの処理（`IFrameLoop`）へ登録されるため、同じFrameに更新した観測を読める。`ObservationPlayback`がそれを受け取り、再生の時刻と、それまでに渡す部位を返す（7.3）。以下の段階はそれを使う。
+  1. `ITrackingSource.Current`を読む。Trackingは、Avatarより先に毎Frameの処理（`IFrameLoop`）へ登録されるため、同じFrameに更新した観測を読める。
   2. `AvatarController`：顔（`FaceMotion`：観測の間の補間、見失ったときの扱い、`ExpressionMapping`）と、首と頭の向き。上半身（`BodyMotion`：補間、見失った部位の戻し、`PoseRetargeting`）を骨へ設定し、首は胴の上端から頭へ回す（段階5）。骨へ設定する前に、腕を頭と胴から出す（`ArmClearance`、7.6）。
   3. `ExpressionController`：表情と視線。
   4. UniVRMの処理（Control Rigの反映、Expression、LookAt、SpringBone）を明示的に1回呼ぶ。UniVRMの自動の更新は止め、順序をこちらで決める（SpringBoneが姿勢の後に動くようにするため）。
@@ -795,7 +781,6 @@ public sealed class AvatarSettings
 | `Avatar/Load` | Timer | 読み込みの時間 |
 | `Avatar/LoadLongestFrame` | Timer | 読み込み中に最も長かったFrame |
 | `Avatar/Apply` | Timer | 毎Frameの姿勢と表情の適用の時間 |
-| `Avatar/PlaybackDelayMs` | Gauge | 観測の再生の遅れ（7.3）、ms |
 
 - 利用者へ伝える問題（`AvatarProblem`）：`NotVrm`（VRMのファイルではありません）、`TooLarge`、`MissingBones`（このモデルは人の形の骨がそろっていないため使えません）、`LoadFailed`（アバターを読み込めませんでした）、`AlreadyImported`、`StorageFailed`（保存できませんでした。保存先の空きを確認）。
 
@@ -838,8 +823,6 @@ public sealed class AvatarSettings
 | PlayMode | 実際のVRMを読み込み、骨と表情がそろうこと、破棄で漏れがないこと。Repositoryに入れられる小さなTest用のモデルがあれば使い、なければ利用者から渡されたサンプル（Repository外）で`[Explicit]` |
 | 実機 | カメラ、MediaPipe、アバターをつないで目視で確かめる（デモブランチ） |
 | 性能 | 読み込みの時間と最も長いFrame、毎Frameの適用の時間 |
-
-観測の再生のTest（2026-12-06）：`ObservationPlaybackTests`（EditMode。遅れは直近の待つ時間の95%を待ち、上限を超えない。変化は速さの上限まで。観測は動きが始まるときに渡す。一定の間隔で撮り0〜35ms遅れて届く頭は、毎Frame同じだけ回る（届いた時点で動かすと、Frameごとに0°から0.25°超まで変わる）。見失った顔はすぐ渡す）。
 
 腕の回る速さの上限のTest（2026-10-24）：`SteadyMotionTests`（EditMode。上限内の回転はそのまま、向きとねじれをそれぞれの上限で止める、胴は止めない）、`VrmRecordingTests.Body_OnTheRecordings_MovesSteadily`（Explicit。開発者の記録で、骨ごとの1Frameの最大の回転、15°を超えた回数、揺れ、最悪の瞬間とトラッキングだけの回転）。
 
@@ -905,7 +888,7 @@ Assets/VirtualVessel/Avatar/
 │  │                        FingerPose, FingerRetargeting
 │  ├─ Expression/           ExpressionCurve, ExpressionMapping, FaceFeatures, ExpressionController, ExpressionSignal, FaceTarget, FaceTuning, FacePart, FacePartProfile
 │  └─ Runtime/              AvatarController, FaceMotion, BodyMotion, HandMotion, ClearanceMotion, SteadyMotion, MotionTiming,
-│                           ObservationClock, FrameClock, ObservationPlayback
+│                           ObservationClock, FrameClock
 ├─ Vrm/                                       VirtualVessel.Avatar.Vrm（UniVRMを参照する唯一のAssembly）
 │  ├─ VrmAvatarLoader.cs
 │  ├─ VrmAvatarModel.cs     IAvatarModel。UniVRMの自動の更新を止め、Applyで処理する
