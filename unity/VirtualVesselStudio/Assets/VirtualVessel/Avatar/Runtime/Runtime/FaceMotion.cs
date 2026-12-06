@@ -74,15 +74,7 @@ namespace VirtualVessel.Avatar
                 FaceTarget.Lerp(_to, _observed, face.Confidence, _observed);
             }
 
-            if (fresh)
-            {
-                _from.CopyFrom(_observed);
-            }
-            else
-            {
-                FaceTarget.Lerp(_from, _to, _clock.ProgressAtStartOf(fresh, face.Timestamp, now), _from);
-            }
-
+            _from.CopyFrom(fresh ? _observed : _shown);
             _to.CopyFrom(_observed);
             _clock.Arrive(fresh, face.Timestamp, now);
         }

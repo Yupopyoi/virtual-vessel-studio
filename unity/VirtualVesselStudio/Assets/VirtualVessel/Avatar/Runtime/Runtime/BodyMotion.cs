@@ -190,15 +190,7 @@ namespace VirtualVessel.Avatar
                 BodyTarget.Lerp(_to, _observed, body.Confidence, _observed);
             }
 
-            if (fresh)
-            {
-                _from.CopyFrom(_observed);
-            }
-            else
-            {
-                BodyTarget.Lerp(_from, _to, _clock.ProgressAtStartOf(fresh, body.Timestamp, now), _from);
-            }
-
+            _from.CopyFrom(fresh ? _observed : _shown);
             _to.CopyFrom(_observed);
             _clock.Arrive(fresh, body.Timestamp, now);
         }
