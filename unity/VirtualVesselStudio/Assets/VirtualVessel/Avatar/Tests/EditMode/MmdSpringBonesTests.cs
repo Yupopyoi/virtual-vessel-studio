@@ -11,6 +11,14 @@ namespace VirtualVessel.Avatar.Tests
     public sealed class MmdSpringBonesTests
     {
         [Test]
+        public void OnlyRigidBodiesPhysicsMoves_Sway()
+        {
+            Assert.That(MmdSpringBones.Sways(new PMXRigidBody { mode = PMXRigidBody.Mode.Kinetic }), Is.False, "follows its bone");
+            Assert.That(MmdSpringBones.Sways(new PMXRigidBody { mode = PMXRigidBody.Mode.Dynamic }), Is.True);
+            Assert.That(MmdSpringBones.Sways(new PMXRigidBody { mode = PMXRigidBody.Mode.DynamicBoneAligned }), Is.True);
+        }
+
+        [Test]
         public void Chains_FollowTheFirstSwayingChild_AndBranchesStartTheirOwn()
         {
             // 0 head; 1-3 a braid from the head; 4 a second strand from 2; 5 an ornament the braid carries.

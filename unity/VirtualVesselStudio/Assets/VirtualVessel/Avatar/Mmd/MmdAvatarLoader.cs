@@ -81,7 +81,6 @@ namespace VirtualVessel.Avatar.Mmd
                 strictVersion = false,
             };
 
-            int frameRate = UnityEngine.Application.targetFrameRate;
             PMXImportResult result;
             try
             {
@@ -99,7 +98,7 @@ namespace VirtualVessel.Avatar.Mmd
             List<Object> created = CreatedBy(result);
             try
             {
-                return Model(result, contents, frameRate, created);
+                return Model(result, contents, created);
             }
             catch
             {
@@ -113,17 +112,15 @@ namespace VirtualVessel.Avatar.Mmd
             }
         }
 
-        private static IAvatarModel Model(PMXImportResult result, MmdPackageContents contents, int frameRate, List<Object> created)
+        private static IAvatarModel Model(PMXImportResult result, MmdPackageContents contents, List<Object> created)
         {
             GameObject root = result.root;
             Transform rootTransform = root.transform;
 
-            // The reader's runtime asks for 60 fps when it starts; the application's own rate stays.
-            root.AddComponent<MmdFrameRateGuard>().Keep(frameRate);
-
             MmdMaterials.ShadeAsToons(result.model.materials, result.texturesByIndex, result.materials);
 
-            // The swaying parts run as SpringBones in place of the reader's Bullet physics (detailed design chapter 7).
+            // The swaying parts run as SpringBones in place of the reader's Bullet physics (detailed design
+            // chapter 7). Without live physics its runtime no longer asks for 60 fps when it starts either.
             foreach (MMDTransformManager manager in root.GetComponentsInChildren<MMDTransformManager>(true))
             {
                 manager.livePhysics = false;
