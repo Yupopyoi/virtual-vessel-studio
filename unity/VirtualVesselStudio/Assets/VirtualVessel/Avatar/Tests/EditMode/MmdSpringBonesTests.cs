@@ -65,10 +65,10 @@ namespace VirtualVessel.Avatar.Tests
             BlittableJointMutable loose = MmdSpringBones.ToJoint(body, tip);
             BlittableJointMutable free = MmdSpringBones.ToJoint(body, null);
 
-            Assert.That(held.stiffnessForce, Is.EqualTo(4f).Within(1e-4f));
-            Assert.That(loose.stiffnessForce, Is.InRange(1f, held.stiffnessForce));
-            Assert.That(free.stiffnessForce, Is.EqualTo(1f));
-            Assert.That(held.dragForce, Is.EqualTo(0.8f).Within(1e-3f));
+            Assert.That(held.stiffnessForce, Is.EqualTo(2f).Within(1e-4f));
+            Assert.That(loose.stiffnessForce, Is.InRange(0.5f, held.stiffnessForce));
+            Assert.That(free.stiffnessForce, Is.EqualTo(0.5f));
+            Assert.That(held.dragForce, Is.EqualTo(0.6f).Within(1e-3f));
             Assert.That(held.radius, Is.EqualTo(0.04f));
             Assert.That(held.gravityDir.y, Is.EqualTo(-1f));
         }

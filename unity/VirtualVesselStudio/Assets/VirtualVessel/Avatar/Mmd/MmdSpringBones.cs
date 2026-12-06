@@ -131,8 +131,8 @@ namespace VirtualVessel.Avatar.Mmd
         internal static BlittableJointMutable ToJoint(PMXRigidBody body, PMXJoint? joint)
         {
             float spring = joint.HasValue ? math.cmax(math.abs(joint.Value.springRotation)) : 0f;
-            float stiffness = 1f + (3f * Mathf.Clamp01(Mathf.Log10(1f + spring) / Mathf.Log10(501f)));
-            float drag = 0.4f + (0.4f * Mathf.Clamp01(body.angularDamping));
+            float stiffness = 0.5f + (1.5f * Mathf.Clamp01(Mathf.Log10(1f + spring) / Mathf.Log10(501f)));
+            float drag = 0.2f + (0.4f * Mathf.Clamp01(body.angularDamping));
             return new BlittableJointMutable(
                 stiffnessForce: stiffness,
                 gravityPower: 0.25f * stiffness,
