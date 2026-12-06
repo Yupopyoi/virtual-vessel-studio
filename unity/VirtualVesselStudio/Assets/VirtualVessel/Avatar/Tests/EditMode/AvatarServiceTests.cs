@@ -435,7 +435,10 @@ namespace VirtualVessel.Avatar.Tests
             Assert.That(_service.Adjustments.Value.HasSway, Is.True);
             Assert.That(_service.Adjustments.Value.Chosen[AvatarExpression.Happy], Is.EqualTo("smile"), "the model's own guess");
 
-            _service.SetSway(new SwayTuning { Softness = 0.5f, Weight = -2f });
+            Assert.That(_service.Adjustments.Value.SwayParts, Is.EqualTo(new[] { "Hair", "Ear" }));
+
+            // "Tail" is not on this model: kept all the same, as another outfit may bring it back.
+            _service.SetSway(new SwayTuning { Softness = 0.5f, Weight = -2f }.WithPart("Hair", 0.3f, 0f).WithPart("Tail", 0f, 0.2f));
             _service.SetExpressionClip(AvatarExpression.Happy, "grin");
             _service.SetExpressionClip(AvatarExpression.Sad, null);
 
@@ -450,6 +453,9 @@ namespace VirtualVessel.Avatar.Tests
 
             var model = (FakeModel)_service.Model;
             Assert.That(model.Sway.Softness, Is.EqualTo(0.5f));
+            Assert.That(model.Sway.PartOf("Hair").Softness, Is.EqualTo(0.3f));
+            Assert.That(model.Sway.PartOf("Tail").Weight, Is.EqualTo(0.2f));
+            Assert.That(_service.Adjustments.Value.Sway, Is.EqualTo(model.Sway));
             Assert.That(model.ClipOf(AvatarExpression.Happy), Is.EqualTo("grin"));
             Assert.That(model.ClipOf(AvatarExpression.Sad), Is.Null, "an empty name in the profile shows none");
         }
@@ -551,6 +557,50 @@ namespace VirtualVessel.Avatar.Tests
             Assert.That(SwayTuning.Apply(2f, 0.4f, 0.1f, new SwayTuning { Weight = 1f }).Gravity, Is.EqualTo(2.1f).Within(1e-5f));
             Assert.That(SwayTuning.Apply(2f, 0.4f, 0.1f, new SwayTuning { Weight = -1f }).Gravity, Is.EqualTo(0f), "never below zero");
             Assert.That(SwayTuning.Normalized(null).IsNeutral, Is.True);
+        }
+
+        [Test]
+        public void SwayTuning_APartAddsToTheWhole_AndAPartThatChangesNothingIsLeftOut()
+        {
+            SwayTuning tuning = new SwayTuning { Softness = 0.4f, Weight = -0.2f }.WithPart("髪", 0.8f, 0.5f);
+
+            SwayTuning hair = tuning.For("髪");
+            Assert.That(hair.Softness, Is.EqualTo(1f), "held within range");
+            Assert.That(hair.Weight, Is.EqualTo(0.3f).Within(1e-6f));
+            Assert.That(tuning.For("耳"), Is.EqualTo(new SwayTuning { Softness = 0.4f, Weight = -0.2f }), "a part left out sways as the whole");
+            Assert.That(tuning.For(null).Parts, Is.Empty);
+
+            SwayTuning reset = tuning.WithPart("髪", 0f, 0f);
+            Assert.That(reset.Parts, Is.Empty);
+            Assert.That(reset, Is.EqualTo(new SwayTuning { Softness = 0.4f, Weight = -0.2f }));
+            Assert.That(tuning.WithWhole(0f, 0f).PartOf("髪").Softness, Is.EqualTo(0.8f), "the parts stay");
+            Assert.That(tuning, Is.Not.EqualTo(reset));
+            Assert.That(SwayTuning.Normalized(new SwayTuning { Parts = null }).Parts, Is.Empty, "a profile written before parts existed");
+        }
+
+        [TestCase("髪1_L", "髪")]
+        [TestCase("髪2_R", "髪")]
+        [TestCase("左耳", "耳")]
+        [TestCase("耳_右", "耳")]
+        [TestCase("前髪３", "前髪")]
+        [TestCase("Hair_01_L", "Hair")]
+        [TestCase("hair.003.R", "hair")]
+        [TestCase("EarLeft", "Ear")]
+        [TestCase("LeftEar", "Ear")]
+        [TestCase("SkirtR", "Skirt")]
+        [TestCase("Skirt_Front_2", "Skirt_Front")]
+        [TestCase("Collar", "Collar")]
+        [TestCase("L", "L")]
+        [TestCase("12", "12")]
+        public void SwayParts_NameAChainAfterItsFirstBone_WithoutNumbersOrSide(string bone, string part)
+        {
+            Assert.That(SwayParts.KeyOf(bone), Is.EqualTo(part));
+        }
+
+        [Test]
+        public void SwayParts_AreEachListedOnce_InTheirOrder()
+        {
+            Assert.That(SwayParts.Of(new[] { "耳_L", "髪1", "耳_R", "髪2" }), Is.EqualTo(new[] { "耳", "髪" }));
         }
 
         private sealed class FakeLoader : IAvatarLoader, IAvatarVariantLoader, IAvatarOutfitLoader
@@ -742,6 +792,8 @@ namespace VirtualVessel.Avatar.Tests
             }
 
             public bool HasSway => true;
+
+            public IReadOnlyList<string> SwayParts { get; } = new[] { "Hair", "Ear" };
 
             public SwayTuning Sway { get; private set; }
 

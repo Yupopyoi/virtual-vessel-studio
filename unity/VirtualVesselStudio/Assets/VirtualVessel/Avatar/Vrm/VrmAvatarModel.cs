@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.Linq;
 using UniGLTF;
 using UniGLTF.SpringBoneJobs.Blittables;
@@ -22,7 +23,8 @@ namespace VirtualVessel.Avatar.Vrm
         private readonly RuntimeGltfInstance _gltf;
         private readonly VrmAvatarRig _rig;
         private readonly BlendShapeFaceShapes _faceShapes;
-        private readonly VRM10SpringBoneJoint[] _joints;
+        // Each moving joint with the part its spring belongs to; a joint in two springs keeps the first.
+        private readonly (VRM10SpringBoneJoint Joint, string Part)[] _joints;
         private SwayTuning _sway = new SwayTuning();
         private int _swayFrames;
 
@@ -38,9 +40,15 @@ namespace VirtualVessel.Avatar.Vrm
             Expressions = new VrmAvatarExpressions(runtime, _instance.Vrm != null ? _instance.Vrm.LookAt : null);
             var faceShapes = new BlendShapeFaceShapes(_instance.GetComponentsInChildren<SkinnedMeshRenderer>(true));
             _faceShapes = faceShapes.Names.Count > 0 ? faceShapes : null;
-            _joints = _instance.SpringBone != null
-                ? _instance.SpringBone.Springs.SelectMany(s => s.Joints).Where(j => j != null).Distinct().ToArray()
-                : Array.Empty<VRM10SpringBoneJoint>();
+            var springs = _instance.SpringBone != null
+                ? _instance.SpringBone.Springs.Select(s => s.Joints.Where(j => j != null).ToArray()).Where(j => j.Length > 0).ToArray()
+                : Array.Empty<VRM10SpringBoneJoint[]>();
+            _joints = springs
+                .SelectMany(joints => joints.Select(j => (Joint: j, Part: global::VirtualVessel.Avatar.SwayParts.KeyOf(joints[0].name))))
+                .GroupBy(j => j.Joint)
+                .Select(g => g.First())
+                .ToArray();
+            SwayParts = global::VirtualVessel.Avatar.SwayParts.Of(springs.Select(joints => joints[0].name));
 
             // Before anything poses it, while the meshes and the rig are in the reference pose.
             BodyShape = MeasureBody();
@@ -99,9 +107,9 @@ namespace VirtualVessel.Avatar.Vrm
             if (_swayFrames > 0)
             {
                 _swayFrames--;
-                foreach (VRM10SpringBoneJoint joint in _joints)
+                foreach ((VRM10SpringBoneJoint joint, string part) in _joints)
                 {
-                    _instance.Runtime.SpringBone.SetJointLevel(joint.transform, Tuned(joint.Blittable, _sway));
+                    _instance.Runtime.SpringBone.SetJointLevel(joint.transform, Tuned(joint.Blittable, _sway.For(part)));
                 }
             }
 
@@ -110,6 +118,8 @@ namespace VirtualVessel.Avatar.Vrm
         }
 
         public bool HasSway => _joints.Length > 0;
+
+        public IReadOnlyList<string> SwayParts { get; }
 
         public void SetSway(SwayTuning tuning)
         {

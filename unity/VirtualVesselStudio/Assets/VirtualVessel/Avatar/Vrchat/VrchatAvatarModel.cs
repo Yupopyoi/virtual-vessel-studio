@@ -126,6 +126,8 @@ namespace VirtualVessel.Avatar.Vrchat
 
         public bool HasSway => _motion.Springs.HasSway;
 
+        public IReadOnlyList<string> SwayParts => _motion.Springs.Parts;
+
         public void SetSway(SwayTuning tuning)
         {
             _motion.Springs.SetSway(tuning);
