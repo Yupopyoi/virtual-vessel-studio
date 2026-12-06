@@ -626,7 +626,7 @@ How much a face moves differs from person to person, so the user can change the 
 | Smile | The smile curve |
 
 - Winks are off by default: both eyes always close together, as winks are easily misread.
-- Each value is a sensitivity (0.5 to 3, shown as 50 to 300%) that divides both ends of the curves. A value outside the range is read as the nearest end.
+- Each value is a sensitivity (0.5 to 3, shown as 50 to 300%; the gaze from 0.1, 10%) that divides both ends of the curves. A value outside the range is read as the nearest end. The gaze goes lower because on some models, such as MMD models, the eyes move far for a small turn (`FaceTuning.MinOf`).
 - The tuning belongs to the user, not to a model, and stays when the avatar changes. It is saved in `avatar-settings.json` (chapter 10).
 - A change applies to the avatar in use from the next observation. The tuning screen is UI `setup.md` chapter 9.
 - `IAvatarExpressions.CustomNames` exists so a method passing values straight through can be added later for Perfect Sync models (chapter 17).

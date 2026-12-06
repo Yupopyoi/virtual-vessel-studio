@@ -102,7 +102,7 @@ How much a face moves differs from person to person, so the user can change the 
 | Smile | The smile curve |
 
 - Winks are easily misread, for example when one eye narrows as the head turns, so the user chooses (user's decision, 2026-10-21). They are off by default, and both eyes always close together.
-- Each value is a sensitivity (0.5 to 3, shown as 50 to 300%) that divides both ends of the curves: 2 gives the same expression for half the movement. A value outside the range (such as a hand-edited file) is read as the nearest end.
+- Each value is a sensitivity (0.5 to 3, shown as 50 to 300%; the gaze from 0.1, 10%, user's request, 2026-12-05) that divides both ends of the curves: 2 gives the same expression for half the movement. A value outside the range (such as a hand-edited file) is read as the nearest end.
 - The tuning belongs to the user and stays when the avatar changes (user's decision, 2026-10-20). It is saved in `avatar-settings.json` (chapter 10). The expression mapping and tracking corrections in system design 7.2's Avatar Profile are specific to a model. How much a person's face moves depends on the person, not the model, so it is not kept in the Avatar Profile.
 - A change applies to the avatar in use at once (from the next observation). The tuning screen is UI `setup.md` chapter 9.
 - `IAvatarExpressions.CustomNames` exists so a method passing values straight through can be added later for models that have their own 52 ARKit expressions (Perfect Sync) (chapter 17).
