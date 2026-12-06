@@ -877,7 +877,7 @@ flowchart LR
 
 **Cropping (enlarging part of the video)**
 
-- Turning the mouse wheel over a selected frame zooms the video inside without changing the frame size, centered on the pointer.
+- Turning the mouse wheel over a selected frame zooms the video inside without changing the frame size, centered on the pointer. A frame that cannot crop (the avatar, Stage detailed design 7.2) changes its size instead, both larger and smaller, keeping its aspect ratio and the point under the pointer (`FrameEditMath.ZoomPlacement`). It stops at the minimum size of a resize and, for a frame that may leave the screen, at 4 times the stream screen; otherwise it stays on screen.
 - A zoomed video can be panned by dragging with the middle button, or by dragging while holding `Space`.
 - To crop edges, switch to "crop mode". It can be switched with the mode switch at the top left of the preview, the `C` key, a double-click on the frame, or the right-click menu. A double-click while cropping returns to layout mode, the same way it entered. A double-click is two presses on the same frame within 0.5 seconds and 6px (`FrameCanvasMath.IsDoubleClick`). The platform click count is not used, because it also counts a single press right after a press elsewhere, such as on the mode switch.
 - In crop mode the frame being cropped wins over frames in front of it, and a press on its faint whole video keeps crop mode, so the mode never changes back by surprise (`FrameCanvasMath.CropPressAt`). The whole video counts only on the stream screen: a zoomed video reaching past it held the background around the preview too, so pressing outside could not end crop mode (the user's review, 2026-11-15).
@@ -1007,7 +1007,7 @@ public interface IFrameSource
 
 - Crop mode is a state of the selected frame, held in `FrameCanvas.CropMode`. A change of selection or locking the frame returns to placement mode.
 - In crop mode the video is shown faintly where the whole video would be (`FrameEditMath.VideoPlacement`). Without `IFrameSource.Video`, only an outline is shown there. A zoomed video can be larger than the stream screen, so only the part on the stream screen is shown, never covering the rest of the UI.
-- A burst of mouse-wheel steps previews each step with `PreviewLayout` and commits once when the wheel has been still for 0.4 seconds. `FrameCanvasMath.CropPivot` gives the zoom center, mirrored for a flipped frame.
+- A burst of mouse-wheel steps previews each step with `PreviewLayout` and commits once when the wheel has been still for 0.4 seconds. `FrameCanvasMath.CropPivot` gives the zoom center, mirrored for a flipped frame. For a frame whose `IFrameSource.CanCrop` is false, the wheel changes `Placement` with `FrameEditMath.ZoomPlacement` around the pointer on the stream screen, and the readout shows the size without a zoom percentage.
 - "Reset crop" uses `FrameEditMath.Uncrop`: the frame grows to the whole video while the video keeps its size on the stream screen.
 
 **Undo**
@@ -1134,7 +1134,7 @@ USS cannot compute colors, so precomputed values are generated for each palette 
 | EditMode | `PreviewMath` (16:9 size, number texts, frame rate status) (9.9) |
 | PlayMode | `StreamPreview` 16:9, video and numbers, the empty state, entering and leaving full screen (button, `F`, `Esc`), `Esc` clearing the selection first (9.9) |
 | PlayMode | `LayerList` order, names, states, and shared selection; reordering by drag and undoing it; keyboard; hidden videos; `ShowVideos` stacking and cropping (9.7, 9.8) |
-| PlayMode | Switching crop mode, cutting an edge, wheel zoom committed as one edit, panning with the middle button, undo and redo, the right-click menu, the menu on a locked frame, shortcuts (9.8) |
+| PlayMode | Switching crop mode, cutting an edge, wheel zoom committed as one edit, the wheel resizing a frame that cannot crop, panning with the middle button, undo and redo, the right-click menu, the menu on a locked frame, shortcuts (9.8) |
 | PlayMode | Dialog confirm, cancel, and Esc; focus trapping and return; `DangerCommand` runs only after confirmation |
 | PlayMode | Notices hide on time, errors stay, the count limit and the queue, priority, the waiting count, order per corner, `ShowFailure` |
 | EditMode | `UiSettingsResolver` (allowed values, defaults, keeping unknown values, UI scale, resolving reduced motion), `SaveDebounce` (7.9, 8.1) |
