@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using UnityEngine;
 using VirtualVessel.Avatar.Fbx;
 using VirtualVessel.Avatar.Outfits;
+using VirtualVessel.Avatar.SpringBones;
 using Object = UnityEngine.Object;
 
 namespace VirtualVessel.Avatar.Vrchat
@@ -15,7 +16,7 @@ namespace VirtualVessel.Avatar.Vrchat
     internal sealed class VrchatAvatarMotion
     {
         public VrchatAvatarMotion(
-            VrchatAvatarExpressions expressions, BlendShapeFaceShapes faceShapes, VrchatConstraints constraints, VrchatSpringBones springs, OutfitShapeSyncs outfitShapes = null)
+            VrchatAvatarExpressions expressions, BlendShapeFaceShapes faceShapes, VrchatConstraints constraints, SpringBoneChains springs, OutfitShapeSyncs outfitShapes = null)
         {
             Expressions = expressions ?? throw new ArgumentNullException(nameof(expressions));
             FaceShapes = faceShapes;
@@ -30,7 +31,7 @@ namespace VirtualVessel.Avatar.Vrchat
 
         public VrchatConstraints Constraints { get; }
 
-        public VrchatSpringBones Springs { get; }
+        public SpringBoneChains Springs { get; }
 
         /// <summary>The face shapes worn outfits follow (avatar outfits detailed design 6.3).</summary>
         public OutfitShapeSyncs OutfitShapes { get; }
@@ -131,7 +132,7 @@ namespace VirtualVessel.Avatar.Vrchat
         }
 
         /// <summary>For diagnostics and tests: the secondary motion.</summary>
-        internal VrchatSpringBones Springs => _motion.Springs;
+        internal SpringBoneChains Springs => _motion.Springs;
 
         /// <summary>For diagnostics and tests: the constraints.</summary>
         internal VrchatConstraints Constraints => _motion.Constraints;

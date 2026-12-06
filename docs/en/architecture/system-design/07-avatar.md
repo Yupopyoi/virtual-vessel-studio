@@ -41,14 +41,17 @@ flowchart TB
         VRM["VRM 1.0 Model"]
         FBX["FBX Model"]
         VRC["VRChat Avatar (unitypackage)"]
+        MMD["MMD Model (PMX, zip)"]
         VRMLoader["VRM Loader"]
         FBXLoader["FBX Loader"]
         VRCLoader["VRChat Avatar Loader"]
+        MMDLoader["MMD Loader"]
 
         VRM --> VRMLoader
         FBX --> FBXLoader
         VRC --> VRCLoader
         VRCLoader -->|"shape and skeleton"| FBXLoader
+        MMD --> MMDLoader
     end
 
     subgraph Abstract["Avatar Abstraction Layer"]
@@ -69,6 +72,7 @@ flowchart TB
     VRMLoader --> Runtime
     FBXLoader --> Runtime
     VRCLoader --> Runtime
+    MMDLoader --> Runtime
 
     Profile --> Runtime
     Skeleton --> Runtime
@@ -243,9 +247,13 @@ classDiagram
 
     class VrmAvatarLoader
     class FbxAvatarLoader
+    class VrchatAvatarLoader
+    class MmdAvatarLoader
 
     IAvatarLoader <|.. VrmAvatarLoader
     IAvatarLoader <|.. FbxAvatarLoader
+    IAvatarLoader <|.. VrchatAvatarLoader
+    IAvatarLoader <|.. MmdAvatarLoader
 ```
 
 The initially supported formats are as follows.
@@ -255,6 +263,7 @@ The initially supported formats are as follows.
 | VRM | VRM 1.0 and later are targeted. VRM 0.x models are also accepted by converting them to VRM 1.0 at load (user's decision, 2026-10-18, because 0.x models are still widely used) |
 | FBX | Supported |
 | VRChat avatars (unitypackage) | Supported (user's decision, 2026-11-25; see "Loading VRChat Avatars (unitypackage)" below) |
+| MMD models (PMX) | Supported (user's decision, 2026-12-05; see "Loading MMD Models (PMX)" below) |
 
 FBX runtime loading uses ufbx (MIT) (user's decision, 2026-11-25; the license check is in decision record `avatar-vrchat-import.md`). Details are decided in the detailed design.
 
@@ -295,6 +304,30 @@ The loader (one `IAvatarLoader`) is divided into the following layers.
 VRChat avatars are the largest group of 3D models on BOOTH (survey, 2026-11-24). The tools that turn them into VRM assume an old Unity and are a heavy burden for users. Five avatars confirmed that the needed information can be read without Unity (decision record `avatar-vrchat-import.md`).
 
 The layers are separated because the VRChat specification, shaders, and Unity's file formats each change for different reasons. Only the layer of what changed needs to be fixed.
+
+### Loading MMD Models (PMX)
+
+Models handed out for MMD (MikuMikuDance) are loaded inside the application only, in the form they are handed out in (a zip of the PMX file, its images, a readme, and so on) (user's decision, 2026-12-05, after the user tried the prototype). Users are not asked for MMD, PMX Editor, or conversion tools.
+
+- Reading and building the PMX and MMD's bone mechanisms (inherited rotation, IK) use Unity MMD Tools (MIT). Its types stay inside the loader (one `IAvatarLoader`) (3.5). Unity MMD Tools is used from a fork that replaces its unlicensed TGA reader with our own and removes the romanization of names (with its dictionaries), and is otherwise not modified (decision record `avatar-mmd-import.md`).
+- Inside the loader, extracting the zip, reading the PMX (Unity MMD Tools), and mapping to this system's form (humanoid bone mapping, the T-pose reference, expressions, gaze, corrections to the look, the registration report) are separate.
+- The model moves by MMD's conventions.
+  - Arms: MMD models are made in an A pose. The arms and fingers turned to a T pose are the reference pose (7.6).
+  - Gaze: the bone for both eyes (`両目`) turns, and each eye takes the share of it the model sets. This is how MMD motions move the eyes. Eye bones often sit near the middle of the face, and turning them directly by a large angle pushes one eye into the face.
+  - Look: as in MMD, the toon (the image that sets the shadow color) decides the shadow. Materials without a toon get no shadow (MMD's white toon). Materials with the model's own toon take the color of the toon's shadow side.
+  - IK stays on. Some models move parts such as sleeves with IK bones.
+- Swaying parts (rigid bodies and joints) are mapped to VRM secondary motion (SpringBone) values and run by the same mechanism as VRM and unitypackage avatars, with the user's sway tuning (user's decision, 2026-12-06). Unity MMD Tools' physics (Bullet) is not used.
+- Not read (first version): motions (VMD), defaults of a model's own morphs (such as hiding cheek lines), material morphs, and sphere maps (gloss images).
+- The zip is treated as untrusted input. Extraction refuses paths that leave the folder and has size limits.
+- A PMX file states no conditions of use. At registration, the list of what can be read and the names of files that look like terms (readme and so on) are shown, with a reminder to check the author's terms (as for a unitypackage). Whether the model may be used is the user's judgment.
+
+#### Rationale
+
+MMD models are handed out in large numbers on Niconico Solid, BowlRoll, BOOTH, and companies' official pages, including official models of VTubers. Turning them into VRM costs users the work of Unity and conversion tools.
+
+Unity MMD Tools reads PMX at runtime, runs MMD's bone mechanisms, and has a license that allows distribution (MIT). Its physics stepped at a fixed 120 Hz against the frame rate, and braids juddered however it was adjusted; SpringBones run once a frame and stopped it (decision record `avatar-mmd-import.md`, 2026-12-06). In the prototype three models (Gene, Uka, Tsunomaki Watame) were loaded, and the user checked tracking, expressions, gaze, physics, and the look (decision record `avatar-mmd-import.md`).
+
+MMD's conventions are followed because model authors make their models for how they look and move in MMD.
 
 ---
 
@@ -957,6 +990,8 @@ DataRoot/
 For FBX, required related files are managed in the same way.
 
 For VRChat avatars, the distributed unitypackage is stored as it is and assembled each time it is loaded. A result converted to VRM is not stored, because some authors forbid conversion to VRM (7.3).
+
+MMD models are also stored as the zip handed out, extracted and assembled each time they are loaded (7.3).
 
 Separately sold outfits are stored as distributed under the folder of each avatar wearing them (`outfits/<OutfitId>/`) and assembled with the avatar (the user's decision, 2026-12-03). An outfit worn by two avatars is stored twice. Removing an avatar removes its outfits.
 

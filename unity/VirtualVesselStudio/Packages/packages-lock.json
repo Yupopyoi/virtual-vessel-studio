@@ -1,5 +1,18 @@
 {
   "dependencies": {
+    "com.candidumgames.unitymmdtools": {
+      "version": "https://github.com/Yupopyoi/UnityMMDTools.git#0.5.1-vvs.3",
+      "depth": 0,
+      "source": "git",
+      "dependencies": {
+        "com.unity.ugui": "1.0.0",
+        "com.unity.burst": "1.8.4",
+        "com.unity.collections": "2.1.4",
+        "com.unity.mathematics": "1.3.3",
+        "com.unity.nuget.newtonsoft-json": "3.2.1"
+      },
+      "hash": "5577e77ca193ca5032d75b22320f3448c9dbcd98"
+    },
     "com.github.homuler.mediapipe": {
       "version": "file:com.github.homuler.mediapipe",
       "depth": 0,

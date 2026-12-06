@@ -15,6 +15,7 @@
 次は本書の対象外とし、後続の設計で扱う。
 
 - FBXの読み込み（方式設計7.3）。読み込みの部品（ufbx）と、VRChat向けアバター（unitypackage）の読み込み、見た目の設定（方式設計7.15）は`avatar-vrchat-import.md`で設計した
+- MMDモデル（PMX）の読み込み（方式設計7.3）。`avatar-mmd-import.md`で設計した
 - 拡張ボーンとExtension Motion（猫耳、尻尾等。方式設計7.8）。Expression Signalは出しておく（7.4）
 - 全身（`BodyRange.FullBody`）の適用：腰の移動、脚、足の接地
 - 複数アバターの同時表示（方式設計7.9。内部は1体専用にしない）
@@ -889,7 +890,7 @@ Assets/VirtualVessel/Avatar/
 │  ├─ Expression/           ExpressionCurve, ExpressionMapping, FaceFeatures, ExpressionController, ExpressionSignal, FaceTarget, FaceTuning, FacePart, FacePartProfile
 │  └─ Runtime/              AvatarController, FaceMotion, BodyMotion, HandMotion, ClearanceMotion, SteadyMotion, MotionTiming,
 │                           ObservationClock, FrameClock
-├─ Vrm/                                       VirtualVessel.Avatar.Vrm（UniVRMを参照する唯一のAssembly）
+├─ Vrm/                                       VirtualVessel.Avatar.Vrm（UniVRMのVRMの読み込みを参照する唯一のAssembly。SpringBones/、Vrchat/、Mmd/はSpringBoneのJobだけを使う）
 │  ├─ VrmAvatarLoader.cs
 │  ├─ VrmAvatarModel.cs     IAvatarModel。UniVRMの自動の更新を止め、Applyで処理する
 │  ├─ VrmAvatarRig.cs       Control RigによるIAvatarRig
@@ -900,7 +901,7 @@ Assets/VirtualVessel/Avatar/
    └─ PlayMode/
 ```
 
-- 参照：Core、Diagnostics、ProjectData、Tracking（段階4から）。VRMのAssemblyは、Avatarと、UniVRM（`UniGLTF`、`UniGLTF.Utils`、`UniHumanoid`、`VRM10`、`VrmLib`）を参照する。Composition Root（Application）が`VrmAvatarLoader`と`VrchatAvatarLoader`（`avatar-vrchat-import.md`）を作り、`AvatarLoaders`にまとめて`AvatarService`へ渡す。
+- 参照：Core、Diagnostics、ProjectData、Tracking（段階4から）。VRMのAssemblyは、Avatarと、UniVRM（`UniGLTF`、`UniGLTF.Utils`、`UniHumanoid`、`VRM10`、`VrmLib`）を参照する。Composition Root（Application）が`VrmAvatarLoader`、`VrchatAvatarLoader`（`avatar-vrchat-import.md`）、`MmdAvatarLoader`（`avatar-mmd-import.md`）を作り、`AvatarLoaders`にまとめて`AvatarService`へ渡す。
 - UniVRMは、UPMのGitのURLで、版のTagを固定して導入した（v0.131.4。`https://github.com/vrm-c/UniVRM.git?path=/Packages/UniGLTF#v0.131.4`と`...?path=/Packages/VRM10#v0.131.4`）。`packages-lock.json`がCommit（`efd20f6`）を固定する。Unity 6.6で動くことを確かめた。ライセンスはMIT。SBOMに`com.vrmc.gltf`、`com.vrmc.vrm`と、依存する`com.unity.mathematics`を記録した。リポジトリのCheckは、GitのPackageの版をTagから読み、Tagのないものを誤りとする。
 - 実行時に読み込むモデルのMaterialは、UniVRMがShaderを名前で探す。そのため、MToon 1.0（URP）、UniUnlit、URP Litを、Graphics Settingsの常に含めるShaderに入れた。配布物のライセンスには、UniVRMの`LICENSE.txt`（`tools/release/licenses`）とUniGLTFの`LICENSE.md`を入れる。
 
@@ -927,6 +928,7 @@ Assets/VirtualVessel/Avatar/
 | 表情の調整の映像の切り抜き | 決定：利用者が上下の位置を変えられる（UI `setup.md` 9章。顔の位置はアバターの身長による）。保存はしない。頭の位置から自動で決める方式は、Camera Pointと合わせて検討する |
 | 表情の既定値 | 決定：利用者がカメラで調整した値を既定とした（7.4、2026-10-21）。ほかの人の顔で合わない場合は、調整の画面で変える |
 | FBX | ufbxを使う（利用者の決定、2026-11-25）。読み込みの部品は`avatar-vrchat-import.md`で設計した。FBX単体のアバターの骨の対応の推定は後続 |
+| MMDモデル（PMX） | 対応（利用者の決定、2026-12-05）。Unity MMD Toolsを使い、`avatar-mmd-import.md`で設計した |
 | Spawn Point、カメラの位置の調整の画面 | 平面の構成では、配置編集のアバターの枠で調整する（Stage詳細設計7.2、2026-11-18）。Stage Scene、Camera Pointでの調整は、その設計時 |
 | 設定をProject / Profileへ移す | 完了（2026-10-27）：`avatar-settings.json`はProjectのフォルダーにある（Project Data詳細設計） |
 

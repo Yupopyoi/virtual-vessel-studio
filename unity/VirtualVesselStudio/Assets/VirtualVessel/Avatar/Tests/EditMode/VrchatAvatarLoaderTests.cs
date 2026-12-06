@@ -10,6 +10,7 @@ using UnityEngine;
 using VirtualVessel.Avatar.UnityAssets;
 using VirtualVessel.Avatar.Vrchat;
 using static VirtualVessel.Avatar.Tests.TestPackages;
+using VirtualVessel.Avatar.SpringBones;
 using Object = UnityEngine.Object;
 
 namespace VirtualVessel.Avatar.Tests
@@ -202,7 +203,7 @@ namespace VirtualVessel.Avatar.Tests
         {
             var loader = new VrchatAvatarLoader(Path.Combine(_folder, "temp"));
             using IAvatarModel model = await loader.LoadAsync(_package, CancellationToken.None);
-            VrchatSpringBones springs = ((VrchatAvatarModel)model).Springs;
+            SpringBoneChains springs = ((VrchatAvatarModel)model).Springs;
             Transform head = model.Root.Find("Armature/Hips/Spine/Chest/Neck/Head");
             Transform prop = head.Find("Prop");
 

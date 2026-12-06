@@ -18,6 +18,8 @@
         "licenses/ufbx-LICENSE.txt": "tools/release/licenses/ufbx-LICENSE.txt",
         "licenses/lilToon-LICENSE.txt": "unity/VirtualVesselStudio/Library/PackageCache/jp.lilxyzw.liltoon@*/LICENSE",
         "licenses/lilToon-Third-Party-Notices.md": "unity/VirtualVesselStudio/Library/PackageCache/jp.lilxyzw.liltoon@*/Third Party Notices.md",
-        "licenses/VRC-Light-Volumes-license.txt": "unity/VirtualVesselStudio/Library/PackageCache/jp.lilxyzw.liltoon@*/Shader/Includes/VRC Light Volumes/license.txt"
+        "licenses/VRC-Light-Volumes-license.txt": "unity/VirtualVesselStudio/Library/PackageCache/jp.lilxyzw.liltoon@*/Shader/Includes/VRC Light Volumes/license.txt",
+        "licenses/UnityMMDTools-LICENSE.md": "unity/VirtualVesselStudio/Library/PackageCache/com.candidumgames.unitymmdtools@*/LICENSE.md",
+        "licenses/UnityMMDTools-Third-Party-Notices.md": "unity/VirtualVesselStudio/Library/PackageCache/com.candidumgames.unitymmdtools@*/Third Party Notices.md"
     }
 }

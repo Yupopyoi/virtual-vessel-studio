@@ -7,6 +7,7 @@ using UnityEngine;
 using VirtualVessel.Avatar.Fbx;
 using VirtualVessel.Avatar.UnityAssets;
 using VirtualVessel.Avatar.Vrchat;
+using VirtualVessel.Avatar.SpringBones;
 
 namespace VirtualVessel.Avatar.Tests
 {
@@ -204,7 +205,7 @@ namespace VirtualVessel.Avatar.Tests
             }
 
             using IAvatarModel model = await new VrchatAvatarLoader().LoadAsync(package, System.Threading.CancellationToken.None);
-            VrchatSpringBones springs = ((VrchatAvatarModel)model).Springs;
+            SpringBoneChains springs = ((VrchatAvatarModel)model).Springs;
             Debug.Log($"[Springs] {model.Info.Name}: {springs.Summary}; {((VrchatAvatarModel)model).Constraints.Count} rotation constraints");
 
             // The secondary motion alone, after a warm-up. Apply also runs it with the Editor's frame time, which

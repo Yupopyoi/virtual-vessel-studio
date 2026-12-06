@@ -41,14 +41,17 @@ flowchart TB
         VRM["VRM 1.0 Model"]
         FBX["FBX Model"]
         VRC["VRChat Avatar（unitypackage）"]
+        MMD["MMD Model（PMX、zip）"]
         VRMLoader["VRM Loader"]
         FBXLoader["FBX Loader"]
         VRCLoader["VRChat Avatar Loader"]
+        MMDLoader["MMD Loader"]
 
         VRM --> VRMLoader
         FBX --> FBXLoader
         VRC --> VRCLoader
         VRCLoader -->|"形と骨"| FBXLoader
+        MMD --> MMDLoader
     end
 
     subgraph Abstract["アバター抽象層"]
@@ -69,6 +72,7 @@ flowchart TB
     VRMLoader --> Runtime
     FBXLoader --> Runtime
     VRCLoader --> Runtime
+    MMDLoader --> Runtime
 
     Profile --> Runtime
     Skeleton --> Runtime
@@ -249,9 +253,13 @@ classDiagram
 
     class VrmAvatarLoader
     class FbxAvatarLoader
+    class VrchatAvatarLoader
+    class MmdAvatarLoader
 
     IAvatarLoader <|.. VrmAvatarLoader
     IAvatarLoader <|.. FbxAvatarLoader
+    IAvatarLoader <|.. VrchatAvatarLoader
+    IAvatarLoader <|.. MmdAvatarLoader
 ```
 
 初期対応形式は以下とする。
@@ -261,6 +269,7 @@ classDiagram
 | VRM | VRM 1.0以降を対象とする。VRM 0.xのモデルも、読み込み時にVRM 1.0へ変換して受け付ける（利用者の決定、2026-10-18。0.xのモデルが今も多く使われているため） |
 | FBX | 対応対象とする |
 | VRChat向けアバター（unitypackage） | 対応対象とする（利用者の決定、2026-11-25。下の「VRChat向けアバター（unitypackage）の読み込み」） |
+| MMDモデル（PMX） | 対応対象とする（利用者の決定、2026-12-05。下の「MMDモデル（PMX）の読み込み」） |
 
 FBXのランタイム読み込みには、ufbx（MIT）を使う（利用者の決定、2026-11-25。ライセンスの確認は決定記録`avatar-vrchat-import.md`）。細部は詳細設計で決定する。
 
@@ -301,6 +310,30 @@ BOOTH等で配られているVRChat向けのアバターを、配られている
 VRChat向けのアバターは、BOOTHの3Dモデルの中で最も多い（2026-11-24の調査）。これをVRMへ変える道具は古いUnityを前提とし、利用者の負担が大きい。5体のアバターで、必要な情報がUnityなしで読めることを確かめた（決定記録`avatar-vrchat-import.md`）。
 
 層に分けるのは、VRChatの仕様、シェーダー、Unityのファイルの形が、それぞれ別の理由で変わるためである。変わったものの層だけを直せばよい。
+
+### MMDモデル（PMX）の読み込み
+
+MMD（MikuMikuDance）用に配られているモデルを、配られている形（PMXの本体、画像、readme等をまとめたzip）のまま、アプリの中だけで読み込む（利用者の決定、2026-12-05。試作を利用者が試して決めた）。MMD、PMXエディタ、変換の道具を利用者に求めない。
+
+- PMXの読み取りと組み立て、MMDの骨の仕組み（回転の付与、IK）には、Unity MMD Tools（MIT）を使う。その型は読み込み役（`IAvatarLoader`の1つ）の中に閉じ込める（3.5）。Unity MMD Toolsは、ライセンスのないTGAの読み込みを自前のものに替え、名前をローマ字にする部分（辞書）を外した複製（fork）を使い、ほかは変更しない（決定記録`avatar-mmd-import.md`）。
+- 読み込み役の中では、zipの展開、PMXの読み取り（Unity MMD Tools）、本システムの形への写し（人の骨の対応、T姿勢の基準、表情、視線、見た目の補正、登録の報告）を分ける。
+- MMDの決まりに合わせて動かす。
+  - 腕：MMDのモデルはA姿勢で作られている。腕と指をT姿勢に直したものを基準の姿勢とする（7.6）。
+  - 視線：両目の骨（`両目`）を回し、それぞれの目には、モデルが決めた割合で伝える。MMDのモーションと同じ動かし方である。目の骨は顔の中心寄りにあることが多く、目の骨を直接大きく回すと片目が顔にめり込む。
+  - 見た目：影の色は、MMDと同じくトゥーン（影の色の画像）で決める。トゥーンの指定がない材質には影を付けない（MMDの白いトゥーン）。モデルのトゥーンがある材質は、トゥーンの影の側の色を影の色にする。
+  - IKは止めない。袖などをIKの骨で動かすモデルがある。
+- 揺れもの（剛体と関節）は、値をVRMの揺れもの（SpringBone）の値に写し、VRMやunitypackageのアバターと同じ仕組みで、利用者の揺れの調整とともに動かす（利用者の決定、2026-12-06）。Unity MMD Toolsの物理（Bullet）は使わない。
+- 読まないもの（最初の版）：モーション（VMD）、モデル独自のモーフの初期値（頬の斜線を消す等）、材質モーフ、スフィア（光沢の画像）。
+- zipは信頼できない入力として扱う。展開ではフォルダーの外へ出るPathを断り、大きさの上限を持つ。
+- PMXのファイルには利用条件が書かれていない。登録のとき、読めるものの一覧と、規約らしいファイル（readme等）の名前を見せ、作者の規約を確かめるよう伝える（unitypackageと同じ）。使ってよいかは利用者が判断する。
+
+#### 採用理由
+
+MMDのモデルは、ニコニコ立体、BowlRoll、BOOTH、企業の公式の配布等で数多く配られており、VTuberの公式モデルもある。これをVRMへ変えるには、Unityと変換の道具を使う手間が利用者にかかる。
+
+Unity MMD Toolsは、PMXを実行時に読み、MMDの骨の仕組みまで動かせ、配布できるライセンス（MIT）である。その物理は、フレームレートと関係なく120 Hzで刻み、どう直しても三つ編みがカクついた。SpringBoneは毎フレーム1回動き、カクつきが消えた（決定記録`avatar-mmd-import.md`、2026-12-06）。試作で3体（Gene、Uka、角巻わため）を読み込み、トラッキング、表情、視線、物理、見た目を利用者が確かめた（決定記録`avatar-mmd-import.md`）。
+
+MMDの決まりに合わせるのは、モデルの作者がMMDでの見え方と動き方に合わせて作っているためである。
 
 ---
 
@@ -977,6 +1010,8 @@ DataRoot/
 FBXについても、必要な関連ファイルを同様に管理する。
 
 VRChat向けアバターは、配られたunitypackageを元のまま保存し、読み込むたびに組み立てる。VRMへ変換した結果は保存しない。VRMへの変換を禁じる作者がいるためである（7.3）。
+
+MMDモデルも、配られたzipを元のまま保存し、読み込むたびに展開して組み立てる（7.3）。
 
 別売りの衣装は、着せるアバターごとに、そのアバターのFolderの下（`outfits/<OutfitId>/`）へ元のまま保存し、アバターと一緒に組み立てる（利用者の決定、2026-12-03）。同じ衣装を2体に着せるときは2つ保存する。アバターを消すと、その衣装も消える。
 

@@ -92,11 +92,11 @@ Shows `IAvatarService` (Avatar) directly (Avatar detailed design 5.1, 6.2, 6.4).
 
 | Row | Part | Content |
 |---|---|---|
-| Register | Button (Primary) "Register an avatar…", Button (Secondary) "Use the sample avatar" | "Register an avatar…" opens the file-picking screen (VRM files and 3D avatars' unitypackages; the type is named "VRM and 3D avatars (unitypackage)". The screens do not name the other application (VRChat): user's decision, 2026-11-29) and registers after the confirmation dialog (5.2). "Use the sample avatar" registers the sample shipped with the application (`Samples\otoha-chan.vrm`; `tests/samples/` in the Editor) without picking a file, after the same confirmation. Not shown when there is no sample (user's decision, 2026-11-22; decision record `setup-guidance.md`). The two buttons are one above the other: side by side they overflowed the 260px control (user's report, 2026-11-22). Registering has nothing to do with the avatar in use, so it comes first in the Card, with an L space below it that sets it apart from the rows about the avatar in use (user's decision, 2026-11-29) |
+| Register | Button (Primary) "Register an avatar…", Button (Secondary) "Use the sample avatar" | "Register an avatar…" opens the file-picking screen (VRM files, 3D avatars' unitypackages, and MMD models' zips; the type is named "VRM, 3D avatars (unitypackage), and MMD (zip)"; MMD added 2026-12-05. The screens do not name the other application (VRChat): user's decision, 2026-11-29) and registers after the confirmation dialog (5.2). "Use the sample avatar" registers the sample shipped with the application (`Samples\otoha-chan.vrm`; `tests/samples/` in the Editor) without picking a file, after the same confirmation. Not shown when there is no sample (user's decision, 2026-11-22; decision record `setup-guidance.md`). The two buttons are one above the other: side by side they overflowed the 260px control (user's report, 2026-11-22). Registering has nothing to do with the avatar in use, so it comes first in the Card, with an L space below it that sets it apart from the rows about the avatar in use (user's decision, 2026-11-29) |
 | State | Status Indicator | The state, and an explanation when there is a problem (5.1) |
 | Image | Image (96×96, fitted in a square) | The image in the model of the avatar in use; "No image" when there is none |
 | Avatar to use | Dropdown | "None" first, then the registered avatars' names. One that cannot be loaded is "Avatar that cannot be loaded". Choosing loads and swaps at once |
-| Format | Description (Text 2) | "VRM 1.0". VRM 0.x is "VRM 0.x (converted to 1.0 when loaded)". An avatar registered from a unitypackage is "unitypackage". "—" when none |
+| Format | Description (Text 2) | "VRM 1.0". VRM 0.x is "VRM 0.x (converted to 1.0 when loaded)". An avatar registered from a unitypackage is "unitypackage". An MMD model (zip) is "PMX 2.0" and so on. "—" when none |
 | Outfits | Row "Outfits" (Help Hint) with Button "Add outfit", and a row per outfit | Only for avatars registered from a unitypackage (5.3) |
 | Sway | Heading "Sway" (Help Hint), Sliders "Softness" and "Weight" (-100 to +100 in steps of 10; the middle keeps the author's values) | Shown only when the avatar in use has secondary motion (VRM and unitypackage alike). Takes effect at once and is saved in the avatar's avatar-profile.json (VRChat avatar import detailed design 6.11). Softness: further right sways more easily and longer, further left is stiffer and settles sooner. Weight: further right hangs down more (user's decision, 2026-11-29) |
 | Expressions | Heading "Expressions" (Help Hint), a Dropdown per row: "Joy", "Anger", "Sadness", "Surprise" | Shown only for an avatar registered from a unitypackage that has animations moving face shapes. The choices are "None" first, then the animations' names (as their authors wrote them; not translated). At first, the one guessed from the names. Takes effect at once and is saved in the avatar's avatar-profile.json |
@@ -124,11 +124,11 @@ Explanations of registration problems:
 
 | Problem | Explanation |
 |---|---|
-| Unreadable type | This file cannot be registered. Choose a file with the extension .vrm or .unitypackage. |
-| Too large | The file is larger than the limit. Choose a VRM file of up to 1 GB, or a unitypackage of up to 2 GB. |
+| Unreadable type | This file cannot be registered. Choose a file with the extension .vrm, .unitypackage, or .zip. |
+| Too large | The file is larger than the limit. Choose a VRM file of up to 1 GB, or a unitypackage or zip of up to 2 GB. |
 | Already registered | This model is already registered. |
-| Unreadable package | The file could not be read. Check that the unitypackage is not broken. |
-| No avatar | This package contains no avatar that can be used. |
+| Unreadable package | The file could not be read. Check that the unitypackage or zip is not broken. |
+| No avatar | This file contains no avatar that can be used. |
 | Not humanoid | This avatar cannot be used: its bones are not set up as a humanoid. |
 
 ### 5.2 Registration Confirmation Dialog
@@ -137,6 +137,7 @@ Explanations of registration problems:
 - The body is "Check the terms of use set by the author before registering." When who may use it as an avatar is not "everyone", it is "This model is not set to be usable as an avatar by everyone. Check the terms of use to see whether you may use it."
 - Under the body, the terms rows of chapter 5 are shown (read only: no "Open" buttons, and Tab moves only between the buttons). When long, only that part scrolls (up to 280px high).
 - A unitypackage (2026-12-02): its file states no conditions, so the body is "This avatar's file does not state its conditions of use. Be sure to check this avatar's terms of use." Under the body, instead of the terms rows, the heading "What this avatar can use" and the "Usable" and "Not available at this stage" lines with their counts (the report of VRChat avatar import detailed design 11). When the package has files that look like terms (documents whose names include 利用規約, terms, readme, and so on), their names are shown with a reminder to check them. It scrolls up to 320px high.
+- An MMD model (zip, 2026-12-05): a PMX states no conditions either, so the same body as for a unitypackage, the "What this avatar can use" lines (the report of MMD model import detailed design 6.9), and the names of files in the zip that look like terms are shown.
 - When the package has two or more usable avatars (such as for PC and Quest), a dialog "Which avatar do you want to register?" comes first. Body "This package contains {count} avatars. Lighter versions, such as for Quest, are listed lower."; a Dropdown of the avatars' names (as the author wrote them); action button "Choose". The first full version is chosen at first. The choice is kept in the profile, and the same avatar loads from then on.
 
 ### 5.3 Outfit Section
