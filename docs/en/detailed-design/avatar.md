@@ -549,7 +549,7 @@ Why it is so, and the measurements behind it: [decisions/avatar-motion.md](../de
 
 ### 7.3 Interpolating Between Observations
 
-- For each rendered frame, the shown values move toward the newest observation over one observation interval (rotations with spherical interpolation), starting from what was shown when it arrived. A frame always lies between the previous display and the newest observation. This adds one observation interval of lag (about 33 ms at 30 per second).
+- For each rendered frame, the shown values move toward the newest observation over one observation interval (rotations with spherical interpolation), starting from what the frame before its arrival showed, and timed from that frame. The frame an observation arrives on moves a frame's share too (timed from the arrival frame, that frame showed the last one again: 30 observations a second at 60 fps moved only every other frame, so the head moved in steps and the physics of hair and clothes, knocked by them, shook). A frame always lies between the previous display and the newest observation. This adds one observation interval of lag (about 33 ms at 30 per second).
 - The move takes the time between the two observations, kept within 1/120 s to 0.2 s.
 - When the next observation is late, it stops at the newest one (no prediction ahead).
 - Used for the face (`FaceMotion`), the upper body (`BodyMotion`), and the palms and fingers (`HandMotion`). The timing is shared in `MotionTiming`, and each part's bookkeeping in `ObservationClock`. The clearance (7.6) and the arms' turning limit (7.8), which follow every frame, use `FrameClock`.

@@ -29,6 +29,7 @@ namespace VirtualVessel.Avatar
     {
         private readonly FrameClock _frames = new FrameClock();
         private double _arrivedAt;
+        private double _lastFrame = double.NaN;
         private double _interval = MotionTiming.MinInterval;
 
         /// <summary>When the newest observation was taken; NaN before the first.</summary>
@@ -36,10 +37,12 @@ namespace VirtualVessel.Avatar
 
         public bool HasObserved => !double.IsNaN(ObservedAt);
 
-        /// <summary>Seconds since the last frame, 0 on the first; called once a frame.</summary>
+        /// <summary>Seconds since the last frame, 0 on the first; called once a frame, before <see cref="Arrive"/>.</summary>
         public float Tick(double now)
         {
-            return _frames.Tick(now, out _);
+            float elapsed = _frames.Tick(now, out _);
+            _lastFrame = now - elapsed;
+            return elapsed;
         }
 
         /// <summary>Whether an observation taken at <paramref name="timestamp"/> is not the newest one already taken.</summary>
@@ -52,11 +55,16 @@ namespace VirtualVessel.Avatar
         /// Takes an observation taken at <paramref name="timestamp"/>, arriving <paramref name="now"/>; the move
         /// toward it takes the time since the one before (<see cref="MotionTiming.Interval"/>).
         /// </summary>
+        /// <remarks>
+        /// The move starts from what the last frame showed, so it is timed from that frame: timed from this
+        /// one, every frame an observation arrives would show the last frame again, and 30 observations a
+        /// second at 60 frames would move only every other frame.
+        /// </remarks>
         public void Arrive(bool fresh, double timestamp, double now)
         {
             _interval = MotionTiming.Interval(fresh, timestamp, ObservedAt);
             ObservedAt = timestamp;
-            _arrivedAt = now;
+            _arrivedAt = fresh || double.IsNaN(_lastFrame) ? now : _lastFrame;
         }
 
         /// <summary>How far along the move toward the newest observation is, 0 to 1 (<see cref="MotionTiming.Progress"/>).</summary>
