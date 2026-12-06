@@ -33,11 +33,13 @@ namespace VirtualVessel.Avatar.Tests
             _lower.SetParent(_upper, false);
             _reader = _root.AddComponent<FakeReader>();
             _reader.Bones = new[] { _upper, _lower };
+            _reader.Head = _head;
             _smoothing = _root.AddComponent<MmdSwaySmoothing>();
             _smoothing.TimeConstant = 0.5f;
             _smoothing.Watch(new[] { _lower, _upper });
             _viewer = _root.AddComponent<Viewer>();
             _viewer.Bones = new[] { _upper, _lower };
+            _viewer.Head = _head;
         }
 
         [TearDown]
@@ -92,11 +94,54 @@ namespace VirtualVessel.Avatar.Tests
             }
         }
 
+        [UnityTest]
+        public IEnumerator ThePhysics_SeesTheHeadTurnSlowly_WhileTheModelShowsItAsTracked()
+        {
+            yield return null;
+            Quaternion turned = Quaternion.Euler(0f, 30f, 0f);
+
+            // Tracking turns the head at once and holds it, posing it in Update as the application does.
+            Tracker tracker = _root.AddComponent<Tracker>();
+            tracker.Head = _head;
+            tracker.Pose = turned;
+
+            // A coroutine resumes after Update; what the last frame's LateUpdate saw is read below.
+            yield return null;
+            float seenBefore = 0f;
+            for (int frame = 0; frame < 30; frame++)
+            {
+                yield return null;
+                float seen = Quaternion.Angle(Quaternion.identity, _reader.HeadSeen);
+                Assert.That(seen, Is.GreaterThan(seenBefore), $"Frame {frame}: physics sees the head turning.");
+                Assert.That(seen, Is.LessThan(29.9f), $"Frame {frame}: but not all at once.");
+                Assert.That(Quaternion.Angle(turned, _viewer.HeadShown), Is.LessThan(0.01f), $"Frame {frame}: the head is shown as tracked.");
+                Assert.That(Quaternion.Angle(turned, _viewer.World[0]), Is.LessThan(0.01f), $"Frame {frame}: and the braid hangs from it.");
+                seenBefore = seen;
+            }
+
+            Assert.That(seenBefore, Is.GreaterThan(25f), "After half a second physics has nearly caught up.");
+        }
+
+        /// <summary>Stands in for tracking, which poses the model in Update.</summary>
+        [DefaultExecutionOrder(0)]
+        private sealed class Tracker : MonoBehaviour
+        {
+            public Transform Head;
+            public Quaternion Pose;
+
+            private void Update()
+            {
+                Head.localRotation = Pose;
+            }
+        }
+
         /// <summary>Stands in for the PMX reader's runtime: samples the bones, then writes what physics solved.</summary>
         [DefaultExecutionOrder(10000)]
         private sealed class FakeReader : MonoBehaviour
         {
             public Transform[] Bones;
+            public Transform Head;
+            public Quaternion HeadSeen;
             public Quaternion[] Solve = { Quaternion.identity, Quaternion.identity };
             public Quaternion[] Sampled = new Quaternion[2];
             public Quaternion[] SolvedBefore = new Quaternion[2];
@@ -104,6 +149,7 @@ namespace VirtualVessel.Avatar.Tests
 
             private void LateUpdate()
             {
+                HeadSeen = Head.rotation;
                 for (int i = 0; i < Bones.Length; i++)
                 {
                     Sampled[i] = Bones[i].localRotation;
@@ -121,9 +167,12 @@ namespace VirtualVessel.Avatar.Tests
             public Transform[] Bones;
             public Quaternion[] Local = new Quaternion[2];
             public Quaternion[] World = new Quaternion[2];
+            public Transform Head;
+            public Quaternion HeadShown;
 
             private void LateUpdate()
             {
+                HeadShown = Head.rotation;
                 for (int i = 0; i < Bones.Length; i++)
                 {
                     Local[i] = Bones[i].localRotation;

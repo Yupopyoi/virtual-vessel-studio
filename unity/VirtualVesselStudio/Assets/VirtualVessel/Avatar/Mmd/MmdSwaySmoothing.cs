@@ -23,6 +23,12 @@ namespace VirtualVessel.Avatar.Mmd
         /// </summary>
         public const float DefaultTimeConstant = 0.07f;
 
+        /// <summary>
+        /// Seconds. How slowly the parts the swaying chains hang from move as physics sees them: physics swings the
+        /// chains for the slow, large moves of the head and the hips, not for every small one tracking makes.
+        /// </summary>
+        public const float DefaultAnchorTimeConstant = 0.15f;
+
         /// <summary>Past this frame time the bones are taken as they are, as after a pause.</summary>
         private const float MaxSmoothedDeltaTime = 0.1f;
 
@@ -31,10 +37,20 @@ namespace VirtualVessel.Avatar.Mmd
         private Quaternion[] _solved = System.Array.Empty<Quaternion>();
         private Quaternion[] _anchorSpace = System.Array.Empty<Quaternion>();
         private Transform[] _anchors = System.Array.Empty<Transform>();
+        private Transform[] _filtered = System.Array.Empty<Transform>();
+        private Quaternion[] _filteredRotation = System.Array.Empty<Quaternion>();
+        private Vector3[] _filteredPosition = System.Array.Empty<Vector3>();
+        private Quaternion[] _trueLocalRotation = System.Array.Empty<Quaternion>();
+        private Vector3[] _trueLocalPosition = System.Array.Empty<Vector3>();
         private bool _started;
+        private bool _anchorsStarted;
+        private bool _anchorsMoved;
 
         /// <summary>Seconds; 0 turns the smoothing off.</summary>
         public float TimeConstant { get; set; } = DefaultTimeConstant;
+
+        /// <summary>Seconds; 0 lets physics see the parts the chains hang from as they are.</summary>
+        public float AnchorTimeConstant { get; set; } = DefaultAnchorTimeConstant;
 
         /// <summary>The bones of the model's rigid bodies that physics moves. Pure.</summary>
         public static List<int> SwayingBones(IReadOnlyList<PMXRigidBody> rigidBodies, int boneCount)
@@ -74,20 +90,68 @@ namespace VirtualVessel.Avatar.Mmd
             _anchorSpace = new Quaternion[_bones.Length];
             var swaying = new HashSet<Transform>(_bones);
             _anchors = _bones.Select(b => Anchor(b, swaying)).ToArray();
+            _filtered = _anchors.Where(a => a != transform).Distinct().OrderBy(Depth).ToArray();
+            _filteredRotation = new Quaternion[_filtered.Length];
+            _filteredPosition = new Vector3[_filtered.Length];
+            _trueLocalRotation = new Quaternion[_filtered.Length];
+            _trueLocalPosition = new Vector3[_filtered.Length];
             _started = false;
+            _anchorsStarted = false;
         }
 
-        // Update runs before every LateUpdate, so before the reader samples the bones.
+        // Update runs after the application has posed the model and before every LateUpdate, so before the
+        // reader samples the bones and steps physics.
         private void Update()
         {
-            if (!_started)
+            if (_started)
+            {
+                for (int i = 0; i < _bones.Length; i++)
+                {
+                    _bones[i].localRotation = _solved[i];
+                }
+            }
+
+            ShowAnchorsToPhysics();
+        }
+
+        // Physics sees the parts the chains hang from moving slowly; LateUpdate puts them back where tracking put
+        // them, and the chains hang from those as physics swung them from the slow ones.
+        private void ShowAnchorsToPhysics()
+        {
+            float weight = _anchorsStarted ? Weight(Time.deltaTime, AnchorTimeConstant) : 1f;
+            _anchorsStarted = true;
+            Quaternion root = transform.rotation;
+            Quaternion inverseRoot = Quaternion.Inverse(root);
+            for (int i = 0; i < _filtered.Length; i++)
+            {
+                Transform anchor = _filtered[i];
+                _trueLocalRotation[i] = anchor.localRotation;
+                _trueLocalPosition[i] = anchor.localPosition;
+                Quaternion rotation = inverseRoot * anchor.rotation;
+                Vector3 position = transform.InverseTransformPoint(anchor.position);
+                _filteredRotation[i] = weight >= 1f ? rotation : Quaternion.Slerp(_filteredRotation[i], rotation, weight);
+                _filteredPosition[i] = weight >= 1f ? position : Vector3.Lerp(_filteredPosition[i], position, weight);
+            }
+
+            for (int i = 0; i < _filtered.Length; i++)
+            {
+                _filtered[i].SetPositionAndRotation(transform.TransformPoint(_filteredPosition[i]), root * _filteredRotation[i]);
+            }
+
+            _anchorsMoved = true;
+        }
+
+        private void PutAnchorsBack()
+        {
+            if (!_anchorsMoved)
             {
                 return;
             }
 
-            for (int i = 0; i < _bones.Length; i++)
+            _anchorsMoved = false;
+            for (int i = 0; i < _filtered.Length; i++)
             {
-                _bones[i].localRotation = _solved[i];
+                _filtered[i].SetLocalPositionAndRotation(_trueLocalPosition[i], _trueLocalRotation[i]);
             }
         }
 
@@ -104,6 +168,8 @@ namespace VirtualVessel.Avatar.Mmd
                 _solved[i] = _bones[i].localRotation;
                 _anchorSpace[i] = Quaternion.Inverse(_anchors[i].rotation) * _bones[i].rotation;
             }
+
+            PutAnchorsBack();
 
             for (int i = 0; i < _bones.Length; i++)
             {
