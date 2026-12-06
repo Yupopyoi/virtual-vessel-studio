@@ -309,13 +309,14 @@ The layers are separated because the VRChat specification, shaders, and Unity's 
 
 Models handed out for MMD (MikuMikuDance) are loaded inside the application only, in the form they are handed out in (a zip of the PMX file, its images, a readme, and so on) (user's decision, 2026-12-05, after the user tried the prototype). Users are not asked for MMD, PMX Editor, or conversion tools.
 
-- Reading and building the PMX, MMD's bone mechanisms (inherited rotation, IK), and rigid-body physics use Unity MMD Tools (MIT). Its types stay inside the loader (one `IAvatarLoader`) (3.5). Unity MMD Tools is used from a fork that replaces its unlicensed TGA reader with our own and removes the romanization of names (with its dictionaries), and is otherwise not modified (decision record `avatar-mmd-import.md`).
+- Reading and building the PMX and MMD's bone mechanisms (inherited rotation, IK) use Unity MMD Tools (MIT). Its types stay inside the loader (one `IAvatarLoader`) (3.5). Unity MMD Tools is used from a fork that replaces its unlicensed TGA reader with our own and removes the romanization of names (with its dictionaries), and is otherwise not modified (decision record `avatar-mmd-import.md`).
 - Inside the loader, extracting the zip, reading the PMX (Unity MMD Tools), and mapping to this system's form (humanoid bone mapping, the T-pose reference, expressions, gaze, corrections to the look, the registration report) are separate.
 - The model moves by MMD's conventions.
   - Arms: MMD models are made in an A pose. The arms and fingers turned to a T pose are the reference pose (7.6).
   - Gaze: the bone for both eyes (`両目`) turns, and each eye takes the share of it the model sets. This is how MMD motions move the eyes. Eye bones often sit near the middle of the face, and turning them directly by a large angle pushes one eye into the face.
   - Look: as in MMD, the toon (the image that sets the shadow color) decides the shadow. Materials without a toon get no shadow (MMD's white toon). Materials with the model's own toon take the color of the toon's shadow side.
   - IK stays on. Some models move parts such as sleeves with IK bones.
+- Swaying parts (rigid bodies and joints) are mapped to VRM secondary motion (SpringBone) values and run by the same mechanism as VRM and unitypackage avatars, with the user's sway tuning (user's decision, 2026-12-06). Unity MMD Tools' physics (Bullet) is not used.
 - Not read (first version): motions (VMD), defaults of a model's own morphs (such as hiding cheek lines), material morphs, and sphere maps (gloss images).
 - The zip is treated as untrusted input. Extraction refuses paths that leave the folder and has size limits.
 - A PMX file states no conditions of use. At registration, the list of what can be read and the names of files that look like terms (readme and so on) are shown, with a reminder to check the author's terms (as for a unitypackage). Whether the model may be used is the user's judgment.
@@ -324,7 +325,7 @@ Models handed out for MMD (MikuMikuDance) are loaded inside the application only
 
 MMD models are handed out in large numbers on Niconico Solid, BowlRoll, BOOTH, and companies' official pages, including official models of VTubers. Turning them into VRM costs users the work of Unity and conversion tools.
 
-Unity MMD Tools reads PMX at runtime, runs MMD's bone mechanisms and physics, and has a license that allows distribution (MIT). In the prototype three models (Gene, Uka, Tsunomaki Watame) were loaded, and the user checked tracking, expressions, gaze, physics, and the look (decision record `avatar-mmd-import.md`).
+Unity MMD Tools reads PMX at runtime, runs MMD's bone mechanisms, and has a license that allows distribution (MIT). Its physics stepped at a fixed 120 Hz against the frame rate, and braids juddered however it was adjusted; SpringBones run once a frame and stopped it (decision record `avatar-mmd-import.md`, 2026-12-06). In the prototype three models (Gene, Uka, Tsunomaki Watame) were loaded, and the user checked tracking, expressions, gaze, physics, and the look (decision record `avatar-mmd-import.md`).
 
 MMD's conventions are followed because model authors make their models for how they look and move in MMD.
 

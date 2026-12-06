@@ -270,7 +270,7 @@ Mesh       :  "Type:Mesh-><メッシュの名前>" + 衝突の番号
   - 角度の上限：Angle → Cone、Hinge → Hinge、Polar → Spherical（度をラジアンへ）。`limitRotation`は上限の向き。
   - 曲線（`pullCurve`等）は使わず、値だけを使う。
 - PhysBoneColliderは、球とカプセルをSpringBoneのコライダーへ写す（`ToCollider`）。カプセルの高さは両端の丸みを含み、軸は`rotation`で回したY。`insideBounds`は内側の形にする。平面は写さない。コライダーがプレハブで足したGameObject（骨の下に置いた当たり判定等）にあれば、そのGameObjectを、プレハブの位置、回転、拡大率で作る。
-- 実行は、UniVRMのSpringBoneの実行の部品（`UniGLTF.SpringBoneJobs`。com.vrmc.gltfの中）を、Vrm10Instanceなしで使う（`FastSpringBoneBufferCombiner`、`FastSpringBoneScheduler`）。アバターごとに1つ持ち、`Apply`の最後（姿勢、表情の後）に、そのFrameの時間（1/20秒まで）だけ進める（`avatar.md` 8.3）。
+- 実行は、UniVRMのSpringBoneの実行の部品（`UniGLTF.SpringBoneJobs`。com.vrmc.gltfの中）を、Vrm10Instanceなしで使う（`FastSpringBoneBufferCombiner`、`FastSpringBoneScheduler`）。MMDのモデルと共通の`SpringBoneChains`（`VirtualVessel.Avatar.SpringBones`。`avatar-mmd-import.md` 7章）を通す。アバターごとに1つ持ち、`Apply`の最後（姿勢、表情の後）に、そのFrameの時間（1/20秒まで）だけ進める（`avatar.md` 8.3）。
 
 ### 6.7 シェーダーの見分け（[3]）
 
@@ -526,6 +526,7 @@ Assets/VirtualVessel/Avatar/
 ├─ UnityAssets/                 VirtualVessel.Avatar.UnityAssets（[4]、noEngineReferences）
 ├─ Fbx/                         VirtualVessel.Avatar.Fbx（[5]）
 │  └─ Plugins/x86_64/VirtualVessel.Model.Native.dll
+├─ SpringBones/                 VirtualVessel.Avatar.SpringBones（SpringBoneChains。Mmd/と共通）
 └─ Vrchat/                      VirtualVessel.Avatar.Vrchat（[1][2][3]）
 
 Packages/manifest.json          lilToon 2.4.1（MIT。UPMでGitのTag 2.4.1から入れる。変更しない）
@@ -540,7 +541,7 @@ native/model/                   VirtualVessel.Model.Native（C、ufbxを包む�
 tests/samples/fbx/              make_test_fbx.pyが作るTest用のFBX（Apache-2.0）
 ```
 
-- 依存の向き：`Vrchat` → `Avatar`、`UnityAssets`、`Fbx`、UniVRMの`SpringBoneJobs`と`Unity.Mathematics`（揺れもの。`VRM10`は使わない）。`Fbx`と`UnityAssets`は何にも依存しない（`Fbx`は、Avatarの型を使わずに済んだ）。
+- 依存の向き：`Vrchat` → `Avatar`、`SpringBones`、`UnityAssets`、`Fbx`、UniVRMの`SpringBoneJobs`と`Unity.Mathematics`（揺れもの。`VRM10`は使わない）。`Fbx`と`UnityAssets`は何にも依存しない（`Fbx`は、Avatarの型を使わずに済んだ）。
 - ufbxとlilToonは、入れる変更の中でSBOMに記録する（CLAUDE.md 35）。`tools/native/build-model.ps1`でNativeのDLLを作る。
 
 ---

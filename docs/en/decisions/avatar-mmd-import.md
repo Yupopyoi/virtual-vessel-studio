@@ -30,7 +30,7 @@ History of loading models handed out for MMD (PMX) inside the application only, 
 
 - One author, a young project. The version is pinned, and we can fix it ourselves if it stops (possible under MIT).
 - PMD (the older format) and bone morphs are not supported.
-- One more physics mechanism next to SpringBone. Rigid bodies are not replaced with SpringBone, because that moves away from MMD-like swaying.
+- One more physics mechanism next to SpringBone. Rigid bodies are not replaced with SpringBone, because that moves away from MMD-like swaying. (Replaced on 2026-12-06: swaying parts now run as SpringBones; see the last section.)
 
 **Bundled parts (Unity MMD Tools' `Third Party Notices.md`):** UMTNativePlugin (MIT) with Bullet Physics 2.75 (zlib), Kawazu (MIT) with LibNMeCab and the IPADIC dictionary (NAIST license), PinyinNet (MIT), BMPLoader (MIT), and TGALoader (only the author's attribution, no formal license; to be checked before release). Recorded in the SBOM.
 
@@ -183,3 +183,29 @@ Both `MmdSwaySmoothingTests` fail on the previous implementation and pass on thi
 **Decided:** smooth the rotation seen from the part of the body the bone's chain hangs from (the first parent physics does not move; detailed design chapter 7). The time constant stays 70 ms. For the coat that part is the hips, and the result is the same seen from the hips or the root (the right back tip from 3.89 mm to 0.51 mm, top 5% from 18.4 mm to 2.2 mm).
 
 **Checked:** all three `MmdSwaySmoothingTests` pass on this implementation. On the implementation seen from the model's root, "a braid turns with the head without delay" fails; on the first one, seen from the parent, "physics reads the rotations it solved" fails. The user checks the look.
+
+## 2026-12-06: Swaying Parts as SpringBones Instead of Bullet Physics
+
+**Found:** after the smoothing above, the user still saw Usada Pekora's braids move jerkily and swing along with the head, and the coat keep a slight tremble. Three changes improved what was measured but not what the user saw:
+
+- Playing tracking back on the clock its images were taken on, so the head moves evenly every frame (a separate branch; the frame-to-frame change of the head's speed fell to about a third).
+- Stepping Unity MMD Tools' bodies that follow bones by time rather than by the number of steps, and showing the simulated bones one step behind (a trial on the fork, not used; the link between the braid's movement and the number of steps per frame fell from 0.21–0.35 to 0.04).
+- Letting physics see the head and hips the chains hang from move slowly (0.15 s), while the model shows them as tracked.
+
+A temporary switch (not in the repository) then froze the sway, so the braids and coat moved rigidly with the head and hips. With it the judder was gone (user). So the cause is Bullet's swaying itself, stepped at 120 Hz against the frame rate, not the head's movement or rendering.
+
+**Options:**
+
+| Option | Assessment |
+|---|---|
+| Keep tuning Bullet in the fork | Three tries changed nothing visible. The native part has no source in the package |
+| Our own physics | Large: joints, limits, collisions |
+| VRM SpringBones (as unitypackage PhysBones, `avatar-vrchat-import.md` 6.6) | Runs once a frame on the job system already in use, with the user's sway tuning. Not MMD's exact swaying |
+
+**Decided (user, 2026-12-06):** run swaying parts as SpringBones and turn Bullet off (detailed design chapter 7). This replaces "rigid bodies are not replaced with SpringBone, because that moves away from MMD-like swaying" at the top of this record. `MmdSwaySmoothing` (with the low-pass of the head and hips) and `MmdFrameRateGuard` are removed. The fork's write-back (tag `0.5.1-vvs.3`) is no longer needed; the fork is not changed again for now.
+
+**Values:** the first mapping took the stiffness from the joints' rotation springs. The user found the hair too stiff and the ears right. In MMD a part is held mostly by how far its joint lets it turn: Usada Pekora's ears turn 5 degrees on springs of 60, her braids 120 degrees on springs of 500 at the head. The stiffness now comes mostly from the widest allowed turn (detailed design chapter 7). The user: "すごくいい感じ" (very good).
+
+**Checked:** `MmdSpringBonesTests`, `MmdAvatarTests`, `VrchatSpringBonesTests`, and `VrchatAvatarLoaderTests` pass (EditMode). On Usada Pekora, 60 swaying rigid bodies became 28 chains of 60 joints. The user checked the look in the application: no judder, swaying as expected.
+
+**Left:** per-part tuning (the user wants it), MMD's joint limits, and swaying parts colliding with each other (detailed design chapter 17).

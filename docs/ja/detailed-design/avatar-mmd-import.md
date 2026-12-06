@@ -9,7 +9,7 @@
 - zipの展開と、中のモデル（PMX）と規約らしいファイルの見分け
 - PMXの読み取りと組み立て（Unity MMD Tools）
 - 人の骨の対応、T姿勢の基準、口の形、瞬き、表情、視線
-- MMDの骨の仕組み（回転の付与、IK）と剛体の物理（Unity MMD Toolsの実行部品）
+- MMDの骨の仕組み（回転の付与、IK。Unity MMD Toolsの実行部品）と揺れもの（剛体をSpringBoneで動かす）
 - MMDに近い見た目にするための、マテリアルの補正
 - 登録のときの報告（読めるもの、読めないもの、規約らしいファイル）
 
@@ -24,7 +24,7 @@
 
 関連する詳細設計：Avatar詳細設計（`avatar.md`）。本書は、その形式ごとのLoader（`avatar.md` 4章）の1つを定める。VRChat向けアバターの取り込み（`avatar-vrchat-import.md`）と、登録の報告の形を共有する。
 
-決定の経緯：決定記録`docs/ja/decisions/avatar-mmd-import.md`（部品の選択、3体での確認、目と見た目で分かったこと）
+決定の経緯：決定記録`docs/ja/decisions/avatar-mmd-import.md`（部品の選択、3体での確認、目と見た目で分かったこと、物理のSpringBoneへの置き換え）
 
 参照した試作：なし。確かめた3体（Gene、Uka、角巻わため）はRepositoryの外にあり、Repositoryには入れない。
 
@@ -40,6 +40,7 @@ flowchart LR
         Loader["MmdAvatarLoader"] --> Pkg["MmdPackage<br/>展開と見分け"]
         Loader --> UMT["Unity MMD Tools<br/>PMXImporter"]
         Loader --> Map["写し<br/>MmdReferencePose / MmdExpressions<br/>MmdMaterials / MmdReport"]
+        Loader --> Sway["MmdSpringBones<br/>剛体からSpringBoneへ"]
     end
 
     Loader --> Model["MmdAvatarModel（IAvatarModel）"]
@@ -54,14 +55,14 @@ flowchart LR
 |---|---|
 | zipを確かめ、Data Rootへコピーし、登録する | Avatar（`AvatarImporter`、`AvatarFileCheck`。zipの見分けを足す） |
 | zipの展開、名前の文字コード、読むモデルと規約らしいファイルの見分け | `MmdPackage` |
-| PMXの読み取り、Unityの物の組み立て、MMDの骨の仕組みと物理 | Unity MMD Tools（`PMXImporter`と、その実行部品） |
+| PMXの読み取り、Unityの物の組み立て、MMDの骨の仕組み（回転の付与、IK） | Unity MMD Tools（`PMXImporter`と、その実行部品） |
 | 人の骨の対応と、腰の骨がないときの代わり | `MmdAvatarLoader` |
 | A姿勢の腕と指をT姿勢に直した基準 | `MmdReferencePose` |
 | 口の形、瞬き、表情、視線 | `MmdExpressions` |
 | トゥーンに合わせて影を付ける（トゥーンのない材質は影を消す） | `MmdMaterials` |
 | 登録の報告 | `MmdReport` |
-| Unity MMD Toolsが変えるフレームレートを戻す | `MmdFrameRateGuard` |
-| 物理で動く骨の震えを、見せる前になめらかにする | `MmdSwaySmoothing` |
+| 剛体と関節を、SpringBoneの鎖と当たり判定に変える | `MmdSpringBones` |
+| 鎖をUnity MMD Toolsの後に毎フレーム動かし、利用者の揺れの調整を当てる | `MmdSpringBoneDriver`、`SpringBoneChains`（unitypackageと共通） |
 | 1体の物を持ち、姿勢を当て、消す | `MmdAvatarModel` |
 | 登録の確認の画面 | UI（アバターのCard。unitypackageと同じ確認の画面） |
 
@@ -71,7 +72,8 @@ flowchart LR
 
 - Unity MMD Toolsの型（`PMXImporter`、`PMXBone`、`PMXMaterial`等）は、`VirtualVessel.Avatar.Mmd`の外へ出さない（方式設計3.5）。ほかのModuleとAvatarの残りは、`IAvatarLoader`と`IAvatarModel`だけを見る。
 - `VirtualVessel.Avatar.Mmd`は、Applicationの組み立て（`ApplicationComposition`）で`AvatarLoaders`へ足す。VRMとunitypackageのLoaderと並ぶ。
-- Unity MMD Toolsは、TGAの読み込み（6.10）、名前の扱い（6.11）、物理の書き戻し（7章）のほかは変更しない。合わない動き（フレームレート、影）は、読み込んだ後に本Moduleの側で直す。
+- Unity MMD Toolsは、TGAの読み込み（6.10）、名前の扱い（6.11）、物理の書き戻し（7章。今は使わない）のほかは変更しない。合わない動き（物理、影）は、読み込んだ後に本Moduleの側で直す。
+- SpringBoneは、unitypackageのアバターと共通の`SpringBoneChains`（`VirtualVessel.Avatar.SpringBones`）を通して、UniVRMのJobで動かす（`avatar-vrchat-import.md` 6.6）。UniVRMの型は、2つのLoaderとそのAssemblyの外へ出さない。
 
 ---
 
@@ -81,13 +83,14 @@ flowchart LR
 |---|---|---|
 | `MmdAvatarLoader` | public、`IAvatarLoader` | 形式名`mmd`、拡張子`.zip`。展開、読み取り、写しをつなぐ |
 | `MmdPackage`、`MmdPackageContents` | internal static / internal | zipの展開と、中身の見分け（純粋関数を持つ） |
-| `MmdAvatarModel` | internal、`IAvatarModel` | 1体。Rig、Expressions、FaceShapes、表示、破棄 |
+| `MmdAvatarModel` | internal、`IAvatarModel`、`IAvatarSway` | 1体。Rig、Expressions、FaceShapes、揺れもの、表示、破棄 |
 | `MmdReferencePose` | internal static | A姿勢の腕と指からT姿勢の基準を計算する（純粋関数） |
 | `MmdExpressions` | internal、`IAvatarExpressions` | モーフと視線 |
 | `MmdMaterials` | internal static | マテリアルの補正 |
 | `MmdReport` | internal static | 登録の報告（純粋関数） |
-| `MmdFrameRateGuard` | internal、MonoBehaviour | フレームレートを戻して消える |
-| `MmdSwaySmoothing` | internal、MonoBehaviour | 物理で動く骨の回転をなめらかにする |
+| `MmdSpringBones` | internal static | 剛体と関節からSpringBoneの鎖を作る（値の換算と鎖の組み方は純粋関数） |
+| `MmdSpringBoneDriver` | internal、MonoBehaviour | Unity MMD Toolsの後に（実行順10001）、鎖を毎フレーム動かす |
+| `SpringBoneChains` | internal（`VirtualVessel.Avatar.SpringBones`） | SpringBoneの鎖と利用者の調整を動かす。unitypackageのアバターと共通 |
 
 人の骨の姿勢は、FBXとunitypackageと同じ`HumanoidRig`、顔の形の調整は`BlendShapeFaceShapes`を使う。
 
@@ -200,15 +203,15 @@ PMXのファイルには利用条件が書かれていない。登録の確認�
 
 ## 7. 物理と骨の仕組み
 
-- 剛体と関節（PMXの物理）、回転と移動の付与、IKは、Unity MMD Toolsの実行部品が、本Moduleが姿勢を当てた後に計算する（Native、Bullet）。
+- 回転と移動の付与、IKは、Unity MMD Toolsの実行部品が、本Moduleが姿勢を当てた後に計算する（実行順10000、LateUpdate）。
 - IKは止めない。袖などを腕のIKの骨で動かすモデルがある（Ukaで確かめた）。足のIKは、モデルが立つ位置に足を保つ。
-- Unity MMD Toolsの実行部品は、開始のときに`Application.targetFrameRate`を60にする。`MmdFrameRateGuard`が、その後に（実行順10001）アプリの値へ戻して消える。
 - Animatorは止める。姿勢はトラッキングから来る。
-- Unity MMD Toolsの物理は120 Hzの刻みで進む。元のUnity MMD Toolsは、刻みが入らないフレームで剛体を骨に書き戻さず、120 fpsより速い画面で、揺れものが物理のある姿勢とない姿勢の間で震えた。複製（Tag `0.5.1-vvs.3`）で、毎フレーム書き戻すように直した（決定記録）。
-- 物理で動く骨（剛体のモードが物理、または物理と骨の位置合わせの骨。`SwayingBones`）の回転を、`MmdSwaySmoothing`が、Unity MMD Toolsが書いた後に（実行順10001）時定数70 msの指数平均でなめらかにする（`Weight`。フレームレートによらず同じ時定数）。上着が止まらずに数mm震え続けるモデルや、上着の部品どうしが1秒に何回も当たっては離れるモデルがあるためである（決定記録）。
-  - なめらかにするのは、その骨の鎖がぶら下がる体の部分（親をたどって最初の、物理で動かない骨。髪なら頭、上着なら腰）から見た回転である。すぐ上の親に対する回転をなめらかにすると、物理が垂れ下がったままでいるよう骨を回し返すのが遅れ、鎖の先ほど遅れが重なって振れる。モデルの根元から見た回転をなめらかにすると、頭を回したとき三つ編みが置いていかれる。骨は親から順に処理する。
-  - 変えるのは見せる姿勢だけである。Unity MMD Toolsは更新の初めにすべての骨を読み取るため、次のフレームの`Update`で、物理が解いた回転に戻しておく。戻さないと、なめらかにした姿勢が次の物理の計算に入る。
-  - 0.1秒を超えるフレームの後は、なめらかにせずそのまま見せる。
+- Unity MMD ToolsのBulletの物理は使わない（`livePhysics`を切る）。フレームレートと関係なく120 Hzの刻みで進み、刻みの合わせ方をどう変えても三つ編みがカクついた（決定記録、2026-12-06）。物理を動かさないと、実行部品は`Application.targetFrameRate`を60にもしない。
+- 揺れものは、代わりにVRMのSpringBoneで動かす（`MmdSpringBones`。unitypackageのPhysBoneと同じ）。Unity MMD Toolsの後に毎フレーム1回動かし（`MmdSpringBoneDriver`、実行順10001）、見せる骨から鎖がぶら下がるようにする。
+  - 鎖：剛体のモードが物理、または物理と骨の位置合わせの骨（`Sways`）。親がそうでないその骨から始め、そうである最初の子をたどり、ほかのそうである子はそれぞれ別の鎖を始める（`Chains`）。最後の骨の先は、最初の子の骨、PMXが示す先（骨か距離）、どちらもなければ親からの長さだけ先に延ばした点とする。
+  - 値（仮。`ToJoint`）：MMDは、部品をおもに関節が曲がれる角度で支える（兎田ぺこらの耳は5度、三つ編みは120度）。硬さ＝0.3＋0.8×（1−関節が曲がれる最も広い角度／120度）＋0.3×回転のばね（500までの対数）。抵抗＝0.2＋0.4×剛体の回転の減衰。重さ＝0.25×硬さ（下向き）。関節の半径は剛体の半径（`Radius`）。関節の角度の制限は、SpringBoneの角度の制限にしない。関節ごとの軸で決まり、休みの姿勢を中心にしないことが多いためである。
+  - 当たり判定：骨についていく剛体（ボーン追従）を、Unity MMD Toolsが骨の下に作った物の上に置く。球は球、カプセルはYに沿うカプセル、箱は最も長い辺に沿うカプセル（半径は中間の半分の長さ）にする（`ToCollider`）。鎖は、最初の剛体の当たるグループにその剛体のグループが入り、その剛体の当たるグループに鎖のグループが入るものと当たる。Bulletと同じである（`Collide`）。揺れものどうしは当たらない。
+  - 利用者の揺れの調整（柔らかさ、重さ。`avatar-vrchat-import.md` 6.11）は、ほかの形式と同じく効く（`IAvatarSway`）。部位ごとの調整は後の作業とする（17章）。
 
 ---
 
@@ -222,19 +225,19 @@ PMXのファイルには利用条件が書かれていない。登録の確認�
 
 1. 一時Folder（`%TEMP%/VirtualVesselStudio/mmd/<GUID>`）へzipを展開し、中身を見分ける（別のThread）。
 2. PMXを読み、Unityの物を組み立てる（Main Thread）。
-3. フレームレートの保護、マテリアルの補正、Animatorの停止、骨の対応、基準の姿勢、表情と視線、報告を作る。
-4. `MmdAvatarModel`を作り、見えない状態で返す。
+3. マテリアルの補正、物理の停止、Animatorの停止、骨の対応、基準の姿勢、表情と視線、報告を作る。
+4. SpringBoneの鎖を作り（7章）、`MmdAvatarModel`を作り、`MmdSpringBoneDriver`を付け、見えない状態で返す。
 5. 成功しても失敗しても、一時Folderを消す。消せなければ、システムの一時ファイルの掃除に任せる（ほかは読まない）。
 
 途中で失敗したら、それまでに作った物（GameObject、Mesh、Material、Texture、Avatar）をすべて消す。
 
 ### 8.3 毎Frame
 
-`MmdAvatarModel.Apply`は、体の姿勢（`HumanoidRig.Apply`）、視線（6.7）、表情、顔の形の順に当てる。その後、Unity MMD Toolsの実行部品が付与、IK、物理を計算する。
+`MmdAvatarModel.Apply`は、体の姿勢（`HumanoidRig.Apply`）、視線（6.7）、表情、顔の形の順に当てる。その後、Unity MMD Toolsの実行部品が付与とIKを計算し、`MmdSpringBoneDriver`がSpringBoneの鎖を動かす（7章）。
 
 ### 8.4 破棄
 
-`Dispose`で、根のGameObjectと、読み込みで作ったすべての物を消す。
+`Dispose`で、まずSpringBoneの鎖を止め（Jobが骨を読むため）、次に根のGameObjectと、読み込みで作ったすべての物を消す。
 
 ---
 
@@ -295,9 +298,9 @@ PMXのファイルには利用条件が書かれていない。登録の確認�
 | Test | 種類 | 内容 |
 |---|---|---|
 | `MmdTgaTests` | EditMode | TGAの読み込み（6.10）：画素の並び、4つの角、圧縮、グレー、16ビット、カラーマップ、すべて透明の32ビット、壊れたファイル（nullで例外なし）、Streamの読み方 |
-| `MmdSwaySmoothingTests` | PlayMode | 物理が読み取るのは自分が解いた回転であること、頭を回すと三つ編みが遅れずについてくること、上の骨が振れても物理が止めている先は振れないこと |
-| `MmdAvatarTests` | EditMode | 本体を軽量版より選ぶこと、規約らしいファイル、Shift_JISの名前、フォルダーの外へ出る名前、A姿勢からT姿勢、モーフの名前、目の回転（頭と視線）、`両目`の見つけ方、トゥーンの有無と影の色、なめらかにする骨と重み、報告の中身、腰の代わり、zipの見分け |
-| 手での確認 | アプリ | 3体（決定記録）を登録し、トラッキング、表情、視線、物理、見た目を確かめる（利用者、2026-12-05） |
+| `MmdSpringBonesTests` | EditMode | 揺れる剛体の見分け、鎖と枝分かれ、当たるグループ、当たり判定が剛体の形を保つこと、狭い角度は強いばねより硬く支え、減衰が抵抗になること |
+| `MmdAvatarTests` | EditMode | 本体を軽量版より選ぶこと、規約らしいファイル、Shift_JISの名前、フォルダーの外へ出る名前、A姿勢からT姿勢、モーフの名前、目の回転（頭と視線）、`両目`の見つけ方、トゥーンの有無と影の色、報告の中身、腰の代わり、zipの見分け |
+| 手での確認 | アプリ | 3体（決定記録）を登録し、トラッキング、表情、視線、物理、見た目を確かめる（利用者、2026-12-05）。兎田ぺこらで、SpringBoneにした揺れものを確かめる（利用者、2026-12-06） |
 
 モデルのファイルはRepositoryに入れない。モデルを読むTestは、開発者のPCでの手での確認とする。
 
@@ -305,7 +308,7 @@ PMXのファイルには利用条件が書かれていない。登録の確認�
 
 ## 15. 性能
 
-- 毎Frame：姿勢、視線、表情を当てるだけで、メモリーを確保しない。付与、IK、物理はUnity MMD Toolsの実行部品（Native）が計算する。
+- 毎Frame：姿勢、視線、表情を当てるだけで、メモリーを確保しない。付与とIKはUnity MMD Toolsの実行部品（Native）が計算する。SpringBoneの鎖はUniVRMのJobで動く（兎田ぺこらで関節60個。測っていない）。
 - 読み込み：Main Threadが約3〜4秒止まる（9章）。登録と、アバターを替えるときだけ起きる。
 - 配布の大きさ：Unity MMD Toolsは、複製で辞書を外して約5.5 MBになった（元は約57 MB。6.11）。辞書を外して、読み込みも1〜2秒速くなった。
 
@@ -317,12 +320,14 @@ PMXのファイルには利用条件が書かれていない。登録の確認�
 Assets/VirtualVessel/Avatar/
 └─ Mmd/                         VirtualVessel.Avatar.Mmd
    MmdAvatarLoader、MmdAvatarModel、MmdPackage、MmdReferencePose、
-   MmdExpressions、MmdMaterials、MmdReport、MmdFrameRateGuard、MmdSwaySmoothing
+   MmdExpressions、MmdMaterials、MmdReport、MmdSpringBones、MmdSpringBoneDriver
+└─ SpringBones/                 VirtualVessel.Avatar.SpringBones
+   SpringBoneChains（Vrchat/と共通）
 
 Packages/manifest.json          Unity MMD Tools 0.5.1-vvs.3（MIT。複製Yupopyoi/UnityMMDToolsのTag 0.5.1-vvs.3から、UPMで入れる。元の0.5.1に、TGAの読み込みの差し替え、辞書の除去、物理の刻みがないフレームでの書き戻しを足したもの。6.10、6.11、7章）
 ```
 
-- 依存：`VirtualVessel.Avatar`、Unity MMD Tools。Unity MMD Toolsは、lilToon（既に入っている）を使う。
+- 依存：`VirtualVessel.Avatar`、`VirtualVessel.Avatar.SpringBones`、Unity MMD Tools、UniVRMのSpringBoneのJob（既に入っている）。Unity MMD Toolsは、lilToon（既に入っている）を使う。
 - SBOM：`sbom/virtual-vessel-studio.cdx.json`に記録する。同梱する部品（Bullet、BMPLoader）のライセンスは、Unity MMD Toolsの`Third Party Notices.md`を配布物に入れる。
 
 ---
@@ -336,3 +341,6 @@ Packages/manifest.json          Unity MMD Tools 0.5.1-vvs.3（MIT。複製Yupopy
 - 材質モーフ、エッジの再現。
 - 表情の候補：MMDの標準の名前（6.6）でない表情のモーフは使わない。利用者が選ぶ画面は未定。
 - PMD、フォルダーのままのモデル。
+- 部位ごとの揺れの調整（例：耳はそのまま、髪だけ柔らかく。利用者、2026-12-06）。アバターの設定ファイルの形が変わるため、別に設計する。
+- SpringBoneの値は仮である（7章）。MMDの関節の角度の制限と、揺れものどうしの当たりは再現しない。
+- Unity MMD Toolsは、有効になるときNativeの物理の世界を作る（進めはしない）。複製の物理の書き戻し（Tag `0.5.1-vvs.3`）は要らなくなった。

@@ -890,7 +890,7 @@ Assets/VirtualVessel/Avatar/
 │  ├─ Expression/           ExpressionCurve, ExpressionMapping, FaceFeatures, ExpressionController, ExpressionSignal, FaceTarget, FaceTuning, FacePart, FacePartProfile
 │  └─ Runtime/              AvatarController, FaceMotion, BodyMotion, HandMotion, ClearanceMotion, SteadyMotion, MotionTiming,
 │                           ObservationClock, FrameClock
-├─ Vrm/                                       VirtualVessel.Avatar.Vrm (the only assembly that references UniVRM)
+├─ Vrm/                                       VirtualVessel.Avatar.Vrm (the only assembly that references UniVRM's VRM loading; SpringBones/, Vrchat/, and Mmd/ use only its SpringBone jobs)
 │  ├─ VrmAvatarLoader.cs
 │  ├─ VrmAvatarModel.cs     IAvatarModel; turns UniVRM's own update off and runs it in Apply
 │  ├─ VrmAvatarRig.cs       IAvatarRig on the control rig

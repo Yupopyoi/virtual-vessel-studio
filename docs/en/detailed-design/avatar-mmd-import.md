@@ -9,7 +9,7 @@ This document covers:
 - Extracting the zip and telling the model (PMX) and the files that look like terms apart in it
 - Reading and building the PMX (Unity MMD Tools)
 - Humanoid bone mapping, the T-pose reference, mouth shapes, blinks, expressions, and gaze
-- MMD's bone mechanisms (inherited rotation, IK) and rigid-body physics (Unity MMD Tools' runtime)
+- MMD's bone mechanisms (inherited rotation, IK; Unity MMD Tools' runtime) and swaying parts (rigid bodies run as SpringBones)
 - Corrections to the materials so the model looks close to MMD
 - The registration report (what can be read, what cannot, files that look like terms)
 
@@ -24,7 +24,7 @@ Related system design: 7.2–7.4, 7.6, 7.11, 6.9–6.11 Data Root
 
 Related detailed design: Avatar detailed design (`avatar.md`). This document defines one of its per-format loaders (`avatar.md` chapter 4). It shares the form of the registration report with VRChat avatar import (`avatar-vrchat-import.md`).
 
-History of decisions: decision record `docs/en/decisions/avatar-mmd-import.md` (choice of library, checks on three models, what was found about the eyes and the look)
+History of decisions: decision record `docs/en/decisions/avatar-mmd-import.md` (choice of library, checks on three models, what was found about the eyes and the look, replacing physics with SpringBones)
 
 Prototype referenced: none. The three models checked (Gene, Uka, Tsunomaki Watame) are outside the repository and are not put into it.
 
@@ -40,6 +40,7 @@ flowchart LR
         Loader["MmdAvatarLoader"] --> Pkg["MmdPackage<br/>extract and tell apart"]
         Loader --> UMT["Unity MMD Tools<br/>PMXImporter"]
         Loader --> Map["Mapping<br/>MmdReferencePose / MmdExpressions<br/>MmdMaterials / MmdReport"]
+        Loader --> Sway["MmdSpringBones<br/>rigid bodies to SpringBones"]
     end
 
     Loader --> Model["MmdAvatarModel (IAvatarModel)"]
@@ -54,14 +55,14 @@ flowchart LR
 |---|---|
 | Check the zip, copy it to Data Root, and register it | Avatar (`AvatarImporter`, `AvatarFileCheck`; zip recognition added) |
 | Extract the zip, decode names, tell the model to read and the terms files apart | `MmdPackage` |
-| Read the PMX, build Unity objects, run MMD's bone mechanisms and physics | Unity MMD Tools (`PMXImporter` and its runtime) |
+| Read the PMX, build Unity objects, run MMD's bone mechanisms (inherited rotation, IK) | Unity MMD Tools (`PMXImporter` and its runtime) |
 | Humanoid bone mapping, and a stand-in when there is no waist bone | `MmdAvatarLoader` |
 | The reference with the A-pose arms and fingers turned to a T pose | `MmdReferencePose` |
 | Mouth shapes, blinks, expressions, gaze | `MmdExpressions` |
 | Shade materials as their toons do (no shadow without a toon) | `MmdMaterials` |
 | The registration report | `MmdReport` |
-| Restore the frame rate Unity MMD Tools changes | `MmdFrameRateGuard` |
-| Smooth the shake of the bones physics moves before they are shown | `MmdSwaySmoothing` |
+| Turn the rigid bodies and joints into SpringBone chains and colliders | `MmdSpringBones` |
+| Run the chains each frame after Unity MMD Tools, and apply the user's sway tuning | `MmdSpringBoneDriver`, `SpringBoneChains` (shared with unitypackage) |
 | Hold one model's objects, apply its pose, destroy them | `MmdAvatarModel` |
 | The registration confirmation screen | UI (the avatar Card; the same confirmation screen as for a unitypackage) |
 
@@ -71,7 +72,8 @@ flowchart LR
 
 - Unity MMD Tools types (`PMXImporter`, `PMXBone`, `PMXMaterial`, and so on) do not leave `VirtualVessel.Avatar.Mmd` (system design 3.5). Other modules and the rest of Avatar see only `IAvatarLoader` and `IAvatarModel`.
 - `VirtualVessel.Avatar.Mmd` is added to `AvatarLoaders` in the application composition (`ApplicationComposition`), next to the VRM and unitypackage loaders.
-- Unity MMD Tools is not modified apart from TGA reading (6.10), names (6.11), and the physics write-back (chapter 7). Behavior that does not fit (frame rate, shadows) is corrected on this module's side after loading.
+- Unity MMD Tools is not modified apart from TGA reading (6.10), names (6.11), and the physics write-back (chapter 7; no longer used). Behavior that does not fit (physics, shadows) is corrected on this module's side after loading.
+- The SpringBones run on UniVRM's job system through `SpringBoneChains` (`VirtualVessel.Avatar.SpringBones`), which unitypackage avatars use too (`avatar-vrchat-import.md` 6.6). UniVRM types stay inside the two loaders and that assembly.
 
 ---
 
@@ -81,13 +83,14 @@ flowchart LR
 |---|---|---|
 | `MmdAvatarLoader` | public, `IAvatarLoader` | Format name `mmd`, extension `.zip`. Connects extraction, reading, and mapping |
 | `MmdPackage`, `MmdPackageContents` | internal static / internal | Extracting the zip and telling its contents apart (with pure functions) |
-| `MmdAvatarModel` | internal, `IAvatarModel` | One model: Rig, Expressions, FaceShapes, visibility, disposal |
+| `MmdAvatarModel` | internal, `IAvatarModel`, `IAvatarSway` | One model: Rig, Expressions, FaceShapes, swaying parts, visibility, disposal |
 | `MmdReferencePose` | internal static | Computes the T-pose reference from the A-pose arms and fingers (pure) |
 | `MmdExpressions` | internal, `IAvatarExpressions` | Morphs and gaze |
 | `MmdMaterials` | internal static | Material corrections |
 | `MmdReport` | internal static | The registration report (pure) |
-| `MmdFrameRateGuard` | internal, MonoBehaviour | Restores the frame rate and removes itself |
-| `MmdSwaySmoothing` | internal, MonoBehaviour | Smooths the rotation of the bones physics moves |
+| `MmdSpringBones` | internal static | Builds the SpringBone chains from the rigid bodies and joints (mapping and chains are pure) |
+| `MmdSpringBoneDriver` | internal, MonoBehaviour | Runs the chains once a frame after Unity MMD Tools (execution order 10001) |
+| `SpringBoneChains` | internal (`VirtualVessel.Avatar.SpringBones`) | Runs SpringBone chains and the user's tuning; shared with unitypackage avatars |
 
 The body pose uses `HumanoidRig`, as for FBX and unitypackage, and face tuning uses `BlendShapeFaceShapes`.
 
@@ -200,15 +203,15 @@ The names of the files that look like terms (6.3) are shown with it.
 
 ## 7. Physics and Bone Mechanisms
 
-- Rigid bodies and joints (PMX physics), inherited rotation and movement, and IK are computed by Unity MMD Tools' runtime after this module applies the pose (native, Bullet).
+- Inherited rotation and movement and IK are computed by Unity MMD Tools' runtime after this module applies the pose (execution order 10000, LateUpdate).
 - IK stays on. Some models move parts such as sleeves with arm IK bones (checked on Uka). Leg IK keeps the feet where the model stands.
-- Unity MMD Tools' runtime sets `Application.targetFrameRate` to 60 when it starts. `MmdFrameRateGuard` runs after it (execution order 10001), restores the application's value, and removes itself.
 - The Animator is disabled. The pose comes from tracking.
-- Unity MMD Tools advances physics in 120 Hz steps. Upstream did not write the rigid bodies back to the bones on frames without a step, so on screens faster than 120 fps swaying parts shook between the poses with and without physics. The fork (tag `0.5.1-vvs.3`) writes them back on every frame (decision record).
-- `MmdSwaySmoothing` smooths the rotation of the bones physics moves (bones of rigid bodies in the physics mode or the physics with bone position mode; `SwayingBones`) after Unity MMD Tools writes them (execution order 10001), with an exponential average of time constant 70 ms (`Weight`; the same time constant at any frame rate). Some models' coats never settle and keep shaking by a few millimeters, or pieces of a coat touch and part again several times a second (decision record).
-  - What is smoothed is the rotation seen from the part of the body the bone's chain hangs from (the first parent physics does not move: the head for hair, the hips for a coat). Smoothing the rotation against the bone's own parent delays the turn physics makes to keep a bone hanging, and the delays add up toward the chain's end, which swings. Smoothing the rotation seen from the model's root leaves a braid behind when the head turns. Bones are processed parents first.
-  - Only the shown pose changes. Unity MMD Tools reads every bone at the start of its update, so the next frame's `Update` puts back the rotations physics solved. Otherwise the smoothed pose would go into the next physics step.
-  - After a frame longer than 0.1 seconds the bones are shown as they are.
+- Unity MMD Tools' Bullet physics is not used (`livePhysics` off). It advanced in 120 Hz steps against the frame rate, and braids juddered however the steps were timed (decision record, 2026-12-06). Without live physics its runtime does not set `Application.targetFrameRate` to 60 either.
+- Swaying parts run as VRM SpringBones instead (`MmdSpringBones`, as unitypackage PhysBones do), once a frame after Unity MMD Tools (`MmdSpringBoneDriver`, execution order 10001), so the chains hang from the bones as they are shown.
+  - Chains: the bones of rigid bodies in the physics mode or the physics with bone position mode (`Sways`). A chain starts at such a bone whose parent is not one, follows the first such child, and the other such children start chains of their own (`Chains`). The last bone's tail is its first child bone, the tip the PMX gives (a bone or an offset), or else the bone's length on from its parent.
+  - Values (provisional, `ToJoint`): MMD holds a part mostly by how far its joint lets it turn (Usada Pekora's ears 5 degrees, braids 120 degrees). Stiffness = 0.3 + 0.8 × (1 − the widest allowed turn / 120 degrees) + 0.3 × the rotation spring on a log scale up to 500. Drag = 0.2 + 0.4 × the rigid body's angular damping. Gravity = 0.25 × stiffness, downward. The joint's radius is the rigid body's (`Radius`). The joint's limits are not mapped as SpringBone angle limits: they are per axis in the joint's own frame and often not around the rest pose.
+  - Colliders: rigid bodies that follow their bones (kinetic), on the objects Unity MMD Tools made for them under their bones. A sphere stays a sphere, a capsule is a capsule along its Y, a box a capsule along its longest side with its middle half extent as the radius (`ToCollider`). A chain collides with those whose group its first rigid body's mask holds and whose mask holds its group, as Bullet would (`Collide`). Swaying parts do not collide with each other.
+  - The user's sway tuning (softness, weight; `avatar-vrchat-import.md` 6.11) applies as for the other formats (`IAvatarSway`). Per-part tuning is a later task (chapter 17).
 
 ---
 
@@ -222,19 +225,19 @@ The names of the files that look like terms (6.3) are shown with it.
 
 1. Extract the zip into a temporary folder (`%TEMP%/VirtualVesselStudio/mmd/<GUID>`) and tell its contents apart (on another thread).
 2. Read the PMX and build Unity objects (main thread).
-3. Set up the frame-rate guard, correct the materials, disable the Animator, map the bones, compute the reference pose, build expressions and gaze, and build the report.
-4. Create `MmdAvatarModel` and return it hidden.
+3. Correct the materials, turn off live physics, disable the Animator, map the bones, compute the reference pose, build expressions and gaze, and build the report.
+4. Build the SpringBone chains (chapter 7), create `MmdAvatarModel`, add `MmdSpringBoneDriver`, and return the model hidden.
 5. On success or failure, remove the temporary folder. If it cannot be removed, it is left to the system's temporary-file cleanup (nothing else reads it).
 
 If loading fails midway, everything made so far (GameObjects, Meshes, Materials, Textures, Avatar) is destroyed.
 
 ### 8.3 Each Frame
 
-`MmdAvatarModel.Apply` applies the body pose (`HumanoidRig.Apply`), gaze (6.7), expressions, and face shapes in that order. Then Unity MMD Tools' runtime computes inheritance, IK, and physics.
+`MmdAvatarModel.Apply` applies the body pose (`HumanoidRig.Apply`), gaze (6.7), expressions, and face shapes in that order. Then Unity MMD Tools' runtime computes inheritance and IK, and `MmdSpringBoneDriver` moves the SpringBone chains (chapter 7).
 
 ### 8.4 Disposal
 
-`Dispose` destroys the root GameObject and every object made while loading.
+`Dispose` stops the SpringBone chains first (their jobs read the bones), then destroys the root GameObject and every object made while loading.
 
 ---
 
@@ -295,9 +298,9 @@ If loading fails midway, everything made so far (GameObjects, Meshes, Materials,
 | Test | Kind | Content |
 |---|---|---|
 | `MmdTgaTests` | EditMode | TGA reading (6.10): pixel order, the four corners, run-length encoding, grayscale, 16 bits, color maps, a 32-bit image with every alpha at 0, broken files (null, no exception), reading streams |
-| `MmdSwaySmoothingTests` | PlayMode | Physics reads the rotations it solved; a braid turns with the head without delay; a braid's end physics keeps still does not swing when the bone above it does |
-| `MmdAvatarTests` | EditMode | Choosing the full model over the light one, terms files, Shift_JIS names, names that leave the folder, A pose to T pose, morph names, eye rotation (head and look), finding `両目`, whether a material has a toon and its shadow color, the smoothed bones and weight, the report's content, the hips stand-in, recognizing a zip |
-| Manual check | Application | Register the three models (decision record) and check tracking, expressions, gaze, physics, and the look (user, 2026-12-05) |
+| `MmdSpringBonesTests` | EditMode | Which rigid bodies sway; chains and branches; collision groups; colliders keep the rigid body's shape; narrow turns hold harder than strong springs, damping drags |
+| `MmdAvatarTests` | EditMode | Choosing the full model over the light one, terms files, Shift_JIS names, names that leave the folder, A pose to T pose, morph names, eye rotation (head and look), finding `両目`, whether a material has a toon and its shadow color, the report's content, the hips stand-in, recognizing a zip |
+| Manual check | Application | Register the three models (decision record) and check tracking, expressions, gaze, physics, and the look (user, 2026-12-05). Swaying parts as SpringBones on Usada Pekora (user, 2026-12-06) |
 
 Model files are not put into the repository. Tests that read models are manual checks on a developer's PC.
 
@@ -305,7 +308,7 @@ Model files are not put into the repository. Tests that read models are manual c
 
 ## 15. Performance
 
-- Each frame: only the pose, gaze, and expressions are applied, with no allocation. Inheritance, IK, and physics are computed by Unity MMD Tools' runtime (native).
+- Each frame: only the pose, gaze, and expressions are applied, with no allocation. Inheritance and IK are computed by Unity MMD Tools' runtime (native). The SpringBone chains run on UniVRM's job system (60 joints on Usada Pekora; not measured).
 - Loading: the main thread stops for about 3 to 4 seconds (chapter 9). It happens only at registration and when switching avatars.
 - Distribution size: with the dictionaries removed in the fork, Unity MMD Tools is about 5.5 MB (about 57 MB upstream; 6.11). Removing them also made loading 1 to 2 seconds faster.
 
@@ -317,12 +320,14 @@ Model files are not put into the repository. Tests that read models are manual c
 Assets/VirtualVessel/Avatar/
 └─ Mmd/                         VirtualVessel.Avatar.Mmd
    MmdAvatarLoader, MmdAvatarModel, MmdPackage, MmdReferencePose,
-   MmdExpressions, MmdMaterials, MmdReport, MmdFrameRateGuard, MmdSwaySmoothing
+   MmdExpressions, MmdMaterials, MmdReport, MmdSpringBones, MmdSpringBoneDriver
+└─ SpringBones/                 VirtualVessel.Avatar.SpringBones
+   SpringBoneChains (shared with Vrchat/)
 
 Packages/manifest.json          Unity MMD Tools 0.5.1-vvs.3 (MIT; installed by UPM from tag 0.5.1-vvs.3 of the fork Yupopyoi/UnityMMDTools: upstream 0.5.1 with the TGA reader replaced, the dictionaries removed, and the write-back on frames without a physics step; 6.10, 6.11, chapter 7)
 ```
 
-- Dependencies: `VirtualVessel.Avatar`, Unity MMD Tools. Unity MMD Tools uses lilToon (already installed).
+- Dependencies: `VirtualVessel.Avatar`, `VirtualVessel.Avatar.SpringBones`, Unity MMD Tools, UniVRM's SpringBone jobs (already installed). Unity MMD Tools uses lilToon (already installed).
 - SBOM: recorded in `sbom/virtual-vessel-studio.cdx.json`. For the bundled parts (Bullet, BMPLoader), Unity MMD Tools' `Third Party Notices.md` goes into the distribution.
 
 ---
@@ -336,3 +341,6 @@ Packages/manifest.json          Unity MMD Tools 0.5.1-vvs.3 (MIT; installed by U
 - Material morphs, edge reproduction.
 - Expression candidates: expression morphs not under MMD's standard names (6.6) are not used. A screen for users to choose them is undecided.
 - PMD, and models in a folder.
+- Per-part sway tuning (for example the ears as they are, the hair softer; user, 2026-12-06). It changes the avatar profile's format, so it needs its own design.
+- The SpringBone values are provisional (chapter 7). MMD's joint limits and swaying parts colliding with each other are not reproduced.
+- Unity MMD Tools still builds its native physics world when it is enabled, though it never steps it. The fork's physics write-back (tag `0.5.1-vvs.3`) is no longer needed.
