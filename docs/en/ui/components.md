@@ -77,6 +77,7 @@ For each component, the following states are defined:
 - Long option text is wrapped or the width grows; it is not truncated.
 - The field is as wide as its longest option, whatever is selected, so it keeps its width when the choice changes and the list opens as wide as the field.
 - The list opens below the field, above it when there is no room below, and right-aligned with the field when it would pass the right edge of the window; it never leaves the window.
+- When it fits neither below nor above, it opens on the side with more room, as high as the window allows, and its options scroll (Scroll Bar, 3.22). It opens scrolled to the selected value, and scrolls to the row the keyboard moves to. With many options, the list ran out of the window and the lower options could not be chosen (user report, 2026-12-05).
 - Option text can be data, such as device names or users' descriptions, so it is never parsed as rich text.
 
 ### 3.7 Text Field / Numeric Field

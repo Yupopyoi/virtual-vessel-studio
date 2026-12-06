@@ -448,6 +448,41 @@ namespace VirtualVessel.UI.Tests
         }
 
         [UnityTest]
+        public IEnumerator Dropdown_ALongList_StaysInTheWindow_AndOpensScrolledToTheValue()
+        {
+            Build();
+            yield return null;
+            var select = new SelectField();
+            var choices = new List<SelectChoice>();
+            for (int i = 0; i < 60; i++)
+            {
+                choices.Add(SelectChoice.FromText("c" + i, "Choice " + i));
+            }
+
+            select.SetChoices(choices);
+            select.SetValueWithoutNotify("c50");
+            _root.Content.Insert(0, select);
+            yield return null;
+            yield return null;
+
+            select.Open();
+            yield return null;
+            yield return null;
+            yield return null;
+
+            VisualElement window = _root.Content.parent;
+            VisualElement menu = window.Q(className: SelectField.MenuClass);
+            Assert.That(menu.worldBound.yMin, Is.GreaterThanOrEqualTo(window.worldBound.yMin), "The list starts inside the window.");
+            Assert.That(menu.worldBound.yMax, Is.LessThanOrEqualTo(window.worldBound.yMax + 0.5f), "The list ends inside the window.");
+
+            ScrollView list = menu.Q<ScrollView>(className: SelectField.ListClass);
+            Assert.That(list.verticalScroller.highValue, Is.GreaterThan(0f), "The options scroll.");
+            Label chosen = menu.Query<Label>(className: SelectField.OptionClass).AtIndex(50);
+            Assert.That(list.contentViewport.worldBound.Contains(chosen.worldBound.center), Is.True, "The list opens scrolled to the value.");
+            select.Close();
+        }
+
+        [UnityTest]
         public IEnumerator Gallery_HasEverySection_AndItsSamplesOpen()
         {
             WriteSettings("{ \"schemaVersion\": 1, \"developerMode\": true, \"lastScreen\": \"gallery\" }");
