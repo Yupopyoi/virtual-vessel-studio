@@ -11,11 +11,11 @@
 Virtual Vessel Studio is a Windows application for VTuber streaming, setup, and content creation. It brings 3D avatars, tracking, video capture, and stages together in one app, with no separate tools to set up.
 
 > [!NOTE]
-> **v0.3.0 is an early preview.** You can move a VRM avatar with a webcam, arrange captured videos on the stream screen, mix the audio, and stream to YouTube or record. You can make a voice of your own in Voice Lab and change your voice in real time while streaming. From v0.3.0, you can play BGM and sound effects, take in a game running on this PC from its window, and place the avatar in a frame (see [Known limitations](#known-limitations)).
+> **v0.4.0 is an early preview.** You can move a 3D avatar with a webcam, mix captured videos and audio, and stream to YouTube or record. You can also make a voice of your own in Voice Lab and change your voice in real time while streaming. From v0.4.0, you can also register a 3D avatar's unitypackage and an MMD model, and dress the avatar in separately sold outfits. You can also show only the avatar on the desktop, and adjust the lighting (see [Known limitations](#known-limitations)).
 
 ## Contents
 
-- [What you can do in v0.3.0](#what-you-can-do-in-v030)
+- [What you can do in v0.4.0](#what-you-can-do-in-v040)
 - [Requirements](#requirements)
 - [Install](#install)
 - [Sample avatar: Otoha-chan](#sample-avatar-otoha-chan)
@@ -27,10 +27,13 @@ Virtual Vessel Studio is a Windows application for VTuber streaming, setup, and 
 - [For developers](#for-developers)
 - [License](#license)
 
-## What you can do in v0.3.0
+## What you can do in v0.4.0
 
 - **Sample avatar:** Otoha-chan (音葉ちゃん) comes with the app, so you can try it without a model of your own.
-- **Avatar:** register a VRM model, a 3D avatar's unitypackage, or an MMD model, as the file it is distributed in, and check the terms of use its author set.
+- **Avatar:** register a VRM model, a 3D avatar's unitypackage, or an MMD model, as the file it is distributed in, and check the terms of use its author set. The sample avatar is registered with one button, without choosing a file.
+- **Outfits:** add a separately sold outfit's unitypackage and dress the avatar in it. Several, such as accessories, can be worn at once.
+- **Avatar adjustments:** tune how hair, clothes, and other parts sway, as a whole and part by part. Change each material's look (shadows, outlines, and so on), and hide parts.
+- **Desktop mascot:** show only the avatar on the desktop, in a window without a background. Streaming and recording go on meanwhile; you can resize it and keep it in front.
 - **Tracking with a webcam:** the face (expressions, eyes, and mouth), the upper body, arms, hands, and fingers move the avatar. You can tune the face, how far the fingers bend, and how fast or steady the movement is.
 - **Video capture:**
   - a game screen through a capture board;
@@ -41,13 +44,17 @@ Virtual Vessel Studio is a Windows application for VTuber streaming, setup, and 
   - move and resize the videos on it;
   - place the avatar in a frame, such as on the right with the game on the left (from v0.3.0);
   - stop a video's capture with the Del key or its menu;
-  - see which of your arms and hands the camera sees.
+  - see which of your arms and hands the camera sees;
+  - enlarge and shrink the avatar with the mouse wheel.
+- **Lighting:** place up to four lights, and change whether each lights everything or is a spot, its direction, brightness, and color (by name, color code, RGB, or HSV). In the **Placement** view, see the lights and the stream camera in 3D and drag the lights.
 - **Audio:** mix your microphone and the game's audio, hear the game yourself, and delay the audio to match the avatar.
-- **BGM and sound effects** (from v0.3.0): play BGM and sound effects on the stream and in recordings, from WAV or MP3 files. Seven BGM pieces and a set of sound effects come with the app, free to use in streams and videos (CC0). Sound effects can be given shortcut keys that work while you play a game in another app.
+- **BGM and sound effects** (from v0.3.0): play BGM and sound effects on the stream and in recordings, from WAV or MP3 files. Seven BGM pieces and a set of sound effects come with the app, free to use in streams and videos (CC0). Sound effects can be given shortcut keys that work while you play a game in another app. From v0.4.0, the BGM can be turned down by itself while you talk. Switching pieces overlaps the old one with the new one, and you can switch to another piece while one plays, from the live screen too.
 - **Voice conversion** (from v0.2.0): change your microphone's voice in real time into a voice made in Voice Lab, for the stream and recordings. The pitch matches your own automatically, and you can adjust the voice's finish (body, clarity, brightness, air). While it gets ready, or when it cannot convert, your microphone is kept out so your own voice does not go out.
 - **Voice Lab** (from v0.2.0): make voice candidates from words or a mood, shape the timbre, build a voice model, and register it. You can try a voice with your own voice before registering it. The first time, the app prepares the environment for making voices on this PC (agreeing to its terms is required).
 - **Streaming:** stream to YouTube, or another RTMP(S) server, with AV1 or H.264. The connection comes back by itself if it drops.
 - **Recording:** record the stream video and audio to a file, while streaming or on its own.
+- **Notices:** the app tells you when streaming or recording starts or fails, about problems with video capture or tracking, when the recording drive runs low on space, and more. You choose how much it tells you (everything, warnings and errors, or errors only).
+- **Help in the settings:** every item has a help hint (ⓘ), and the contents at the top of a page take you to each card.
 - **Japanese and English UI**, dark and light themes, and a UI scale setting.
 
 ## Requirements
@@ -70,7 +77,7 @@ Virtual Vessel Studio is a Windows application for VTuber streaming, setup, and 
 2. (Optional) Check the download against `SHA256SUMS.txt` on the same page:
 
    ```powershell
-   Get-FileHash .\VirtualVesselStudio-v0.3.0-win-x64.zip -Algorithm SHA256
+   Get-FileHash .\VirtualVesselStudio-v0.4.0-win-x64.zip -Algorithm SHA256
    ```
 
 3. Extract the ZIP to a folder you can write to, such as `Documents\VirtualVesselStudio`. Keep all files together.
@@ -214,6 +221,9 @@ Depending on your YouTube settings, a stream may be public at once.
 | Limitation | Issue |
 | --- | --- |
 | The avatar frame does not cut off the avatar: hands and other parts outside it are still drawn | — |
+| An MMD model's swaying parts move by a sway made from the model's settings, not by MMD's physics. Motions (VMD) and the PMD format are not supported | — |
+| While an MMD model loads, the app stops for a few seconds | — |
+| Switching outfits by their menus or animations is not supported | — |
 | The converted voice arrives about 0.4 s after your own. What you hear yourself cannot be chosen yet | — |
 | Making voices in Voice Lab needs an NVIDIA GPU. Voice conversion is not checked on GPUs other than an RTX 4070 | — |
 | Voice Lab's terms are a pre-release version (0.1) and are likely to change | — |
