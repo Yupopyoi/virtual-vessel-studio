@@ -33,6 +33,12 @@ namespace VirtualVessel.Avatar
         public const float Min = 0.5f;
         public const float Max = 3f;
 
+        /// <summary>
+        /// The gaze goes lower than the other parts: on some models (MMD's) the eyes move far for a small
+        /// turn, and the user wanted to calm them down to about a tenth (2026-12-05).
+        /// </summary>
+        public const float GazeMin = 0.1f;
+
         public static readonly int PartCount = Enum.GetValues(typeof(FaceTuningPart)).Length;
 
         public float Eyes { get; set; } = 1f;
@@ -62,7 +68,13 @@ namespace VirtualVessel.Avatar
             return next;
         }
 
-        /// <summary>The value of <paramref name="part"/>, within <see cref="Min"/> to <see cref="Max"/>. Pure.</summary>
+        /// <summary>The lowest value of <paramref name="part"/>. Pure.</summary>
+        public static float MinOf(FaceTuningPart part)
+        {
+            return part == FaceTuningPart.Gaze ? GazeMin : Min;
+        }
+
+        /// <summary>The value of <paramref name="part"/>, within <see cref="MinOf"/> to <see cref="Max"/>. Pure.</summary>
         public float Get(FaceTuningPart part)
         {
             float value = part switch
@@ -75,14 +87,14 @@ namespace VirtualVessel.Avatar
                 FaceTuningPart.Smile => Smile,
                 _ => throw new ArgumentOutOfRangeException(nameof(part), part, null),
             };
-            return Clamp(value);
+            return Clamp(part, value);
         }
 
         /// <summary>A copy with <paramref name="part"/> set to <paramref name="value"/>, kept within range. Pure.</summary>
         public FaceTuning With(FaceTuningPart part, float value)
         {
             FaceTuning next = Clone();
-            value = Clamp(value);
+            value = Clamp(part, value);
             switch (part)
             {
                 case FaceTuningPart.Eyes:
@@ -116,12 +128,12 @@ namespace VirtualVessel.Avatar
         }
 
         /// <summary>
-        /// Within <see cref="Min"/> to <see cref="Max"/>; a value a hand-edited or newer file put outside
+        /// Within <see cref="MinOf"/> to <see cref="Max"/>; a value a hand-edited or newer file put outside
         /// is read as the nearest end, and 1 when it is not a number. Pure.
         /// </summary>
-        public static float Clamp(float value)
+        public static float Clamp(FaceTuningPart part, float value)
         {
-            return float.IsNaN(value) ? 1f : Mathf.Clamp(value, Min, Max);
+            return float.IsNaN(value) ? 1f : Mathf.Clamp(value, MinOf(part), Max);
         }
 
         public bool Equals(FaceTuning other)

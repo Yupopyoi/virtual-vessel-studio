@@ -6,9 +6,9 @@
     --vv-color-surface-2: #f4f1f0;
     --vv-color-surface-3: #ebe7e5;
     --vv-color-border: #dfdad8;
-    --vv-color-text: #2e2724;
-    --vv-color-text-2: #5e5450;
-    --vv-color-text-3: #6c6460;
+    --vv-color-text: #1d1816;
+    --vv-color-text-2: #48403d;
+    --vv-color-text-3: #56504d;
     --vv-color-disabled: #bab6b5;
     --vv-color-on-accent: #341d14;
     --vv-color-primary: #ff5e1f;

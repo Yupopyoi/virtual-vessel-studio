@@ -1,14 +1,17 @@
 using System;
 using System.Collections.Generic;
 using System.IO;
+using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
 using NUnit.Framework;
 using UnityEngine;
+using VirtualVessel.Avatar.Outfits;
 using VirtualVessel.Core.Lifecycle;
 using VirtualVessel.Core.State;
 using VirtualVessel.Core.Time;
 using VirtualVessel.ProjectData.Config;
+using VirtualVessel.ProjectData.Records;
 using VirtualVessel.Tracking;
 
 namespace VirtualVessel.Avatar.Tests
@@ -37,6 +40,9 @@ namespace VirtualVessel.Avatar.Tests
         [TearDown]
         public void TearDown()
         {
+            // As the application does, writes are waited for before the folder goes; a profile written on another
+            // thread otherwise sometimes held the folder while it was deleted.
+            _service?.ShutdownAsync(CancellationToken.None).Wait();
             _service?.Dispose();
             _loader.DestroyAll();
             if (Directory.Exists(_root))
@@ -276,7 +282,7 @@ namespace VirtualVessel.Avatar.Tests
             ConfigFileStore<AvatarSettings> store = AvatarService.CreateStore(_config, new UtcSystemClock());
             var saves = new ConfigSaveScheduler<AvatarSettings>(store, new StopwatchMonotonicClock(), TimeSpan.Zero, null);
             var service = new AvatarService(
-                _loader,
+                new AvatarLoaders(_loader),
                 new AvatarStore(Path.Combine(_root, "Avatars"), new UtcSystemClock()),
                 store.Load().Value,
                 saves,
@@ -302,9 +308,342 @@ namespace VirtualVessel.Avatar.Tests
             return path;
         }
 
-        private sealed class FakeLoader : IAvatarLoader
+        [Test]
+        public async Task AnOutfit_IsStoredWithTheAvatar_PutOn_AndWornAgainAtTheNextStart()
+        {
+            _service = await StartAsync();
+            string avatarId = (await _service.ImportAsync(Source(), null, CancellationToken.None)).Entry.Id;
+            _loader.OutfitCandidates.Add(Candidate("dress"));
+            OutfitInfo shown = null;
+            string file = OutfitSource();
+
+            OutfitImportResult result = await _service.AddOutfitAsync(avatarId, file, null, info =>
+            {
+                shown = info;
+                return Task.FromResult(true);
+            }, CancellationToken.None);
+
+            Assert.That(result.Added, Is.True);
+            Assert.That(shown.Name, Is.EqualTo("Dress"));
+            Assert.That(shown.TermsFiles, Is.EqualTo(new[] { "Terms.txt" }));
+            Assert.That(File.Exists(Path.Combine(_root, "Avatars", avatarId, "outfits", result.OutfitId, "source.unitypackage")), Is.True);
+            AvatarOutfit saved = AvatarEntries.Find(_service.Avatars.Value, avatarId).Profile.Outfits.Single();
+            Assert.That(saved.PrefabGuid, Is.EqualTo("dress"));
+            Assert.That(saved.SourceFileName, Is.EqualTo(Path.GetFileName(file)));
+            Assert.That(((FakeModel)_service.Model).Outfits.Single().OutfitId, Is.EqualTo(result.OutfitId), "the avatar reloaded wearing it");
+            Assert.That(_service.Outfits.Value.Single().Status, Is.EqualTo(AvatarOutfitStatus.Worn));
+            Assert.That(_service.CanWearOutfits.Value, Is.True);
+
+            await _service.ShutdownAsync(CancellationToken.None);
+            _service.Dispose();
+            _service = await StartAsync();
+
+            Assert.That(((FakeModel)_service.Model).Outfits.Single().OutfitId, Is.EqualTo(result.OutfitId));
+            Assert.That(_service.Outfits.Value.Single().Shapes.Single().On, Is.True);
+        }
+
+        [Test]
+        public async Task AddingAnOutfit_LeavesNothingBehind_WhenItIsDeclinedFitsNothingOrWasAddedBefore()
+        {
+            _service = await StartAsync();
+            string avatarId = (await _service.ImportAsync(Source(), null, CancellationToken.None)).Entry.Id;
+            string file = OutfitSource();
+            string outfits = Path.Combine(_root, "Avatars", avatarId, "outfits");
+
+            OutfitImportResult none = await _service.AddOutfitAsync(avatarId, file, null, null, CancellationToken.None);
+            _loader.OutfitCandidates.Add(Candidate("a"));
+            _loader.OutfitCandidates.Add(Candidate("b"));
+            OutfitImportResult notChosen = await _service.AddOutfitAsync(avatarId, file, _ => Task.FromResult<OutfitCandidate>(null), null, CancellationToken.None);
+            OutfitImportResult declined = await _service.AddOutfitAsync(avatarId, file, c => Task.FromResult(c[1]), _ => Task.FromResult(false), CancellationToken.None);
+            OutfitImportResult added = await _service.AddOutfitAsync(avatarId, file, c => Task.FromResult(c[1]), null, CancellationToken.None);
+            OutfitImportResult again = await _service.AddOutfitAsync(avatarId, file, null, null, CancellationToken.None);
+            OutfitImportResult notPackage = await _service.AddOutfitAsync(avatarId, Source(), null, null, CancellationToken.None);
+
+            Assert.That(none.Problem, Is.EqualTo(OutfitProblem.NoOutfit));
+            Assert.That(notChosen.Declined && declined.Declined, Is.True);
+            Assert.That(again.Problem, Is.EqualTo(OutfitProblem.AlreadyAdded));
+            Assert.That(notPackage.Problem, Is.EqualTo(OutfitProblem.NotPackage));
+            Assert.That(Directory.GetDirectories(outfits).Select(Path.GetFileName), Is.EqualTo(new[] { added.OutfitId }), "only the added one's folder");
+            Assert.That(AvatarEntries.Find(_service.Avatars.Value, avatarId).Profile.Outfits.Single().PrefabGuid, Is.EqualTo("b"), "the chosen one");
+        }
+
+        [Test]
+        public async Task AnOutfit_CanBeTakenOff_ItsBodyShapeUndone_AndRemoved()
+        {
+            _service = await StartAsync();
+            string avatarId = (await _service.ImportAsync(Source(), null, CancellationToken.None)).Entry.Id;
+            _loader.OutfitCandidates.Add(Candidate("dress"));
+            string outfitId = (await _service.AddOutfitAsync(avatarId, OutfitSource(), null, null, CancellationToken.None)).OutfitId;
+
+            CrudResult shape = await _service.SetOutfitShapeAsync(avatarId, outfitId, "Shrink", false, CancellationToken.None);
+            Assert.That(shape.Ok, Is.True);
+            Assert.That(_service.Outfits.Value.Single().Shapes.Single().On, Is.False);
+
+            CrudResult off = await _service.WearOutfitAsync(avatarId, outfitId, false, CancellationToken.None);
+            Assert.That(off.Ok, Is.True);
+            Assert.That(((FakeModel)_service.Model).Outfits, Is.Empty, "reloaded without it");
+            Assert.That(_service.Outfits.Value.Single().Status, Is.EqualTo(AvatarOutfitStatus.Off));
+
+            CrudResult removed = await _service.RemoveOutfitAsync(avatarId, outfitId, CancellationToken.None);
+            Assert.That(removed.Ok, Is.True, removed.ToString());
+            Assert.That(_service.Outfits.Value, Is.Empty);
+            Assert.That(Directory.Exists(Path.Combine(_root, "Avatars", avatarId, "outfits", outfitId)), Is.False);
+
+            CrudResult gone = await _service.WearOutfitAsync(avatarId, outfitId, true, CancellationToken.None);
+            CrudResult otherAvatar = await _service.WearOutfitAsync("other", outfitId, true, CancellationToken.None);
+            Assert.That(gone.Error, Is.EqualTo(CrudError.NotFound));
+            Assert.That(otherAvatar.Error, Is.EqualTo(CrudError.Busy));
+        }
+
+        [Test]
+        public async Task AnOutfitWhoseFileIsGone_IsLeftOff_AndShownAsMissing()
+        {
+            _service = await StartAsync();
+            string avatarId = (await _service.ImportAsync(Source(), null, CancellationToken.None)).Entry.Id;
+            _loader.OutfitCandidates.Add(Candidate("dress"));
+            string outfitId = (await _service.AddOutfitAsync(avatarId, OutfitSource(), null, null, CancellationToken.None)).OutfitId;
+            await _service.ShutdownAsync(CancellationToken.None);
+            _service.Dispose();
+            Directory.Delete(Path.Combine(_root, "Avatars", avatarId, "outfits", outfitId), true);
+
+            _service = await StartAsync();
+
+            Assert.That(_service.State.Value, Is.EqualTo(AvatarState.Ready));
+            Assert.That(((FakeModel)_service.Model).Outfits, Is.Empty);
+            Assert.That(_service.Outfits.Value.Single().Status, Is.EqualTo(AvatarOutfitStatus.Missing));
+        }
+
+        private static OutfitCandidate Candidate(string id)
+        {
+            var report = new AvatarImportReport(new[] { new AvatarImportFinding(AvatarImportTopic.OutfitBones, 10, string.Empty) }, Array.Empty<AvatarImportFinding>());
+            return new OutfitCandidate(id, char.ToUpperInvariant(id[0]) + id.Substring(1), $"Assets/{id}.prefab", 1f, report);
+        }
+
+        private string OutfitSource()
+        {
+            string path = Path.Combine(_root, $"outfit{_files++}.unitypackage");
+            File.WriteAllBytes(path, new byte[] { 0x1F, 0x8B, (byte)_files });
+            return path;
+        }
+
+        [Test]
+        public async Task SwayAndExpressionClips_AreSavedWithTheAvatar_AndGivenToItAtTheNextStart()
+        {
+            _service = await StartAsync();
+            AvatarImportResult result = await _service.ImportAsync(Source(), null, CancellationToken.None);
+
+            Assert.That(_service.Adjustments.Value.HasSway, Is.True);
+            Assert.That(_service.Adjustments.Value.Chosen[AvatarExpression.Happy], Is.EqualTo("smile"), "the model's own guess");
+
+            Assert.That(_service.Adjustments.Value.SwayParts, Is.EqualTo(new[] { "Hair", "Ear" }));
+
+            // "Tail" is not on this model: kept all the same, as another outfit may bring it back.
+            _service.SetSway(new SwayTuning { Softness = 0.5f, Weight = -2f }.WithPart("Hair", 0.3f, 0f).WithPart("Tail", 0f, 0.2f));
+            _service.SetExpressionClip(AvatarExpression.Happy, "grin");
+            _service.SetExpressionClip(AvatarExpression.Sad, null);
+
+            Assert.That(((FakeModel)_service.Model).Sway.Weight, Is.EqualTo(-1f), "held within range");
+            Assert.That(_service.Adjustments.Value.Chosen[AvatarExpression.Happy], Is.EqualTo("grin"));
+            Assert.That(AvatarEntries.Find(_service.Avatars.Value, result.Entry.Id).Profile.Sway.Softness, Is.EqualTo(0.5f));
+            Assert.That(_service.Avatars.Value, Has.Count.EqualTo(1), "the entry is replaced, not added");
+
+            await _service.ShutdownAsync(CancellationToken.None);
+            _service.Dispose();
+            _service = await StartAsync();
+
+            var model = (FakeModel)_service.Model;
+            Assert.That(model.Sway.Softness, Is.EqualTo(0.5f));
+            Assert.That(model.Sway.PartOf("Hair").Softness, Is.EqualTo(0.3f));
+            Assert.That(model.Sway.PartOf("Tail").Weight, Is.EqualTo(0.2f));
+            Assert.That(_service.Adjustments.Value.Sway, Is.EqualTo(model.Sway));
+            Assert.That(model.ClipOf(AvatarExpression.Happy), Is.EqualTo("grin"));
+            Assert.That(model.ClipOf(AvatarExpression.Sad), Is.Null, "an empty name in the profile shows none");
+        }
+
+        [Test]
+        public async Task MaterialLooksAndMeshes_AreSavedWithTheAvatar_AndGivenToItAtTheNextStart()
+        {
+            _service = await StartAsync();
+            await _service.ImportAsync(Source(), null, CancellationToken.None);
+
+            Assert.That(_service.Adjustments.Value.Materials.Single().Shader, Is.EqualTo(AvatarShaderChoice.Toon));
+
+            _service.SetMaterialLook("m1", new MaterialLookOverride { Shader = "lit", ShadowStrength = 2f });
+            _service.SetMeshShown("Coat", false);
+
+            Assert.That(_service.Adjustments.Value.Materials.Single().Shader, Is.EqualTo(AvatarShaderChoice.Lit));
+            Assert.That(((FakeModel)_service.Model).Looks["m1"].ShadowStrength, Is.EqualTo(1f), "held within range");
+
+            await _service.ShutdownAsync(CancellationToken.None);
+            _service.Dispose();
+            _service = await StartAsync();
+
+            var model = (FakeModel)_service.Model;
+            Assert.That(model.Looks["m1"].Shader, Is.EqualTo("lit"));
+            Assert.That(model.Shown["Coat"], Is.False);
+
+            _service.SetMaterialLook("m1", null);
+            Assert.That(model.Looks.ContainsKey("m1"), Is.False, "back to the author's");
+        }
+
+        [Test]
+        public async Task TheAvatarChosenFromAPackage_IsKeptInTheProfile_AndLoadedAtTheNextStart()
+        {
+            var report = new AvatarImportReport(new[] { new AvatarImportFinding(AvatarImportTopic.HumanBones, 55, string.Empty) }, new AvatarImportFinding[0]);
+            _loader.Variants.Add(new AvatarCandidate("p1", "PC", "Assets/PC.prefab", false, report));
+            _loader.Variants.Add(new AvatarCandidate("p2", "Quest", "Assets/Quest.prefab", true, report));
+            _service = await StartAsync();
+            IReadOnlyList<AvatarCandidate> offered = null;
+
+            AvatarImportResult result = await _service.ImportAsync(Source(), null, CancellationToken.None, candidates =>
+            {
+                offered = candidates;
+                return Task.FromResult(candidates[1]);
+            });
+
+            Assert.That(offered.Select(c => c.Id), Is.EqualTo(new[] { "p1", "p2" }));
+            Assert.That(result.Entry.Profile.Vrchat.PrefabGuid, Is.EqualTo("p2"));
+
+            await _service.ShutdownAsync(CancellationToken.None);
+            _service.Dispose();
+            _loader.LoadedVariants.Clear();
+            _service = await StartAsync();
+
+            Assert.That(_loader.LoadedVariants, Is.EqualTo(new[] { "p2" }), "the chosen avatar, not the package's first");
+        }
+
+        [Test]
+        public async Task CancelingTheChoice_RegistersNothing()
+        {
+            var report = new AvatarImportReport(new[] { new AvatarImportFinding(AvatarImportTopic.HumanBones, 55, string.Empty) }, new AvatarImportFinding[0]);
+            _loader.Variants.Add(new AvatarCandidate("p1", "PC", "Assets/PC.prefab", false, report));
+            _loader.Variants.Add(new AvatarCandidate("p2", "Quest", "Assets/Quest.prefab", true, report));
+            _service = await StartAsync();
+
+            AvatarImportResult result = await _service.ImportAsync(Source(), null, CancellationToken.None, _ => Task.FromResult<AvatarCandidate>(null));
+
+            Assert.That(result.Declined, Is.True);
+            Assert.That(_service.Avatars.Value, Is.Empty);
+        }
+
+        [Test]
+        public void ChosenClips_ReadTheProfilesNames_AndAnEmptyOneMeansNone()
+        {
+            var profile = new AvatarProfile { Vrchat = new AvatarVrchatProfile() };
+            profile.Vrchat.Expressions["happy"] = "Smile";
+            profile.Vrchat.Expressions["sad"] = string.Empty;
+            profile.Vrchat.Expressions["unknown"] = "x";
+
+            IReadOnlyDictionary<AvatarExpression, string> chosen = StreamedAvatarProfile.ChosenClips(profile);
+
+            Assert.That(chosen[AvatarExpression.Happy], Is.EqualTo("Smile"));
+            Assert.That(chosen[AvatarExpression.Sad], Is.EqualTo(string.Empty));
+            Assert.That(chosen.ContainsKey(AvatarExpression.Angry), Is.False, "left out: the model's guess stays");
+            Assert.That(StreamedAvatarProfile.ChosenClips(new AvatarProfile()), Is.Empty);
+        }
+
+        [Test]
+        public void SwayTuning_NeutralKeepsTheAuthorsValues_SoftnessScales_WeightAddsGravity()
+        {
+            Assert.That(SwayTuning.Apply(1f, 0.4f, 0f, new SwayTuning()), Is.EqualTo((1f, 0.4f, 0f)));
+
+            (float stiffness, float drag, float gravity) = SwayTuning.Apply(1f, 0.4f, 0f, new SwayTuning { Softness = 1f });
+            Assert.That(stiffness, Is.EqualTo(1f / Mathf.Pow(2f, 1.5f)).Within(1e-5f));
+            Assert.That(drag, Is.EqualTo(0f).Within(1e-5f), "0.6 of motion kept, times 2.83, is all of it");
+
+            (_, float stiffDrag, _) = SwayTuning.Apply(1f, 0.4f, 0f, new SwayTuning { Softness = -1f });
+            Assert.That(stiffDrag, Is.EqualTo(1f - 0.6f / Mathf.Pow(2f, 1.5f)).Within(1e-5f));
+
+            Assert.That(SwayTuning.Apply(2f, 0.4f, 0.1f, new SwayTuning { Weight = 1f }).Gravity, Is.EqualTo(2.1f).Within(1e-5f));
+            Assert.That(SwayTuning.Apply(2f, 0.4f, 0.1f, new SwayTuning { Weight = -1f }).Gravity, Is.EqualTo(0f), "never below zero");
+            Assert.That(SwayTuning.Normalized(null).IsNeutral, Is.True);
+        }
+
+        [Test]
+        public void SwayTuning_APartAddsToTheWhole_AndAPartThatChangesNothingIsLeftOut()
+        {
+            SwayTuning tuning = new SwayTuning { Softness = 0.4f, Weight = -0.2f }.WithPart("髪", 0.8f, 0.5f);
+
+            SwayTuning hair = tuning.For("髪");
+            Assert.That(hair.Softness, Is.EqualTo(1f), "held within range");
+            Assert.That(hair.Weight, Is.EqualTo(0.3f).Within(1e-6f));
+            Assert.That(tuning.For("耳"), Is.EqualTo(new SwayTuning { Softness = 0.4f, Weight = -0.2f }), "a part left out sways as the whole");
+            Assert.That(tuning.For(null).Parts, Is.Empty);
+
+            SwayTuning reset = tuning.WithPart("髪", 0f, 0f);
+            Assert.That(reset.Parts, Is.Empty);
+            Assert.That(reset, Is.EqualTo(new SwayTuning { Softness = 0.4f, Weight = -0.2f }));
+            Assert.That(tuning.WithWhole(0f, 0f).PartOf("髪").Softness, Is.EqualTo(0.8f), "the parts stay");
+            Assert.That(tuning, Is.Not.EqualTo(reset));
+            Assert.That(SwayTuning.Normalized(new SwayTuning { Parts = null }).Parts, Is.Empty, "a profile written before parts existed");
+        }
+
+        [TestCase("髪1_L", "髪")]
+        [TestCase("髪2_R", "髪")]
+        [TestCase("左耳", "耳")]
+        [TestCase("耳_右", "耳")]
+        [TestCase("前髪３", "前髪")]
+        [TestCase("Hair_01_L", "Hair")]
+        [TestCase("hair.003.R", "hair")]
+        [TestCase("EarLeft", "Ear")]
+        [TestCase("LeftEar", "Ear")]
+        [TestCase("SkirtR", "Skirt")]
+        [TestCase("Skirt_Front_2", "Skirt_Front")]
+        [TestCase("Collar", "Collar")]
+        [TestCase("L", "L")]
+        [TestCase("12", "12")]
+        public void SwayParts_NameAChainAfterItsFirstBone_WithoutNumbersOrSide(string bone, string part)
+        {
+            Assert.That(SwayParts.KeyOf(bone), Is.EqualTo(part));
+        }
+
+        [Test]
+        public void SwayParts_AreEachListedOnce_InTheirOrder()
+        {
+            Assert.That(SwayParts.Of(new[] { "耳_L", "髪1", "耳_R", "髪2" }), Is.EqualTo(new[] { "耳", "髪" }));
+        }
+
+        private sealed class FakeLoader : IAvatarLoader, IAvatarVariantLoader, IAvatarOutfitLoader
         {
             private readonly List<FakeModel> _made = new List<FakeModel>();
+
+            /// <summary>What an outfit package holds for the avatar.</summary>
+            public List<OutfitCandidate> OutfitCandidates { get; } = new List<OutfitCandidate>();
+
+            public Task<OutfitScan> FindOutfitsAsync(string path, OutfitTarget target, CancellationToken cancellationToken)
+            {
+                Assert.That(File.Exists(path), Is.True, "scanned from the stored copy");
+                return Task.FromResult(new OutfitScan(OutfitCandidates.ToList(), new[] { "Terms.txt" }));
+            }
+
+            public async Task<IAvatarModel> LoadAsync(string path, string variant, IReadOnlyList<OutfitRequest> outfits, CancellationToken cancellationToken)
+            {
+                var model = (FakeModel)await LoadAsync(path, cancellationToken);
+                model.Outfits = outfits
+                    .Select(r => new OutfitLoadState(r.OutfitId, true, 10, 0, new[] { new OutfitShapeState("Shrink", true, AvatarOutfits.IsOn(r.Shapes, "Shrink")) }))
+                    .ToList();
+                return model;
+            }
+
+            /// <summary>The avatars the file holds; empty for a file of one, as a VRM file.</summary>
+            public List<AvatarCandidate> Variants { get; } = new List<AvatarCandidate>();
+
+            /// <summary>The variant each load asked for, null for the plain load.</summary>
+            public List<string> LoadedVariants { get; } = new List<string>();
+
+            public Task<IReadOnlyList<AvatarCandidate>> FindVariantsAsync(string path, CancellationToken cancellationToken)
+            {
+                IReadOnlyList<AvatarCandidate> found = Variants.Count > 0
+                    ? Variants
+                    : new[] { new AvatarCandidate("only", "Only", "Assets/Only.prefab", false, new AvatarImportReport(new[] { new AvatarImportFinding(AvatarImportTopic.HumanBones, 55, string.Empty) }, new AvatarImportFinding[0])) };
+                return Task.FromResult(found);
+            }
+
+            public Task<IAvatarModel> LoadAsync(string path, string variant, CancellationToken cancellationToken)
+            {
+                LoadedVariants.Add(variant);
+                return LoadAsync(path, cancellationToken);
+            }
 
             public Exception Failure { get; set; }
 
@@ -338,8 +677,40 @@ namespace VirtualVessel.Avatar.Tests
             }
         }
 
-        private sealed class FakeModel : IAvatarModel, IAvatarRig, IAvatarExpressions
+        private sealed class FakeModel : IAvatarModel, IAvatarRig, IAvatarExpressions, IAvatarSway, IAvatarExpressionChoices, IAvatarAppearance, IAvatarOutfits
         {
+            public IReadOnlyList<OutfitLoadState> Outfits { get; set; } = Array.Empty<OutfitLoadState>();
+
+            public Dictionary<string, MaterialLookOverride> Looks { get; } = new Dictionary<string, MaterialLookOverride>();
+
+            public Dictionary<string, bool> Shown { get; } = new Dictionary<string, bool> { ["Coat"] = true };
+
+            public IReadOnlyList<AvatarMaterialState> Materials => new[]
+            {
+                new AvatarMaterialState("m1", "Body", MaterialLookOverride.ShaderOf(Looks.TryGetValue("m1", out MaterialLookOverride o) ? o?.Shader : null) ?? AvatarShaderChoice.Toon, 1f, 0f, 0f, Looks.ContainsKey("m1")),
+            };
+
+            public IReadOnlyList<AvatarMeshState> Meshes => Shown.Select(p => new AvatarMeshState(p.Key, p.Key, p.Value)).ToList();
+
+            public void SetMaterial(string key, MaterialLookOverride change)
+            {
+                if (change == null)
+                {
+                    Looks.Remove(key);
+                }
+                else
+                {
+                    Looks[key] = change;
+                }
+            }
+
+            public void SetMeshShown(string path, bool shown)
+            {
+                Shown[path] = shown;
+            }
+
+            private readonly Dictionary<AvatarExpression, string> _clips = new Dictionary<AvatarExpression, string> { [AvatarExpression.Happy] = "smile" };
+
             private readonly GameObject _root = new GameObject("FakeAvatar");
 
             public FakeModel(AvatarModelInfo info)
@@ -418,6 +789,31 @@ namespace VirtualVessel.Avatar.Tests
             public void SetVisible(bool visible)
             {
                 Visible = visible;
+            }
+
+            public bool HasSway => true;
+
+            public IReadOnlyList<string> SwayParts { get; } = new[] { "Hair", "Ear" };
+
+            public SwayTuning Sway { get; private set; }
+
+            public void SetSway(SwayTuning tuning)
+            {
+                Sway = tuning;
+            }
+
+            public IReadOnlyList<AvatarExpression> Choosable { get; } = new[] { AvatarExpression.Happy, AvatarExpression.Sad };
+
+            public IReadOnlyList<string> Clips { get; } = new[] { "grin", "smile" };
+
+            public string ClipOf(AvatarExpression expression)
+            {
+                return _clips.TryGetValue(expression, out string clip) ? clip : null;
+            }
+
+            public void SetClip(AvatarExpression expression, string clip)
+            {
+                _clips[expression] = clip != null && ((IList<string>)Clips).Contains(clip) ? clip : null;
             }
 
             public void Apply()

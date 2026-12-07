@@ -21,7 +21,8 @@ namespace VirtualVessel.UI.Dialogs
     {
         /// <summary>Returns true when the user confirms; false for Cancel, Esc, or a canceled token.</summary>
         /// <param name="details">Read-only content under the body, such as a model's terms of use; null for none.</param>
-        Task<bool> ConfirmAsync(string titleKey, string bodyKey, string confirmKey, ConfirmStyle style = ConfirmStyle.Normal, CancellationToken cancellationToken = default, VisualElement details = null);
+        /// <param name="bodyArgs">Values for the body's placeholders, such as {count}; null for none.</param>
+        Task<bool> ConfirmAsync(string titleKey, string bodyKey, string confirmKey, ConfirmStyle style = ConfirmStyle.Normal, CancellationToken cancellationToken = default, VisualElement details = null, (string Name, object Value)[] bodyArgs = null);
 
         /// <summary>Asks for a secret in a masked field. Returns what was entered, or null for Cancel, Esc, or a canceled token.</summary>
         Task<string> AskSecretAsync(string titleKey, string bodyKey, string fieldKey, string confirmKey, CancellationToken cancellationToken = default);
@@ -67,12 +68,12 @@ namespace VirtualVessel.UI.Dialogs
             return entered;
         }
 
-        public Task<bool> ConfirmAsync(string titleKey, string bodyKey, string confirmKey, ConfirmStyle style = ConfirmStyle.Normal, CancellationToken cancellationToken = default, VisualElement details = null)
+        public Task<bool> ConfirmAsync(string titleKey, string bodyKey, string confirmKey, ConfirmStyle style = ConfirmStyle.Normal, CancellationToken cancellationToken = default, VisualElement details = null, (string Name, object Value)[] bodyArgs = null)
         {
-            return AskAsync(titleKey, bodyKey, confirmKey, style, details, null, cancellationToken);
+            return AskAsync(titleKey, bodyKey, confirmKey, style, details, null, cancellationToken, bodyArgs);
         }
 
-        private async Task<bool> AskAsync(string titleKey, string bodyKey, string confirmKey, ConfirmStyle style, VisualElement details, TextInput input, CancellationToken cancellationToken)
+        private async Task<bool> AskAsync(string titleKey, string bodyKey, string confirmKey, ConfirmStyle style, VisualElement details, TextInput input, CancellationToken cancellationToken, (string Name, object Value)[] bodyArgs = null)
         {
             if (_root == null)
             {
@@ -82,7 +83,7 @@ namespace VirtualVessel.UI.Dialogs
             await _turn.WaitAsync(cancellationToken);
             try
             {
-                return await ShowAsync(titleKey, bodyKey, confirmKey, style, details, input, cancellationToken);
+                return await ShowAsync(titleKey, bodyKey, confirmKey, style, details, input, cancellationToken, bodyArgs);
             }
             finally
             {
@@ -90,13 +91,13 @@ namespace VirtualVessel.UI.Dialogs
             }
         }
 
-        private async Task<bool> ShowAsync(string titleKey, string bodyKey, string confirmKey, ConfirmStyle style, VisualElement details, TextInput input, CancellationToken cancellationToken)
+        private async Task<bool> ShowAsync(string titleKey, string bodyKey, string confirmKey, ConfirmStyle style, VisualElement details, TextInput input, CancellationToken cancellationToken, (string Name, object Value)[] bodyArgs)
         {
             var result = new TaskCompletionSource<bool>();
             Focusable previousFocus = _root.focusController?.focusedElement;
             var overlay = new VisualElement();
             overlay.AddToClassList(OverlayClass);
-            var dialog = new ConfirmDialog(titleKey, bodyKey, confirmKey, style, details);
+            var dialog = new ConfirmDialog(titleKey, bodyKey, confirmKey, style, details, bodyArgs);
             overlay.Add(dialog);
 
             dialog.Confirm.clicked += () => result.TrySetResult(true);
@@ -205,7 +206,7 @@ namespace VirtualVessel.UI.Dialogs
         public const string DetailsClass = UssClass + "__details";
 
         /// <param name="details">Read-only content under the body; focus stays on the buttons.</param>
-        public ConfirmDialog(string titleKey, string bodyKey, string confirmKey, ConfirmStyle style, VisualElement details = null)
+        public ConfirmDialog(string titleKey, string bodyKey, string confirmKey, ConfirmStyle style, VisualElement details = null, (string Name, object Value)[] bodyArgs = null)
         {
             AddToClassList(UssClass);
             var title = new Label();
@@ -215,7 +216,7 @@ namespace VirtualVessel.UI.Dialogs
             body.AddToClassList(UssClass + "__body");
             body.AddToClassList("vv-text-body");
             new KeyedText(title, text => title.text = text) { Key = titleKey };
-            new KeyedText(body, text => body.text = text) { Key = bodyKey };
+            new KeyedText(body, text => body.text = text) { Key = bodyKey, Args = bodyArgs };
             Add(title);
             Add(body);
             if (details != null)

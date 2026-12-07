@@ -91,6 +91,7 @@ namespace VirtualVessel.Application
 
 #if UNITY_EDITOR
             UnityEditor.AssemblyReloadEvents.beforeAssemblyReload += OnBeforeAssemblyReload;
+            UnityEditor.EditorApplication.quitting += OnEditorQuitting;
 #endif
             _startTask = StartRuntimeAsync();
         }
@@ -143,10 +144,20 @@ namespace VirtualVessel.Application
 
 #if UNITY_EDITOR
             UnityEditor.AssemblyReloadEvents.beforeAssemblyReload -= OnBeforeAssemblyReload;
+            UnityEditor.EditorApplication.quitting -= OnEditorQuitting;
 #endif
         }
 
 #if UNITY_EDITOR
+        // Closing the Editor during Play ended Unity without the services stopping: the tracking camera kept running,
+        // the Editor's process never ended and held the camera, and the desktop mascot stayed on the desktop (user's
+        // report, 2026-12-01). Stopping here lets each service release what it holds before Unity tears down.
+        private void OnEditorQuitting()
+        {
+            _log?.Write(ApplicationLogLevel.Information, "The Editor is closing during Play. The application stops.");
+            StopNow();
+        }
+
         // A recompile during Play replaces the managed world without quitting. Nothing would stop the
         // services, and native threads whose handles are lost keep running until the Editor closes:
         // the game's sound goes on playing after Play ends.

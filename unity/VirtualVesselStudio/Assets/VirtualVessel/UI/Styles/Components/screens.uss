@@ -135,6 +135,11 @@
     width: 56px;
 }
 
+/* Wide enough for "ミュート" and its help hint, which ran over the level's heading in the toggle column (2026-11-23). */
+.vv-audio-card__cell--mute {
+    width: 88px;
+}
+
 /* The Voice Card's values and notes under a row's description (setup.md 13). */
 .vv-voice-settings__note {
     margin-top: 2px;
@@ -143,8 +148,9 @@
 }
 
 /* Wider than the other toggles' columns, for its heading and help hint. */
+/* Wide enough for "Noise removal" and its help hint (2026-11-23). */
 .vv-audio-card__cell--denoise {
-    width: 96px;
+    width: 120px;
 }
 
 /* A heading, or a control's name, with its help hint after it. */
@@ -333,8 +339,155 @@
     overflow: hidden;
 }
 
-.vv-avatar-card__license-title {
+/* The avatar named in the unregister dialog (user's report, 2026-11-29): a small thumbnail, then the name. */
+.vv-avatar-card__removed {
+    flex-direction: row;
+    align-items: center;
     margin-top: var(--vv-space-m);
+}
+
+.vv-avatar-card__removed-thumbnail {
+    width: 48px;
+    height: 48px;
+    flex-shrink: 0;
+    margin-right: var(--vv-space-s);
+    border-radius: var(--vv-radius-s);
+    background-color: var(--vv-color-surface-3);
+}
+
+/* The dialog sets no text color for its details, and a Label's default color is dark: name the token. */
+.vv-avatar-card__removed-name {
+    flex-shrink: 1;
+    white-space: normal;
+    -unity-font-style: bold;
+    color: var(--vv-color-text);
+}
+
+/* Registering comes first and stands apart from the rows about the avatar in use (user's decision, 2026-11-29). */
+.vv-avatar-card__register {
+    margin-bottom: var(--vv-space-l);
+}
+
+/* The sway and expression sections of the avatar in use (setup.md 5): a bold heading with its help hint above the rows. */
+.vv-avatar-adjustments__title {
+    flex-direction: row;
+    align-items: center;
+    margin-top: var(--vv-space-m);
+}
+
+/* Named on the label itself: a Label's default color is dark and does not inherit. */
+.vv-avatar-adjustments__title > .vv-bold {
+    color: var(--vv-color-text);
+}
+
+.vv-avatar-adjustments__title > .vv-help-hint {
+    margin-left: var(--vv-space-xs);
+}
+
+/* An outfit: its name, a chip when it is not on as asked, the on-or-off switch, and removing it. */
+.vv-avatar-outfits__row {
+    flex-direction: row;
+    align-items: center;
+    flex-wrap: wrap;
+    padding: var(--vv-space-xs) 0;
+}
+
+.vv-avatar-outfits__name {
+    flex-grow: 1;
+    flex-shrink: 1;
+    white-space: normal;
+    color: var(--vv-color-text);
+    margin-right: var(--vv-space-s);
+}
+
+.vv-avatar-outfits__row > .vv-chip,
+.vv-avatar-outfits__row > .vv-switch {
+    margin-right: var(--vv-space-s);
+}
+
+/* Reading an outfit's package: a chip of its own width under the title row. */
+.vv-avatar-outfits > .vv-chip {
+    align-self: flex-start;
+    margin: var(--vv-space-xs) 0;
+}
+
+/* The body shapes an outfit changes, set in under it. */
+.vv-avatar-outfits__shape {
+    flex-direction: row;
+    align-items: center;
+    justify-content: space-between;
+    padding: var(--vv-space-xs) 0 var(--vv-space-xs) var(--vv-space-l);
+}
+
+.vv-avatar-outfits__shape > Label {
+    flex-shrink: 1;
+    white-space: normal;
+    color: var(--vv-color-text-2);
+}
+
+/* A mesh of the avatar in use: its name, then the switch at the right (setup.md 5). */
+.vv-avatar-look__mesh {
+    flex-direction: row;
+    align-items: center;
+    justify-content: space-between;
+    padding: var(--vv-space-xs) 0;
+}
+
+.vv-avatar-look__mesh > Label {
+    flex-shrink: 1;
+    white-space: normal;
+    color: var(--vv-color-text);
+}
+
+/* Back to the author's look, at the right like a row's control. */
+.vv-avatar-look__reset {
+    align-items: flex-end;
+    margin-top: var(--vv-space-s);
+}
+
+/* The closed group of fine tuning, set apart from the rows above and below it (user's report, 2026-12-01: cramped). */
+.vv-avatar-card__advanced {
+    margin-top: var(--vv-space-l);
+    margin-bottom: var(--vv-space-l);
+}
+
+/* The report of a unitypackage in the registration dialog (setup.md 5.2): headings, then one line per finding. */
+.vv-avatar-report {
+    max-height: 320px;
+}
+
+.vv-avatar-report__heading {
+    margin-top: var(--vv-space-s);
+    color: var(--vv-color-text);
+}
+
+.vv-avatar-report__line {
+    margin-left: var(--vv-space-m);
+    white-space: normal;
+    color: var(--vv-color-text-2);
+}
+
+/* Register and the sample, one above the other, at the right like any row's control. */
+.vv-avatar-card__register-buttons {
+    flex-direction: column;
+    align-items: flex-end;
+}
+
+/* S between the buttons (user's report, 2026-11-22: they touched). USS has no :first-child, and a rule using it reached
+   every button, so each button gets the space above it and the column is pulled up by the same amount. The buttons are
+   named by their class: a rule with the universal selector (*) did not reach them. */
+.vv-avatar-card .vv-avatar-card__register-buttons {
+    /* -S: USS has no calc(). */
+    margin-top: -8px;
+}
+
+.vv-avatar-card__register-buttons > .vv-button {
+    margin-top: var(--vv-space-s);
+}
+
+/* L above the terms, as a part of its own after unregistering (user's report, 2026-12-01). */
+.vv-avatar-card__license-title {
+    margin-top: var(--vv-space-l);
     color: var(--vv-color-text);
 }
 
@@ -406,14 +559,6 @@
     margin-top: var(--vv-space-s);
 }
 
-/* The stage light changes the stream too; the note under its slider says so. */
-.vv-face-card__light-note,
-.vv-face-card__fingers-note {
-    margin-top: var(--vv-space-xs);
-    white-space: normal;
-    color: var(--vv-color-text-2);
-}
-
 /* The frame the enlarged stream is seen through; the image inside is placed by the Card. */
 .vv-face-card__preview {
     width: 384px;
@@ -446,4 +591,115 @@
 
 .vv-face-card__part > .vv-progress > .vv-progress__header {
     display: none;
+}
+
+/* Lighting (setup.md 15): the light's color beside its name, framed so white shows on a light background. */
+.vv-lighting-card__swatch {
+    width: 24px;
+    height: 24px;
+    flex-shrink: 0;
+    border-width: 1px;
+    border-color: var(--vv-color-border);
+    border-radius: var(--vv-radius-s);
+}
+
+.vv-lighting-card .vv-setting-row__controls > .vv-select {
+    flex-grow: 1;
+}
+
+/* The picture on the left and the settings scrolling on its right, so the avatar stays in view (setup.md 15).
+   On a narrow window the settings wrap below the picture. */
+.vv-lighting-card__layout {
+    flex-direction: row;
+    flex-wrap: wrap;
+    align-items: flex-start;
+}
+
+.vv-lighting-card__picture {
+    flex-shrink: 0;
+    width: 448px;
+    margin: var(--vv-space-m) var(--vv-space-l) 0 0;
+}
+
+.vv-lighting-card__picture-tabs {
+    flex-direction: row;
+    align-items: center;
+    margin-bottom: var(--vv-space-s);
+}
+
+/* 16:9: the stage view's render target is made in this shape (setup.md 15.2). */
+.vv-lighting-card__frame {
+    width: 448px;
+    height: 252px;
+    align-items: center;
+    justify-content: center;
+    border-radius: var(--vv-radius-s);
+    background-color: var(--vv-color-surface-3);
+    overflow: hidden;
+}
+
+/* Stage view (setup.md 15.2): the view's image filling the frame, and a numbered marker on each light. */
+.vv-stage-view {
+    position: absolute;
+    left: 0;
+    top: 0;
+    right: 0;
+    bottom: 0;
+}
+
+.vv-stage-view__image {
+    position: absolute;
+    left: 0;
+    top: 0;
+    right: 0;
+    bottom: 0;
+}
+
+.vv-stage-view__marker {
+    width: 24px;
+    height: 24px;
+    border-radius: 12px;
+    border-width: 3px;
+    background-color: var(--vv-color-surface);
+    color: var(--vv-color-text);
+    -unity-font-style: bold;
+    font-size: 12px;
+    -unity-text-align: middle-center;
+    padding: 0;
+}
+
+/* The chosen light: larger, with a light ring, so it is told by shape and not by color alone. */
+.vv-stage-view__marker--chosen {
+    width: 30px;
+    height: 30px;
+    border-radius: 15px;
+    border-width: 4px;
+    background-color: var(--vv-color-surface-3);
+    font-size: 14px;
+}
+
+.vv-lighting-card__settings {
+    flex-grow: 1;
+    flex-shrink: 1;
+    flex-basis: 320px;
+    min-width: 320px;
+    max-height: 480px;
+    margin-top: var(--vv-space-m);
+}
+
+.vv-lighting-card__settings .vv-slider {
+    margin-top: var(--vv-space-m);
+    margin-right: var(--vv-space-m);
+}
+
+/* Under the stage view: which way a drag turns it (setup.md 15.2). */
+.vv-lighting-card__view-options {
+    flex-direction: row;
+    flex-wrap: wrap;
+    align-items: center;
+    margin-top: var(--vv-space-s);
+}
+
+.vv-lighting-card__view-options > .vv-switch {
+    margin-right: var(--vv-space-m);
 }

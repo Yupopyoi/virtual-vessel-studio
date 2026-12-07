@@ -302,11 +302,23 @@ namespace VirtualVessel.UI.Frames
             FrameLayout shown = hit.Shown;
             Vector2 p = StreamPixels(evt.mousePosition);
             Vector2 size = StreamSize();
-            (double px, double py) = FrameCanvasMath.CropPivot(shown.Placement, p.x / size.x, p.y / size.y, shown.FlipHorizontal);
-            FrameLayout next = shown.WithCrop(FrameEditMath.ZoomCrop(shown.Crop, FrameCanvasMath.ZoomFactor(evt.delta.y), px, py));
+            double factor = FrameCanvasMath.ZoomFactor(evt.delta.y);
+            bool crop = hit.Source.CanCrop;
+            FrameLayout next;
+            if (crop)
+            {
+                (double px, double py) = FrameCanvasMath.CropPivot(shown.Placement, p.x / size.x, p.y / size.y, shown.FlipHorizontal);
+                next = shown.WithCrop(FrameEditMath.ZoomCrop(shown.Crop, factor, px, py));
+            }
+            else
+            {
+                // A frame that shows its whole video (the avatar) can only zoom by changing its size.
+                next = FrameEditMath.ZoomWhole(shown, factor, p.x / size.x, p.y / size.y);
+            }
+
             hit.ShowPending(next);
             hit.Source.PreviewLayout(next);
-            ShowReadout(next, crop: true);
+            ShowReadout(next, crop);
             HideReadoutLater();
             _wheel.Timer?.Pause();
             _wheel.Timer = schedule.Execute(CommitWheel).StartingIn(WheelBurst);

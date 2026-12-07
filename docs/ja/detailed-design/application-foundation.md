@@ -303,7 +303,7 @@ sequenceDiagram
 
 終了処理全体にTimeoutを設け、超過した場合は残りの処理を中断して終了する。Timeoutが発生したServiceは記録する。
 
-Editor上でPlay Modeを終了した場合、Unityは`Application.wantsToQuit`を発生させず、非同期処理の完了も待たない。そのため`OnApplicationQuit`で同じ手順を同期的に実行する。このとき各Serviceの`ShutdownAsync`はMain Thread上で同期的に待機され、終了Timeoutの範囲で打ち切られる。Play Mode中にScriptが再コンパイルされたときも、再読み込みの直前（`AssemblyReloadEvents.beforeAssemblyReload`）に同じ手順を実行する。再読み込みは終了を通らず、止めないとネイティブのThreadが扱えなくなったまま動き続けるためである（音声がEditorを閉じるまで鳴り続けた、2026-10-31）。
+Editor上でPlay Modeを終了した場合、Unityは`Application.wantsToQuit`を発生させず、非同期処理の完了も待たない。そのため`OnApplicationQuit`で同じ手順を同期的に実行する。このとき各Serviceの`ShutdownAsync`はMain Thread上で同期的に待機され、終了Timeoutの範囲で打ち切られる。Play Mode中にScriptが再コンパイルされたときも、再読み込みの直前（`AssemblyReloadEvents.beforeAssemblyReload`）に同じ手順を実行する。再読み込みは終了を通らず、止めないとネイティブのThreadが扱えなくなったまま動き続けるためである（音声がEditorを閉じるまで鳴り続けた、2026-10-31）。Play Mode中にEditorそのものを閉じたときも、閉じる直前（`EditorApplication.quitting`）に同じ手順を実行する。このときUnityはアプリの終了を通らずに終わり、トラッキングのカメラが止まらないままEditorのプロセスが終わらず、カメラを掴み続け、デスクトップマスコットも残ったためである（2026-12-01）。
 
 起動処理の途中で終了した場合、初期化中のServiceは`ShutdownAsync`を呼ばれずに`Dispose`される。
 

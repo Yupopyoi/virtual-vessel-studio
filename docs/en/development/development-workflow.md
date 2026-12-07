@@ -763,8 +763,9 @@ Examples:
 | Target | Command |
 |---|---|
 | Unity EditMode / PlayMode tests | `pwsh tools/unity/run-tests.ps1 -Platform EditMode` (or `PlayMode`); `-Filter` narrows them. Only the test assemblies under `Assets/VirtualVessel` run (not packages' own tests). `[Explicit]` tests carry the `Explicit` category and run only when named |
-| MediaPipeUnityPlugin and models | `pwsh tools/deps/fetch-mediapipe.ps1`. Run it before opening the project for the first time and after changing the version (Tracking detailed design 16.2) |
-| Native plugins | `pwsh tools/native/build-capture.ps1` (build and tests) |
+| Development setup (right after cloning) | `pwsh tools/setup-dev.ps1`. Checks the tools needed (PowerShell 7, CMake, Git LFS), then runs every `tools/native/build-*.ps1` (build and tests) and `tools/deps/fetch-mediapipe.ps1`, making the same parts as the release build. Run it before opening the project for the first time and after pulling a change to `native/` or to the MediaPipe version. `-SkipTests` skips the native tests |
+| MediaPipeUnityPlugin and models | `pwsh tools/deps/fetch-mediapipe.ps1`. Run it before opening the project for the first time and after changing the version (Tracking detailed design 16.2; `setup-dev.ps1` runs it too) |
+| One native plugin | `pwsh tools/native/build-capture.ps1` and so on (build and tests). Each native plugin has one script; `setup-dev.ps1` runs them all |
 | Repository checks | `python tools/ci/repo_checks.py` |
 | UI images | `pwsh tools/ui/capture-ui.ps1` |
 
@@ -912,7 +913,9 @@ Native plugins keep their C++ sources in Git, and the built DLLs are not committ
 | Plugin | What it does |
 |---|---|
 | Capture (`native/capture/`) | Runs `tools/native/build-capture.ps1`, the same script developers use: CMake configuration, a Release build, and the native tests (`vv_capture_tests`). The built DLL is kept as an artifact for 14 days |
+| Mascot (`native/mascot/`) | Runs `tools/native/build-mascot.ps1`: CMake configuration, a Release build, and the native tests (`vv_mascot_tests`). The tests open and close a real transparent window, which the runner's desktop allows. The built DLL is kept as an artifact for 14 days |
 | Streaming (`native/stream/`) | Builds with `tools/native/build-stream.ps1` and runs only the protocol tests (`vv_stream_protocol_tests`): the hosted runners may lack the encoders, and the connection tests need ffmpeg and YouTube, so those run on developers' PCs and in the release build. The built DLL is kept as an artifact for 14 days |
+| Model (`native/model/`) | Runs `tools/native/build-model.ps1`: fetching ufbx (with its hash checked), the build, and the native tests (`vv_model_tests`). The tests read the generated FBX files in `tests/samples/fbx`, so they also run when that folder changes. The built DLL is kept as an artifact for 14 days |
 
 - Locally, the same script builds the DLL and copies it into the Unity project (Visual Studio and CMake are needed).
 - Putting the DLL into the distributed application belongs to Native Plugin Packaging in the main build (18.2).

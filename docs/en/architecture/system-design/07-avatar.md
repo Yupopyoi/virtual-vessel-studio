@@ -40,11 +40,18 @@ flowchart TB
     subgraph Format["Model-format-specific Layer"]
         VRM["VRM 1.0 Model"]
         FBX["FBX Model"]
+        VRC["VRChat Avatar (unitypackage)"]
+        MMD["MMD Model (PMX, zip)"]
         VRMLoader["VRM Loader"]
         FBXLoader["FBX Loader"]
+        VRCLoader["VRChat Avatar Loader"]
+        MMDLoader["MMD Loader"]
 
         VRM --> VRMLoader
         FBX --> FBXLoader
+        VRC --> VRCLoader
+        VRCLoader -->|"shape and skeleton"| FBXLoader
+        MMD --> MMDLoader
     end
 
     subgraph Abstract["Avatar Abstraction Layer"]
@@ -64,6 +71,8 @@ flowchart TB
 
     VRMLoader --> Runtime
     FBXLoader --> Runtime
+    VRCLoader --> Runtime
+    MMDLoader --> Runtime
 
     Profile --> Runtime
     Skeleton --> Runtime
@@ -179,6 +188,7 @@ For example, it holds:
 - initial rotation
 - correction information for applying tracking
 - model-specific control settings
+- appearance settings (7.15)
 
 ### Rationale
 
@@ -237,9 +247,13 @@ classDiagram
 
     class VrmAvatarLoader
     class FbxAvatarLoader
+    class VrchatAvatarLoader
+    class MmdAvatarLoader
 
     IAvatarLoader <|.. VrmAvatarLoader
     IAvatarLoader <|.. FbxAvatarLoader
+    IAvatarLoader <|.. VrchatAvatarLoader
+    IAvatarLoader <|.. MmdAvatarLoader
 ```
 
 The initially supported formats are as follows.
@@ -248,8 +262,10 @@ The initially supported formats are as follows.
 |---|---|
 | VRM | VRM 1.0 and later are targeted. VRM 0.x models are also accepted by converting them to VRM 1.0 at load (user's decision, 2026-10-18, because 0.x models are still widely used) |
 | FBX | Supported |
+| VRChat avatars (unitypackage) | Supported (user's decision, 2026-11-25; see "Loading VRChat Avatars (unitypackage)" below) |
+| MMD models (PMX) | Supported (user's decision, 2026-12-05; see "Loading MMD Models (PMX)" below) |
 
-The runtime loading method for FBX, including the library used, is decided in the detailed design.
+FBX runtime loading uses ufbx (MIT) (user's decision, 2026-11-25; the license check is in decision record `avatar-vrchat-import.md`). Details are decided in the detailed design.
 
 Loaders load not only standard human bones but also extension bones present in the model, in a state that subsequent processing can reference.
 
@@ -260,6 +276,58 @@ Writing loading processing for each model format directly into common processing
 Making loaders independent per format allows a new format to be supported, as a rule, simply by adding a loader.
 
 Limiting external dependencies such as the VRM library to the inside of loaders also limits the impact of external library updates.
+
+### Loading VRChat Avatars (unitypackage)
+
+VRChat avatars distributed on BOOTH and elsewhere are loaded in the form they are distributed in (unitypackage), entirely inside the application (user's decision, 2026-11-25). The user is not asked for an old Unity, the VRChat SDK, or conversion tools. Works that include a VRM can also be used through that VRM.
+
+The loader (one `IAvatarLoader`) is divided into the following layers.
+
+```text
+[1] VRChat avatar loader (IAvatarLoader)  ... knows only the order in which [2]-[5] are combined
+[2] VRChat interpretation    ... turns the VRChat avatar descriptor, PhysBones, and constraints into this system's form
+[3] Shader interpretation    ... one per shader (lilToon, Poiyomi, VRChat standard); produces the appearance description (7.15)
+[4] Unity asset reading      ... unitypackage extraction, Unity text-format settings, the IDs settings use to point at bones
+[5] FBX loading              ... shape and skeleton; shared with FBX avatars
+```
+
+- Only [2] knows the names and meanings of VRChat components. [4] knows neither VRChat nor shaders. A new shader is added to [3]; another platform that distributes unitypackages is added to [1] and [2].
+- What is read: shape and skeleton, the human bone mapping (Humanoid), mouth shapes and blinks, expression candidates, secondary motion, material values, and textures.
+- Secondary motion (PhysBone) values are mapped to VRM secondary motion (SpringBone) values and run by the same mechanism as VRM.
+- Not read (first version): VRChat menu gimmicks and Contacts. Scripts and DLLs inside the package are neither read nor executed.
+- Separately sold outfits (the user's decision, 2026-12-03): outfits dressed with Modular Avatar, and outfits whose bone names match the avatar, are put on a registered avatar. Modular Avatar's settings are read as values (only [2] knows their meaning), turned into the system's own description of how to dress, and then assembled. Modular Avatar's code is neither used nor executed. Menus, animations, and conditional reactions are not read. Details are in the detailed design `avatar-outfits.md`.
+- A unitypackage is treated as untrusted input. Extraction refuses paths that leave the folder and oversized content, and has size limits.
+- Usage terms differ per work (use outside VRChat, corporate use, conversion to VRM, and so on). At import the user is told to check the author's terms; whether the avatar may be used is the user's judgment.
+
+#### Rationale
+
+VRChat avatars are the largest group of 3D models on BOOTH (survey, 2026-11-24). The tools that turn them into VRM assume an old Unity and are a heavy burden for users. Five avatars confirmed that the needed information can be read without Unity (decision record `avatar-vrchat-import.md`).
+
+The layers are separated because the VRChat specification, shaders, and Unity's file formats each change for different reasons. Only the layer of what changed needs to be fixed.
+
+### Loading MMD Models (PMX)
+
+Models handed out for MMD (MikuMikuDance) are loaded inside the application only, in the form they are handed out in (a zip of the PMX file, its images, a readme, and so on) (user's decision, 2026-12-05, after the user tried the prototype). Users are not asked for MMD, PMX Editor, or conversion tools.
+
+- Reading and building the PMX and MMD's bone mechanisms (inherited rotation, IK) use Unity MMD Tools (MIT). Its types stay inside the loader (one `IAvatarLoader`) (3.5). Unity MMD Tools is used from a fork that replaces its unlicensed TGA reader with our own and removes the romanization of names (with its dictionaries), and is otherwise not modified (decision record `avatar-mmd-import.md`).
+- Inside the loader, extracting the zip, reading the PMX (Unity MMD Tools), and mapping to this system's form (humanoid bone mapping, the T-pose reference, expressions, gaze, corrections to the look, the registration report) are separate.
+- The model moves by MMD's conventions.
+  - Arms: MMD models are made in an A pose. The arms and fingers turned to a T pose are the reference pose (7.6).
+  - Gaze: the bone for both eyes (`両目`) turns, and each eye takes the share of it the model sets. This is how MMD motions move the eyes. Eye bones often sit near the middle of the face, and turning them directly by a large angle pushes one eye into the face.
+  - Look: as in MMD, the toon (the image that sets the shadow color) decides the shadow. Materials without a toon get no shadow (MMD's white toon). Materials with the model's own toon take the color of the toon's shadow side.
+  - IK stays on. Some models move parts such as sleeves with IK bones.
+- Swaying parts (rigid bodies and joints) are mapped to VRM secondary motion (SpringBone) values and run by the same mechanism as VRM and unitypackage avatars, with the user's sway tuning (user's decision, 2026-12-06). Unity MMD Tools' physics (Bullet) is not used.
+- Not read (first version): motions (VMD), defaults of a model's own morphs (such as hiding cheek lines), material morphs, and sphere maps (gloss images).
+- The zip is treated as untrusted input. Extraction refuses paths that leave the folder and has size limits.
+- A PMX file states no conditions of use. At registration, the list of what can be read and the names of files that look like terms (readme and so on) are shown, with a reminder to check the author's terms (as for a unitypackage). Whether the model may be used is the user's judgment.
+
+#### Rationale
+
+MMD models are handed out in large numbers on Niconico Solid, BowlRoll, BOOTH, and companies' official pages, including official models of VTubers. Turning them into VRM costs users the work of Unity and conversion tools.
+
+Unity MMD Tools reads PMX at runtime, runs MMD's bone mechanisms, and has a license that allows distribution (MIT). Its physics stepped at a fixed 120 Hz against the frame rate, and braids juddered however it was adjusted; SpringBones run once a frame and stopped it (decision record `avatar-mmd-import.md`, 2026-12-06). In the prototype three models (Gene, Uka, Tsunomaki Watame) were loaded, and the user checked tracking, expressions, gaze, physics, and the look (decision record `avatar-mmd-import.md`).
+
+MMD's conventions are followed because model authors make their models for how they look and move in MMD.
 
 ---
 
@@ -921,6 +989,12 @@ DataRoot/
 
 For FBX, required related files are managed in the same way.
 
+For VRChat avatars, the distributed unitypackage is stored as it is and assembled each time it is loaded. A result converted to VRM is not stored, because some authors forbid conversion to VRM (7.3).
+
+MMD models are also stored as the zip handed out, extracted and assembled each time they are loaded (7.3).
+
+Separately sold outfits are stored as distributed under the folder of each avatar wearing them (`outfits/<OutfitId>/`) and assembled with the avatar (the user's decision, 2026-12-03). An outfit worn by two avatars is stored twice. Removing an avatar removes its outfits.
+
 Whether the extension motion profile is saved directly inside the avatar profile or managed as a separate file is decided in the detailed design.
 
 ### Rationale
@@ -1077,7 +1151,12 @@ Avatar/
 ├─ Loading/
 │  ├─ IAvatarLoader
 │  ├─ VrmAvatarLoader
-│  └─ FbxAvatarLoader
+│  ├─ FbxAvatarLoader
+│  └─ VrchatAvatarLoader
+│
+├─ Appearance/
+│  ├─ AppearanceDescription
+│  └─ AppearanceSettings
 │
 ├─ Skeleton/
 │  ├─ SkeletonMapping
@@ -1134,3 +1213,21 @@ Separating by responsibility aims to:
 - make it easier to add new extension motion approaches
 
 The directory structure and class names shown here illustrate the approach to dividing responsibilities, and details are adjusted during implementation.
+
+---
+
+## 7.15 Appearance Settings
+
+The avatar's appearance (for each material, which shader draws it and its main values) is held separately from model loading (user's decision, 2026-11-25).
+
+- The loader creates this system's common **appearance description** (shader kind, color, texture, shadow, outline, and so on) from the original materials. VRM MToon is converted to the same form.
+- The first choice is automatic: lilToon stays lilToon, the VRChat standard shaders become the closest equivalent, and Poiyomi values are mapped to lilToon.
+- On the avatar settings screen the user can change the shader and main values for each material, while watching a preview, and can go back to the automatic choice. Not every detailed value is shown.
+- The changed settings are saved on the Avatar Profile side, and the original model file is not rewritten (7.4). They survive re-importing a new version from the author.
+- The shaders the application includes are limited to lilToon (URP), MToon, and ones close to the VRChat standard shaders.
+
+### Rationale
+
+Shaders differ per author, and some cannot be reproduced exactly in this system's URP (Poiyomi is made for the Built-in Render Pipeline). Trying to settle the appearance during import would make import complex, and users could not fix it when it does not match.
+
+Separating appearance and allowing later changes keeps import to reading only, and lets users adjust the look themselves when reproduction falls short. The same mechanism also serves VRM and FBX avatars.

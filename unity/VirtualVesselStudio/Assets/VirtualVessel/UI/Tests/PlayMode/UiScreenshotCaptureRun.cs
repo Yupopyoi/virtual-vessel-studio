@@ -6,6 +6,7 @@ using NUnit.Framework;
 using UnityEngine;
 using UnityEngine.TestTools;
 using UnityEngine.UIElements;
+using VirtualVessel.Audio.Clips;
 using VirtualVessel.Core.Time;
 using VirtualVessel.Diagnostics.Performance;
 using VirtualVessel.UI.Credits;
@@ -54,7 +55,7 @@ namespace VirtualVessel.UI.Tests
             RenderTexture target = null;
             try
             {
-                root.Build(new UiRootContext(config, new StopwatchMonotonicClock(), new UtcSystemClock(), null, null, false, "0.1.0", metrics, screens: new ScreenServices { Captures = new ScreenshotCaptureSources(), Streaming = new StreamPanelTests.FakeStreaming(), Credits = CreditFiles.ForRepository(Path.GetFullPath(Path.Combine(projectPath, "..", "..")), null) }));
+                root.Build(new UiRootContext(config, new StopwatchMonotonicClock(), new UtcSystemClock(), null, null, false, "0.1.0", metrics, screens: new ScreenServices { Captures = new ScreenshotCaptureSources(), Streaming = new StreamPanelTests.FakeStreaming(), Credits = CreditFiles.ForRepository(Path.GetFullPath(Path.Combine(projectPath, "..", "..")), null), Avatars = new AvatarCardPanelTests.FakeAvatars(), Lighting = new AvatarCardPanelTests.FakeLighting(), StageView = SampleStageView(), Audio = new AudioPanelTests.FakeAudio(), AudioClips = SampleClips(), Bgm = new AudioClipCardTests.FakeBgm(), SoundEffects = new AudioClipCardTests.FakeEffects() }));
 
                 // 96 DPI whatever the machine, so images have the same size everywhere; the UI size still applies.
                 root.Panel.scaleMode = PanelScaleMode.ConstantPixelSize;
@@ -67,7 +68,13 @@ namespace VirtualVessel.UI.Tests
                     root.Settings.SetBackground(shot.Background == "light" ? ThemeBackground.Light : ThemeBackground.Dark);
                     root.Settings.SetPalette(shot.Palette);
                     root.Settings.SetUiScale(shot.Scale);
-                    root.Shell.Open(shot.Screen);
+                    root.Shell.Open(UiShotPlan.ScreenOf(shot.Screen));
+                    string setupPage = UiShotPlan.SetupPageOf(shot.Screen);
+                    if (setupPage != null)
+                    {
+                        ((SetupScreen)root.Shell.Host.GetScreen("setup")).Tabs.value = SetupScreen.PageOf(setupPage);
+                    }
+
                     target = Resize(root, target, shot.Width, shot.Height);
                     yield return Settle();
 
@@ -104,6 +111,27 @@ namespace VirtualVessel.UI.Tests
             }
         }
 
+        // A few BGM and SE, so the audio page and the live screen show their lists and controls.
+        private static AudioClipCardTests.FakeClips SampleClips()
+        {
+            var clips = new AudioClipCardTests.FakeClips();
+            clips.Add(AudioClipKind.Bgm, "bgm-1", "Fluffy afternoon", 47);
+            clips.Add(AudioClipKind.Bgm, "bgm-2", "Waltz", 72);
+            clips.Add(AudioClipKind.SoundEffect, "se-1", "Ding", 2);
+            return clips;
+        }
+
+        // Markers in a dark, a light, and a mid color, so a shot shows that every number can be read.
+        private static AvatarCardPanelTests.FakeStageView SampleStageView()
+        {
+            var view = new AvatarCardPanelTests.FakeStageView();
+            view.SetMarkers(
+                new StageEditing.StageViewMarker("light:0", "1", new Vector2(0.35f, 0.4f), true, new Color(0.1f, 0.05f, 0.2f)),
+                new StageEditing.StageViewMarker("light:1", "2", new Vector2(0.55f, 0.3f), true, Color.white),
+                new StageEditing.StageViewMarker("light:2", "3", new Vector2(0.7f, 0.6f), true, new Color(1f, 0.85f, 0.3f)));
+            return view;
+        }
+
         private static IEnumerator Settle()
         {
             for (int i = 0; i < SettleFrames; i++)
@@ -137,7 +165,7 @@ namespace VirtualVessel.UI.Tests
         /// <summary>The image height that shows the whole page: the window plus what scrolls below it.</summary>
         private static int FullHeight(UiRoot root, UiShot shot)
         {
-            var page = (ScrollView)root.Shell.Host.GetPage(shot.Screen);
+            var page = (ScrollView)root.Shell.Host.GetPage(UiShotPlan.ScreenOf(shot.Screen));
             float hidden = page.contentContainer.layout.height - page.contentViewport.layout.height;
             return hidden > 0f ? shot.Height + Mathf.CeilToInt(hidden * shot.Scale) : shot.Height;
         }

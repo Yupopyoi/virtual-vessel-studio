@@ -307,7 +307,7 @@ namespace VirtualVessel.UI.Frames
         /// <summary>Switches between placement and crop mode for the selected frame.</summary>
         public void SetCropMode(bool crop)
         {
-            crop = crop && _selected != null && !_selected.Shown.Locked;
+            crop = crop && _selected != null && !_selected.Shown.Locked && _selected.Source.CanCrop;
             if (crop == _cropMode)
             {
                 _mode.SetValueWithoutNotify(crop ? 1 : 0);
@@ -345,7 +345,9 @@ namespace VirtualVessel.UI.Frames
         private void RefreshSelectionParts()
         {
             bool editable = _selected != null && !_selected.Shown.Locked;
-            _modeSwitch.style.display = editable ? DisplayStyle.Flex : DisplayStyle.None;
+
+            // A frame that cannot be cropped has only one mode, so no switch.
+            _modeSwitch.style.display = editable && _selected.Source.CanCrop ? DisplayStyle.Flex : DisplayStyle.None;
             if (_selected != null)
             {
                 _selected.CropMode = _cropMode;

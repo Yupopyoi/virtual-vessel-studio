@@ -11,11 +11,11 @@
 Virtual Vessel Studio is a Windows application for VTuber streaming, setup, and content creation. It brings 3D avatars, tracking, video capture, and stages together in one app, with no separate tools to set up.
 
 > [!NOTE]
-> **v0.3.0 is an early preview.** You can move a VRM avatar with a webcam, arrange captured videos on the stream screen, mix the audio, and stream to YouTube or record. You can make a voice of your own in Voice Lab and change your voice in real time while streaming. From v0.3.0, you can play BGM and sound effects, take in a game running on this PC from its window, and place the avatar in a frame (see [Known limitations](#known-limitations)).
+> **v0.4.0 is an early preview.** You can move a 3D avatar with a webcam, mix captured videos and audio, and stream to YouTube or record. You can also make a voice of your own in Voice Lab and change your voice in real time while streaming. From v0.4.0, you can also register a 3D avatar's unitypackage and an MMD model, and dress the avatar in separately sold outfits. You can also show only the avatar on the desktop, and adjust the lighting (see [Known limitations](#known-limitations)).
 
 ## Contents
 
-- [What you can do in v0.3.0](#what-you-can-do-in-v030)
+- [What you can do in v0.4.0](#what-you-can-do-in-v040)
 - [Requirements](#requirements)
 - [Install](#install)
 - [Sample avatar: Otoha-chan](#sample-avatar-otoha-chan)
@@ -27,10 +27,13 @@ Virtual Vessel Studio is a Windows application for VTuber streaming, setup, and 
 - [For developers](#for-developers)
 - [License](#license)
 
-## What you can do in v0.3.0
+## What you can do in v0.4.0
 
 - **Sample avatar:** Otoha-chan (音葉ちゃん) comes with the app, so you can try it without a model of your own.
-- **Avatar:** register a VRM model (VRM 1.0, or VRM 0.x converted when loaded), and check the terms of use its author set.
+- **Avatar:** register a VRM model, a 3D avatar's unitypackage, or an MMD model, as the file it is distributed in, and check the terms of use its author set. The sample avatar is registered with one button, without choosing a file.
+- **Outfits:** add a separately sold outfit's unitypackage and dress the avatar in it. Several, such as accessories, can be worn at once.
+- **Avatar adjustments:** tune how hair, clothes, and other parts sway, as a whole and part by part. Change each material's look (shadows, outlines, and so on), and hide parts.
+- **Desktop mascot:** show only the avatar on the desktop, in a window without a background. Streaming and recording go on meanwhile; you can resize it and keep it in front.
 - **Tracking with a webcam:** the face (expressions, eyes, and mouth), the upper body, arms, hands, and fingers move the avatar. You can tune the face, how far the fingers bend, and how fast or steady the movement is.
 - **Video capture:**
   - a game screen through a capture board;
@@ -41,20 +44,24 @@ Virtual Vessel Studio is a Windows application for VTuber streaming, setup, and 
   - move and resize the videos on it;
   - place the avatar in a frame, such as on the right with the game on the left (from v0.3.0);
   - stop a video's capture with the Del key or its menu;
-  - see which of your arms and hands the camera sees.
+  - see which of your arms and hands the camera sees;
+  - enlarge and shrink the avatar with the mouse wheel.
+- **Lighting:** place up to four lights, and change whether each lights everything or is a spot, its direction, brightness, and color (by name, color code, RGB, or HSV). In the **Placement** view, see the lights and the stream camera in 3D and drag the lights.
 - **Audio:** mix your microphone and the game's audio, hear the game yourself, and delay the audio to match the avatar.
-- **BGM and sound effects** (from v0.3.0): play BGM and sound effects on the stream and in recordings, from WAV or MP3 files. Seven BGM pieces and a set of sound effects come with the app, free to use in streams and videos (CC0). Sound effects can be given shortcut keys that work while you play a game in another app.
+- **BGM and sound effects** (from v0.3.0): play BGM and sound effects on the stream and in recordings, from WAV or MP3 files. Seven BGM pieces and a set of sound effects come with the app, free to use in streams and videos (CC0). Sound effects can be given shortcut keys that work while you play a game in another app. From v0.4.0, the BGM can be turned down by itself while you talk. Switching pieces overlaps the old one with the new one, and you can switch to another piece while one plays, from the live screen too.
 - **Voice conversion** (from v0.2.0): change your microphone's voice in real time into a voice made in Voice Lab, for the stream and recordings. The pitch matches your own automatically, and you can adjust the voice's finish (body, clarity, brightness, air). While it gets ready, or when it cannot convert, your microphone is kept out so your own voice does not go out.
 - **Voice Lab** (from v0.2.0): make voice candidates from words or a mood, shape the timbre, build a voice model, and register it. You can try a voice with your own voice before registering it. The first time, the app prepares the environment for making voices on this PC (agreeing to its terms is required).
 - **Streaming:** stream to YouTube, or another RTMP(S) server, with AV1 or H.264. The connection comes back by itself if it drops.
 - **Recording:** record the stream video and audio to a file, while streaming or on its own.
+- **Notices:** the app tells you when streaming or recording starts or fails, about problems with video capture or tracking, when the recording drive runs low on space, and more. You choose how much it tells you (everything, warnings and errors, or errors only).
+- **Help in the settings:** every item has a help hint (ⓘ), and the contents at the top of a page take you to each card.
 - **Japanese and English UI**, dark and light themes, and a UI scale setting.
 
 ## Requirements
 
 - Windows (64-bit), with a GPU that supports DirectX 11
 - A webcam, for tracking
-- A VRM model (`.vrm`) that its author allows you to use as an avatar, or the included sample avatar
+- A model its author allows you to use as an avatar (a VRM `.vrm`, a 3D avatar's `.unitypackage`, or an MMD model's `.zip`), or the included sample avatar
 - For streaming: an internet connection with upload speed to spare (more than 6 Mbit/s for the default bitrate)
 - Optional: a microphone; a capture board, for a game screen; a second monitor
 - Recommended for streaming and recording: a GPU with a hardware video encoder. AV1 needs one that encodes AV1.
@@ -70,7 +77,7 @@ Virtual Vessel Studio is a Windows application for VTuber streaming, setup, and 
 2. (Optional) Check the download against `SHA256SUMS.txt` on the same page:
 
    ```powershell
-   Get-FileHash .\VirtualVesselStudio-v0.3.0-win-x64.zip -Algorithm SHA256
+   Get-FileHash .\VirtualVesselStudio-v0.4.0-win-x64.zip -Algorithm SHA256
    ```
 
 3. Extract the ZIP to a folder you can write to, such as `Documents\VirtualVesselStudio`. Keep all files together.
@@ -100,12 +107,46 @@ The app has two main screens: **Settings**, for preparing devices before you str
 
 ### 1. Register your avatar
 
-1. Open the **Avatar** card on the **Avatar** page of **Settings**.
-2. Click **Register an avatar…** and choose your `.vrm` file, or the sample `Samples\otoha-chan.vrm` in the app folder.
-3. Check the model's terms of use, then click **Register**.
+You can register three kinds of files. For each, choose the file its author distributes as it is. You do not need Unity, MMD, or conversion tools.
 
-   The app keeps its own copy of the model, so your original file is not changed.
+| Kind | File to choose | Size limit |
+|---|---|---|
+| VRM | `.vrm` | 1 GB |
+| 3D avatar (unitypackage) | The `.unitypackage` its author distributes | 2 GB |
+| MMD model | The `.zip` its author distributes (with a `.pmx` inside) | 2 GB |
+
+The steps are the same for every kind.
+
+1. Open the **Avatar** card on the **Avatar** page of **Settings**.
+2. Click **Register an avatar…** and choose the file. To use the sample avatar, click **Use the sample avatar**.
+3. Check the terms of use on the confirmation screen, then click **Register**.
+
+   The app keeps its own copy of the file, so your original file is not changed.
 4. Choose it in **Avatar to use**.
+
+What differs by kind:
+
+#### VRM
+
+- The confirmation screen shows the terms of use written in the model (who may use it as an avatar, commercial use, and so on).
+- A VRM 0.x model is converted to VRM 1.0 when loaded. The original file is not changed.
+
+#### 3D avatar (unitypackage)
+
+- Choose the unitypackage distributed on BOOTH and elsewhere as it is, without opening it in Unity.
+- When the package has several avatars (for PC and for Quest, for example), you are asked which one to register. The full version is chosen at first.
+- A unitypackage states no terms of use. The confirmation screen shows what this avatar can use and the names of files in the package that look like terms of use. Be sure to check the terms on the distribution page or in the package.
+- After registering, you can adjust sway, expressions, look, and shown parts in the **Avatar** card. Outfits sold separately can be put on with **Add outfit**.
+- Other tools (Modular Avatar and so on) and images such as PSD cannot be used in the current version.
+
+#### MMD model (zip)
+
+- Choose the distributed zip as it is, without extracting it. The app reads the PMX and the images in it.
+- When the zip has several PMX files (a light version, for example), the one that is not the light version is loaded.
+- A PMX states no terms of use. The confirmation screen shows what this model can use and the names of files in the zip such as readme. Be sure to check the terms on the distribution page or in the readme.
+- Hair and clothes sway as the model sets them up to. You can adjust the sway under **Sway** in the **Avatar** card. The eyes move with the bone for both eyes, as MMD motions move them.
+- Motions (VMD), the model's own initial expression settings, and the older PMD format cannot be used in the current version. For a model in a folder, put it into a zip before choosing it.
+- Loading takes a few seconds.
 
 ### 2. Start tracking
 
@@ -180,6 +221,9 @@ Depending on your YouTube settings, a stream may be public at once.
 | Limitation | Issue |
 | --- | --- |
 | The avatar frame does not cut off the avatar: hands and other parts outside it are still drawn | — |
+| An MMD model's swaying parts move by a sway made from the model's settings, not by MMD's physics. Motions (VMD) and the PMD format are not supported | — |
+| While an MMD model loads, the app stops for a few seconds | — |
+| Switching outfits by their menus or animations is not supported | — |
 | The converted voice arrives about 0.4 s after your own. What you hear yourself cannot be chosen yet | — |
 | Making voices in Voice Lab needs an NVIDIA GPU. Voice conversion is not checked on GPUs other than an RTX 4070 | — |
 | Voice Lab's terms are a pre-release version (0.1) and are likely to change | — |
@@ -192,7 +236,7 @@ See all [open issues](https://github.com/Yupopyoi/virtual-vessel-studio/issues).
 
 - **Tracking says it cannot open the camera:** another app may be using it. Close it, or choose another camera.
 - **"No person in view":** sit in front of the camera with your face and upper body in view.
-- **An avatar cannot be loaded:** the model's humanoid bones may be incomplete, or the file may be damaged. Check that it is a valid VRM file.
+- **An avatar cannot be loaded:** the model's humanoid bones may be incomplete, or the file may be damaged. Check that you chose the file its author distributes (`.vrm`, `.unitypackage`, or `.zip`) as it is.
 - **The stream stutters, or says the connection cannot keep up:** lower **Video bitrate** in **Streaming**. It needs to fit well inside your upload speed.
 - **Reporting a problem:** open a [bug report](https://github.com/Yupopyoi/virtual-vessel-studio/issues/new/choose). Include:
   - the version;
@@ -204,7 +248,7 @@ See all [open issues](https://github.com/Yupopyoi/virtual-vessel-studio/issues).
 ## Uninstall
 
 1. Delete the folder you extracted the app to.
-2. To delete your settings, registered avatars, BGM and sound effects, made voices, and logs as well, delete `%LOCALAPPDATA%\VirtualVesselStudio`. Your original `.vrm` files are not inside it.
+2. To delete your settings, registered avatars, BGM and sound effects, made voices, and logs as well, delete `%LOCALAPPDATA%\VirtualVesselStudio`. Your original avatar files (`.vrm`, `.unitypackage`, `.zip`) are not inside it.
 3. If you prepared Voice Lab's environment, delete **Voice making environment (Python)** on Voice Lab's **Made voices** tab first. After the app is gone, delete `VirtualVesselStudio` inside the folder you chose for the environment.
 
 ## For developers
@@ -221,6 +265,7 @@ virtual-vessel-studio/
 
 - **Unity 6.6:** open `unity/VirtualVesselStudio` from Unity Hub. The exact version is in [`ProjectVersion.txt`](unity/VirtualVesselStudio/ProjectSettings/ProjectVersion.txt).
 - **Git LFS:** clone with Git LFS installed, so you get the sample model in `tests/samples/`.
+- **Before opening the project:** the native plugins and MediaPipe are not in Git. Install Visual Studio's "Desktop development with C++" (for CMake and the compiler) and PowerShell 7, then run `pwsh tools/setup-dev.ps1` from the repository root. It fetches MediaPipe and builds and tests every native plugin. Without it the project opens, but capture, streaming, the desktop mascot, and other features do not work. Run it again after pulling a change to `native/` or to the MediaPipe version.
 - **Documentation:**
   - [system design](docs/en/architecture/system-design.md);
   - [development workflow](docs/en/development/development-workflow.md), with the branch model and the release steps;

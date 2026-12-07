@@ -1,12 +1,25 @@
 using System;
+using System.Collections.Generic;
 
 namespace VirtualVessel.Avatar
 {
     /// <summary>What a model file says about itself, read while loading.</summary>
     public sealed class AvatarModelInfo
     {
-        public AvatarModelInfo(string name, string format, string formatVersion, bool converted, AvatarLicense license, AvatarThumbnail thumbnail)
+        /// <param name="report">What could and could not be read, for a format that says (VRChat avatars); null otherwise.</param>
+        /// <param name="termsFiles">Names of files in the package that look like its terms of use; none when null.</param>
+        public AvatarModelInfo(
+            string name,
+            string format,
+            string formatVersion,
+            bool converted,
+            AvatarLicense license,
+            AvatarThumbnail thumbnail,
+            AvatarImportReport report = null,
+            IReadOnlyList<string> termsFiles = null)
         {
+            Report = report;
+            TermsFiles = termsFiles ?? Array.Empty<string>();
             Name = name ?? string.Empty;
             Format = format ?? throw new ArgumentNullException(nameof(format));
             FormatVersion = formatVersion ?? string.Empty;
@@ -31,6 +44,12 @@ namespace VirtualVessel.Avatar
 
         /// <summary>The image in the file, or null when it has none.</summary>
         public AvatarThumbnail Thumbnail { get; }
+
+        /// <summary>What could and could not be read (VRChat avatar import detailed design 11), shown before registering; null for formats without one.</summary>
+        public AvatarImportReport Report { get; }
+
+        /// <summary>Files of the package that look like its terms of use, by name, for the user to read.</summary>
+        public IReadOnlyList<string> TermsFiles { get; }
     }
 
     /// <summary>An image file's bytes as stored in the model, so it is saved without decoding it again.</summary>

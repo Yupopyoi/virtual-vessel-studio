@@ -1,0 +1,285 @@
+using System;
+using System.Collections.Generic;
+using UnityEngine;
+
+namespace VirtualVessel.Avatar
+{
+    /// <summary>
+    /// The user's change to an avatar's secondary motion (hair, clothes), kept in its avatar-profile.json
+    /// (VRChat avatar import detailed design 6.11, 7.3). Each value runs from -1 to 1; 0 leaves the model
+    /// author's values as they are. <see cref="Parts"/> adds a change for each part on top of the whole
+    /// (avatar detailed design 6.3).
+    /// </summary>
+    public sealed class SwayTuning : IEquatable<SwayTuning>
+    {
+        public const float Min = -1f;
+        public const float Max = 1f;
+
+        // At the ends the softness multiplies or divides the motion by about 2.8 (2^1.5).
+        private const float SoftnessOctaves = 1.5f;
+
+        /// <summary>Higher sways more and longer; lower is stiffer and settles sooner.</summary>
+        public float Softness { get; set; }
+
+        /// <summary>Higher hangs down more.</summary>
+        public float Weight { get; set; }
+
+        /// <summary>
+        /// Each part's change added to the whole, by part name (<see cref="SwayParts.KeyOf"/>); a part left out
+        /// sways as the whole. Parts the model in use lacks are kept: another outfit may bring them back.
+        /// Empty in profiles written before parts existed.
+        /// </summary>
+        public Dictionary<string, SwayTuning> Parts { get; set; } = new Dictionary<string, SwayTuning>();
+
+        /// <summary>Whether the whole leaves the author's values; says nothing about <see cref="Parts"/>.</summary>
+        public bool IsNeutral => Softness == 0f && Weight == 0f;
+
+        public SwayTuning Clone()
+        {
+            return Normalized(this);
+        }
+
+        /// <summary>
+        /// Within range, or the neutral tuning for none (a profile written before it existed). Parts lose
+        /// their own parts, and a part that changes nothing is left out, as it sways as the whole. Pure.
+        /// </summary>
+        public static SwayTuning Normalized(SwayTuning tuning)
+        {
+            var parts = new Dictionary<string, SwayTuning>();
+            foreach (KeyValuePair<string, SwayTuning> pair in tuning?.Parts ?? new Dictionary<string, SwayTuning>())
+            {
+                if (string.IsNullOrEmpty(pair.Key) || pair.Value == null)
+                {
+                    continue;
+                }
+
+                var part = new SwayTuning { Softness = Clamp(pair.Value.Softness), Weight = Clamp(pair.Value.Weight) };
+                if (!part.IsNeutral)
+                {
+                    parts[pair.Key] = part;
+                }
+            }
+
+            return new SwayTuning
+            {
+                Softness = Clamp(tuning?.Softness ?? 0f),
+                Weight = Clamp(tuning?.Weight ?? 0f),
+                Parts = parts,
+            };
+        }
+
+        /// <summary>The change for the joints of <paramref name="part"/>: the whole plus the part's own, within range. Pure.</summary>
+        public SwayTuning For(string part)
+        {
+            SwayTuning own = part != null && Parts != null && Parts.TryGetValue(part, out SwayTuning found) ? found : null;
+            return new SwayTuning
+            {
+                Softness = Clamp(Clamp(Softness) + Clamp(own?.Softness ?? 0f)),
+                Weight = Clamp(Clamp(Weight) + Clamp(own?.Weight ?? 0f)),
+            };
+        }
+
+        /// <summary>The part's own change, neutral when it has none. Pure.</summary>
+        public SwayTuning PartOf(string part)
+        {
+            SwayTuning own = part != null && Parts != null && Parts.TryGetValue(part, out SwayTuning found) ? found : null;
+            return new SwayTuning { Softness = Clamp(own?.Softness ?? 0f), Weight = Clamp(own?.Weight ?? 0f) };
+        }
+
+        /// <summary>This tuning with <paramref name="part"/>'s own change replaced; neutral removes it. Pure.</summary>
+        public SwayTuning WithPart(string part, float softness, float weight)
+        {
+            SwayTuning next = Normalized(this);
+            if (string.IsNullOrEmpty(part))
+            {
+                return next;
+            }
+
+            next.Parts[part] = new SwayTuning { Softness = softness, Weight = weight };
+            return Normalized(next);
+        }
+
+        /// <summary>This tuning with the whole replaced; the parts stay. Pure.</summary>
+        public SwayTuning WithWhole(float softness, float weight)
+        {
+            SwayTuning next = Normalized(this);
+            next.Softness = Clamp(softness);
+            next.Weight = Clamp(weight);
+            return next;
+        }
+
+        /// <summary>
+        /// A SpringBone joint's values with this tuning: softness divides the stiffness and lowers the drag by
+        /// the same factor, and weight adds gravity in proportion to the stiffness, so it shows on stiff hair
+        /// as on soft. Neutral returns the values unchanged. Pure.
+        /// </summary>
+        public static (float Stiffness, float Drag, float Gravity) Apply(float stiffness, float drag, float gravity, SwayTuning tuning)
+        {
+            if (tuning == null || tuning.IsNeutral)
+            {
+                return (stiffness, drag, gravity);
+            }
+
+            float factor = Mathf.Pow(2f, Clamp(tuning.Softness) * SoftnessOctaves);
+            float softStiffness = stiffness / factor;
+            float softDrag = Mathf.Clamp01(1f - (1f - drag) * factor);
+            float heavier = Mathf.Max(0f, gravity + Clamp(tuning.Weight) * Mathf.Max(softStiffness, 0.5f));
+            return (softStiffness, softDrag, heavier);
+        }
+
+        public bool Equals(SwayTuning other)
+        {
+            return other != null && Softness == other.Softness && Weight == other.Weight && SameParts(Parts, other.Parts);
+        }
+
+        public override bool Equals(object obj)
+        {
+            return Equals(obj as SwayTuning);
+        }
+
+        public override int GetHashCode()
+        {
+            return (Softness, Weight).GetHashCode();
+        }
+
+        private static bool SameParts(Dictionary<string, SwayTuning> a, Dictionary<string, SwayTuning> b)
+        {
+            int countA = a?.Count ?? 0;
+            int countB = b?.Count ?? 0;
+            if (countA != countB)
+            {
+                return false;
+            }
+
+            if (countA == 0)
+            {
+                return true;
+            }
+
+            foreach (KeyValuePair<string, SwayTuning> pair in a)
+            {
+                if (!b.TryGetValue(pair.Key, out SwayTuning other) || !Equals(pair.Value, other))
+                {
+                    return false;
+                }
+            }
+
+            return true;
+        }
+
+        private static float Clamp(float value)
+        {
+            return float.IsNaN(value) ? 0f : Mathf.Clamp(value, Min, Max);
+        }
+    }
+
+    /// <summary>
+    /// What the user can change on the avatar on the stream (<see cref="IAvatarService.Adjustments"/>): its
+    /// sway when it has secondary motion, and its expression clips when it has any to choose from.
+    /// </summary>
+    public sealed class AvatarAdjustments
+    {
+        public AvatarAdjustments(
+            bool hasSway,
+            SwayTuning sway,
+            IReadOnlyList<AvatarExpression> choosable,
+            IReadOnlyList<string> clips,
+            IReadOnlyDictionary<AvatarExpression, string> chosen,
+            IReadOnlyList<AvatarMaterialState> materials = null,
+            IReadOnlyList<AvatarMeshState> meshes = null,
+            IReadOnlyList<string> swayParts = null)
+        {
+            SwayParts = swayParts ?? Array.Empty<string>();
+            Materials = materials ?? Array.Empty<AvatarMaterialState>();
+            Meshes = meshes ?? Array.Empty<AvatarMeshState>();
+            HasSway = hasSway;
+            Sway = SwayTuning.Normalized(sway);
+            Choosable = choosable ?? Array.Empty<AvatarExpression>();
+            Clips = clips ?? Array.Empty<string>();
+            Chosen = chosen ?? new Dictionary<AvatarExpression, string>();
+        }
+
+        public bool HasSway { get; }
+
+        public SwayTuning Sway { get; }
+
+        /// <summary>The model's swaying parts (<see cref="IAvatarSway.SwayParts"/>), in the model's order.</summary>
+        public IReadOnlyList<string> SwayParts { get; }
+
+        /// <summary>The expressions the user chooses clips for; empty when the model has no clips.</summary>
+        public IReadOnlyList<AvatarExpression> Choosable { get; }
+
+        public IReadOnlyList<string> Clips { get; }
+
+        /// <summary>The clip each of <see cref="Choosable"/> shows; null for none.</summary>
+        public IReadOnlyDictionary<AvatarExpression, string> Chosen { get; }
+
+        /// <summary>The materials whose look the user can change; empty when the model offers none (VRM).</summary>
+        public IReadOnlyList<AvatarMaterialState> Materials { get; }
+
+        /// <summary>The meshes the user can show or hide; empty when the model offers none (VRM).</summary>
+        public IReadOnlyList<AvatarMeshState> Meshes { get; }
+
+        /// <summary>
+        /// The adjustments of <paramref name="model"/>, with the sway kept in its profile. Reads the model and
+        /// changes nothing.
+        /// </summary>
+        public static AvatarAdjustments Of(IAvatarModel model, SwayTuning sway)
+        {
+            var swayable = model as IAvatarSway;
+            var choices = model?.Expressions as IAvatarExpressionChoices;
+            var chosen = new Dictionary<AvatarExpression, string>();
+            bool hasClips = choices != null && choices.Clips.Count > 0;
+            if (hasClips)
+            {
+                foreach (AvatarExpression expression in choices.Choosable)
+                {
+                    chosen[expression] = choices.ClipOf(expression);
+                }
+            }
+
+            var appearance = model as IAvatarAppearance;
+            return new AvatarAdjustments(
+                swayable != null && swayable.HasSway,
+                sway,
+                hasClips ? choices.Choosable : null,
+                hasClips ? choices.Clips : null,
+                chosen,
+                appearance?.Materials,
+                appearance?.Meshes,
+                swayable != null && swayable.HasSway ? swayable.SwayParts : null);
+        }
+    }
+
+    /// <summary>A model whose secondary motion the user can tune (<see cref="SwayTuning"/>). Main thread only.</summary>
+    public interface IAvatarSway
+    {
+        /// <summary>Whether the model has any secondary motion to tune.</summary>
+        bool HasSway { get; }
+
+        /// <summary>The names of the parts that sway (<see cref="SwayParts.KeyOf"/>), each once, in the model's order.</summary>
+        IReadOnlyList<string> SwayParts { get; }
+
+        /// <summary>Applies <paramref name="tuning"/>; each joint takes <see cref="SwayTuning.For"/> its part.</summary>
+        void SetSway(SwayTuning tuning);
+    }
+
+    /// <summary>
+    /// A model whose standard expressions come from clips the user can choose (VRChat avatar import detailed
+    /// design 6.8): each of <see cref="Choosable"/> shows one of <see cref="Clips"/>, or none. Main thread only.
+    /// </summary>
+    public interface IAvatarExpressionChoices
+    {
+        /// <summary>The expressions the user chooses for: those tracking drives.</summary>
+        IReadOnlyList<AvatarExpression> Choosable { get; }
+
+        /// <summary>The model's clips that move its face, by the names their authors gave.</summary>
+        IReadOnlyList<string> Clips { get; }
+
+        /// <summary>The clip <paramref name="expression"/> shows, or null for none.</summary>
+        string ClipOf(AvatarExpression expression);
+
+        /// <summary>Shows <paramref name="clip"/> for <paramref name="expression"/>; null or an unknown name shows none.</summary>
+        void SetClip(AvatarExpression expression, string clip);
+    }
+}

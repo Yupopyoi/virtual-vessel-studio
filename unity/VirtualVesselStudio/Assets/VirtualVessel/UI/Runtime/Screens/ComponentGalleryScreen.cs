@@ -70,6 +70,9 @@ namespace VirtualVessel.UI.Screens
             Section(GalleryStrings.Menu, Menus(), _columns[1]);
             Section(GalleryStrings.Steps, Steps(), _columns[0]);
             Section(GalleryStrings.Table, Table(), this);
+
+            // The page index's sample links to this screen's own sections, so it can be tried.
+            _sections[GalleryStrings.Tabs].Q<PageIndex>()?.SetCards(_sections.Values);
         }
 
         /// <summary>The section cards by their title key.</summary>
@@ -179,6 +182,7 @@ namespace VirtualVessel.UI.Screens
         private static IEnumerable<VisualElement> Tabs()
         {
             yield return Ui.Tabs(GalleryStrings.TabAvatar, GalleryStrings.TabVoice, GalleryStrings.TabStage);
+            yield return new PageIndex();
             SettingRow row = Ui.SettingRow(GalleryStrings.Noise, GalleryStrings.NoiseDescription);
             row.HelpKey = GalleryStrings.NoiseHelp;
             row.Add(Ui.Segmented(GalleryStrings.Weak, GalleryStrings.Strong));
@@ -191,7 +195,8 @@ namespace VirtualVessel.UI.Screens
                 NoticeButton(GalleryStrings.ShowInfo, NoticeKind.Info),
                 NoticeButton(GalleryStrings.ShowSuccess, NoticeKind.Success),
                 NoticeButton(GalleryStrings.ShowWarning, NoticeKind.Warning),
-                NoticeButton(GalleryStrings.ShowError, NoticeKind.Error));
+                NoticeButton(GalleryStrings.ShowError, NoticeKind.Error),
+                ProgressButton());
 
             ProgressMeter training = Ui.Progress(GalleryStrings.Training);
             training.Progress = 0.6f;
@@ -249,6 +254,36 @@ namespace VirtualVessel.UI.Screens
         {
             ActionButton button = Ui.Button(textKey);
             button.clicked += () => _notifications?.Show(kind, GalleryStrings.NoticeTitle, GalleryStrings.NoticeBody);
+            return button;
+        }
+
+        // A notice that follows pretend work: the bar fills in a few seconds, then the result replaces it.
+        private ActionButton ProgressButton()
+        {
+            ActionButton button = Ui.Button(GalleryStrings.ShowProgress);
+            button.clicked += () =>
+            {
+                NoticeProgress progress = _notifications?.BeginProgress(NoticeText.Of(GalleryStrings.Training), NoticeText.Of(GalleryStrings.NoticeBody));
+                if (progress == null)
+                {
+                    return;
+                }
+
+                int step = 0;
+                IVisualElementScheduledItem timer = null;
+                timer = button.schedule.Execute(() =>
+                {
+                    step++;
+                    if (step < 10)
+                    {
+                        progress.Report(step / 10f, NoticeText.Of(GalleryStrings.NoticeBody));
+                        return;
+                    }
+
+                    progress.Finish(NoticeKind.Success, NoticeText.Of(GalleryStrings.NoticeTitle), NoticeText.Of(GalleryStrings.NoticeBody));
+                    timer.Pause();
+                }).Every(400);
+            };
             return button;
         }
 

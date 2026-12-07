@@ -8,8 +8,10 @@ using VirtualVessel.Core.Lifecycle;
 using VirtualVessel.Core.State;
 using VirtualVessel.Core.Time;
 using VirtualVessel.Diagnostics.Logging;
+using VirtualVessel.Avatar.Outfits;
 using VirtualVessel.Diagnostics.Performance;
 using VirtualVessel.ProjectData.Config;
+using VirtualVessel.ProjectData.Records;
 using VirtualVessel.Tracking;
 
 namespace VirtualVessel.Avatar
@@ -20,13 +22,15 @@ namespace VirtualVessel.Avatar
     /// from tracking every frame. An Optional application service; without it the stream has no avatar.
     /// </summary>
     /// <remarks>Main thread only; file work runs on other threads.</remarks>
-    public sealed class AvatarService : IApplicationService, IAvatarService
+    public sealed class AvatarService : IApplicationService, IAvatarService, StreamedOutfits.IHost
     {
         public const string ServiceName = "Avatar";
 
-        private readonly IAvatarLoader _loader;
+        private readonly AvatarLoaders _loaders;
         private readonly AvatarStore _store;
         private readonly AvatarImporter _importer;
+        private readonly StreamedAvatarProfile _profile;
+        private readonly StreamedOutfits _outfits;
         private readonly ConfigSaveScheduler<AvatarSettings> _saves;
         private readonly Func<AvatarPlacement> _placement;
         private readonly IFrameLoop _frameLoop;
@@ -59,7 +63,7 @@ namespace VirtualVessel.Avatar
         /// <param name="saves">Where changes of the avatar in use go; null to save nothing, as in tests.</param>
         /// <param name="tracking">What moves the avatar; null leaves it in its rest pose with a neutral face.</param>
         public AvatarService(
-            IAvatarLoader loader,
+            AvatarLoaders loaders,
             AvatarStore store,
             AvatarSettings settings,
             ConfigSaveScheduler<AvatarSettings> saves,
@@ -71,7 +75,7 @@ namespace VirtualVessel.Avatar
             ILog log,
             ITrackingSource tracking = null)
         {
-            _loader = loader ?? throw new ArgumentNullException(nameof(loader));
+            _loaders = loaders ?? throw new ArgumentNullException(nameof(loaders));
             _store = store ?? throw new ArgumentNullException(nameof(store));
             _settings = settings?.Clone() ?? new AvatarSettings();
             _saves = saves;
@@ -84,7 +88,9 @@ namespace VirtualVessel.Avatar
             _faceTuning = new ObservableValue<FaceTuning>(tuning);
             _mapping = ExpressionMapping.For(tuning);
             _fingerTuning = new ObservableValue<FingerTuning>(VirtualVessel.Avatar.FingerTuning.Normalized(_settings.Fingers));
-            _importer = new AvatarImporter(store, loader, systemClock, log);
+            _importer = new AvatarImporter(store, loaders, systemClock, log);
+            _profile = new StreamedAvatarProfile(store, clock, log, OnProfileSaved);
+            _outfits = new StreamedOutfits(store, systemClock, log);
             _applyTimer = metrics?.Timer("Avatar", "Apply");
             _loadTimer = metrics?.Timer("Avatar", "Load");
             _loadFrameTimer = metrics?.Timer("Avatar", "LoadLongestFrame");
@@ -102,11 +108,17 @@ namespace VirtualVessel.Avatar
 
         public IReadOnlyObservable<float?> Height => _height;
 
-        public IReadOnlyList<string> Extensions => _loader.Extensions;
+        public IReadOnlyList<string> Extensions => _loaders.Extensions;
 
         public IReadOnlyObservable<FaceTuning> FaceTuning => _faceTuning;
 
         public IReadOnlyObservable<FingerTuning> FingerTuning => _fingerTuning;
+
+        public IReadOnlyObservable<AvatarAdjustments> Adjustments => _profile.Adjustments;
+
+        public IReadOnlyObservable<IReadOnlyList<AvatarOutfitView>> Outfits => _outfits.Views;
+
+        public IReadOnlyObservable<bool> CanWearOutfits => _outfits.CanWear;
 
         public FaceTarget Face => _controller?.Face;
 
@@ -143,6 +155,18 @@ namespace VirtualVessel.Avatar
         public static IReadOnlyList<AvatarEntry> With(IReadOnlyList<AvatarEntry> entries, AvatarEntry added)
         {
             var next = new List<AvatarEntry>(entries) { added };
+            return next;
+        }
+
+        /// <summary>A copy of <paramref name="entries"/> with the entry of the same id as <paramref name="replacement"/> replaced, in place. Pure.</summary>
+        public static IReadOnlyList<AvatarEntry> Replaced(IReadOnlyList<AvatarEntry> entries, AvatarEntry replacement)
+        {
+            var next = new List<AvatarEntry>(entries.Count);
+            foreach (AvatarEntry entry in entries)
+            {
+                next.Add(entry.Id == replacement.Id ? replacement : entry);
+            }
+
             return next;
         }
 
@@ -212,6 +236,8 @@ namespace VirtualVessel.Avatar
             {
                 await _saves.FlushAsync().ConfigureAwait(false);
             }
+
+            await _profile.FlushAsync().ConfigureAwait(false);
         }
 
         public void Dispose()
@@ -226,11 +252,15 @@ namespace VirtualVessel.Avatar
             Unload();
         }
 
-        public async Task<AvatarImportResult> ImportAsync(string path, Func<AvatarModelInfo, Task<bool>> confirm, CancellationToken cancellationToken)
+        public async Task<AvatarImportResult> ImportAsync(
+            string path,
+            Func<AvatarModelInfo, Task<bool>> confirm,
+            CancellationToken cancellationToken,
+            Func<IReadOnlyList<AvatarCandidate>, Task<AvatarCandidate>> choose = null)
         {
             using (var linked = CancellationTokenSource.CreateLinkedTokenSource(_lifetime.Token, cancellationToken))
             {
-                AvatarImportResult result = await _importer.ImportAsync(path, _avatars.Value, confirm, linked.Token);
+                AvatarImportResult result = await _importer.ImportAsync(path, _avatars.Value, confirm, linked.Token, choose);
                 if (result.Imported)
                 {
                     _avatars.Value = With(_avatars.Value, result.Entry);
@@ -257,6 +287,12 @@ namespace VirtualVessel.Avatar
                 return;
             }
 
+            await LoadAsync(avatarId, cancellationToken);
+        }
+
+        // Loads the avatar and puts it on the stream, also when it is already there (to put outfits on or off).
+        private async Task LoadAsync(string avatarId, CancellationToken cancellationToken)
+        {
             AvatarEntry entry = AvatarEntries.Find(_avatars.Value, avatarId);
             if (entry == null)
             {
@@ -322,7 +358,16 @@ namespace VirtualVessel.Avatar
                 throw new AvatarLoadException(AvatarProblem.LoadFailed, "Its avatar-profile.json or model could not be read.");
             }
 
-            IAvatarModel model = await _loader.LoadAsync(_store.ModelPathOf(entry), cancellationToken);
+            IAvatarLoader loader = _loaders.ForFormat(entry.Profile.Format)
+                ?? throw new AvatarLoadException(AvatarProblem.LoadFailed, $"No loader reads the format {entry.Profile.Format}.");
+            // The avatar the user chose from a file of several; without a choice, the loader's first.
+            string variant = entry.Profile.Vrchat?.PrefabGuid;
+            IReadOnlyList<OutfitRequest> outfits = _outfits.RequestsOf(entry);
+            IAvatarModel model = outfits.Count > 0 && loader is IAvatarOutfitLoader dressed
+                ? await dressed.LoadAsync(_store.ModelPathOf(entry), variant, outfits, cancellationToken)
+                : variant != null && loader is IAvatarVariantLoader variants
+                ? await variants.LoadAsync(_store.ModelPathOf(entry), variant, cancellationToken)
+                : await loader.LoadAsync(_store.ModelPathOf(entry), cancellationToken);
             try
             {
                 IReadOnlyList<AvatarBone> missing = AvatarBones.MissingRequired(model.Rig.Has);
@@ -360,6 +405,8 @@ namespace VirtualVessel.Avatar
         private void OnStream(string avatarId, AvatarEntry entry, IAvatarModel old, long started)
         {
             old?.Dispose();
+            _profile.Open(avatarId, entry.Profile, _model);
+            ShowOutfits();
             SetCurrent(avatarId);
             _state.Value = AvatarState.Ready;
             _problem.Value = AvatarProblem.None;
@@ -369,6 +416,7 @@ namespace VirtualVessel.Avatar
             _loadFrameTimer?.Record(_longestLoadingFrame);
             _log?.Information($"Avatar {avatarId} is on the stream: {entry.Profile.Format} {entry.Profile.FormatVersion}{(entry.Profile.Converted ? " (converted)" : string.Empty)}, loaded in {took.TotalSeconds:F2} s, longest frame {_longestLoadingFrame.TotalMilliseconds:F0} ms.");
             LogMissingParts(avatarId, _model);
+            _outfits.Log(avatarId, _model);
             _log?.Information($"Avatar {avatarId} moves its face {(_controller.Expressions.Profile != null ? $"part by part ({_controller.Expressions.Profile.Name} shapes)" : "by whole-face expressions")}.");
         }
 
@@ -394,6 +442,26 @@ namespace VirtualVessel.Avatar
             }
         }
 
+        public void SetSway(SwayTuning tuning) => _profile.SetSway(_model, tuning);
+
+        public void SetExpressionClip(AvatarExpression expression, string clip) => _profile.SetExpressionClip(_model, expression, clip);
+
+        public void SetMaterialLook(string key, MaterialLookOverride change) => _profile.SetMaterialLook(_model, key, change);
+
+        public void SetMeshShown(string path, bool shown) => _profile.SetMeshShown(_model, path, shown);
+
+        // Each change to the profile of the avatar on the stream shows in the list and the outfit rows.
+        private void OnProfileSaved(AvatarProfile profile)
+        {
+            AvatarEntry entry = AvatarEntries.Find(_avatars.Value, profile.AvatarId);
+            if (entry != null)
+            {
+                _avatars.Value = Replaced(_avatars.Value, new AvatarEntry(entry.Id, profile.Clone(), entry.ThumbnailPath));
+            }
+
+            ShowOutfits();
+        }
+
         public void SetFaceTuning(FaceTuning tuning)
         {
             FaceTuning next = Normalized(tuning);
@@ -412,6 +480,57 @@ namespace VirtualVessel.Avatar
             _settings = _settings.Clone();
             _settings.Face = next.Clone();
             _saves?.Changed(_settings.Clone());
+        }
+
+        public async Task<OutfitImportResult> AddOutfitAsync(
+            string avatarId,
+            string path,
+            Func<IReadOnlyList<OutfitCandidate>, Task<OutfitCandidate>> choose,
+            Func<OutfitInfo, Task<bool>> confirm,
+            CancellationToken cancellationToken)
+        {
+            using (var linked = CancellationTokenSource.CreateLinkedTokenSource(_lifetime.Token, cancellationToken))
+            {
+                return await _outfits.AddAsync(this, avatarId, path, choose, confirm, linked.Token);
+            }
+        }
+
+        public Task<CrudResult> RemoveOutfitAsync(string avatarId, string outfitId, CancellationToken cancellationToken)
+        {
+            return _outfits.RemoveAsync(this, avatarId, outfitId, cancellationToken);
+        }
+
+        public Task<CrudResult> WearOutfitAsync(string avatarId, string outfitId, bool worn, CancellationToken cancellationToken)
+        {
+            return _outfits.ChangeAsync(this, avatarId, outfitId, profile => AvatarOutfits.Worn(profile, outfitId, worn), cancellationToken);
+        }
+
+        public Task<CrudResult> SetOutfitShapeAsync(string avatarId, string outfitId, string shape, bool on, CancellationToken cancellationToken)
+        {
+            return _outfits.ChangeAsync(this, avatarId, outfitId, profile => AvatarOutfits.WithShape(profile, outfitId, shape, on), cancellationToken);
+        }
+
+        bool StreamedOutfits.IHost.IsOnStream(string avatarId)
+        {
+            return avatarId != null && avatarId == _current.Value && _model != null && _profile.Profile != null && _loading == null;
+        }
+
+        IAvatarModel StreamedOutfits.IHost.Model => _model;
+
+        StreamedAvatarProfile StreamedOutfits.IHost.Profile => _profile;
+
+        IAvatarOutfitLoader StreamedOutfits.IHost.OutfitLoader => OutfitLoaderOf(_profile.Profile);
+
+        Task StreamedOutfits.IHost.ReloadAsync(string avatarId, CancellationToken cancellationToken) => LoadAsync(avatarId, cancellationToken);
+
+        private IAvatarOutfitLoader OutfitLoaderOf(AvatarProfile profile)
+        {
+            return profile == null ? null : _loaders.ForFormat(profile.Format) as IAvatarOutfitLoader;
+        }
+
+        private void ShowOutfits()
+        {
+            _outfits.Show(_profile.Profile, _model, OutfitLoaderOf(_profile.Profile) != null);
         }
 
         public void SetFingerTuning(FingerTuning tuning)
@@ -447,6 +566,8 @@ namespace VirtualVessel.Avatar
 
             if (avatarId == _current.Value)
             {
+                // Its folder is about to go; a waiting save must not write it back.
+                _profile.Forget();
                 Unload();
                 SetCurrent(null);
                 _state.Value = AvatarState.None;
@@ -531,6 +652,7 @@ namespace VirtualVessel.Avatar
             }
 
             _saves?.Tick();
+            _profile.Tick();
         }
 
         private void CancelLoad()
@@ -542,6 +664,8 @@ namespace VirtualVessel.Avatar
 
         private void Unload()
         {
+            _profile.Close();
+            ShowOutfits();
             IAvatarModel model = _model;
             _model = null;
             _controller = null;

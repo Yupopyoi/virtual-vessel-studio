@@ -77,6 +77,7 @@ namespace VirtualVessel.Application.Startup
             descriptors.AddRange(VideoDescriptors(context, built));
             descriptors.AddRange(TrackingDescriptors(context, built));
             descriptors.AddRange(AvatarDescriptors(context, built));
+            descriptors.AddRange(MascotDescriptors(context, built));
             descriptors.AddRange(UiDescriptors(context, built));
             return descriptors;
         }
@@ -134,6 +135,19 @@ namespace VirtualVessel.Application.Startup
             return environment == RuntimeEnvironment.Editor
                 ? Path.GetFullPath(Path.Combine(full, "..", "..", ".."))
                 : Path.GetDirectoryName(full);
+        }
+
+        /// <summary>
+        /// The sample model that releases ship as <c>Samples/otoha-chan.vrm</c> next to the application (development
+        /// workflow 21), or the repository's copy in <c>tests/samples</c> in the Editor. Pure: whether it exists is
+        /// checked by the caller.
+        /// </summary>
+        public static string GetSampleAvatar(RuntimeEnvironment environment, string dataPath)
+        {
+            string folder = GetCreditFolder(environment, dataPath);
+            return environment == RuntimeEnvironment.Editor
+                ? Path.Combine(folder, "tests", "samples", "otoha-chan.vrm")
+                : Path.Combine(folder, "Samples", "otoha-chan.vrm");
         }
 
         /// <summary>

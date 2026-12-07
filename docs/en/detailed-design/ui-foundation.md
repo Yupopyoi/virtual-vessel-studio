@@ -508,7 +508,7 @@ The delay and the position numbers are current defaults and may change. The numb
 
 **App settings** (temporarily on the Setup screen)
 
-- Language, palette, background, UI size, and reduced motion are in "App settings" on the Setup screen, not on the Live screen.
+- Language, palette, background, UI size, reduced motion, and notices (7.8.1) are in "App settings" on the Setup screen, not on the Live screen.
 - Until the Setup screen has a specification (`docs/<lang>/ui/screens/`), the Setup screen holds only the "App settings" card. Its place is revisited when the Setup screen is specified.
 - The items are laid out with Setting Rows.
 
@@ -518,7 +518,7 @@ The delay and the position numbers are current defaults and may change. The numb
 | Palette | Dropdown | The palette names in `ThemeAssets` |
 | Background | Segmented | Dark, Light |
 | UI size | Dropdown (five or more choices) | 100%, 110%, 125%, 150%, 175%, 200% |
-| Reduce motion | Dropdown (a long choice) | Match Windows settings, On, Off. The description says motion stops when Animation effects is off in Windows |
+| Reduce motion | Dropdown (a long choice) | Match Windows settings, On (reduce motion), Off. "On" alone did not say what is on, so the brackets add it (user decision, 2026-11-22). The Help Hint says motion stops when Animation effects is off in Windows |
 | Developer Mode | Toggle | Shows the Diagnostics screen |
 
 - A chosen value goes to `UiSettingsService`, which applies and saves it (7.9). When a setting changes elsewhere, the controls follow with `SetValueWithoutNotify`.
@@ -601,6 +601,47 @@ The position and the times are current defaults and may change. The values live 
 
 New notices go on the side nearest the corner: at the bottom for the bottom corners, at the top for the top corners (`NotificationPolicy.NewestFirst`).
 
+#### 7.8.1 Which Notices Show
+
+- Users choose under "Notices" in App settings: all (`all`), warnings and errors (`warnings`), or errors only (`errors`). The default is all (user's decision, 2026-12-05), so that people who never change the setting still see what notices offer.
+- Errors always show, so that nothing stopping the stream goes unseen. There is no "none".
+- `NotificationPolicy.Shows(kind, level)` (pure) decides: Info and Success only at all, Warning at all but errors only. A notice outside the level is dropped, not kept waiting.
+- The choice is saved as `noticeLevel` in `ui-settings.json` (8.1) and put in `NotificationOptions.Level`; a change applies from the next notice.
+
+#### 7.8.2 Notice Text (NoticeText)
+
+- Titles and bodies are given as `NoticeText`: a string table key and values for its placeholders. A value that is a `NoticeText` is looked up in the current language too, such as a card's title and a state's text in "{feature}: {state}".
+- Changing the language rewrites the notices on screen. Names given by authors (of avatars, outfits, files) are put in as they are.
+
+#### 7.8.3 Progress Notices
+
+- `BeginProgress(title, detail)` shows a notice (Info) that follows long work and returns a `NoticeProgress`. `Report(fraction, detail)` changes the stage and the fraction; without a fraction no bar shows.
+- It does not hide on time while the work runs. `Finish(kind, title, body)` replaces it with the result; `Dismiss()` removes it without one (such as when the user stopped the work).
+- Below the "all" level the progress notice does not show, but the result still does if its own kind is within the level (for example, a failed voice build shows at errors only).
+- Its priority is Info's, so it goes back to waiting when the slots are full; shown again, it shows the latest progress.
+
+#### 7.8.4 Notices from the Application's State (AppNotices)
+
+`AppNotices` reads the state of each feature in `ScreenServices` every 0.25 seconds and turns changes into notices. Some of the state changes on other threads and some has no change events (Voice Lab), so it is read rather than followed. A state that passes between two looks may be missed, so the decisions (`AppNoticeRules`, pure) accept changes that skip states in between.
+
+| Event | Kind | Content |
+|---|---|---|
+| A stream starting, connecting again, ending | Success | "The stream started" and so on |
+| A stream cut off and connecting again | Warning | Asks to check the connection |
+| A stream failing | Error | The same advice as the Live screen (`StreamControl.ProblemKey`) |
+| An unstable stream (new detection) | Warning | 30 or more frames dropped within 10 seconds; none again for 5 minutes after one (`DropWatch`) |
+| A recording starting, being saved | Success | The saved file's name in the body |
+| A recording failing | Error | The same advice as the Live screen (`RecordControl.ProblemKey`) |
+| Little space left for recordings (new detection) | Warning | Free space is read when a recording starts and every minute while it runs; once below 5 GB, warned once |
+| Problems of capture, tracking, and sound | Warning, Error | The same decision as the cards (`CaptureSourceCard.Describe` and so on), shown when a problem begins. Titled "{feature}: {state}", with the card's "what to do" as the body |
+| Loading an avatar | Progress | Only while it loads; a failure replaces it with an Error |
+| Building a voice, preparing Voice Lab | Progress | The stage and the fraction; replaced by a success or an error when it ends, and just removed when the user stopped it |
+| Registering an avatar, adding an outfit, BGM, or SE | Success | Shown by the screen where it was done, with the name |
+
+- The first look after starting is not a change, so features not set up yet are not listed at every start. The first look at a source added later is not either.
+- States the user chose (muted and so on) have no problem text and show nothing. Nobody in view of tracking happens each time the user steps away, so the card shows it but no notice does.
+- A state that lasts is not shown again; only changes are.
+
 ### 7.9 UiRoot (the UI Entry Point)
 
 **Connection to the application**
@@ -670,7 +711,7 @@ A development tool that writes the real UI's screens to PNG for the visual revie
 - The work is a PlayMode test (`UiScreenshotCaptureRun.Capture`) run by the Unity Test Framework. It is marked `[Explicit]`, so it runs only when named and never in a normal test run. It runs in batch mode as long as `-nographics` is not given.
 - There are two ways to run it:
   - The Unity menu "Virtual Vessel/UI/Capture Screenshots" (`UiScreenshotCapture`, Editor), which opens the output folder when done.
-  - `tools/ui/capture-ui.ps1`, which runs Unity in batch mode while the Editor is closed. `-Screens` limits the screens, and `-Quick` reduces the combinations.
+  - `tools/ui/capture-ui.ps1`, which runs Unity in batch mode while the Editor is closed. `-Screens` limits the screens, and `-Quick` reduces the combinations. The settings screen is written page by page as `setup` (video), `setup-audio`, `setup-avatar`, `setup-output`, and `setup-app` (2026-11-22, so the Cards further down long pages are checked too). The avatar and lighting are shown with the tests' fakes.
 - `UiShotPlan.Create` (a pure function) decides the combinations. For each screen it writes (`ui-guidelines.md` chapter 5):
   - dark and light × Japanese and English (1600×900, UI size 100%, Lavender);
   - a palette with a bright accent (Lemon, light, Japanese);
@@ -704,7 +745,10 @@ A development tool that writes the real UI's screens to PNG for the visual revie
   "fontSet": "NotoSans",
   "developerMode": false,
   "lastScreen": "live",
-  "lastSetupPage": "video"
+  "lastSetupPage": "video",
+  "stageViewInvertX": false,
+  "stageViewInvertY": false,
+  "noticeLevel": "all"
 }
 ```
 
@@ -719,6 +763,8 @@ A development tool that writes the real UI's screens to PNG for the visual revie
 | `developerMode` | `false` | |
 | `lastScreen` | `live` | |
 | `lastSetupPage` | none (the first page) | The page last opened on the settings screen (`video`, `audio`, `avatar`, `output`, `app`) |
+| `noticeLevel` | `all` | Which notices show (7.8.1): `all`, `warnings`, `errors`. An unknown value is `all`, with a Warning logged |
+| `stageViewInvertX`, `stageViewInvertY` | false | Whether a drag in the stage view turns it the other way, left-right and up-down (UI `setup.md` 15.2). People find different directions natural (user's request, 2026-11-22) |
 
 - ProjectData's `ConfigFileStore` reads and writes the file (8.3).
 - Unknown values (such as a palette name that does not exist) are treated as the default, and the file keeps its value until overwritten.
@@ -831,7 +877,7 @@ flowchart LR
 
 **Cropping (enlarging part of the video)**
 
-- Turning the mouse wheel over a selected frame zooms the video inside without changing the frame size, centered on the pointer.
+- Turning the mouse wheel over a selected frame zooms the video inside without changing the frame size, centered on the pointer. A frame that cannot crop (the avatar, Stage detailed design 7.2) changes its size instead, both larger and smaller, keeping its aspect ratio and the point under the pointer (`FrameEditMath.ZoomPlacement`). It stops at the minimum size of a resize and at 10 times the stream screen, so the avatar's face can fill the stream (4 times was not enough, user's check, 2026-12-06). It may grow past the screen; a frame that does allows outside from then on (`FrameEditMath.ZoomWhole`), as the avatar frame does when its square reaches past the stream.
 - A zoomed video can be panned by dragging with the middle button, or by dragging while holding `Space`.
 - To crop edges, switch to "crop mode". It can be switched with the mode switch at the top left of the preview, the `C` key, a double-click on the frame, or the right-click menu. A double-click while cropping returns to layout mode, the same way it entered. A double-click is two presses on the same frame within 0.5 seconds and 6px (`FrameCanvasMath.IsDoubleClick`). The platform click count is not used, because it also counts a single press right after a press elsewhere, such as on the mode switch.
 - In crop mode the frame being cropped wins over frames in front of it, and a press on its faint whole video keeps crop mode, so the mode never changes back by surprise (`FrameCanvasMath.CropPressAt`). The whole video counts only on the stream screen: a zoomed video reaching past it held the background around the preview too, so pressing outside could not end crop mode (the user's review, 2026-11-15).
@@ -927,11 +973,13 @@ public interface IFrameSource
     void StopCapture() { }
     bool StaysInFront => false;                        // always in front; its stacking order cannot change (the avatar frame, Stage detailed design 7.2)
     bool CanFlip => true;                              // whether it can be flipped
+    bool CanCrop => true;                              // whether part of it can be cut out
 }
 ```
 
 - A `StaysInFront` frame stays at the top of the stacking list, and bringing forward, sending back, and dragging to reorder are not accepted for it. It is left out when the other frames' `Order` is renumbered. Stage keeps its `Order` frontmost, so hit testing needs no change.
 - A frame whose `CanFlip` is false cannot be flipped (the menu and `H`).
+- A frame whose `CanCrop` is false (the avatar's) has no crop mode: no mode switch, and crop mode and Reset Crop are unavailable (the menu, `C`, `R`, and double-click).
 
 - Commits run through `CommandRunner`. If Stage rejects one with a `UserFacingException`, that text is shown as a notification. Whether the commit succeeds or not, the editor then shows the value of `Layout`, so a rejected edit returns to the previous layout.
 - While a commit is pending, the edited layout stays on screen. If a newer edit starts before the commit finishes, the newer edit is shown.
@@ -959,7 +1007,7 @@ public interface IFrameSource
 
 - Crop mode is a state of the selected frame, held in `FrameCanvas.CropMode`. A change of selection or locking the frame returns to placement mode.
 - In crop mode the video is shown faintly where the whole video would be (`FrameEditMath.VideoPlacement`). Without `IFrameSource.Video`, only an outline is shown there. A zoomed video can be larger than the stream screen, so only the part on the stream screen is shown, never covering the rest of the UI.
-- A burst of mouse-wheel steps previews each step with `PreviewLayout` and commits once when the wheel has been still for 0.4 seconds. `FrameCanvasMath.CropPivot` gives the zoom center, mirrored for a flipped frame.
+- A burst of mouse-wheel steps previews each step with `PreviewLayout` and commits once when the wheel has been still for 0.4 seconds. `FrameCanvasMath.CropPivot` gives the zoom center, mirrored for a flipped frame. For a frame whose `IFrameSource.CanCrop` is false, the wheel changes `Placement` with `FrameEditMath.ZoomWhole` (`ZoomPlacement` allowed outside) around the pointer on the stream screen, and the readout shows the size without a zoom percentage.
 - "Reset crop" uses `FrameEditMath.Uncrop`: the frame grows to the whole video while the video keeps its size on the stream screen.
 
 **Undo**
@@ -1086,7 +1134,7 @@ USS cannot compute colors, so precomputed values are generated for each palette 
 | EditMode | `PreviewMath` (16:9 size, number texts, frame rate status) (9.9) |
 | PlayMode | `StreamPreview` 16:9, video and numbers, the empty state, entering and leaving full screen (button, `F`, `Esc`), `Esc` clearing the selection first (9.9) |
 | PlayMode | `LayerList` order, names, states, and shared selection; reordering by drag and undoing it; keyboard; hidden videos; `ShowVideos` stacking and cropping (9.7, 9.8) |
-| PlayMode | Switching crop mode, cutting an edge, wheel zoom committed as one edit, panning with the middle button, undo and redo, the right-click menu, the menu on a locked frame, shortcuts (9.8) |
+| PlayMode | Switching crop mode, cutting an edge, wheel zoom committed as one edit, the wheel resizing a frame that cannot crop, panning with the middle button, undo and redo, the right-click menu, the menu on a locked frame, shortcuts (9.8) |
 | PlayMode | Dialog confirm, cancel, and Esc; focus trapping and return; `DangerCommand` runs only after confirmation |
 | PlayMode | Notices hide on time, errors stay, the count limit and the queue, priority, the waiting count, order per corner, `ShowFailure` |
 | EditMode | `UiSettingsResolver` (allowed values, defaults, keeping unknown values, UI scale, resolving reduced motion), `SaveDebounce` (7.9, 8.1) |

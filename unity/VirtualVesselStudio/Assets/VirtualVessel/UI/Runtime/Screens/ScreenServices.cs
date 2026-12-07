@@ -11,6 +11,8 @@ using VirtualVessel.UI.Credits;
 using VirtualVessel.UI.Dialogs;
 using VirtualVessel.UI.Frames;
 using VirtualVessel.UI.Lighting;
+using VirtualVessel.UI.Mascot;
+using VirtualVessel.UI.StageEditing;
 using VirtualVessel.UI.Preview;
 using VirtualVessel.UI.Recording;
 using VirtualVessel.UI.Shortcuts;
@@ -95,13 +97,22 @@ namespace VirtualVessel.UI.Screens
         /// <summary>Avatars (Avatar); null says they are unavailable.</summary>
         public IAvatarService Avatars { get; set; }
 
+        /// <summary>The desktop mascot (Video); null when this PC cannot show it, which offers nothing.</summary>
+        public IDesktopMascot Mascot { get; set; }
+
         /// <summary>The file-picking screen, such as for registering avatars; null disables picking files.</summary>
         public IFileDialog FileDialog { get; set; }
+
+        /// <summary>The sample model shipped with the application, registered without picking a file; null hides that button.</summary>
+        public string SampleAvatar { get; set; }
 
         /// <summary>The shipped license files for the credits; null leaves the credits out.</summary>
         public ICreditFiles Credits { get; set; }
 
         /// <summary>The stage's light (Stage); null leaves it out.</summary>
         public IStageLighting Lighting { get; set; }
+
+        /// <summary>The 3D view for placing the lights (Stage detailed design 7.4); null without Stage.</summary>
+        public IStageView StageView { get; set; }
     }
 }

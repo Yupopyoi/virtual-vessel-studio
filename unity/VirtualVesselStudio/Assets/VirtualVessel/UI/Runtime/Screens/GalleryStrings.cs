@@ -59,6 +59,7 @@ namespace VirtualVessel.UI.Screens
         public const string ShowSuccess = "gallery.show-success";
         public const string ShowWarning = "gallery.show-warning";
         public const string ShowError = "gallery.show-error";
+        public const string ShowProgress = "gallery.show-progress";
         public const string NoticeTitle = "gallery.notice-title";
         public const string NoticeBody = "gallery.notice-body";
         public const string Training = "gallery.training";

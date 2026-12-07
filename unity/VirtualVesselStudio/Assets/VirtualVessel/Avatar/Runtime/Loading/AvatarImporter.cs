@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Globalization;
 using System.IO;
+using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
 using VirtualVessel.Core.Time;
@@ -63,21 +64,30 @@ namespace VirtualVessel.Avatar
     public sealed class AvatarImporter
     {
         private readonly AvatarStore _store;
-        private readonly IAvatarLoader _loader;
+        private readonly AvatarLoaders _loaders;
         private readonly ISystemClock _clock;
         private readonly ILog _log;
 
-        public AvatarImporter(AvatarStore store, IAvatarLoader loader, ISystemClock clock, ILog log)
+        public AvatarImporter(AvatarStore store, AvatarLoaders loaders, ISystemClock clock, ILog log)
         {
             _store = store ?? throw new ArgumentNullException(nameof(store));
-            _loader = loader ?? throw new ArgumentNullException(nameof(loader));
+            _loaders = loaders ?? throw new ArgumentNullException(nameof(loaders));
             _clock = clock ?? throw new ArgumentNullException(nameof(clock));
             _log = log;
         }
 
         /// <param name="existing">The registered avatars, to find the same file registered before.</param>
         /// <param name="confirm">Shown the model's information before it is registered; false declines. Null registers without asking.</param>
-        public async Task<AvatarImportResult> ImportAsync(string path, IReadOnlyList<AvatarEntry> existing, Func<AvatarModelInfo, Task<bool>> confirm, CancellationToken cancellationToken)
+        /// <param name="choose">
+        /// Asks which avatar to register when the file holds several usable ones (a full and a Quest version);
+        /// null or a null answer takes the first, or declines when the user cancels (see <see cref="AvatarCandidate"/>).
+        /// </param>
+        public async Task<AvatarImportResult> ImportAsync(
+            string path,
+            IReadOnlyList<AvatarEntry> existing,
+            Func<AvatarModelInfo, Task<bool>> confirm,
+            CancellationToken cancellationToken,
+            Func<IReadOnlyList<AvatarCandidate>, Task<AvatarCandidate>> choose = null)
         {
             if (string.IsNullOrEmpty(path))
             {
@@ -89,7 +99,7 @@ namespace VirtualVessel.Avatar
             AvatarProblem checkedProblem;
             try
             {
-                checkedProblem = await Task.Run(() => CheckFile(path, _loader.Extensions), cancellationToken);
+                checkedProblem = await Task.Run(() => CheckFile(path, _loaders.Extensions), cancellationToken);
             }
             catch (Exception exception) when (exception is IOException || exception is UnauthorizedAccessException)
             {
@@ -103,11 +113,13 @@ namespace VirtualVessel.Avatar
                 return AvatarImportResult.Failed(checkedProblem);
             }
 
+            // The check above accepts only extensions a loader reads.
+            IAvatarLoader loader = _loaders.ForExtension(Path.GetExtension(path));
             string id = AvatarStore.NewId();
             bool committed = false;
             try
             {
-                string sha256 = await Task.Run(() => _store.CopyIn(path, id, _loader.Format, cancellationToken), cancellationToken);
+                string sha256 = await Task.Run(() => _store.CopyIn(path, id, loader.Format, cancellationToken), cancellationToken);
                 AvatarEntry same = AvatarEntries.FindBySha256(existing ?? Array.Empty<AvatarEntry>(), sha256);
                 if (same != null)
                 {
@@ -115,7 +127,33 @@ namespace VirtualVessel.Avatar
                     return AvatarImportResult.Duplicate(same);
                 }
 
-                AvatarModelInfo info = await ReadModelAsync(id, cancellationToken);
+                // A file of several avatars: the usable ones, and the user's pick when there is a choice.
+                string variant = null;
+                if (loader is IAvatarVariantLoader variants)
+                {
+                    IReadOnlyList<AvatarCandidate> found = await variants.FindVariantsAsync(Path.Combine(_store.ImportFolderOf(id), AvatarStore.ModelFile(loader.Format)), cancellationToken);
+                    (AvatarProblem problem, IReadOnlyList<AvatarCandidate> usable) = Usable(found);
+                    if (problem != AvatarProblem.None)
+                    {
+                        _log?.Information($"Avatar file {fileName} was not registered: {problem} ({found.Count} avatars in it).");
+                        return AvatarImportResult.Failed(problem);
+                    }
+
+                    AvatarCandidate chosen = usable[0];
+                    if (usable.Count > 1 && choose != null)
+                    {
+                        chosen = await choose(usable);
+                        if (chosen == null)
+                        {
+                            _log?.Information($"Registering avatar file {fileName} was declined at the choice of avatar.");
+                            return AvatarImportResult.UserDeclined();
+                        }
+                    }
+
+                    variant = chosen.Id;
+                }
+
+                AvatarModelInfo info = await ReadModelAsync(loader, id, variant, cancellationToken);
                 if (confirm != null && !await confirm(info))
                 {
                     _log?.Information($"Registering avatar file {fileName} was declined.");
@@ -124,6 +162,11 @@ namespace VirtualVessel.Avatar
 
                 cancellationToken.ThrowIfCancellationRequested();
                 AvatarProfile profile = CreateProfile(id, info, fileName, sha256, _clock.UtcNow);
+                if (variant != null)
+                {
+                    profile.Vrchat ??= new AvatarVrchatProfile();
+                    profile.Vrchat.PrefabGuid = variant;
+                }
                 AvatarEntry entry = await Task.Run(() =>
                 {
                     _store.WriteImport(id, profile, info.Thumbnail);
@@ -208,10 +251,44 @@ namespace VirtualVessel.Avatar
             return AvatarFileCheck.Check(file.Extension, file.Length, header, extensions);
         }
 
-        private async Task<AvatarModelInfo> ReadModelAsync(string id, CancellationToken cancellationToken)
+        /// <summary>
+        /// The candidates that can be registered, or why none can: no avatar in the file, no Humanoid mapping, or
+        /// required bones missing. Pure.
+        /// </summary>
+        public static (AvatarProblem Problem, IReadOnlyList<AvatarCandidate> Usable) Usable(IReadOnlyList<AvatarCandidate> candidates)
         {
-            string model = Path.Combine(_store.ImportFolderOf(id), AvatarStore.ModelFile(_loader.Format));
-            using (IAvatarModel loaded = await _loader.LoadAsync(model, cancellationToken))
+            var usable = new List<AvatarCandidate>();
+            bool notHumanoid = false;
+            foreach (AvatarCandidate candidate in candidates ?? Array.Empty<AvatarCandidate>())
+            {
+                if (candidate.Report.Usable)
+                {
+                    usable.Add(candidate);
+                }
+                else if (candidate.Report.Unreadable.Any(f => f.Topic == AvatarImportTopic.NotHumanoid))
+                {
+                    notHumanoid = true;
+                }
+            }
+
+            if (usable.Count > 0)
+            {
+                return (AvatarProblem.None, usable);
+            }
+
+            AvatarProblem problem = candidates == null || candidates.Count == 0 ? AvatarProblem.NoAvatar
+                : notHumanoid ? AvatarProblem.NotHumanoid
+                : AvatarProblem.MissingBones;
+            return (problem, usable);
+        }
+
+        private async Task<AvatarModelInfo> ReadModelAsync(IAvatarLoader loader, string id, string variant, CancellationToken cancellationToken)
+        {
+            string model = Path.Combine(_store.ImportFolderOf(id), AvatarStore.ModelFile(loader.Format));
+            Task<IAvatarModel> loading = variant != null && loader is IAvatarVariantLoader variants
+                ? variants.LoadAsync(model, variant, cancellationToken)
+                : loader.LoadAsync(model, cancellationToken);
+            using (IAvatarModel loaded = await loading)
             {
                 IReadOnlyList<AvatarBone> missing = AvatarBones.MissingRequired(loaded.Rig.Has);
                 if (missing.Count > 0)

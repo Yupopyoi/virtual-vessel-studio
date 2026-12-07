@@ -1,4 +1,5 @@
 using System;
+using System.Linq;
 using UnityEngine.UIElements;
 using VirtualVessel.Audio.Clips;
 using VirtualVessel.Avatar;
@@ -6,6 +7,7 @@ using VirtualVessel.Capture;
 using VirtualVessel.Tracking;
 using VirtualVessel.UI.Controls;
 using VirtualVessel.UI.Localization;
+using VirtualVessel.UI.StageEditing;
 
 namespace VirtualVessel.UI.Screens
 {
@@ -44,7 +46,8 @@ namespace VirtualVessel.UI.Screens
         /// <param name="appSettings">The app settings Card, which the UI root builds from the UI's own settings.</param>
         /// <param name="pageId">The page to open with: the one saved last time, or null for the first.</param>
         /// <param name="pageChanged">Called with the id of a page the user opens.</param>
-        public SetupScreen(ScreenServices services, VisualElement appSettings, string pageId = null, Action<string> pageChanged = null)
+        /// <param name="viewPreferences">Which way a drag turns the lighting's stage view (setup.md 15.2); null shows no choice.</param>
+        public SetupScreen(ScreenServices services, VisualElement appSettings, string pageId = null, Action<string> pageChanged = null, IStageViewPreferences viewPreferences = null)
         {
             services ??= new ScreenServices();
             AddToClassList(UssClass);
@@ -60,9 +63,17 @@ namespace VirtualVessel.UI.Screens
 
             FillVideo(_pages[VideoPage], services);
             FillAudio(_pages[AudioPage], services, _pages[VideoPage].Q<GameAudioRow>() != null);
-            FillAvatar(_pages[AvatarPage], services);
+            FillAvatar(_pages[AvatarPage], services, viewPreferences);
             FillOutput(_pages[OutputPage], services);
             FillApp(_pages[AppPage], services, appSettings);
+
+            // A link per Card at the top of each page, as pages grew long (user's request, 2026-11-22).
+            foreach (VisualElement page in _pages)
+            {
+                var index = new PageIndex();
+                index.SetCards(PageIndex.CardsOf(page).ToList());
+                page.Insert(0, index);
+            }
 
             Tabs.SetValueWithoutNotify(PageOf(pageId));
             ShowPage(Tabs.value);
@@ -107,7 +118,14 @@ namespace VirtualVessel.UI.Screens
             AddOr(page, services.Audio != null, () => new AudioCard(services.Audio, services.SystemSettings, gameAudioOnVideo), AudioStrings.Unavailable);
             if (services.Audio != null && services.AudioClips != null)
             {
-                page.Add(new AudioClipCard(AudioClipKind.Bgm, services.AudioClips, services.Bgm, services.SoundEffects, services.FileDialog));
+                var bgm = new AudioClipCard(AudioClipKind.Bgm, services.AudioClips, services.Bgm, services.SoundEffects, services.FileDialog);
+                if (services.Audio != null)
+                {
+                    // How BGM is mixed, under its list (setup.md 14.1).
+                    bgm.Card.Add(new BgmMixRows(services.Audio));
+                }
+
+                page.Add(bgm);
                 page.Add(new AudioClipCard(AudioClipKind.SoundEffect, services.AudioClips, services.Bgm, services.SoundEffects, services.FileDialog, services.Shortcuts));
             }
 
@@ -117,15 +135,25 @@ namespace VirtualVessel.UI.Screens
             }
         }
 
-        private static void FillAvatar(VisualElement page, ScreenServices services)
+        private static void FillAvatar(VisualElement page, ScreenServices services, IStageViewPreferences viewPreferences)
         {
             IAvatarService avatars = services.Avatars;
-            AddOr(page, avatars != null, () => new AvatarCard(avatars, services.FileDialog), AvatarStrings.Unavailable);
+            AddOr(page, avatars != null, () => new AvatarCard(avatars, services.FileDialog, services.SampleAvatar), AvatarStrings.Unavailable);
+            if (avatars != null && services.Mascot != null)
+            {
+                page.Add(new DesktopMascotCard(services.Mascot, avatars));
+            }
             ICaptureDeviceSource camera = services.Captures?.Find(CaptureService.TrackingCameraId) as ICaptureDeviceSource;
             AddOr(page, services.Tracking != null && camera != null, () => new TrackingCard(services.Tracking, camera), TrackingStrings.Unavailable);
             if (avatars != null)
             {
-                page.Add(new FaceTuningCard(avatars, services.StreamPreview, services.Lighting, services.AvatarFrame));
+                page.Add(new FaceTuningCard(avatars, services.StreamPreview, services.AvatarFrame));
+            }
+
+            // By the face tuning: both are judged by looking at the face on the stream.
+            if (services.Lighting != null)
+            {
+                page.Add(new LightingCard(services.Lighting, services.StreamPreview, services.StageView, viewPreferences));
             }
         }
 

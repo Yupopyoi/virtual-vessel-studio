@@ -14,3 +14,13 @@ Apache License 2.0 of the source code (`LICENSE`).
 
 The VRM tests (`VrmLoaderTests`, `VrmRecordingTests`, avatar detailed design 14) look for models in the
 folder named by `VV_SAMPLES_DIR`, else in `samples` next to the repository, else here.
+
+## FBX test files
+
+`fbx/test-rig-yup-cm.fbx` and `fbx/test-rig-zup-m.fbx` are small ASCII FBX files written by
+`fbx/make_test_fbx.py`, under the Apache License 2.0 like the source code. Both hold the same scene, a
+skeleton with a skinned box (two materials, blend shapes with an in-between shape) and a prop with a
+geometric translation, in two coordinate systems: Y up in centimeters, and Z up in meters. The model
+plugin's tests (`native/model/tests`) check that both come out the same in Unity's space. To change the
+scene, edit the script and run `python tests/samples/fbx/make_test_fbx.py`. These files are plain text,
+so they are not stored with Git LFS.

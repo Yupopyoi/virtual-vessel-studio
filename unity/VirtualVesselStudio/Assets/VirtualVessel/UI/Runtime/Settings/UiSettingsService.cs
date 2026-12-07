@@ -5,6 +5,7 @@ using System.Threading.Tasks;
 using VirtualVessel.Core.Time;
 using VirtualVessel.Diagnostics.Logging;
 using VirtualVessel.ProjectData.Config;
+using VirtualVessel.UI.Notifications;
 using VirtualVessel.UI.Theme;
 
 namespace VirtualVessel.UI.Settings
@@ -18,7 +19,7 @@ namespace VirtualVessel.UI.Settings
     /// worker thread, one at a time in order, so a slow disk never stalls a frame; the outcome is
     /// picked up by <see cref="Tick"/> on the main thread.
     /// </remarks>
-    public sealed class UiSettingsService
+    public sealed class UiSettingsService : StageEditing.IStageViewPreferences
     {
         public static readonly TimeSpan SaveDelay = TimeSpan.FromSeconds(0.5);
 
@@ -130,6 +131,11 @@ namespace VirtualVessel.UI.Settings
             Change(settings => settings.DeveloperMode = enabled);
         }
 
+        public void SetNoticeLevel(NoticeLevel level)
+        {
+            Change(settings => settings.NoticeLevel = UiSettingsResolver.ToText(level));
+        }
+
         public void SetLastScreen(string screen)
         {
             Change(settings => settings.LastScreen = screen);
@@ -138,6 +144,19 @@ namespace VirtualVessel.UI.Settings
         public void SetLastSetupPage(string page)
         {
             Change(settings => settings.LastSetupPage = page);
+        }
+
+        public bool StageViewInvertX => _stored.StageViewInvertX;
+
+        public bool StageViewInvertY => _stored.StageViewInvertY;
+
+        public void SetStageViewInvert(bool invertX, bool invertY)
+        {
+            Change(settings =>
+            {
+                settings.StageViewInvertX = invertX;
+                settings.StageViewInvertY = invertY;
+            });
         }
 
         /// <summary>Call once per frame: reports finished saves and starts a save when it is due.</summary>

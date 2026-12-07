@@ -5,6 +5,7 @@
         "UnityEngine.TestRunner",
         "VirtualVessel.Avatar",
         "VirtualVessel.Avatar.Vrm",
+        "VirtualVessel.Avatar.Mmd",
         "VirtualVessel.Core",
         "VirtualVessel.Diagnostics",
         "VirtualVessel.ProjectData",

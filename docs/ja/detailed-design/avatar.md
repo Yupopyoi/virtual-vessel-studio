@@ -14,7 +14,8 @@
 
 次は本書の対象外とし、後続の設計で扱う。
 
-- FBXの読み込み（方式設計7.3。Libraryの選択から）
+- FBXの読み込み（方式設計7.3）。読み込みの部品（ufbx）と、VRChat向けアバター（unitypackage）の読み込み、見た目の設定（方式設計7.15）は`avatar-vrchat-import.md`で設計した
+- MMDモデル（PMX）の読み込み（方式設計7.3）。`avatar-mmd-import.md`で設計した
 - 拡張ボーンとExtension Motion（猫耳、尻尾等。方式設計7.8）。Expression Signalは出しておく（7.4）
 - 全身（`BodyRange.FullBody`）の適用：腰の移動、脚、足の接地
 - 複数アバターの同時表示（方式設計7.9。内部は1体専用にしない）
@@ -82,12 +83,14 @@ flowchart LR
 |---|---|---|
 | `IAvatarService` | Interface | 登録済みのアバターの一覧、登録、選択、現在のアバターの状態（5.1） |
 | `AvatarService` | Class（`IApplicationService`） | 上の実装。読み込み、配置、毎Frameの適用の呼び出し |
+| `StreamedAvatarProfile` | internal Class | 配信に出ているアバターのProfile：出たときにModelへ当て、利用者の変更（揺れもの、表情、見た目、表示）を持ち、少し待ってから保存する。同じアバターを読み直すときは保存役を使い回し、同じファイルへ2つが書かないようにする |
 | `AvatarPlacement` | Struct | 置く場所：Videoのアバターの層と、StageのSpawn Point（3章） |
 | `AvatarEntry` | Class | 登録済みのアバター：Id、Profile（読めないときはnull）、サムネイルのPath |
 | `AvatarStore` | Class | Data Rootのアバターのフォルダー：一覧、一時フォルダー、移動、削除（6.1） |
 | `AvatarFileCheck` | Static Class | 解析の前の確認：拡張子、大きさ、glTFの印（純粋関数、6.2） |
 | `AvatarImporter` | Class | ファイルを確かめ、Data Rootへコピーし、Profileを作る（6.2）。結果は`AvatarImportResult` |
 | `IAvatarLoader` | Interface | 形式ごとの読み込み（方式設計7.3） |
+| `AvatarLoaders` | Class | 形式ごとのLoaderの一覧。選んだファイルは拡張子で、登録したアバターはProfileの`format`でLoaderを選ぶ（VRChat向けの取り込み 詳細設計6.2） |
 | `VrmAvatarLoader` | Class | UniVRMによるVRMの読み込み。Composition Rootが作る、UniVRM側の唯一のClass |
 | `IAvatarModel` | Interface | 読み込んだ1体：Root、Rig、表情、モデルの情報（`AvatarModelInfo`）、表示、毎Frameの反映、破棄（方式設計7.2） |
 | `AvatarLicense` | Class | 作者が決めた利用条件。形式に依存しない（6.4） |
@@ -280,7 +283,6 @@ classDiagram
         class VrmAvatarModel
         class VrmAvatarRig
         class VrmAvatarExpressions
-        class VrmAvatarFaceShapes
     }
 
     namespace UI {
@@ -298,6 +300,7 @@ classDiagram
     AvatarService --> ITrackingSource : reads
     AvatarService --> IAvatarModel : Apply()
     AvatarService *-- AvatarController
+    AvatarService *-- StreamedAvatarProfile
     AvatarService ..> ExpressionMapping : For(tuning)
     AvatarController *-- FaceMotion
     AvatarController *-- BodyMotion
@@ -324,7 +327,7 @@ classDiagram
     VrmAvatarModel ..|> IAvatarModel
     VrmAvatarRig ..|> IAvatarRig
     VrmAvatarExpressions ..|> IAvatarExpressions
-    VrmAvatarFaceShapes ..|> IAvatarFaceShapes
+    BlendShapeFaceShapes ..|> IAvatarFaceShapes
     FaceTuningCard --> IAvatarService
 ```
 
@@ -345,12 +348,16 @@ public interface IAvatarService
     IReadOnlyList<string> Extensions { get; }                           // 登録できる拡張子（ファイルを選ぶ画面用）
 
     // 登録（6.2）。confirmは登録の前にモデルの情報と利用条件を見せ、falseなら登録しない
-    Task<AvatarImportResult> ImportAsync(string path, Func<AvatarModelInfo, Task<bool>> confirm, CancellationToken cancellationToken);
+    Task<AvatarImportResult> ImportAsync(string path, Func<AvatarModelInfo, Task<bool>> confirm, CancellationToken cancellationToken,
+        Func<IReadOnlyList<AvatarCandidate>, Task<AvatarCandidate>> choose = null);   // 複数のアバターのファイルで、どれを登録するか尋ねる（IAvatarVariantLoader）
     Task SelectAsync(string avatarId, CancellationToken cancellationToken);   // 読み込んで差し替える。nullで外す
     Task RemoveAsync(string avatarId, CancellationToken cancellationToken);   // 登録を消す（確認はUI）
 
     IReadOnlyObservable<FaceTuning> FaceTuning { get; }                        // 表情の調整（7.4）
     void SetFaceTuning(FaceTuning tuning);                                     // すぐに反映して保存する
+    IReadOnlyObservable<AvatarAdjustments> Adjustments { get; }              // 表示中のアバターの揺れもの（部位を含む）と表情のクリップ（なければnull）
+    void SetSway(SwayTuning tuning);                                           // そのアバターのProfileに保存する
+    void SetExpressionClip(AvatarExpression expression, string clip);          // 同上（VRChat向けアバター）
     FaceTarget Face { get; }                                                   // このFrameの顔。アバターがなければnull
     BodyTarget Body { get; }                                                   // このFrameの上半身。診断画面の骨格の見比べ用。アバターがなければnull
 }
@@ -475,7 +482,7 @@ VRMには、作者がアバターの使い方の条件を書く（アバター�
 
 - アバターは、アプリが持つPersistentな場所（Stage Sceneの外）に置く（方式設計7.10）。
 - Stage SceneのSpawn Pointができるまでは、Stageが既定のSpawn Pointを1つ出す（`IAvatarSpawnPoints`、Stage詳細設計7.1）：原点、カメラの方（-Z）を向く。Main Cameraの既定の位置は、上半身が配信画面に収まるように合わせる（Video詳細設計7.5）。
-- アバターの高さ（基準の姿勢での、足元から頭の上まで、m）を`IAvatarService.Height`で出す。読み込んだときに測った体の形（`AvatarBodyShape`、7.6）の頭の上端から求める。アバターがなければnull。Stageがアバターの枠（Stage詳細設計7.2）に使う。
+- アバターの高さ（基準の姿勢での、足元から頭の上まで、m）を`IAvatarService.Height`で出す。読み込んだときに測った体の形（`AvatarBodyShape`、7.6）の、頭とそこから生えているもの（耳、帽子、跳ねた髪）の一番高い点から求める。頭の箱（腕を頭から離すためのもの）は外れた点を除くため、それを使うと長い耳や帽子が枠の外に出た（利用者の指摘、2026-11-30）。アバターがなければnull。Stageがアバターの枠（Stage詳細設計7.2）に使う。
 - 置くときは、全部の部分の層を`Avatar`にし、Spawn Pointへ動かし、腕を下ろした姿勢（`AvatarRestPose`、既定70°）にしてから表示する。読み込みは非表示で行うため、原点や違う層に一瞬出ることはない。
 - 描く層はUnityの層`Avatar`とし、VideoのAvatar Camera（Video詳細設計7.2、Main Cameraと同じ位置と画角、Overlay）が描く。平面の映像の前に出る（利用者の決定、2026-10-17）。
 
@@ -542,7 +549,7 @@ VRMには、作者がアバターの使い方の条件を書く（アバター�
 
 ### 7.3 観測の間の補間
 
-- 描画するFrameごとに、表示する値を、最新の観測へ1観測間隔かけて動かす（回転は球面補間）。動かし始めるのは、観測が届いたときに表示していた値からである。どのFrameも、前の表示と最新の観測の間にある。遅れは1観測間隔分増える（30回/秒で約33ms）。
+- 描画するFrameごとに、表示する値を、最新の観測へ1観測間隔かけて動かす（回転は球面補間）。動かし始めるのは、観測が届く前のFrameで表示していた値からで、時間もそのFrameから数える。観測が届いたFrameも1Frame分動く（届いたFrameから数えると、そのFrameが前のFrameと同じ表示になり、30回/秒の観測を60 fpsで描くと1Frameおきにしか動かず、頭がカクカク動き、髪や服の物理がそれに小突かれて震えていた）。どのFrameも、前の表示と最新の観測の間にある。遅れは1観測間隔分増える（30回/秒で約33ms）。
 - 動かす時間は2つの観測の間の時間とし、1/120秒〜0.2秒に収める。
 - 次の観測が遅れたときは、最新の観測で止まる（先の予測はしない）。
 - 顔（`FaceMotion`）、上半身（`BodyMotion`）、手のひらと指（`HandMotion`）に使う。時間の扱いは`MotionTiming`で共有し、各部位の観測の管理は`ObservationClock`で行う。毎Frameに従う腕の回避（7.6）と腕の回る速さの上限（7.8）は、`FrameClock`を使う。
@@ -619,7 +626,7 @@ VRMには、作者がアバターの使い方の条件を書く（アバター�
 | 笑み | 笑みの曲線 |
 
 - ウインクは見誤りやすいため、既定はオフで、両目はいつも一緒に閉じる。
-- 値は感度（0.5〜3、50〜300%と表示）で、曲線の両端を割る。範囲の外の値は近い端として読む。
+- 値は感度（0.5〜3、50〜300%と表示。視線だけは0.1、10%から）で、曲線の両端を割る。範囲の外の値は近い端として読む。視線の下限が低いのは、MMDモデルなど、少し回すだけで目が大きく動くモデルがあるため（`FaceTuning.MinOf`）。
 - 調整はモデルではなく利用者のもので、アバターを替えても残る。`avatar-settings.json`に保存する（10章）。
 - 変えると、次の観測から使っているアバターに反映する。調整の画面はUIの`setup.md` 9章。
 - `IAvatarExpressions.CustomNames`は、Perfect Syncのモデルに値をそのまま渡す方法を後で加えられるよう用意してある（17章）。
@@ -875,27 +882,26 @@ Assets/VirtualVessel/Avatar/
 │  ├─ IAvatarService.cs     IAvatarService, AvatarState, AvatarPlacement
 │  ├─ AvatarService.cs      AvatarService
 │  ├─ Core/                 IAvatarModel, IAvatarRig, IAvatarExpressions, AvatarBone, AvatarExpression,
-│  │                        AvatarProfile, AvatarSettings, AvatarEntry, AvatarLicense, AvatarModelInfo
+│  │                        AvatarProfile, AvatarSettings, AvatarEntry, AvatarLicense, AvatarModelInfo,
+│  │                        BlendShapeFaceShapes, RigBones, AvatarBodyMeasure（VRMとVRChatで共通。AvatarBodyMeasureは読み込み直後に体の形を測る、7.6）
 │  ├─ Loading/              IAvatarLoader, AvatarProblem, AvatarFileCheck, AvatarImporter, AvatarStore
 │  ├─ Pose/                 AvatarRestPose, HeadPose, PoseRetargeting, BodyTarget, ArmSide, AvatarBodyShape, ArmClearance, PlacedPart, HandRetargeting,
 │  │                        FingerPose, FingerRetargeting
 │  ├─ Expression/           ExpressionCurve, ExpressionMapping, FaceFeatures, ExpressionController, ExpressionSignal, FaceTarget, FaceTuning, FacePart, FacePartProfile
 │  └─ Runtime/              AvatarController, FaceMotion, BodyMotion, HandMotion, ClearanceMotion, SteadyMotion, MotionTiming,
 │                           ObservationClock, FrameClock
-├─ Vrm/                                       VirtualVessel.Avatar.Vrm（UniVRMを参照する唯一のAssembly）
+├─ Vrm/                                       VirtualVessel.Avatar.Vrm（UniVRMのVRMの読み込みを参照する唯一のAssembly。SpringBones/、Vrchat/、Mmd/はSpringBoneのJobだけを使う）
 │  ├─ VrmAvatarLoader.cs
 │  ├─ VrmAvatarModel.cs     IAvatarModel。UniVRMの自動の更新を止め、Applyで処理する
 │  ├─ VrmAvatarRig.cs       Control RigによるIAvatarRig
-│  ├─ VrmBodyShape.cs       読み込み直後に体の形を測る（7.6）
 │  ├─ VrmAvatarExpressions.cs
-│  ├─ VrmAvatarFaceShapes.cs  IAvatarFaceShapes。BlendShapeを名前で扱い、UniVRMの処理の後に書き込む
 │  └─ VrmLicense.cs         VRMのメタ情報からAvatarLicenseへ（純粋関数）
 └─ Tests/
    ├─ EditMode/
    └─ PlayMode/
 ```
 
-- 参照：Core、Diagnostics、ProjectData、Tracking（段階4から）。VRMのAssemblyは、Avatarと、UniVRM（`UniGLTF`、`UniGLTF.Utils`、`UniHumanoid`、`VRM10`、`VrmLib`）を参照する。Composition Root（Application）が`VrmAvatarLoader`を作る。
+- 参照：Core、Diagnostics、ProjectData、Tracking（段階4から）。VRMのAssemblyは、Avatarと、UniVRM（`UniGLTF`、`UniGLTF.Utils`、`UniHumanoid`、`VRM10`、`VrmLib`）を参照する。Composition Root（Application）が`VrmAvatarLoader`、`VrchatAvatarLoader`（`avatar-vrchat-import.md`）、`MmdAvatarLoader`（`avatar-mmd-import.md`）を作り、`AvatarLoaders`にまとめて`AvatarService`へ渡す。
 - UniVRMは、UPMのGitのURLで、版のTagを固定して導入した（v0.131.4。`https://github.com/vrm-c/UniVRM.git?path=/Packages/UniGLTF#v0.131.4`と`...?path=/Packages/VRM10#v0.131.4`）。`packages-lock.json`がCommit（`efd20f6`）を固定する。Unity 6.6で動くことを確かめた。ライセンスはMIT。SBOMに`com.vrmc.gltf`、`com.vrmc.vrm`と、依存する`com.unity.mathematics`を記録した。リポジトリのCheckは、GitのPackageの版をTagから読み、Tagのないものを誤りとする。
 - 実行時に読み込むモデルのMaterialは、UniVRMがShaderを名前で探す。そのため、MToon 1.0（URP）、UniUnlit、URP Litを、Graphics Settingsの常に含めるShaderに入れた。配布物のライセンスには、UniVRMの`LICENSE.txt`（`tools/release/licenses`）とUniGLTFの`LICENSE.md`を入れる。
 
@@ -921,7 +927,8 @@ Assets/VirtualVessel/Avatar/
 | 頬を膨らませる | MediaPipeの`CheekPuff`はほとんど反応せず、VRMの標準の表情にもない。サンプルの3体（VRoid）も、その表情や形（BlendShape）を持たない。Perfect Syncの対応と合わせて検討する（利用者の要望、2026-10-21） |
 | 表情の調整の映像の切り抜き | 決定：利用者が上下の位置を変えられる（UI `setup.md` 9章。顔の位置はアバターの身長による）。保存はしない。頭の位置から自動で決める方式は、Camera Pointと合わせて検討する |
 | 表情の既定値 | 決定：利用者がカメラで調整した値を既定とした（7.4、2026-10-21）。ほかの人の顔で合わない場合は、調整の画面で変える |
-| FBX | Libraryの選択から。v0.1.0の後 |
+| FBX | ufbxを使う（利用者の決定、2026-11-25）。読み込みの部品は`avatar-vrchat-import.md`で設計した。FBX単体のアバターの骨の対応の推定は後続 |
+| MMDモデル（PMX） | 対応（利用者の決定、2026-12-05）。Unity MMD Toolsを使い、`avatar-mmd-import.md`で設計した |
 | Spawn Point、カメラの位置の調整の画面 | 平面の構成では、配置編集のアバターの枠で調整する（Stage詳細設計7.2、2026-11-18）。Stage Scene、Camera Pointでの調整は、その設計時 |
 | 設定をProject / Profileへ移す | 完了（2026-10-27）：`avatar-settings.json`はProjectのフォルダーにある（Project Data詳細設計） |
 

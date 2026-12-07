@@ -69,9 +69,9 @@
     --surface-2: hsl(var(--h) 15% 95%);
     --surface-3: hsl(var(--h) 14% 91%);
     --border: hsl(var(--h) 10% 86%);
-    --text: hsl(var(--h) 12% 16%);
-    --text-2: hsl(var(--h) 8% 34%);
-    --text-3: hsl(var(--h) 6% 40%);
+    --text: hsl(var(--h) 12% 10%);
+    --text-2: hsl(var(--h) 8% 26%);
+    --text-3: hsl(var(--h) 6% 32%);
     --disabled: hsl(var(--h) 4% 72%);
     --accent-line: hsl(var(--h) 58% 38%);
     --accent-1: hsl(from var(--primary) h calc(s + 25) calc(l - 12));
@@ -98,9 +98,9 @@
   --surface-2: hsl(var(--h) 15% 95%);
   --surface-3: hsl(var(--h) 14% 91%);
   --border: hsl(var(--h) 10% 86%);
-  --text: hsl(var(--h) 12% 16%);
-  --text-2: hsl(var(--h) 8% 34%);
-  --text-3: hsl(var(--h) 6% 40%);
+  --text: hsl(var(--h) 12% 10%);
+  --text-2: hsl(var(--h) 8% 26%);
+  --text-3: hsl(var(--h) 6% 32%);
   --disabled: hsl(var(--h) 4% 72%);
   --accent-line: hsl(var(--h) 58% 38%);
   --accent-1: hsl(from var(--primary) h calc(s + 25) calc(l - 12));
@@ -221,6 +221,7 @@ button, input, select { font: inherit; color: inherit; }
   --icon-live: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 12'%3E%3Ccircle cx='6' cy='6' r='5'/%3E%3C/svg%3E");
   --icon-ok: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 12'%3E%3Cpath d='M1.8 6.4 4.6 9.2 10.4 3' fill='none' stroke='black' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
   --icon-warn: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 12'%3E%3Cpath d='M6 .8 11.6 11H.4Z'/%3E%3Cpath d='M6 4.2v3.2M6 8.9v.4' stroke='white' stroke-width='1.5' stroke-linecap='round'/%3E%3C/svg%3E");
+  --icon-info: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 12'%3E%3Ccircle cx='6' cy='6' r='4.6' fill='none' stroke='black' stroke-width='1.4'/%3E%3Cpath d='M6 5.4v3.2M6 3.4v.2' stroke='black' stroke-width='1.5' stroke-linecap='round'/%3E%3C/svg%3E");
   --icon-err: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 12'%3E%3Cpath d='M2.2 2.2l7.6 7.6M9.8 2.2 2.2 9.8' stroke='black' stroke-width='2.4' stroke-linecap='round'/%3E%3C/svg%3E");
 }
 .chip .dot { --icon: var(--icon-idle); }
@@ -330,6 +331,10 @@ input[type="range"]::-moz-range-thumb { width: 14px; height: 14px; border-radius
 .tabs { display: flex; gap: 4px; border-bottom: 1px solid var(--border); overflow-x: auto; }
 .tab { border: 0; background: transparent; padding: 8px 14px; cursor: pointer; color: var(--text-2); font-weight: 500; border-bottom: 2px solid transparent; margin-bottom: -1px; white-space: nowrap; }
 .tab[aria-selected="true"] { color: var(--text); border-bottom-color: var(--accent-line); }
+/* Page index (components.md 3.29): links to the page's Cards under its tabs, quieter than the tabs. */
+.page-index { display: flex; flex-wrap: wrap; gap: 8px; margin: 8px 0; }
+.page-index button { font: inherit; font-size: 13px; color: var(--text-2); background: var(--surface-2); border: 1px solid var(--border); border-radius: var(--radius-control); padding: 4px 10px; cursor: pointer; }
+.page-index button:hover { background: var(--surface-3); color: var(--text); }
 
 .setting-row { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 260px); gap: var(--space-m); align-items: center; padding: 12px 0; border-bottom: 1px solid var(--border); }
 .setting-row:last-child { border-bottom: 0; }
@@ -346,6 +351,10 @@ input[type="range"]::-moz-range-thumb { width: 14px; height: 14px; border-radius
 .notice.success .bullet { --icon: var(--icon-ok); background: var(--success); }
 .notice.error { border-color: color-mix(in srgb, var(--error) 45%, transparent); background: color-mix(in srgb, var(--error) 8%, var(--surface-2)); }
 .notice.error .bullet { --icon: var(--icon-err); background: var(--error); }
+.notice.info .bullet { --icon: var(--icon-info); background: var(--text-2); }
+/* A notice that follows long work: its detail as the body and a bar under it (components.md 3.14). */
+.notice > div { flex: 1; min-width: 0; }
+.notice .progress { margin-top: 8px; }
 .notice b { display: block; }
 .notice span { color: var(--text-2); font-size: 13px; }
 
@@ -773,6 +782,9 @@ input[type="range"]::-moz-range-thumb { width: 14px; height: 14px; border-radius
             <button class="tab" role="tab" aria-selected="false" data-i18n="c.tab2">音声</button>
             <button class="tab" role="tab" aria-selected="false" data-i18n="c.tab3">映像</button>
           </div>
+          <nav class="page-index" aria-label="Page index">
+            <button data-i18n="c.idx1">音声</button><button data-i18n="c.idx2">BGM</button><button data-i18n="c.idx3">効果音</button><button data-i18n="c.idx4">声の変換</button>
+          </nav>
           <div>
             <div class="setting-row">
               <div><div class="name" data-i18n="c.row1">マイクの入力デバイス</div><div class="desc" data-i18n="c.row1d">声を拾うマイクを選びます</div></div>
@@ -800,6 +812,7 @@ input[type="range"]::-moz-range-thumb { width: 14px; height: 14px; border-radius
           <span class="cap" data-i18n="c.notices">お知らせと進捗</span>
           <div class="notice success"><span class="bullet"></span><div><b data-i18n="c.ok">音声モデルを登録しました</b><span data-i18n="c.okd">Kirara v3 がライブ画面で選べるようになりました。</span></div></div>
           <div class="notice error"><span class="bullet"></span><div><b data-i18n="c.err">カメラが見つかりません</b><span data-i18n="c.errd">USB の接続を確認してから、もう一度お試しください。</span></div></div>
+          <div class="notice info"><span class="bullet"></span><div><b data-i18n="c.prog">声を作っています</b><span data-i18n="c.progd">声を学習しています</span><div class="progress"><i></i></div></div></div>
           <div class="field"><label data-i18n="c.progress">RVC 学習 · エポック 120 / 300</label><div class="progress"><i></i></div></div>
         </div>
         <div class="cell">
@@ -905,11 +918,11 @@ input[type="range"]::-moz-range-thumb { width: 14px; height: 14px; border-radius
     "c.buttons": "Buttons", "c.start": "Start streaming", "c.test": "Test recording", "c.disabled": "Preparing…",
     "c.toggles": "Toggles and icon buttons", "c.status": "Status", "c.connected": "Connected", "c.failed": "Failed", "c.idle": "Stopped",
     "c.fields": "Fields", "c.titlefield": "Stream title", "c.rate": "Sample rate", "c.key": "Stream key", "c.keyerr": "Enter your stream key.",
-    "c.tabs": "Tabs and setting rows", "c.tab1": "General", "c.tab2": "Audio", "c.tab3": "Video",
+    "c.tabs": "Tabs and setting rows", "c.tab1": "General", "c.tab2": "Audio", "c.tab3": "Video", "c.idx1": "Audio", "c.idx2": "BGM", "c.idx3": "Sound effects", "c.idx4": "Voice conversion",
     "c.row1": "Microphone input device", "c.row1d": "Choose the microphone that picks up your voice",
     "c.row2": "Noise suppression", "c.row2d": "Reduces keyboard and air-conditioner noise",
     "c.notices": "Notices and progress", "c.ok": "Voice model registered", "c.okd": "You can now pick Kirara v3 on the live screen.",
-    "c.err": "Camera not found", "c.errd": "Check the USB connection, then try again.", "c.progress": "RVC training · epoch 120 / 300",
+    "c.err": "Camera not found", "c.errd": "Check the USB connection, then try again.", "c.progress": "RVC training · epoch 120 / 300", "c.prog": "Building the voice", "c.progd": "Training the voice",
     "c.dialog": "Confirmation dialog", "c.dtitle": "End the stream?", "c.dbody": "Viewers will stop receiving the stream. Recording can keep going.", "c.cancel": "Cancel",
     "c.mixer": "Mixer", "m.source": "Source", "m.device": "Device", "m.gain": "Volume", "m.hear": "Hear", "m.mute": "Mute", "m.level": "Level", "m.mic": "Microphone", "m.game": "Game audio", "c.table": "Table", "t.name": "Name", "t.current": "Current", "t.max": "Max", "t.count": "Count", "c.layers": "Layer list", "c.lhint": "Top is in front", "c.lcam": "Camera", "c.lgame": "Game screen", "c.ldesk": "Second monitor", "c.locked": "Locked", "c.hidden": "Hidden",
     "c.steps": "Step indicator and candidate tile", "c.step1": "Pick a base", "c.step2": "Shape the timbre", "c.step3": "Make it", "c.cand": "Candidate 2", "c.picked": "Picked", "c.cpitch": "Pitch", "c.crange": "Range", "c.pick": "Pick this voice",

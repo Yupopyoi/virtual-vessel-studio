@@ -78,16 +78,60 @@ namespace VirtualVessel.Stage.Tests
         }
 
         [Test]
-        public void TheDefault_IsTheUpperBody_InTheMiddle_TheStreamsFullHeight()
+        public void TheDefault_HoldsTheWholeSquare_WithTheUpperBodyFillingTheStreamsHeight()
         {
             FrameLayout layout = AvatarFramingMath.DefaultLayout(StreamAspect);
 
-            Assert.That(layout.Crop, Is.EqualTo(AvatarFramingMath.DefaultCrop));
-            Assert.That(layout.Placement.Height, Is.EqualTo(1).Within(1e-9));
-            Assert.That(layout.Placement.Width, Is.EqualTo(0.5625).Within(1e-9), "The crop is square: 9/16 of a 16:9 stream's width.");
+            // The upper body (the old default crop, 58% of the square's height) fills the stream's height, so the
+            // whole square is 1 / 0.58 of it and reaches below the stream.
+            Assert.That(layout.Crop, Is.EqualTo(AvatarFramingMath.WholeCrop));
+            Assert.That(layout.Placement.Top, Is.EqualTo(0).Within(1e-9));
+            Assert.That(layout.Placement.Height, Is.EqualTo(1 / 0.58).Within(1e-9));
             Assert.That(layout.Placement.CenterX, Is.EqualTo(0.5).Within(1e-9));
+            Assert.That(layout.AllowOutside, Is.True);
             Assert.That(layout.Order, Is.EqualTo(AvatarFrame.FrontOrder));
             Assert.That(ScreenPlacementMath.IsUsable(layout), Is.True);
+        }
+
+        [Test]
+        public void WholeSquare_ShowsTheAvatarExactlyAsTheCropDid()
+        {
+            // A crop keeps the frame's shape: 0.8 by 0.56 of the square is as wide per high as 0.6 of a 16:9 stream's
+            // height by 0.6 * (0.8 / 0.56) / (16 / 9) of its width.
+            var cropped = new FrameLayout(new NormalizedRect(0.4, 0.1, 0.6 * (0.8 / 0.56) / StreamAspect, 0.6), new NormalizedRect(0.2, 0.44, 0.8, 0.56));
+
+            FrameLayout whole = AvatarFramingMath.WholeSquare(cropped);
+            AvatarFraming before = AvatarFramingMath.Framing(s_spawn, 1.34f, cropped, StreamAspect).Value;
+            AvatarFraming after = AvatarFramingMath.Framing(s_spawn, 1.34f, whole, StreamAspect).Value;
+
+            Assert.That(whole.Crop, Is.EqualTo(AvatarFramingMath.WholeCrop));
+
+            // Points on the avatar's plane land at the same place on the stream.
+            foreach (Vector2 point in new[] { new Vector2(0f, 0f), new Vector2(0.2f, 0.9f), new Vector2(-0.3f, 1.4f) })
+            {
+                Assert.That(Vector2.Distance(OnStream(before, point), OnStream(after, point)), Is.LessThan(1e-4f), $"{point}");
+            }
+
+            Assert.That(AvatarFramingMath.WholeSquare(whole), Is.EqualTo(whole), "A whole square stays as it is.");
+        }
+
+        [Test]
+        public void TheCamera_StandsLevelWithWhatTheStreamShows_WhenTheFrameReachesPastIt()
+        {
+            // The default frame hangs below the stream; the camera stays level with the upper body shown.
+            AvatarFraming framing = AvatarFramingMath.Framing(s_spawn, 1.6f, AvatarFramingMath.DefaultLayout(StreamAspect), StreamAspect).Value;
+            float side = AvatarFramingMath.SquarePerHeight * 1.6f;
+
+            Assert.That(framing.Position.y, Is.EqualTo(side * (1 - 0.58f / 2)).Within(1e-4f), "Level with the middle of the upper body.");
+        }
+
+        /// <summary>Where a point on the avatar's plane (x to the camera's right, y up from the feet) lands on the stream, 0 to 1 from the top left.</summary>
+        private static Vector2 OnStream(AvatarFraming framing, Vector2 point)
+        {
+            // The camera faces the avatar from Distance in front; normalized device coordinates at distance 1.
+            float x = -point.x / AvatarFramingMath.Distance;
+            float y = (point.y - framing.Position.y) / AvatarFramingMath.Distance;
+            return new Vector2((x - framing.Left) / (framing.Right - framing.Left), (framing.Top - y) / (framing.Top - framing.Bottom));
         }
 
         [Test]

@@ -290,6 +290,51 @@ namespace VirtualVessel.Core.Tests
         }
 
         [Test]
+        public void ZoomPlacement_ScalesAboutThePointer_BothWays()
+        {
+            var frame = new NormalizedRect(0.4, 0.2, 0.4, 0.6);
+
+            NormalizedRect smaller = FrameEditMath.ZoomPlacement(frame, 0.5, 0.6, 0.5, allowOutside: true);
+            NormalizedRect larger = FrameEditMath.ZoomPlacement(frame, 1.5, 0.6, 0.5, allowOutside: true);
+
+            AssertRect(smaller, 0.5, 0.35, 0.2, 0.3);
+            AssertRect(larger, 0.3, 0.05, 0.6, 0.9);
+        }
+
+        [Test]
+        public void ZoomPlacement_IsLimited_AndNeverTurnsTheOtherWay()
+        {
+            var frame = new NormalizedRect(0.4, 0.2, 0.2, 0.4);
+
+            NormalizedRect tiny = FrameEditMath.ZoomPlacement(frame, 0.01, 0.5, 0.4, allowOutside: true);
+            NormalizedRect inside = FrameEditMath.ZoomPlacement(frame, 100, 0.5, 0.4, allowOutside: false);
+            NormalizedRect outside = FrameEditMath.ZoomPlacement(frame, 100, 0.5, 0.4, allowOutside: true);
+            var tooLarge = new NormalizedRect(0, 0, 1.2, 1.5);
+            NormalizedRect kept = FrameEditMath.ZoomPlacement(tooLarge, 1.2, 0.5, 0.5, allowOutside: false);
+
+            Assert.That(tiny.Width, Is.EqualTo(FrameEditMath.MinimumSizeFraction).Within(Tolerance), "the shorter side stops at the minimum");
+            Assert.That(tiny.Height, Is.EqualTo(0.1).Within(Tolerance), "the aspect ratio stays");
+            Assert.That(inside.Height, Is.EqualTo(1).Within(Tolerance));
+            Assert.That(inside.Top, Is.EqualTo(0).Within(Tolerance), "kept on screen");
+            Assert.That(outside.Height, Is.EqualTo(FrameEditMath.MaximumZoomedSize).Within(Tolerance));
+            Assert.That(kept.Width, Is.EqualTo(1.2).Within(Tolerance), "enlarging a frame beyond the limit does not shrink it");
+        }
+
+        [Test]
+        public void ZoomWhole_MayLeaveTheScreen_AndThenAllowsOutside()
+        {
+            FrameLayout inside = FrameLayout.Create(new NormalizedRect(0.3, 0.2, 0.4, 0.6));
+
+            FrameLayout smaller = FrameEditMath.ZoomWhole(inside, 0.5, 0.5, 0.5);
+            FrameLayout larger = FrameEditMath.ZoomWhole(inside, 3, 0.5, 0.3);
+
+            Assert.That(smaller.AllowOutside, Is.False, "still on screen");
+            Assert.That(larger.Placement.Height, Is.EqualTo(1.8).Within(Tolerance), "past the screen, not stopped at it");
+            Assert.That(larger.AllowOutside, Is.True);
+            Assert.That(FrameEditMath.ZoomWhole(larger, 0.5, 0.5, 0.5).AllowOutside, Is.True, "kept when it shrinks back");
+        }
+
+        [Test]
         public void PanCrop_MovesOppositeToDragAndStaysInsideVideo()
         {
             var zoomed = new NormalizedRect(0.25, 0.25, 0.5, 0.5);

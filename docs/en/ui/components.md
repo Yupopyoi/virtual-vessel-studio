@@ -77,6 +77,7 @@ For each component, the following states are defined:
 - Long option text is wrapped or the width grows; it is not truncated.
 - The field is as wide as its longest option, whatever is selected, so it keeps its width when the choice changes and the list opens as wide as the field.
 - The list opens below the field, above it when there is no room below, and right-aligned with the field when it would pass the right edge of the window; it never leaves the window.
+- When it fits neither below nor above, it opens on the side with more room, as high as the window allows, and its options scroll (Scroll Bar, 3.22). It opens scrolled to the selected value, and scrolls to the row the keyboard moves to. With many options, the list ran out of the window and the lower options could not be chosen (user report, 2026-12-05).
 - Option text can be data, such as device names or users' descriptions, so it is never parsed as rich text.
 
 ### 3.7 Text Field / Numeric Field
@@ -101,7 +102,7 @@ For each component, the following states are defined:
 - Rows are separated by a 1px divider.
 - The control fits in 260px. Segmented items have short names ("Standard", "AV1"), and anything more goes in the description. A value too long for it, such as a folder's path, goes under the description (`SettingRow.TextArea`) instead of on the right, and wraps there, so every row's control lines up.
 - Values are in Text, more readable than the description.
-- What only some need to read goes in a Help Hint after the name (3.28, `SettingRow.HelpKey`), not in more lines of description.
+- A setting is explained in a Help Hint after its name (3.28, `SettingRow.HelpKey`), not in the description line. The description line is for a note that shows in a situation (not encrypted, AV1 not available, and so on) (user decision, 2026-11-22).
 - More than one control on a row (a button and a toggle, for example) has the S space (8px) between them (`SettingRow.ControlsClass`).
 - On narrow screens the control moves below the description. The name and description keep at least 240px: UI Toolkit breaks the line by the minimum width, not by the basis alone, so without it the text was squeezed beside the control, one character a line.
 
@@ -147,6 +148,8 @@ For each component, the following states are defined:
 - Errors mix a little Error into the border and background.
 - The body says what to do next (for example "Check the USB connection, then try again.").
 - By default notices appear at the bottom right; Info and Success hide after about 5 seconds and Warning after 8 seconds. Errors stay until closed. Up to 3 are shown at once. The position and times are defaults and may change (UI foundation detailed design 7.8).
+- Long work shows as a progress notice (Info): the body says the current stage, and a Progress Bar (3.15) sits under it while the fraction is known. It stays until the work ends, then the result (a success or an error) takes its place.
+- Users choose which notices show (all, warnings and errors, or errors only); errors always show (UI foundation detailed design 7.8.1).
 - Notices that do not fit are kept waiting, not dropped, and appear in turn with errors first. The number waiting is shown at the corner end of the stack as "N more notices". It looks different from the notices so that it is not overlooked (a plus icon, bold Caption, Text on Tint, an Accent Line border, Radius S).
 
 ### 3.15 Progress Bar
@@ -263,11 +266,20 @@ The frame for editing the placement of a video (game screen, second monitor, and
 
 ### 3.28 Help Hint
 
-- A 16px Info icon after a name or a column heading, in Text 3, Text on hover, XS (4px) after the name.
-- Its tooltip (3.12) explains the item. It is not about an action, so it may be more than one sentence, but at most three, within the 260px width.
+- A 16px Info icon after a name, a column heading, or a slider's name (`ValueSlider.HelpKey`), in Text 3, Text on hover, XS (4px) after the name.
+- Its tooltip (3.12) explains the item. It is not about an action, so it may be more than one sentence, but at most five, within the 260px width (raised from three; user decision, 2026-11-22).
 - It takes keyboard focus, and shows the tooltip on focus too.
 - It keeps the screen short (the user's request, 2026-11-11). What the user must read to avoid a mistake (losing data, for example) is written on the screen, not hidden here.
 - Why a control is disabled goes in that control's tooltip (3.12), not in a Help Hint.
+
+### 3.29 Page Index
+
+- A row of links to a page's Cards, under the page's Tabs (3.8), using the Cards' titles. Pages had grown long and reaching a Card took effort (user's request, 2026-11-22).
+- Links look like small buttons (13px, Text 2, on Surface 2 with a 1px border and Radius Control). On hover the fill becomes Surface 3 and the text Text. They are quieter than the Tabs and look different from them, S (8px) apart.
+- Pressing one scrolls until the Card's top edge is M (16px) below the top of the screen, opening the Card if it is closed, and moves focus to the Card's title if it can take focus.
+- They take keyboard focus and are pressed with Enter or Space.
+- Not shown on a page with fewer than two Cards.
+- It scrolls with the screen (not fixed).
 
 ## 4. Adding a Component
 
