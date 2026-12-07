@@ -43,7 +43,7 @@ At the summary stage, the plan was to make Unity's own window transparent. Check
 
 ## 6. The window
 
-- Size: a height of 200, 260, 320, 420, 540, 700, 900, 1100, or 1400 px (540 first; both ends widened at the user's request), and a width of the height × 0.75. "Larger" and "Smaller" in the menu step once. At the largest size "Larger", and at the smallest "Smaller", is grayed out and cannot be chosen (`vv_mascot_set_resizable`). When the size changes, the bottom center (the feet) stays.
+- Size: a height of 200, 260, 320, 420, 540, 700, 900, 1100, 1400, 1800, or 2200 px (540 first; both ends widened at the user's request, and 1800 and 2200 added for large screens such as 4K, 2026-12-06), and a width of the height × 0.75. "Larger" and "Smaller" in the menu step once. At the largest size "Larger", and at the smallest "Smaller", is grayed out and cannot be chosen (`vv_mascot_set_resizable`). When the size changes, the bottom center (the feet) stays.
 - First place: the bottom right of the screen (48 px from the right edge, 96 px from the bottom). After that, where it was last.
 - Always on top: on at first, switched from the menu.
 - Saving: the place, the height (in px, matched to the nearest step, so it still works when the steps change), and always-on-top are saved in `mascot-settings.json` in the application's settings folder (`MascotSettings`; a place on this PC's screens, so not part of a project). They are written when a drag ends, when the size or always-on-top changes, and when leaving (gathered after 0.5 s). On opening, when more than half of the window at the saved place would be off the screens (all monitors together), the place is dropped and the window starts at the bottom right (as after unplugging a monitor).
