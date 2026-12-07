@@ -257,6 +257,7 @@ namespace VirtualVessel.UI.Screens
             Advanced.Expanded = false;
             Adjustments = new AvatarAdjustmentsView(avatars);
             Advanced.Add(Adjustments);
+            Advanced.style.display = DisplayStyle.None;
             card.Add(Advanced);
 
             RemoveButton = Ui.Button(AvatarStrings.RemoveButton, ButtonVariant.Danger);
@@ -464,6 +465,10 @@ namespace VirtualVessel.UI.Screens
             _localizer = services?.Localizer;
             Show();
 
+            // Subscribing hands over changes only: what the avatar on the stream offers is shown now too, as it
+            // may have come while the card was not on screen.
+            ShowAdjustments(_avatars.Adjustments.Value);
+
             // The format and the terms are filled in from the model, so they are refreshed by hand.
             Action<LocaleInfo> onLocale = _ => Show();
             if (_localizer != null)
@@ -477,11 +482,7 @@ namespace VirtualVessel.UI.Screens
                 _avatars.CurrentAvatarId.Subscribe(_ => Show()),
                 _avatars.State.Subscribe(_ => Show()),
                 _avatars.Problem.Subscribe(_ => Show()),
-                _avatars.Adjustments.Subscribe(adjustments =>
-                {
-                    Adjustments.Show(adjustments);
-                    Advanced.style.display = OffersAny(adjustments) ? DisplayStyle.Flex : DisplayStyle.None;
-                }),
+                _avatars.Adjustments.Subscribe(ShowAdjustments),
                 new DisposeAction(ReleaseThumbnail),
                 new DisposeAction(() =>
                 {
@@ -492,6 +493,12 @@ namespace VirtualVessel.UI.Screens
                 }),
             };
             return new DisposeAll(subscriptions);
+        }
+
+        private void ShowAdjustments(AvatarAdjustments adjustments)
+        {
+            Adjustments.Show(adjustments);
+            Advanced.style.display = OffersAny(adjustments) ? DisplayStyle.Flex : DisplayStyle.None;
         }
 
         private void Show()

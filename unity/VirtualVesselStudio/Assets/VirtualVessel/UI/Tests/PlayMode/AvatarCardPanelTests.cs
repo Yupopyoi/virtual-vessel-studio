@@ -614,6 +614,27 @@ namespace VirtualVessel.UI.Tests
         }
 
         [UnityTest]
+        public IEnumerator Adjustments_MadeWhileTheCardIsOffScreen_ShowWhenItComesBack()
+        {
+            _avatars.Add("a", "A");
+            yield return null;
+            AvatarCard card = _root.Content.Q<AvatarCard>();
+            Assert.That(card.Advanced.resolvedStyle.display, Is.EqualTo(DisplayStyle.None), "nothing to tune yet: no group");
+
+            // The avatar finishes loading while the user is on another page.
+            VisualElement parent = card.parent;
+            int index = parent.IndexOf(card);
+            card.RemoveFromHierarchy();
+            _avatars.AdjustmentsValue.Value = new AvatarAdjustments(true, new SwayTuning { Softness = 0.4f }, null, null, null);
+            yield return null;
+            parent.Insert(index, card);
+            yield return null;
+
+            Assert.That(card.Advanced.resolvedStyle.display, Is.EqualTo(DisplayStyle.Flex), "the group shows what came while away");
+            Assert.That(card.Adjustments.Softness.value, Is.EqualTo(40f));
+        }
+
+        [UnityTest]
         public IEnumerator SwayParts_ShowOnlyWithTwoOrMore_AndChangeOnePartOnTopOfTheWhole()
         {
             _avatars.Add("a", "A");

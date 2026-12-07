@@ -326,6 +326,31 @@ namespace VirtualVessel.UI.Tests
         }
 
         [UnityTest]
+        public IEnumerator Wheel_OnAFrameThatCannotCrop_ChangesItsSize_BothWays()
+        {
+            // The avatar shows its whole video; zooming out must shrink it, not stop at the whole crop.
+            var avatar = new FakeSource("avatar", new NormalizedRect(0.2, 0.2, 0.4, 0.4)) { CanCrop = false };
+            _canvas.SetSources(new[] { avatar });
+            _canvas.Focus();
+            yield return null;
+
+            Wheel(At(0.4, 0.4), 5);
+            Wheel(At(0.4, 0.4), 5);
+            FrameLayout smaller = avatar.Previews[avatar.Previews.Count - 1];
+            Assert.That(smaller.Crop, Is.EqualTo(NormalizedRect.Full));
+            Assert.That(smaller.Placement.Width, Is.LessThan(0.4));
+            Assert.That(smaller.Placement.CenterX, Is.EqualTo(0.4).Within(1e-4), "The point under the pointer stays.");
+            Assert.That(_canvas.ReadoutText, Does.Not.Contain("%"), "The readout shows the size, not a zoom.");
+
+            Wheel(At(0.4, 0.4), -5);
+            Wheel(At(0.4, 0.4), -5);
+            Wheel(At(0.4, 0.4), -5);
+            Assert.That(avatar.Previews[avatar.Previews.Count - 1].Placement.Width, Is.GreaterThan(0.4));
+            yield return new WaitForSecondsRealtime(0.7f);
+            Assert.That(avatar.Commits.Count, Is.EqualTo(1), "A burst is one edit.");
+        }
+
+        [UnityTest]
         public IEnumerator RightClick_OpensTheMenu_AndAnEntryRunsAndCloses()
         {
             var game = new FakeSource("game", new NormalizedRect(0.1, 0.1, 0.4, 0.4));
@@ -819,6 +844,8 @@ namespace VirtualVessel.UI.Tests
             public int Stops { get; private set; }
 
             public bool CanStopCapture => Capturing;
+
+            public bool CanCrop { get; set; } = true;
 
             public void StopCapture()
             {
