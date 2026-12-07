@@ -54,6 +54,8 @@ namespace VirtualVessel.Avatar.Mmd
 
         public bool HasSway => _springs.HasSway;
 
+        public IReadOnlyList<string> SwayParts => _springs.Parts;
+
         /// <summary>For diagnostics and tests: the swaying parts.</summary>
         internal SpringBoneChains Springs => _springs;
 

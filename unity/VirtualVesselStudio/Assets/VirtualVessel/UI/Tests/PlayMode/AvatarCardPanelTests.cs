@@ -635,6 +635,42 @@ namespace VirtualVessel.UI.Tests
         }
 
         [UnityTest]
+        public IEnumerator SwayParts_ShowOnlyWithTwoOrMore_AndChangeOnePartOnTopOfTheWhole()
+        {
+            _avatars.Add("a", "A");
+            yield return null;
+            AvatarAdjustmentsView view = _root.Content.Q<AvatarCard>().Adjustments;
+
+            _avatars.AdjustmentsValue.Value = new AvatarAdjustments(true, new SwayTuning(), null, null, null, swayParts: new[] { "髪" });
+            yield return null;
+            Assert.That(view.SwayPart.worldBound.height, Is.EqualTo(0f).Within(0.5f), "one part sways as the whole");
+
+            SwayTuning saved = new SwayTuning { Softness = 0.2f }.WithPart("耳", 0f, 0.4f);
+            _avatars.AdjustmentsValue.Value = new AvatarAdjustments(true, saved, null, null, null, swayParts: new[] { "髪", "耳" });
+            yield return null;
+            Assert.That(view.SwayPart.value, Is.EqualTo("髪"), "the first part at first");
+            Assert.That(view.PartSoftness.value, Is.EqualTo(0f));
+            Assert.That(view.PartReset.enabledSelf, Is.False, "nothing to reset");
+
+            view.SwayPart.value = "耳";
+            Assert.That(view.PartWeight.value, Is.EqualTo(40f).Within(1e-3f));
+            Assert.That(view.PartReset.enabledSelf, Is.True);
+
+            view.PartSoftness.value = 50f;
+            SwayTuning sent = _avatars.SwaysSet.Last();
+            Assert.That(sent.Softness, Is.EqualTo(0.2f).Within(1e-5f), "the whole stays");
+            Assert.That(sent.PartOf("耳").Softness, Is.EqualTo(0.5f).Within(1e-5f));
+            Assert.That(sent.PartOf("耳").Weight, Is.EqualTo(0.4f).Within(1e-5f));
+
+            view.Softness.value = 60f;
+            Assert.That(_avatars.SwaysSet.Last().PartOf("耳").Weight, Is.EqualTo(0.4f).Within(1e-5f), "changing the whole keeps the parts");
+
+            Submit(view.PartReset);
+
+            Assert.That(_avatars.SwaysSet.Last().Parts.ContainsKey("耳"), Is.False, "reset: the part sways as the whole");
+        }
+
+        [UnityTest]
         public IEnumerator Look_ShowsToonControlsOnlyForToon_AndSendsTheUsersChanges()
         {
             _avatars.Add("a", "A");

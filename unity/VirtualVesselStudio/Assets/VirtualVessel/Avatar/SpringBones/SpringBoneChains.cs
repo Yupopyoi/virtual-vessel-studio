@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.Linq;
 using UniGLTF.SpringBoneJobs;
 using UniGLTF.SpringBoneJobs.Blittables;
@@ -22,8 +23,9 @@ namespace VirtualVessel.Avatar.SpringBones
         private readonly FastSpringBoneScheduler _scheduler;
         private FastSpringBoneBuffer _buffer;
 
-        // Each moving joint with the values the format gave, which the user's tuning starts from.
-        private readonly (Transform Joint, BlittableJointMutable Values)[] _joints;
+        // Each moving joint with the values the format gave, which the user's tuning starts from, and the
+        // part its chain belongs to.
+        private readonly (Transform Joint, BlittableJointMutable Values, string Part)[] _joints;
         private SwayTuning _tuning = new SwayTuning();
         private bool _tuningPending;
 
@@ -37,9 +39,9 @@ namespace VirtualVessel.Avatar.SpringBones
             Summary = summary;
             SpringCount = springs.Length;
             _joints = springs
-                .SelectMany(s => s.joints.Take(s.joints.Length - 1))
-                .Select(j => (j.Transform, j.Joint))
+                .SelectMany(s => s.joints.Take(s.joints.Length - 1).Select(j => (j.Transform, j.Joint, SwayParts.KeyOf(PartName(s)))))
                 .ToArray();
+            Parts = SwayParts.Of(springs.Where(s => s.joints.Length > 1).Select(PartName));
             if (springs.Length > 0)
             {
                 _buffer = new FastSpringBoneBuffer(root, springs);
@@ -54,6 +56,10 @@ namespace VirtualVessel.Avatar.SpringBones
         public string Summary { get; }
 
         public bool HasSway => _joints.Length > 0;
+
+        public IReadOnlyList<string> Parts { get; }
+
+        IReadOnlyList<string> IAvatarSway.SwayParts => Parts;
 
         /// <summary>The tuning in use, for tests.</summary>
         public SwayTuning Tuning => _tuning;
@@ -94,13 +100,20 @@ namespace VirtualVessel.Avatar.SpringBones
             // The combined buffer exists once a frame has run; the tuning waits for it.
             if (_tuningPending && _combiner.Combined is FastSpringBoneCombinedBuffer combined)
             {
-                foreach ((Transform joint, BlittableJointMutable values) in _joints)
+                foreach ((Transform joint, BlittableJointMutable values, string part) in _joints)
                 {
-                    combined.SetJointLevel(joint, Tuned(values, _tuning));
+                    combined.SetJointLevel(joint, Tuned(values, _tuning.For(part)));
                 }
 
                 _tuningPending = false;
             }
+        }
+
+        // A chain is named after its first bone.
+        private static string PartName(FastSpringBoneSpring spring)
+        {
+            Transform first = spring.joints.Length > 0 ? spring.joints[0].Transform : null;
+            return first != null ? first.name : string.Empty;
         }
 
         public void Dispose()

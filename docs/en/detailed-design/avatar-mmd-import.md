@@ -211,7 +211,7 @@ The names of the files that look like terms (6.3) are shown with it.
   - Chains: the bones of rigid bodies in the physics mode or the physics with bone position mode (`Sways`). A chain starts at such a bone whose parent is not one, follows the first such child, and the other such children start chains of their own (`Chains`). The last bone's tail is its first child bone, the tip the PMX gives (a bone or an offset), or else the bone's length on from its parent.
   - Values (provisional, `ToJoint`): MMD holds a part mostly by how far its joint lets it turn (Usada Pekora's ears 5 degrees, braids 120 degrees). Stiffness = 0.3 + 0.8 × (1 − the widest allowed turn / 120 degrees) + 0.3 × the rotation spring on a log scale up to 500. Drag = 0.2 + 0.4 × the rigid body's angular damping. Gravity = 0.25 × stiffness, downward. The joint's radius is the rigid body's (`Radius`). The joint's limits are not mapped as SpringBone angle limits: they are per axis in the joint's own frame and often not around the rest pose.
   - Colliders: rigid bodies that follow their bones (kinetic), on the objects Unity MMD Tools made for them under their bones. A sphere stays a sphere, a capsule is a capsule along its Y, a box a capsule along its longest side with its middle half extent as the radius (`ToCollider`). A chain collides with those whose group its first rigid body's mask holds and whose mask holds its group, as Bullet would (`Collide`). Swaying parts do not collide with each other.
-  - The user's sway tuning (softness, weight; `avatar-vrchat-import.md` 6.11) applies as for the other formats (`IAvatarSway`). Per-part tuning is a later task (chapter 17).
+  - The user's sway tuning (softness, weight; `avatar-vrchat-import.md` 6.11) applies as for the other formats (`IAvatarSway`), also per part (`avatar-vrchat-import.md` 6.11).
 
 ---
 
@@ -341,6 +341,5 @@ Packages/manifest.json          Unity MMD Tools 0.5.1-vvs.3 (MIT; installed by U
 - Material morphs, edge reproduction.
 - Expression candidates: expression morphs not under MMD's standard names (6.6) are not used. A screen for users to choose them is undecided.
 - PMD, and models in a folder.
-- Per-part sway tuning (for example the ears as they are, the hair softer; user, 2026-12-06). It changes the avatar profile's format, so it needs its own design.
 - The SpringBone values are provisional (chapter 7). MMD's joint limits and swaying parts colliding with each other are not reproduced.
 - Unity MMD Tools still builds its native physics world when it is enabled, though it never steps it. The fork's physics write-back (tag `0.5.1-vvs.3`) is no longer needed.

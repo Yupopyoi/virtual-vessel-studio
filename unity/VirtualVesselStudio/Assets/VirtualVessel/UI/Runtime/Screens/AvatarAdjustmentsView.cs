@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using UnityEngine.UIElements;
 using VirtualVessel.Avatar;
 using VirtualVessel.UI.Controls;
@@ -30,6 +31,8 @@ namespace VirtualVessel.UI.Screens
 
         private readonly IAvatarService _avatars;
         private readonly VisualElement _sway;
+        private readonly VisualElement _swayPart;
+        private SwayTuning _shownSway = new SwayTuning();
         private readonly VisualElement _expressions;
         private readonly VisualElement _expressionRows;
         private readonly Dictionary<AvatarExpression, SelectField> _selects = new Dictionary<AvatarExpression, SelectField>();
@@ -44,6 +47,23 @@ namespace VirtualVessel.UI.Screens
             Weight = Slider(AvatarStrings.SwayWeight, AvatarStrings.SwayWeightHelp, value => SetSway(Softness.value, value));
             _sway.Add(Softness);
             _sway.Add(Weight);
+
+            // Each part's change on top of the whole, one part at a time so a model with many parts stays short.
+            _swayPart = new VisualElement();
+            SwayPart = Ui.Select(null);
+            SwayPart.RegisterValueChangedCallback(_ => ShowSwayPart());
+            _swayPart.Add(Ui.ControlRow(AvatarStrings.SwayPart, SwayPart, helpKey: AvatarStrings.SwayPartHelp));
+            PartSoftness = Slider(AvatarStrings.SwaySoftness, AvatarStrings.SwayPartSoftnessHelp, value => SetSwayPart(value, PartWeight.value));
+            PartWeight = Slider(AvatarStrings.SwayWeight, AvatarStrings.SwayPartWeightHelp, value => SetSwayPart(PartSoftness.value, value));
+            _swayPart.Add(PartSoftness);
+            _swayPart.Add(PartWeight);
+            PartReset = Ui.Button(AvatarStrings.SwayPartReset).WithTooltip(AvatarStrings.SwayPartResetHelp);
+            PartReset.clicked += () => SetSwayPart(0f, 0f);
+            var resetRow = new VisualElement();
+            resetRow.AddToClassList(AvatarLookView.ResetRowClass);
+            resetRow.Add(PartReset);
+            _swayPart.Add(resetRow);
+            _sway.Add(_swayPart);
             Add(_sway);
 
             _expressions = Section(AvatarStrings.Expressions, AvatarStrings.ExpressionsHelp);
@@ -59,6 +79,15 @@ namespace VirtualVessel.UI.Screens
         public ValueSlider Softness { get; }
 
         public ValueSlider Weight { get; }
+
+        /// <summary>The swaying part whose own change <see cref="PartSoftness"/> and <see cref="PartWeight"/> show.</summary>
+        public SelectField SwayPart { get; }
+
+        public ValueSlider PartSoftness { get; }
+
+        public ValueSlider PartWeight { get; }
+
+        public ActionButton PartReset { get; }
 
         /// <summary>The look and meshes of the avatar in use.</summary>
         public AvatarLookView Look { get; }
@@ -89,8 +118,10 @@ namespace VirtualVessel.UI.Screens
             _sway.style.display = sway ? DisplayStyle.Flex : DisplayStyle.None;
             if (sway)
             {
+                _shownSway = adjustments.Sway;
                 Softness.SetValueWithoutNotify(adjustments.Sway.Softness * PercentPerUnit);
                 Weight.SetValueWithoutNotify(adjustments.Sway.Weight * PercentPerUnit);
+                ShowSwayParts(adjustments.SwayParts);
             }
 
             bool expressions = adjustments != null && adjustments.Choosable.Count > 0 && adjustments.Clips.Count > 0;
@@ -122,9 +153,39 @@ namespace VirtualVessel.UI.Screens
             }
         }
 
+        // A part is worth choosing only when there are two: one part sways as the whole.
+        private void ShowSwayParts(IReadOnlyList<string> parts)
+        {
+            bool several = parts.Count > 1;
+            _swayPart.style.display = several ? DisplayStyle.Flex : DisplayStyle.None;
+            if (!several)
+            {
+                return;
+            }
+
+            // Part names are the bones' names the model's author gave; they are not translated.
+            string chosen = parts.Contains(SwayPart.value) ? SwayPart.value : parts[0];
+            SwayPart.SetChoices(parts.Select(part => SelectChoice.FromText(part, part)));
+            SwayPart.SetValueWithoutNotify(chosen);
+            ShowSwayPart();
+        }
+
+        private void ShowSwayPart()
+        {
+            SwayTuning own = _shownSway.PartOf(SwayPart.value);
+            PartSoftness.SetValueWithoutNotify(own.Softness * PercentPerUnit);
+            PartWeight.SetValueWithoutNotify(own.Weight * PercentPerUnit);
+            PartReset.SetEnabled(!own.IsNeutral);
+        }
+
         private void SetSway(float softness, float weight)
         {
-            _avatars.SetSway(new SwayTuning { Softness = softness / PercentPerUnit, Weight = weight / PercentPerUnit });
+            _avatars.SetSway(_shownSway.WithWhole(softness / PercentPerUnit, weight / PercentPerUnit));
+        }
+
+        private void SetSwayPart(float softness, float weight)
+        {
+            _avatars.SetSway(_shownSway.WithPart(SwayPart.value, softness / PercentPerUnit, weight / PercentPerUnit));
         }
 
         /// <summary>A section with a bold heading and its help hint, shared with <see cref="AvatarLookView"/>.</summary>

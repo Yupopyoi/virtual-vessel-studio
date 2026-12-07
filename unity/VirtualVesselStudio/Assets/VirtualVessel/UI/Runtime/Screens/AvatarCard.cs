@@ -64,6 +64,12 @@ namespace VirtualVessel.UI.Screens
         public const string SwaySoftnessHelp = "setup.avatar.sway.softness.help";
         public const string SwayWeight = "setup.avatar.sway.weight";
         public const string SwayWeightHelp = "setup.avatar.sway.weight.help";
+        public const string SwayPart = "setup.avatar.sway.part";
+        public const string SwayPartHelp = "setup.avatar.sway.part.help";
+        public const string SwayPartSoftnessHelp = "setup.avatar.sway.part.softness.help";
+        public const string SwayPartWeightHelp = "setup.avatar.sway.part.weight.help";
+        public const string SwayPartReset = "setup.avatar.sway.part.reset";
+        public const string SwayPartResetHelp = "setup.avatar.sway.part.reset.help";
         public const string Expressions = "setup.avatar.expressions";
         public const string ExpressionsHelp = "setup.avatar.expressions.help";
         public const string ExpressionHappy = "setup.avatar.expressions.happy";
