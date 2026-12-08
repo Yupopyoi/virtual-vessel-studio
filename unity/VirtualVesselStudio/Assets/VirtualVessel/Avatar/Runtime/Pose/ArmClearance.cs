@@ -78,7 +78,7 @@ namespace VirtualVessel.Avatar
                 return previous;
             }
 
-            PlacedBody body = Place(shape, into, neck, head, out Chain top);
+            PlacedBody body = Place(shape, into, neck, head, out PoseChain top);
             (int leftUpper, int leftFore) = ClearArm(shape, body, top, ArmSide.Left, previous.LeftUpper, previous.LeftFore, frontOnly, into);
             (int rightUpper, int rightFore) = ClearArm(shape, body, top, ArmSide.Right, previous.RightUpper, previous.RightFore, frontOnly, into);
             PlacedBody hips = PlaceHips(shape);
@@ -105,7 +105,7 @@ namespace VirtualVessel.Avatar
                 return false;
             }
 
-            PlacedBody body = Place(shape, pose, neck, head, out Chain top);
+            PlacedBody body = Place(shape, pose, neck, head, out PoseChain top);
             return Touches(shape, body, top, ArmSide.Left, pose) || Touches(shape, body, top, ArmSide.Right, pose);
         }
 
@@ -120,12 +120,12 @@ namespace VirtualVessel.Avatar
                 return false;
             }
 
-            Place(shape, pose, neck, head, out Chain top);
+            Place(shape, pose, neck, head, out PoseChain top);
             PlacedBody hips = PlaceHips(shape);
             return TouchesHips(shape, hips, top, ArmSide.Left, pose) || TouchesHips(shape, hips, top, ArmSide.Right, pose);
         }
 
-        private static bool TouchesHips(AvatarBodyShape shape, PlacedBody hips, Chain top, ArmSide side, BodyTarget pose)
+        private static bool TouchesHips(AvatarBodyShape shape, PlacedBody hips, PoseChain top, ArmSide side, BodyTarget pose)
         {
             Limb arm = Reach(shape, top, side, pose);
             return new HipsTest(hips, arm.Shoulder, arm.UpperArm, arm.Forearm, arm.Hand, shape.Arm(side.IsLeft)).Hits(Quaternion.identity, out _);
@@ -142,7 +142,7 @@ namespace VirtualVessel.Avatar
                 return false;
             }
 
-            Place(shape, pose, neck, head, out Chain top);
+            Place(shape, pose, neck, head, out PoseChain top);
             Limb left = Reach(shape, top, ArmSide.Left, pose);
             Limb right = Reach(shape, top, ArmSide.Right, pose);
             return Crosses(left.Shoulder + left.UpperArm, left.Forearm, left.Hand, shape.Arm(true), right.Shoulder + right.UpperArm, right.Forearm, right.Hand, shape.Arm(false), 0f);
@@ -153,9 +153,9 @@ namespace VirtualVessel.Avatar
         /// hang from: forward along the chain from the hips, which do not move, each bone where its parent's
         /// rotation carries the rest offset between them.
         /// </summary>
-        private static PlacedBody Place(AvatarBodyShape shape, BodyTarget pose, Quaternion neck, Quaternion head, out Chain top)
+        private static PlacedBody Place(AvatarBodyShape shape, BodyTarget pose, Quaternion neck, Quaternion head, out PoseChain top)
         {
-            var chain = new Chain(shape.Rest(AvatarBone.Hips));
+            var chain = new PoseChain(shape.Rest(AvatarBone.Hips));
             chain = chain.Then(shape, AvatarBone.Spine, pose[UpperBodyBone.Spine]);
             PlacedPart spine = PlaceTorso(shape, 0, chain);
             chain = chain.Then(shape, AvatarBone.Chest, pose[UpperBodyBone.Chest]);
@@ -190,7 +190,7 @@ namespace VirtualVessel.Avatar
             return shape.Hips(band) is PartShape part ? PlacedPart.Cylinder(hips + part.Center, Quaternion.identity, part.Radii) : default;
         }
 
-        private static PlacedPart PlaceTorso(AvatarBodyShape shape, int index, Chain at)
+        private static PlacedPart PlaceTorso(AvatarBodyShape shape, int index, PoseChain at)
         {
             // Only on the bone it was measured on; a missing bone's chain stops at its parent.
             AvatarBone bone = AvatarBodyShape.TorsoBones[index];
@@ -199,7 +199,7 @@ namespace VirtualVessel.Avatar
                 : default;
         }
 
-        private static (int UpperSide, int ForeSide) ClearArm(AvatarBodyShape shape, PlacedBody body, Chain top, ArmSide side, int upperSide, int foreSide, bool frontOnly, BodyTarget into)
+        private static (int UpperSide, int ForeSide) ClearArm(AvatarBodyShape shape, PlacedBody body, PoseChain top, ArmSide side, int upperSide, int foreSide, bool frontOnly, BodyTarget into)
         {
             ArmShape thickness = shape.Arm(side.IsLeft);
             Limb arm = Reach(shape, top, side, into);
@@ -228,7 +228,7 @@ namespace VirtualVessel.Avatar
         /// from <paramref name="previous"/> (1 front, -1 back, 2 sideways, 0 none) until the arm is clearly at
         /// another side. Returns the way taken, or 0 when the arm is clear.
         /// </summary>
-        private static int ClearHips(AvatarBodyShape shape, PlacedBody hips, Chain top, ArmSide side, int previous, bool frontOnly, BodyTarget into)
+        private static int ClearHips(AvatarBodyShape shape, PlacedBody hips, PoseChain top, ArmSide side, int previous, bool frontOnly, BodyTarget into)
         {
             ArmShape thickness = shape.Arm(side.IsLeft);
             Limb arm = Reach(shape, top, side, into);
@@ -324,7 +324,7 @@ namespace VirtualVessel.Avatar
         /// kept from <paramref name="previous"/> (1 left, -1 right, 0 none) until the other is clearly ahead.
         /// Returns the arm in front, or 0 when the arms do not meet.
         /// </summary>
-        private static int ClearCrossing(AvatarBodyShape shape, Chain top, int previous, BodyTarget into)
+        private static int ClearCrossing(AvatarBodyShape shape, PoseChain top, int previous, BodyTarget into)
         {
             Limb left = Reach(shape, top, ArmSide.Left, into);
             Limb right = Reach(shape, top, ArmSide.Right, into);
@@ -437,7 +437,7 @@ namespace VirtualVessel.Avatar
             return (a0 + (d1 * s), b0 + (d2 * t));
         }
 
-        private static bool Touches(AvatarBodyShape shape, PlacedBody body, Chain top, ArmSide side, BodyTarget pose)
+        private static bool Touches(AvatarBodyShape shape, PlacedBody body, PoseChain top, ArmSide side, BodyTarget pose)
         {
             ArmShape thickness = shape.Arm(side.IsLeft);
             Limb arm = Reach(shape, top, side, pose);
@@ -446,11 +446,11 @@ namespace VirtualVessel.Avatar
         }
 
         /// <summary>Where an arm starts and the vectors along its upper arm, forearm, and hand.</summary>
-        private static Limb Reach(AvatarBodyShape shape, Chain top, ArmSide side, BodyTarget pose)
+        private static Limb Reach(AvatarBodyShape shape, PoseChain top, ArmSide side, BodyTarget pose)
         {
             Quaternion upper = pose[side.UpperArm];
             Quaternion lower = pose[side.LowerArm];
-            Chain shoulder = top.Then(shape, side.ShoulderBone, pose[side.Shoulder]);
+            PoseChain shoulder = top.Then(shape, side.ShoulderBone, pose[side.Shoulder]);
             Vector3 forearmRest = shape.Rest(side.HandBone) - shape.Rest(side.LowerArmBone);
 
             return new Limb(
@@ -873,40 +873,6 @@ namespace VirtualVessel.Avatar
             public Vector3 Forearm { get; }
 
             public Vector3 Hand { get; }
-        }
-
-        /// <summary>Where the chain has reached: a bone's position, its rest position, and its rotation.</summary>
-        private readonly struct Chain
-        {
-            private readonly Vector3 _rest;
-
-            public Chain(Vector3 hips)
-                : this(hips, hips, Quaternion.identity)
-            {
-            }
-
-            private Chain(Vector3 at, Vector3 rest, Quaternion rotation)
-            {
-                At = at;
-                _rest = rest;
-                Rotation = rotation;
-            }
-
-            public Vector3 At { get; }
-
-            public Quaternion Rotation { get; }
-
-            /// <summary>The next bone on <paramref name="rotation"/>; the same place when the model lacks it.</summary>
-            public Chain Then(AvatarBodyShape shape, AvatarBone bone, Quaternion rotation)
-            {
-                if (!shape.Has(bone))
-                {
-                    return this;
-                }
-
-                Vector3 rest = shape.Rest(bone);
-                return new Chain(At + (Rotation * (rest - _rest)), rest, rotation);
-            }
         }
     }
 }
