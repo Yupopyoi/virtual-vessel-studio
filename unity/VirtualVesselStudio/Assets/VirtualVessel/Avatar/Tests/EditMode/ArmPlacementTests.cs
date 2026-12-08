@@ -1,0 +1,158 @@
+using NUnit.Framework;
+using UnityEngine;
+
+namespace VirtualVessel.Avatar.Tests
+{
+    /// <summary>Putting a hand near the body where the person's is, for the avatar's build (avatar detailed design 7.10).</summary>
+    public sealed class ArmPlacementTests
+    {
+        // An anime-like avatar: shoulders 0.2 m apart and a torso 0.43 m from them to the thighs, more than
+        // twice that, where a person's is 1.4 times; a chest 0.09 m deep to each side.
+        private const float Width = 0.2f;
+        private const float Torso = 0.43f;
+        private const float ChestDepth = 0.09f;
+
+        [Test]
+        public void FoldedArms_PutTheHand_AtTheSameShareOfTheAvatarsBody()
+        {
+            AvatarBodyShape shape = Shape();
+            Vector3 upper = new Vector3(0f, -0.9f, 0.44f).normalized;
+            Vector3 fore = new Vector3(-1f, 0.1f, 0.3f).normalized;
+            BodyTarget pose = Pose(upper, fore);
+            Vector3 person = ArmPlacement.PersonWrist(false, upper, fore);
+            Assert.That(ArmPlacement.Nearness(person), Is.EqualTo(1f), "In front of the chest.");
+            var placed = new BodyTarget();
+
+            ArmPlacement.Apply(shape, pose, 0f, 1f, placed);
+
+            // Across and up and down, the same shares of the width and the torso; in front, the chest's surface
+            // and the distance past it for the avatar's width.
+            var expected = new Vector3(person.x * Width, 1.38f + (person.y * Torso / 1.4f), ChestDepth + ((person.z - 0.33f) * Width));
+            Assert.That(Vector3.Distance(Wrist(placed), expected), Is.LessThan(0.001f), $"{Wrist(placed)} vs {expected}");
+            Assert.That(Wrist(placed).y, Is.LessThan(Wrist(pose).y + 0.05f).And.GreaterThan(Wrist(pose).y), "Higher than pointing alone puts it on the longer torso.");
+            AssertSame(placed[UpperBodyBone.LeftUpperArm], pose[UpperBodyBone.LeftUpperArm], "The other arm, weight 0, as it was.");
+        }
+
+        [Test]
+        public void AnArmAwayFromTheBody_OrNotTracked_IsLeftAsItIs()
+        {
+            AvatarBodyShape shape = Shape();
+            BodyTarget sideways = Pose(Vector3.right, new Vector3(1f, 0.5f, 0f).normalized);
+            var placed = new BodyTarget();
+            ArmPlacement.Apply(shape, sideways, 1f, 1f, placed);
+            AssertSame(placed[UpperBodyBone.RightUpperArm], sideways[UpperBodyBone.RightUpperArm]);
+            AssertSame(placed[UpperBodyBone.RightLowerArm], sideways[UpperBodyBone.RightLowerArm]);
+
+            BodyTarget folded = Pose(new Vector3(0f, -0.9f, 0.44f).normalized, new Vector3(-1f, 0.1f, 0.3f).normalized);
+            ArmPlacement.Apply(shape, folded, 1f, 0f, placed);
+            AssertSame(placed[UpperBodyBone.RightLowerArm], folded[UpperBodyBone.RightLowerArm], "Weight 0: the wrist out of the image.");
+            ArmPlacement.Apply(null, folded, 1f, 1f, placed);
+            AssertSame(placed[UpperBodyBone.RightLowerArm], folded[UpperBodyBone.RightLowerArm], "No shape.");
+        }
+
+        [Test]
+        public void AnArmHangingStraightBesideTheBody_StaysStraight()
+        {
+            AvatarBodyShape shape = Shape();
+            BodyTarget hanging = Pose(Vector3.down, new Vector3(-0.1f, -1f, 0.05f).normalized);
+            Assert.That(ArmPlacement.Nearness(ArmPlacement.PersonWrist(false, Vector3.down, Vector3.down)), Is.EqualTo(1f), "Beside the body.");
+            var placed = new BodyTarget();
+
+            ArmPlacement.Apply(shape, hanging, 1f, 1f, placed);
+
+            AssertSame(placed[UpperBodyBone.RightLowerArm], hanging[UpperBodyBone.RightLowerArm], "Not bent up to the person's share.");
+            Assert.That(ArmPlacement.Bent(Vector3.down, Vector3.down), Is.EqualTo(0f));
+            Assert.That(ArmPlacement.Bent(Vector3.down, new Vector3(1f, -1f, 0f)), Is.EqualTo(0.5f).Within(1e-3f), "45°, halfway.");
+            Assert.That(ArmPlacement.Bent(Vector3.down, Vector3.forward), Is.EqualTo(1f));
+        }
+
+        [Test]
+        public void Nearness_EasesIn_From15To5CentimetersOffTheTorso()
+        {
+            // Beside the torso, out past the upper arms (0.6 of the shoulder width), in meters for 0.33 m shoulders.
+            float Near(float meters) => ArmPlacement.Nearness(new Vector3(0.6f + (meters / 0.33f), -0.5f, 0f));
+            Assert.That(Near(0.2f), Is.EqualTo(0f));
+            Assert.That(Near(0.15f), Is.EqualTo(0f).Within(1e-4f));
+            Assert.That(Near(0.10f), Is.EqualTo(0.5f).Within(1e-3f));
+            Assert.That(Near(0.05f), Is.EqualTo(1f).Within(1e-4f));
+            Assert.That(Near(0f), Is.EqualTo(1f));
+            Assert.That(ArmPlacement.Nearness(new Vector3(0f, -0.5f, 0.5f)), Is.EqualTo(1f), "Folded in front of the chest.");
+            Assert.That(ArmPlacement.Nearness(new Vector3(0f, 1.2f, 0f)), Is.EqualTo(0f), "Raised overhead.");
+        }
+
+        [Test]
+        public void Reach_KeepsTheBonesLengths_BendsTowardTheHint_AndReachesStraightPastItsLength()
+        {
+            var shoulder = new Vector3(0.1f, 1.4f, 0f);
+            var target = new Vector3(0.05f, 1.2f, 0.2f);
+            (Vector3 Upper, Vector3 Lower)? reached = ArmPlacement.Reach(shoulder, target, 0.25f, 0.23f, Vector3.right);
+            Assert.That(reached.HasValue, Is.True);
+            Vector3 elbow = shoulder + (reached.Value.Upper * 0.25f);
+            Assert.That(Vector3.Distance(elbow + (reached.Value.Lower * 0.23f), target), Is.LessThan(1e-4f));
+            Assert.That(elbow.x, Is.GreaterThan(shoulder.x), "The elbow out to the hint's side.");
+
+            (Vector3 Upper, Vector3 Lower)? far = ArmPlacement.Reach(shoulder, shoulder + new Vector3(0f, -1f, 0f), 0.25f, 0.23f, Vector3.right);
+            Assert.That(Vector3.Angle(far.Value.Upper, Vector3.down), Is.LessThan(2f), "Straight toward it.");
+            Assert.That(ArmPlacement.Reach(shoulder, shoulder, 0.25f, 0.23f, Vector3.right).HasValue, Is.False);
+            Assert.That(ArmPlacement.Reach(shoulder, target, 0.25f, 0.23f, target - shoulder).HasValue, Is.False, "The hint along the reach says no side.");
+        }
+
+        private static Vector3 Wrist(BodyTarget pose)
+        {
+            return new Vector3(0.1f, 1.38f, 0f) + (pose[UpperBodyBone.RightUpperArm] * new Vector3(0.25f, 0f, 0f)) + (pose[UpperBodyBone.RightLowerArm] * new Vector3(0.23f, 0f, 0f));
+        }
+
+        private static BodyTarget Pose(Vector3 upper, Vector3 fore)
+        {
+            var pose = new BodyTarget();
+            pose[UpperBodyBone.RightUpperArm] = Quaternion.FromToRotation(Vector3.right, upper);
+            pose[UpperBodyBone.RightLowerArm] = Quaternion.FromToRotation(Vector3.right, fore);
+            pose[UpperBodyBone.RightHand] = pose[UpperBodyBone.RightLowerArm];
+            pose[UpperBodyBone.LeftUpperArm] = Quaternion.AngleAxis(-80f, Vector3.forward);
+            pose[UpperBodyBone.LeftLowerArm] = pose[UpperBodyBone.LeftUpperArm];
+            pose[UpperBodyBone.LeftHand] = pose[UpperBodyBone.LeftUpperArm];
+            return pose;
+        }
+
+        /// <summary>Hips at 1 m, thighs at 0.95 m, upper arms at 1.38 m, 0.1 m from the middle, arms out along X.</summary>
+        private static AvatarBodyShape Shape()
+        {
+            var rest = new Vector3[AvatarBones.Count];
+            var has = new bool[AvatarBones.Count];
+            void Bone(AvatarBone bone, float x, float y)
+            {
+                rest[(int)bone] = new Vector3(x, y, 0f);
+                has[(int)bone] = true;
+            }
+
+            Bone(AvatarBone.Hips, 0f, 1f);
+            Bone(AvatarBone.LeftUpperLeg, -0.08f, 1.38f - Torso);
+            Bone(AvatarBone.RightUpperLeg, 0.08f, 1.38f - Torso);
+            Bone(AvatarBone.Spine, 0f, 1.1f);
+            Bone(AvatarBone.Chest, 0f, 1.2f);
+            Bone(AvatarBone.UpperChest, 0f, 1.3f);
+            Bone(AvatarBone.Head, 0f, 1.5f);
+            foreach (float side in new[] { -1f, 1f })
+            {
+                bool left = side < 0f;
+                Bone(left ? AvatarBone.LeftUpperArm : AvatarBone.RightUpperArm, side * Width * 0.5f, 1.38f);
+                Bone(left ? AvatarBone.LeftLowerArm : AvatarBone.RightLowerArm, side * ((Width * 0.5f) + 0.25f), 1.38f);
+                Bone(left ? AvatarBone.LeftHand : AvatarBone.RightHand, side * ((Width * 0.5f) + 0.48f), 1.38f);
+            }
+
+            var arm = new ArmShape(0.045f, 0.04f, 0.15f, 0.03f);
+            PartShape?[] torso =
+            {
+                null,
+                null,
+                new PartShape(new Vector3(0f, 0.04f, 0f), new Vector3(0.12f, 0.06f, ChestDepth)),
+            };
+            return new AvatarBodyShape(rest, has, new PartShape(new Vector3(0f, 0.1f, 0f), new Vector3(0.1f, 0.12f, 0.1f)), arm, arm, torso);
+        }
+
+        private static void AssertSame(Quaternion actual, Quaternion expected, string message = null)
+        {
+            Assert.That(Quaternion.Angle(actual, expected), Is.LessThan(0.05f), message);
+        }
+    }
+}

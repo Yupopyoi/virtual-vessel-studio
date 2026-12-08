@@ -15,6 +15,7 @@ namespace VirtualVessel.Avatar
     public sealed class AvatarController
     {
         private readonly IAvatarRig _rig;
+        private readonly AvatarBodyShape _shape;
         private readonly bool _hasNeck;
         private readonly bool _hasUpperChest;
         private readonly IdleMotion _idle;
@@ -36,6 +37,7 @@ namespace VirtualVessel.Avatar
             }
 
             _rig = model.Rig;
+            _shape = model.BodyShape;
             _hasNeck = _rig.Has(AvatarBone.Neck);
             _hasUpperChest = _rig.Has(AvatarBone.UpperChest);
             _idle = new IdleMotion(model.BodyShape);
@@ -100,11 +102,18 @@ namespace VirtualVessel.Avatar
             _hands.Update(frame, mirror, now);
             FaceTarget face = _face.Current;
 
-            // The hands, inferred apart from the body, turn on the arms the body set; the arms then keep
-            // out of the head and torso, hands and all.
+            // The hands, inferred apart from the body, turn on the arms the body set; a hand near the body
+            // goes where the person's is for the avatar's build (7.10), but not from a body tracked without
+            // depth, which cannot tell how far in front of the body it is; the arms then keep out of the
+            // head and torso, hands and all.
             _withHands.CopyFrom(_body.Current);
             HandRetargeting.Apply(ArmSide.Left, _hands.LeftPalm, _hands.LeftPresence, _withHands);
             HandRetargeting.Apply(ArmSide.Right, _hands.RightPalm, _hands.RightPresence, _withHands);
+            if (!armsInFront)
+            {
+                ArmPlacement.Apply(_shape, _withHands, Tracked(_body.LeftArmPresence), Tracked(_body.RightArmPresence), _withHands);
+            }
+
             Quaternion neck = HeadPose.Neck(_withHands.TorsoTop, face.Head);
             _clearance.Update(_withHands, neck, face.Head, armsInFront, now);
             _steady.Update(_clearance.Current, now);
@@ -132,6 +141,12 @@ namespace VirtualVessel.Avatar
             SetFingers(ArmSide.Left, _leftFingers, body[ArmSide.Left.Hand], _hands.LeftFingers);
             SetFingers(ArmSide.Right, _rightFingers, body[ArmSide.Right.Hand], _hands.RightFingers);
             Expressions.Apply(face);
+        }
+
+        /// <summary>How much of an arm, with its forearm, is as tracked rather than hanging or held.</summary>
+        private static float Tracked(BodyMotion.ArmPresence presence)
+        {
+            return presence.Arm * presence.Forearm;
         }
 
         private void SetFingers(ArmSide side, in FingerRest rest, Quaternion hand, FingerPose pose)

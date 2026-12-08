@@ -1,0 +1,267 @@
+using UnityEngine;
+
+namespace VirtualVessel.Avatar
+{
+    /// <summary>
+    /// Puts a hand near the body where the person's is, for the avatar's build (avatar detailed design 7.10).
+    /// Pointing the bones alone (7.1) puts the hand of an avatar with shorter arms and a longer torso than the
+    /// person's elsewhere: folded arms sat at the belly instead of the chest (the user's recording,
+    /// 2026-12-08). Here the person's wrist is found from the tracked directions and a person's build, as
+    /// shares of the shoulder width across, of the shoulders-to-hips length up and down, and of the chest's
+    /// depth front to back, from the middle of the shoulders in the torso's frame; the same shares of the
+    /// avatar's body give where its wrist goes, and the upper arm and forearm bend to reach it (two-bone IK),
+    /// the elbow on the side the tracked elbow is. Only near the torso: from <see cref="StartMeters"/> away
+    /// from it the hand comes in to all of it at <see cref="FullMeters"/>; farther, the arm points as tracked,
+    /// as before. Only with the elbow bent, too (<see cref="Bent"/>): a hand that rests against the body, as
+    /// in folded arms or on the hips, bends it, while an arm hanging relaxed is straight and stays straight,
+    /// where its hand would otherwise be pulled up to the person's share on an avatar with longer arms. Pure: only the caller's buffer is written, and nothing is allocated (CLAUDE.md 23).
+    /// </summary>
+    /// <remarks>
+    /// The person's build is a typical one, as shares of the distance between the shoulder joints, close to
+    /// the user's on the recording (upper arm 0.63-0.69, forearm 0.63-0.70): the hips were out of the camera
+    /// on the whole recording, so their height is a typical share, and the limbs' measured lengths spread by
+    /// about a fifth with the tracked depth. The scale drops out, as only shares are mapped.
+    /// </remarks>
+    public static class ArmPlacement
+    {
+        /// <summary>How far from the torso, in meters on the person, a hand begins to be placed.</summary>
+        public const float StartMeters = 0.15f;
+
+        /// <summary>How near the torso, in meters on the person, a hand is placed fully.</summary>
+        public const float FullMeters = 0.05f;
+
+        /// <summary>How far the elbow bends, between the upper arm and the forearm, before a hand begins to be placed.</summary>
+        public const float StraightDegrees = 30f;
+
+        /// <summary>How far the elbow bends for a hand to be placed fully.</summary>
+        public const float BentDegrees = 60f;
+
+        // A person's build, as shares of the distance between the shoulder joints.
+        private const float UpperArmShare = 0.65f;
+        private const float ForearmShare = 0.68f;
+
+        // From the shoulders down to the hip joints: MediaPipe's own guess of the user's hips, out of the
+        // image, was 1.41 on the recording.
+        private const float TorsoShare = 1.4f;
+
+        // Half the chest's depth.
+        private const float ChestDepthShare = 0.33f;
+
+        // Half the width counted as the torso's for the distance to it, out to the upper arms beside it:
+        // folded hands hold the other arm, out past the chest's sides.
+        private const float TorsoWidthShare = 0.6f;
+
+        // The torso's top, above the shoulder line, for the distance to it.
+        private const float TorsoTopShare = 0.15f;
+
+        // Room in front of the chest, for the distance to the torso, for forearms folded on it: on the user's
+        // recording the folded wrists were 0.64-1.0 of the shoulder width in front of the shoulder line.
+        private const float FoldedShare = 0.3f;
+
+        // The distance between a person's shoulder joints, in meters, to read the distances above in meters.
+        private const float ShoulderMeters = 0.33f;
+
+        /// <summary>
+        /// Writes <paramref name="pose"/> into <paramref name="into"/> with each arm's hand placed as far as its
+        /// weight, from 0 (as tracked) to 1; <paramref name="into"/> may be <paramref name="pose"/>. Without a
+        /// shape that has the hips and both upper arms, the pose is copied as it is.
+        /// </summary>
+        /// <param name="leftWeight">How much of the left arm is tracked: its presence, the arm's times the forearm's.</param>
+        public static void Apply(AvatarBodyShape shape, BodyTarget pose, float leftWeight, float rightWeight, BodyTarget into)
+        {
+            into.CopyFrom(pose);
+            if (shape == null || !shape.Has(AvatarBone.Hips) || !shape.Has(AvatarBone.LeftUpperArm) || !shape.Has(AvatarBone.RightUpperArm))
+            {
+                return;
+            }
+
+            Build build = Build.Of(shape);
+            if (build.Width <= 0f || build.Torso <= 0f)
+            {
+                return;
+            }
+
+            var top = new PoseChain(shape.Rest(AvatarBone.Hips));
+            top = top.Then(shape, AvatarBone.Spine, pose[UpperBodyBone.Spine]);
+            top = top.Then(shape, AvatarBone.Chest, pose[UpperBodyBone.Chest]);
+            top = top.Then(shape, AvatarBone.UpperChest, pose[UpperBodyBone.UpperChest]);
+            Vector3 left = Shoulder(shape, top, ArmSide.Left, pose);
+            Vector3 right = Shoulder(shape, top, ArmSide.Right, pose);
+            Vector3 middle = (left + right) * 0.5f;
+            Quaternion torso = pose.TorsoTop;
+            PlaceArm(shape, build, ArmSide.Left, left, middle, torso, leftWeight, pose, into);
+            PlaceArm(shape, build, ArmSide.Right, right, middle, torso, rightWeight, pose, into);
+        }
+
+        /// <summary>
+        /// Where a person's wrist is, as shares of the shoulder width from the middle of the shoulders, in the
+        /// torso's frame (+X the avatar's right, +Y up, +Z front), from the arm's directions in it. Pure.
+        /// </summary>
+        public static Vector3 PersonWrist(bool left, Vector3 upperArm, Vector3 forearm)
+        {
+            return new Vector3(left ? -0.5f : 0.5f, 0f, 0f) + (upperArm.normalized * UpperArmShare) + (forearm.normalized * ForearmShare);
+        }
+
+        /// <summary>
+        /// How much a hand at <paramref name="wrist"/> (shares, as <see cref="PersonWrist"/> gives) is placed:
+        /// 0 from <see cref="StartMeters"/> away from the person's torso, 1 within <see cref="FullMeters"/>,
+        /// eased between. Pure.
+        /// </summary>
+        public static float Nearness(Vector3 wrist)
+        {
+            float x = Mathf.Max(0f, Mathf.Abs(wrist.x) - TorsoWidthShare);
+            float y = Mathf.Max(0f, Mathf.Max(wrist.y - TorsoTopShare, -TorsoShare - wrist.y));
+            float z = Mathf.Max(0f, wrist.z > 0f ? wrist.z - ChestDepthShare - FoldedShare : -wrist.z - ChestDepthShare);
+            float meters = new Vector3(x, y, z).magnitude * ShoulderMeters;
+            float share = Mathf.Clamp01((StartMeters - meters) / (StartMeters - FullMeters));
+            return share * share * (3f - (2f * share));
+        }
+
+        /// <summary>
+        /// How much an arm is bent for its hand to be placed: 0 to <see cref="StraightDegrees"/> between the
+        /// upper arm and the forearm, 1 from <see cref="BentDegrees"/>, eased between. Pure.
+        /// </summary>
+        public static float Bent(Vector3 upperArm, Vector3 forearm)
+        {
+            float share = Mathf.Clamp01((Vector3.Angle(upperArm, forearm) - StraightDegrees) / (BentDegrees - StraightDegrees));
+            return share * share * (3f - (2f * share));
+        }
+
+        /// <summary>
+        /// The upper arm's and forearm's directions that reach from <paramref name="shoulder"/> to
+        /// <paramref name="target"/> with an upper arm <paramref name="upper"/> and forearm
+        /// <paramref name="lower"/> long, the elbow bent toward <paramref name="hint"/>; a target out of
+        /// reach is reached for straight, or with the arm folded as far as it goes. Null when the target is at
+        /// the shoulder or the hint points at it. Pure.
+        /// </summary>
+        public static (Vector3 Upper, Vector3 Lower)? Reach(Vector3 shoulder, Vector3 target, float upper, float lower, Vector3 hint)
+        {
+            Vector3 toTarget = target - shoulder;
+            float distance = toTarget.magnitude;
+            if (distance < 1e-5f || upper <= 0f || lower <= 0f)
+            {
+                return null;
+            }
+
+            Vector3 along = toTarget / distance;
+            Vector3 side = hint - (along * Vector3.Dot(hint, along));
+            if (side.sqrMagnitude < 1e-8f)
+            {
+                return null;
+            }
+
+            side.Normalize();
+            distance = Mathf.Clamp(distance, Mathf.Abs(upper - lower) + 1e-4f, upper + lower - 1e-4f);
+
+            // The law of cosines gives the shoulder's angle between the target and the upper arm.
+            float cosine = Mathf.Clamp(((upper * upper) + (distance * distance) - (lower * lower)) / (2f * upper * distance), -1f, 1f);
+            float sine = Mathf.Sqrt(1f - (cosine * cosine));
+            Vector3 upperDirection = (along * cosine) + (side * sine);
+            Vector3 elbow = upperDirection * upper;
+            return (upperDirection, ((along * distance) - elbow).normalized);
+        }
+
+        /// <summary>
+        /// How far in front of the avatar's chest's middle a person's wrist <paramref name="z"/> in front of
+        /// theirs goes: within the chest, the same share of its depth, so a hand on it is on the avatar's; out
+        /// of it, the same distance from its surface for the avatar's build, as the forearms are.
+        /// </summary>
+        private static float Depth(float z, Build build)
+        {
+            float inside = Mathf.Abs(z);
+            float depth = inside <= ChestDepthShare
+                ? inside * build.ChestDepth / ChestDepthShare
+                : build.ChestDepth + ((inside - ChestDepthShare) * build.Width);
+            return z < 0f ? -depth : depth;
+        }
+
+        private static Vector3 Shoulder(AvatarBodyShape shape, PoseChain top, ArmSide side, BodyTarget pose)
+        {
+            return top.Then(shape, side.ShoulderBone, pose[side.Shoulder]).Then(shape, side.UpperArmBone, pose[side.UpperArm]).At;
+        }
+
+        private static void PlaceArm(AvatarBodyShape shape, Build build, ArmSide side, Vector3 shoulder, Vector3 middle, Quaternion torso, float weight, BodyTarget pose, BodyTarget into)
+        {
+            if (weight <= 0f || !shape.Has(side.LowerArmBone) || !shape.Has(side.HandBone))
+            {
+                return;
+            }
+
+            Vector3 rest = PoseRetargeting.RestDirection(side.IsLeft);
+            Quaternion fromTorso = Quaternion.Inverse(torso);
+            Vector3 tracked = pose[side.UpperArm] * rest;
+            Vector3 wrist = PersonWrist(side.IsLeft, fromTorso * tracked, fromTorso * (pose[side.LowerArm] * rest));
+            float share = Mathf.Clamp01(weight) * Nearness(wrist) * Bent(tracked, pose[side.LowerArm] * rest);
+            if (share <= 0f)
+            {
+                return;
+            }
+
+            var mapped = new Vector3(wrist.x * build.Width, wrist.y * build.Torso / TorsoShare, build.ChestZ + Depth(wrist.z, build));
+            Vector3 upperRest = shape.Rest(side.LowerArmBone) - shape.Rest(side.UpperArmBone);
+            Vector3 lowerRest = shape.Rest(side.HandBone) - shape.Rest(side.LowerArmBone);
+            if (!(Reach(shoulder, middle + (torso * mapped), upperRest.magnitude, lowerRest.magnitude, tracked) is (Vector3 upper, Vector3 lower) reached))
+            {
+                return;
+            }
+
+            Vector3 upperNow = pose[side.UpperArm] * upperRest.normalized;
+            Vector3 lowerNow = pose[side.LowerArm] * lowerRest.normalized;
+            Quaternion upperTurn = Quaternion.FromToRotation(upperNow, Vector3.Slerp(upperNow, reached.Upper, share));
+            Quaternion lowerTurn = Quaternion.FromToRotation(lowerNow, Vector3.Slerp(lowerNow, reached.Lower, share));
+            into[side.UpperArm] = upperTurn * pose[side.UpperArm];
+            into[side.LowerArm] = lowerTurn * pose[side.LowerArm];
+            into[side.Hand] = lowerTurn * pose[side.Hand];
+        }
+
+        /// <summary>The avatar's body as the placement maps onto it, from the reference pose.</summary>
+        private readonly struct Build
+        {
+            private Build(float width, float torso, float chestDepth, float chestZ)
+            {
+                Width = width;
+                Torso = torso;
+                ChestDepth = chestDepth;
+                ChestZ = chestZ;
+            }
+
+            /// <summary>The distance between the upper arms' bones.</summary>
+            public float Width { get; }
+
+            /// <summary>From the middle of the upper arms' bones down to the thighs' (the hips' without them).</summary>
+            public float Torso { get; }
+
+            /// <summary>Half the chest's depth.</summary>
+            public float ChestDepth { get; }
+
+            /// <summary>How far the chest's middle is in front of the shoulders'.</summary>
+            public float ChestZ { get; }
+
+            public static Build Of(AvatarBodyShape shape)
+            {
+                Vector3 left = shape.Rest(AvatarBone.LeftUpperArm);
+                Vector3 right = shape.Rest(AvatarBone.RightUpperArm);
+                Vector3 middle = (left + right) * 0.5f;
+                float width = Vector3.Distance(left, right);
+                float hips = shape.Has(AvatarBone.LeftUpperLeg) && shape.Has(AvatarBone.RightUpperLeg)
+                    ? (shape.Rest(AvatarBone.LeftUpperLeg).y + shape.Rest(AvatarBone.RightUpperLeg).y) * 0.5f
+                    : shape.Rest(AvatarBone.Hips).y;
+                float depth = width * ChestDepthShare;
+                float chestZ = 0f;
+                for (int i = AvatarBodyShape.TorsoBones.Count - 1; i >= 1; i--)
+                {
+                    // The upper chest, else the chest: the part the arms fold in front of.
+                    AvatarBone bone = AvatarBodyShape.TorsoBones[i];
+                    if (shape.Has(bone) && shape.Torso(i) is PartShape part)
+                    {
+                        depth = part.Radii.z;
+                        chestZ = shape.Rest(bone).z + part.Center.z - middle.z;
+                        break;
+                    }
+                }
+
+                return new Build(width, middle.y - hips, depth, chestZ);
+            }
+        }
+    }
+}
