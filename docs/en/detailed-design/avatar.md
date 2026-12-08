@@ -116,7 +116,9 @@ flowchart LR
 | `FaceMotion` | Class | Interpolation between face observations and handling a lost face (7.3, 8.4; timing in `ObservationClock`) |
 | `HeadPose` | Static class | The head's turn: mirroring, the limit, and the neck's share (pure functions, 7.1) |
 | `AvatarBodyShape` | Class | The model's body in the reference pose: bone positions, the head's ellipsoid, the torso's parts, the arms' thickness. Measured at load (7.6) |
-| `ArmClearance` | Static class | Keeps the arms out of the head and torso by turning them in depth (pure functions, 7.6) |
+| `ArmClearance` | Static class | Keeps the arms out of the head and torso by turning them in depth, out of the hips and thighs, and out of each other (pure functions, 7.6) |
+| `ArmPlacement` | Static class | Puts a hand near the body where the person's is, for the avatar's build, with two-bone IK (pure functions, 7.10) |
+| `PoseChain` | Struct | Walks the bones from the hips for a pose: where each bone is in the root's space (pure, 7.6, 7.10) |
 | `HandRetargeting` | Static class | The hand's turn and the forearm's twist from the palm (pure functions, 7.7) |
 | `HandMotion` | Class | Interpolating between palm and finger observations, and handling a lost hand (7.5, 7.7) |
 | `FingerPose` | Class | One hand's finger angles: the bend at each joint and the spread. Reused every frame (7.5) |
@@ -529,7 +531,7 @@ In VRM, the author writes the conditions for using the avatar (who may use it as
 | Fingers | The flexion angle of each joint (7.5) | The palm |
 
 - Neck and head (step 4, `HeadPose`): person space and the avatar's root space have the same axes (+X right, +Y up, +Z front), so the rotation is used as it is. Mirrored, it is reflected through the plane X = 0 (turning sideways and tilting go the other way; nodding stays the same). In root space the head gets the whole turn and the neck 40% of it, so the head turns the remaining 60% relative to the neck. Turns beyond 75° are stopped, because the face is then mostly out of the camera's view and the values are unreliable.
-- Only rotations are applied, not positions. So even if the avatar's and the user's bodies differ (arm length and so on), the bone directions are the same (absorbing body-size differences, system design 7.6). Movements that need matching positions, such as touching the face with a hand, are considered later with IK (solving rotations from joint positions) together with full body (chapter 17).
+- Only rotations are applied, not positions. So even if the avatar's and the user's bodies differ (arm length and so on), the bone directions are the same (absorbing body-size differences, system design 7.6). The exception is a hand near the torso with the elbow bent, as in folded arms or a hand on the hips: it goes to where the person's is for the avatar's build, with IK (7.10; the user's decision, 2026-12-08). Other movements that need matching positions, such as touching the face with a hand, are considered together with full body (chapter 17).
 - The computation is done by `PoseRetargeting` (pure functions): the input is the body and hands of `TrackingFrame`, mirroring, and profile corrections; the output is an array of rotations per bone (passed in by the caller, to avoid per-frame allocations).
 
 ### 7.2 Upper Body (BodyRange.UpperBody)
@@ -667,6 +669,7 @@ Only directions are carried over (7.1), so on an avatar built differently from t
   - Each mesh point is grouped by following the bone that moves it most up to the first humanoid bone (sleeves with the arms, hair and ears with the head).
   - The head is an ellipsoid around the head's points, leaving out hair hanging below the neck.
   - The torso is an upright elliptic cylinder around the points of each of Spine, Chest, and Upper Chest, turning with its bone; a bone with fewer than 20 points is not measured.
+  - The hips, with the thighs and what hangs from them (a skirt is skinned to the hips or to the thighs), are four upright elliptic cylinders stacked without gaps, each a quarter of their height around its own points, so a flaring skirt keeps its shape (`AvatarBodyShape.Hips`, `HipsBands`). They stay where they rest on the hips: the hips turn and shift only 1 to 2° and 1 cm while standing (7.9).
   - For sizes, the outermost 5% of points at each end of each axis are left out.
   - An arm's thickness is the median distance from the bone along its middle; an arm without a mesh takes a share of the upper arm's length.
   - When it cannot be measured, it is `null` and the arms stay as tracked.
@@ -675,12 +678,14 @@ Only directions are carried over (7.1), so on an avatar built differently from t
 - Turning changes only the depth: an arm turns within the plane containing it and the camera's axis, keeping its direction on the camera's image, because tracking is least sure of depth (tracking detailed design 8.4).
   1. The upper arm turns about the shoulder when it enters the head, or when the elbow enters the torso.
   2. The forearm turns about the elbow when the forearm or hand still enters the head or torso.
+  3. The hips and thighs: the forearm or hand counts as entering from any side, as a hand beside a skirt shows sunk in it (a sleeve against the torso's side is cloth on cloth, which looks right). The forearm turns about the elbow first, then, if still needed, the whole arm about the shoulder. Across the front or back it turns forward or back; at a side it goes out sideways, the only way out there, but only for a forearm within 45° of pointing down (60° once going sideways): a forearm across the front low on the belly would only swing about in front of the hips. The way is kept until another side is clearly nearer (by 0.2 of the band's size).
+  4. Each other: when the forearms come within each other's thickness, or one hand meets the other forearm, the arm in front where they meet comes further forward, first as a whole about its shoulder, then its forearm about its elbow, until it passes in front of the other. Each forearm counts only to three quarters of its length, and hands do not count against each other, so clasped hands are not pushed apart. Once crossing, a 1.5 cm gap is kept. The arm in front is kept until the other is more than 5 cm ahead.
 - Front or back: the limb turns forward when its end is in front of the center of the part entered, else back. The side is kept until the end moves more than 5 cm to the other side (`ArmClearance.ClearanceSides`); the other side is tried only when the first cannot clear. The least angle is found by halving (12 times).
 - 2D (tracking detailed design 8.6): the arms always go in front of the body (`frontOnly`).
 - Limits: up to 60°, and no closer than 5° to the camera's axis. A head the shoulder is in, or a part the elbow is in, is left out.
 - Timing (`ClearanceMotion`): the turn added eases with a time constant of 0.08 s; the tracked motion itself is followed without delay.
 - The head and the torso's parts move with the torso's rotation and the head's turn (`FaceTarget.Head`). `AvatarController` applies it to `BodyMotion`'s output every frame; `AvatarController.Body` is the pose after it.
-- Known limits: poses depth alone cannot clear (a forearm crossing over the head) stay inside; when the side changes, the arm moves over 0.1–0.2 s; the arms are not kept out of each other, the hips, or the legs.
+- Known limits: poses depth alone cannot clear (a forearm crossing over the head) stay inside; when the side changes, the arm moves over 0.1–0.2 s; the arms are not kept out of the lower legs; clothes skinned to the lower legs are not measured; a tail on the hips widens the bands behind them.
 
 Why it is so, and the methods compared on recordings: [decisions/avatar-motion.md](../decisions/avatar-motion.md) (7.6).
 
@@ -697,7 +702,7 @@ Step 6, part 1.
 - A hand bent until its back lies along the forearm has no twist to read: below a sine of 0.2 between them the twist is not read, from 0.5 fully.
 - The shown palm turns no faster than 540° a second (`HandMotion.MaxDegreesPerSecond`).
 - The hands are inferred apart from the body, so `HandMotion` has the face's timing (7.3, 8.4): interpolated, held 0.5 s when lost, back to following the forearm over 1 s, in again over 0.2 s.
-- `AvatarController` turns the hands after the body's motion, then keeps the arms out of the head and torso (7.6).
+- `AvatarController` turns the hands after the body's motion, places a hand near the body (7.10), then keeps the arms out of the head and torso (7.6).
 
 Why it is so, and the measurements behind it: [decisions/avatar-motion.md](../decisions/avatar-motion.md) (7.7).
 
@@ -724,6 +729,29 @@ Without leg tracking, the lower body stood still in the arms-down reference pose
 - The movements continue without tracking and while it is lost.
 - On a model without the hips or both legs' bones, the hips and legs stay still and only the breathing moves.
 - `AvatarController` multiplies the breathing into each bone's rotation as it sets the upper body, then `IdleMotion.Apply` sets the hips and legs. It is a few dozen rotations a frame, with no allocation.
+
+### 7.10 Putting a Hand Near the Body Where the Person's Is (ArmPlacement)
+
+Pointing the bones alone (7.1) puts the hand of an avatar built differently from the person somewhere else: on the user's recording, folded arms sat in front of the belly instead of the chest, and the hands went through the other sleeve (2026-12-08). A hand near the body now goes where the person's is, for the avatar's build (the user's decision, 2026-12-08: "the same as a person moves").
+
+- The person's wrist: from the tracked directions of the upper arm and forearm and a typical person's build, as shares of the distance between the shoulder joints (upper arm 0.65, forearm 0.68, shoulders to hip joints 1.4, half the chest's depth 0.33), from the middle of the shoulders in the torso's frame (`ArmPlacement.PersonWrist`). Only shares are mapped, so the person's size drops out.
+- The avatar's wrist goes to the same shares of its own body: across, of the distance between its upper arms' bones; up and down, of the length from them to its thighs' bones (the hips' without them); front to back, of half the depth of the upper chest's part (7.6; else the chest's) within the chest, and past its surface the same distance for the avatar's width, so a hand on the chest is on the avatar's and the forearms reach as far.
+- The arm reaches it by two-bone IK (law of cosines, as the legs in 7.9): the elbow bends toward the side the tracked upper arm points, the bones keep their lengths, and a target out of reach is reached for straight (`ArmPlacement.Reach`). Each bone turns by the least swing from its tracked direction, keeping its twist, and the hand turns with the forearm.
+- Only near the torso with the elbow bent, eased in, so arms away from the body (sideways, raised, waving) point as tracked:
+
+| Condition | None | Full |
+|---|---|---|
+| Distance of the person's wrist from the torso (`Nearness`; out to the upper arms beside it, 0.6 of the shoulder width to each side, from 0.15 above the shoulder line down to the hips, the chest's depth behind, and in front of it 0.3 more for folded forearms; in meters for 0.33 m shoulders) | 15 cm | 5 cm (the user's decision) |
+| Elbow bend, between upper arm and forearm (`Bent`) | 30° | 60° |
+| How much of the arm and forearm is tracked (`BodyMotion` presences, 7.3) | 0 | 1 |
+
+- An arm hanging relaxed beside the body is straight, so it stays as tracked: with the person's share, the hand of an avatar with longer arms would be pulled up and the elbow bent.
+- Not for a body tracked without depth (2D, tracking detailed design 8.6): how far a hand is in front of the body is not known.
+- Order: `AvatarController` turns the hands (7.7), places the hands, keeps the arms out of the body and each other (7.6), and limits how fast they turn (7.8). Placing first lets the clearance keep a placed hand from sinking in.
+- When the hips are out of the camera image, as on the user's recording, their place is the typical share; with the hands out of it too, the elbows and wrists are MediaPipe's guess, which no placement can make right. The README and the camera's help ask for the waist in view to fold the arms or put the hands on the hips.
+- Pure functions with no allocation; a few vectors and rotations per arm a frame.
+
+Measurements: [decisions/avatar-motion.md](../decisions/avatar-motion.md) (7.6, 7.10).
 
 ---
 
@@ -854,6 +882,8 @@ Tests for the hands and the forearms' twist (2026-10-24): `HandRetargetingTests`
 
 Tests for keeping the arms out of the head and torso (2026-10-24): `ArmClearanceTests` (EditMode: a forearm across the face turns in depth at the elbow, forward when in front and back when behind; an upper arm toward the head turns back at the shoulder; folded arms come forward; an elbow in the chest comes forward at the shoulder; each keeping the direction seen from the camera; the side kept until the forearm is clearly on the other; the added turn easing in and out; arms clear of the body, or no shape, stay as they are; a shoulder inside the head is not turned; the ellipsoid moves with the head; `AvatarController` sets the pose it shows on the bones; the head's and torso's shapes are measured from mesh points, leaving out hair below the neck), `VrmLoaderTests.Body_KeepsTheArmsOutOfTheHeadAndTorso` (the shape measured on three real models; a forearm across the face kept out of the head on the model's own bones; resting arms not moved; folded arms kept out of the chest), `VrmRecordingTests.Body_OnTheRecordings_ClearanceMovesTheArmsSmoothly` (on the developer's recordings: how often and how far the arms are turned, how much shows on the image, what stays inside, and the jumps added).
 
+Tests for the arms against each other and the hips, and placing the hands (2026-12-08): `ArmClearanceTests` (EditMode: crossed forearms pass one in front of the other, looking the same from the camera; clasped hands are not pushed apart; a hand hanging into a wide skirt goes out sideways at the elbow, not in depth; a hand sinking into the front of the skirt comes forward; the way out is kept until another side is clearly nearer; the hips and thighs are measured in bands that stack, widening with the skirt), `ArmPlacementTests` (EditMode: folded arms put the hand at the same shares of the avatar's body; an arm away from the body, not tracked, or hanging straight stays as it is; the nearness eases in from 15 to 5 cm; the reach keeps the bones' lengths and bends toward the hint), `VrmLoaderTests.Body_KeepsTheArmsOutOfTheHeadAndTorso` (logs the hips' bands of the three models).
+
 Tests made in step 5: `AvatarBodyTests` (EditMode: arms sideways, down, and forward, the elbow bent forward or up, mirroring, the torso's tilt and limit, how shoulders rise, unseen arms, a lost arm holding and then hanging, a hidden wrist keeping the forearm's bend, the rest pose without tracking, `AvatarController` and the neck), `AvatarRecordingTests` (EditMode, Explicit, on the developer's recordings), `VrmLoaderTests.Body_PointsTheModelsOwnArms_AndAppliesWithinItsBudget` (on real models, the arm and forearm bones point as observed, and the application time).
 
 Tests made in step 4: `AvatarFaceTests` (EditMode: response curves, fitting a part convention and the part values (a closed smile that keeps the eyes open, i and e, brows), the Expression Signal (feelings, eyes, mouth, sides, neutral, the same values part by part and whole-face), both eyes and winks, the mouth's shares and a closed mouth, feelings, gaze, tuning, mirroring and limiting the head, interpolation and a lost face, substituting blinks, `AvatarController`), `AvatarServiceTests` (the head turn from tracking, the mirroring option, applying and saving tuning), `VrmLookTests` (from a share of the eye range to angles), `VrmLoaderTests.Face_TurnsTheHead_MovesTheFace_AndAppliesWithinItsBudget` (head, expressions, gaze, and application time on real models). UI: `AvatarCardPanelTests` (the face tuning Card) and `LiveSetupPanelTests` (movement speed).
@@ -906,7 +936,7 @@ Assets/VirtualVessel/Avatar/
 │  │                        AvatarProfile, AvatarSettings, AvatarEntry, AvatarLicense, AvatarModelInfo,
 │  │                        BlendShapeFaceShapes, RigBones, AvatarBodyMeasure (shared by VRM and VRChat; AvatarBodyMeasure measures the body right after loading, 7.6)
 │  ├─ Loading/              IAvatarLoader, AvatarProblem, AvatarFileCheck, AvatarImporter, AvatarStore
-│  ├─ Pose/                 AvatarRestPose, HeadPose, PoseRetargeting, BodyTarget, ArmSide, AvatarBodyShape, ArmClearance, PlacedPart, HandRetargeting,
+│  ├─ Pose/                 AvatarRestPose, HeadPose, PoseRetargeting, BodyTarget, ArmSide, AvatarBodyShape, ArmClearance, ArmPlacement, PoseChain, PlacedPart, HandRetargeting,
 │  │                        FingerPose, FingerRetargeting
 │  ├─ Expression/           ExpressionCurve, ExpressionMapping, FaceFeatures, ExpressionController, ExpressionSignal, FaceTarget, FaceTuning, FacePart, FacePartProfile
 │  └─ Runtime/              AvatarController, FaceMotion, BodyMotion, HandMotion, ClearanceMotion, SteadyMotion, MotionTiming,
@@ -936,13 +966,13 @@ Assets/VirtualVessel/Avatar/
 | A VRM model for tests | Checked with the user's samples (outside the repository, in `E:\VirtualVessel\samples\`; two VRM 1.0 models and one 0.x model). After conversion, the 0.x model passed the tests of bones, root-space rotation, expressions, and disposal. Decided (2026-10-25): the user's own model `otoha-chan.vrm`, re-exported with a license that allows redistribution and modification, is in the repository at `tests/samples/` in Git LFS (`tests/samples/README.md`). The VRM tests use it where the developer's own set is not found. They stay Explicit until Unity runs in CI |
 | Models without a thumbnail | "No image" is shown for now. Capturing one at load is considered if wanted |
 | How models of different heights are framed | Decided: the avatar frame (Stage detailed design 7.2) chooses the part shown as a fraction of the height; the model's height is `IAvatarService.Height` (6.5) |
-| Position matching such as touching the face (IK) | Considered together with full body |
+| Position matching such as touching the face (IK) | A hand near the torso is placed (7.10, 2026-12-08). Touching the face is considered together with full body |
 | Setting the arm-down angle in the profile (`pose.armDownAngle`, 6.3) | Not built; the default 70° for now. Added to profile loading and the avatar Card if, for example, a model's arms sink into its body |
 | Depth estimation (tracking detailed design 8.4) | Decided: four methods were compared on recordings, and a correction straightening arms that point at the camera was added (tracking detailed design 8.4). The avatar's elbow bend in "arms forward" went from a median of 40° to 6°. Awaiting the camera check. The earlier **known issue** (the user's camera check, 2026-10-22): an arm thrust forward does not straighten. In the recording "arms forward", the elbow bends 33–40° at the median and the wrist is only 36–39 cm ahead of the shoulder for an arm about 43–45 cm long: MediaPipe underestimates the depth. Fixed by working the depth out again from bone lengths (8.4) |
 | The forearm's twist (the palm's direction) | Addressed: the hand and forearm turn from the palm (7.7; step 6, part 1, 2026-10-24). Awaiting the camera check. Before: added with the hands in step 6; the forearm kept the upper arm's twist. **Known issue** (same check): the elbow seems to bend the wrong way. The forearm does point at the wrist, so the cause is mainly the twist of the forearm and hand (the palm's direction). On a nearly straight arm, the bend from depth errors also makes the upper arm's twist unsteady, so depth estimation should reduce it too. The order is depth estimation, then step 6 (user's decision, 2026-10-22) |
 | Checking the upper body (2026-10-22, the user's camera) | Mirroring has the sides right. The arms with the hands behind the head pass. The arms' direction and bending have the two issues above |
 | Arms sinking into the head (2026-10-24, the user's camera) | Addressed: the arms are kept out of the head (7.6). The user checked it with the camera and accepted it (same day) |
-| Arms sinking into the torso (arms folded in front of the chest, for example) | Addressed: the arms are kept out of the torso too (7.6; the user's request, 2026-10-24). Awaiting the camera check. The arms are not kept out of each other, the hips, or the legs |
+| Arms sinking into the torso (arms folded in front of the chest, for example) | Addressed: the arms are kept out of the torso too (7.6; the user's request, 2026-10-24); out of each other and the hips and thighs, and folded hands placed at the person's height (7.6, 7.10; the user's request, 2026-12-08). Awaiting the camera check |
 | Perfect Sync (models with the 52 ARKit expressions) | After v0.1.0 |
 | Saving the part convention to the Avatar Profile (system design 7.12) | For now it is decided from the shape names each time a model loads (7.4). When a Setup screen lets the user choose the expression mapping, it is decided at registration and saved |
 | Puffing the cheeks | MediaPipe's `CheekPuff` hardly responds, and VRM has no standard expression for it. The three samples (VRoid) have neither such an expression nor a blend shape for it. Considered together with Perfect Sync (user's request, 2026-10-21) |

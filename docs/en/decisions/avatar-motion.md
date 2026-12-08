@@ -188,3 +188,16 @@ At the last step of the upper body, an arm bone (upper arm, forearm, hand) turns
 - The amounts are per avatar (where the sway is; a calm character and a lively one can differ) and start subtle (the user's decisions). At first there was one amount; after the demo the user asked for breathing, weight shift, and hips follow apart. It had not been released, so the saved form was replaced as is.
 - In a demo (Editor, 2026-12-08) the user accepted the motion ("the motion is OK too").
 - The motion is a pure function of the time rather than random: the same time gives the same pose, and tests check the intervals (6 to 12 seconds), no jumps between frames, and the feet staying on the floor (under 1 mm) (`IdleMotionTests`).
+
+## 7.6, 7.10 Arms Against Each Other and the Hips, and Placing the Hands (2026-12-08)
+
+- From the user's recording "腕記録" (folding the arms, hands on hips, arms sideways and up) and screen recording, the user chose to fix the arms passing through each other and into the hips and skirt, folded arms sitting low, and asked for "the same as a person moves". The user approved the plan (a summary, not in the repository) and the distances 15 cm to 5 cm.
+- Measured on otoha-chan replaying that recording (Standard smoothing; the probe was not committed):
+  - Arms crossing each other while folded (22–36 s, 840 frames): 276 frames before; 119 cleared to just touching, as the eased turn trails a moving arm by 2.3° on average; 24 with the 1.5 cm gap; 13 with the placement.
+  - Hands in the hips and thighs: 145 frames (folded and hands on hips) before; none in the pure clearance; 41 still over 2° on screen, all while moving.
+  - The hips alone (the Hips bone's points) reached only 8 cm below the hips bone: the skirt is skinned to the thighs, so the thighs' points are measured with the hips. Turning the whole arm first swung it out up to 50° while the wrist, out of the camera, was guessed inside the hips; turning the forearm first, 30°.
+  - Folded hands, as a share of the way from the shoulders to the hips in the torso's frame: the user 0.37, pointing alone 0.43, placed 0.38.
+  - Unchanged where it should be: with the arms sideways and up (4–18 s), the placement changed a bone by over 1° on 15 bone-frames, at most 7.3°, while the hands passed the body. On the developer's recordings, frames with a jump the clearance adds over 5° went from 16 to 15, the largest 11° to 12°; the most an arm moves in a frame stayed 12° (upper arm) and 13° (forearm). Arms touching the body: 116 frames to 74.
+- The person's build is typical, not measured: the hips were out of the camera on the whole recording (visibility median 0.02), and the arms' lengths spread by about a fifth with the tracked depth (median upper arm 0.63–0.69 and forearm 0.63–0.70 of the shoulder width, close to the typical values used).
+- A first version counted a hand within 5 cm of the chest's surface; the tracked folded wrists were 0.64–1.0 of the shoulder width in front of the shoulder line, so it hardly acted. Room for folded forearms in front of the chest, and depth past the chest's surface mapped by width, fixed it.
+- Arms hanging beside the body were bent by the placement on an avatar with arms long for its torso (a test caught it); the elbow-bend condition keeps them straight.
