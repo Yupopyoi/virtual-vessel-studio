@@ -109,7 +109,7 @@ namespace VirtualVessel.Avatar
             _clearance.Update(_withHands, neck, face.Head, armsInFront, now);
             _steady.Update(_clearance.Current, now);
             BodyTarget body = _steady.Current;
-            float amount = Mathf.Clamp(_idle.Amount, 0f, IdlePose.MaxAmount);
+            float amount = IdlePose.Clamp(_idle.Amount);
             float breath = IdlePose.Breath(now);
             for (int i = 0; i < BodyTarget.BoneCount; i++)
             {

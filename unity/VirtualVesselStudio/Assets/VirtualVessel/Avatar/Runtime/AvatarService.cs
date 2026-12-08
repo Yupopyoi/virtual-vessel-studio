@@ -406,6 +406,7 @@ namespace VirtualVessel.Avatar
         {
             old?.Dispose();
             _profile.Open(avatarId, entry.Profile, _model);
+            _controller.IdleAmount = _profile.Profile.IdleMotion;
             ShowOutfits();
             SetCurrent(avatarId);
             _state.Value = AvatarState.Ready;
@@ -443,6 +444,16 @@ namespace VirtualVessel.Avatar
         }
 
         public void SetSway(SwayTuning tuning) => _profile.SetSway(_model, tuning);
+
+        public void SetIdleMotion(float amount)
+        {
+            if (_model == null || _controller == null)
+            {
+                return;
+            }
+
+            _controller.IdleAmount = _profile.SetIdleMotion(_model, amount);
+        }
 
         public void SetExpressionClip(AvatarExpression expression, string clip) => _profile.SetExpressionClip(_model, expression, clip);
 

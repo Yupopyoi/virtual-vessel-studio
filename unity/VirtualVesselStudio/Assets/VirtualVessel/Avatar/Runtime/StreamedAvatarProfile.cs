@@ -83,7 +83,7 @@ namespace VirtualVessel.Avatar
             _saves = saves;
             Profile = profile?.Clone() ?? new AvatarProfile { AvatarId = avatarId };
             Apply(Profile, model);
-            _adjustments.Value = AvatarAdjustments.Of(model, Profile.Sway);
+            _adjustments.Value = AvatarAdjustments.Of(model, Profile.Sway, Profile.IdleMotion);
         }
 
         /// <summary>Writes what is waiting for the avatar leaving the stream, and stops keeping its profile.</summary>
@@ -113,7 +113,7 @@ namespace VirtualVessel.Avatar
         {
             Profile = profile;
             _saves?.Changed(profile.Clone());
-            _adjustments.Value = AvatarAdjustments.Of(model, profile.Sway);
+            _adjustments.Value = AvatarAdjustments.Of(model, profile.Sway, profile.IdleMotion);
             _saved?.Invoke(profile);
         }
 
@@ -151,6 +151,21 @@ namespace VirtualVessel.Avatar
             AvatarProfile profile = Profile.Clone();
             profile.Sway = next;
             Save(profile, model);
+        }
+
+        /// <summary>Keeps <paramref name="amount"/> of the movements of standing still and saves it; returns the amount kept.</summary>
+        public float SetIdleMotion(IAvatarModel model, float amount)
+        {
+            float next = IdlePose.Clamp(amount);
+            if (Profile == null || next == Profile.IdleMotion)
+            {
+                return Profile?.IdleMotion ?? next;
+            }
+
+            AvatarProfile profile = Profile.Clone();
+            profile.IdleMotion = next;
+            Save(profile, model);
+            return next;
         }
 
         public void SetExpressionClip(IAvatarModel model, AvatarExpression expression, string clip)

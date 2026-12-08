@@ -46,6 +46,12 @@ namespace VirtualVessel.Avatar
         private const double ShiftLatestStart = 3.0;
         private const double ShiftSeconds = 1.5;
 
+        /// <summary>The amount within 0 to <see cref="MaxAmount"/>; a value that is not a number counts as the default.</summary>
+        public static float Clamp(float amount)
+        {
+            return float.IsNaN(amount) ? DefaultAmount : Mathf.Clamp(amount, 0f, MaxAmount);
+        }
+
         /// <summary>How far into a breath the chest is at <paramref name="seconds"/>, from 0 (out) to 1 (in).</summary>
         public static float Breath(double seconds)
         {

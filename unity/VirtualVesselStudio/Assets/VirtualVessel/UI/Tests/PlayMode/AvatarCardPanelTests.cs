@@ -594,18 +594,21 @@ namespace VirtualVessel.UI.Tests
             Assert.That(owner.Advanced.resolvedStyle.display, Is.EqualTo(DisplayStyle.Flex), "the group shows once the avatar offers something");
             Assert.That(owner.Advanced.Expanded, Is.False, "closed at first (user's decision, 2026-12-01)");
             Assert.That(AvatarCard.OffersAny(null), Is.False);
-            Assert.That(AvatarCard.OffersAny(new AvatarAdjustments(false, new SwayTuning(), null, null, null)), Is.False, "nothing to tune: no group");
+            Assert.That(AvatarCard.OffersAny(new AvatarAdjustments(false, new SwayTuning(), null, null, null)), Is.True, "every avatar's body motion can be tuned");
             Assert.That(view.Softness.value, Is.EqualTo(30f));
+            Assert.That(view.IdleMotion.value, Is.EqualTo(100f), "the default amount");
             Assert.That(view.ExpressionChoices[AvatarExpression.Happy].value, Is.EqualTo("Smile"));
             Assert.That(view.ExpressionChoices[AvatarExpression.Sad].value, Is.EqualTo(string.Empty), "none");
 
             view.Weight.value = 50f;
+            view.IdleMotion.value = 50f;
             view.ExpressionChoices[AvatarExpression.Sad].value = "Upset";
             view.ExpressionChoices[AvatarExpression.Happy].value = string.Empty;
 
             Assert.That(_avatars.SwaysSet.Last().Softness, Is.EqualTo(0.3f).Within(1e-5f));
             Assert.That(_avatars.SwaysSet.Last().Weight, Is.EqualTo(0.5f).Within(1e-5f));
             Assert.That(_avatars.ClipsSet, Is.EqualTo(new[] { (AvatarExpression.Sad, "Upset"), (AvatarExpression.Happy, (string)null) }));
+            Assert.That(_avatars.IdleMotionsSet, Is.EqualTo(new[] { 0.5f }));
 
             // A VRM avatar has sway but no clips: the expression section goes.
             _avatars.AdjustmentsValue.Value = new AvatarAdjustments(true, new SwayTuning(), null, null, null);
@@ -1171,6 +1174,13 @@ namespace VirtualVessel.UI.Tests
             public void SetSway(SwayTuning tuning)
             {
                 SwaysSet.Add(tuning);
+            }
+
+            public List<float> IdleMotionsSet { get; } = new List<float>();
+
+            public void SetIdleMotion(float amount)
+            {
+                IdleMotionsSet.Add(amount);
             }
 
             public void SetExpressionClip(AvatarExpression expression, string clip)

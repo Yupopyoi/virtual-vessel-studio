@@ -39,6 +39,12 @@ namespace VirtualVessel.Avatar
         /// <summary>The user's change to the avatar's secondary motion; neutral in profiles written before it existed.</summary>
         public SwayTuning Sway { get; set; } = new SwayTuning();
 
+        /// <summary>
+        /// The user's amount of the movements of standing still (avatar detailed design 7.9), 0 to
+        /// <see cref="IdlePose.MaxAmount"/>; profiles written before it existed take the default.
+        /// </summary>
+        public float IdleMotion { get; set; } = IdlePose.DefaultAmount;
+
         /// <summary>What only a VRChat avatar keeps (VRChat avatar import detailed design 6.11); null for other formats.</summary>
         public AvatarVrchatProfile Vrchat { get; set; }
 

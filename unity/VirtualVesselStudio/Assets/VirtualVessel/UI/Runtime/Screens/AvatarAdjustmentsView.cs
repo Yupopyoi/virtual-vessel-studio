@@ -9,8 +9,9 @@ namespace VirtualVessel.UI.Screens
 {
     /// <summary>
     /// The parts of the avatar card for the avatar on the stream that the user can change
-    /// (<see cref="IAvatarService.Adjustments"/>; setup.md 5): the sway of its hair and clothes, and which
-    /// clip each expression shows. Each section shows only when the avatar offers it.
+    /// (<see cref="IAvatarService.Adjustments"/>; setup.md 5): how much it moves while standing still, the
+    /// sway of its hair and clothes, and which clip each expression shows. Each section but the first shows
+    /// only when the avatar offers it.
     /// </summary>
     public sealed class AvatarAdjustmentsView : VisualElement
     {
@@ -30,6 +31,7 @@ namespace VirtualVessel.UI.Screens
         };
 
         private readonly IAvatarService _avatars;
+        private readonly VisualElement _motion;
         private readonly VisualElement _sway;
         private readonly VisualElement _swayPart;
         private SwayTuning _shownSway = new SwayTuning();
@@ -41,6 +43,15 @@ namespace VirtualVessel.UI.Screens
         {
             _avatars = avatars ?? throw new ArgumentNullException(nameof(avatars));
             AddToClassList(UssClass);
+
+            // Every avatar moves while standing still, so this section shows for each one.
+            _motion = Section(AvatarStrings.Motion, AvatarStrings.MotionHelp);
+            IdleMotion = Ui.Slider(AvatarStrings.MotionIdle, 0f, IdlePose.MaxAmount * PercentPerUnit, "%");
+            IdleMotion.HelpKey = AvatarStrings.MotionIdleHelp;
+            IdleMotion.Step = 10f;
+            IdleMotion.RegisterValueChangedCallback(evt => _avatars.SetIdleMotion(evt.newValue / PercentPerUnit));
+            _motion.Add(IdleMotion);
+            Add(_motion);
 
             _sway = Section(AvatarStrings.Sway, AvatarStrings.SwayHelp);
             Softness = Slider(AvatarStrings.SwaySoftness, AvatarStrings.SwaySoftnessHelp, value => SetSway(value, Weight.value));
@@ -75,6 +86,9 @@ namespace VirtualVessel.UI.Screens
             Add(Look);
             Show(null);
         }
+
+        /// <summary>How much the avatar moves while standing still, in percent.</summary>
+        public ValueSlider IdleMotion { get; }
 
         public ValueSlider Softness { get; }
 
@@ -114,6 +128,12 @@ namespace VirtualVessel.UI.Screens
         public void Show(AvatarAdjustments adjustments)
         {
             Look?.Show(adjustments);
+            _motion.style.display = adjustments != null ? DisplayStyle.Flex : DisplayStyle.None;
+            if (adjustments != null)
+            {
+                IdleMotion.SetValueWithoutNotify(adjustments.IdleMotion * PercentPerUnit);
+            }
+
             bool sway = adjustments != null && adjustments.HasSway;
             _sway.style.display = sway ? DisplayStyle.Flex : DisplayStyle.None;
             if (sway)

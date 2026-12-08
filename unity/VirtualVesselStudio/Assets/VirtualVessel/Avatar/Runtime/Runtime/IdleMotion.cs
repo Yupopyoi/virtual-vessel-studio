@@ -46,7 +46,7 @@ namespace VirtualVessel.Avatar
                 return;
             }
 
-            float amount = Mathf.Clamp(Amount, 0f, IdlePose.MaxAmount);
+            float amount = IdlePose.Clamp(Amount);
             float weight = IdlePose.Weight(now);
             Quaternion turn = IdlePose.HipsTurn(torso, weight, amount);
             Vector3 hips = _restHips + IdlePose.HipsShift(weight, amount, _height);

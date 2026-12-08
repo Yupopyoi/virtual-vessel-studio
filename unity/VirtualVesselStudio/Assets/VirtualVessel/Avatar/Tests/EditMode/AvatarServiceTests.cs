@@ -461,6 +461,30 @@ namespace VirtualVessel.Avatar.Tests
         }
 
         [Test]
+        public async Task TheBodyMotion_IsSavedWithTheAvatar_AndMovesItAtOnceAndAtTheNextStart()
+        {
+            _service = await StartAsync();
+            AvatarImportResult result = await _service.ImportAsync(Source(), null, CancellationToken.None);
+
+            Assert.That(_service.Adjustments.Value.IdleMotion, Is.EqualTo(IdlePose.DefaultAmount));
+            Assert.That(_service.Controller.IdleAmount, Is.EqualTo(IdlePose.DefaultAmount));
+
+            _service.SetIdleMotion(5f);
+
+            Assert.That(_service.Controller.IdleAmount, Is.EqualTo(IdlePose.MaxAmount), "held within range, used at once");
+            Assert.That(_service.Adjustments.Value.IdleMotion, Is.EqualTo(IdlePose.MaxAmount));
+            Assert.That(AvatarEntries.Find(_service.Avatars.Value, result.Entry.Id).Profile.IdleMotion, Is.EqualTo(IdlePose.MaxAmount));
+
+            _service.SetIdleMotion(0f);
+            await _service.ShutdownAsync(CancellationToken.None);
+            _service.Dispose();
+            _service = await StartAsync();
+
+            Assert.That(_service.Controller.IdleAmount, Is.EqualTo(0f), "0 is kept: the body held still");
+            Assert.That(_service.Adjustments.Value.IdleMotion, Is.EqualTo(0f));
+        }
+
+        [Test]
         public async Task MaterialLooksAndMeshes_AreSavedWithTheAvatar_AndGivenToItAtTheNextStart()
         {
             _service = await StartAsync();

@@ -191,6 +191,21 @@ namespace VirtualVessel.Avatar.Tests
         }
 
         [Test]
+        public async Task AProfileWrittenBeforeTheBodyMotion_TakesItsDefault()
+        {
+            AvatarImportResult result = await Importer().ImportAsync(WriteSource("a.vrm", s_glb), Array.Empty<AvatarEntry>(), null, CancellationToken.None);
+            string file = Path.Combine(_store.FolderOf(result.Entry.Id), AvatarProfile.FileName);
+            string[] lines = File.ReadAllLines(file);
+            File.WriteAllLines(file, Array.FindAll(lines, line => !line.Contains("\"idleMotion\"")));
+
+            var store = new ProjectData.Config.ConfigFileStore<AvatarProfile>(_store.FolderOf(result.Entry.Id), AvatarProfile.FileName, AvatarProfile.SchemaVersion, () => new AvatarProfile(), new FixedClock());
+            ProjectData.Config.ConfigLoadResult<AvatarProfile> loaded = store.Load();
+
+            Assert.That(File.ReadAllText(file), Does.Not.Contain("idleMotion"), "the field was there to take out");
+            Assert.That(loaded.Value.IdleMotion, Is.EqualTo(IdlePose.DefaultAmount));
+        }
+
+        [Test]
         public async Task Delete_RemovesTheAvatarsFolder_AndCleanImports_RemovesLeftovers()
         {
             AvatarImportResult result = await Importer().ImportAsync(WriteSource("a.vrm", s_glb), Array.Empty<AvatarEntry>(), null, CancellationToken.None);

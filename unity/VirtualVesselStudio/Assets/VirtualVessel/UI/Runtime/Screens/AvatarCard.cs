@@ -58,6 +58,10 @@ namespace VirtualVessel.UI.Screens
         public const string RemoveTitle = "setup.avatar.remove.title";
         public const string RemoveBody = "setup.avatar.remove.body";
         public const string Advanced = "setup.avatar.advanced";
+        public const string Motion = "setup.avatar.motion";
+        public const string MotionHelp = "setup.avatar.motion.help";
+        public const string MotionIdle = "setup.avatar.motion.idle";
+        public const string MotionIdleHelp = "setup.avatar.motion.idle.help";
         public const string Sway = "setup.avatar.sway";
         public const string SwayHelp = "setup.avatar.sway.help";
         public const string SwaySoftness = "setup.avatar.sway.softness";
@@ -293,14 +297,13 @@ namespace VirtualVessel.UI.Screens
         /// <summary>The closed "Advanced settings" group holding <see cref="Adjustments"/>.</summary>
         public Card Advanced { get; }
 
-        /// <summary>Whether the avatar in use offers anything to tune; without, the group does not show. Pure.</summary>
+        /// <summary>
+        /// Whether the avatar in use offers anything to tune; without, the group does not show. Every avatar's
+        /// body motion can be tuned (avatar detailed design 7.9), so any avatar on the stream does. Pure.
+        /// </summary>
         public static bool OffersAny(AvatarAdjustments adjustments)
         {
-            return adjustments != null
-                && (adjustments.HasSway
-                    || (adjustments.Choosable.Count > 0 && adjustments.Clips.Count > 0)
-                    || adjustments.Materials.Count > 0
-                    || adjustments.Meshes.Count > 0);
+            return adjustments != null;
         }
 
         public ActionButton RemoveButton { get; }
