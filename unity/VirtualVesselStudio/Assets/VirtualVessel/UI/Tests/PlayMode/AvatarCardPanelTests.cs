@@ -594,18 +594,22 @@ namespace VirtualVessel.UI.Tests
             Assert.That(owner.Advanced.resolvedStyle.display, Is.EqualTo(DisplayStyle.Flex), "the group shows once the avatar offers something");
             Assert.That(owner.Advanced.Expanded, Is.False, "closed at first (user's decision, 2026-12-01)");
             Assert.That(AvatarCard.OffersAny(null), Is.False);
-            Assert.That(AvatarCard.OffersAny(new AvatarAdjustments(false, new SwayTuning(), null, null, null)), Is.False, "nothing to tune: no group");
+            Assert.That(AvatarCard.OffersAny(new AvatarAdjustments(false, new SwayTuning(), null, null, null)), Is.True, "every avatar's body motion can be tuned");
             Assert.That(view.Softness.value, Is.EqualTo(30f));
+            Assert.That(view.Breathing.value, Is.EqualTo(100f), "the default amount");
+            Assert.That(view.Follow.value, Is.EqualTo(100f));
             Assert.That(view.ExpressionChoices[AvatarExpression.Happy].value, Is.EqualTo("Smile"));
             Assert.That(view.ExpressionChoices[AvatarExpression.Sad].value, Is.EqualTo(string.Empty), "none");
 
             view.Weight.value = 50f;
+            view.Shift.value = 50f;
             view.ExpressionChoices[AvatarExpression.Sad].value = "Upset";
             view.ExpressionChoices[AvatarExpression.Happy].value = string.Empty;
 
             Assert.That(_avatars.SwaysSet.Last().Softness, Is.EqualTo(0.3f).Within(1e-5f));
             Assert.That(_avatars.SwaysSet.Last().Weight, Is.EqualTo(0.5f).Within(1e-5f));
             Assert.That(_avatars.ClipsSet, Is.EqualTo(new[] { (AvatarExpression.Sad, "Upset"), (AvatarExpression.Happy, (string)null) }));
+            Assert.That(_avatars.IdlesSet, Is.EqualTo(new[] { new IdleTuning { Shift = 0.5f } }), "only the moved slider changes");
 
             // A VRM avatar has sway but no clips: the expression section goes.
             _avatars.AdjustmentsValue.Value = new AvatarAdjustments(true, new SwayTuning(), null, null, null);
@@ -1171,6 +1175,13 @@ namespace VirtualVessel.UI.Tests
             public void SetSway(SwayTuning tuning)
             {
                 SwaysSet.Add(tuning);
+            }
+
+            public List<IdleTuning> IdlesSet { get; } = new List<IdleTuning>();
+
+            public void SetIdle(IdleTuning tuning)
+            {
+                IdlesSet.Add(tuning);
             }
 
             public void SetExpressionClip(AvatarExpression expression, string clip)

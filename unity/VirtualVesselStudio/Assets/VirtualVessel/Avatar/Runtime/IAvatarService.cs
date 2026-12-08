@@ -84,6 +84,13 @@ namespace VirtualVessel.Avatar
         /// <summary>Applies to the avatar on the stream at once and saves it with that avatar; nothing without one.</summary>
         void SetSway(SwayTuning tuning);
 
+        /// <summary>
+        /// Sets how much the avatar on the stream breathes, shifts its weight, and turns its hips with the torso
+        /// while standing still (avatar detailed design 7.9), at once, and saves it with that avatar; nothing
+        /// without one.
+        /// </summary>
+        void SetIdle(IdleTuning tuning);
+
         /// <summary>Shows <paramref name="clip"/> (null for none) for <paramref name="expression"/> and saves it with the avatar.</summary>
         void SetExpressionClip(AvatarExpression expression, string clip);
 
