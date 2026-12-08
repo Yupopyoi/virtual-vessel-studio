@@ -844,7 +844,7 @@
         "setup.tracking.track": "トラッキングする",
         "setup.tracking.track.help": "オンにすると、カメラで顔、体、手をとらえて、アバターを動かします。オンかオフかの設定は保存され、次の起動時も同じ状態になります。",
         "setup.tracking.camera": "カメラ",
-        "setup.tracking.camera.help": "トラッキングに用いるWebカメラを選択します。顔と上半身が映るよう、カメラは正面に置いてください。ゲーム画面の取り込みで使っているカメラは選択できません。",
+        "setup.tracking.camera.help": "トラッキングに用いるWebカメラを選択します。顔と上半身が映るよう、カメラは正面に置いてください。腕を組んだり腰に手を当てたりするときは、腰まで映るように置いてください。ゲーム画面の取り込みで使っているカメラは選択できません。",
         "setup.tracking.refresh.help": "「探し直す」をクリックすると、接続されているWebカメラを探し直します。カメラをつなぎ直した場合や、一覧にない場合に使用してください。",
         "setup.tracking.part.face": "顔",
         "setup.tracking.part.body": "体",

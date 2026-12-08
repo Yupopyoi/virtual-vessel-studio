@@ -844,7 +844,7 @@
         "setup.tracking.track": "Track",
         "setup.tracking.track.help": "When on, the camera follows your face, body, and hands and moves the avatar. On or off is saved and stays the same at the next start.",
         "setup.tracking.camera": "Camera",
-        "setup.tracking.camera.help": "Choose the webcam for tracking. Place it in front of you so that it sees your face and upper body. A camera used for the game screen capture cannot be chosen.",
+        "setup.tracking.camera.help": "Choose the webcam for tracking. Place it in front of you so that it sees your face and upper body, and down to your waist when you fold your arms or put your hands on your hips. A camera used for the game screen capture cannot be chosen.",
         "setup.tracking.refresh.help": "Search again looks for connected webcams again. Use it after reconnecting a camera, or when one is missing from the list.",
         "setup.tracking.part.face": "Face",
         "setup.tracking.part.body": "Body",
