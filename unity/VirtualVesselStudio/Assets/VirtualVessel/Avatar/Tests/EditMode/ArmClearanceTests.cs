@@ -86,6 +86,58 @@ namespace VirtualVessel.Avatar.Tests
         }
 
         [Test]
+        public void CrossedForearms_PassOneInFrontOfTheOther_LookingTheSameFromTheCamera()
+        {
+            // Folded arms whose forearms cross at the same depth in front of the chest, the left a hair ahead.
+            AvatarBodyShape shape = Shape(s_headRadii);
+            BodyTarget pose = Folded(leftForward: 0.62f, rightForward: 0.6f);
+            Assert.That(ForearmsMeet(pose), Is.True, "Through each other as tracked.");
+            var cleared = new BodyTarget();
+
+            ArmClearance.ClearanceSides sides = ArmClearance.Apply(shape, pose, Quaternion.identity, Quaternion.identity, default, false, cleared);
+
+            Assert.That(ForearmsMeet(cleared), Is.False);
+            Assert.That(sides.Crossing, Is.EqualTo(1), "The left forearm was ahead, so it passes in front.");
+            Assert.That((cleared[UpperBodyBone.LeftUpperArm] * Vector3.left).z, Is.GreaterThan((pose[UpperBodyBone.LeftUpperArm] * Vector3.left).z), "It comes forward at the shoulder.");
+            AssertSeenAlike(cleared, pose, UpperBodyBone.LeftUpperArm);
+            AssertSame(cleared[UpperBodyBone.RightUpperArm], ClearedAlone(shape, pose)[UpperBodyBone.RightUpperArm], "The other stays as the body's clearance left it.");
+            AssertSame(cleared[UpperBodyBone.RightLowerArm], ClearedAlone(shape, pose)[UpperBodyBone.RightLowerArm]);
+            AssertSeenAlike(cleared, pose, UpperBodyBone.LeftLowerArm);
+
+            // The right one just ahead next frame: the left stays in front, as the arms barely changed.
+            BodyTarget next = Folded(leftForward: 0.6f, rightForward: 0.62f);
+            Assert.That(ArmClearance.Apply(shape, next, Quaternion.identity, Quaternion.identity, sides, false, cleared).Crossing, Is.EqualTo(1));
+        }
+
+        [Test]
+        public void HandsClaspedTogether_AreNotPushedApart()
+        {
+            // Palms together in front of the chest: the forearms point inward and forward, the hands meet at 45°.
+            AvatarBodyShape shape = Shape(s_headRadii);
+            var pose = new BodyTarget();
+            pose[UpperBodyBone.LeftUpperArm] = Quaternion.FromToRotation(Vector3.left, new Vector3(0f, -1f, 0.25f).normalized);
+            pose[UpperBodyBone.RightUpperArm] = Quaternion.FromToRotation(Vector3.right, new Vector3(0f, -1f, 0.25f).normalized);
+            pose[UpperBodyBone.LeftLowerArm] = Quaternion.FromToRotation(Vector3.left, new Vector3(0.35f, 0f, 1f).normalized);
+            pose[UpperBodyBone.RightLowerArm] = Quaternion.FromToRotation(Vector3.right, new Vector3(-0.35f, 0f, 1f).normalized);
+            pose[UpperBodyBone.LeftHand] = Quaternion.FromToRotation(Vector3.left, new Vector3(1f, 0f, 1f).normalized);
+            pose[UpperBodyBone.RightHand] = Quaternion.FromToRotation(Vector3.right, new Vector3(-1f, 0f, 1f).normalized);
+            var cleared = new BodyTarget();
+
+            ArmClearance.ClearanceSides sides = ArmClearance.Apply(shape, pose, Quaternion.identity, Quaternion.identity, default, false, cleared);
+
+            Assert.That(sides.Crossing, Is.EqualTo(0));
+            AssertSame(cleared[UpperBodyBone.LeftLowerArm], ClearedAlone(shape, pose)[UpperBodyBone.LeftLowerArm]);
+        }
+
+        [Test]
+        public void Capsules_MeetWithinTheirRadii()
+        {
+            Assert.That(ArmClearance.Meet(new Vector3(-1f, 0f, 0f), new Vector3(1f, 0f, 0f), 0.04f, new Vector3(0f, -1f, 0.07f), new Vector3(0f, 1f, 0.07f), 0.04f), Is.True);
+            Assert.That(ArmClearance.Meet(new Vector3(-1f, 0f, 0f), new Vector3(1f, 0f, 0f), 0.04f, new Vector3(0f, -1f, 0.09f), new Vector3(0f, 1f, 0.09f), 0.04f), Is.False);
+            Assert.That(ArmClearance.Meet(Vector3.zero, Vector3.right, 0.01f, new Vector3(1.015f, 0f, 0f), new Vector3(2f, 0f, 0f), 0.01f), Is.True, "End to end.");
+        }
+
+        [Test]
         public void AnArmHangingAtTheSide_IsNotTurned_ButAForearmAcrossTheBellyComesForwardAtTheElbow()
         {
             // A sleeve against the side of the body is cloth on cloth: not a contact.
@@ -302,6 +354,64 @@ namespace VirtualVessel.Avatar.Tests
         }
 
         /// <summary>The right arm's upper arm and forearm pointing the given ways; the left one out sideways.</summary>
+        /// <summary>
+        /// Both arms folded: the upper arms down and forward, the forearms across the front of the chest, the
+        /// left one a little higher so they cross, each at its own share of forward lean.
+        /// </summary>
+        private static BodyTarget Folded(float leftForward, float rightForward)
+        {
+            var pose = new BodyTarget();
+            pose[UpperBodyBone.LeftUpperArm] = Quaternion.FromToRotation(Vector3.left, new Vector3(0f, -0.9f, leftForward).normalized);
+            pose[UpperBodyBone.RightUpperArm] = Quaternion.FromToRotation(Vector3.right, new Vector3(0f, -0.9f, rightForward).normalized);
+            pose[UpperBodyBone.LeftLowerArm] = Quaternion.FromToRotation(Vector3.left, new Vector3(1f, 0.15f, 0f).normalized);
+            pose[UpperBodyBone.RightLowerArm] = Quaternion.FromToRotation(Vector3.right, new Vector3(-1f, 0.05f, 0f).normalized);
+            pose[UpperBodyBone.LeftHand] = pose[UpperBodyBone.LeftLowerArm];
+            pose[UpperBodyBone.RightHand] = pose[UpperBodyBone.RightLowerArm];
+            return pose;
+        }
+
+        /// <summary>What the clearance from the head and torso alone gives: the crossing step taken out by testing it apart.</summary>
+        private static BodyTarget ClearedAlone(AvatarBodyShape shape, BodyTarget pose)
+        {
+            // Clearing each arm alone: the other arm hangs at rest, so they cannot cross.
+            var result = new BodyTarget();
+            foreach (bool left in new[] { true, false })
+            {
+                var one = new BodyTarget();
+                one.CopyFrom(pose);
+                UpperBodyBone upper = left ? UpperBodyBone.RightUpperArm : UpperBodyBone.LeftUpperArm;
+                UpperBodyBone lower = left ? UpperBodyBone.RightLowerArm : UpperBodyBone.LeftLowerArm;
+                UpperBodyBone hand = left ? UpperBodyBone.RightHand : UpperBodyBone.LeftHand;
+                Quaternion down = Quaternion.AngleAxis(left ? -80f : 80f, Vector3.forward);
+                one[upper] = down;
+                one[lower] = down;
+                one[hand] = down;
+                var cleared = new BodyTarget();
+                ArmClearance.Apply(shape, one, Quaternion.identity, Quaternion.identity, cleared);
+                foreach (UpperBodyBone bone in left
+                    ? new[] { UpperBodyBone.LeftUpperArm, UpperBodyBone.LeftLowerArm, UpperBodyBone.LeftHand }
+                    : new[] { UpperBodyBone.RightUpperArm, UpperBodyBone.RightLowerArm, UpperBodyBone.RightHand })
+                {
+                    result[bone] = cleared[bone];
+                }
+            }
+
+            return result;
+        }
+
+        /// <summary>
+        /// Whether the forearms of <paramref name="pose"/> on the test skeleton pass through each other, each from
+        /// the elbow to three quarters of the way to the wrist, as the clearance tests them.
+        /// </summary>
+        private static bool ForearmsMeet(BodyTarget pose)
+        {
+            Vector3 leftElbow = new Vector3(-0.1f, 1.38f, 0f) + (pose[UpperBodyBone.LeftUpperArm] * new Vector3(-0.25f, 0f, 0f));
+            Vector3 rightElbow = new Vector3(0.1f, 1.38f, 0f) + (pose[UpperBodyBone.RightUpperArm] * new Vector3(0.25f, 0f, 0f));
+            Vector3 leftWrist = leftElbow + (pose[UpperBodyBone.LeftLowerArm] * new Vector3(-0.23f * 0.75f, 0f, 0f));
+            Vector3 rightWrist = rightElbow + (pose[UpperBodyBone.RightLowerArm] * new Vector3(0.23f * 0.75f, 0f, 0f));
+            return ArmClearance.Meet(leftElbow, leftWrist, 0.04f, rightElbow, rightWrist, 0.04f);
+        }
+
         private static BodyTarget Pose(Vector3 upper, Vector3 fore)
         {
             var pose = new BodyTarget();

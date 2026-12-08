@@ -10,7 +10,10 @@ namespace VirtualVessel.Avatar
     /// arm below the elbow sinks into the torso, so folded arms come forward as a whole; then the forearm
     /// about the elbow, when the forearm or the hand still reaches either, so a forearm over the head
     /// bends up. Of the turns away from the part's center, up, down, and to either side, the smallest
-    /// wins. Pure: only the caller's buffer is written, and nothing is allocated (CLAUDE.md 23).
+    /// wins. Last, forearms crossing each other, as in folded arms, are kept apart: the arm in front comes
+    /// further forward, first as a whole about its shoulder, then its forearm about its elbow, until it
+    /// passes in front of the other. Pure: only the caller's buffer
+    /// is written, and nothing is allocated (CLAUDE.md 23).
     /// </summary>
     /// <remarks>
     /// The upper arm itself is not kept out of the torso: it starts at the torso's edge, where the two
@@ -29,6 +32,16 @@ namespace VirtualVessel.Avatar
         // is turned to. Without it, a hand behind the head at about the head's depth flipped between front and
         // back, and the arm jumped up to 90° in a frame on the recordings (2026-10-24).
         private const float SideMarginMeters = 0.05f;
+
+        // The share of a forearm, from the elbow, tested against the other arm: hands clasped together bring the
+        // wrists side by side, which is no crossing.
+        private const float ForearmShare = 0.75f;
+
+        // The gap kept between crossing forearms. The added turn eases in (ClearanceMotion), so it trails a
+        // moving arm by a couple of degrees; cleared to just touching, the arms still met on 119 of 840 frames
+        // of folded arms on the user's recording (2026-12-08), by 2.3° on average; with the gap, on 37. Arms
+        // start crossing without it, so wrists side by side start nothing, and keep it while they cross.
+        private const float CrossMarginMeters = 0.015f;
 
         // Halvings of the turn: 60° / 2^12 is about 0.015°.
         private const int Halvings = 12;
@@ -56,7 +69,8 @@ namespace VirtualVessel.Avatar
             PlacedBody body = Place(shape, into, neck, head, out Chain top);
             (int leftUpper, int leftFore) = ClearArm(shape, body, top, ArmSide.Left, previous.LeftUpper, previous.LeftFore, frontOnly, into);
             (int rightUpper, int rightFore) = ClearArm(shape, body, top, ArmSide.Right, previous.RightUpper, previous.RightFore, frontOnly, into);
-            return new ClearanceSides(leftUpper, leftFore, rightUpper, rightFore);
+            int crossing = ClearCrossing(shape, top, previous.Crossing, into);
+            return new ClearanceSides(leftUpper, leftFore, rightUpper, rightFore, crossing);
         }
 
         /// <summary>As the other, with no side remembered.</summary>
@@ -78,6 +92,23 @@ namespace VirtualVessel.Avatar
 
             PlacedBody body = Place(shape, pose, neck, head, out Chain top);
             return Touches(shape, body, top, ArmSide.Left, pose) || Touches(shape, body, top, ArmSide.Right, pose);
+        }
+
+        /// <summary>
+        /// Whether the forearms of <paramref name="pose"/> pass through each other where <see cref="Apply"/>
+        /// would move one; false without a shape. Pure.
+        /// </summary>
+        public static bool Crosses(AvatarBodyShape shape, BodyTarget pose, Quaternion neck, Quaternion head)
+        {
+            if (shape == null)
+            {
+                return false;
+            }
+
+            Place(shape, pose, neck, head, out Chain top);
+            Limb left = Reach(shape, top, ArmSide.Left, pose);
+            Limb right = Reach(shape, top, ArmSide.Right, pose);
+            return Crosses(left.Shoulder + left.UpperArm, left.Forearm, left.Hand, shape.Arm(true), right.Shoulder + right.UpperArm, right.Forearm, right.Hand, shape.Arm(false), 0f);
         }
 
         /// <summary>
@@ -127,6 +158,129 @@ namespace VirtualVessel.Avatar
             into[side.LowerArm] = foreTurn * into[side.LowerArm];
             into[side.Hand] = foreTurn * into[side.Hand];
             return (upperSide, foreSide);
+        }
+
+        /// <summary>
+        /// Keeps the forearms from passing through each other: when the forearms cross, or a hand crosses the
+        /// other's forearm, the arm in front where they meet comes forward until it is clear (<see cref="Turn{T}"/>,
+        /// forward only): its upper arm about the shoulder, carrying the forearm unturned, as folded arms meet
+        /// near the elbows where no turn at the elbow would clear; then, if still needed, its forearm about the
+        /// elbow. On the camera's image both arms point where they did. The hands are not tested against each
+        /// other, nor against the end of the other forearm by the wrist: hands clasped together do meet. The arm in front is
+        /// kept from <paramref name="previous"/> (1 left, -1 right, 0 none) until the other is clearly ahead.
+        /// Returns the arm in front, or 0 when the arms do not meet.
+        /// </summary>
+        private static int ClearCrossing(AvatarBodyShape shape, Chain top, int previous, BodyTarget into)
+        {
+            Limb left = Reach(shape, top, ArmSide.Left, into);
+            Limb right = Reach(shape, top, ArmSide.Right, into);
+            ArmShape leftThickness = shape.Arm(true);
+            ArmShape rightThickness = shape.Arm(false);
+            Vector3 leftElbow = left.Shoulder + left.UpperArm;
+            Vector3 rightElbow = right.Shoulder + right.UpperArm;
+            // The gap counts only once the arms have met: touching alone, as wrists side by side, starts nothing.
+            float margin = previous != 0 ? CrossMarginMeters : 0f;
+            if (!Crosses(leftElbow, left.Forearm, left.Hand, leftThickness, rightElbow, right.Forearm, right.Hand, rightThickness, margin))
+            {
+                return 0;
+            }
+
+            // Which is in front where the two arms, elbow to fingertip, come closest.
+            (Vector3 onLeft, Vector3 onRight) = Closest(leftElbow, leftElbow + left.Forearm + left.Hand, rightElbow, rightElbow + right.Forearm + right.Hand);
+            float ahead = onLeft.z - onRight.z;
+            int front = previous != 0 && ahead * previous > -SideMarginMeters ? previous : (ahead >= 0f ? 1 : -1);
+
+            ArmSide side = front > 0 ? ArmSide.Left : ArmSide.Right;
+            Limb moving = front > 0 ? left : right;
+            Limb other = front > 0 ? right : left;
+            ArmShape movingThickness = front > 0 ? leftThickness : rightThickness;
+            ArmShape otherThickness = front > 0 ? rightThickness : leftThickness;
+            Vector3 otherElbow = other.Shoulder + other.UpperArm;
+
+            var whole = new CrossTest(moving.Shoulder, moving.UpperArm, moving.Forearm, moving.Hand, movingThickness, otherElbow, other.Forearm, other.Hand, otherThickness);
+            Quaternion turn = Turn(whole, 1, frontOnly: true, out _);
+            into[side.UpperArm] = turn * into[side.UpperArm];
+
+            var forearm = new CrossTest(moving.Shoulder + (turn * moving.UpperArm), Vector3.zero, moving.Forearm, moving.Hand, movingThickness, otherElbow, other.Forearm, other.Hand, otherThickness);
+            Quaternion foreTurn = Turn(forearm, 1, frontOnly: true, out _);
+            into[side.LowerArm] = foreTurn * into[side.LowerArm];
+            into[side.Hand] = foreTurn * into[side.Hand];
+            return front;
+        }
+
+        /// <summary>
+        /// Whether the forearms come within <paramref name="margin"/> of each other, or one arm's hand of the
+        /// other's forearm, each forearm short of its wrist: two hands meeting, or wrists side by side, do not
+        /// count (hands clasped together), while folded arms cross well before the wrists.
+        /// </summary>
+        private static bool Crosses(Vector3 elbow, Vector3 forearm, Vector3 hand, ArmShape thickness, Vector3 otherElbow, Vector3 otherForearm, Vector3 otherHand, ArmShape otherThickness, float margin)
+        {
+            Vector3 wrist = elbow + forearm;
+            Vector3 otherWrist = otherElbow + otherForearm;
+            Vector3 shortWrist = elbow + (forearm * ForearmShare);
+            Vector3 otherShortWrist = otherElbow + (otherForearm * ForearmShare);
+            return Meet(elbow, shortWrist, thickness.LowerRadius + margin, otherElbow, otherShortWrist, otherThickness.LowerRadius)
+                || Meet(wrist, wrist + hand, thickness.HandRadius + margin, otherElbow, otherShortWrist, otherThickness.LowerRadius)
+                || Meet(elbow, shortWrist, thickness.LowerRadius + margin, otherWrist, otherWrist + otherHand, otherThickness.HandRadius);
+        }
+
+        /// <summary>Whether two capsules, each a segment and a radius, overlap. Pure.</summary>
+        internal static bool Meet(Vector3 a0, Vector3 a1, float aRadius, Vector3 b0, Vector3 b1, float bRadius)
+        {
+            (Vector3 onA, Vector3 onB) = Closest(a0, a1, b0, b1);
+            float reach = aRadius + bRadius;
+            return (onA - onB).sqrMagnitude < reach * reach;
+        }
+
+        /// <summary>The closest points between the segments a0-a1 and b0-b1. Pure.</summary>
+        internal static (Vector3 OnA, Vector3 OnB) Closest(Vector3 a0, Vector3 a1, Vector3 b0, Vector3 b1)
+        {
+            Vector3 d1 = a1 - a0;
+            Vector3 d2 = b1 - b0;
+            Vector3 r = a0 - b0;
+            float a = Vector3.Dot(d1, d1);
+            float e = Vector3.Dot(d2, d2);
+            float f = Vector3.Dot(d2, r);
+            float s;
+            float t;
+            if (a < 1e-12f && e < 1e-12f)
+            {
+                return (a0, b0);
+            }
+
+            if (a < 1e-12f)
+            {
+                s = 0f;
+                t = Mathf.Clamp01(f / e);
+            }
+            else
+            {
+                float c = Vector3.Dot(d1, r);
+                if (e < 1e-12f)
+                {
+                    t = 0f;
+                    s = Mathf.Clamp01(-c / a);
+                }
+                else
+                {
+                    float b = Vector3.Dot(d1, d2);
+                    float denominator = (a * e) - (b * b);
+                    s = denominator > 1e-12f ? Mathf.Clamp01(((b * f) - (c * e)) / denominator) : 0f;
+                    t = ((b * s) + f) / e;
+                    if (t < 0f)
+                    {
+                        t = 0f;
+                        s = Mathf.Clamp01(-c / a);
+                    }
+                    else if (t > 1f)
+                    {
+                        t = 1f;
+                        s = Mathf.Clamp01((b - c) / a);
+                    }
+                }
+            }
+
+            return (a0 + (d1 * s), b0 + (d2 * t));
         }
 
         private static bool Touches(AvatarBodyShape shape, PlacedBody body, Chain top, ArmSide side, BodyTarget pose)
@@ -248,12 +402,13 @@ namespace VirtualVessel.Avatar
         /// </summary>
         public readonly struct ClearanceSides
         {
-            public ClearanceSides(int leftUpper, int leftFore, int rightUpper, int rightFore)
+            public ClearanceSides(int leftUpper, int leftFore, int rightUpper, int rightFore, int crossing = 0)
             {
                 LeftUpper = leftUpper;
                 LeftFore = leftFore;
                 RightUpper = rightUpper;
                 RightFore = rightFore;
+                Crossing = crossing;
             }
 
             public int LeftUpper { get; }
@@ -263,6 +418,9 @@ namespace VirtualVessel.Avatar
             public int RightUpper { get; }
 
             public int RightFore { get; }
+
+            /// <summary>Which forearm passes in front where the arms cross: 1 left, -1 right, 0 they do not meet.</summary>
+            public int Crossing { get; }
         }
 
         /// <summary>A limb turned about a pivot, and whether it then reaches into a part of the body.</summary>
@@ -384,6 +542,48 @@ namespace VirtualVessel.Avatar
 
                 center = default;
                 return false;
+            }
+        }
+
+        /// <summary>
+        /// One arm against the other's forearm and hand (not hand against hand): turned about the shoulder, the
+        /// upper arm carries the forearm and hand without turning them; with no upper arm, the forearm and hand
+        /// turn about the elbow.
+        /// </summary>
+        private readonly struct CrossTest : ITurnTest
+        {
+            private readonly Vector3 _upperArm;
+            private readonly Vector3 _forearm;
+            private readonly Vector3 _hand;
+            private readonly ArmShape _thickness;
+            private readonly Vector3 _otherElbow;
+            private readonly Vector3 _otherForearm;
+            private readonly Vector3 _otherHand;
+            private readonly ArmShape _otherThickness;
+
+            public CrossTest(Vector3 pivot, Vector3 upperArm, Vector3 forearm, Vector3 hand, ArmShape thickness, Vector3 otherElbow, Vector3 otherForearm, Vector3 otherHand, ArmShape otherThickness)
+            {
+                Pivot = pivot;
+                _upperArm = upperArm;
+                _forearm = forearm;
+                _hand = hand;
+                _thickness = thickness;
+                _otherElbow = otherElbow;
+                _otherForearm = otherForearm;
+                _otherHand = otherHand;
+                _otherThickness = otherThickness;
+            }
+
+            public Vector3 Pivot { get; }
+
+            public Vector3 Direction => _upperArm.sqrMagnitude > 0f ? _upperArm : _forearm;
+
+            public bool Hits(Quaternion turn, out Vector3 center)
+            {
+                center = _otherElbow + (_otherForearm * 0.5f);
+                return _upperArm.sqrMagnitude > 0f
+                    ? Crosses(Pivot + (turn * _upperArm), _forearm, _hand, _thickness, _otherElbow, _otherForearm, _otherHand, _otherThickness, CrossMarginMeters)
+                    : Crosses(Pivot, turn * _forearm, turn * _hand, _thickness, _otherElbow, _otherForearm, _otherHand, _otherThickness, CrossMarginMeters);
             }
         }
 
