@@ -17,7 +17,7 @@ Out of scope, handled by later designs:
 - Loading FBX (system design 7.3). The loading part (ufbx), loading VRChat avatars (unitypackage), and appearance settings (system design 7.15) are designed in `avatar-vrchat-import.md`
 - Loading MMD models (PMX) (system design 7.3). Designed in `avatar-mmd-import.md`
 - Extension bones and Extension Motion (cat ears, tails, and so on; system design 7.8). The Expression Signal is output already (7.4)
-- Applying full body (`BodyRange.FullBody`): hip movement, legs, foot contact
+- Applying full body (`BodyRange.FullBody`): hip movement, legs, and foot contact from tracking. The small movements of standing still (7.9) are in this document
 - Showing several avatars at once (system design 7.9; internally not limited to one)
 - Transitions when switching avatars during a stream (fades and so on)
 - Avatar Spawn Points in Stage Scenes (system design 11.6). Until then a default position is used (6.5)
@@ -357,6 +357,7 @@ public interface IAvatarService
     void SetFaceTuning(FaceTuning tuning);                                     // Applies at once and saves
     IReadOnlyObservable<AvatarAdjustments> Adjustments { get; }              // The sway (with its parts) and expression clips of the avatar on the stream (null without one)
     void SetSway(SwayTuning tuning);                                           // Saved in that avatar's profile
+    void SetIdle(IdleTuning tuning);                                           // The amounts of standing still (7.9); likewise
     void SetExpressionClip(AvatarExpression expression, string clip);          // The same (VRChat avatars)
     FaceTarget Face { get; }                                                   // The face this frame; null without an avatar
     BodyTarget Body { get; }                                                   // The upper body this frame, for the skeleton comparison on the Diagnostics screen; null without an avatar
@@ -460,12 +461,14 @@ DataRoot/Avatars/<AvatarId>/
   "license": { "...": "The license fields of the VRM meta (6.4)" },
   "scale": 1.0,
   "pose": { "armDownAngle": 70 },
+  "idle": { "breathing": 1.0, "shift": 1.0, "follow": 1.0 },
   "extensions": {}
 }
 ```
 
 - Unknown fields are kept (CLAUDE.md chapter 25). `extensions` is where later settings such as Extension Motion go.
 - Fields equal to the defaults are not written, so improved defaults reach users who did not change them.
+- `idle` holds the amounts of the movements of standing still (7.9): breathing, weight shift, and hips follow, each 0 to 2 (0% to 200%), 1 by default. A field left out takes its default (added 2026-12-08; `schemaVersion` stays 1).
 - Face tuning belongs to the user, not to an avatar, and is kept in `avatar-settings.json` (7.4, chapter 10; user's decision, 2026-10-20).
 
 ### 6.4 Model License (VRM Meta)
@@ -533,7 +536,7 @@ In VRM, the author writes the conditions for using the avatar (who may use it as
 
 Built in step 5 (`PoseRetargeting`, `BodyMotion`). Every bone's rotation from the reference pose is worked out in the avatar root's space and set bone by bone (`IAvatarRig.SetRotation`). Only directions are used, never positions, so a person and an avatar of different builds point their bones alike (system design 7.6).
 
-- The hips do not move. The torso's rotation takes its right from the line between the shoulders and its up from the line from the hips to the neck, and is shared over Spine, Chest, and Upper Chest (30%, 35%, 35%). On a model without an Upper Chest, Chest takes all of it.
+- Tracking does not move the hips (only the movements of 7.9 do). The torso's rotation takes its right from the line between the shoulders and its up from the line from the hips to the neck, and is shared over Spine, Chest, and Upper Chest (30%, 35%, 35%). On a model without an Upper Chest, Chest takes all of it.
 - Torso rotation has limits: side tilt ±30°, forward/back ±25°, twist ±40°.
 - The neck turns 40% of the way from the top of the torso to the head (7.1).
 - The upper arm points at the elbow. Its twist is set by the plane the elbow bends in. A nearly straight arm's bend plane is unknown, so the twist of the shortest swing from the torso is used, blended in between: from the torso below a sine of 0.25 between upper arm and forearm, from the bend plane at 0.50 and above. The forearm points at the wrist; its twist is in 7.7.
@@ -543,7 +546,7 @@ Built in step 5 (`PoseRetargeting`, `BodyMotion`). Every bone's rotation from th
 - While the wrist is out of the camera image with the elbow in it, the forearm keeps its bend for 0.5 s, then goes back over 1 s to straight along the upper arm, and comes back over 0.2 s when the wrist is in the image again (`BodyMotion.LeftArmPresence.Forearm`, `RightArmPresence.Forearm`, 8.4).
 - A lost arm (shoulder unseen, or both elbow and wrist) returns to hanging from the torso (70° below level by default), never to the T pose. The profile's `pose.armDownAngle` is not built yet (chapter 17).
 - In a mirror, the person's sides are swapped and reflected through X = 0 before anything is worked out (`PoseRetargeting.Joint`). Visibility is read on the person's side.
-- The lower body stays in the arms-down reference pose.
+- Tracking does not move the lower body; the arms-down reference pose gets the small movements of standing still (breathing, weight shift, hips follow; 7.9).
 
 Why it is so, and the measurements behind it: [decisions/avatar-motion.md](../decisions/avatar-motion.md) (7.2).
 
@@ -703,6 +706,24 @@ Why it is so, and the measurements behind it: [decisions/avatar-motion.md](../de
 At the last step of the upper body, an arm bone (upper arm, forearm, hand) turns where it points no faster than 720° a second (12° a frame at 60), and twists no faster than 360° a second (6° a frame). The torso has no limit. Where the bone points and its twist are limited apart (`SteadyMotion.Limit`, pure); the twist changes mostly from noise, so its limit is lower. Steadiness and natural motion come before following every turn (the user's decision).
 
 Measurements: [decisions/avatar-motion.md](../decisions/avatar-motion.md) (7.8).
+
+### 7.9 Small Movements of Standing Still (IdleMotion)
+
+Without leg tracking, the lower body stood still in the arms-down reference pose, so a full-body view looked like a doll. The avatar now makes the small movements a person standing still makes (the user's decision, 2026-12-08; so the full body looks alive before a 3D stage).
+
+| Movement | What it does (at 100%) | Bones |
+|---|---|---|
+| Breathing | About once every 4 seconds (drifting slowly between 3.4 and 4.8 s), the chest leans 1° back and the shoulders rise 0.8°. The depth also varies between 70% and 100% over about 30 seconds | Chest and Upper Chest (half each; Chest takes it all on a model without an Upper Chest), both Shoulders |
+| Weight shift | In each 9-second slot, starting 0 to 3 seconds in, the weight moves to the other foot over 1.5 seconds (6 to 12 seconds apart). The hips move 1 cm toward the standing foot (for a 1.6 m avatar; in proportion to height), rise 1.5° on that side, and turn 1° toward it. The sides take turns, each 60% to 100% of the way out | Hips (position and rotation) |
+| Hips follow | The hips turn with 10% of the upper body's rotation (the top of the torso) | Hips |
+| Feet on the floor | The ankles stay at their reference-pose places. A two-bone leg solve (law of cosines) bends the knee toward where the hips face, without twisting the thigh or shin. When a raised hip leaves a leg short, the hips sink just enough. The feet keep their reference-pose direction | Both Upper Legs, Lower Legs, and Feet |
+
+- Each movement's amount is 0% to 200% and saved per avatar (`idle` in `avatar-profile.json`, 6.3; the user's decision, 2026-12-08). A movement at 0% stops; all at 0% give the old still pose. The amounts start subtle (the user's decision; checked in a demo, 2026-12-08).
+- Every movement is a pure function of the time alone (`IdlePose`, `LegReach`), with no random state. The variation of intervals and sizes comes from values hashed from the slot number and from sines whose periods do not line up. The same time gives the same pose, which tests can check. The time is the app clock's seconds, a large value, so the computation is in double precision.
+- The head and arms are set by rotations in the root's space, so moving hips do not change where they point (7.1). The neck comes from the torso without the breathing, so breathing does not move the head. The arm clearance (7.6) does not know about breathing or the hips, but both stay within 1 to 2 cm and 1 to 2°, which does not change what touches.
+- The movements continue without tracking and while it is lost.
+- On a model without the hips or both legs' bones, the hips and legs stay still and only the breathing moves.
+- `AvatarController` multiplies the breathing into each bone's rotation as it sets the upper body, then `IdleMotion.Apply` sets the hips and legs. It is a few dozen rotations a frame, with no allocation.
 
 ---
 
