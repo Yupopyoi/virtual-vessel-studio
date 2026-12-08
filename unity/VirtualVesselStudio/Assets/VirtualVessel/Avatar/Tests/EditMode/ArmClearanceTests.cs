@@ -26,6 +26,16 @@ namespace VirtualVessel.Avatar.Tests
             new PartShape(new Vector3(0f, 0.04f, 0f), new Vector3(0.13f, 0.06f, 0.09f)),
         };
 
+        // A skirt from 0.05 m above the hips bone to 0.35 m below, flaring from 0.12 m to 0.18 m to each side:
+        // a hand hanging straight down from the shoulder, 0.1 m from the middle, sinks into it.
+        private static readonly PartShape?[] s_skirt =
+        {
+            new PartShape(new Vector3(0f, 0f, 0f), new Vector3(0.12f, 0.05f, 0.10f)),
+            new PartShape(new Vector3(0f, -0.1f, 0f), new Vector3(0.14f, 0.05f, 0.12f)),
+            new PartShape(new Vector3(0f, -0.2f, 0f), new Vector3(0.16f, 0.05f, 0.14f)),
+            new PartShape(new Vector3(0f, -0.3f, 0f), new Vector3(0.18f, 0.05f, 0.16f)),
+        };
+
         [Test]
         public void AForearmAcrossTheFace_TurnsInDepthAtTheElbow_ToTheSideItWasOn()
         {
@@ -154,6 +164,104 @@ namespace VirtualVessel.Avatar.Tests
             Assert.That(ArmClearance.Touches(shape, cleared, Quaternion.identity, Quaternion.identity), Is.False);
             AssertSame(cleared[UpperBodyBone.RightUpperArm], onBelly[UpperBodyBone.RightUpperArm], "Not swung forward at the shoulder.");
             Assert.That((cleared[UpperBodyBone.RightLowerArm] * Vector3.right).z, Is.GreaterThan(0f), "The forearm comes forward at the elbow.");
+        }
+
+        [Test]
+        public void AHandHangingIntoAWideSkirt_GoesOutSideways_AtTheElbow()
+        {
+            AvatarBodyShape shape = Shape(s_headRadii, s_skirt);
+            BodyTarget hanging = Pose(Vector3.down, Vector3.down);
+            Assert.That(ArmClearance.Touches(shape, hanging, Quaternion.identity, Quaternion.identity), Is.False, "The torso's sides are not a contact.");
+            Assert.That(ArmClearance.TouchesHips(shape, hanging, Quaternion.identity, Quaternion.identity), Is.True, "The hand sinks into the skirt.");
+            var cleared = new BodyTarget();
+
+            ArmClearance.ClearanceSides sides = ArmClearance.Apply(shape, hanging, Quaternion.identity, Quaternion.identity, default, frontOnly: false, cleared);
+
+            Assert.That(ArmClearance.TouchesHips(shape, cleared, Quaternion.identity, Quaternion.identity), Is.False);
+            Assert.That(sides.RightHips, Is.EqualTo(2), "Out sideways.");
+            Vector3 forearm = cleared[UpperBodyBone.RightLowerArm] * Vector3.right;
+            Assert.That(forearm.x, Is.GreaterThan(0.05f), "Out to the arm's own side.");
+            Assert.That(forearm.z, Is.EqualTo(0f).Within(1e-4f), "Not in depth.");
+            Assert.That(Vector3.Angle(forearm, Vector3.down), Is.LessThan(40f), "Only as far as clears: about 34° on this skirt.");
+            AssertSame(cleared[UpperBodyBone.RightUpperArm], hanging[UpperBodyBone.RightUpperArm], "The elbow turn alone clears.");
+        }
+
+        [Test]
+        public void AHandSinkingIntoTheFrontOfTheSkirt_ComesForward_LookingTheSameFromTheCamera()
+        {
+            AvatarBodyShape shape = Shape(s_headRadii, s_skirt);
+            BodyTarget pose = Pose(new Vector3(0f, -0.92f, 0.4f), new Vector3(-0.3f, -1f, 0f));
+            Assert.That(ArmClearance.TouchesHips(shape, pose, Quaternion.identity, Quaternion.identity), Is.True);
+            var cleared = new BodyTarget();
+
+            ArmClearance.ClearanceSides sides = ArmClearance.Apply(shape, pose, Quaternion.identity, Quaternion.identity, default, frontOnly: false, cleared);
+
+            Assert.That(ArmClearance.TouchesHips(shape, cleared, Quaternion.identity, Quaternion.identity), Is.False);
+            Assert.That(sides.RightHips, Is.EqualTo(1), "Forward.");
+            Assert.That((cleared[UpperBodyBone.RightLowerArm] * Vector3.right).z, Is.GreaterThan((pose[UpperBodyBone.RightLowerArm] * Vector3.right).z));
+            AssertSeenAlike(cleared, pose, UpperBodyBone.RightLowerArm);
+            AssertSeenAlike(cleared, pose, UpperBodyBone.RightUpperArm);
+        }
+
+        [Test]
+        public void TheWayOutOfTheHips_IsKept_UntilAnotherSideIsClearlyNearer()
+        {
+            var side = new Vector2(0.8f, 0.1f);
+            var corner = new Vector2(0.5f, 0.6f);
+            var front = new Vector2(0.2f, 0.8f);
+            var back = new Vector2(0.1f, -0.8f);
+            Assert.That(ArmClearance.Way(side, 0, hanging: true, frontOnly: false), Is.EqualTo(2));
+            Assert.That(ArmClearance.Way(side, 0, hanging: false, frontOnly: false), Is.EqualTo(1), "A forearm across the front does not go sideways.");
+            Assert.That(ArmClearance.Way(corner, 0, hanging: true, frontOnly: false), Is.EqualTo(1), "Nearer the front.");
+            Assert.That(ArmClearance.Way(corner, 2, hanging: true, frontOnly: false), Is.EqualTo(2), "Kept about the corner.");
+            Assert.That(ArmClearance.Way(front, 2, hanging: true, frontOnly: false), Is.EqualTo(1), "Clearly at the front.");
+            Assert.That(ArmClearance.Way(side, 1, hanging: true, frontOnly: false), Is.EqualTo(2), "Clearly at the side.");
+            Assert.That(ArmClearance.Way(back, 0, hanging: true, frontOnly: false), Is.EqualTo(-1));
+            Assert.That(ArmClearance.Way(back, 0, hanging: true, frontOnly: true), Is.EqualTo(1), "Never behind for a body tracked without depth.");
+        }
+
+        [Test]
+        public void TheHipsAndThighs_AreMeasuredInBandsThatStack_WideningWithTheSkirt()
+        {
+            (Vector3[] rest, bool[] has) = Skeleton();
+            Vector3 hips = rest[(int)AvatarBone.Hips];
+            var waist = new List<Vector3>();
+            var thighs = new List<Vector3>();
+            for (int i = 0; i <= 400; i++)
+            {
+                // A skirt flaring from 0.12 m to each side at the waist, 0.1 m above the hips bone, to 0.18 m at the hem, 0.3 m below.
+                float y = 0.1f - (i * 0.001f);
+                float radius = 0.12f + ((0.1f - y) * 0.15f);
+                float around = i * 0.7f;
+                Vector3 point = hips + new Vector3(radius * Mathf.Cos(around), y, radius * 0.8f * Mathf.Sin(around));
+                (y > -0.05f ? waist : thighs).Add(point);
+            }
+
+            var head = new List<Vector3> { rest[(int)AvatarBone.Head] + new Vector3(0f, 0.1f, 0f) };
+            AvatarBodyShape shape = AvatarBodyShape.Measure(rest, has, new Dictionary<AvatarBone, IReadOnlyList<Vector3>>
+            {
+                [AvatarBone.Head] = head,
+                [AvatarBone.Hips] = waist,
+                [AvatarBone.LeftUpperLeg] = thighs,
+            });
+
+            for (int band = 0; band < AvatarBodyShape.HipsBands; band++)
+            {
+                Assert.That(shape.Hips(band).HasValue, Is.True, $"Band {band}.");
+            }
+
+            for (int band = 0; band + 1 < AvatarBodyShape.HipsBands; band++)
+            {
+                PartShape above = shape.Hips(band).Value;
+                PartShape below = shape.Hips(band + 1).Value;
+                Assert.That(above.Center.y - above.Radii.y, Is.EqualTo(below.Center.y + below.Radii.y).Within(1e-4f), "No gap between bands.");
+                Assert.That(below.Radii.x, Is.GreaterThan(above.Radii.x), "Wider toward the hem.");
+            }
+
+            Assert.That(shape.Hips(0).Value.Center.y + shape.Hips(0).Value.Radii.y, Is.EqualTo(0.08f).Within(0.002f), "From the top, outliers left out, from the hips bone.");
+            Assert.That(shape.Hips(AvatarBodyShape.HipsBands - 1).Value.Radii.x, Is.LessThan(0.18f), "The hem's outliers left out.");
+            AvatarBodyShape bare = AvatarBodyShape.Measure(rest, has, new Dictionary<AvatarBone, IReadOnlyList<Vector3>> { [AvatarBone.Head] = head });
+            Assert.That(bare.Hips(0).HasValue, Is.False, "No points, no bands.");
         }
 
         [Test]
@@ -421,11 +529,11 @@ namespace VirtualVessel.Avatar.Tests
             return pose;
         }
 
-        private static AvatarBodyShape Shape(Vector3 headRadii)
+        private static AvatarBodyShape Shape(Vector3 headRadii, PartShape?[] hips = null)
         {
             (Vector3[] rest, bool[] has) = Skeleton();
             var arm = new ArmShape(0.045f, 0.04f, 0.15f, 0.03f);
-            return new AvatarBodyShape(rest, has, new PartShape(s_headCenter, headRadii), arm, arm, s_torso);
+            return new AvatarBodyShape(rest, has, new PartShape(s_headCenter, headRadii), arm, arm, s_torso, 0f, hips);
         }
 
         /// <summary>The reference pose of a small avatar: hips at 1 m, the head bone at 1.5 m, arms out along X.</summary>

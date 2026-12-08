@@ -16,6 +16,9 @@ namespace VirtualVessel.Avatar
         private static readonly AvatarBone[] s_measured =
         {
             AvatarBone.Head,
+            AvatarBone.Hips,
+            AvatarBone.LeftUpperLeg,
+            AvatarBone.RightUpperLeg,
             AvatarBone.Spine,
             AvatarBone.Chest,
             AvatarBone.UpperChest,
