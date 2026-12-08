@@ -35,6 +35,22 @@ namespace VirtualVessel.UI.Icons
 
         /// <summary>A 2×2 grid of squares: the component gallery.</summary>
         Gallery,
+
+        /// <summary>The power symbol: quitting the application.</summary>
+        Quit,
+
+        /// <summary>Plays a sample (Voice Lab's candidates and previews).</summary>
+        Play,
+
+        Stop,
+
+        /// <summary>A note: BGM.</summary>
+        Music,
+        MusicOff,
+
+        /// <summary>A speaker: sound effects.</summary>
+        Speaker,
+        SpeakerOff,
     }
 
     /// <summary>One part of an icon: a line drawn with the text color, or a filled area.</summary>
@@ -85,6 +101,13 @@ namespace VirtualVessel.UI.Icons
             [IconName.Ring] = new[] { "M6.5 12a5.5 5.5 0 1 0 11 0a5.5 5.5 0 1 0 -11 0Z" },
             [IconName.Grip] = new[] { "M6 8h12M6 12h12M6 16h12" },
             [IconName.Gallery] = new[] { "M4 4h6v6H4Z", "M14 4h6v6h-6Z", "M4 14h6v6H4Z", "M14 14h6v6h-6Z" },
+            [IconName.Quit] = new[] { "M12 3v9", "M6.5 6.5a8 8 0 1 0 11 0" },
+            [IconName.Play] = new[] { "fill:M8 5v14l11-7Z" },
+            [IconName.Stop] = new[] { "fill:M7 7h10v10H7Z" },
+            [IconName.Music] = new[] { "M9 18V5l11-2v13", "M3 18a3 3 0 1 0 6 0a3 3 0 1 0 -6 0Z", "M14 16a3 3 0 1 0 6 0a3 3 0 1 0 -6 0Z" },
+            [IconName.MusicOff] = new[] { "M9 18V5l11-2v13", "M3 18a3 3 0 1 0 6 0a3 3 0 1 0 -6 0Z", "M14 16a3 3 0 1 0 6 0a3 3 0 1 0 -6 0Z", "M3 3l18 18" },
+            [IconName.Speaker] = new[] { "M11 5L6 9H3v6h3l5 4Z", "M15.5 8.5a5 5 0 0 1 0 7M18.5 5.5a9 9 0 0 1 0 13" },
+            [IconName.SpeakerOff] = new[] { "M11 5L6 9H3v6h3l5 4Z", "M15.5 8.5a5 5 0 0 1 0 7M18.5 5.5a9 9 0 0 1 0 13", "M3 3l18 18" },
         };
 
         // Declared after Sources: static initializers run in source order.

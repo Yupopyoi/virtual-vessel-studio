@@ -10,10 +10,12 @@ using UnityEngine;
 using UnityEngine.TestTools;
 using UnityEngine.UIElements;
 using VirtualVessel.Avatar;
+using VirtualVessel.Core.Geometry;
 using VirtualVessel.Core.State;
 using VirtualVessel.Core.Time;
 using VirtualVessel.UI.Controls;
 using VirtualVessel.UI.Dialogs;
+using VirtualVessel.UI.Frames;
 using VirtualVessel.UI.Lighting;
 using VirtualVessel.UI.Screens;
 using Object = UnityEngine.Object;
@@ -29,6 +31,7 @@ namespace VirtualVessel.UI.Tests
         private FakeAvatars _avatars;
         private FakeFiles _files;
         private FakeLighting _lighting;
+        private FakeStageView _stageView;
 
         [UnitySetUp]
         public IEnumerator SetUp()
@@ -37,13 +40,25 @@ namespace VirtualVessel.UI.Tests
             _avatars = new FakeAvatars();
             _files = new FakeFiles();
             _lighting = new FakeLighting();
+            _stageView = new FakeStageView();
+            Build(sample: null);
+            yield return null;
+        }
+
+        private void Build(string sample)
+        {
+            if (_host != null)
+            {
+                Object.DestroyImmediate(_host);
+            }
+
             _host = new GameObject(nameof(AvatarCardPanelTests));
             _host.AddComponent<UIDocument>();
             _root = _host.AddComponent<UiRoot>();
             _root.SetAssets(UnityEditor.AssetDatabase.LoadAssetAtPath<UiAssets>("Assets/VirtualVessel/UI/UiAssets.asset"));
-            _root.Build(new UiRootContext(_directory, new StopwatchMonotonicClock(), new UtcSystemClock(), null, null, false, screens: new ScreenServices { Avatars = _avatars, FileDialog = _files, Lighting = _lighting }));
+            _root.Build(new UiRootContext(_directory, new StopwatchMonotonicClock(), new UtcSystemClock(), null, null, false, screens: new ScreenServices { Avatars = _avatars, FileDialog = _files, SampleAvatar = sample, Lighting = _lighting, StageView = _stageView }));
             _root.Shell.Open("setup");
-            yield return null;
+            ((SetupScreen)_root.Shell.Host.GetScreen("setup")).Tabs.value = SetupScreen.AvatarPage;
         }
 
         [TearDown]
@@ -222,31 +237,286 @@ namespace VirtualVessel.UI.Tests
             Assert.That(FaceTuningCard.Crop(0f, 50f), Is.EqualTo(new Rect(0f, 0f, 1f, 1f)), "Never smaller than the stream.");
         }
 
-        [UnityTest]
-        public IEnumerator TheLight_IsChangedBesideThePicture_AndFollowsTheStage()
+        [Test]
+        public void ThePicture_LooksAtTheAvatarFrame_WhereverAndHoweverLargeItIs()
         {
-            FaceTuningCard card = _root.Content.Q<FaceTuningCard>();
-            card.Q<Card>().Expanded = true;
+            // The avatar in the stream's bottom right quarter; values exact in binary.
+            var area = new Rect(0.5f, 0f, 0.5f, 0.5f);
+            Assert.That(FaceTuningCard.Crop(100f, 100f, area), Is.EqualTo(new Rect(0.5f, 0f, 0.5f, 0.5f)), "100% shows the frame's whole height, about its middle.");
+            Assert.That(FaceTuningCard.Crop(100f, 200f, area), Is.EqualTo(new Rect(0.625f, 0.25f, 0.25f, 0.25f)), "The top of the frame, enlarged against its height.");
+            Assert.That(FaceTuningCard.Crop(0f, 200f, area), Is.EqualTo(new Rect(0.625f, 0f, 0.25f, 0.25f)), "The bottom of the frame.");
+            Assert.That(FaceTuningCard.Crop(100f, 200f, new Rect(0.75f, 0f, 0.25f, 1f)), Is.EqualTo(new Rect(0.5f, 0.5f, 0.5f, 0.5f)), "Kept within the stream at its edge.");
+            Assert.That(FaceTuningCard.Crop(100f, 200f, new Rect(0f, 0f, 1f, 1f)), Is.EqualTo(FaceTuningCard.Crop(100f, 200f)), "A full-stream frame looks as without one.");
+
+            var frame = new AvatarFrameStub(new NormalizedRect(0.5, 0.5, 0.5, 0.5));
+            Assert.That(FaceTuningCard.AreaOf(frame), Is.EqualTo(area), "The placement, from the top left, as UV from the bottom left.");
+            frame.Shown.Value = false;
+            Assert.That(FaceTuningCard.AreaOf(frame), Is.Null, "Without the avatar, the whole stream.");
+            Assert.That(FaceTuningCard.AreaOf(null), Is.Null);
+        }
+
+        /// <summary>Stands in for the avatar's frame (Stage detailed design 7.2).</summary>
+        private sealed class AvatarFrameStub : IFrameSource
+        {
+            private readonly ObservableValue<FrameLayout> _layout;
+            private readonly ObservableValue<string> _name = new ObservableValue<string>(string.Empty);
+
+            public AvatarFrameStub(NormalizedRect placement)
+            {
+                _layout = new ObservableValue<FrameLayout>(FrameLayout.Create(placement));
+            }
+
+            public ObservableValue<bool> Shown { get; } = new ObservableValue<bool>(true);
+
+            public string Id => "avatar";
+
+            public string NameKey => null;
+
+            public IReadOnlyObservable<string> DisplayName => _name;
+
+            public IReadOnlyObservable<bool> Visible => Shown;
+
+            public double SourceAspect => 1.0;
+
+            public Texture Video => null;
+
+            public IReadOnlyObservable<FrameLayout> Layout => _layout;
+
+            public void PreviewLayout(FrameLayout layout)
+            {
+            }
+
+            public Task CommitLayoutAsync(FrameLayout layout, CancellationToken cancellationToken)
+            {
+                return Task.CompletedTask;
+            }
+        }
+
+        [UnityTest]
+        public IEnumerator TheLightingCard_ChangesTheChosenLight_AndFollowsTheStage()
+        {
+            LightingCard card = _root.Content.Q<LightingCard>();
+            Assert.That(card, Is.Not.Null, "On the avatar page, with the stage.");
             yield return null;
-            Assert.That(card.Light, Is.Not.Null);
-            Assert.That(card.Light.value, Is.EqualTo(100f), "100% is the light as made.");
-            Assert.That(card.Light.LowValue, Is.EqualTo(StageLightIntensity.Min * 100f));
+            Assert.That(card.Intensity.value, Is.EqualTo(70f).Within(1e-3f), "70% by default.");
+            Assert.That(card.Kind.value, Is.EqualTo(0), "The whole stage, as the light always was.");
+            Assert.That(card.Distance.enabledSelf, Is.False, "A whole-stage light has no distance.");
+            Assert.That(card.Query<SettingRow>().ToList().Where(row => string.IsNullOrEmpty(row.HelpKey)), Is.Empty, "Every row is explained.");
+            Assert.That(card.Query<ValueSlider>().ToList().Where(slider => string.IsNullOrEmpty(slider.HelpKey)), Is.Empty, "Every slider too.");
 
-            card.Light.value = 60f;
-            Assert.That(_lighting.Intensity.Value, Is.EqualTo(0.6f).Within(1e-5f));
+            // Measured on the real styles: the settings scroll beside the picture, so the avatar stays in view
+            // however long the list is (user's report, 2026-11-22).
+            Rect picture = card.Q(className: LightingCard.PictureClass).worldBound;
+            Rect settings = card.Settings.worldBound;
+            Assert.That(settings.xMin >= picture.xMax - 0.5f || settings.yMin >= picture.yMax - 0.5f, Is.True, "Beside the picture, or under it on a narrow window.");
+            Assert.That(settings.height, Is.LessThanOrEqualTo(480.5f), "Scrolled, not as long as the list.");
+            Assert.That(card.Settings.contentContainer.worldBound.height, Is.GreaterThan(settings.height), "The list is longer than what shows.");
 
-            _lighting.SetIntensity(1.2f);
-            Assert.That(card.Light.value, Is.EqualTo(120f).Within(1e-3f), "Follows a change made elsewhere.");
-            Assert.That(card.Q<Label>(className: FaceTuningCard.LightNoteClass), Is.Not.Null, "Says the stream changes too.");
+            card.Intensity.value = 60f;
+            Assert.That(_lighting.Lighting.Value.Lights[0].Intensity, Is.EqualTo(0.6f).Within(1e-5f));
+            card.Kind.value = 1;
+            Assert.That(_lighting.Lighting.Value.Lights[0].Kind, Is.EqualTo(StageLightKind.Spot));
+            Assert.That(card.Distance.enabledSelf, Is.True);
+            card.Yaw.value = 40f;
+            Assert.That(_lighting.Lighting.Value.Lights[0].Yaw, Is.EqualTo(40f));
+
+            // A stage color has no temperature.
+            Assert.That(card.Temperature.enabledSelf, Is.True);
+            card.ColorChoice.value = StageLightColors.Pink;
+            Assert.That(_lighting.Lighting.Value.Lights[0].ColorId, Is.EqualTo(StageLightColors.Pink));
+            Assert.That(card.Temperature.enabledSelf, Is.False);
+            Assert.That(card.Temperature.TooltipKey, Is.EqualTo(LightingStrings.WhiteOnly), "Says why.");
+            Assert.That(card.Swatch.style.backgroundColor.value, Is.EqualTo(StageLightColors.ColorOf(_lighting.Lighting.Value.Lights[0])));
+
+            _lighting.SetLighting(_lighting.Lighting.Value.WithAmbient(0.4f).WithLight(0, StageLight.Default.WithIntensity(1.2f)));
+            Assert.That(card.Intensity.value, Is.EqualTo(120f).Within(1e-3f), "Follows a change made elsewhere.");
+            Assert.That(card.Ambient.value, Is.EqualTo(40f).Within(1e-3f));
+            Assert.That(card.Kind.value, Is.EqualTo(0));
+        }
+
+        [UnityTest]
+        public IEnumerator ACustomColor_IsSetByItsCode_OrByItsChannels()
+        {
+            LightingCard card = _root.Content.Q<LightingCard>();
+            yield return null;
+            Assert.That(card.CodeField.enabledSelf, Is.False, "Only for a custom color.");
+            Assert.That(card.CodeField.value, Is.EqualTo(StageLightColors.ToCode(StageLightColors.ColorOf(StageLight.Default))), "A named color's code can be read.");
+
+            card.ColorChoice.value = StageLightColors.Pink;
+            card.ColorChoice.value = StageLightColors.Custom;
+            Assert.That(_lighting.Lighting.Value.Lights[0].ColorId, Is.EqualTo(StageLightColors.ToCode(StageLightColors.ColorOf(StageLight.Default.WithColor(StageLightColors.Pink)))), "Starts from the color it had.");
+            Assert.That(card.CodeField.enabledSelf, Is.True);
+            Assert.That(card.Temperature.enabledSelf, Is.False);
+
+            card.CodeField.value = "#nope";
+            PressEnter(card.CodeField);
+
+            yield return null;
+            Assert.That(card.CodeField.ErrorKey, Is.EqualTo(LightingStrings.CodeInvalid));
+            card.CodeField.value = "#00ff80";
+            PressEnter(card.CodeField);
+
+            yield return null;
+            Assert.That(card.CodeField.ErrorKey, Is.Null);
+            Assert.That(_lighting.Lighting.Value.Lights[0].ColorId, Is.EqualTo("#00FF80"));
+            Assert.That(card.GreenSlider.value, Is.EqualTo(255f));
+
+            card.RedSlider.value = 16f;
+            Assert.That(_lighting.Lighting.Value.Lights[0].ColorId, Is.EqualTo("#10FF80"));
+            Assert.That(LightingCard.WithChannel(new Color(1f, 0f, 0f), 2, 255), Is.EqualTo("#FF00FF"));
+
+            // The same sliders as hue, saturation, and value.
+            card.ChannelMode.value = "hsv";
+            Assert.That(card.RedSlider.LabelKey, Is.EqualTo(LightingStrings.Hue));
+            Assert.That(card.RedSlider.HighValue, Is.EqualTo(360f));
+            card.CodeField.value = "#FF0000";
+            PressEnter(card.CodeField);
+            Assert.That(card.BlueSlider.value, Is.EqualTo(100f), "Full value.");
+            card.RedSlider.value = 120f;
+            Assert.That(_lighting.Lighting.Value.Lights[0].ColorId, Is.EqualTo("#00FF00"), "Hue 120° is green.");
+            Assert.That(LightingCard.WithHsvChannel(new Color(1f, 0f, 0f), 1, 0f), Is.EqualTo("#FFFFFF"), "No saturation is white.");
+            Assert.That(LightingCard.ToHsv(new Color(0f, 0f, 1f)), Is.EqualTo(new Vector3(240f, 100f, 100f)));
+        }
+
+        private static void PressEnter(VisualElement target)
+        {
+            using KeyDownEvent enter = KeyDownEvent.GetPooled('\n', KeyCode.Return, EventModifiers.None);
+            enter.target = target;
+            target.SendEvent(enter);
+        }
+
+        [UnityTest]
+        public IEnumerator ThePlacementView_IsOpenOnlyWhileShown_AndFollowsTheChosenLight()
+        {
+            LightingCard card = _root.Content.Q<LightingCard>();
+            Assert.That(card.View, Is.Not.Null);
+            Assert.That(card.PictureTabs.value, Is.EqualTo(0), "Placement first.");
+
+            // The view checks now and then whether it is shown.
+            yield return new WaitForSeconds(0.4f);
+            Assert.That(card.View.IsOpen, Is.True);
+            Assert.That(_stageView.Opens, Is.EqualTo(1));
+            Assert.That(_stageView.Selected, Is.EqualTo(StageEditing.StageViewItems.Light(0)));
+
+            Submit(card.AddButton);
+            Assert.That(_stageView.Selected, Is.EqualTo(StageEditing.StageViewItems.Light(1)), "The new light is chosen in the view too.");
+
+            // Which way a drag turns the view, kept with the UI settings.
+            Assert.That(card.InvertXToggle, Is.Not.Null);
+            card.InvertXToggle.value = true;
+            Assert.That(_root.Settings.StageViewInvertX, Is.True);
+            Assert.That(_root.Settings.StageViewInvertY, Is.False);
+            card.InvertYToggle.value = true;
+            Assert.That(_root.Settings.StageViewInvertY, Is.True);
+            Assert.That(card.View.Preferences, Is.SameAs(_root.Settings));
+
+            card.PictureTabs.value = 1;
+            Assert.That(card.View.IsOpen, Is.False, "The stream Tab closes it.");
+            Assert.That(_stageView.Opens, Is.Zero);
+            Assert.That(card.ViewOptions.resolvedStyle.display, Is.EqualTo(DisplayStyle.None), "Only with Placement.");
+            yield return null;
+            Assert.That(card.Preview.resolvedStyle.display, Is.EqualTo(DisplayStyle.Flex));
+            Assert.That(card.Preview.resolvedStyle.width, Is.GreaterThan(100f), "Fills the frame (it had no width, user's report).");
+
+            card.PictureTabs.value = 0;
+            ((SetupScreen)_root.Shell.Host.GetScreen("setup")).Tabs.value = SetupScreen.AudioPage;
+            yield return new WaitForSeconds(0.4f);
+            Assert.That(_stageView.Opens, Is.Zero, "Another page closes it.");
+        }
+
+        [UnityTest]
+        public IEnumerator ControlsOnOneRow_AreSApart()
+        {
+            // Measured on the real styles (components.md 3.9): the space never reached them before (2026-11-22).
+            LightingCard card = _root.Content.Q<LightingCard>();
+            yield return null;
+            Assert.That(card.RemoveButton.worldBound.xMin - card.AddButton.worldBound.xMax, Is.EqualTo(8f).Within(0.5f), "The title band's buttons.");
+            Assert.That(card.ColorChoice.worldBound.xMin - card.Swatch.worldBound.xMax, Is.EqualTo(8f).Within(0.5f), "The swatch and the color.");
+            Assert.That(card.ColorChoice.worldBound.xMax, Is.LessThanOrEqualTo(card.Settings.contentContainer.worldBound.xMax + 0.5f), "Still inside, though the row is pulled left.");
+        }
+
+        [UnityTest]
+        public IEnumerator AMarkersNumber_CanBeRead_WhateverTheLightsColor()
+        {
+            // A dark custom color made the number unreadable on a filled marker (2026-11-23): the color is now its ring.
+            LightingCard card = _root.Content.Q<LightingCard>();
+            yield return new WaitForSeconds(0.4f);
+            var dark = new Color(0.1f, 0.05f, 0.2f);
+            _stageView.SetMarkers(
+                new StageEditing.StageViewMarker("light:0", "1", new Vector2(0.5f, 0.5f), true, dark),
+                new StageEditing.StageViewMarker("light:1", "2", new Vector2(0.3f, 0.5f), true, Color.white));
+            yield return null;
+
+            foreach (Label marker in card.View.MarkerLabels)
+            {
+                Color fill = marker.resolvedStyle.backgroundColor;
+                Color text = marker.resolvedStyle.color;
+                float Luminance(Color c) => (0.2126f * c.linear.r) + (0.7152f * c.linear.g) + (0.0722f * c.linear.b);
+                float lighter = Mathf.Max(Luminance(fill), Luminance(text));
+                float darker = Mathf.Min(Luminance(fill), Luminance(text));
+                Assert.That((lighter + 0.05f) / (darker + 0.05f), Is.GreaterThanOrEqualTo(4.5f), $"Marker {marker.text}: the number on its fill.");
+            }
+
+            Assert.That(card.View.MarkerLabels[0].resolvedStyle.borderTopColor, Is.EqualTo(dark), "The light's color is the ring.");
         }
 
         [Test]
-        public void TheLight_IsLeftOut_WithoutTheStage()
+        public void AMarker_IsPickedNearItsCenter_AndTheNearestWins()
         {
-            var card = new FaceTuningCard(_avatars, null);
+            var markers = new[]
+            {
+                new StageEditing.StageViewMarker("light:0", "1", new Vector2(0.5f, 0.5f), true, Color.white),
+                new StageEditing.StageViewMarker("light:1", "2", new Vector2(0.55f, 0.5f), true, Color.white),
+                new StageEditing.StageViewMarker("light:2", "3", new Vector2(0.2f, 0.2f), false, Color.white),
+            };
+            var size = new Vector2(400f, 200f);
+            Assert.That(StageEditing.StageViewPanel.Pick(markers, new Vector2(204f, 100f), size), Is.EqualTo("light:0"));
+            Assert.That(StageEditing.StageViewPanel.Pick(markers, new Vector2(218f, 100f), size), Is.EqualTo("light:1"));
+            Assert.That(StageEditing.StageViewPanel.Pick(markers, new Vector2(80f, 40f), size), Is.Null, "Not one out of view.");
+            Assert.That(StageEditing.StageViewPanel.Pick(markers, new Vector2(300f, 100f), size), Is.Null);
+        }
 
-            Assert.That(card.Light, Is.Null);
-            Assert.That(card.Q<Label>(className: FaceTuningCard.LightNoteClass), Is.Null);
+        [UnityTest]
+        public IEnumerator Lights_AreAddedUpToFour_AndTheLastOneStays()
+        {
+            LightingCard card = _root.Content.Q<LightingCard>();
+            yield return null;
+            Assert.That(card.RemoveButton.enabledSelf, Is.False, "Never without a light.");
+            Assert.That(card.RemoveButton.resolvedStyle.opacity, Is.EqualTo(1f), "Disabled but opaque, so it reads on the title band.");
+            Assert.That(card.LightChoice.IsItemEnabled(1), Is.False);
+
+            Submit(card.AddButton);
+            Assert.That(_lighting.Lighting.Value.Lights.Count, Is.EqualTo(2));
+            Assert.That(card.Selected, Is.EqualTo(1), "The new light is the one being set.");
+            Assert.That(card.Kind.value, Is.EqualTo(1), "Added as a spot.");
+            card.Intensity.value = 50f;
+            Assert.That(_lighting.Lighting.Value.Lights[1].Intensity, Is.EqualTo(0.5f).Within(1e-5f));
+            Assert.That(_lighting.Lighting.Value.Lights[0].Intensity, Is.EqualTo(StageLight.Default.Intensity), "The first is left as it was.");
+
+            Submit(card.AddButton);
+            Submit(card.AddButton);
+            Assert.That(_lighting.Lighting.Value.Lights.Count, Is.EqualTo(StageLighting.MaxLights));
+            Assert.That(card.AddButton.enabledSelf, Is.False);
+            Assert.That(card.AddButton.TooltipKey, Is.EqualTo(LightingStrings.AddFull));
+
+            Submit(card.RemoveButton);
+            Assert.That(_lighting.Lighting.Value.Lights.Count, Is.EqualTo(3));
+            Assert.That(card.Selected, Is.EqualTo(2), "The light before the removed one.");
+
+            card.LightChoice.value = 0;
+            Submit(card.ResetButton);
+            Assert.That(_lighting.Lighting.Value, Is.EqualTo(StageLighting.Default));
+            Assert.That(card.Selected, Is.EqualTo(0));
+        }
+
+        [Test]
+        public void TheChosenLight_IsTheLastOne_WhenItIsGone()
+        {
+            StageLighting two = StageLighting.Default.WithAdded(StageLight.Added);
+            Assert.That(LightingCard.SelectedIn(two, 1), Is.EqualTo(1));
+            Assert.That(LightingCard.SelectedIn(two, 3), Is.EqualTo(1));
+            Assert.That(LightingCard.SelectedIn(StageLighting.Default, 1), Is.EqualTo(0));
+            Assert.That(LightingCard.SelectedIn(StageLighting.Default, -1), Is.EqualTo(0));
         }
 
         [Test]
@@ -259,6 +529,37 @@ namespace VirtualVessel.UI.Tests
             face[FacePart.BrowDown] = 0.5f;
             Assert.That(FaceTuningCard.Movement(face, FaceTuningPart.Eyes), Is.EqualTo(0.8f));
             Assert.That(FaceTuningCard.Movement(face, FaceTuningPart.Brows), Is.EqualTo(0.5f));
+        }
+
+        [UnityTest]
+        public IEnumerator TheSample_IsRegisteredWithoutTheFileScreen_AfterItsTermsAreShown()
+        {
+            Assert.That(_root.Content.Q<AvatarCard>().SampleButton.resolvedStyle.display, Is.EqualTo(DisplayStyle.None), "Hidden without a sample.");
+
+            Build(sample: "C:\\app\\Samples\\otoha-chan.vrm");
+            yield return null;
+            AvatarCard card = _root.Content.Q<AvatarCard>();
+            Assert.That(card.SampleButton.resolvedStyle.display, Is.EqualTo(DisplayStyle.Flex));
+
+            // Measured on the real styles: one above the other, both inside the Card (user's report, 2026-11-22).
+            Rect register = card.RegisterButton.worldBound;
+            Rect sampleButton = card.SampleButton.worldBound;
+            Rect body = card.Q<Card>().worldBound;
+            Assert.That(sampleButton.yMin - register.yMax, Is.EqualTo(8f).Within(0.5f), "Under the register button, S (8px) apart.");
+            Assert.That(sampleButton.xMax, Is.LessThanOrEqualTo(body.xMax + 0.5f), "Not past the Card.");
+            Assert.That(sampleButton.xMax, Is.EqualTo(register.xMax).Within(0.5f), "Right-aligned like a row's control.");
+
+            Submit(card.SampleButton);
+            yield return null;
+            yield return null;
+            ConfirmDialog dialog = _root.Dialogs.Current;
+            Assert.That(dialog, Is.Not.Null, "Its terms are asked about as for any model.");
+            Submit(dialog.Confirm);
+            yield return null;
+            yield return null;
+
+            Assert.That(_avatars.Imported, Is.EqualTo(new[] { "C:\\app\\Samples\\otoha-chan.vrm" }));
+            Assert.That(_files.Opened, Is.Zero, "No file screen.");
         }
 
         [UnityTest]
@@ -275,6 +576,314 @@ namespace VirtualVessel.UI.Tests
         }
 
         [UnityTest]
+        public IEnumerator Adjustments_ShowOnlyWhatTheAvatarOffers_AndSendTheUsersChanges()
+        {
+            _avatars.Add("a", "A");
+            yield return null;
+            AvatarCard card = _root.Content.Q<AvatarCard>();
+            AvatarAdjustmentsView view = card.Adjustments;
+
+            Assert.That(view.Softness.resolvedStyle.display == DisplayStyle.None || view.Softness.worldBound.height == 0f, Is.True, "nothing without an avatar on the stream");
+
+            var chosen = new Dictionary<AvatarExpression, string> { [AvatarExpression.Happy] = "Smile", [AvatarExpression.Sad] = null };
+            _avatars.AdjustmentsValue.Value = new AvatarAdjustments(
+                true, new SwayTuning { Softness = 0.3f }, new[] { AvatarExpression.Happy, AvatarExpression.Sad }, new[] { "Smile", "Upset" }, chosen);
+            yield return null;
+
+            AvatarCard owner = _root.Content.Q<AvatarCard>();
+            Assert.That(owner.Advanced.resolvedStyle.display, Is.EqualTo(DisplayStyle.Flex), "the group shows once the avatar offers something");
+            Assert.That(owner.Advanced.Expanded, Is.False, "closed at first (user's decision, 2026-12-01)");
+            Assert.That(AvatarCard.OffersAny(null), Is.False);
+            Assert.That(AvatarCard.OffersAny(new AvatarAdjustments(false, new SwayTuning(), null, null, null)), Is.False, "nothing to tune: no group");
+            Assert.That(view.Softness.value, Is.EqualTo(30f));
+            Assert.That(view.ExpressionChoices[AvatarExpression.Happy].value, Is.EqualTo("Smile"));
+            Assert.That(view.ExpressionChoices[AvatarExpression.Sad].value, Is.EqualTo(string.Empty), "none");
+
+            view.Weight.value = 50f;
+            view.ExpressionChoices[AvatarExpression.Sad].value = "Upset";
+            view.ExpressionChoices[AvatarExpression.Happy].value = string.Empty;
+
+            Assert.That(_avatars.SwaysSet.Last().Softness, Is.EqualTo(0.3f).Within(1e-5f));
+            Assert.That(_avatars.SwaysSet.Last().Weight, Is.EqualTo(0.5f).Within(1e-5f));
+            Assert.That(_avatars.ClipsSet, Is.EqualTo(new[] { (AvatarExpression.Sad, "Upset"), (AvatarExpression.Happy, (string)null) }));
+
+            // A VRM avatar has sway but no clips: the expression section goes.
+            _avatars.AdjustmentsValue.Value = new AvatarAdjustments(true, new SwayTuning(), null, null, null);
+            yield return null;
+            Assert.That(view.ExpressionChoices[AvatarExpression.Happy].worldBound.height, Is.EqualTo(0f).Within(0.5f));
+        }
+
+        [UnityTest]
+        public IEnumerator Adjustments_MadeWhileTheCardIsOffScreen_ShowWhenItComesBack()
+        {
+            _avatars.Add("a", "A");
+            yield return null;
+            AvatarCard card = _root.Content.Q<AvatarCard>();
+            Assert.That(card.Advanced.resolvedStyle.display, Is.EqualTo(DisplayStyle.None), "nothing to tune yet: no group");
+
+            // The avatar finishes loading while the user is on another page.
+            VisualElement parent = card.parent;
+            int index = parent.IndexOf(card);
+            card.RemoveFromHierarchy();
+            _avatars.AdjustmentsValue.Value = new AvatarAdjustments(true, new SwayTuning { Softness = 0.4f }, null, null, null);
+            yield return null;
+            parent.Insert(index, card);
+            yield return null;
+
+            Assert.That(card.Advanced.resolvedStyle.display, Is.EqualTo(DisplayStyle.Flex), "the group shows what came while away");
+            Assert.That(card.Adjustments.Softness.value, Is.EqualTo(40f));
+        }
+
+        [UnityTest]
+        public IEnumerator SwayParts_ShowOnlyWithTwoOrMore_AndChangeOnePartOnTopOfTheWhole()
+        {
+            _avatars.Add("a", "A");
+            yield return null;
+            AvatarAdjustmentsView view = _root.Content.Q<AvatarCard>().Adjustments;
+
+            _avatars.AdjustmentsValue.Value = new AvatarAdjustments(true, new SwayTuning(), null, null, null, swayParts: new[] { "髪" });
+            yield return null;
+            Assert.That(view.SwayPart.worldBound.height, Is.EqualTo(0f).Within(0.5f), "one part sways as the whole");
+
+            SwayTuning saved = new SwayTuning { Softness = 0.2f }.WithPart("耳", 0f, 0.4f);
+            _avatars.AdjustmentsValue.Value = new AvatarAdjustments(true, saved, null, null, null, swayParts: new[] { "髪", "耳" });
+            yield return null;
+            Assert.That(view.SwayPart.value, Is.EqualTo("髪"), "the first part at first");
+            Assert.That(view.PartSoftness.value, Is.EqualTo(0f));
+            Assert.That(view.PartReset.enabledSelf, Is.False, "nothing to reset");
+
+            view.SwayPart.value = "耳";
+            Assert.That(view.PartWeight.value, Is.EqualTo(40f).Within(1e-3f));
+            Assert.That(view.PartReset.enabledSelf, Is.True);
+
+            view.PartSoftness.value = 50f;
+            SwayTuning sent = _avatars.SwaysSet.Last();
+            Assert.That(sent.Softness, Is.EqualTo(0.2f).Within(1e-5f), "the whole stays");
+            Assert.That(sent.PartOf("耳").Softness, Is.EqualTo(0.5f).Within(1e-5f));
+            Assert.That(sent.PartOf("耳").Weight, Is.EqualTo(0.4f).Within(1e-5f));
+
+            view.Softness.value = 60f;
+            Assert.That(_avatars.SwaysSet.Last().PartOf("耳").Weight, Is.EqualTo(0.4f).Within(1e-5f), "changing the whole keeps the parts");
+
+            Submit(view.PartReset);
+
+            Assert.That(_avatars.SwaysSet.Last().Parts.ContainsKey("耳"), Is.False, "reset: the part sways as the whole");
+        }
+
+        [UnityTest]
+        public IEnumerator Look_ShowsToonControlsOnlyForToon_AndSendsTheUsersChanges()
+        {
+            _avatars.Add("a", "A");
+            yield return null;
+            AvatarLookView look = _root.Content.Q<AvatarCard>().Adjustments.Look;
+            var materials = new[]
+            {
+                new AvatarMaterialState("m1", "_body", AvatarShaderChoice.Toon, 0.6f, 0.08f, 0f, false),
+                new AvatarMaterialState("m2", "_hair", AvatarShaderChoice.Unlit, 1f, 0f, 0f, true),
+            };
+            var meshes = new[] { new AvatarMeshState("Body", "Body", true), new AvatarMeshState("Armature/Glasses", "Glasses", false) };
+            _avatars.AdjustmentsValue.Value = new AvatarAdjustments(true, new SwayTuning(), null, null, null, materials, meshes);
+            yield return null;
+
+            Assert.That(look.Material.value, Is.EqualTo("m1"));
+            Assert.That(look.Shadow.value, Is.EqualTo(60f).Within(1e-3f));
+            Assert.That(look.Shadow.resolvedStyle.display == DisplayStyle.None, Is.False);
+            Assert.That(look.Reset.enabledSelf, Is.False, "nothing changed yet");
+
+            look.Outline.value = 20f;
+            Assert.That(_avatars.LooksSet.Last().Key, Is.EqualTo("m1"));
+            Assert.That(_avatars.LooksSet.Last().Change.OutlineWidth, Is.EqualTo(0.2f).Within(1e-5f));
+            Assert.That(_avatars.LooksSet.Last().Change.ShadowStrength, Is.EqualTo(0.6f).Within(1e-5f), "the others as shown");
+
+            look.Material.value = "m2";
+            yield return null;
+            Assert.That(look.Shader.value, Is.EqualTo("unlit"));
+            Assert.That(look.Shadow.worldBound.height, Is.EqualTo(0f).Within(0.5f), "no toon controls for Unlit");
+            Assert.That(look.Reset.enabledSelf, Is.True);
+            Submit(look.Reset);
+            Assert.That(_avatars.LooksSet.Last(), Is.EqualTo(("m2", (MaterialLookOverride)null)));
+
+            Assert.That(look.MeshToggles["Armature/Glasses"].value, Is.False);
+            look.MeshToggles["Armature/Glasses"].value = true;
+            Assert.That(_avatars.MeshesSet.Last(), Is.EqualTo(("Armature/Glasses", true)));
+        }
+
+        [Test]
+        public void ClipChoices_StartWithNone_AndKeepTheAuthorsNames()
+        {
+            IReadOnlyList<SelectChoice> choices = AvatarAdjustmentsView.ClipChoices(new[] { "Smile", "怒り" });
+
+            Assert.That(choices.Select(c => c.Id), Is.EqualTo(new[] { string.Empty, "Smile", "怒り" }));
+            Assert.That(choices[0].TextKey, Is.EqualTo(AvatarStrings.ExpressionNone));
+            Assert.That(choices[2].Text, Is.EqualTo("怒り"));
+        }
+
+        [UnityTest]
+        public IEnumerator RegisteringAPackage_AsksWhichAvatar_ThenShowsItsReportAndTheTermsReminder()
+        {
+            var full = new AvatarCandidate("p1", "Saji_PC", "Assets/Saji_PC.prefab", false, new AvatarImportReport(
+                new[] { new AvatarImportFinding(AvatarImportTopic.HumanBones, 55, string.Empty) },
+                new[] { new AvatarImportFinding(AvatarImportTopic.Contacts, 3, string.Empty) }));
+            var quest = new AvatarCandidate("p2", "Saji_Quest", "Assets/Saji_Quest.prefab", true, full.Report);
+            _avatars.NextCandidates = new[] { full, quest };
+            _avatars.NextInfo = new AvatarModelInfo("Saji_Quest", "vrchat", "1", false, new AvatarLicense(), null, full.Report, new[] { "利用規約.txt" });
+            _files.Path = @"C:\avatars\Saji.unitypackage";
+            AvatarCard card = _root.Content.Q<AvatarCard>();
+
+            Submit(card.RegisterButton);
+            yield return null;
+            yield return null;
+
+            // The choice: the full version first and chosen; Quest picked here.
+            Assert.That(_root.Dialogs.Current, Is.Not.Null);
+            SelectField choice = _root.Dialogs.Current.Q<SelectField>();
+            Assert.That(choice.value, Is.EqualTo("p1"));
+            Assert.That(_root.Dialogs.Current.Q<Label>(className: "vv-dialog__body").text, Does.Contain("2"), "the count of avatars");
+            choice.value = "p2";
+            Submit(_root.Dialogs.Current.Confirm);
+            yield return null;
+            yield return null;
+
+            Assert.That(_avatars.Chosen?.Id, Is.EqualTo("p2"));
+            Assert.That(_root.Dialogs.Current, Is.Not.Null, "then the confirmation");
+            var lines = _root.Dialogs.Current.Query<Label>(className: AvatarImportView.LineClass).ToList().Select(l => l.text).ToList();
+            Assert.That(lines.Any(l => l.Contains("55")), Is.True, "what can be used, with counts");
+            Assert.That(lines.Any(l => l.Contains("3")), Is.True, "what cannot yet");
+            Assert.That(lines.Any(l => l.Contains("利用規約.txt")), Is.True, "the terms file");
+            Submit(_root.Dialogs.Current.Confirm);
+            yield return null;
+            yield return null;
+
+            Assert.That(_avatars.Imported, Is.Not.Empty);
+        }
+
+        [UnityTest]
+        public IEnumerator Outfits_ShowOnlyForAvatarsThatCanWearThem_AndTheirSwitchesChangeTheAvatar()
+        {
+            _avatars.Add("a", "A");
+            AvatarOutfitsView view = _root.Content.Q<AvatarCard>().Outfits;
+            yield return null;
+            Assert.That(view.resolvedStyle.display, Is.EqualTo(DisplayStyle.None), "Hidden for a VRM avatar.");
+
+            _avatars.CanWearOutfitsValue.Value = true;
+            _avatars.OutfitsValue.Value = new[]
+            {
+                new AvatarOutfitView("o1", "Dress", AvatarOutfitStatus.Worn, new[] { new AvatarOutfitShapeView("Shrink_Chest", true, true) }),
+                new AvatarOutfitView("o2", "Coat", AvatarOutfitStatus.Failed, Array.Empty<AvatarOutfitShapeView>()),
+                new AvatarOutfitView("o3", "Hat", AvatarOutfitStatus.Missing, Array.Empty<AvatarOutfitShapeView>()),
+                new AvatarOutfitView("o4", "Scarf", AvatarOutfitStatus.Loading, Array.Empty<AvatarOutfitShapeView>()),
+            };
+            yield return null;
+            Assert.That(view.resolvedStyle.display, Is.EqualTo(DisplayStyle.Flex));
+            Assert.That(view.Query(className: AvatarOutfitsView.RowClass).ToList(), Has.Count.EqualTo(4));
+            Assert.That(view.WornToggles["o1"].value, Is.True);
+            Assert.That(view.WornToggles["o2"].value, Is.True, "A failed outfit is still asked to be worn.");
+            Assert.That(view.WornToggles.ContainsKey("o3"), Is.False, "A missing outfit cannot be put on, only removed.");
+            Assert.That(view.Rows.Query<StatusChip>().ToList().Select(c => c.Status), Is.EqualTo(new[] { StatusKind.Error, StatusKind.Warning, StatusKind.Idle }), "Status by shape, color, and text; one being put on is loading, not failed.");
+            Assert.That(view.Adding.resolvedStyle.display, Is.EqualTo(DisplayStyle.None), "Nothing is being read.");
+            Assert.That(view.Query(className: AvatarOutfitsView.ShapeRowClass).ToList(), Has.Count.EqualTo(1));
+
+            view.WornToggles["o1"].value = false;
+            view.Q(className: AvatarOutfitsView.ShapeRowClass).Q<SwitchToggle>().value = false;
+            Assert.That(_avatars.OutfitCalls, Is.EqualTo(new[] { "wear o1 False", "shape o1 Shrink_Chest False" }));
+        }
+
+        [UnityTest]
+        public IEnumerator AddingAnOutfit_AsksWhichOne_ThenShowsItsReport_BeforeAdding()
+        {
+            _avatars.Add("a", "A");
+            _avatars.CanWearOutfitsValue.Value = true;
+            var report = new AvatarImportReport(
+                new[] { new AvatarImportFinding(AvatarImportTopic.OutfitBones, 63, string.Empty) },
+                new[] { new AvatarImportFinding(AvatarImportTopic.OutfitMenus, 1, string.Empty) });
+            _avatars.NextOutfits = new[]
+            {
+                new OutfitCandidate("c1", "Dress", "Assets/Outfit/Saji/Dress.prefab", 1f, report),
+                new OutfitCandidate("c2", "Dress", "Assets/Outfit/Other/Dress.prefab", 0.5f, report),
+            };
+            _files.Path = @"C:\outfits\Dress.unitypackage";
+            _files.Extension = ".unitypackage";
+            AvatarOutfitsView view = _root.Content.Q<AvatarCard>().Outfits;
+            yield return null;
+
+            Submit(view.AddButton);
+            yield return null;
+            yield return null;
+
+            Assert.That(view.Adding.resolvedStyle.display, Is.EqualTo(DisplayStyle.Flex), "Shows the package is being read.");
+            SelectField choice = _root.Dialogs.Current.Q<SelectField>();
+            Assert.That(choice.value, Is.EqualTo("c1"), "The best fitting first.");
+            choice.value = "c2";
+            Submit(_root.Dialogs.Current.Confirm);
+            yield return null;
+            yield return null;
+
+            var lines = _root.Dialogs.Current.Query<Label>(className: AvatarImportView.LineClass).ToList().Select(l => l.text).ToList();
+            Assert.That(lines.Any(l => l.Contains("63")), Is.True, "What is fitted.");
+            Assert.That(lines.Any(l => l.Contains("1")), Is.True, "What cannot be used yet.");
+            Submit(_root.Dialogs.Current.Confirm);
+            yield return null;
+            yield return null;
+
+            Assert.That(_avatars.OutfitsAdded, Is.EqualTo(new[] { @"C:\outfits\Dress.unitypackage" }));
+            Assert.That(view.Adding.resolvedStyle.display, Is.EqualTo(DisplayStyle.None), "Done reading.");
+        }
+
+        [UnityTest]
+        public IEnumerator RemovingAnOutfit_AsksFirst()
+        {
+            _avatars.Add("a", "A");
+            _avatars.CanWearOutfitsValue.Value = true;
+            _avatars.OutfitsValue.Value = new[] { new AvatarOutfitView("o1", "Dress", AvatarOutfitStatus.Off, Array.Empty<AvatarOutfitShapeView>()) };
+            AvatarOutfitsView view = _root.Content.Q<AvatarCard>().Outfits;
+            yield return null;
+            ActionButton remove = view.Q(className: AvatarOutfitsView.RowClass).Q<ActionButton>();
+
+            Submit(remove);
+            yield return null;
+            Assert.That(_root.Dialogs.Current, Is.Not.Null);
+            Assert.That(_avatars.OutfitCalls, Is.Empty, "Nothing removed before the answer.");
+            Submit(_root.Dialogs.Current.Confirm);
+            yield return null;
+            yield return null;
+
+            Assert.That(_avatars.OutfitCalls, Is.EqualTo(new[] { "remove o1" }));
+        }
+
+        [Test]
+        public void OutfitCandidates_AreNamedWithTheirFolder()
+        {
+            var report = new AvatarImportReport(Array.Empty<AvatarImportFinding>(), Array.Empty<AvatarImportFinding>());
+            Assert.That(AvatarOutfitsView.CandidateText(new OutfitCandidate("c", "Dress", "Assets/Outfit/PC/Dress.prefab", 1f, report)), Is.EqualTo("Dress (Outfit/PC)"));
+            Assert.That(AvatarOutfitsView.CandidateText(new OutfitCandidate("c", "Dress", "Assets/Dress.prefab", 1f, report)), Is.EqualTo("Dress"));
+        }
+
+        [Test]
+        public void ReportLines_TurnEachFindingIntoItsKey_WithTheCount()
+        {
+            var lines = AvatarImportView.Lines(new[]
+            {
+                new AvatarImportFinding(AvatarImportTopic.MouthShapes, 5, "aa, ih"),
+                new AvatarImportFinding(AvatarImportTopic.OtherToolComponents, 12, "scripts"),
+            });
+
+            Assert.That(lines, Is.EqualTo(new[] { (AvatarImportStrings.TopicMouthShapes, 5), (AvatarImportStrings.TopicOtherToolComponents, 12) }));
+            Assert.That(AvatarCard.ProblemKeyOf(AvatarProblem.NotPackage), Is.EqualTo(AvatarImportStrings.ProblemNotPackage));
+        }
+
+        [UnityTest]
+        public IEnumerator Registering_ComesFirst_ApartFromTheAvatarInUse()
+        {
+            _avatars.Add("a", "A");
+            yield return null;
+            AvatarCard card = _root.Content.Q<AvatarCard>();
+
+            // User's decision, 2026-11-29: registering has nothing to do with the avatar in use.
+            Assert.That(card.RegisterButton.worldBound.yMax, Is.LessThan(card.Choice.worldBound.yMin));
+            Assert.That(card.RegisterButton.worldBound.yMax, Is.LessThan(card.RemoveButton.worldBound.yMin));
+        }
+
+        [UnityTest]
         public IEnumerator Unregistering_AsksFirst_AsADangerousOperation()
         {
             _avatars.Add("a", "A");
@@ -284,6 +893,10 @@ namespace VirtualVessel.UI.Tests
             Submit(card.RemoveButton);
             yield return null;
             Assert.That(_root.Dialogs.Current, Is.Not.Null);
+            Label named = _root.Dialogs.Current.Q<Label>(className: AvatarCard.RemovedNameClass);
+            Assert.That(named?.text, Is.EqualTo("A"), "The dialog names the avatar it unregisters.");
+            Label title = _root.Dialogs.Current.Q<Label>(className: "vv-dialog__title");
+            Assert.That(named.resolvedStyle.color, Is.EqualTo(title.resolvedStyle.color), "Readable like the title (user's report, 2026-11-29: it was dark on dark).");
             Submit(_root.Dialogs.Current.Confirm);
             yield return null;
             yield return null;
@@ -328,6 +941,16 @@ namespace VirtualVessel.UI.Tests
             Assert.That(choices.Select(c => c.Id), Is.EqualTo(new[] { string.Empty, "a", "b" }));
             Assert.That(choices[1].Text, Is.EqualTo("A"));
             Assert.That(choices[2].TextKey, Is.EqualTo(AvatarStrings.Unusable));
+        }
+
+        [Test]
+        public void FormatText_ShowsAPackagedAvatar_ByItsFileType()
+        {
+            var (key, args) = AvatarCard.FormatText(new AvatarProfile { Format = "vrchat", FormatVersion = "1" });
+
+            Assert.That(key, Is.EqualTo(AvatarStrings.FormatValue));
+            Assert.That(args, Is.EqualTo(new (string, object)[] { ("format", "unitypackage"), ("version", string.Empty) }), "The other application is not named (user's decision, 2026-11-29).");
+            Assert.That(AvatarCard.FormatText(new AvatarProfile { Format = "vrm", FormatVersion = "1.0" }).Args[0].Value, Is.EqualTo("VRM"));
         }
 
         [Test]
@@ -379,9 +1002,15 @@ namespace VirtualVessel.UI.Tests
         {
             public string Path { get; set; }
 
+            /// <summary>The file type the dialog is expected to offer.</summary>
+            public string Extension { get; set; } = ".vrm";
+
+            public int Opened { get; private set; }
+
             public Task<string> OpenAsync(FileDialogOptions options)
             {
-                Assert.That(options.Filters.Single().Extensions, Is.EqualTo(new[] { ".vrm" }));
+                Opened++;
+                Assert.That(options.Filters.Single().Extensions, Is.EqualTo(new[] { Extension }));
                 return Task.FromResult(Path);
             }
 
@@ -391,15 +1020,98 @@ namespace VirtualVessel.UI.Tests
             }
         }
 
-        private sealed class FakeLighting : IStageLighting
+        internal sealed class FakeStageView : StageEditing.IStageView
         {
-            private readonly ObservableValue<float> _intensity = new ObservableValue<float>(StageLightIntensity.Default);
+            private readonly ObservableValue<Texture> _image = new ObservableValue<Texture>(null);
+            private readonly ObservableValue<IReadOnlyList<StageEditing.StageViewMarker>> _markers = new ObservableValue<IReadOnlyList<StageEditing.StageViewMarker>>(Array.Empty<StageEditing.StageViewMarker>());
 
-            public IReadOnlyObservable<float> Intensity => _intensity;
+            public int Opens { get; private set; }
 
-            public void SetIntensity(float intensity)
+            public string Selected { get; private set; }
+
+            public IReadOnlyObservable<Texture> Image => _image;
+
+            public IReadOnlyObservable<IReadOnlyList<StageEditing.StageViewMarker>> Markers => _markers;
+
+            public void SetMarkers(params StageEditing.StageViewMarker[] markers)
             {
-                _intensity.Value = StageLightIntensity.Clamp(intensity);
+                _markers.Value = markers;
+            }
+
+            public IDisposable Open(int width, int height)
+            {
+                Opens++;
+                bool closed = false;
+                return new DisposeAction(() =>
+                {
+                    if (!closed)
+                    {
+                        closed = true;
+                        Opens--;
+                    }
+                });
+            }
+
+            public void Orbit(Vector2 degrees)
+            {
+            }
+
+            public void Zoom(float steps)
+            {
+            }
+
+            public void Pan(Vector2 viewFraction)
+            {
+            }
+
+            public void ResetView()
+            {
+            }
+
+            public void Frame(string itemId)
+            {
+            }
+
+            public void Select(string itemId)
+            {
+                Selected = itemId;
+            }
+
+            public bool BeginDrag(string itemId, Vector2 uv)
+            {
+                return false;
+            }
+
+            public void DragTo(Vector2 uv)
+            {
+            }
+
+            public void EndDrag()
+            {
+            }
+
+            private sealed class DisposeAction : IDisposable
+            {
+                private readonly Action _action;
+
+                public DisposeAction(Action action)
+                {
+                    _action = action;
+                }
+
+                public void Dispose() => _action();
+            }
+        }
+
+        internal sealed class FakeLighting : IStageLighting
+        {
+            private readonly ObservableValue<StageLighting> _lighting = new ObservableValue<StageLighting>(StageLighting.Default);
+
+            public IReadOnlyObservable<StageLighting> Lighting => _lighting;
+
+            public void SetLighting(StageLighting lighting)
+            {
+                _lighting.Value = lighting.Normalized();
             }
         }
 
@@ -421,6 +1133,8 @@ namespace VirtualVessel.UI.Tests
             public IReadOnlyObservable<AvatarState> State => _state;
 
             public IReadOnlyObservable<AvatarProblem> Problem => _problem;
+
+            public IReadOnlyObservable<float?> Height { get; } = new ObservableValue<float?>(null);
 
             public IReadOnlyList<string> Extensions { get; } = new[] { ".vrm" };
 
@@ -446,6 +1160,98 @@ namespace VirtualVessel.UI.Tests
                 _fingerTuning.Value = tuning;
             }
 
+            public ObservableValue<AvatarAdjustments> AdjustmentsValue { get; } = new ObservableValue<AvatarAdjustments>(null);
+
+            public IReadOnlyObservable<AvatarAdjustments> Adjustments => AdjustmentsValue;
+
+            public List<SwayTuning> SwaysSet { get; } = new List<SwayTuning>();
+
+            public List<(AvatarExpression Expression, string Clip)> ClipsSet { get; } = new List<(AvatarExpression, string)>();
+
+            public void SetSway(SwayTuning tuning)
+            {
+                SwaysSet.Add(tuning);
+            }
+
+            public void SetExpressionClip(AvatarExpression expression, string clip)
+            {
+                ClipsSet.Add((expression, clip));
+            }
+
+            public List<(string Key, MaterialLookOverride Change)> LooksSet { get; } = new List<(string, MaterialLookOverride)>();
+
+            public List<(string Path, bool Shown)> MeshesSet { get; } = new List<(string, bool)>();
+
+            public void SetMaterialLook(string key, MaterialLookOverride change)
+            {
+                LooksSet.Add((key, change));
+            }
+
+            public void SetMeshShown(string path, bool shown)
+            {
+                MeshesSet.Add((path, shown));
+            }
+
+            public ObservableValue<IReadOnlyList<AvatarOutfitView>> OutfitsValue { get; } = new ObservableValue<IReadOnlyList<AvatarOutfitView>>(Array.Empty<AvatarOutfitView>());
+
+            public ObservableValue<bool> CanWearOutfitsValue { get; } = new ObservableValue<bool>(false);
+
+            public IReadOnlyObservable<IReadOnlyList<AvatarOutfitView>> Outfits => OutfitsValue;
+
+            public IReadOnlyObservable<bool> CanWearOutfits => CanWearOutfitsValue;
+
+            /// <summary>What adding an outfit offers to choose from; null skips the choice.</summary>
+            public IReadOnlyList<OutfitCandidate> NextOutfits { get; set; }
+
+            public List<string> OutfitsAdded { get; } = new List<string>();
+
+            public List<string> OutfitCalls { get; } = new List<string>();
+
+            public async Task<OutfitImportResult> AddOutfitAsync(
+                string avatarId,
+                string path,
+                Func<IReadOnlyList<OutfitCandidate>, Task<OutfitCandidate>> choose,
+                Func<OutfitInfo, Task<bool>> confirm,
+                CancellationToken cancellationToken)
+            {
+                OutfitCandidate chosen = null;
+                if (NextOutfits != null)
+                {
+                    chosen = await choose(NextOutfits);
+                    if (chosen == null)
+                    {
+                        return OutfitImportResult.UserDeclined();
+                    }
+                }
+
+                var report = new AvatarImportReport(new[] { new AvatarImportFinding(AvatarImportTopic.OutfitBones, 40, string.Empty) }, Array.Empty<AvatarImportFinding>());
+                if (!await confirm(new OutfitInfo(chosen?.Name ?? "Outfit", chosen?.Report ?? report, Array.Empty<string>())))
+                {
+                    return OutfitImportResult.UserDeclined();
+                }
+
+                OutfitsAdded.Add(path);
+                return OutfitImportResult.Succeeded("outfit");
+            }
+
+            public Task<VirtualVessel.ProjectData.Records.CrudResult> RemoveOutfitAsync(string avatarId, string outfitId, CancellationToken cancellationToken)
+            {
+                OutfitCalls.Add($"remove {outfitId}");
+                return Task.FromResult(VirtualVessel.ProjectData.Records.CrudResult.Success);
+            }
+
+            public Task<VirtualVessel.ProjectData.Records.CrudResult> WearOutfitAsync(string avatarId, string outfitId, bool worn, CancellationToken cancellationToken)
+            {
+                OutfitCalls.Add($"wear {outfitId} {worn}");
+                return Task.FromResult(VirtualVessel.ProjectData.Records.CrudResult.Success);
+            }
+
+            public Task<VirtualVessel.ProjectData.Records.CrudResult> SetOutfitShapeAsync(string avatarId, string outfitId, string shape, bool on, CancellationToken cancellationToken)
+            {
+                OutfitCalls.Add($"shape {outfitId} {shape} {on}");
+                return Task.FromResult(VirtualVessel.ProjectData.Records.CrudResult.Success);
+            }
+
             public void Add(string id, string name)
             {
                 var license = new AvatarLicense { Authors = { "Author " + name }, AvatarPermission = AvatarPermission.Everyone };
@@ -463,10 +1269,31 @@ namespace VirtualVessel.UI.Tests
                 _state.Value = state;
             }
 
-            public async Task<AvatarImportResult> ImportAsync(string path, Func<AvatarModelInfo, Task<bool>> confirm, CancellationToken cancellationToken)
+            /// <summary>A package's avatars, to be offered through the choice; null imports a VRM file.</summary>
+            public IReadOnlyList<AvatarCandidate> NextCandidates { get; set; }
+
+            /// <summary>What the confirmation is shown; null shows a VRM model's.</summary>
+            public AvatarModelInfo NextInfo { get; set; }
+
+            public AvatarCandidate Chosen { get; private set; }
+
+            public async Task<AvatarImportResult> ImportAsync(
+                string path,
+                Func<AvatarModelInfo, Task<bool>> confirm,
+                CancellationToken cancellationToken,
+                Func<IReadOnlyList<AvatarCandidate>, Task<AvatarCandidate>> choose = null)
             {
+                if (NextCandidates != null && choose != null)
+                {
+                    Chosen = await choose(NextCandidates);
+                    if (Chosen == null)
+                    {
+                        return AvatarImportResult.UserDeclined();
+                    }
+                }
+
                 var license = new AvatarLicense { Authors = { "Author A" }, AvatarPermission = AvatarPermission.OnlyAuthor };
-                if (!await confirm(new AvatarModelInfo("A", "vrm", "1.0", false, license, null)))
+                if (!await confirm(NextInfo ?? new AvatarModelInfo("A", "vrm", "1.0", false, license, null)))
                 {
                     return AvatarImportResult.UserDeclined();
                 }

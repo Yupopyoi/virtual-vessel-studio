@@ -15,6 +15,8 @@ using VirtualVessel.Tracking;
 using VirtualVessel.Tracking.Recording;
 using VirtualVessel.UI.Controls;
 using VirtualVessel.UI.Credits;
+using VirtualVessel.UI.Frames;
+using VirtualVessel.UI.Preview;
 using VirtualVessel.UI.Screens;
 using Object = UnityEngine.Object;
 
@@ -71,43 +73,106 @@ namespace VirtualVessel.UI.Tests
         }
 
         [UnityTest]
-        public IEnumerator Setup_CardsStartClosed_ShowTheirStateInTheTitle_AndTheTitleOpensThem()
+        public IEnumerator Setup_ShowsOnePageAtATime_AndRemembersIt()
         {
             _root.Shell.Open("setup");
             yield return null;
-            VisualElement screen = _root.Shell.Host.GetScreen("setup");
-            List<Card> cards = screen.Query<Card>().ToList();
-            Assert.That(cards.Count, Is.EqualTo(5), "Two capture Cards, tracking, the app settings, and the credits.");
-            foreach (Card each in cards)
-            {
-                Assert.That(each.Collapsible, Is.True);
-                Assert.That(each.Expanded, Is.False, "Each start begins closed; nothing is saved.");
-                Assert.That(each.contentContainer.resolvedStyle.display, Is.EqualTo(DisplayStyle.None));
-            }
-
-            // Measured on the real styles: everything on the screen keeps M (16px) from the next, whichever module built it.
-            List<VisualElement> items = screen.Children().ToList();
-            for (int i = 1; i < items.Count; i++)
-            {
-                float gap = items[i].worldBound.yMin - items[i - 1].worldBound.yMax;
-                Assert.That(gap, Is.EqualTo(16f).Within(0.5f), $"Between {items[i - 1].GetType().Name} and {items[i].GetType().Name}.");
-            }
-
+            var screen = (SetupScreen)_root.Shell.Host.GetScreen("setup");
             CaptureSourceCard capture = screen.Q<CaptureSourceCard>();
-            Card card = capture.Q<Card>();
-            Assert.That(capture.Status.parent, Is.SameAs(card.HeaderEnd), "The state shows while the Card is closed.");
-            Assert.That(screen.Q<TrackingCard>().Status.parent, Is.SameAs(screen.Q<TrackingCard>().Q<Card>().HeaderEnd));
+            Assert.That(screen.Tabs.value, Is.EqualTo(SetupScreen.VideoPage));
+            Assert.That(capture.resolvedStyle.width, Is.GreaterThan(0f));
+            Assert.That(screen.Q<TrackingCard>().parent.resolvedStyle.display, Is.EqualTo(DisplayStyle.None));
 
-            Click(card.Header);
-            yield return null;
-            Assert.That(card.Expanded, Is.True, "A click on the title opens the Card.");
-            Assert.That(card.contentContainer.resolvedStyle.display, Is.EqualTo(DisplayStyle.Flex));
-            Assert.That(cards[1].Expanded, Is.False, "Each Card opens on its own.");
+            // Measured on the real styles: everything on a page keeps M (16px) from the next, whichever module built it.
+            // The page index, then the two capture Cards.
+            List<VisualElement> items = capture.parent.Children().ToList();
+            Assert.That(items.Count, Is.EqualTo(3));
+            Assert.That(items[0], Is.InstanceOf<PageIndex>());
+            Assert.That(items[2].worldBound.yMin - items[1].worldBound.yMax, Is.EqualTo(16f).Within(0.5f));
 
-            Submit(card.Header);
+            screen.Tabs.value = SetupScreen.AvatarPage;
             yield return null;
-            Assert.That(card.Expanded, Is.False, "Enter or Space on the focused title closes it again.");
-            Assert.That(card.contentContainer.resolvedStyle.display, Is.EqualTo(DisplayStyle.None));
+            Assert.That(capture.parent.resolvedStyle.display, Is.EqualTo(DisplayStyle.None));
+            Assert.That(screen.Q<TrackingCard>().parent.resolvedStyle.display, Is.EqualTo(DisplayStyle.Flex));
+            Assert.That(_root.Settings.LastSetupPage, Is.EqualTo("avatar"));
+        }
+
+        [UnityTest]
+        public IEnumerator EverySettingRow_IsExplainedBehindAHelpHint_NotInLinesUnderIt()
+        {
+            _root.Shell.Open("setup");
+            yield return null;
+            var screen = (SetupScreen)_root.Shell.Host.GetScreen("setup");
+
+            // The tracking camera's search is the one row whose help is not written yet.
+            List<SettingRow> rows = screen.Query<SettingRow>().ToList()
+                .Where(row => !(row.NameKey == CaptureStrings.Refresh && row.GetFirstAncestorOfType<TrackingCard>() != null))
+                .ToList();
+            Assert.That(rows.Count, Is.GreaterThan(10));
+            Assert.That(rows.Where(row => string.IsNullOrEmpty(row.HelpKey)).Select(row => row.NameKey), Is.Empty);
+            Assert.That(rows.Where(row => !string.IsNullOrEmpty(row.DescriptionKey)).Select(row => row.NameKey), Is.Empty, "Only notes for a situation go under a row.");
+
+            CaptureSourceCard[] cards = screen.Query<CaptureSourceCard>().ToList().ToArray();
+            Assert.That(DeviceHelp(cards[0]), Is.EqualTo(CaptureStrings.DeviceHelp), "The game screen: a board or a window.");
+            Assert.That(DeviceHelp(cards[1]), Is.EqualTo(CaptureStrings.SubScreenDeviceHelp), "The sub monitor: a monitor.");
+        }
+
+        private static string DeviceHelp(CaptureSourceCard card)
+        {
+            return card.Query<SettingRow>().ToList().First(row => row.NameKey == CaptureStrings.Device).HelpKey;
+        }
+
+        [UnityTest]
+        public IEnumerator EachPage_StartsWithLinksToItsCards_AndALinkScrollsToItsCard()
+        {
+            _root.Shell.Open("setup");
+            yield return null;
+            var screen = (SetupScreen)_root.Shell.Host.GetScreen("setup");
+            VisualElement video = screen.Query(className: SetupScreen.PageClass).ToList()[SetupScreen.VideoPage];
+            PageIndex index = video.Q<PageIndex>();
+            Assert.That(video.IndexOf(index), Is.Zero, "At the top of the page.");
+            Assert.That(index.Links.Select(link => link.TextKey), Is.EqualTo(new[] { CaptureStrings.GameTitle, CaptureStrings.SubScreenTitle }));
+            Assert.That(index.resolvedStyle.display, Is.EqualTo(DisplayStyle.Flex));
+            Assert.That(index.Links[0].layout.width, Is.GreaterThan(80f), "Wide enough for its name.");
+            Rect first = index.Links[0].layout;
+            Rect second = index.Links[1].layout;
+            Assert.That(second.xMin >= first.xMax + 7.5f || second.yMin >= first.yMax + 7.5f, Is.True, "S apart, beside it or wrapped below it.");
+
+            // The avatar page here has only the tracking Card: nothing to choose between.
+            VisualElement avatar = screen.Query(className: SetupScreen.PageClass).ToList()[SetupScreen.AvatarPage];
+            screen.Tabs.value = SetupScreen.AvatarPage;
+            yield return null;
+            Assert.That(avatar.Q<PageIndex>().resolvedStyle.display, Is.EqualTo(DisplayStyle.None));
+
+            // The app page's last Card is far down; its link brings it up.
+            screen.Tabs.value = SetupScreen.AppPage;
+            yield return null;
+            VisualElement app = screen.Query(className: SetupScreen.PageClass).ToList()[SetupScreen.AppPage];
+            PageIndex appIndex = app.Q<PageIndex>();
+            Card last = PageIndex.CardsOf(app).Last();
+            ScrollView scroll = screen.GetFirstAncestorOfType<ScrollView>();
+            float before = scroll.scrollOffset.y;
+            Submit(appIndex.Links.Last());
+            yield return null;
+            yield return null;
+            Assert.That(last.Expanded, Is.True, "Opened if it was closed.");
+            Assert.That(scroll.scrollOffset.y, Is.GreaterThan(before), "Scrolled down to it.");
+        }
+
+        [Test]
+        public void ALink_PutsItsCardJustBelowTheTop_WithinTheScrollRange()
+        {
+            Assert.That(PageIndex.OffsetFor(cardTop: 900f, contentTop: 100f, maxOffset: 2000f), Is.EqualTo(800f - PageIndex.TopMargin));
+            Assert.That(PageIndex.OffsetFor(cardTop: 900f, contentTop: 100f, maxOffset: 300f), Is.EqualTo(300f), "Not past the end.");
+            Assert.That(PageIndex.OffsetFor(cardTop: 105f, contentTop: 100f, maxOffset: 300f), Is.Zero, "Not before the start.");
+        }
+
+        [Test]
+        public void PageOf_FallsBackToTheFirstPage_ForAnIdNotKnown()
+        {
+            Assert.That(SetupScreen.PageOf("output"), Is.EqualTo(SetupScreen.OutputPage));
+            Assert.That(SetupScreen.PageOf("gone"), Is.EqualTo(SetupScreen.VideoPage));
+            Assert.That(SetupScreen.PageOf(null), Is.EqualTo(SetupScreen.VideoPage));
         }
 
         [UnityTest]
@@ -175,8 +240,11 @@ namespace VirtualVessel.UI.Tests
         {
             _root.Shell.Open("setup");
             yield return null;
-            CreditsCard credits = _root.Shell.Host.GetScreen("setup").Q<CreditsCard>();
-            Assert.That(credits.parent.Children().Last(), Is.SameAs(credits), "The credits come last.");
+            List<CreditsCard> cards = _root.Shell.Host.GetScreen("setup").Query<CreditsCard>().ToList();
+            Assert.That(cards.Select(card => card.Group), Is.EqualTo(new[] { CreditGroup.Application, CreditGroup.OnDemand }));
+            Assert.That(cards[1].parent.Children().Last(), Is.SameAs(cards[1]), "The credits come last, Voice Lab's environment after the app.");
+            Assert.That(cards[1].Rows.Select(row => row.Entry.Name), Is.EqualTo(new[] { "Python" }));
+            CreditsCard credits = cards[0];
             Assert.That(credits.Rows.Select(row => row.Entry.Name), Is.EqualTo(new[] { "App", "Plugin", "Inside", "Tool part" }));
             Assert.That(credits.Rows[2].Row.ClassListContains(CreditsCard.NestedClass), Is.True, "A component built into another is indented.");
             Assert.That(credits.Rows[2].Toggle, Is.Null, "No full text, no button.");
@@ -189,8 +257,8 @@ namespace VirtualVessel.UI.Tests
             Assert.That(plugin.Shown, Is.True);
             Assert.That(plugin.Toggle.TextKey, Is.EqualTo(CreditStrings.Hide));
             List<Label> labels = plugin.Text.Query<Label>().ToList();
-            Assert.That(labels.Select(label => label.text), Is.EqualTo(new[] { "licenses/a.md", "<b>MIT</b> text", "licenses/gone.md", _root.Localizer.Get(CreditStrings.Missing) }), "Each file is named when there are several; a missing one says so.");
-            Assert.That(labels[1].enableRichText, Is.False, "License texts are shown as written.");
+            Assert.That(labels.Select(label => label.text), Is.EqualTo(new[] { "licenses/a.md", "Plugin", "<b>MIT</b> text see https://example.org/", "licenses/gone.md", _root.Localizer.Get(CreditStrings.Missing) }), "Each file is named when there are several; Markdown shows as text, not its marks; a missing one says so.");
+            Assert.That(labels[2].enableRichText, Is.False, "License texts are not read as rich text.");
 
             Submit(plugin.Toggle);
             Assert.That(plugin.Shown, Is.False);
@@ -315,6 +383,38 @@ namespace VirtualVessel.UI.Tests
         }
 
         [UnityTest]
+        public IEnumerator Live_APressBesideThePreview_ClearsThePlacementSelection_ButANavItemKeepsIt()
+        {
+            Object.Destroy(_host);
+            var game = new PlacedSource();
+            _host = new GameObject(nameof(LiveSetupPanelTests));
+            _host.AddComponent<UIDocument>();
+            _root = _host.AddComponent<UiRoot>();
+            _root.SetAssets(UnityEditor.AssetDatabase.LoadAssetAtPath<UiAssets>("Assets/VirtualVessel/UI/UiAssets.asset"));
+            _root.Build(new UiRootContext(_directory, new StopwatchMonotonicClock(), new UtcSystemClock(), null, null, false, screens: new ScreenServices { StreamPreview = new BlankPreview(), FrameSources = new[] { game } }));
+            yield return null;
+            _root.Shell.Open("live");
+            yield return null;
+            yield return null;
+
+            var live = _root.Content.Q<LiveScreen>();
+            live.Canvas.Select(game);
+            IPanel panel = live.panel;
+            Rect preview = live.Preview.worldBound;
+            // Beside the preview, in the screen's margin: the place the user clicked (2026-11-15).
+            var point = new Vector2(preview.xMin - 24f, preview.center.y);
+            VisualElement beside = panel.Pick(point);
+            Assert.That(beside, Is.Not.Null);
+            PointerAt(beside, point, EventType.MouseDown);
+            Assert.That(live.Canvas.Selected, Is.Null, $"A press beside the preview clears the selection (pressed {beside.GetType().Name}).");
+
+            live.Canvas.Select(game);
+            var nav = panel.visualTree.Query<NavItem>().First();
+            Pointer(nav, EventType.MouseDown);
+            Assert.That(live.Canvas.Selected, Is.SameAs(game), "A control keeps it.");
+        }
+
+        [UnityTest]
         public IEnumerator Live_ShowsTheArmsAndHandsInView_WhileTrackingRuns()
         {
             _root.Shell.Open("live");
@@ -369,6 +469,16 @@ namespace VirtualVessel.UI.Tests
             Pointer(target, EventType.MouseUp);
         }
 
+        private static void PointerAt(VisualElement target, Vector2 position, EventType type)
+        {
+            var system = new Event { type = type, mousePosition = position, button = 0, clickCount = 1 };
+            using (EventBase evt = type == EventType.MouseDown ? PointerDownEvent.GetPooled(system) : PointerUpEvent.GetPooled(system))
+            {
+                evt.target = target;
+                target.SendEvent(evt);
+            }
+        }
+
         private static void Pointer(VisualElement target, EventType type)
         {
             var system = new Event { type = type, mousePosition = target.worldBound.center, button = 0, clickCount = 1 };
@@ -388,6 +498,40 @@ namespace VirtualVessel.UI.Tests
             }
         }
 
+        private sealed class PlacedSource : IFrameSource
+        {
+            public string Id => "game";
+
+            public string NameKey => null;
+
+            public IReadOnlyObservable<string> DisplayName { get; } = new ObservableValue<string>("game");
+
+            public IReadOnlyObservable<bool> Visible { get; } = new ObservableValue<bool>(true);
+
+            public double SourceAspect => 16.0 / 9.0;
+
+            public Texture Video => null;
+
+            // Over the whole stream, as when the user stretched the game (2026-11-15).
+            public IReadOnlyObservable<Core.Geometry.FrameLayout> Layout { get; } = new ObservableValue<Core.Geometry.FrameLayout>(Core.Geometry.FrameLayout.Create(new Core.Geometry.NormalizedRect(0, 0, 1, 1)));
+
+            public void PreviewLayout(Core.Geometry.FrameLayout layout)
+            {
+            }
+
+            public System.Threading.Tasks.Task CommitLayoutAsync(Core.Geometry.FrameLayout layout, System.Threading.CancellationToken cancellationToken)
+            {
+                return System.Threading.Tasks.Task.CompletedTask;
+            }
+        }
+
+        private sealed class BlankPreview : IStreamPreviewSource
+        {
+            public IReadOnlyObservable<Texture> Video { get; } = new ObservableValue<Texture>(null);
+
+            public IReadOnlyObservable<PreviewStats> Stats { get; } = new ObservableValue<PreviewStats>(default);
+        }
+
         private sealed class FakeCredits : ICreditFiles
         {
             private readonly Dictionary<string, string> _files = new Dictionary<string, string>
@@ -401,8 +545,9 @@ namespace VirtualVessel.UI.Tests
                             { ""name"": ""virtual-vessel-studio:license-file"", ""value"": ""licenses/gone.md"" } ],
                           ""components"": [ { ""name"": ""Inside"" } ] },
                         { ""name"": ""Tool"", ""scope"": ""excluded"" },
-                        { ""name"": ""Tool part"" } ] }",
-                ["licenses/a.md"] = "<b>MIT</b> text",
+                        { ""name"": ""Tool part"" },
+                        { ""name"": ""Python"", ""scope"": ""optional"" } ] }",
+                ["licenses/a.md"] = "# Plugin\n\n<b>MIT</b> text\nsee <https://example.org/>\n",
             };
 
             public string ReadText(string packagePath)
@@ -411,7 +556,7 @@ namespace VirtualVessel.UI.Tests
             }
         }
 
-        private class FakeDeviceSource : ICaptureDeviceSource
+        internal class FakeDeviceSource : ICaptureDeviceSource
         {
             private readonly ObservableValue<CaptureState> _state = new ObservableValue<CaptureState>(CaptureState.Stopped);
             private readonly ObservableValue<CaptureProblem> _problem = new ObservableValue<CaptureProblem>(CaptureProblem.None);
@@ -451,7 +596,7 @@ namespace VirtualVessel.UI.Tests
 
             public IReadOnlyObservable<CaptureFlip> Flip => _flip;
 
-            public IReadOnlyList<CaptureDevice> Devices { get; } = new[] { new CaptureDevice("Board A", "Board A"), new CaptureDevice("Board B", "Board B") };
+            public IReadOnlyList<CaptureDevice> Devices { get; set; } = new[] { new CaptureDevice("Board A", "Board A"), new CaptureDevice("Board B", "Board B") };
 
             public string SelectedDeviceId { get; private set; }
 

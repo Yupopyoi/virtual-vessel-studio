@@ -55,5 +55,32 @@ namespace VirtualVessel.UI.Frames
         /// <c>UserFacingException</c>.
         /// </summary>
         Task CommitLayoutAsync(FrameLayout layout, CancellationToken cancellationToken);
+
+        /// <summary>
+        /// Whether the video's capture runs, so the placement editor can stop it (Del and the menu; the user's request,
+        /// 2026-11-15). False for a video that is not captured.
+        /// </summary>
+        bool CanStopCapture => false;
+
+        /// <summary>Stops the video's capture, as the setup screen's Stop does; it is started again there.</summary>
+        void StopCapture()
+        {
+        }
+
+        /// <summary>
+        /// Always in front, its stacking order fixed: the avatar's frame, as the avatar is drawn over every flat video
+        /// (Stage detailed design 7.2). Its source keeps its <see cref="FrameLayout.Order"/> frontmost.
+        /// </summary>
+        bool StaysInFront => false;
+
+        /// <summary>Whether it can be flipped left to right.</summary>
+        bool CanFlip => true;
+
+        /// <summary>
+        /// Whether part of it can be cut out (crop mode). False for the avatar's frame, which always holds the whole
+        /// avatar: the avatar is not clipped to its frame, so a crop only zoomed and shifted it, which the frame's size
+        /// and place already do (user's decision, 2026-11-30).
+        /// </summary>
+        bool CanCrop => true;
     }
 }

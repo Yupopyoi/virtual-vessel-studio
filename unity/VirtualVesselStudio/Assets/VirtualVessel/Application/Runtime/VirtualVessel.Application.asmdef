@@ -5,6 +5,8 @@
         "VirtualVessel.Audio",
         "VirtualVessel.Avatar",
         "VirtualVessel.Avatar.Vrm",
+        "VirtualVessel.Avatar.Vrchat",
+        "VirtualVessel.Avatar.Mmd",
         "VirtualVessel.Capture",
         "VirtualVessel.Core",
         "VirtualVessel.Diagnostics",
@@ -13,7 +15,10 @@
         "VirtualVessel.Tracking",
         "VirtualVessel.Tracking.MediaPipe",
         "VirtualVessel.UI",
-        "VirtualVessel.Video"
+        "VirtualVessel.Streaming",
+        "VirtualVessel.Video",
+        "VirtualVessel.Voice",
+        "VirtualVessel.VoiceLab"
     ],
     "includePlatforms": [],
     "excludePlatforms": [],

@@ -3,9 +3,10 @@ using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.UIElements;
 using VirtualVessel.Avatar;
+using VirtualVessel.Core.Geometry;
 using VirtualVessel.UI.Binding;
 using VirtualVessel.UI.Controls;
-using VirtualVessel.UI.Lighting;
+using VirtualVessel.UI.Frames;
 using VirtualVessel.UI.Localization;
 using VirtualVessel.UI.Preview;
 
@@ -18,22 +19,27 @@ namespace VirtualVessel.UI.Screens
         public const string Title = "setup.face.title";
         public const string Intro = "setup.face.intro";
         public const string Eyes = "setup.face.eyes";
+        public const string EyesHelp = "setup.face.eyes.help";
         public const string Wink = "setup.face.wink";
+        public const string WinkHelp = "setup.face.wink.help";
         public const string Brows = "setup.face.brows";
+        public const string BrowsHelp = "setup.face.brows.help";
         public const string Mouth = "setup.face.mouth";
+        public const string MouthHelp = "setup.face.mouth.help";
         public const string Gaze = "setup.face.gaze";
+        public const string GazeHelp = "setup.face.gaze.help";
         public const string Smile = "setup.face.smile";
+        public const string SmileHelp = "setup.face.smile.help";
         public const string Fingers = "setup.face.fingers";
         public const string Thumb = "setup.face.thumb";
-        public const string FingersDescription = "setup.face.fingers.description";
+        public const string FingersHelp = "setup.face.fingers.help";
         public const string Reset = "setup.face.reset";
         public const string ResetButton = "setup.face.reset.button";
         public const string PictureHeight = "setup.face.picture.height";
         public const string PictureZoom = "setup.face.picture.zoom";
-        public const string Light = "setup.face.light";
-        public const string LightDescription = "setup.face.light.description";
+        public const string PictureHelp = "setup.face.picture.help";
         public const string Winks = "setup.face.winks";
-        public const string WinksDescription = "setup.face.winks.description";
+        public const string WinksHelp = "setup.face.winks.help";
     }
 
     /// <summary>
@@ -51,8 +57,6 @@ namespace VirtualVessel.UI.Screens
         public const string PreviewClass = UssClass + "__preview";
         public const string PartsClass = UssClass + "__parts";
         public const string PartClass = UssClass + "__part";
-        public const string LightNoteClass = UssClass + "__light-note";
-        public const string FingersNoteClass = UssClass + "__fingers-note";
 
         /// <summary>The sliders show percent: 100 is the default sensitivity.</summary>
         public const float PercentPerUnit = 100f;
@@ -88,27 +92,54 @@ namespace VirtualVessel.UI.Screens
             FaceTuningStrings.Smile,
         };
 
+        // In the order of s_partKeys.
+        private static readonly string[] s_partHelpKeys =
+        {
+            FaceTuningStrings.EyesHelp,
+            FaceTuningStrings.WinkHelp,
+            FaceTuningStrings.BrowsHelp,
+            FaceTuningStrings.MouthHelp,
+            FaceTuningStrings.GazeHelp,
+            FaceTuningStrings.SmileHelp,
+        };
+
         private readonly IAvatarService _avatars;
         private readonly IStreamPreviewSource _stream;
-        private readonly IStageLighting _lighting;
-        private readonly Label _noVideo;
+        private readonly IFrameSource _avatarFrame;
+        private Label _noVideo;
         private readonly ValueSlider[] _sliders = new ValueSlider[FaceTuning.PartCount];
         private readonly ProgressMeter[] _meters = new ProgressMeter[FaceTuning.PartCount];
 
         /// <param name="stream">The stream video, to watch the avatar; null shows no picture.</param>
-        /// <param name="lighting">The stage's light; null leaves its slider out.</param>
-        public FaceTuningCard(IAvatarService avatars, IStreamPreviewSource stream, IStageLighting lighting = null)
+        /// <param name="avatarFrame">The avatar's frame (Stage detailed design 7.2), to zoom about the avatar; null zooms about the stream's middle.</param>
+        public FaceTuningCard(IAvatarService avatars, IStreamPreviewSource stream, IFrameSource avatarFrame = null)
         {
             _avatars = avatars ?? throw new ArgumentNullException(nameof(avatars));
             _stream = stream;
+            _avatarFrame = avatarFrame;
             AddToClassList(UssClass);
             AddToClassList(CaptureSourceCard.UssClass);
             Card card = Ui.Card(FaceTuningStrings.Title);
             Add(card);
             card.Add(Ui.Text(FaceTuningStrings.Intro, IntroClass, "vv-text-body"));
 
-            // The whole stream, enlarged and shifted inside a frame that hides the rest. Layout, not the
-            // image's UV rectangle, does the cropping: a changed UV rectangle was not redrawn.
+            // The stream beside the sliders, so the avatar stays in view while any part is tuned; on a narrow window
+            // the sliders wrap below it.
+            var layout = new VisualElement();
+            layout.AddToClassList(LayoutClass);
+            layout.Add(BuildPicture());
+            layout.Add(BuildParts());
+            card.Add(layout);
+
+            PanelLifetime.WhileAttached(this, _ => Attach());
+        }
+
+        // The whole stream, enlarged and shifted inside a frame that hides the rest. Layout, not the image's UV
+        // rectangle, does the cropping: a changed UV rectangle was not redrawn. The face sits higher or lower, and
+        // looks larger or smaller, with the avatar; the user moves and zooms the picture to it. Not saved: it is only
+        // for looking while tuning.
+        private VisualElement BuildPicture()
+        {
             Frame = new VisualElement { pickingMode = PickingMode.Ignore };
             Frame.AddToClassList(PreviewClass);
             Preview = new Image { scaleMode = ScaleMode.StretchToFill, pickingMode = PickingMode.Ignore };
@@ -116,50 +147,30 @@ namespace VirtualVessel.UI.Screens
             _noVideo = Ui.Text(CaptureStrings.NoVideo, CaptureSourceCard.PreviewEmptyClass, "vv-text-caption");
             Frame.Add(Preview);
             Frame.Add(_noVideo);
-            Place(Preview, Crop(DefaultPictureHeight, DefaultZoom));
-            // The stream beside the sliders, so the avatar stays in view while any part is tuned; on a
-            // narrow window the sliders wrap below it.
-            var layout = new VisualElement();
-            layout.AddToClassList(LayoutClass);
-            var parts = new VisualElement();
-            parts.AddToClassList(PartsClass);
-            // The face sits higher or lower, and looks larger or smaller, with the avatar; the user moves
-            // and zooms the picture to it. Not saved: it is only for looking while tuning.
+            Place(Preview, Crop(DefaultPictureHeight, DefaultZoom, AreaOf(_avatarFrame)));
             var picture = new VisualElement();
             picture.AddToClassList(PictureClass);
-            PictureHeight = Ui.Slider(FaceTuningStrings.PictureHeight, 0f, 100f, "%");
-            PictureHeight.Step = 5f;
+            PictureHeight = Percent(FaceTuningStrings.PictureHeight, FaceTuningStrings.PictureHelp, 0f, 100f, 5f, value => ShowPicture());
             PictureHeight.SetValueWithoutNotify(DefaultPictureHeight);
-            PictureHeight.RegisterValueChangedCallback(evt => Place(Preview, Crop(evt.newValue, PictureZoom.value)));
-            PictureZoom = Ui.Slider(FaceTuningStrings.PictureZoom, MinZoom, MaxZoom, "%");
-            PictureZoom.Step = 10f;
+            PictureZoom = Percent(FaceTuningStrings.PictureZoom, FaceTuningStrings.PictureHelp, MinZoom, MaxZoom, 10f, value => ShowPicture());
             PictureZoom.SetValueWithoutNotify(DefaultZoom);
-            PictureZoom.RegisterValueChangedCallback(evt => Place(Preview, Crop(PictureHeight.value, evt.newValue)));
             picture.Add(Frame);
             picture.Add(PictureHeight);
             picture.Add(PictureZoom);
+            return picture;
+        }
 
-            // The light is the stage's and changes the stream too, so it is saved; it sits by the
-            // picture because a washed-out face is seen there.
-            _lighting = lighting;
-            if (lighting != null)
-            {
-                Light = Ui.Slider(FaceTuningStrings.Light, StageLightIntensity.Min * PercentPerUnit, StageLightIntensity.Max * PercentPerUnit, "%");
-                Light.Step = 5f;
-                Light.RegisterValueChangedCallback(evt => _lighting.SetIntensity(evt.newValue / PercentPerUnit));
-                picture.Add(Light);
-                picture.Add(Ui.Text(FaceTuningStrings.LightDescription, LightNoteClass, "vv-text-caption"));
-            }
+        // The face's parts with their live meters, the fingers, and reset.
+        private VisualElement BuildParts()
+        {
+            var parts = new VisualElement();
+            parts.AddToClassList(PartsClass);
 
-            layout.Add(picture);
-            layout.Add(parts);
-            card.Add(layout);
-
-            // Winks are easily misread, so the user chooses whether one eye may close alone; the wink
-            // slider only matters while it may.
+            // Winks are easily misread, so the user chooses whether one eye may close alone; the wink slider only
+            // matters while it may.
             WinksToggle = new SwitchToggle();
             WinksToggle.RegisterValueChangedCallback(evt => _avatars.SetFaceTuning(_avatars.FaceTuning.Value.WithWinks(evt.newValue)));
-            SettingRow winks = Ui.SettingRow(FaceTuningStrings.Winks, FaceTuningStrings.WinksDescription);
+            SettingRow winks = Ui.SettingRow(FaceTuningStrings.Winks, helpKey: FaceTuningStrings.WinksHelp);
             winks.Add(WinksToggle);
             parts.Add(winks);
 
@@ -168,9 +179,7 @@ namespace VirtualVessel.UI.Screens
                 var part = (FaceTuningPart)i;
                 var block = new VisualElement();
                 block.AddToClassList(PartClass);
-                ValueSlider slider = Ui.Slider(s_partKeys[i], FaceTuning.Min * PercentPerUnit, FaceTuning.Max * PercentPerUnit, "%");
-                slider.Step = 10f;
-                slider.RegisterValueChangedCallback(evt => _avatars.SetFaceTuning(_avatars.FaceTuning.Value.With(part, evt.newValue / PercentPerUnit)));
+                ValueSlider slider = Percent(s_partKeys[i], s_partHelpKeys[i], FaceTuning.MinOf(part) * PercentPerUnit, FaceTuning.Max * PercentPerUnit, 10f, value => _avatars.SetFaceTuning(_avatars.FaceTuning.Value.With(part, value / PercentPerUnit)));
                 ProgressMeter meter = Ui.Progress(null);
                 block.Add(slider);
                 block.Add(meter);
@@ -180,15 +189,10 @@ namespace VirtualVessel.UI.Screens
             }
 
             // The stream beside them shows the hands too, with the picture's height and zoom.
-            Fingers = Ui.Slider(FaceTuningStrings.Fingers, FingerTuning.Min * PercentPerUnit, FingerTuning.Max * PercentPerUnit, "%");
-            Fingers.Step = 10f;
-            Fingers.RegisterValueChangedCallback(evt => _avatars.SetFingerTuning(_avatars.FingerTuning.Value.WithBend(evt.newValue / PercentPerUnit)));
+            Fingers = Percent(FaceTuningStrings.Fingers, FaceTuningStrings.FingersHelp, FingerTuning.Min * PercentPerUnit, FingerTuning.Max * PercentPerUnit, 10f, value => _avatars.SetFingerTuning(_avatars.FingerTuning.Value.WithBend(value / PercentPerUnit)));
             parts.Add(Fingers);
-            Thumb = Ui.Slider(FaceTuningStrings.Thumb, FingerTuning.Min * PercentPerUnit, FingerTuning.Max * PercentPerUnit, "%");
-            Thumb.Step = 10f;
-            Thumb.RegisterValueChangedCallback(evt => _avatars.SetFingerTuning(_avatars.FingerTuning.Value.WithThumb(evt.newValue / PercentPerUnit)));
+            Thumb = Percent(FaceTuningStrings.Thumb, FaceTuningStrings.FingersHelp, FingerTuning.Min * PercentPerUnit, FingerTuning.Max * PercentPerUnit, 10f, value => _avatars.SetFingerTuning(_avatars.FingerTuning.Value.WithThumb(value / PercentPerUnit)));
             parts.Add(Thumb);
-            parts.Add(Ui.Text(FaceTuningStrings.FingersDescription, FingersNoteClass, "vv-text-caption"));
 
             ResetButton = Ui.Button(FaceTuningStrings.ResetButton);
             ResetButton.clicked += () =>
@@ -199,21 +203,30 @@ namespace VirtualVessel.UI.Screens
             SettingRow resetRow = Ui.SettingRow(FaceTuningStrings.Reset);
             resetRow.Add(ResetButton);
             parts.Add(resetRow);
+            return parts;
+        }
 
-            PanelLifetime.WhileAttached(this, _ => Attach());
+        // A slider in percent, in steps, that calls changed with each new value.
+        private static ValueSlider Percent(string labelKey, string helpKey, float low, float high, float step, Action<float> changed)
+        {
+            ValueSlider slider = Ui.Slider(labelKey, low, high, "%");
+            slider.HelpKey = helpKey;
+            slider.Step = step;
+            slider.RegisterValueChangedCallback(evt => changed(evt.newValue));
+            return slider;
         }
 
         /// <summary>How strongly the four fingers bend, in percent.</summary>
-        public ValueSlider Fingers { get; }
+        public ValueSlider Fingers { get; private set; }
 
         /// <summary>How strongly the thumb bends, in percent.</summary>
-        public ValueSlider Thumb { get; }
+        public ValueSlider Thumb { get; private set; }
 
         /// <summary>The stream, to watch the avatar while tuning.</summary>
-        public Image Preview { get; }
+        public Image Preview { get; private set; }
 
         /// <summary>The 16:9 frame the enlarged stream is seen through.</summary>
-        public VisualElement Frame { get; }
+        public VisualElement Frame { get; private set; }
 
         /// <summary>The slider of each <see cref="FaceTuningPart"/>, in percent.</summary>
         public IReadOnlyList<ValueSlider> Sliders => _sliders;
@@ -222,19 +235,16 @@ namespace VirtualVessel.UI.Screens
         public IReadOnlyList<ProgressMeter> Meters => _meters;
 
         /// <summary>Whether one eye may close alone.</summary>
-        public SwitchToggle WinksToggle { get; }
+        public SwitchToggle WinksToggle { get; private set; }
 
         /// <summary>Puts every part back to the default.</summary>
-        public ActionButton ResetButton { get; }
+        public ActionButton ResetButton { get; private set; }
 
         /// <summary>Which height of the stream the picture shows, 0 (bottom) to 100% (top).</summary>
-        public ValueSlider PictureHeight { get; }
+        public ValueSlider PictureHeight { get; private set; }
 
         /// <summary>How much the picture enlarges the stream, in percent.</summary>
-        public ValueSlider PictureZoom { get; }
-
-        /// <summary>The stage light's scale in percent; null without the stage.</summary>
-        public ValueSlider Light { get; }
+        public ValueSlider PictureZoom { get; private set; }
 
         /// <summary>
         /// Where the whole stream goes, in percent of the frame, so that the frame shows
@@ -249,15 +259,38 @@ namespace VirtualVessel.UI.Screens
         }
 
         /// <summary>
-        /// The part of the stream shown, in UV (0 to 1 from the bottom left), at
-        /// <paramref name="heightPercent"/>, 0 (bottom) to 100 (top), enlarged by
-        /// <paramref name="zoomPercent"/>: the stream's middle, in its own shape, kept within it. Pure.
+        /// The part of the stream shown, in UV (0 to 1 from the bottom left), looking at
+        /// <paramref name="area"/> (UV; the whole stream by default): at <paramref name="heightPercent"/>
+        /// of its height, 0 (bottom) to 100 (top), enlarged by <paramref name="zoomPercent"/> of its
+        /// height, about its horizontal middle; in the stream's own shape, kept within the stream. Pure.
         /// </summary>
-        public static Rect Crop(float heightPercent, float zoomPercent)
+        public static Rect Crop(float heightPercent, float zoomPercent, Rect? area = null)
         {
-            float size = 100f / Mathf.Clamp(zoomPercent, MinZoom, MaxZoom);
-            float y = Mathf.Clamp01(heightPercent / 100f) * (1f - size);
-            return new Rect((1f - size) / 2f, y, size, size);
+            Rect looked = area ?? new Rect(0f, 0f, 1f, 1f);
+            float size = Mathf.Min(1f, looked.height * 100f / Mathf.Clamp(zoomPercent, MinZoom, MaxZoom));
+            float y = looked.y + Mathf.Clamp01(heightPercent / 100f) * (looked.height - size);
+            float x = looked.center.x - size / 2f;
+            return new Rect(Mathf.Clamp(x, 0f, 1f - size), Mathf.Clamp(y, 0f, 1f - size), size, size);
+        }
+
+        /// <summary>
+        /// What the picture looks at, in UV: the avatar frame's place on the stream when the avatar shows, so the
+        /// height and zoom follow the avatar wherever and however large it is placed; else the whole stream. Pure.
+        /// </summary>
+        public static Rect? AreaOf(IFrameSource avatarFrame)
+        {
+            if (avatarFrame == null || !avatarFrame.Visible.Value)
+            {
+                return null;
+            }
+
+            NormalizedRect placement = avatarFrame.Layout.Value.Placement;
+            return new Rect((float)placement.X, (float)(1.0 - placement.Y - placement.Height), (float)placement.Width, (float)placement.Height);
+        }
+
+        private void ShowPicture()
+        {
+            Place(Preview, Crop(PictureHeight.value, PictureZoom.value, AreaOf(_avatarFrame)));
         }
 
         /// <summary>
@@ -302,12 +335,15 @@ namespace VirtualVessel.UI.Screens
             }
 
             ShowVideo(_stream?.Video.Value);
-            if (_lighting != null)
+
+            // The avatar may have been moved on the live screen since; the picture follows it.
+            if (_avatarFrame != null)
             {
-                subscriptions.Add(_lighting.Intensity.Subscribe(ShowLight));
-                ShowLight(_lighting.Intensity.Value);
+                subscriptions.Add(_avatarFrame.Layout.Subscribe(_ => ShowPicture()));
+                subscriptions.Add(_avatarFrame.Visible.Subscribe(_ => ShowPicture()));
             }
 
+            ShowPicture();
             return new DisposeAll(subscriptions);
         }
 
@@ -326,11 +362,6 @@ namespace VirtualVessel.UI.Screens
         {
             Fingers.SetValueWithoutNotify(tuning.Bend * PercentPerUnit);
             Thumb.SetValueWithoutNotify(tuning.Thumb * PercentPerUnit);
-        }
-
-        private void ShowLight(float intensity)
-        {
-            Light.SetValueWithoutNotify(intensity * PercentPerUnit);
         }
 
         private void ShowMovement()

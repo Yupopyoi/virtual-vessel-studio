@@ -43,6 +43,7 @@ namespace VirtualVessel.Application
         private Task _startTask;
         private Task _stopTask;
         private bool _quitAllowed;
+        private volatile bool _quitWhenStopped;
 
         internal ApplicationState State => _runtime?.State ?? ApplicationState.NotStarted;
 
@@ -56,6 +57,8 @@ namespace VirtualVessel.Application
                 Destroy(gameObject);
                 return;
             }
+
+            StartCoroutine(ApplicationWindow.OpenMaximized());
 
             var systemClock = new UtcSystemClock();
             _dispatcher = new MainThreadDispatcher();
@@ -81,11 +84,29 @@ namespace VirtualVessel.Application
                 _mainCamera);
 
             UnityEngine.Application.wantsToQuit += OnWantsToQuit;
+            if (_uiRoot != null)
+            {
+                _uiRoot.QuitConfirmed += Quit;
+            }
+
+#if UNITY_EDITOR
+            UnityEditor.AssemblyReloadEvents.beforeAssemblyReload += OnBeforeAssemblyReload;
+            UnityEditor.EditorApplication.quitting += OnEditorQuitting;
+#endif
             _startTask = StartRuntimeAsync();
         }
 
         private void Update()
         {
+            // Quit on the frame after the shutdown finished: here it is always the main thread, and never inside
+            // wantsToQuit (see StopRuntimeAndQuitAsync).
+            if (_quitWhenStopped)
+            {
+                _quitWhenStopped = false;
+                UnityEngine.Application.Quit();
+                return;
+            }
+
             _dispatcher?.Drain(MaxDispatchedActionsPerFrame, OnDispatchedActionFailed);
             _frameLoop?.Tick(OnFrameWorkFailed);
         }
@@ -95,6 +116,11 @@ namespace VirtualVessel.Application
             // In the Editor, exiting Play Mode does not raise wantsToQuit and does not wait for
             // asynchronous work, so shut down synchronously here. In a player build the asynchronous
             // path below has already run, and this does nothing.
+            StopNow();
+        }
+
+        private void StopNow()
+        {
             if (_runtime != null && _stopTask == null)
             {
                 try
@@ -111,7 +137,36 @@ namespace VirtualVessel.Application
         private void OnDestroy()
         {
             UnityEngine.Application.wantsToQuit -= OnWantsToQuit;
+            if (_uiRoot != null)
+            {
+                _uiRoot.QuitConfirmed -= Quit;
+            }
+
+#if UNITY_EDITOR
+            UnityEditor.AssemblyReloadEvents.beforeAssemblyReload -= OnBeforeAssemblyReload;
+            UnityEditor.EditorApplication.quitting -= OnEditorQuitting;
+#endif
         }
+
+#if UNITY_EDITOR
+        // Closing the Editor during Play ended Unity without the services stopping: the tracking camera kept running,
+        // the Editor's process never ended and held the camera, and the desktop mascot stayed on the desktop (user's
+        // report, 2026-12-01). Stopping here lets each service release what it holds before Unity tears down.
+        private void OnEditorQuitting()
+        {
+            _log?.Write(ApplicationLogLevel.Information, "The Editor is closing during Play. The application stops.");
+            StopNow();
+        }
+
+        // A recompile during Play replaces the managed world without quitting. Nothing would stop the
+        // services, and native threads whose handles are lost keep running until the Editor closes:
+        // the game's sound goes on playing after Play ends.
+        private void OnBeforeAssemblyReload()
+        {
+            _log?.Write(ApplicationLogLevel.Warning, "Scripts were recompiled during Play. The application stops; stop Play and start it again.");
+            StopNow();
+        }
+#endif
 
         /// <summary>
         /// Starts the asynchronous shutdown without quitting Unity. Used by tests.
@@ -136,6 +191,8 @@ namespace VirtualVessel.Application
             // Cancel the first quit request, shut down asynchronously, then quit again.
             if (_stopTask == null)
             {
+                // The user asked to quit; what the shutdown leaves on screen is not worth showing.
+                ApplicationWindow.Hide();
                 _stopTask = StopRuntimeAndQuitAsync();
             }
 
@@ -208,11 +265,14 @@ namespace VirtualVessel.Application
             }
         }
 
+        // The quit itself waits for the next Update. Called here, it was lost (2026-11-14, the quit button left the
+        // window open on an empty scene): when every service stops without waiting, this runs inside the wantsToQuit
+        // that started it, whose answer (false) cancels the quit; and a continuation off the main thread cannot quit.
         private async Task StopRuntimeAndQuitAsync()
         {
             await StopRuntimeAsync();
             _quitAllowed = true;
-            UnityEngine.Application.Quit();
+            _quitWhenStopped = true;
         }
 
         private void OnFrameWorkFailed(Exception exception)

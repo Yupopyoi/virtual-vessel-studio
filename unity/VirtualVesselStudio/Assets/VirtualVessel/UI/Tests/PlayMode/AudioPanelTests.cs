@@ -8,12 +8,14 @@ using UnityEngine;
 using UnityEngine.TestTools;
 using UnityEngine.UIElements;
 using VirtualVessel.Audio;
+using VirtualVessel.Capture;
 using VirtualVessel.Core.State;
 using VirtualVessel.Core.Time;
 using VirtualVessel.UI.Controls;
 using VirtualVessel.UI.Dialogs;
 using VirtualVessel.UI.Icons;
 using VirtualVessel.UI.Screens;
+using VirtualVessel.UI.Voice;
 using Object = UnityEngine.Object;
 
 namespace VirtualVessel.UI.Tests
@@ -57,7 +59,7 @@ namespace VirtualVessel.UI.Tests
             AudioCard card = OpenCard();
             yield return null;
             Assert.That(card.Groups.Count, Is.EqualTo(2));
-            AudioCard.SourceGroup game = card.Groups[1];
+            AudioSourceRow game = card.Groups[1];
             Assert.That(game.Devices.Choices.Select(c => c.Id), Is.EqualTo(new[] { string.Empty, "mic", "board" }), "None first, then the devices.");
             Assert.That(game.Devices.value, Is.EqualTo(string.Empty));
 
@@ -75,10 +77,258 @@ namespace VirtualVessel.UI.Tests
         }
 
         [UnityTest]
+        public IEnumerator TheColumns_MakeWayForTheControlsOwnNames_WhenTheCardIsNarrow()
+        {
+            AudioCard card = OpenCard();
+            yield return null;
+            card.style.width = 1000;
+            yield return null;
+            yield return null;
+            VisualElement columns = card.Q(className: AudioCard.ColumnsClass);
+            VisualElement label = card.Q(className: AudioCard.CellLabelClass);
+            Assert.That(columns.resolvedStyle.display, Is.EqualTo(DisplayStyle.Flex));
+            Assert.That(label.resolvedStyle.display, Is.EqualTo(DisplayStyle.None));
+            AudioSourceRow game = card.Groups[1];
+            Assert.That(game.Mute.worldBound.y, Is.EqualTo(game.Meter.worldBound.y).Within(24f), "One row per source.");
+            CheckInside(card);
+
+            card.style.width = 400;
+            yield return null;
+            yield return null;
+            Assert.That(columns.resolvedStyle.display, Is.EqualTo(DisplayStyle.None));
+            Assert.That(label.resolvedStyle.display, Is.EqualTo(DisplayStyle.Flex));
+            CheckInside(card);
+        }
+
+        [Test]
+        public void TheDevice_IsOnlyShown_WhenTheGameCaptureCardChoosesIt()
+        {
+            var card = new AudioCard(_audio, _settings, gameDeviceOnCapture: true);
+            Assert.That(card.Groups[0].Devices.enabledSelf, Is.True, "The microphone's device is chosen here.");
+            Assert.That(card.Groups[1].Devices.enabledSelf, Is.False);
+        }
+
+        [Test]
+        public void TheGameAudioRow_IsLeftOut_WhenAudioDidNotStart()
+        {
+            // A plugin of another version left audio without sources, and the whole setup screen failed to build.
+            Assert.That(GameAudioRow.CanShow(_audio), Is.True);
+            _audio.Started = false;
+            Assert.That(GameAudioRow.CanShow(_audio), Is.False);
+            Assert.That(GameAudioRow.CanShow(null), Is.False);
+        }
+
+        [Test]
+        public void Find_MatchesTheVideoDevicesName_InsideTheAudioDevicesName()
+        {
+            var devices = new[]
+            {
+                new AudioDevice("camera", "マイク (USB 2.0 Camera)", false),
+                new AudioDevice("board", "デジタル オーディオ インターフェイス (MiraBox Capture)", false),
+            };
+
+            Assert.That(GameAudioRow.Find(devices, "MiraBox Capture"), Is.EqualTo("board"));
+            Assert.That(GameAudioRow.Find(devices, "mirabox-capture"), Is.EqualTo("board"), "Case and punctuation do not count.");
+            Assert.That(GameAudioRow.Find(devices, "Other Board"), Is.Null);
+            Assert.That(GameAudioRow.Find(devices, null), Is.Null);
+        }
+
+        // A video device as the capture Card hands it over; null for none.
+        private static CaptureDevice Video(string id, string name)
+        {
+            return id == null ? null : new CaptureDevice(id, name);
+        }
+
+        [Test]
+        public void Follow_KeepsAChoiceThatIsTheUsersOwn()
+        {
+            var devices = new[]
+            {
+                new AudioDevice("line", "Line In", false),
+                new AudioDevice("a", "Audio (Board A)", false),
+                new AudioDevice("b", "Audio (Board B)", false),
+            };
+
+            Assert.That(GameAudioRow.Follow(devices, string.Empty, Video(null, null), Video("Board A", "Board A")), Is.EqualTo("a"), "Nothing chosen yet.");
+            Assert.That(GameAudioRow.Follow(devices, "a", Video("Board A", "Board A"), Video("Board B", "Board B")), Is.EqualTo("b"), "It followed the old board.");
+            Assert.That(GameAudioRow.Follow(devices, "line", Video("Board A", "Board A"), Video("Board B", "Board B")), Is.EqualTo("line"), "Chosen on purpose.");
+            Assert.That(GameAudioRow.Follow(devices, "a", Video("Board A", "Board A"), Video("Webcam", "Webcam")), Is.EqualTo("a"), "No sound for the new one: nothing to go to.");
+        }
+
+        [Test]
+        public void Follow_TakesAWindowsOwnSound_AndLetsItGoWithTheWindow()
+        {
+            var devices = new[]
+            {
+                new AudioDevice("line", "Line In", false),
+                new AudioDevice("a", "Audio (Board A)", false),
+            };
+
+            Assert.That(GameAudioRow.Follow(devices, "a", Video("Board A", "Board A"), Video("window:game.exe", "My Game (game.exe)")), Is.EqualTo("app:game.exe"), "From a board to a game's window.");
+            Assert.That(GameAudioRow.Follow(devices, string.Empty, Video(null, null), Video("window:game.exe", "My Game (game.exe)")), Is.EqualTo("app:game.exe"), "Nothing chosen yet.");
+            Assert.That(GameAudioRow.Follow(devices, "app:game.exe", Video("window:game.exe", "My Game (game.exe)"), Video("window:other.exe", "Other (other.exe)")), Is.EqualTo("app:other.exe"), "From window to window.");
+            Assert.That(GameAudioRow.Follow(devices, "app:game.exe", Video("window:game.exe", "My Game (game.exe)"), Video("Board A", "Board A")), Is.EqualTo("a"), "Back to a board.");
+            Assert.That(GameAudioRow.Follow(devices, "app:game.exe", Video("window:game.exe", "My Game (game.exe)"), Video(null, null)), Is.Null, "A window's sound does not stay without it.");
+            Assert.That(GameAudioRow.Follow(devices, "line", Video("Board A", "Board A"), Video("window:game.exe", "My Game (game.exe)")), Is.EqualTo("app:game.exe"), "A window always brings its own sound.");
+            Assert.That(GameAudioRow.Follow(devices, "a", Video("window:old.exe", "Old (old.exe)"), Video("window:game.exe", "My Game (game.exe)")), Is.EqualTo("app:game.exe"), "Even when a board's sound was left from before (2026-11-20).");
+        }
+
+        [Test]
+        public void ChoicesFor_OffersTheWindowsOwnSound()
+        {
+            var devices = new[] { new AudioDevice("a", "Audio (Board A)", false) };
+
+            Assert.That(GameAudioRow.ChoicesFor(devices, "Board A", "unused").Select(d => d.Id), Is.EqualTo(new[] { "a" }));
+            Assert.That(GameAudioRow.ChoicesFor(devices, "window:game.exe", "Sound of game.exe").Select(d => d.Id), Is.EqualTo(new[] { "a", "app:game.exe" }));
+            Assert.That(GameAudioRow.ChoicesFor(devices, "window:game.exe", "Sound of game.exe").Last().Name, Is.EqualTo("Sound of game.exe"));
+        }
+
+        [Test]
+        public void MonitoredAfter_LeavesOutAGameOnThisPc_WhichThePcPlaysAlready()
+        {
+            Assert.That(GameAudioRow.MonitoredAfter(true, "a", "app:game.exe"), Is.False, "Heard twice otherwise.");
+            Assert.That(GameAudioRow.MonitoredAfter(false, "app:game.exe", "a"), Is.True, "A board is heard through the monitor.");
+            Assert.That(GameAudioRow.MonitoredAfter(false, "a", "b"), Is.False, "Between boards the user's choice stays.");
+            Assert.That(GameAudioRow.MonitoredAfter(true, "a", "b"), Is.True);
+        }
+
+        [Test]
+        public void UnlistedName_NamesAProgramsSound()
+        {
+            Assert.That(AudioCard.UnlistedName(null, "app:game.exe"), Is.EqualTo("game.exe"));
+            Assert.That(AudioCard.UnlistedName(null, "{gone}"), Is.EqualTo(AudioStrings.MissingDevice));
+        }
+
+        [UnityTest]
+        public IEnumerator TheGameCaptureCard_ChoosesTheAudioWithTheVideo()
+        {
+            var video = new LiveSetupPanelTests.FakeDeviceSource("game", VirtualVessel.Capture.CaptureSourceKind.GameCapture);
+            var row = new GameAudioRow(_audio);
+            var card = new CaptureSourceCard(video, CaptureStrings.GameTitle, CaptureStrings.ChooseCamera, row);
+            _root.Content.Add(card);
+            yield return null;
+            Assert.That(row.Devices.value, Is.EqualTo(string.Empty));
+
+            card.Devices.value = "Board A";
+            yield return null;
+            Assert.That(_audio.Game.Options.Value.DeviceId, Is.EqualTo("board"));
+            Assert.That(row.Devices.value, Is.EqualTo("board"), "The row shows what the source now uses.");
+            Assert.That(video.SelectedDeviceId, Is.EqualTo("Board A"));
+
+            row.Devices.value = string.Empty;
+            Assert.That(_audio.Game.Options.Value.DeviceId, Is.Null, "It can be chosen by hand here too.");
+        }
+
+        [UnityTest]
+        public IEnumerator AWindowChosenBefore_OffersItsOwnSound_InTheAudioRow()
+        {
+            // As the user found it (2026-11-20): the window saved as the game screen, the board's sound left over.
+            var video = new LiveSetupPanelTests.FakeDeviceSource("game", VirtualVessel.Capture.CaptureSourceKind.GameCapture)
+            {
+                Devices = new[] { new CaptureDevice("window:undertale.exe", "UNDERTALE (undertale.exe)") },
+            };
+            video.SelectDevice("window:undertale.exe");
+            _audio.Game.SetOptions(_audio.Game.Options.Value.WithDevice("board").WithMonitored(true));
+            var row = new GameAudioRow(_audio);
+            _root.Content.Add(new CaptureSourceCard(video, CaptureStrings.GameTitle, CaptureStrings.ChooseCamera, row, offersWindows: true));
+            yield return null;
+            Assert.That(row.Devices.Choices.Select(c => c.Id), Does.Contain("app:undertale.exe"));
+
+            row.Devices.value = "app:undertale.exe";
+            Assert.That(_audio.Game.Options.Value.DeviceId, Is.EqualTo("app:undertale.exe"));
+            Assert.That(_audio.Game.Options.Value.Monitored, Is.False, "Chosen by hand, it is not heard twice either.");
+        }
+
+        [UnityTest]
+        public IEnumerator TheGameCaptureCard_OffersWindowsOnThisPc_WithTheGamesOwnSound()
+        {
+            var video = new LiveSetupPanelTests.FakeDeviceSource("game", VirtualVessel.Capture.CaptureSourceKind.GameCapture)
+            {
+                Devices = new[] { new CaptureDevice("Board A", "Board A"), new CaptureDevice("window:game.exe", "My Game (game.exe)") },
+            };
+            _audio.Game.SetOptions(_audio.Game.Options.Value.WithMonitored(true));
+            var row = new GameAudioRow(_audio);
+            var card = new CaptureSourceCard(video, CaptureStrings.GameTitle, CaptureStrings.ChooseCamera, row, offersWindows: true);
+            _root.Content.Add(card);
+            yield return null;
+            Assert.That(card.Input.value, Is.EqualTo(CaptureSourceCard.BoardInput), "Capture boards at first.");
+            Assert.That(card.Devices.Choices.Select(c => c.Id), Is.EqualTo(new[] { string.Empty, "Board A" }));
+
+            // The board first, as a user who had one: its sound must not stay once a window is chosen (2026-11-20).
+            card.Devices.value = "Board A";
+            yield return null;
+            Assert.That(_audio.Game.Options.Value.DeviceId, Is.EqualTo("board"));
+
+            card.Input.value = CaptureSourceCard.WindowInput;
+            yield return null;
+            Assert.That(video.SelectedDeviceId, Is.Null, "The board is let go.");
+            Assert.That(card.Devices.Choices.Select(c => c.Id), Is.EqualTo(new[] { string.Empty, "window:game.exe" }), "Only the windows.");
+
+            card.Devices.value = "window:game.exe";
+            yield return null;
+            Assert.That(video.SelectedDeviceId, Is.EqualTo("window:game.exe"));
+            Assert.That(_audio.Game.Options.Value.DeviceId, Is.EqualTo("app:game.exe"), "The game's own sound.");
+            Assert.That(_audio.Game.Options.Value.Monitored, Is.False, "The PC plays it already; not heard twice.");
+            Assert.That(row.Devices.Choices.Last().Id, Is.EqualTo("app:game.exe"));
+
+            card.Input.value = CaptureSourceCard.BoardInput;
+            yield return null;
+            Assert.That(video.SelectedDeviceId, Is.Null, "A window is let go for a board to be chosen.");
+            Assert.That(_audio.Game.Options.Value.DeviceId, Is.Null, "Its sound goes with it.");
+            Assert.That(_audio.Game.Options.Value.Monitored, Is.True, "A board is heard through the monitor again.");
+        }
+
+        [UnityTest]
+        public IEnumerator TheMonitor_HasItsOwnOutputAndVolume_AndEachSourceChoosesToBeHeard()
+        {
+            AudioCard card = OpenCard();
+            yield return null;
+            Assert.That(card.Monitor.Devices.value, Is.EqualTo("speakers"));
+
+            card.Monitor.Devices.value = "phones";
+            card.Monitor.Gain.value = -12f;
+            Assert.That(_audio.Monitor.Options.Value.DeviceId, Is.EqualTo("phones"));
+            Assert.That(_audio.Monitor.Options.Value.GainDb, Is.EqualTo(-12f));
+
+            card.Groups[1].Monitored.value = true;
+            Assert.That(_audio.Game.Options.Value.Monitored, Is.True);
+            Assert.That(_audio.Microphone.Options.Value.Monitored, Is.False, "Only the chosen source.");
+        }
+
+        [UnityTest]
+        public IEnumerator Explanations_AreBehindHelpHints_NotLinesUnderTheTable()
+        {
+            AudioCard card = OpenCard();
+            yield return null;
+            List<string> hints = card.Query<HelpHint>().ToList().Select(h => h.TooltipKey).Where(k => k != null).Distinct().ToList();
+
+            Assert.That(hints, Is.EquivalentTo(new[]
+            {
+                AudioStrings.DeviceHelp, AudioStrings.GainHelp, AudioStrings.MonitoredHelp, AudioStrings.DenoiseHelp,
+                AudioStrings.MuteHelp, AudioStrings.LevelHelp, AudioStrings.MonitorHelp, AudioStrings.DelayHelp,
+            }));
+            Assert.That(card.Query<HelpHint>().ToList().Where(h => h.TooltipKey != null).All(h => h.focusable), Is.True, "Reachable from the keyboard.");
+            Assert.That(card.Query<Label>().ToList().Where(l => l.ClassListContains(AudioCard.NoteClass)), Is.Empty, "No notes under the table.");
+        }
+
+        [UnityTest]
+        public IEnumerator NoiseRemoval_IsOnTheMicrophonesRow_Only()
+        {
+            AudioCard card = OpenCard();
+            yield return null;
+            Assert.That(card.Groups[1].Denoise, Is.Null, "The game is left as it is.");
+            card.Groups[0].Denoise.value = true;
+
+            Assert.That(_audio.Microphone.Options.Value.Denoise, Is.True);
+            card.Groups[0].Denoise.value = false;
+            Assert.That(_audio.Microphone.Options.Value.Denoise, Is.False);
+        }
+
+        [UnityTest]
         public IEnumerator AProblem_SaysWhatToDo_AndDeniedAccessOpensWindowsSettings()
         {
             AudioCard card = OpenCard();
-            AudioCard.SourceGroup microphone = card.Groups[0];
+            AudioSourceRow microphone = card.Groups[0];
             _audio.Microphone.Report(AudioSourceState.Running, AudioProblem.None);
             yield return null;
             Assert.That((microphone.Status.Status, microphone.Status.TextKey), Is.EqualTo((StatusKind.Success, AudioStrings.Running)));
@@ -152,9 +402,67 @@ namespace VirtualVessel.UI.Tests
             Assert.That(AudioCard.Choices(devices, "a", "Not connected").Count, Is.EqualTo(2));
         }
 
+        // The setup screen again, with the voice conversion beside the audio.
+        private IEnumerator WithVoice(FakeVoice voice)
+        {
+            Object.Destroy(_host);
+            yield return null;
+            _host = new GameObject(nameof(AudioPanelTests));
+            _host.AddComponent<UIDocument>();
+            _root = _host.AddComponent<UiRoot>();
+            _root.SetAssets(UnityEditor.AssetDatabase.LoadAssetAtPath<UiAssets>("Assets/VirtualVessel/UI/UiAssets.asset"));
+            _root.Build(new UiRootContext(_directory, new StopwatchMonotonicClock(), new UtcSystemClock(), null, null, false, screens: new ScreenServices { Audio = _audio, SystemSettings = _settings, Voice = voice }));
+            yield return null;
+            OpenCard();
+            yield return null;
+        }
+
+        [UnityTest]
+        public IEnumerator TheVoiceCard_ChoosesTheVoiceForTheStream_AndShowsTheConvertedPitch()
+        {
+            var voice = new FakeVoice();
+            voice.Voices.Add(new VoiceConversionVoice("", null, 0, true));
+            voice.Voices.Add(new VoiceConversionVoice("voice-a", "Poyapoya", 285, true));
+            voice.Voices.Add(new VoiceConversionVoice("voice-b", "Fuwari", 353, true));
+            yield return WithVoice(voice);
+            VoiceCard card = _root.Content.Q<VoiceCard>();
+
+            Assert.That(card.VoiceChoice.Choices.Select(c => c.Id), Is.EqualTo(new[] { "voice-a", "voice-b" }), "The prototype's voice is for developers.");
+            card.VoiceChoice.value = "voice-b";
+            Assert.That(voice.InUseVoiceId, Is.EqualTo("voice-b"));
+
+            card.Adjustment.value = 3f;
+            Assert.That(voice.Semitones, Is.EqualTo(3f));
+            Assert.That(card.EnabledToggle.enabledInHierarchy, Is.True);
+
+            card.ToneKnobs.BrightnessKnob.value = 4f;
+            Assert.That(voice.Tone.Brightness, Is.EqualTo(4f), "The chosen voice keeps its finish.");
+            Submit(card.ToneKnobs.ResetButton);
+            Assert.That(voice.Tone.IsFlat, Is.True);
+        }
+
+        [UnityTest]
+        public IEnumerator TheVoiceCard_WithoutAVoiceOrAGpu_SaysWhy_AndCannotBeTurnedOn()
+        {
+            var voice = new FakeVoice();
+            yield return WithVoice(voice);
+            VoiceCard card = _root.Content.Q<VoiceCard>();
+            Assert.That((card.Status.Status, card.Status.TextKey), Is.EqualTo((StatusKind.Error, VoiceCardStrings.StateUnavailable)));
+            Assert.That(card.Query<ActionButton>().Where(b => b.TextKey == VoiceCardStrings.OpenLab).First().resolvedStyle.display, Is.EqualTo(DisplayStyle.Flex));
+            Assert.That(card.EnabledToggle.enabledInHierarchy, Is.False);
+
+            var noGpu = new FakeVoice { GpuAvailable = false };
+            noGpu.Voices.Add(new VoiceConversionVoice("voice-a", "Poyapoya", 285, true));
+            yield return WithVoice(noGpu);
+            card = _root.Content.Q<VoiceCard>();
+            Assert.That(card.EnabledToggle.enabledInHierarchy, Is.False);
+            Assert.That(card.Query<StatusChip>().Where(c => c.TextKey == VoiceCardStrings.NoGpu).ToList().Count, Is.EqualTo(1));
+        }
+
         private AudioCard OpenCard()
         {
             _root.Shell.Open("setup");
+            ((SetupScreen)_root.Shell.Host.GetScreen("setup")).Tabs.value = SetupScreen.AudioPage;
             return _root.Content.Q<AudioCard>();
         }
 
@@ -162,7 +470,7 @@ namespace VirtualVessel.UI.Tests
         {
             float right = card.Q<Card>().contentContainer.worldBound.xMax;
             Assert.That(card.Delay.worldBound.xMax, Is.LessThanOrEqualTo(right + 0.5f), "The delay slider reaches past the Card.");
-            foreach (AudioCard.SourceGroup group in card.Groups)
+            foreach (AudioSourceRow group in card.Groups)
             {
                 foreach (VisualElement element in new VisualElement[] { group.Devices, group.Gain, group.Mute, group.Meter, group.Problem, group.PrivacyButton, group.Status })
                 {
@@ -185,7 +493,7 @@ namespace VirtualVessel.UI.Tests
             }
         }
 
-        private sealed class FakeSource : IAudioSource
+        internal sealed class FakeSource : IAudioSource
         {
             private readonly ObservableValue<AudioSourceState> _state = new ObservableValue<AudioSourceState>(AudioSourceState.Off);
             private readonly ObservableValue<AudioProblem> _problem = new ObservableValue<AudioProblem>(AudioProblem.None);
@@ -224,12 +532,32 @@ namespace VirtualVessel.UI.Tests
             }
         }
 
-        private sealed class FakeAudio : IAudioService
+        internal sealed class FakeMonitor : IAudioMonitor
+        {
+            private readonly ObservableValue<AudioSourceState> _state = new ObservableValue<AudioSourceState>(AudioSourceState.Running);
+            private readonly ObservableValue<AudioProblem> _problem = new ObservableValue<AudioProblem>(AudioProblem.None);
+            private readonly ObservableValue<AudioMonitorOptions> _options = new ObservableValue<AudioMonitorOptions>(new AudioMonitorOptions("speakers", 0f, false));
+
+            public IReadOnlyObservable<AudioSourceState> State => _state;
+
+            public IReadOnlyObservable<AudioProblem> Problem => _problem;
+
+            public IReadOnlyObservable<AudioMonitorOptions> Options => _options;
+
+            public float PeakDb => -20f;
+
+            public void SetOptions(AudioMonitorOptions options)
+            {
+                _options.Set(options);
+            }
+        }
+
+        internal sealed class FakeAudio : IAudioService
         {
             private readonly ObservableValue<IReadOnlyList<AudioDevice>> _devices = new ObservableValue<IReadOnlyList<AudioDevice>>(new[]
             {
                 new AudioDevice("mic", "Microphone", true),
-                new AudioDevice("board", "Capture board", false),
+                new AudioDevice("board", "Digital Audio Interface (Board A)", false),
             });
 
             public FakeAudio()
@@ -242,13 +570,22 @@ namespace VirtualVessel.UI.Tests
 
             public FakeSource Game { get; }
 
-            public IReadOnlyList<IAudioSource> Sources => new IAudioSource[] { Microphone, Game };
+            /// <summary>False as for an audio service that did not start: it has no sources.</summary>
+            public bool Started { get; set; } = true;
+
+            public IReadOnlyList<IAudioSource> Sources => Started ? new IAudioSource[] { Microphone, Game } : Array.Empty<IAudioSource>();
 
             public IReadOnlyObservable<IReadOnlyList<AudioDevice>> InputDevices => _devices;
 
+            public IReadOnlyObservable<IReadOnlyList<AudioDevice>> OutputDevices { get; } = new ObservableValue<IReadOnlyList<AudioDevice>>(new[] { new AudioDevice("speakers", "Speakers", true), new AudioDevice("phones", "Headphones", false) });
+
+            public IAudioMonitor Monitor { get; } = new FakeMonitor();
+
             public TimeSpan StreamLatency => TimeSpan.FromMilliseconds(30);
 
-            public AudioStreamTap StreamTap => default;
+            public AudioStreamTap RecordingTap => default;
+
+            public AudioStreamTap StreamingTap => default;
 
             private readonly ObservableValue<TimeSpan> _delay = new ObservableValue<TimeSpan>(TimeSpan.FromMilliseconds(300));
 
@@ -259,12 +596,26 @@ namespace VirtualVessel.UI.Tests
                 _delay.Set(delay);
             }
 
+            private readonly ObservableValue<BgmMixOptions> _bgmMix = new ObservableValue<BgmMixOptions>(BgmMixOptions.Default);
+
+            public IReadOnlyObservable<BgmMixOptions> BgmMix => _bgmMix;
+
+            public void SetBgmMix(BgmMixOptions options)
+            {
+                _bgmMix.Set(options);
+            }
+
+            /// <summary>Set by a test, as the engine would every tenth of a second.</summary>
+            public ObservableValue<bool> DuckingNow { get; } = new ObservableValue<bool>(false);
+
+            public IReadOnlyObservable<bool> Ducking => DuckingNow;
+
             public void RefreshDevices()
             {
             }
         }
 
-        private sealed class FakeSettings : ISystemSettings
+        internal sealed class FakeSettings : ISystemSettings
         {
             public int Opened { get; private set; }
 

@@ -23,9 +23,26 @@ namespace VirtualVessel.UI.Frames
                 return;
             }
 
+            if (!FrameCanvasMath.Supports(action, frame.Source.CanFlip, frame.Source.StaysInFront, frame.Source.CanCrop))
+            {
+                return;
+            }
+
             if (action == FrameAction.ToggleCropMode)
             {
                 SetCropMode(!_cropMode);
+                return;
+            }
+
+            if (action == FrameAction.StopCapture)
+            {
+                // Not undoable: it is started again on the setup screen. The video hides once stopped, which clears
+                // the selection.
+                if (frame.Source.CanStopCapture)
+                {
+                    frame.Source.StopCapture();
+                }
+
                 return;
             }
 
@@ -123,7 +140,7 @@ namespace VirtualVessel.UI.Frames
         public void MoveInStack(IFrameSource source, int position)
         {
             MediaFrame frame = _frames.Find(f => f.Source == source);
-            if (frame == null || frame.Shown.Locked)
+            if (frame == null || frame.Shown.Locked || source.StaysInFront)
             {
                 return;
             }
@@ -148,8 +165,9 @@ namespace VirtualVessel.UI.Frames
             {
                 for (int i = 0; i < _frames.Count; i++)
                 {
+                    // A frame that stays in front keeps its order; the others are renumbered under it.
                     bool moved = _frames[i] == frame;
-                    if (moved == (pass == 0) && orders[i] != layouts[i].Order)
+                    if (moved == (pass == 0) && orders[i] != layouts[i].Order && !_frames[i].Source.StaysInFront)
                     {
                         edits.Add(new FrameEdit(_frames[i].Source, layouts[i], layouts[i].WithOrder(orders[i])));
                     }
@@ -197,17 +215,17 @@ namespace VirtualVessel.UI.Frames
 
             MenuEntry Stack(FrameAction action, StackMove move, string textKey, string tooltipKey, string shortcut)
             {
-                return Entry(action, textKey, tooltipKey, shortcut, possible: FrameCommands.CanRestack(position, count, move));
+                return Entry(action, textKey, tooltipKey, shortcut, possible: FrameCommands.CanRestack(position, count, move) && !_selected.Source.StaysInFront);
             }
 
             return new[]
             {
-                Entry(FrameAction.ToggleFlip, FrameStrings.Flip, FrameStrings.FlipTip, "H", layout.FlipHorizontal),
+                Entry(FrameAction.ToggleFlip, FrameStrings.Flip, FrameStrings.FlipTip, "H", layout.FlipHorizontal, _selected.Source.CanFlip),
                 Entry(FrameAction.ToggleLock, FrameStrings.Lock, FrameStrings.LockTip, "L", layout.Locked),
                 Entry(FrameAction.ToggleAllowOutside, FrameStrings.AllowOutside, FrameStrings.AllowOutsideTip, "O", layout.AllowOutside),
                 MenuEntry.Separator,
-                Entry(FrameAction.ToggleCropMode, FrameStrings.CropMode, FrameStrings.CropModeTip, "C", cropMode),
-                Entry(FrameAction.ResetCrop, FrameStrings.ResetCrop, FrameStrings.ResetCropTip, "R"),
+                Entry(FrameAction.ToggleCropMode, FrameStrings.CropMode, FrameStrings.CropModeTip, "C", cropMode, _selected.Source.CanCrop),
+                Entry(FrameAction.ResetCrop, FrameStrings.ResetCrop, FrameStrings.ResetCropTip, "R", null, _selected.Source.CanCrop),
                 MenuEntry.Separator,
                 Entry(FrameAction.Fit, FrameStrings.Fit, FrameStrings.FitTip, "Shift+1"),
                 Entry(FrameAction.Fill, FrameStrings.Fill, FrameStrings.FillTip, "Shift+2"),
@@ -217,6 +235,8 @@ namespace VirtualVessel.UI.Frames
                 Stack(FrameAction.SendBackward, StackMove.Backward, FrameStrings.SendBackward, FrameStrings.SendBackwardTip, "["),
                 Stack(FrameAction.BringToFront, StackMove.ToFront, FrameStrings.BringToFront, FrameStrings.BringToFrontTip, "Shift+]"),
                 Stack(FrameAction.SendToBack, StackMove.ToBack, FrameStrings.SendToBack, FrameStrings.SendToBackTip, "Shift+["),
+                MenuEntry.Separator,
+                Entry(FrameAction.StopCapture, FrameStrings.StopCapture, FrameStrings.StopCaptureTip, "Del", possible: _selected.Source.CanStopCapture),
             };
         }
     }

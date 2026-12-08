@@ -28,6 +28,7 @@ Not in this design: the YouTube API (OAuth, creating broadcasts), streaming to s
 - A new module `VirtualVessel.Streaming` (system design 2.4, "Streaming"). It uses Video's `IStreamOutput` and `StreamFrameReader`, and takes Audio's tap as plain values, as recording does (recording detailed design 3).
 - Media Foundation, RTMP, FLV, and TLS types stay in the native plugin. Managed code sees `IStreamingService` and plain values.
 - What differs per destination (the URL's form, the codecs it takes, the recommended bitrate) is in `StreamDestination`, and is not carried into encoding or sending (system design 10.10: Encode, Multiplex, and Publish are kept apart).
+- The stream's settings share the streaming profile's file with recording, so RecordingService.SaveStream does all the writing; a save from either side cannot put back what the other changed.
 - The stream key is not written to the streaming profile. The profile holds only a credential ID (`credentialId`); the value is in Windows Credential Manager (system design 6.13).
 
 ## 4. Main Classes and Interfaces
@@ -51,8 +52,9 @@ public interface IStreamingService
     TimeSpan Elapsed { get; }                              // Since Live
     IReadOnlyObservable<StreamingOptions> Options { get; } // Destination, server URL, whether a key is registered, codec, bitrate
     void SetOptions(StreamingOptions options);             // Not while streaming (system design 10.15)
-    void SetStreamKey(string key);                         // To Credential Manager; empty removes it; never read back
+    bool SetStreamKey(string key);                         // To Credential Manager; empty removes it; false on failure; never read back
     StreamingStats Stats { get; }                          // Actual bitrate, queue, dropped frames, reconnects
+    Task<StreamingProblem> TestConnectionAsync();          // As far as RTMP connect; no stream starts
     void Start();
     void Stop();
 }
@@ -77,7 +79,7 @@ int32_t vv_stream_close(vv_stream*);                             // Sends what i
 ## 6. Data Models
 
 - `StreamingState`: `Idle`, `Connecting` (until RTMP `publish` is accepted), `Live`, `Reconnecting`, `Stopping`, `Failed`.
-- `StreamingProblem`: `None`, `NoStreamKey`, `ServerUnreachable` (name resolution, TCP, or TLS failed), `Rejected` (the service refused `publish`, usually a wrong key), `ConnectionLost` (reconnecting), `EncoderFailed`, `CodecNotSupported` (the destination does not take the codec), `AudioUnavailable` (streaming goes on without audio).
+- `StreamingProblem`: `None`, `NoStreamKey`, `ServerUnreachable` (name resolution, TCP, or TLS failed), `Rejected` (the service refused `publish`, usually a wrong key), `ConnectionLost` (reconnecting), `EncoderFailed`, `AudioUnavailable` (streaming goes on without audio).
 - `StreamDestinationKind`: `YouTube`, `CustomRtmp`.
 - `StreamingStats`: the actual bitrate (last 5 s), the queue length (ms), dropped frames, reconnects, encoding time.
 
@@ -94,7 +96,7 @@ Idle ──Start──▶ Connecting ──publish accepted──▶ Live ──
 - `Start` checks that a key is registered and opens the plugin. Connecting and encoding start on the plugin's threads; when `publish` is accepted, the state is `Live`.
 - A lost connection is `Reconnecting`, tried again after 1, 2, 4, 8, 15, 30 s, ... (at most 30 s apart). After 10 minutes of failures it is `Failed` and the user is told. Each reconnection starts again from a keyframe.
 - A failed stream never stops recording, the avatar, tracking, or capture (system design 10.16).
-- At shutdown a stream in progress sends what is queued and disconnects.
+- At shutdown a stream in progress sends what is queued and disconnects. Ending drains the video and audio encoders and sends the frames they still hold (a frame of lookahead video and the last partial AAC frame); without it the stream lost its last frame and about 60 ms of audio. The video drain gives up after 0.5 s. The encoders are then ended through the activation objects that made them (`IMFActivate::ShutdownObject`). Hardware encoders run their own threads, and released without it they can still run after `MFShutdown`.
 - The resolution, codec, destination, URL, and key cannot change while streaming (system design 10.15). The setup screen disables them then and says why.
 
 ## 8. Important Sequences
@@ -108,11 +110,12 @@ Idle ──Start──▶ Connecting ──publish accepted──▶ Live ──
 5. Both are made into FLV tags and put in the send queue. The sending thread makes them into RTMP chunks and sends them over TLS.
 
 - Recording and streaming at the same time each encode on their own (NVENC handles several sessions). Sharing the encoded output is in 17.
-- With recording and streaming both reading the stream bus, Audio's tap gets a read position per reader (audio tap API version 3, `vv_audio_open_reader`).
+- With recording and streaming both reading the stream bus, Audio's tap gets a read position per reader (audio API version 3: `vv_audio_get_stream_tap` takes `VV_AUDIO_READER_RECORDING` or `VV_AUDIO_READER_STREAMING`, one fixed tap for each).
 
 ### 8.2 A Congested Connection
 
 - When the send queue holds more than 3 s, video frames are dropped until the next keyframe (audio is not dropped), so a slow connection does not keep adding delay. Dropped frames are counted, and the user is told the connection cannot keep up.
+- Only while a connection is published is anything queued. What is encoded while connecting, or between connections, would be thrown away when the next connection starts from a keyframe; queued, it filled the queue past 3 s on a slow handshake and was counted as frames the connection could not keep up with (one stream lost 157 frames in its first 9 s that way).
 - If the queue stays full (30 s), the user is advised to lower the bitrate. Lowering it automatically is in 17.
 
 ### 8.3 Destinations
@@ -158,7 +161,7 @@ Added to `Profiles/Streaming/<id>.json`, the streaming profile shared with recor
 
 ## 11. Storage
 
-- The stream key is kept in Windows Credential Manager as a generic credential (`CredWrite`, target `VirtualVesselStudio/stream/<credentialId>`, for that user only). The profile holds only the ID that makes the target name.
+- The stream key is kept in Windows Credential Manager as a generic credential (`CredWrite`, target `VirtualVesselStudio/stream/<credentialId>`, for that user and that PC only (`CRED_PERSIST_LOCAL_MACHINE`)). The profile holds only the ID that makes the target name. The ID is 32 hexadecimal digits; profiles can be edited or come from someone else, so its form is checked before use, and it cannot name a target outside this application's own.
 - A profile exported and shared never contains the key; another PC needs the key registered again.
 - Compared (the user agreed, 2026-10-30): written as it is in a settings file, the key leaks through sharing, Issue attachments, and backups. Encrypted with DPAPI in a file and Credential Manager both keep it from other users and other PCs; Credential Manager also keeps it out of files, and the user can see and remove it in Windows' own screen.
 - A program running as the same user (malware) can read it whichever way it is kept. Not holding a key at all (the YouTube API's OAuth, with revocable tokens) is a later step of system design 10.11.
@@ -172,7 +175,6 @@ Added to `Profiles/Streaming/<id>.json`, the streaming profile shared with recor
 | The stream was refused | `Failed`, `Rejected` | Check the stream key in YouTube Studio |
 | Lost while streaming | `Reconnecting`, `ConnectionLost` | Reconnecting automatically; recording goes on |
 | The encoder cannot be used | `Failed`, `EncoderFailed` | Try again, or check the log on the Diagnostics screen |
-| The destination does not take the codec | `Failed`, `CodecNotSupported` | Choose H.264 as the format on the setup screen |
 | No audio | Stays `Live`, `AudioUnavailable` | Streaming without audio |
 
 - TLS certificates are checked as Windows normally checks them; there is no setting to skip it.
@@ -183,12 +185,13 @@ Added to `Profiles/Streaming/<id>.json`, the streaming profile shared with recor
 - Start and stop, the kind of destination, the server's host name, codec, bitrate, encoder (hardware or not), connection state changes, reconnects, and problems. Nothing per frame.
 - **The key never appears in logs, diagnostics, error strings, or diagnostics exports** (system design 10.12). Only the URL's host name is logged, since some destinations put the key in the path. The key's state is logged only as registered or not.
 - Metrics (Diagnostics screen, system design 5.15): `Streaming/Bitrate`, `Streaming/QueueMs`, `Streaming/FramesDropped`, `Streaming/Reconnects`, `Streaming/EncodeTime`, `Streaming/AvOffset`.
+- When frames are lost, the numbers not read from the GPU, lost because the encoder was behind, and lost because the connection was behind are logged as a Warning, at most once in 5 seconds, since each cause has a different remedy. The end of a stream logs the same breakdown.
 
 ## 14. Testing Strategy
 
 | Kind | Target |
 |---|---|
-| Native (ctest) | FLV tags (AVC, AAC, Enhanced RTMP AV1), RTMP chunks and AMF0, the handshake, the queue and how frames are dropped when it is full, the reconnection intervals; that the key never appears in logs or error strings |
+| Native (ctest) | FLV tags (AVC, AAC, Enhanced RTMP AV1), RTMP chunks and AMF0, the handshake, the queue and how frames are dropped when it is full, the reconnection intervals; that the encoders give back every frame, the held ones by draining; that the key never appears in logs or error strings |
 | Native (integration) | On this PC, a few seconds sent to a local RTMP server (ffmpeg in listen mode, where it is on the developer's PATH), and the video and audio it received read back |
 | EditMode | `StreamingService`'s states (with a fake plugin), `StreamDestination`, settings and migration, `ICredentialStore` (a fake, and writing to and removing from Windows Credential Manager) |
 | PlayMode | The stream controls (start, the end confirmation, states, reconnecting) |
@@ -209,7 +212,8 @@ Streaming/Tests/EditMode/
 ProjectData/Runtime/Credentials/        ICredentialStore, WindowsCredentialStore
 UI/Runtime/Streaming/IStreamingService.cs
 UI/Runtime/Screens/                     StreamControl (live screen), StreamingCard (setup screen)
-Video/Shaders/                          The NV12 conversion
+Streaming/Plugins/x86_64/               VirtualVessel.Stream.Native.dll (kept out of Git)
+Video/Runtime/Resources/                The NV12 conversion (StreamNv12.compute)
 ```
 
 The DLL is built by `tools/native/build-stream.ps1` and kept out of Git.
@@ -237,7 +241,7 @@ The stream controls sit next to the record control.
 | Reconnecting | A status chip "Reconnecting" (the warning shape) and "■ End stream" |
 | Failed | A status chip with the problem and what to do, and "● Go live" again |
 
-- Going live asks first: "Go live? Depending on your YouTube settings, it may be public at once." with "Go live" and "Cancel". A stray start would be public, so unlike recording it is confirmed.
+- Going live asks first: "Go live? Depending on your YouTube settings, it may go public immediately." with "Go live" and "Cancel". A stray start would be public, so unlike recording it is confirmed.
 - Ending is a Danger action, run only after a confirmation: "End the stream?" with "End stream" (Danger) and "Cancel".
 - While live, the actual bitrate is shown small, with a warning when the connection cannot keep up.
 

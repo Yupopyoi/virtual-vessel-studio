@@ -8,6 +8,29 @@ namespace VirtualVessel.UI.Tests
     /// <summary>Hit testing and display decisions of the placement editor; input on a panel is in the PlayMode tests.</summary>
     public sealed class FrameCanvasMathTests
     {
+        [Test]
+        public void Delete_StopsTheCapture_ButNotWithShiftOrCtrl()
+        {
+            Assert.That(FrameCanvasMath.ActionFor(KeyCode.Delete, '\0', false, false), Is.EqualTo(FrameAction.StopCapture));
+            Assert.That(FrameCanvasMath.ActionFor(KeyCode.Delete, '\0', true, false), Is.EqualTo(FrameAction.None));
+            Assert.That(FrameCanvasMath.ActionFor(KeyCode.Delete, '\0', false, true), Is.EqualTo(FrameAction.None));
+            Assert.That(FrameCanvasMath.AllowedWhenLocked(FrameAction.StopCapture), Is.False);
+        }
+
+        [Test]
+        public void AFrameThatStaysInFront_RefusesRestacking_AndOneThatCannotFlip_RefusesFlipping()
+        {
+            Assert.That(FrameCanvasMath.Supports(FrameAction.BringForward, canFlip: true, staysInFront: true), Is.False);
+            Assert.That(FrameCanvasMath.Supports(FrameAction.SendToBack, canFlip: true, staysInFront: true), Is.False);
+            Assert.That(FrameCanvasMath.Supports(FrameAction.Center, canFlip: true, staysInFront: true), Is.True);
+            Assert.That(FrameCanvasMath.Supports(FrameAction.ToggleFlip, canFlip: false, staysInFront: false), Is.False);
+            Assert.That(FrameCanvasMath.Supports(FrameAction.ToggleFlip, canFlip: true, staysInFront: false), Is.True);
+            Assert.That(FrameCanvasMath.Supports(FrameAction.BringToFront, canFlip: true, staysInFront: false), Is.True);
+            Assert.That(FrameCanvasMath.Supports(FrameAction.ToggleCropMode, canFlip: true, staysInFront: true, canCrop: false), Is.False, "The avatar's frame has no crop.");
+            Assert.That(FrameCanvasMath.Supports(FrameAction.ResetCrop, canFlip: true, staysInFront: true, canCrop: false), Is.False);
+            Assert.That(FrameCanvasMath.Supports(FrameAction.ToggleCropMode, canFlip: true, staysInFront: false), Is.True);
+        }
+
         // A frame at 25%–75% × 25%–75% of a 400 × 200 px stream area: corners at (100, 50) and (300, 150).
         private static readonly NormalizedRect s_frame = new NormalizedRect(0.25, 0.25, 0.5, 0.5);
 

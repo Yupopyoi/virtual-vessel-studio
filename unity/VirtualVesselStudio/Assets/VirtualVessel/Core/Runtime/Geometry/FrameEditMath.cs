@@ -35,6 +35,13 @@ namespace VirtualVessel.Core.Geometry
         public const double MinimumCropFraction = 1.0 / MaximumCropZoom;
 
         /// <summary>
+        /// The largest side, as a fraction of the stream screen, the wheel makes a frame that may leave the
+        /// screen; without it a frame could grow without end. At 10 the avatar's face can fill the stream
+        /// (4 was not enough, user's check, 2026-12-06).
+        /// </summary>
+        public const double MaximumZoomedSize = 10;
+
+        /// <summary>
         /// Moves <paramref name="start"/> by a normalized delta. Without <paramref name="allowOutside"/>,
         /// the frame stays on the stream screen; with it, enough stays on screen to grab it again.
         /// </summary>
@@ -243,6 +250,49 @@ namespace VirtualVessel.Core.Geometry
             double sourceY = crop.Y + pivotY * crop.Height;
             var zoomed = new NormalizedRect(sourceX - pivotX * width, sourceY - pivotY * height, width, height);
             return KeepInside(zoomed);
+        }
+
+        /// <summary>
+        /// Scales a frame by <paramref name="factor"/> (greater than 1 enlarges) keeping its aspect ratio and the
+        /// stream point under the pointer in place. For frames that cannot crop (the avatar), where the wheel
+        /// changes the size instead of the part shown.
+        /// </summary>
+        /// <param name="pivotX">Pointer position across the stream screen, 0 (left) to 1 (right).</param>
+        /// <param name="pivotY">Pointer position down the stream screen, 0 (top) to 1 (bottom).</param>
+        /// <remarks>
+        /// A step never turns the other way: a frame already beyond a limit (one made before the limit, or
+        /// just after AllowOutside was turned off) stays as it is instead of jumping to the limit.
+        /// </remarks>
+        public static NormalizedRect ZoomPlacement(NormalizedRect placement, double factor, double pivotX, double pivotY, bool allowOutside)
+        {
+            if (factor <= 0)
+            {
+                throw new ArgumentOutOfRangeException(nameof(factor));
+            }
+
+            double largest = allowOutside ? MaximumZoomedSize : 1;
+            double ratio = factor >= 1
+                ? Math.Max(1, Math.Min(factor, largest / Math.Max(placement.Width, placement.Height)))
+                : Math.Min(1, Math.Max(factor, MinimumSizeFraction / Math.Min(placement.Width, placement.Height)));
+
+            double width = placement.Width * ratio;
+            double height = placement.Height * ratio;
+            double x = pivotX - (pivotX - placement.X) * ratio;
+            double y = pivotY - (pivotY - placement.Y) * ratio;
+            var zoomed = new NormalizedRect(x, y, width, height);
+            return allowOutside ? KeepReachable(zoomed) : KeepInside(zoomed);
+        }
+
+        /// <summary>
+        /// The wheel on a frame that cannot crop (the avatar): <see cref="ZoomPlacement"/> that may leave the
+        /// screen, as zooming in on the avatar does. A frame that grows past the screen allows outside from
+        /// then on, as the avatar frame does when its square reaches past the stream. Pure.
+        /// </summary>
+        public static FrameLayout ZoomWhole(FrameLayout layout, double factor, double pivotX, double pivotY)
+        {
+            NormalizedRect placement = ZoomPlacement(layout.Placement, factor, pivotX, pivotY, allowOutside: true);
+            bool inside = placement.Left >= 0 && placement.Top >= 0 && placement.Right <= 1 && placement.Bottom <= 1;
+            return layout.WithPlacement(placement).WithAllowOutside(layout.AllowOutside || !inside);
         }
 
         /// <summary>

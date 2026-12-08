@@ -70,7 +70,11 @@ namespace VirtualVessel.Avatar
 
         /// <param name="rest">Per <see cref="AvatarBone"/>, where the bone is in the reference pose; read only where <paramref name="has"/> is true.</param>
         /// <param name="torso">The parts of the torso on Spine, Chest, and UpperChest, in that order; null for one not measured.</param>
-        public AvatarBodyShape(Vector3[] rest, bool[] has, PartShape head, ArmShape left, ArmShape right, PartShape?[] torso = null)
+        /// <param name="top">
+        /// The highest point of the head and what hangs from it (hair tufts, ears, a hat), in the root's space;
+        /// 0 when not measured. The head's box leaves such outliers out, but the avatar is that tall.
+        /// </param>
+        public AvatarBodyShape(Vector3[] rest, bool[] has, PartShape head, ArmShape left, ArmShape right, PartShape?[] torso = null, float top = 0f)
         {
             if (rest == null || rest.Length < AvatarBones.Count || has == null || has.Length < AvatarBones.Count)
             {
@@ -82,6 +86,7 @@ namespace VirtualVessel.Avatar
             Head = head;
             _left = left;
             _right = right;
+            Top = top;
             _torso = new PartShape?[TorsoBones.Count];
             if (torso != null)
             {
@@ -93,6 +98,28 @@ namespace VirtualVessel.Avatar
         public static IReadOnlyList<AvatarBone> TorsoBones { get; } = new[] { AvatarBone.Spine, AvatarBone.Chest, AvatarBone.UpperChest };
 
         public PartShape Head { get; }
+
+        /// <summary>The highest point of the head and what hangs from it, in the root's space; 0 when not measured.</summary>
+        public float Top { get; }
+
+        /// <summary>The height used for a model whose body could not be measured: a typical avatar's.</summary>
+        public const float TypicalHeight = 1.6f;
+
+        /// <summary>
+        /// The height from the root, at the feet, to the top of the head in the reference pose, in meters, including
+        /// what sticks up from it (tall ears, a hat), so a frame built on it holds the whole avatar; for a model not
+        /// measured, <see cref="TypicalHeight"/>. Pure.
+        /// </summary>
+        public static float HeightOf(AvatarBodyShape shape)
+        {
+            if (shape == null || !shape.Has(AvatarBone.Head))
+            {
+                return TypicalHeight;
+            }
+
+            float top = Mathf.Max(shape.Rest(AvatarBone.Head).y + shape.Head.Center.y + shape.Head.Radii.y, shape.Top);
+            return top > 0f ? top : TypicalHeight;
+        }
 
         /// <summary>The part of the torso on the <paramref name="index"/>th of <see cref="TorsoBones"/>; null when not measured.</summary>
         public PartShape? Torso(int index)
@@ -162,7 +189,13 @@ namespace VirtualVessel.Avatar
                 torso[i] = has[(int)bone] && found.Count >= MinTorsoPoints ? Box(found, rest[(int)bone]) : (PartShape?)null;
             }
 
-            return new AvatarBodyShape(rest, has, Box(above, headBone), MeasureArm(rest, points, left: true), MeasureArm(rest, points, left: false), torso);
+            float highest = float.MinValue;
+            foreach (Vector3 point in above)
+            {
+                highest = Mathf.Max(highest, point.y);
+            }
+
+            return new AvatarBodyShape(rest, has, Box(above, headBone), MeasureArm(rest, points, left: true), MeasureArm(rest, points, left: false), torso, highest);
         }
 
         /// <summary>The box around most of <paramref name="points"/>, as a center from <paramref name="origin"/> and half sizes. Needs a point.</summary>

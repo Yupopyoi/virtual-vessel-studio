@@ -69,9 +69,9 @@
     --surface-2: hsl(var(--h) 15% 95%);
     --surface-3: hsl(var(--h) 14% 91%);
     --border: hsl(var(--h) 10% 86%);
-    --text: hsl(var(--h) 12% 16%);
-    --text-2: hsl(var(--h) 8% 34%);
-    --text-3: hsl(var(--h) 6% 40%);
+    --text: hsl(var(--h) 12% 10%);
+    --text-2: hsl(var(--h) 8% 26%);
+    --text-3: hsl(var(--h) 6% 32%);
     --disabled: hsl(var(--h) 4% 72%);
     --accent-line: hsl(var(--h) 58% 38%);
     --accent-1: hsl(from var(--primary) h calc(s + 25) calc(l - 12));
@@ -98,9 +98,9 @@
   --surface-2: hsl(var(--h) 15% 95%);
   --surface-3: hsl(var(--h) 14% 91%);
   --border: hsl(var(--h) 10% 86%);
-  --text: hsl(var(--h) 12% 16%);
-  --text-2: hsl(var(--h) 8% 34%);
-  --text-3: hsl(var(--h) 6% 40%);
+  --text: hsl(var(--h) 12% 10%);
+  --text-2: hsl(var(--h) 8% 26%);
+  --text-3: hsl(var(--h) 6% 32%);
   --disabled: hsl(var(--h) 4% 72%);
   --accent-line: hsl(var(--h) 58% 38%);
   --accent-1: hsl(from var(--primary) h calc(s + 25) calc(l - 12));
@@ -200,7 +200,8 @@ button, input, select { font: inherit; color: inherit; }
 .nav-item:hover { background: var(--surface-2); color: var(--text); }
 .nav-item[aria-current="page"] { background: var(--tint); color: var(--text); box-shadow: inset 3px 0 0 var(--accent-line); }
 .nav-ico { width: 18px; height: 18px; flex: none; }
-.nav-foot { margin-top: auto; padding: 10px 12px; font-size: 12px; color: var(--text-3); display: grid; gap: 2px; }
+.nav-quit { margin-top: auto; }
+.nav-foot { padding: 10px 12px; font-size: 12px; color: var(--text-3); display: grid; gap: 2px; }
 
 .main { padding: var(--space-xl); display: grid; gap: var(--space-m); grid-template-columns: minmax(0, 1.6fr) minmax(0, 1fr); align-content: start; }
 .topline { grid-column: 1 / -1; display: flex; align-items: center; gap: var(--space-s); flex-wrap: wrap; position: relative; padding-bottom: var(--space-s); }
@@ -220,6 +221,7 @@ button, input, select { font: inherit; color: inherit; }
   --icon-live: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 12'%3E%3Ccircle cx='6' cy='6' r='5'/%3E%3C/svg%3E");
   --icon-ok: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 12'%3E%3Cpath d='M1.8 6.4 4.6 9.2 10.4 3' fill='none' stroke='black' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
   --icon-warn: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 12'%3E%3Cpath d='M6 .8 11.6 11H.4Z'/%3E%3Cpath d='M6 4.2v3.2M6 8.9v.4' stroke='white' stroke-width='1.5' stroke-linecap='round'/%3E%3C/svg%3E");
+  --icon-info: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 12'%3E%3Ccircle cx='6' cy='6' r='4.6' fill='none' stroke='black' stroke-width='1.4'/%3E%3Cpath d='M6 5.4v3.2M6 3.4v.2' stroke='black' stroke-width='1.5' stroke-linecap='round'/%3E%3C/svg%3E");
   --icon-err: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 12'%3E%3Cpath d='M2.2 2.2l7.6 7.6M9.8 2.2 2.2 9.8' stroke='black' stroke-width='2.4' stroke-linecap='round'/%3E%3C/svg%3E");
 }
 .chip .dot { --icon: var(--icon-idle); }
@@ -329,21 +331,52 @@ input[type="range"]::-moz-range-thumb { width: 14px; height: 14px; border-radius
 .tabs { display: flex; gap: 4px; border-bottom: 1px solid var(--border); overflow-x: auto; }
 .tab { border: 0; background: transparent; padding: 8px 14px; cursor: pointer; color: var(--text-2); font-weight: 500; border-bottom: 2px solid transparent; margin-bottom: -1px; white-space: nowrap; }
 .tab[aria-selected="true"] { color: var(--text); border-bottom-color: var(--accent-line); }
+/* Page index (components.md 3.29): links to the page's Cards under its tabs, quieter than the tabs. */
+.page-index { display: flex; flex-wrap: wrap; gap: 8px; margin: 8px 0; }
+.page-index button { font: inherit; font-size: 13px; color: var(--text-2); background: var(--surface-2); border: 1px solid var(--border); border-radius: var(--radius-control); padding: 4px 10px; cursor: pointer; }
+.page-index button:hover { background: var(--surface-3); color: var(--text); }
 
 .setting-row { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 260px); gap: var(--space-m); align-items: center; padding: 12px 0; border-bottom: 1px solid var(--border); }
 .setting-row:last-child { border-bottom: 0; }
 .setting-row .name { font-weight: 500; }
 .setting-row .desc { font-size: 12px; color: var(--text-3); }
+.setting-row .controls { display: flex; align-items: center; gap: var(--space-s); }
+/* Help hint (components.md 3.28): a 16px Info icon in Text 3 after a name; its tooltip holds the explanation. */
+.help-hint { display: inline-grid; place-items: center; width: 16px; height: 16px; margin-left: var(--space-xs); padding: 0; border: 0; border-radius: 50%; background: none; color: var(--text-3); vertical-align: -2px; cursor: help; }
+.help-hint:hover { color: var(--text); }
+.help-hint svg { width: 16px; height: 16px; }
 
 .notice { display: flex; gap: 12px; align-items: flex-start; padding: 12px 14px; border-radius: var(--radius-m); border: 1px solid var(--border); background: var(--surface-2); }
 .notice .bullet { width: 14px; height: 14px; margin-top: 4px; }
 .notice.success .bullet { --icon: var(--icon-ok); background: var(--success); }
 .notice.error { border-color: color-mix(in srgb, var(--error) 45%, transparent); background: color-mix(in srgb, var(--error) 8%, var(--surface-2)); }
 .notice.error .bullet { --icon: var(--icon-err); background: var(--error); }
+.notice.info .bullet { --icon: var(--icon-info); background: var(--text-2); }
+/* A notice that follows long work: its detail as the body and a bar under it (components.md 3.14). */
+.notice > div { flex: 1; min-width: 0; }
+.notice .progress { margin-top: 8px; }
 .notice b { display: block; }
 .notice span { color: var(--text-2); font-size: 13px; }
 
 .progress { height: 8px; border-radius: var(--radius-pill); background: var(--surface-3); overflow: hidden; }
+.steps { display: flex; flex-wrap: wrap; gap: var(--space-s); margin: 0; padding: 0; list-style: none; }
+.step { display: inline-flex; align-items: center; gap: 8px; border: 1px solid var(--border); background: var(--surface-2); border-radius: var(--radius-control); padding: 6px 14px 6px 6px; color: var(--text-2); font: inherit; font-weight: 500; font-size: 13px; cursor: pointer; }
+.step .n { height: 24px; padding: 0 10px; border-radius: var(--radius-s); display: grid; place-items: center; background: var(--surface-3); font-family: var(--font-mono); font-size: 11px; font-weight: 600; letter-spacing: .06em; }
+.step[aria-current="step"] { color: var(--text); border-color: var(--accent-line); background: var(--tint); }
+.step[aria-current="step"] .n { background: var(--accent-1); color: var(--on-accent); }
+.step.done .n { color: var(--success); background: var(--chip-ok); }
+.tile { display: grid; gap: 10px; padding: 12px; border-radius: var(--radius-m); border: 1px solid var(--border); background: var(--surface); max-width: 260px; }
+.tile.picked { border-color: var(--accent-line); box-shadow: 0 0 0 1px var(--accent-line); background: var(--tint); }
+.tile-head { display: flex; align-items: center; gap: 10px; }
+.tile-head b { margin-right: auto; }
+.tile .stats { display: grid; grid-template-columns: max-content 1fr; gap: 2px 10px; margin: 0; font-size: 12px; }
+.tile .stats dt { color: var(--text-3); }
+.tile .stats dd { margin: 0; }
+.span { position: relative; height: 14px; }
+.span::before { content: ""; position: absolute; left: 0; right: 0; top: 6px; height: 2px; border-radius: 1px; background: var(--surface-3); }
+.span .band { position: absolute; top: 4px; height: 6px; border-radius: 3px; background: color-mix(in srgb, var(--accent-1) 45%, var(--surface-3)); }
+.span .mid { position: absolute; top: 1px; width: 4px; height: 12px; margin-left: -2px; border-radius: 2px; background: var(--accent-1); }
+.scale { display: flex; justify-content: space-between; font-size: 11px; color: var(--text-3); }
 .progress i { display: block; height: 100%; width: 40%; border-radius: inherit; background: linear-gradient(90deg, var(--accent-1), var(--accent-2)); }
 
 .scrim-sample { background: var(--scrim); padding: var(--space-l); border-radius: var(--radius-m); }
@@ -360,6 +393,9 @@ input[type="range"]::-moz-range-thumb { width: 14px; height: 14px; border-radius
 .menu-sep { height: 1px; margin: 4px 6px; background: var(--border); }
 /* Layer list (components.md 3.20) */
 .layers { display: grid; gap: 2px; min-width: 250px; max-width: 320px; }
+/* Mixer (components.md 3.25): shared columns; the device column takes what is left. */
+.mixer-row { display: grid; grid-template-columns: 90px minmax(100px, 1fr) 90px 44px 44px 70px; gap: 8px; align-items: center; min-height: 40px; border-bottom: 1px solid var(--border); font-size: 13px; }
+.mixer-row.head { min-height: 24px; color: var(--text-3); font-size: 11px; }
 /* Table (components.md 3.24): S padding on both sides of every cell, so columns are 16px apart. */
 .table-scroll { overflow-x: auto; max-width: 100%; }
 .table { border-collapse: collapse; font-size: 13px; }
@@ -531,6 +567,10 @@ input[type="range"]::-moz-range-thumb { width: 14px; height: 14px; border-radius
         <button class="nav-item" data-tip="tip.nav.diag">
           <svg class="nav-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 12h4l3-7 4 14 3-7h4"/></svg>
           <span data-i18n="nav.diag">診断</span>
+        </button>
+        <button class="nav-item nav-quit" data-tip="tip.nav.quit">
+          <svg class="nav-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 3v9"/><path d="M6.5 6.5a8 8 0 1 0 11 0"/></svg>
+          <span data-i18n="nav.quit">終了</span>
         </button>
         <div class="nav-foot">
           <span class="mono">v0.1.0</span>
@@ -742,13 +782,16 @@ input[type="range"]::-moz-range-thumb { width: 14px; height: 14px; border-radius
             <button class="tab" role="tab" aria-selected="false" data-i18n="c.tab2">音声</button>
             <button class="tab" role="tab" aria-selected="false" data-i18n="c.tab3">映像</button>
           </div>
+          <nav class="page-index" aria-label="Page index">
+            <button data-i18n="c.idx1">音声</button><button data-i18n="c.idx2">BGM</button><button data-i18n="c.idx3">効果音</button><button data-i18n="c.idx4">声の変換</button>
+          </nav>
           <div>
             <div class="setting-row">
               <div><div class="name" data-i18n="c.row1">マイクの入力デバイス</div><div class="desc" data-i18n="c.row1d">声を拾うマイクを選びます</div></div>
               <select class="select" aria-label="Mic device"><option>USB Audio Interface (2ch)</option><option>Realtek Audio</option></select>
             </div>
             <div class="setting-row">
-              <div><div class="name" data-i18n="c.row2">ノイズ抑制</div><div class="desc" data-i18n="c.row2d">キーボードの音やエアコンの音を減らします</div></div>
+              <div><div class="name"><span data-i18n="c.row2">ノイズ抑制</span><button class="help-hint" aria-label="?" data-tip="tip.help"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><path d="M12 11v5"/><circle cx="12" cy="7.8" r="1.2" fill="currentColor" stroke="none"/></svg></button></div><div class="desc" data-i18n="c.row2d">キーボードの音やエアコンの音を減らします</div></div>
               <div style="justify-self:end"><button class="toggle" role="switch" aria-checked="true" aria-label="Noise suppression"></button></div>
             </div>
           </div>
@@ -769,6 +812,7 @@ input[type="range"]::-moz-range-thumb { width: 14px; height: 14px; border-radius
           <span class="cap" data-i18n="c.notices">お知らせと進捗</span>
           <div class="notice success"><span class="bullet"></span><div><b data-i18n="c.ok">音声モデルを登録しました</b><span data-i18n="c.okd">Kirara v3 がライブ画面で選べるようになりました。</span></div></div>
           <div class="notice error"><span class="bullet"></span><div><b data-i18n="c.err">カメラが見つかりません</b><span data-i18n="c.errd">USB の接続を確認してから、もう一度お試しください。</span></div></div>
+          <div class="notice info"><span class="bullet"></span><div><b data-i18n="c.prog">声を作っています</b><span data-i18n="c.progd">声を学習しています</span><div class="progress"><i></i></div></div></div>
           <div class="field"><label data-i18n="c.progress">RVC 学習 · エポック 120 / 300</label><div class="progress"><i></i></div></div>
         </div>
         <div class="cell">
@@ -793,6 +837,24 @@ input[type="range"]::-moz-range-thumb { width: 14px; height: 14px; border-radius
           </div>
         </div>
         <div class="cell">
+          <span class="cap" data-i18n="c.steps">段階の表示と候補のタイル</span>
+          <ol class="steps" aria-label="Steps">
+            <li><button class="step done"><span class="n">STEP 1</span><span data-i18n="c.step1">土台を選ぶ</span></button></li>
+            <li><button class="step" aria-current="step"><span class="n">STEP 2</span><span data-i18n="c.step2">声色を寄せる</span></button></li>
+            <li><button class="step"><span class="n">STEP 3</span><span data-i18n="c.step3">作る</span></button></li>
+          </ol>
+          <div class="tile picked">
+            <div class="tile-head">
+              <button class="icon-btn" aria-label="Play"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5v14l11-7z" fill="currentColor"/></svg></button>
+              <b data-i18n="c.cand">候補 2</b>
+              <span class="chip ok"><span class="dot"></span><span data-i18n="c.picked">選択中</span></span>
+            </div>
+            <dl class="stats"><dt data-i18n="c.cpitch">声の高さ</dt><dd class="num">268 Hz</dd><dt data-i18n="c.crange">高さの幅</dt><dd class="num">203–338 Hz</dd></dl>
+            <div><div class="span" aria-hidden="true"><span class="band" style="left:9.6%;width:33.8%"></span><span class="mid" style="left:21.5%"></span></div><div class="scale" aria-hidden="true"><span>150</span><span>400</span><span>700 Hz</span></div></div>
+            <button class="btn btn-secondary" data-i18n="c.pick">この声を選ぶ</button>
+          </div>
+        </div>
+        <div class="cell">
           <span class="cap" data-i18n="c.layers">重なり順の一覧</span>
           <div class="layers" role="list">
             <span class="hint" data-i18n="c.lhint">上が手前</span>
@@ -800,6 +862,14 @@ input[type="range"]::-moz-range-thumb { width: 14px; height: 14px; border-radius
             <div class="layer-drop" aria-hidden="true"></div>
             <div class="layer" role="listitem"><span class="grip">≡</span><span class="thumb" style="background:linear-gradient(180deg,#8fd8ff,#7cc96b)"></span><span class="name" data-i18n="c.lgame">ゲーム画面</span><span class="state" data-i18n="c.locked">ロック中</span></div>
             <div class="layer hidden" role="listitem"><span class="grip">≡</span><span class="thumb" style="background:linear-gradient(180deg,#2b2346,#4a2f5c)"></span><span class="name" data-i18n="c.ldesk">サブモニター</span><span class="state" data-i18n="c.hidden">非表示</span></div>
+          </div>
+        </div>
+        <div class="cell">
+          <span class="cap" data-i18n="c.mixer">ミキサー</span>
+          <div>
+            <div class="mixer-row head"><span data-i18n="m.source">音の元</span><span data-i18n="m.device">デバイス</span><span data-i18n="m.gain">音量</span><span data-i18n="m.hear">聞く</span><span data-i18n="m.mute">ミュート</span><span data-i18n="m.level">レベル</span></div>
+            <div class="mixer-row"><span data-i18n="m.mic">マイク</span><select class="select" aria-label="Mic device"><option>USB Audio Interface</option></select><input type="range" aria-label="Volume"><button class="toggle" role="switch" aria-checked="false" aria-label="Hear"></button><button class="toggle" role="switch" aria-checked="false" aria-label="Mute"></button><div class="progress"><i></i></div></div>
+            <div class="mixer-row"><span data-i18n="m.game">ゲームの音声</span><select class="select" disabled aria-label="Game device"><option>MiraBox Capture</option></select><input type="range" aria-label="Volume"><button class="toggle" role="switch" aria-checked="true" aria-label="Hear"></button><button class="toggle" role="switch" aria-checked="false" aria-label="Mute"></button><div class="progress"><i></i></div></div>
           </div>
         </div>
         <div class="cell">
@@ -829,7 +899,7 @@ input[type="range"]::-moz-range-thumb { width: 14px; height: 14px; border-radius
     "subtitle": "Design system preview", "palette": "Palette", "base": "Base", "dark": "Dark", "light": "Light", "lang": "Language",
     "s1.eyebrow": "Screen sample", "s1.title": "The live screen (Live UI)",
     "s1.desc": "Only the controls you touch while streaming. It is built entirely from the colors, type and parts defined below. Toggles and sliders work.",
-    "nav.live": "Live", "nav.setup": "Setup", "nav.diag": "Diagnostics", "nav.project": "Project: Night café chat",
+    "nav.live": "Live", "nav.setup": "Setup", "nav.diag": "Diagnostics", "nav.quit": "Quit", "nav.project": "Project: Night café chat",
     "live.title": "Live", "live.onair": "LIVE", "live.preview": "Stream preview", "live.end": "End stream",
     "voice.title": "Voice changer", "voice.toggle": "Convert my voice", "voice.model": "Model: Kirara v3 (RVC)", "voice.pitch": "Pitch",
     "audio.title": "Audio", "audio.mic": "Microphone",
@@ -848,13 +918,14 @@ input[type="range"]::-moz-range-thumb { width: 14px; height: 14px; border-radius
     "c.buttons": "Buttons", "c.start": "Start streaming", "c.test": "Test recording", "c.disabled": "Preparing…",
     "c.toggles": "Toggles and icon buttons", "c.status": "Status", "c.connected": "Connected", "c.failed": "Failed", "c.idle": "Stopped",
     "c.fields": "Fields", "c.titlefield": "Stream title", "c.rate": "Sample rate", "c.key": "Stream key", "c.keyerr": "Enter your stream key.",
-    "c.tabs": "Tabs and setting rows", "c.tab1": "General", "c.tab2": "Audio", "c.tab3": "Video",
+    "c.tabs": "Tabs and setting rows", "c.tab1": "General", "c.tab2": "Audio", "c.tab3": "Video", "c.idx1": "Audio", "c.idx2": "BGM", "c.idx3": "Sound effects", "c.idx4": "Voice conversion",
     "c.row1": "Microphone input device", "c.row1d": "Choose the microphone that picks up your voice",
     "c.row2": "Noise suppression", "c.row2d": "Reduces keyboard and air-conditioner noise",
     "c.notices": "Notices and progress", "c.ok": "Voice model registered", "c.okd": "You can now pick Kirara v3 on the live screen.",
-    "c.err": "Camera not found", "c.errd": "Check the USB connection, then try again.", "c.progress": "RVC training · epoch 120 / 300",
+    "c.err": "Camera not found", "c.errd": "Check the USB connection, then try again.", "c.progress": "RVC training · epoch 120 / 300", "c.prog": "Building the voice", "c.progd": "Training the voice",
     "c.dialog": "Confirmation dialog", "c.dtitle": "End the stream?", "c.dbody": "Viewers will stop receiving the stream. Recording can keep going.", "c.cancel": "Cancel",
-    "c.table": "Table", "t.name": "Name", "t.current": "Current", "t.max": "Max", "t.count": "Count", "c.layers": "Layer list", "c.lhint": "Top is in front", "c.lcam": "Camera", "c.lgame": "Game screen", "c.ldesk": "Second monitor", "c.locked": "Locked", "c.hidden": "Hidden",
+    "c.mixer": "Mixer", "m.source": "Source", "m.device": "Device", "m.gain": "Volume", "m.hear": "Hear", "m.mute": "Mute", "m.level": "Level", "m.mic": "Microphone", "m.game": "Game audio", "c.table": "Table", "t.name": "Name", "t.current": "Current", "t.max": "Max", "t.count": "Count", "c.layers": "Layer list", "c.lhint": "Top is in front", "c.lcam": "Camera", "c.lgame": "Game screen", "c.ldesk": "Second monitor", "c.locked": "Locked", "c.hidden": "Hidden",
+    "c.steps": "Step indicator and candidate tile", "c.step1": "Pick a base", "c.step2": "Shape the timbre", "c.step3": "Make it", "c.cand": "Candidate 2", "c.picked": "Picked", "c.cpitch": "Pitch", "c.crange": "Range", "c.pick": "Pick this voice",
     "c.menu": "Right-click menu", "c.mflip": "Flip horizontally", "c.mlock": "Lock", "c.mfit": "Fit to screen", "c.mreset": "Reset crop",
     "c.tooltip": "Tooltip", "c.tipdemo": "Hover here",
     "c.fold": "Collapsible card", "c.fold1": "Capture (game screen)", "c.fold2": "App settings", "c.fold3": "Capture", "c.capturing": "Capturing",
@@ -880,6 +951,7 @@ input[type="range"]::-moz-range-thumb { width: 14px; height: 14px; border-radius
       "tip.nav.setup": ["アバターや機材を配信前に設定します"],
       "tip.nav.lab": ["自分用の声のモデルを作ります"],
       "tip.nav.diag": ["動作の詳細を確認します（開発者向け）"],
+      "tip.nav.quit": ["アプリを終了します"],
       "tip.onair": ["配信を始めてからの経過時間"],
       "tip.rec": ["録画を始めてからの経過時間"],
       "tip.fps": ["配信映像のフレームレート。60 を下回ると映像がカクつきます"],
@@ -887,6 +959,7 @@ input[type="range"]::-moz-range-thumb { width: 14px; height: 14px; border-radius
       "tip.latency": ["声の変換にかかっている時間。短いほど口の動きとずれません"],
       "tip.voice": ["オフにすると地声のまま配信されます", "Ctrl+V"],
       "tip.pitch": ["声の高さを半音単位で変えます"],
+      "tip.help": ["話していない間の、キーボードやマウスなどの音を抑えます。声の変換を使わないときも効きます"],
       "tip.mute": ["マイクをミュート", "Ctrl+M"],
       "tip.game": ["キャプチャボードの映像と音を配信に使います"],
       "tip.sub": ["2 台目のモニターの画面を取り込みます"],
@@ -905,6 +978,7 @@ input[type="range"]::-moz-range-thumb { width: 14px; height: 14px; border-radius
       "tip.nav.setup": ["Set up avatars and devices before you stream"],
       "tip.nav.lab": ["Create your own voice models"],
       "tip.nav.diag": ["Inspect how things are running (for developers)"],
+      "tip.nav.quit": ["Closes the application"],
       "tip.onair": ["Time since the stream started"],
       "tip.rec": ["Time since recording started"],
       "tip.fps": ["Stream frame rate. Below 60 the video looks choppy"],
@@ -912,6 +986,7 @@ input[type="range"]::-moz-range-thumb { width: 14px; height: 14px; border-radius
       "tip.latency": ["Time taken to convert your voice. Shorter keeps it in sync with your mouth"],
       "tip.voice": ["When off, your natural voice is streamed", "Ctrl+V"],
       "tip.pitch": ["Changes your pitch in semitones"],
+      "tip.help": ["Reduces keyboard, mouse, and other sounds while you are not speaking, with or without voice conversion"],
       "tip.mute": ["Mute the microphone", "Ctrl+M"],
       "tip.game": ["Use video and sound from the capture card"],
       "tip.sub": ["Bring in the screen of your second monitor"],

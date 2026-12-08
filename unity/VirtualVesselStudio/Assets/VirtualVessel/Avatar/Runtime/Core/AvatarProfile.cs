@@ -36,11 +36,113 @@ namespace VirtualVessel.Avatar
 
         public AvatarLicense License { get; set; } = new AvatarLicense();
 
+        /// <summary>The user's change to the avatar's secondary motion; neutral in profiles written before it existed.</summary>
+        public SwayTuning Sway { get; set; } = new SwayTuning();
+
+        /// <summary>What only a VRChat avatar keeps (VRChat avatar import detailed design 6.11); null for other formats.</summary>
+        public AvatarVrchatProfile Vrchat { get; set; }
+
+        /// <summary>The user's change to each material's look, by material key (6.11); a material left out keeps the author's.</summary>
+        public Dictionary<string, MaterialLookOverride> Appearance { get; set; } = new Dictionary<string, MaterialLookOverride>();
+
+        /// <summary>The outfits added to this avatar, oldest first (avatar outfits detailed design 6.2); empty in older profiles.</summary>
+        public List<AvatarOutfit> Outfits { get; set; } = new List<AvatarOutfit>();
+
         public AvatarProfile Clone()
         {
             var copy = (AvatarProfile)MemberwiseClone();
             copy.License = License?.Clone() ?? new AvatarLicense();
+            copy.Sway = SwayTuning.Normalized(Sway);
+            copy.Vrchat = Vrchat?.Clone();
+            copy.Appearance = new Dictionary<string, MaterialLookOverride>();
+            foreach (KeyValuePair<string, MaterialLookOverride> pair in Appearance ?? new Dictionary<string, MaterialLookOverride>())
+            {
+                if (pair.Value != null)
+                {
+                    copy.Appearance[pair.Key] = pair.Value.Clone();
+                }
+            }
+
+            copy.Outfits = new List<AvatarOutfit>();
+            foreach (AvatarOutfit outfit in Outfits ?? new List<AvatarOutfit>())
+            {
+                if (outfit != null)
+                {
+                    copy.Outfits.Add(outfit.Clone());
+                }
+            }
+
             return copy;
+        }
+    }
+
+    /// <summary>
+    /// One outfit added to an avatar, in its avatar-profile.json (avatar outfits detailed design 6.2). Its package
+    /// is kept in <c>outfits/&lt;OutfitId&gt;/source.unitypackage</c> of the avatar's folder. Which of its meshes show
+    /// is kept with the avatar's own meshes (<see cref="AvatarVrchatProfile.Meshes"/>).
+    /// </summary>
+    public sealed class AvatarOutfit
+    {
+        /// <summary>A GUID in the N format, like avatar ids, so it is a safe folder name.</summary>
+        public string OutfitId { get; set; }
+
+        /// <summary>The outfit's prefab name at adding.</summary>
+        public string DisplayName { get; set; }
+
+        /// <summary>The picked file's name, for reference only.</summary>
+        public string SourceFileName { get; set; }
+
+        public string Sha256 { get; set; }
+
+        /// <summary>UTC, ISO 8601.</summary>
+        public string ImportedAt { get; set; }
+
+        /// <summary>The outfit's prefab in the package.</summary>
+        public string PrefabGuid { get; set; }
+
+        /// <summary>Whether the avatar wears it.</summary>
+        public bool Worn { get; set; } = true;
+
+        /// <summary>The user's choice for the body shapes the outfit changes: 0 leaves a shape as the avatar has it.</summary>
+        public Dictionary<string, float> Shapes { get; set; } = new Dictionary<string, float>();
+
+        public AvatarOutfit Clone()
+        {
+            var copy = (AvatarOutfit)MemberwiseClone();
+            copy.Shapes = new Dictionary<string, float>(Shapes ?? new Dictionary<string, float>());
+            return copy;
+        }
+    }
+
+    /// <summary>The "vrchat" part of a VRChat avatar's profile (VRChat avatar import detailed design 6.11).</summary>
+    public sealed class AvatarVrchatProfile
+    {
+        /// <summary>
+        /// The clip the user chose for each expression, by the expression's name in lower case ("happy");
+        /// an empty name shows none. An expression left out shows the clip guessed from the names.
+        /// </summary>
+        public Dictionary<string, string> Expressions { get; set; } = new Dictionary<string, string>();
+
+        /// <summary>Whether each mesh shows, by its path under the avatar, where the user chose; others show as the prefab does.</summary>
+        public Dictionary<string, bool> Meshes { get; set; } = new Dictionary<string, bool>();
+
+        /// <summary>The avatar of the package the user registered (its prefab's GUID); null for the first full one.</summary>
+        public string PrefabGuid { get; set; }
+
+        public AvatarVrchatProfile Clone()
+        {
+            return new AvatarVrchatProfile
+            {
+                PrefabGuid = PrefabGuid,
+                Expressions = new Dictionary<string, string>(Expressions ?? new Dictionary<string, string>()),
+                Meshes = new Dictionary<string, bool>(Meshes ?? new Dictionary<string, bool>()),
+            };
+        }
+
+        /// <summary>The key of <paramref name="expression"/> in <see cref="Expressions"/>. Pure.</summary>
+        public static string KeyOf(AvatarExpression expression)
+        {
+            return expression.ToString().ToLowerInvariant();
         }
     }
 

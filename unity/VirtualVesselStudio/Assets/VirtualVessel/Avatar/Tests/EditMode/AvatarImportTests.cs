@@ -206,7 +206,7 @@ namespace VirtualVessel.Avatar.Tests
 
         private AvatarImporter Importer()
         {
-            return new AvatarImporter(_store, _loader, new FixedClock(), null);
+            return new AvatarImporter(_store, new AvatarLoaders(_loader), new FixedClock(), null);
         }
 
         private string WriteSource(string name, byte[] bytes)

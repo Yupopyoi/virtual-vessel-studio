@@ -118,6 +118,43 @@ namespace VirtualVessel.Application.Tests
         }
 
         [Test]
+        public void Composition_WithEverything_ListsEachServiceOnce_InStartOrder_WithItsDependencies()
+        {
+            var host = new UnityEngine.GameObject(nameof(Composition_WithEverything_ListsEachServiceOnce_InStartOrder_WithItsDependencies));
+            try
+            {
+                UnityEngine.Camera camera = host.AddComponent<UnityEngine.Camera>();
+                UiRoot ui = host.AddComponent<UiRoot>();
+                var descriptors = ApplicationComposition.Create(CreateContext(RuntimeEnvironment.Editor, ui, new FrameLoop(), camera));
+                string listed = string.Join("\n", descriptors.Select(d => $"{d.Name} {d.Criticality} [{string.Join(",", d.DependsOn)}]"));
+
+                Assert.That(listed, Is.EqualTo(string.Join("\n",
+                    "Logging Required []",
+                    "PerformanceMetrics Optional [Logging]",
+                    "Capture Optional [Logging]",
+                    "Audio Optional [Logging]",
+                    "BGM Optional [Logging,Audio]",
+                    "SoundEffects Optional [Logging,Audio,BGM]",
+                    "SoundEffectShortcuts Optional [Logging,SoundEffects]",
+                    "BuiltInAudio Optional [Logging,BGM,SoundEffects]",
+                    "Voice Optional [Logging,Audio]",
+                    "Video Optional [Logging]",
+                    "Recording Optional [Logging,Video]",
+                    "Streaming Optional [Logging,Video,Recording]",
+                    "Stage Optional [Logging,Capture,Video]",
+                    "Tracking Optional [Logging,Capture]",
+                    "TrackingRecordings Optional [Logging,Tracking]",
+                    "Avatar Optional [Logging,Video,Stage]",
+                    "DesktopMascot Optional [Logging,Video,Stage,Avatar]",
+                    "UI Optional [Logging]")));
+            }
+            finally
+            {
+                UnityEngine.Object.DestroyImmediate(host);
+            }
+        }
+
+        [Test]
         public async Task Runtime_WithAFrameLoop_StartsCapture_AndRemovesItsFrameWorkOnStop()
         {
             var frameLoop = new FrameLoop();
@@ -176,6 +213,14 @@ namespace VirtualVessel.Application.Tests
         public void GetCreditFolder_IsTheRepositoryInTheEditor_AndTheApplicationFolderInABuild(RuntimeEnvironment environment, string dataPath, string expected)
         {
             Assert.That(ApplicationComposition.GetCreditFolder(environment, dataPath), Is.EqualTo(expected));
+        }
+
+        // Where build-release.ps1 puts the sample (Samples/otoha-chan.vrm), and where the repository keeps it.
+        [TestCase(RuntimeEnvironment.Editor, @"C:\repo\unity\VirtualVesselStudio\Assets", @"C:\repo\tests\samples\otoha-chan.vrm")]
+        [TestCase(RuntimeEnvironment.Player, @"C:\Apps\VirtualVesselStudio\VirtualVesselStudio_Data", @"C:\Apps\VirtualVesselStudio\Samples\otoha-chan.vrm")]
+        public void GetSampleAvatar_IsTheRepositorysCopyInTheEditor_AndTheShippedOneInABuild(RuntimeEnvironment environment, string dataPath, string expected)
+        {
+            Assert.That(ApplicationComposition.GetSampleAvatar(environment, dataPath), Is.EqualTo(expected));
         }
 
         [Test]

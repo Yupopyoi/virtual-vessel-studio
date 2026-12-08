@@ -130,7 +130,7 @@ UI Toolkitをそのまま使うと、次の問題がある。共通Componentと�
 | 共通Component | VisualElement | `components.md`の各部品（6章） |
 | `MediaFrame` / `FrameCanvas` | VisualElement | 配置編集と切り抜き（9章） |
 | `FrameLayout` / `FrameEditMath` | Struct / Static Class（Core） | 配置データと編集の計算 |
-| `AppShell` | VisualElement | ナビゲーションと画面の領域、版の表示（7.7） |
+| `AppShell` | VisualElement | ナビゲーションと画面の領域、終了の項目、版の表示（7.7） |
 | `ScreenHost` | VisualElement | 画面の切り替え（7.7） |
 | `ScreenDefinition` / `IScreen` | Class / Interface | 画面の登録内容と、表示・非表示の通知（7.7） |
 | `DeveloperModeService` | Class | Developer Modeの切り替えと関連機能への反映 |
@@ -232,6 +232,7 @@ bool confirmed = await _dialogs.ConfirmAsync(
 - 表示中に別の確認が求められた場合は、前のDialogが閉じてから順に表示する。`CancellationToken`が取り消された場合は「キャンセル」と同じ扱いとする。
 - ボタンは押されるとすぐ実行中の表示になるため、確認を待つ間に2つ目のDialogは開かない。
 - `UiServices`に確認Dialogがない場合、`DangerCommand`は実行せず、開発者向けLogにErrorを記録する。取り消しにくい操作を確認なしで実行しないためである。
+- `IConfirmedCommand.Confirmation`は押したときに読む。nullなら確認せずに実行する。時によって確認するCommand（Voice Labの作成中にだけ尋ねる録画の開始、`BuildGuardedStart`）のためである。
 
 ### 6.5 Style
 
@@ -507,7 +508,7 @@ public interface IUiCommand
 
 **アプリの設定**（Setup画面に仮置き）
 
-- 言語、パレット、背景、UIの大きさ、動きを減らす設定は、Setup画面の「アプリの設定」に置く。Live画面には置かない。
+- 言語、パレット、背景、UIの大きさ、動きを減らす設定、お知らせ（7.8.1）は、Setup画面の「アプリの設定」に置く。Live画面には置かない。
 - Setup画面の仕様（`docs/<lang>/ui/screens/`）ができるまでは、Setup画面に「アプリの設定」のCardだけを置く。配置はSetup画面の仕様を決めるときに見直す。
 - 項目はSetting Rowで並べる。
 
@@ -517,14 +518,14 @@ public interface IUiCommand
 | パレット | Dropdown | `ThemeAssets`のパレット名 |
 | 背景 | Segmented | ダーク、ライト |
 | UIの大きさ | Dropdown（選択肢が5個以上のため） | 100%、110%、125%、150%、175%、200% |
-| 動きを減らす | Dropdown（選択肢の文字が長いため） | Windowsの設定に合わせる、オン、オフ。説明に、Windowsの「アニメーション効果」がオフのときに止まることを書く |
+| 動きを減らす | Dropdown（選択肢の文字が長いため） | Windowsの設定に合わせる、オン（動きを減らす）、オフ。「オン」だけでは何がオンか分かりにくいため、括弧で補う（利用者の決定、2026-11-22）。Help Hintに、Windowsの「アニメーション効果」がオフのときに止まることを書く |
 | Developer Mode | Toggle | 診断の画面を表示する |
 
 - 選んだ値は`UiSettingsService`へ渡し、すぐに反映して保存する（7.9）。設定が別の場所で変わったときは、表示を`SetValueWithoutNotify`で合わせる。
 
 **最初に作る画面**
 
-ライブとセットアップは、画面の仕様（`docs/ja/ui/screens/live.md`、`setup.md`）に従う。ライブは配信プレビューと配置編集、セットアップは映像の取り込みのCardとアプリの設定を置く。Voice Labは、画面の仕様ができるまで、見出しと「この画面は準備中です」だけを表示する。
+ライブとセットアップは、画面の仕様（`docs/ja/ui/screens/live.md`、`setup.md`）に従う。ライブは配信プレビューと配置編集、セットアップは映像の取り込みのCardとアプリの設定を置く。Voice Labは`docs/ja/ui/screens/voice-lab.md`に従い、段階に分けて声を作る。
 
 - 必要な相手は、Compositionが`UiRootContext.Screens`（`ScreenServices`）にまとめて渡す：`IStreamPreviewSource`（Video）、`IFrameSource`の一覧と`IStageLighting`（Stage）、`ICaptureSources`（Capture）、`ITrackingSource`と`ITrackingRecordings`（Tracking）、`IAvatarService`（Avatar）、`IFileDialog`、`ICreditFiles`。ないものは`null`のままにし、その部分は「使えません」と表示するか、置かない。
 - 画面に新しい相手を足すときは、`ScreenServices`に1つ足し、使うCardへ渡すだけにする。以前は`UiRootContext`と`SetupScreen`の引数を順に足しており、相手を1つ足すたびに受け渡しだけの変更が4か所に出た（2026-10-21）。
@@ -600,6 +601,47 @@ public interface IUiCommand
 
 隅に近い側に新しい通知を置く。右下・左下では下、右上・左上では上に追加する（`NotificationPolicy.NewestFirst`）。
 
+#### 7.8.1 表示するお知らせの範囲
+
+- 利用者は「アプリの設定」の「お知らせ」で、すべて（`all`）、警告とエラー（`warnings`）、エラーのみ（`errors`）から選ぶ。既定は「すべて」（利用者の決定、2026-12-05）。設定を変えない人にも、お知らせの機能が見えるためである。
+- エラーは常に表示する。配信を止める問題を見落とさないためである。「何も出さない」は設けない。
+- 判断は`NotificationPolicy.Shows(kind, level)`（純粋関数）。InfoとSuccessは「すべて」だけ、Warningは「エラーのみ」以外で表示する。範囲から外れた通知は待ち行列にも入れず、捨てる。
+- 選んだ範囲は`ui-settings.json`の`noticeLevel`に保存し（8.1）、`NotificationOptions.Level`に入れる。変えると次の通知から効く。
+
+#### 7.8.2 通知の文（NoticeText）
+
+- 見出しと本文は`NoticeText`（文字列表のKeyと、差し込む値）で渡す。値に`NoticeText`を入れると、その文も今の言語で引く。例：「{feature}：{state}」に、カードの見出しと状態の文を入れる。
+- 言語を変えると、表示中の通知も書き直す。作者が付けた名前（アバターや衣装、ファイルの名前）は、そのまま差し込む。
+
+#### 7.8.3 進捗つきの通知
+
+- `BeginProgress(title, detail)`は、時間のかかる処理を追う通知（Info）を出し、`NoticeProgress`を返す。`Report(fraction, detail)`で今の段階と割合を書き換える。割合が分からない間はバーを出さない。
+- 処理が終わるまで自動では消えない。`Finish(kind, title, body)`で結果の通知に置き換え、`Dismiss()`で結果なしに消す（利用者が止めた場合等）。
+- 範囲が「すべて」でないときは、進捗の通知は出さない。それでも結果の通知は、その種類が範囲に入れば出す（例：「エラーのみ」でも、声づくりの失敗は出る）。
+- 優先度はInfoと同じで、枠が埋まれば待ち行列に戻る。戻っても、表示されたときには最新の進み具合を示す。
+
+#### 7.8.4 アプリの状態から出すお知らせ（AppNotices）
+
+`AppNotices`が、`ScreenServices`の各機能の状態を0.25秒ごとに読み、変化をお知らせにする。状態には、別のThreadで変わるものや、変化の通知がないもの（Voice Lab）があるため、Eventを追わずに読む。読む間に一瞬で過ぎた状態は見落としうるため、判断（`AppNoticeRules`、純粋関数）は、間の状態を飛ばした変化も受け付ける。
+
+| 出来事 | 種類 | 内容 |
+|---|---|---|
+| 配信の開始、つなぎ直し、終了 | Success | 「配信を始めました」等 |
+| 配信が途切れてつなぎ直している | Warning | 回線の確認を促す |
+| 配信の失敗 | Error | ライブ画面と同じ説明（`StreamControl.ProblemKey`） |
+| 配信が不安定（新しく検知） | Warning | 10秒に30コマ以上落ちたら。続けて出さないよう、出したあと5分は出さない（`DropWatch`） |
+| 録画の開始、保存 | Success | 保存したファイルの名前を本文に出す |
+| 録画の失敗 | Error | ライブ画面と同じ説明（`RecordControl.ProblemKey`） |
+| 録画の保存先の空きが少ない（新しく検知） | Warning | 録画の開始時と、録画中1分ごとに空きを読み、5 GBを切ったら1回だけ出す |
+| 取り込み、トラッキング、音声の問題 | Warning、Error | カードの状態と同じ判断（`CaptureSourceCard.Describe`等）で、問題が始まったときだけ出す。見出しは「{機能}：{状態}」、本文はカードと同じ「何をすればよいか」 |
+| アバターの読み込み | 進捗 | 読み込みの間だけ。失敗したらErrorに置き換える |
+| 声づくり、Voice Labの準備 | 進捗 | 段階と割合を出し、終わったら成功かエラーに置き換える。利用者が止めたときは消すだけ |
+| アバターの登録、衣装・BGM・SEの追加 | Success | 操作した画面が出す。名前を差し込む |
+
+- 起動して最初に読んだ状態は、変化として扱わない。設定していない機能の注意を、起動のたびに並べないためである。あとから増えた取り込み等も、最初の1回は同じ。
+- 利用者が選んだ状態（ミュート等）は、問題の説明がないため出さない。トラッキングの「人が映っていない」は、席を立つたびに起きるため、カードには出すが、お知らせにはしない。
+- 同じ状態が続く間は、繰り返し出さない。状態が変わったときだけ出す。
+
 ### 7.9 UiRoot（UIの入口）
 
 **Applicationとの接続**
@@ -669,7 +711,7 @@ public interface IUiCommand
 - 処理はPlayModeのTest（`UiScreenshotCaptureRun.Capture`）として書き、Unity Test Frameworkで実行する。`[Explicit]`を付け、名前を指定したときだけ動かす。通常のTestの実行では動かない。Batch Modeでも、`-nographics`を付けなければ動く。
 - 実行方法は次の2つとする。
   - Unityのメニュー「Virtual Vessel/UI/Capture Screenshots」（`UiScreenshotCapture`、Editor）。終わると保存先のフォルダを開く。
-  - `tools/ui/capture-ui.ps1`。Unityを閉じた状態でBatch Modeで実行する。`-Screens`で画面を絞り、`-Quick`で組み合わせを減らせる。
+  - `tools/ui/capture-ui.ps1`。Unityを閉じた状態でBatch Modeで実行する。`-Screens`で画面を絞り、`-Quick`で組み合わせを減らせる。設定画面は、ページごとに`setup`（映像）、`setup-audio`、`setup-avatar`、`setup-output`、`setup-app`として撮る（2026-11-22。長いページの下のCardも確かめるため）。アバターと照明は、テストの偽物で表示する。
 - 書き出す組み合わせは`UiShotPlan.Create`（純粋関数）が決める。画面ごとに次を書き出す（`ui-guidelines.md` 5章）。
   - ダーク・ライト×日本語・英語（1600×900、UIの大きさ100%、Lavender）
   - 明るいアクセント色のパレット（Lemon、ライト、日本語）
@@ -702,7 +744,11 @@ public interface IUiCommand
   "reducedMotion": "system",
   "fontSet": "NotoSans",
   "developerMode": false,
-  "lastScreen": "live"
+  "lastScreen": "live",
+  "lastSetupPage": "video",
+  "stageViewInvertX": false,
+  "stageViewInvertY": false,
+  "noticeLevel": "all"
 }
 ```
 
@@ -716,6 +762,9 @@ public interface IUiCommand
 | `fontSet` | `NotoSans` | |
 | `developerMode` | `false` | |
 | `lastScreen` | `live` | |
+| `lastSetupPage` | なし（先頭のページ） | 設定画面で最後に開いたページ（`video`、`audio`、`avatar`、`output`、`app`） |
+| `noticeLevel` | `all` | 表示するお知らせの範囲（7.8.1）。`all`、`warnings`、`errors`。知らない値は`all`とし、Warningを記録する |
+| `stageViewInvertX`、`stageViewInvertY` | false | ステージビューでドラッグしたときに視点が回る向きを、左右、上下で反転するか（UI `setup.md` 15.2）。人によって自然に感じる向きが違うため（利用者の要望、2026-11-22） |
 
 - 読み書きはProjectDataの`ConfigFileStore`が行う（8.3）。
 - 知らない値（存在しないパレット名等）は既定値として扱い、ファイルの値は上書きするまで残す。
@@ -725,6 +774,7 @@ public interface IUiCommand
   - `background`：`dark`、`light`。`reducedMotion`：`system`、`on`、`off`。
   - `uiScale`：表の段階のみ。任意の値を許すと、極端な値で画面を操作できなくなるためである。
   - `lastScreen`：画面の一覧にあるもの（`ScreenHost`、実装順序7-2）。
+  - `lastSetupPage`：ページの一覧にあるもの。外れた値は先頭のページを開く（`SetupScreen.PageOf`、純粋関数）。
 - ファイルがないときの`language`は、OSの言語から決めて設定に入れる（`Localizer.ChooseInitialLocale`）。
 
 ### 8.2 FrameLayout
@@ -804,6 +854,7 @@ flowchart LR
 
 - クリックで選択する。選択した枠には、角と辺に8つのハンドルと外枠を表示する。
 - 何もない場所をクリックすると選択を外す。`Tab`で次の枠を選択する。
+- ライブ画面では、プレビューの外の何もない部分（画面の背景、Cardや説明の文字）を押しても選択を外す。映像を画面いっぱいに広げると、Canvasに何もない場所がなくなり、マウスでは外せなかったためである（利用者の確認、2026-11-14）。ボタンなどの操作部品（Focusを受けるもの）、Canvas、重なり順の一覧を押したときは外さない。録画の開始などで選択が消えないようにするためである（`LiveScreen.ClearsSelection`）。押下はパネルの根で受ける。プレビューの周りの余白と見出しはライブ画面の要素ではないため、ライブ画面だけで受けると届かなかった（2026-11-15）。
 
 **移動**
 
@@ -826,10 +877,10 @@ flowchart LR
 
 **切り抜き（映像の一部を拡大）**
 
-- 選択した枠の上でMouse Wheelを回すと、枠の大きさを変えずに中の映像を拡大・縮小する。Pointerの位置を中心に拡大する。
+- 選択した枠の上でMouse Wheelを回すと、枠の大きさを変えずに中の映像を拡大・縮小する。Pointerの位置を中心に拡大する。切り抜きのできない枠（アバター、Stage詳細設計7.2）では、代わりに縦横比とPointerの下の位置を保って枠の大きさを拡大・縮小する（`FrameEditMath.ZoomPlacement`）。大きさの変更と同じ最小の大きさと、配信画面の10倍で止まる。10倍でアバターの顔が配信画面いっぱいになる（4倍では足りなかった。利用者の確認、2026-12-06）。画面より大きくでき、画面からはみ出した枠は、その後ははみ出しを許す（`FrameEditMath.ZoomWhole`）。アバターの正方形が配信画面からはみ出すときと同じ。
 - 拡大している映像は、中ボタンでドラッグするか、`Space`を押しながらドラッグすると、見る位置を動かせる。
 - 辺を切り取るときは「切り抜きモード」に切り替える。切り替えは、プレビュー左上のモード切り替え、`C`キー、枠のダブルクリック、右クリックMenuのいずれでも行える。切り抜き中にダブルクリックすると配置モードに戻る（入り方と戻り方をそろえる）。ダブルクリックは、同じ枠の上を0.5秒以内・6px以内で2回押したときとする（`FrameCanvasMath.IsDoubleClick`）。OSのクリック回数は、モード切り替えなど別の場所を押した直後の1回も数えるため使わない。
-- 切り抜きモードでは、切り抜き中の枠が手前の枠より優先され、薄く表示した映像全体の上を押しても切り抜きモードのままとする。意図せず配置モードに戻らないようにするためである（`FrameCanvasMath.CropPressAt`）。
+- 切り抜きモードでは、切り抜き中の枠が手前の枠より優先され、薄く表示した映像全体の上を押しても切り抜きモードのままとする。意図せず配置モードに戻らないようにするためである（`FrameCanvasMath.CropPressAt`）。ただし映像全体とみなすのは配信画面の中だけとする。拡大した映像が配信画面からはみ出すと、プレビューの周りの背景まで映像の上とみなされ、外を押しても切り抜きモードを終えられなかったためである（利用者の確認、2026-11-15）。
 - 切り抜きモードでは、ハンドルのドラッグでその辺を切り取る。枠の内側のドラッグでは、映像は動かさず、切り抜く範囲（枠）を映像の上で動かす（`FrameEditMath.MoveCropWindow`）。`Enter`、`Esc`、もう一度の切り替えで配置モードへ戻る。このとき選択は残す。映像の外を押した場合は、配置モードで外を押したときと同じく選択を外し、切り抜きモードも終える。
 - 別の枠を選ぶと、必ず配置モードに戻る。クリックしたときに、ほかの枠のために選んだモードが続かないようにするためである。
 - 切り抜きの範囲は映像の外へ出ない。
@@ -865,10 +916,11 @@ flowchart LR
 | 切り抜きを元に戻す | `Crop`を映像全体に戻す。映像の画面上の大きさは保ち、枠を映像全体まで広げる |
 | 一つ前へ／一つ後ろへ | すぐ手前（奥）の枠と順番を入れ替える |
 | 最前面へ／最背面へ | いちばん手前（奥）に移す |
+| 取り込みを停止 | その映像の取り込みを止める（`IFrameSource.StopCapture`。設定の画面の停止と同じ）。取り込んでいない映像とロック中の枠では押せない。元に戻す・やり直すの対象にはせず、再開は設定の画面で行う（利用者の要望、2026-11-15） |
 
 Menuの各項目にもTooltipとショートカットを表示する。
 
-主なショートカットは次のとおりとする。`H`（左右反転）、`L`（ロック）、`O`（はみ出し許可）、`C`（切り抜きモード）、`R`（切り抜きを元に戻す）、`Shift+1`（画面に合わせる）、`Shift+2`（画面いっぱいに広げる）、`Shift+C`（中央に配置）、`]`（一つ前へ）、`[`（一つ後ろへ）、`Shift+]`（最前面へ）、`Shift+[`（最背面へ）、`F`（プレビューの全画面）。
+主なショートカットは次のとおりとする。`H`（左右反転）、`L`（ロック）、`O`（はみ出し許可）、`C`（切り抜きモード）、`R`（切り抜きを元に戻す）、`Shift+1`（画面に合わせる）、`Shift+2`（画面いっぱいに広げる）、`Shift+C`（中央に配置）、`]`（一つ前へ）、`[`（一つ後ろへ）、`Shift+]`（最前面へ）、`Shift+[`（最背面へ）、`Del`（取り込みを停止。ロック中は止めない）、`F`（プレビューの全画面）。
 
 ### 9.5 確定とRuntime Stateの関係
 
@@ -917,8 +969,17 @@ public interface IFrameSource
     IReadOnlyObservable<FrameLayout> Layout { get; }   // 確定した配置（Runtime State）
     void PreviewLayout(FrameLayout layout);            // LayoutChanging：ドラッグの各段階
     Task CommitLayoutAsync(FrameLayout layout, CancellationToken cancellationToken);  // LayoutCommitted
+    bool CanStopCapture => false;                      // 取り込みを止められるか（Delとメニュー）
+    void StopCapture() { }
+    bool StaysInFront => false;                        // 常に一番手前。重なり順を変えられない（アバターの枠、Stage詳細設計7.2）
+    bool CanFlip => true;                              // 左右反転できるか
+    bool CanCrop => true;                              // 一部を切り抜けるか
 }
 ```
+
+- `StaysInFront`の枠は、重なり順の一覧で一番上に固定し、手前へ・奥へとドラッグでの並べ替えを受け付けない。ほかの枠の`Order`の振り直しにも入れない。`Order`はStageが一番手前の値に保つので、当たり判定は変えなくてよい。
+- `CanFlip`がfalseの枠では、左右反転（Menuと`H`）を使えない。
+- `CanCrop`がfalseの枠（アバターの枠）には、切り抜きのモードがない。モードの切り替えを出さず、切り抜きのモードと切り抜きを戻す操作（Menu、`C`、`R`、ダブルクリック）を使えない。
 
 - 確定は`CommandRunner`で実行する。Stageが`UserFacingException`で拒否した場合は、その文をNotificationで表示する。確定の成否にかかわらず、終わったら`Layout`の値を表示する。拒否された場合は元の配置に戻る。
 - 確定を待つ間は、操作した配置を表示し続ける。確定より後に新しい操作が始まった場合は、その操作の表示を優先する。
@@ -946,7 +1007,7 @@ public interface IFrameSource
 
 - 切り抜きモードは選択中の枠に対する状態で、`FrameCanvas.CropMode`で持つ。選択が変わるか、ロックすると配置モードに戻る。
 - 切り抜きモードでは、映像全体の位置（`FrameEditMath.VideoPlacement`）に映像を薄く表示する。`IFrameSource.Video`がない場合は枠だけを表示する。拡大した映像は配信画面より大きくなるため、配信画面の範囲だけを表示し、ほかの画面を覆わない。
-- 連続したMouse Wheelの操作は、各段階を`PreviewLayout`で表示し、0.4秒止まったときに1回だけ確定する。拡大の中心は`FrameCanvasMath.CropPivot`で求め、左右反転した枠では左右を入れ替える。
+- 連続したMouse Wheelの操作は、各段階を`PreviewLayout`で表示し、0.4秒止まったときに1回だけ確定する。拡大の中心は`FrameCanvasMath.CropPivot`で求め、左右反転した枠では左右を入れ替える。`IFrameSource.CanCrop`がfalseの枠では、Wheelは配信画面上のPointerを中心に`FrameEditMath.ZoomWhole`（はみ出しを許した`ZoomPlacement`）で`Placement`を変え、表示には拡大率を出さず大きさを出す。
 - 「切り抜きを元に戻す」は`FrameEditMath.Uncrop`で、映像の画面上の大きさを保ったまま枠を映像全体に広げる。
 
 **元に戻す**
@@ -1073,7 +1134,7 @@ USSは色の計算に対応しないため、パレット×背景の組み合わ
 | EditMode | `PreviewMath`（16:9の大きさ、数値の文字、フレームレートの状態）（9.9） |
 | PlayMode | `StreamPreview`の16:9、映像と数値、映像がないときの表示、全画面の出入り（ボタン、`F`、`Esc`）、`Esc`が選択の解除を先にすること（9.9） |
 | PlayMode | `LayerList`の並び・名前・状態・選択の共有、ドラッグでの並べ替えと元に戻す、キーボード操作、非表示の映像、`ShowVideos`の重なり順と切り抜き（9.7、9.8） |
-| PlayMode | 切り抜きモードの切り替え、辺の切り取り、Wheelの拡大と確定のまとめ方、中ボタンでの移動、元に戻す・やり直す、右クリックMenu、ロック中のMenu、ショートカット（9.8） |
+| PlayMode | 切り抜きモードの切り替え、辺の切り取り、Wheelの拡大と確定のまとめ方、切り抜きのできない枠のWheelでの大きさ変更、中ボタンでの移動、元に戻す・やり直す、右クリックMenu、ロック中のMenu、ショートカット（9.8） |
 | PlayMode | 確認Dialogの実行・キャンセル・Esc、Focusの移動と復帰、`DangerCommand`が確認後だけ実行されること |
 | PlayMode | Notificationの自動消去、Errorが残ること、数の上限と待ち行列、優先度、待ち件数の表示、隅ごとの並び順、`ShowFailure` |
 | EditMode | `UiSettingsResolver`（許可した値、既定値、知らない値の保持、UIの大きさ、動きを減らす設定の解決）、`SaveDebounce`（7.9、8.1） |
@@ -1126,6 +1187,7 @@ Assets/VirtualVessel/
    │  ├─ Theme/             ThemeService, FontService, FontSet, ThemeAssets, ThemeSettings
    │  ├─ Localization/      ILocalizer, Localizer, StringTemplate, StringTable, LocaleInfo, CommonStrings
    │  ├─ Credits/           CreditCatalog, CreditEntry, ICreditFiles, CreditFiles, CreditText（setup.md 8章）   VirtualVessel.UI.Credits
+   │  ├─ VoiceLab/          IVoiceLab、VoiceLabScreenと各段階、VoiceLabView（screens/voice-lab.md）   VirtualVessel.UI.VoiceLab
    │  ├─ Screens/           AppShell, ScreenHost, ScreenDefinition, IScreen, ScreenNavigation, ScreenStrings, PlaceholderScreen, ScreenServices, AppSettingsCard, CreditsCard, FaceTuningCard, DiagnosticsScreen, TrackingRecordingsCard, SkeletonCard, SkeletonView, SkeletonProjection, FaceCover, DiagnosticsFormat, ComponentGalleryScreen   VirtualVessel.UI.Screens
    │  └─ Settings/          UiSettings, UiSettingsResolver, UiSettingsService, UiSettingsPeek, SaveDebounce, SystemMotionPreference, DeveloperModeService   VirtualVessel.UI.Settings
    ├─ Styles/               components.uss（各部品のUSSを読み込む）、Components/各部品のUSS

@@ -62,8 +62,13 @@ namespace VirtualVessel.UI.Controls
 
         public const string HighlightClass = OptionClass + "--highlight";
 
+        public const string ListClass = UssClass + "__list";
+
         // Keeps an open list off the window's edge, as the popup menu does.
         private const float MenuEdgeMargin = 8f;
+
+        // The space between the field and its list.
+        private const float MenuGap = 4f;
 
         private readonly KeyedText _label;
         private readonly VisualElement _box;
@@ -71,6 +76,7 @@ namespace VirtualVessel.UI.Controls
         private readonly VisualElement _sizer;
         private readonly List<SelectChoice> _choices = new List<SelectChoice>();
         private VisualElement _menu;
+        private ScrollView _list;
         private EventCallback<PointerDownEvent> _outsideClick;
         private Action<LocaleInfo> _onLocaleChanged;
         private ILocalizer _menuLocalizer;
@@ -256,6 +262,11 @@ namespace VirtualVessel.UI.Controls
             _menuLocalizer = UiServices.Find(this)?.Localizer;
             _menu = new VisualElement();
             _menu.AddToClassList(MenuClass);
+
+            // The options scroll when the window has no room for all of them.
+            _list = new ScrollView(ScrollViewMode.Vertical) { horizontalScrollerVisibility = ScrollerVisibility.Hidden };
+            _list.AddToClassList(ListClass);
+            _menu.Add(_list);
             for (int i = 0; i < _choices.Count; i++)
             {
                 int index = i;
@@ -269,30 +280,38 @@ namespace VirtualVessel.UI.Controls
                     evt.StopPropagation();
                 });
                 option.RegisterCallback<PointerEnterEvent>(_ => Highlight(index));
-                _menu.Add(option);
+                _list.Add(option);
             }
 
-            // Below the field, as wide as it; above it when there is no room below, and shifted left
-            // when it would pass the right edge of the window.
+            // Below the field, as wide as it; above it when there is no room below; on the roomier side,
+            // scrolling, when neither has room; and shifted left when it would pass the right edge of the
+            // window.
             Rect field = host.WorldToLocal(_box.worldBound);
             _menu.style.left = field.xMin;
             _menu.style.minWidth = field.width;
-            _menu.style.top = field.yMax + 4f;
+            _menu.style.top = field.yMax + MenuGap;
             host.Add(_menu);
-            _menu.RegisterCallback<GeometryChangedEvent>(_ =>
+            // Placed again whenever the list or its options change size: the options are measured a frame
+            // after the list, and a list held to the height they first had would never grow back.
+            EventCallback<GeometryChangedEvent> place = _ =>
             {
-                if (_menu == null)
+                // Before the options are measured there is nothing to place by.
+                if (_menu == null || _list.contentContainer.layout.height <= 0f)
                 {
                     return;
                 }
 
-                if (field.yMax + 4f + _menu.layout.height > host.layout.height && field.yMin - 4f - _menu.layout.height >= 0f)
-                {
-                    _menu.style.top = field.yMin - 4f - _menu.layout.height;
-                }
-
+                // The height the list wants: all options, plus the frame around them.
+                float frame = _menu.layout.height - _list.layout.height;
+                float wanted = _list.contentContainer.layout.height + frame;
+                (float top, float height) = MenuPlacement(field, wanted, host.layout.height, MenuGap, MenuEdgeMargin);
+                _menu.style.top = top;
+                _menu.style.maxHeight = height;
                 _menu.style.left = MenuLeft(field, _menu.layout.width, host.layout.width, MenuEdgeMargin);
-            });
+                ShowHighlight();
+            };
+            _menu.RegisterCallback(place);
+            _list.contentContainer.RegisterCallback(place);
 
             _highlight = IndexOf(_choices, _value);
             Highlight(_highlight);
@@ -311,6 +330,24 @@ namespace VirtualVessel.UI.Controls
                 _onLocaleChanged = _ => Close();
                 _menuLocalizer.LocaleChanged += _onLocaleChanged;
             }
+        }
+
+        /// <summary>
+        /// Where a list <paramref name="wanted"/> high opens by <paramref name="field"/>, and the most it may
+        /// be: below the field when it fits there, else above it when it fits there, else on the side with
+        /// more room, as high as that room, where it scrolls. Pure.
+        /// </summary>
+        public static (float Top, float MaxHeight) MenuPlacement(Rect field, float wanted, float hostHeight, float gap, float margin)
+        {
+            float below = Mathf.Max(0f, hostHeight - margin - (field.yMax + gap));
+            float above = Mathf.Max(0f, field.yMin - gap - margin);
+            if (wanted <= below || below >= above)
+            {
+                return (field.yMax + gap, below);
+            }
+
+            float height = Mathf.Min(wanted, above);
+            return (field.yMin - gap - height, above);
         }
 
         /// <summary>
@@ -339,6 +376,7 @@ namespace VirtualVessel.UI.Controls
 
             _menu.RemoveFromHierarchy();
             _menu = null;
+            _list = null;
             _outsideClick = null;
             _onLocaleChanged = null;
             _menuLocalizer = null;
@@ -416,9 +454,20 @@ namespace VirtualVessel.UI.Controls
                 return;
             }
 
-            for (int i = 0; i < _menu.childCount; i++)
+            for (int i = 0; i < _list.childCount; i++)
             {
-                _menu[i].EnableInClassList(HighlightClass, i == index);
+                _list[i].EnableInClassList(HighlightClass, i == index);
+            }
+
+            ShowHighlight();
+        }
+
+        // Scrolls the highlighted option into view, so the keyboard never moves to an option out of sight.
+        private void ShowHighlight()
+        {
+            if (_list != null && _highlight >= 0 && _highlight < _list.childCount)
+            {
+                _list.ScrollTo(_list[_highlight]);
             }
         }
 

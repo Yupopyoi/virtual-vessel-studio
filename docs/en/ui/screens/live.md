@@ -26,10 +26,12 @@ It has the stream preview, starting and stopping a recording, the sound going in
 | Part | Component | Content |
 |---|---|---|
 | Stream preview | Preview (`components.md` 3.17) | `IStreamPreviewSource` (Video), at 16:9 across the screen's width (at most 960 px) |
-| Placement editing | Media Frame (3.19) | On the preview's overlay; the videos are `IFrameSource` (Stage) |
+| Placement editing | Media Frame (3.19) | On the preview's overlay; the videos are `IFrameSource` (Stage). It includes the avatar frame: with the same operations as the game screen, it changes the avatar's position and size; the mouse wheel enlarges and shrinks it around the pointer (Stage detailed design 7.2). The avatar frame is always in front and cannot be flipped |
+| Streaming | Status Chip (3.13) and Buttons (3.1); `StreamControl` | Under the record control; `IStreamingService` (Streaming). What each state shows and the confirmations to start and end: streaming detailed design 18.1. Left out without streaming |
 | Recording | Status Chip (3.13) and Buttons (3.1); `RecordControl` | Right under the preview; `IRecordingService` (Video). What each state shows, the confirmation to stop, and the saved file: recording detailed design 18.1. Left out without recording |
-| Sound going in | Per source an IconButton (3.2), its name, and a Level Meter (3.5); `AudioStrip` | Under the record control; `IAudioService` (Audio). The mute button toggles, and muted shows the crossed-out microphone (by shape). The meter is -60 to 0 dB. Left out without audio |
+| Sound going in | Per source an IconButton (3.2), its name, and a Level Meter (3.5); `AudioStrip` | Under the record control; `IAudioService` (Audio). The microphone, the game audio, BGM, then sound effects. The mute button toggles, and muted shows its icon crossed out (by shape: a note for BGM, a speaker for sound effects, a microphone for the others). The meter is -60 to 0 dB. Left out without audio |
 | In view | Status Chips (3.13), one per arm and hand | Under the preview, while tracking runs: which of the person's arms and hands the camera sees, by the person's own sides, as the avatar uses them (`LimbStatusRow`, refreshed every 0.2 s). An arm is seen with its shoulder, elbow, and wrist seen and in the image, or without only the elbow (check); partly without the wrist (warning, "wrist not seen"); otherwise not in view (outline). A hand is seen when the hand tracking finds it. The user asked to see why an arm or a hand rests (2026-10-25) |
+| BGM and sound effects | Card. The BGM row: a Select of the tracks (Dropdown 3.6), Play or Stop, a Playing Status Chip (its place kept when nothing plays, so what follows does not move), the time and length ("0:12 / 0:47", monospaced), and a Slider for the BGM volume (the mixer's BGM row's value). The sound effects row: a Button per registered sound effect (each press plays it from its start, overlapping; disabled until loaded), a Slider for the sound effects volume (the mixer's sound effects row's value), and Stop sound effects. `AudioPlayersPanel` | Under the parts in view. `IBgmPlayer`, `ISoundEffectPlayer`, `IAudioClipLibrary` (Audio; BGM and SE detailed design). Files are registered on the setup screen (`setup.md` chapter 14); without any, a line says so. Another track can be chosen while one plays: the button then reads Switch, and pressing it brings the old track down while the new one comes up (`bgm-se.md` 8.5; 2026-11-23). A track started on the setup screen is shown chosen. At the end of the BGM row is the Toggle "Automatically lower the BGM volume while I talk" (the same name and value as setup screen 14.1; one name everywhere, the user's instruction, 2026-11-23). The buttons carry the user's own names, shown as they are (not read as rich text); a sound effect with shortcut keys has them in its tooltip. The track choice and the buttons are in the order set on the setup screen |
 | Stacking order | Layer List (3.20) in a Card | Below the preview; the video in front is at the top |
 | How to edit | Description (Text 2) | "Drag a video to move it and drag its corners to resize it. Right-click for more." |
 
@@ -41,6 +43,7 @@ It has the stream preview, starting and stopping a recording, the sound going in
 | No video being captured | The preview shows only the background; the Layer List marks each video as hidden |
 | Videos being captured | Videos and frames are shown and can be edited |
 | Tracking not running, or no tracking | The arms and hands in view are not shown |
+| Streaming | "LIVE" with the elapsed time, the actual bitrate, and "■ End stream"; starting and ending come after a confirmation. While reconnecting, the warning shape and "Reconnecting" |
 | Recording | "● REC" with the elapsed time (redrawn every 0.25 s) and "■ Stop recording"; stopping comes after a Danger confirmation |
 
 - Capturing is started and stopped on the setup screen, not on the live screen (setup and live operations are kept apart, `ui-guidelines.md`).
@@ -49,11 +52,13 @@ It has the stream preview, starting and stopping a recording, the sound going in
 
 Placement editing follows UI foundation detailed design 9.3 and 9.4. With the keyboard alone, Tab selects a frame and the arrow keys move it.
 
+Pressing Go live or Record while Voice Lab is making a voice shows, in place of the usual confirmation, a dialog asking whether to stop making it (`live.voice-lab-busy.*`; system design 14.26). "Cancel it and go live" (or record) stops the build and starts; Cancel does not start and the build goes on. Recording normally starts without asking and asks only then.
+
 ## 5. Strings
 
 | Key | Japanese | English |
 |---|---|---|
-| `live.layers` | 重なり順 | Stacking order |
+| `live.layers` | パネルの重なり順 | Panel stacking order |
 | `live.hint` | 映像はドラッグで移動、角のドラッグで大きさを変えられます。右クリックでメニューを開きます。 | Drag a video to move it and drag its corners to resize it. Right-click for more. |
 | `live.limbs` | 映っている部分 | In view |
 | `live.limbs.left-arm.seen` | 左腕 | Left arm |
@@ -66,16 +71,44 @@ Placement editing follows UI foundation detailed design 9.3 and 9.4. With the ke
 | `live.limbs.left-hand.unseen` | 左手（映っていない） | Left hand (not in view) |
 | `live.limbs.right-hand.seen` | 右手 | Right hand |
 | `live.limbs.right-hand.unseen` | 右手（映っていない） | Right hand (not in view) |
+| `live.stream.start` | ● 配信を開始 | ● Go live |
+| `live.stream.connecting` | 接続しています… | Connecting… |
+| `live.stream.ending` | 配信を終了しています… | Ending the stream… |
+| `live.stream.stop` | ■ 配信を終了 | ■ End stream |
+| `live.stream.busy` | 配信開始または終了の途中です。処理が終了するまでお待ちください。 | The stream is starting or ending. Please wait until it finishes. |
+| `live.stream.no-key` | セットアップ画面の「配信」で、ストリームキーを登録してください。 | Register the stream key under Streaming on the setup screen. |
+| `live.stream.live` | LIVE | LIVE |
+| `live.stream.reconnecting` | 再接続中 | Reconnecting |
+| `live.stream.failed` | 配信の問題 | Stream problem |
+| `live.stream.confirm-start.title` | 配信を開始しますか？ | Go live? |
+| `live.stream.confirm-start.body` | YouTubeの設定によっては、即座に公開されます。 | Depending on your YouTube settings, it may go public immediately. |
+| `live.stream.confirm-start.start` | 配信を開始 | Go live |
+| `live.stream.confirm-stop.title` | 配信を終了しますか？ | End the stream? |
+| `live.stream.confirm-stop.body` | 配信が停止します（録画は継続）。 | The stream stops (recording continues). |
+| `live.stream.confirm-stop.stop` | 配信を終了 | End stream |
+| `live.stream.bitrate` | 実際のビットレート：{rate} Mbps | Actual bitrate: {rate} Mbps |
+| `live.stream.slow` | 回線速度が追いついていません。設定のビットレートを下げてください。 | The connection speed cannot keep up. Lower the bitrate in the settings. |
+| `live.stream.problem.no-key` | ストリームキーが登録されていません。セットアップ画面の「配信」で登録してください。 | No stream key is registered. Register it under Streaming on the setup screen. |
+| `live.stream.problem.unreachable` | サーバーに接続できません。インターネット接続とURLを確認してください。 | The server cannot be reached. Check the internet connection and the URL. |
+| `live.stream.problem.rejected` | 配信が拒否されました。YouTube Studioでストリームキーを確認してください。 | The stream was refused. Check the stream key in YouTube Studio. |
+| `live.stream.problem.lost` | 接続が切れました。自動で再接続しています。録画は続きます。 | The connection was lost. Reconnecting automatically. Recording goes on. |
+| `live.stream.problem.encoder` | エンコーダーを使えません。もう一度試すか、診断画面のログを確認してください。 | The encoder cannot be used. Try again, or check the log on the Diagnostics screen. |
+| `live.stream.problem.audio` | 音声なしで配信しています。 | Streaming without audio. |
 | `live.record.start` | ● 録画 | ● Record |
 | `live.record.starting` | 録画を開始しています… | Starting recording… |
 | `live.record.finishing` | ファイルを保存しています… | Saving the file… |
 | `live.record.stop` | ■ 録画を停止 | ■ Stop recording |
-| `live.record.busy` | 録画の開始か停止の途中です。終わるまでお待ちください。 | Recording is starting or stopping. Please wait until it finishes. |
+| `live.record.busy` | 録画開始または停止の途中です。処理が終了するまでお待ちください。 | Recording is starting or stopping. Please wait until it finishes. |
 | `live.record.recording` | 録画中 | REC |
 | `live.record.failed` | 録画の問題 | Recording problem |
 | `live.record.confirm.title` | 録画を停止しますか？ | Stop recording? |
-| `live.record.confirm.body` | ここまでのファイルは保存されます。 | The file so far is saved. |
+| `live.record.confirm.body` | これまでの録画内容は保存されます。 | What has been recorded so far is saved. |
 | `live.record.confirm.stop` | 録画を停止 | Stop recording |
+| `live.voice-lab-busy.title` | Voice Labで声を作成中です | Voice Lab is making a voice |
+| `live.voice-lab-busy.stream-body` | 配信を開始すると、声の作成は中止されます。 | Going live now cancels making the voice. |
+| `live.voice-lab-busy.stream-confirm` | 作成を中止して配信を開始 | Cancel it and go live |
+| `live.voice-lab-busy.record-body` | 録画を開始すると、声の作成は中止されます。 | Recording now cancels making the voice. |
+| `live.voice-lab-busy.record-confirm` | 作成を中止して録画を開始 | Cancel it and record |
 | `live.record.saved` | 保存しました: {name} | Saved: {name} |
 | `live.record.open-folder` | フォルダーを開く | Open folder |
 | `live.record.problem.folder` | 録画フォルダーに書き込めません。設定画面の「録画」で別のフォルダーを選んでください。 | The recording folder cannot be written. Choose another folder under Recording on the setup screen. |
@@ -84,6 +117,21 @@ Placement editing follows UI foundation detailed design 9.3 and 9.4. With the ke
 | `live.record.problem.audio` | 音声なしで録画しています。 | Recording without audio. |
 | `live.audio.microphone` | マイク | Mic |
 | `live.audio.game` | ゲーム | Game |
+| `live.players.title` | BGM・効果音 | BGM and sound effects |
+| `live.players.bgm` | BGM | BGM |
+| `live.players.effects` | 効果音 | Sound effects |
+| `live.players.play` | 再生 | Play |
+| `live.players.stop` | 停止 | Stop |
+| `live.players.switch` | 切り替え | Switch |
+| `live.players.ducking` | 話している間に自動でBGMの音量を下げる | Automatically lower the BGM volume while I talk |
+| `live.players.ducking.help` | 話している間だけBGMを下げます。下げる量などは、設定画面の「音声」で変更します。 | Lowers the BGM only while you talk. Change how far on the Audio page of Settings. |
+| `live.players.volume` | BGMの音量です。配信と録画、自分に聞こえる音のすべてに効きます。 | The BGM volume, for the stream, recordings, and what you hear. |
+| `live.players.effects-volume` | 効果音の音量です。配信と録画、自分に聞こえる音のすべてに効きます。 | The sound effects volume, for the stream, recordings, and what you hear. |
+| `live.players.stop-effects` | 効果音を停止 | Stop sound effects |
+| `live.players.no-bgm` | BGMは、設定画面の「音声」で追加します。 | Add BGM on the Audio page of Settings. |
+| `live.players.no-effects` | 効果音は、設定画面の「音声」で追加します。 | Add sound effects on the Audio page of Settings. |
+| `live.audio.music` | BGM | BGM |
+| `live.audio.sound-effect` | 効果音 | SE |
 | `live.audio.mute` | ミュート | Mute |
 | `live.audio.unmute` | ミュートを解除 | Unmute |
 | `stage.screen.game` | ゲーム画面 | Game screen |

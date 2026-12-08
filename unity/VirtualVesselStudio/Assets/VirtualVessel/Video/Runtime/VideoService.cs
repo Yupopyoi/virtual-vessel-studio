@@ -18,7 +18,7 @@ namespace VirtualVessel.Video
     /// avatar in front of it (video detailed design 7). An Optional application service: without it
     /// there is no preview, and everything else runs.
     /// </summary>
-    public sealed class VideoService : IApplicationService, IStreamOutput, IStreamScreenLayer
+    public sealed class VideoService : IApplicationService, IStreamOutput, IStreamScreenLayer, IAvatarCamera
     {
         public const string ServiceName = "Video";
 
@@ -27,6 +27,10 @@ namespace VirtualVessel.Video
 
         /// <summary>The Unity layer of avatars, defined in the project's tags and layers.</summary>
         public const string AvatarLayerName = "Avatar";
+
+        /// <summary>The Avatar Camera's clip planes while it follows an avatar frame (video detailed design 7.6).</summary>
+        public const float FramingNear = 0.05f;
+        public const float FramingFar = 20f;
 
         private readonly VideoSettings _settings;
         private readonly Camera _mainCamera;
@@ -48,6 +52,7 @@ namespace VirtualVessel.Video
         private long _lastFrame;
         private int _layer = -1;
         private int _avatarLayer = -1;
+        private AvatarFraming? _framing;
 
         // What the scene's camera had, given back at shutdown.
         private int _originalCullingMask;
@@ -83,6 +88,10 @@ namespace VirtualVessel.Video
 
         public int AvatarLayer => _avatarLayer;
 
+        public StreamCameraPose? Camera => _target != null && _mainCamera != null
+            ? new StreamCameraPose(_mainCamera.transform.position, _mainCamera.transform.rotation, _mainCamera.fieldOfView, Size.Aspect)
+            : (StreamCameraPose?)null;
+
         /// <summary>For the UI's stream preview: the same texture that is streamed (system design 10.6).</summary>
         public IStreamPreviewSource Preview { get; }
 
@@ -92,20 +101,21 @@ namespace VirtualVessel.Video
         /// <summary>The camera that draws avatars over the flat videos; for tests.</summary>
         internal Camera AvatarCamera => _avatarCamera;
 
+        internal Camera ScreenCamera => _screenCamera;
+
+        public void SetFraming(AvatarFraming? framing)
+        {
+            _framing = framing;
+            if (_avatarCamera != null)
+            {
+                ShootAvatar(_mainCamera, _avatarCamera, framing);
+            }
+        }
+
         public Task InitializeAsync(CancellationToken cancellationToken)
         {
-            _layer = LayerMask.NameToLayer(ScreenLayerName);
-            if (_layer < 0)
-            {
-                throw new InvalidOperationException($"The layer '{ScreenLayerName}' is missing from the project's tags and layers.");
-            }
-
-            _avatarLayer = LayerMask.NameToLayer(AvatarLayerName);
-            if (_avatarLayer < 0)
-            {
-                throw new InvalidOperationException($"The layer '{AvatarLayerName}' is missing from the project's tags and layers.");
-            }
-
+            _layer = RequireLayer(ScreenLayerName);
+            _avatarLayer = RequireLayer(AvatarLayerName);
             if (Size.Width <= 0 || Size.Height <= 0)
             {
                 throw new InvalidOperationException($"The stream size {Size} is not valid.");
@@ -115,6 +125,41 @@ namespace VirtualVessel.Video
             _target = new RenderTexture(Size.Width, Size.Height, 24, RenderTextureFormat.ARGB32, RenderTextureReadWrite.sRGB) { name = "StreamRenderTarget" };
             _target.Create();
 
+            UniversalAdditionalCameraData mainData = TakeMainCamera();
+            mainData.cameraStack.Add(CreateScreenCamera());
+            mainData.cameraStack.Add(CreateAvatarCamera());
+            CreateWindowCamera();
+
+            _root = new GameObject("StreamScreens") { layer = _layer };
+            (Vector3 position, Vector3 scale) = ScreenLayerMath.RootPlacement(Size.Aspect);
+            _root.transform.SetPositionAndRotation(position, Quaternion.identity);
+            _root.transform.localScale = scale;
+
+            UnityEngine.Application.targetFrameRate = _settings.TargetFrameRate;
+            QualitySettings.vSyncCount = 0;
+            _video.Value = _target;
+            _meter = StreamFrameMeter.Start(_clock.GetTimestamp());
+            _stats.Value = new PreviewStats(0, _settings.TargetFrameRate, Size.Width, Size.Height, null);
+            _tick = _frameLoop.Register(Tick);
+            _log?.Information($"Video started: {Size} at {_settings.TargetFrameRate} fps, color space {QualitySettings.activeColorSpace}, target {_target.format} sRGB.");
+            return Task.CompletedTask;
+        }
+
+        private static int RequireLayer(string name)
+        {
+            int layer = LayerMask.NameToLayer(name);
+            if (layer < 0)
+            {
+                throw new InvalidOperationException($"The layer '{name}' is missing from the project's tags and layers.");
+            }
+
+            return layer;
+        }
+
+        // The Main Camera draws the stage into the stream target, leaving the flat videos' and avatars' layers to their
+        // cameras; what it had is kept, to give back when Video stops.
+        private UniversalAdditionalCameraData TakeMainCamera()
+        {
             _originalCullingMask = _mainCamera.cullingMask;
             _originalClearFlags = _mainCamera.clearFlags;
             _originalBackground = _mainCamera.backgroundColor;
@@ -136,35 +181,47 @@ namespace VirtualVessel.Video
             _mainCamera.backgroundColor = _settings.BackgroundColor;
             UniversalAdditionalCameraData mainData = _mainCamera.GetUniversalAdditionalCameraData();
             mainData.renderType = CameraRenderType.Base;
+            return mainData;
+        }
 
-            // The screen camera stays at the origin, not under the Main Camera, so flat videos keep
-            // their place when the Main Camera moves (video detailed design 7.2).
+        // The screen camera stays at the origin, not under the Main Camera, so flat videos keep their place when the
+        // Main Camera moves (video detailed design 7.2).
+        private Camera CreateScreenCamera()
+        {
             _screenCameraObject = new GameObject("StreamScreenCamera");
             _screenCamera = _screenCameraObject.AddComponent<Camera>();
             _screenCamera.orthographic = true;
             _screenCamera.orthographicSize = ScreenLayerMath.OrthographicSize;
+
+            // An overlay camera takes the window's shape, not the target's. Once the window kept the taskbar it was no
+            // longer 16:9, and the flat videos were drawn narrower than their frames (the user's report, 2026-11-15).
+            _screenCamera.aspect = Size.Aspect;
             _screenCamera.nearClipPlane = 0.01f;
             _screenCamera.farClipPlane = ScreenLayerMath.RootDistance * 2f;
             _screenCamera.cullingMask = 1 << _layer;
-            UniversalAdditionalCameraData screenData = _screenCamera.GetUniversalAdditionalCameraData();
-            screenData.renderType = CameraRenderType.Overlay;
-            mainData.cameraStack.Add(_screenCamera);
+            _screenCamera.GetUniversalAdditionalCameraData().renderType = CameraRenderType.Overlay;
+            return _screenCamera;
+        }
 
-            // The avatar camera rides on the Main Camera, so the avatar is seen from where the stage
-            // is, but drawn after the flat videos so it stays in front of them. An overlay camera clears
-            // depth by default (URP sets it only in the inspector), so the stage's depth never hides
-            // the avatar (video detailed design 7.2).
+        // The avatar camera rides on the Main Camera, so the avatar is seen from where the stage is, but drawn after the
+        // flat videos so it stays in front of them. An overlay camera clears depth by default (URP sets it only in the
+        // inspector), so the stage's depth never hides the avatar (video detailed design 7.2).
+        private Camera CreateAvatarCamera()
+        {
             var avatarCameraObject = new GameObject("AvatarCamera");
             avatarCameraObject.transform.SetParent(_mainCamera.transform, false);
             _avatarCamera = avatarCameraObject.AddComponent<Camera>();
             _avatarCamera.cullingMask = 1 << _avatarLayer;
-            MatchMainCamera(_mainCamera, _avatarCamera);
-            UniversalAdditionalCameraData avatarData = _avatarCamera.GetUniversalAdditionalCameraData();
-            avatarData.renderType = CameraRenderType.Overlay;
-            mainData.cameraStack.Add(_avatarCamera);
+            _avatarCamera.aspect = Size.Aspect;
+            ShootAvatar(_mainCamera, _avatarCamera, _framing);
+            _avatarCamera.GetUniversalAdditionalCameraData().renderType = CameraRenderType.Overlay;
+            return _avatarCamera;
+        }
 
-            // The Main Camera now draws into the stream target, so nothing would draw the window and
-            // the UI, which is drawn on top of the window, would not show. This camera only clears it.
+        // The Main Camera now draws into the stream target, so nothing would draw the window and the UI, which is drawn
+        // on top of the window, would not show. This camera only clears it.
+        private void CreateWindowCamera()
+        {
             _windowCameraObject = new GameObject("WindowCamera");
             Camera windowCamera = _windowCameraObject.AddComponent<Camera>();
             windowCamera.cullingMask = 0;
@@ -172,20 +229,6 @@ namespace VirtualVessel.Video
             windowCamera.backgroundColor = Color.black;
             windowCamera.depth = _mainCamera.depth + 1;
             windowCamera.GetUniversalAdditionalCameraData().renderType = CameraRenderType.Base;
-
-            _root = new GameObject("StreamScreens") { layer = _layer };
-            (Vector3 position, Vector3 scale) = ScreenLayerMath.RootPlacement(Size.Aspect);
-            _root.transform.SetPositionAndRotation(position, Quaternion.identity);
-            _root.transform.localScale = scale;
-
-            UnityEngine.Application.targetFrameRate = _settings.TargetFrameRate;
-            QualitySettings.vSyncCount = 0;
-            _video.Value = _target;
-            _meter = StreamFrameMeter.Start(_clock.GetTimestamp());
-            _stats.Value = new PreviewStats(0, _settings.TargetFrameRate, Size.Width, Size.Height, null);
-            _tick = _frameLoop.Register(Tick);
-            _log?.Information($"Video started: {Size} at {_settings.TargetFrameRate} fps, color space {QualitySettings.activeColorSpace}, target {_target.format} sRGB.");
-            return Task.CompletedTask;
         }
 
         public Task ShutdownAsync(CancellationToken cancellationToken)
@@ -211,7 +254,7 @@ namespace VirtualVessel.Video
 
             if (_avatarCamera != null)
             {
-                MatchMainCamera(_mainCamera, _avatarCamera);
+                ShootAvatar(_mainCamera, _avatarCamera, _framing);
             }
 
             long now = _clock.GetTimestamp();
@@ -275,8 +318,22 @@ namespace VirtualVessel.Video
             }
         }
 
-        private static void MatchMainCamera(Camera main, Camera avatar)
+        // Set every frame: with a framing, the Main Camera may have moved under the Avatar Camera, its parent; without
+        // one, the Avatar Camera follows the Main Camera's field of view and clip planes.
+        private static void ShootAvatar(Camera main, Camera avatar, AvatarFraming? framing)
         {
+            if (framing is AvatarFraming shot)
+            {
+                avatar.transform.SetPositionAndRotation(shot.Position, shot.Rotation);
+                avatar.nearClipPlane = FramingNear;
+                avatar.farClipPlane = FramingFar;
+                avatar.projectionMatrix = shot.Projection(FramingNear, FramingFar);
+                return;
+            }
+
+            avatar.transform.localPosition = Vector3.zero;
+            avatar.transform.localRotation = Quaternion.identity;
+            avatar.ResetProjectionMatrix();
             avatar.fieldOfView = main.fieldOfView;
             avatar.nearClipPlane = main.nearClipPlane;
             avatar.farClipPlane = main.farClipPlane;

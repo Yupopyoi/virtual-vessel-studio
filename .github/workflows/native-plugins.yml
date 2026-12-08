@@ -7,12 +7,14 @@ on:
     paths:
       - "native/**"
       - "tools/native/**"
+      - "tests/samples/fbx/**"
       - ".github/workflows/native-plugins.yml"
   push:
     branches: [main, develop]
     paths:
       - "native/**"
       - "tools/native/**"
+      - "tests/samples/fbx/**"
       - ".github/workflows/native-plugins.yml"
 
 permissions:
@@ -35,6 +37,25 @@ jobs:
         with:
           name: VirtualVessel.Capture.Native
           path: native/capture/build/Release/VirtualVessel.Capture.Native.dll
+          if-no-files-found: error
+          retention-days: 14
+
+  mascot:
+    name: Mascot plugin
+    runs-on: windows-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+
+      # The native tests open a layered window, which the runner's desktop session allows.
+      - name: Build and test
+        shell: pwsh
+        run: ./tools/native/build-mascot.ps1
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: VirtualVessel.Mascot.Native
+          path: native/mascot/build/Release/VirtualVessel.Mascot.Native.dll
           if-no-files-found: error
           retention-days: 14
 
@@ -75,5 +96,49 @@ jobs:
         with:
           name: VirtualVessel.Audio.Native
           path: native/audio/build/Release/VirtualVessel.Audio.Native.dll
+          if-no-files-found: error
+          retention-days: 14
+
+  stream:
+    name: Streaming plugin
+    runs-on: windows-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+
+      # Only the protocol tests: the hosted runners may lack Media Foundation's encoders, and the connection
+      # tests need ffmpeg and YouTube, so those run on developers' PCs (streaming detailed design 14).
+      - name: Build
+        shell: pwsh
+        run: ./tools/native/build-stream.ps1 -SkipTests
+
+      - name: Protocol tests
+        shell: pwsh
+        run: ctest --test-dir native/stream/build -C Release -R vv_stream_protocol_tests --output-on-failure
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: VirtualVessel.Stream.Native
+          path: native/stream/build/Release/VirtualVessel.Stream.Native.dll
+          if-no-files-found: error
+          retention-days: 14
+
+  model:
+    name: Model plugin
+    runs-on: windows-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+
+      # FBX reading with ufbx, tested with the generated files in tests/samples/fbx: both coordinate
+      # systems must come out the same in Unity's space, and broken copies must fail without crashing.
+      - name: Build and test
+        shell: pwsh
+        run: ./tools/native/build-model.ps1
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: VirtualVessel.Model.Native
+          path: native/model/build/Release/VirtualVessel.Model.Native.dll
           if-no-files-found: error
           retention-days: 14

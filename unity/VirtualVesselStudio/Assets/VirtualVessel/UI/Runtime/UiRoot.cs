@@ -11,6 +11,7 @@ using VirtualVessel.Core.Time;
 using VirtualVessel.Diagnostics.Logging;
 using VirtualVessel.Diagnostics.Performance;
 using VirtualVessel.ProjectData.Config;
+using VirtualVessel.UI.Commands;
 using VirtualVessel.UI.Controls;
 using VirtualVessel.UI.Dialogs;
 using VirtualVessel.UI.Localization;
@@ -20,6 +21,7 @@ using VirtualVessel.UI.Screens;
 using VirtualVessel.UI.Settings;
 using VirtualVessel.UI.Theme;
 using VirtualVessel.UI.Tooltips;
+using VirtualVessel.UI.VoiceLab;
 
 namespace VirtualVessel.UI
 {
@@ -120,6 +122,11 @@ namespace VirtualVessel.UI
         private DeveloperModeService _developerMode;
         private float _uiScale = 1f;
         private bool _limited;
+        private ScreenServices _screens;
+        private bool _quitAsked;
+
+        /// <summary>Raised after the user confirms quitting; the bootstrap runs the normal shutdown.</summary>
+        public event Action QuitConfirmed;
 
         public UiAssets Assets => _assets;
 
@@ -131,6 +138,9 @@ namespace VirtualVessel.UI
         public ILocalizer Localizer => _localizer;
 
         public NotificationService Notifications { get; private set; }
+
+        /// <summary>What turns the application's state into notices; null without screen services.</summary>
+        public AppNotices AppNotices { get; private set; }
 
         public DialogService Dialogs { get; private set; }
 
@@ -187,10 +197,10 @@ namespace VirtualVessel.UI
                 VisualElement root = CreatePanel(current.UiScale);
                 _theme = new ThemeService(_assets.Theme, _log);
                 _fonts = new FontService(_assets.Theme, _log);
-                Notifications = new NotificationService();
+                Notifications = new NotificationService(new NotificationOptions { Level = current.NoticeLevel });
                 Dialogs = new DialogService();
                 _tooltips = new TooltipService();
-                _scope = new UiServicesScope(new UiServices(_localizer, context.Dispatcher, _log, Notifications.ShowFailure, Dialogs));
+                _scope = new UiServicesScope(new UiServices(_localizer, context.Dispatcher, _log, Notifications.ShowFailure, Dialogs, Notifications));
                 root.Add(_scope);
                 _theme.Attach(_scope);
                 _fonts.Attach(_scope);
@@ -203,12 +213,20 @@ namespace VirtualVessel.UI
                 _scope.Add(Content);
                 _developerMode = new DeveloperModeService(settings, context.DeveloperModeReceivers, _log);
                 Shell = new AppShell(CreateScreens(settings, context), context.ApplicationVersion, _log);
+                Shell.QuitRequested += OnQuitRequested;
+                _screens = context.Screens;
                 Content.Add(Shell);
 
                 // Added after the content so that they draw above every screen.
                 Notifications.Attach(_scope);
                 Dialogs.Attach(_scope);
                 _tooltips.Attach(_scope);
+                if (context.Screens != null)
+                {
+                    IMonotonicClock clock = context.MonotonicClock;
+                    AppNotices = new AppNotices(context.Screens, Notifications, () => clock.GetTimestamp() / (double)clock.Frequency);
+                    AppNotices.Start(_scope);
+                }
 
                 Settings = settings;
                 Settings.Changed += Apply;
@@ -274,6 +292,35 @@ namespace VirtualVessel.UI
             }
         }
 
+        private async void OnQuitRequested()
+        {
+            // Stays set after a confirmation: the shutdown is already on its way.
+            if (_quitAsked)
+            {
+                return;
+            }
+
+            _quitAsked = true;
+            bool confirmed = false;
+            try
+            {
+                bool streaming = _screens.Streaming != null && QuitConfirmation.WouldEnd(_screens.Streaming.State.Value);
+                bool recording = _screens.Recording != null && QuitConfirmation.WouldEnd(_screens.Recording.State.Value);
+                ConfirmationRequest request = QuitConfirmation.Request(streaming, recording);
+                confirmed = await Dialogs.ConfirmAsync(request.TitleKey, request.BodyKey, request.ConfirmKey, QuitConfirmation.Style(streaming, recording));
+            }
+            catch (Exception exception)
+            {
+                _log?.Error("The quit confirmation failed.", exception);
+            }
+
+            _quitAsked = confirmed;
+            if (confirmed)
+            {
+                QuitConfirmed?.Invoke();
+            }
+        }
+
         /// <summary>Saves a waiting settings change and waits for it. Safe to await from shutdown.</summary>
         public Task FlushSettingsAsync()
         {
@@ -301,6 +348,8 @@ namespace VirtualVessel.UI
 
             _tooltips?.Dispose();
             _tooltips = null;
+            AppNotices?.Dispose();
+            AppNotices = null;
             _scope?.RemoveFromHierarchy();
             _scope = null;
             Content = null;
@@ -409,6 +458,7 @@ namespace VirtualVessel.UI
             _localizer.SetLocale(settings.Language);
             _theme.Apply(settings.Theme);
             _fonts.Apply(settings.FontSet);
+            Notifications.Level = settings.NoticeLevel;
             if (!Mathf.Approximately(_uiScale, settings.UiScale))
             {
                 _uiScale = settings.UiScale;
@@ -454,9 +504,9 @@ namespace VirtualVessel.UI
             var screens = new List<ScreenDefinition>
             {
                 new ScreenDefinition("live", IconName.Live, ScreenStrings.Live, ScreenStrings.LiveTip, () => new LiveScreen(context.Screens)),
-                new ScreenDefinition("setup", IconName.Setup, ScreenStrings.Setup, ScreenStrings.SetupTip, () => new SetupScreen(context.Screens, new AppSettingsCard(settings, _localizer.Locales, _assets.Theme))),
-                new ScreenDefinition("lab", IconName.Lab, ScreenStrings.Lab, ScreenStrings.LabTip, () => new PlaceholderScreen()),
-                new ScreenDefinition("diagnostics", IconName.Diagnostics, ScreenStrings.Diagnostics, ScreenStrings.DiagnosticsTip, () => new DiagnosticsScreen(metrics, context.Screens.TrackingRecordings, context.Screens.Tracking, context.Screens.Avatars, context.Screens.Captures?.Find(CaptureService.TrackingCameraId)), developerOnly: true),
+                new ScreenDefinition("setup", IconName.Setup, ScreenStrings.Setup, ScreenStrings.SetupTip, () => new SetupScreen(context.Screens, new AppSettingsCard(settings, _localizer.Locales, _assets.Theme), settings.LastSetupPage, settings.SetLastSetupPage, settings)),
+                new ScreenDefinition("lab", IconName.Lab, ScreenStrings.Lab, ScreenStrings.LabTip, () => new VoiceLabScreen(context.Screens)),
+                new ScreenDefinition("diagnostics", IconName.Diagnostics, ScreenStrings.Diagnostics, ScreenStrings.DiagnosticsTip, () => new DiagnosticsScreen(metrics, context.Screens.TrackingRecordings, context.Screens.Tracking, context.Screens.Avatars, context.Screens.Captures?.Find(CaptureService.TrackingCameraId), voice: context.Screens.Voice, files: context.Screens.FileDialog), developerOnly: true),
             };
 #if UNITY_EDITOR
             // A tool for building the UI, not part of the application: only in the Unity Editor.

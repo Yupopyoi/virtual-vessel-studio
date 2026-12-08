@@ -7,6 +7,8 @@ using VirtualVessel.Application.Logging;
 using VirtualVessel.Application.Session;
 using VirtualVessel.Audio;
 using VirtualVessel.Avatar;
+using VirtualVessel.Avatar.Mmd;
+using VirtualVessel.Avatar.Vrchat;
 using VirtualVessel.Avatar.Vrm;
 using VirtualVessel.Capture;
 using VirtualVessel.Core.Lifecycle;
@@ -102,9 +104,10 @@ namespace VirtualVessel.Application.Startup
         {
             (AvatarSettings settings, ConfigSaveScheduler<AvatarSettings> saves) = LoadSettings(AvatarService.CreateStore(project.Directory, context.SystemClock), "Avatar", context, log);
 
-            // UniVRM stays behind VrmAvatarLoader; the rest of Avatar sees only IAvatarLoader (avatar detailed design 3).
+            // UniVRM stays behind VrmAvatarLoader, and the VRChat and FBX reading behind VrchatAvatarLoader; the rest
+            // of Avatar sees only IAvatarLoader (avatar detailed design 3, VRChat avatar import detailed design 3).
             return new AvatarService(
-                new VrmAvatarLoader(),
+                new AvatarLoaders(new VrmAvatarLoader(), new VrchatAvatarLoader(), new MmdAvatarLoader()),
                 new AvatarStore(context.DataRoot.GetDirectory(DataRootDirectory.Avatars), context.SystemClock),
                 settings,
                 saves,
@@ -123,12 +126,23 @@ namespace VirtualVessel.Application.Startup
         /// </summary>
         public static RecordingAudio RecordingAudioOf(IAudioService audio)
         {
-            if (audio == null || !audio.StreamTap.IsValid)
+            if (audio == null || !audio.RecordingTap.IsValid)
             {
                 return default;
             }
 
-            return new RecordingAudio(audio.StreamTap.Context, audio.StreamTap.Read, audio.StreamLatency);
+            return new RecordingAudio(audio.RecordingTap.Context, audio.RecordingTap.Read, audio.StreamLatency);
+        }
+
+        /// <summary>The same for a stream, with its own tap, so a stream and a recording can run at once.</summary>
+        public static RecordingAudio StreamingAudioOf(IAudioService audio)
+        {
+            if (audio == null || !audio.StreamingTap.IsValid)
+            {
+                return default;
+            }
+
+            return new RecordingAudio(audio.StreamingTap.Context, audio.StreamingTap.Read, audio.StreamLatency);
         }
 
         private static AudioService CreateAudio(ApplicationCompositionContext context, OpenedProject project, IPerformanceMetrics metrics, ILog log)

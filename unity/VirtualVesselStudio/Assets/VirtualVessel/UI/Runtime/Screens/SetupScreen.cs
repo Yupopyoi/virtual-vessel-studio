@@ -1,107 +1,201 @@
+using System;
+using System.Linq;
 using UnityEngine.UIElements;
+using VirtualVessel.Audio.Clips;
 using VirtualVessel.Avatar;
 using VirtualVessel.Capture;
 using VirtualVessel.Tracking;
 using VirtualVessel.UI.Controls;
+using VirtualVessel.UI.Localization;
+using VirtualVessel.UI.StageEditing;
 
 namespace VirtualVessel.UI.Screens
 {
+    /// <summary>String table keys of the settings screen's pages (docs/&lt;lang&gt;/ui/screens/setup.md 2).</summary>
+    [StringKeys]
+    public static class SetupPageStrings
+    {
+        public const string Video = "setup.page.video";
+        public const string Audio = "setup.page.audio";
+        public const string Avatar = "setup.page.avatar";
+        public const string Output = "setup.page.output";
+        public const string App = "setup.page.app";
+    }
+
     /// <summary>
-    /// The settings screen (id "setup"): a capture Card per source shown on the stream, the tracking
-    /// Card, the audio Card, the avatar Card, face tuning, recording, the app settings, then the credits
-    /// (docs/&lt;lang&gt;/ui/screens/setup.md), each closed until opened.
+    /// The settings screen (id "setup"): pages of Cards under tabs (docs/&lt;lang&gt;/ui/screens/setup.md 2),
+    /// so that each subject is found in one place and the screen stays short as features are added.
     /// </summary>
     public sealed class SetupScreen : VisualElement
     {
         public const string UssClass = "vv-setup";
+        public const string PageClass = UssClass + "__page";
+
+        public const int VideoPage = 0;
+        public const int AudioPage = 1;
+        public const int AvatarPage = 2;
+        public const int OutputPage = 3;
+        public const int AppPage = 4;
+
+        // Stored in lastSetupPage: stable, unlike the order of the tabs.
+        private static readonly string[] s_pageIds = { "video", "audio", "avatar", "output", "app" };
+
+        private readonly VisualElement[] _pages = new VisualElement[s_pageIds.Length];
 
         /// <param name="services">What the Cards show; a service that is null is said to be unavailable or left out.</param>
         /// <param name="appSettings">The app settings Card, which the UI root builds from the UI's own settings.</param>
-        public SetupScreen(ScreenServices services, VisualElement appSettings)
+        /// <param name="pageId">The page to open with: the one saved last time, or null for the first.</param>
+        /// <param name="pageChanged">Called with the id of a page the user opens.</param>
+        /// <param name="viewPreferences">Which way a drag turns the lighting's stage view (setup.md 15.2); null shows no choice.</param>
+        public SetupScreen(ScreenServices services, VisualElement appSettings, string pageId = null, Action<string> pageChanged = null, IStageViewPreferences viewPreferences = null)
         {
             services ??= new ScreenServices();
-            ICaptureSources captures = services.Captures;
-            ITrackingSource tracking = services.Tracking;
-            IAvatarService avatars = services.Avatars;
             AddToClassList(UssClass);
+
+            Tabs = Ui.Tabs(SetupPageStrings.Video, SetupPageStrings.Audio, SetupPageStrings.Avatar, SetupPageStrings.Output, SetupPageStrings.App);
+            Add(Tabs);
+            for (int i = 0; i < _pages.Length; i++)
+            {
+                _pages[i] = new VisualElement();
+                _pages[i].AddToClassList(PageClass);
+                Add(_pages[i]);
+            }
+
+            FillVideo(_pages[VideoPage], services);
+            FillAudio(_pages[AudioPage], services, _pages[VideoPage].Q<GameAudioRow>() != null);
+            FillAvatar(_pages[AvatarPage], services, viewPreferences);
+            FillOutput(_pages[OutputPage], services);
+            FillApp(_pages[AppPage], services, appSettings);
+
+            // A link per Card at the top of each page, as pages grew long (user's request, 2026-11-22).
+            foreach (VisualElement page in _pages)
+            {
+                var index = new PageIndex();
+                index.SetCards(PageIndex.CardsOf(page).ToList());
+                page.Insert(0, index);
+            }
+
+            Tabs.SetValueWithoutNotify(PageOf(pageId));
+            ShowPage(Tabs.value);
+            Tabs.RegisterValueChangedCallback(evt =>
+            {
+                ShowPage(evt.newValue);
+                pageChanged?.Invoke(s_pageIds[evt.newValue]);
+            });
+        }
+
+        // A Card for a service, or a note that the service is not there.
+        private static void AddOr(VisualElement page, bool available, Func<VisualElement> card, string unavailableKey)
+        {
+            page.Add(available ? card() : Ui.Text(unavailableKey, PlaceholderScreen.NoteClass, "vv-text-body"));
+        }
+
+        // The capture sources; the tracking camera is set up in the tracking Card, which uses it.
+        private static void FillVideo(VisualElement page, ScreenServices services)
+        {
+            ICaptureSources captures = services.Captures;
             if (captures == null)
             {
-                Add(Ui.Text(CaptureStrings.Unavailable, PlaceholderScreen.NoteClass, "vv-text-body"));
+                page.Add(Ui.Text(CaptureStrings.Unavailable, PlaceholderScreen.NoteClass, "vv-text-body"));
+                return;
             }
-            else
+
+            foreach (IVideoCaptureSource source in captures.Sources)
             {
-                foreach (IVideoCaptureSource source in captures.Sources)
+                if (source is ICaptureDeviceSource device && source.Kind != CaptureSourceKind.Camera)
                 {
-                    // The tracking camera is set up in the tracking Card, which uses it.
-                    if (source is ICaptureDeviceSource device && source.Kind != CaptureSourceKind.Camera)
-                    {
-                        Add(new CaptureSourceCard(device, TitleKey(source), EmptyChoiceKey(source)));
-                    }
+                    // Audio that did not start (its plugin missing or another version) has no sources: the Card goes without the row.
+                    GameAudioRow gameAudio = source.Kind == CaptureSourceKind.GameCapture && GameAudioRow.CanShow(services.Audio) ? new GameAudioRow(services.Audio) : null;
+                    page.Add(new CaptureSourceCard(device, TitleKey(source), EmptyChoiceKey(source), gameAudio, source.Kind == CaptureSourceKind.GameCapture));
                 }
             }
+        }
 
-            // The sound right after the video it often comes with (audio detailed design 18).
-            if (services.Audio != null)
+        // The sources' mixer, then BGM and SE, then the voice conversion, since it converts the microphone (setup screen
+        // 11, 14, 13).
+        private static void FillAudio(VisualElement page, ScreenServices services, bool gameAudioOnVideo)
+        {
+            AddOr(page, services.Audio != null, () => new AudioCard(services.Audio, services.SystemSettings, gameAudioOnVideo), AudioStrings.Unavailable);
+            if (services.Audio != null && services.AudioClips != null)
             {
-                Add(new AudioCard(services.Audio, services.SystemSettings));
-            }
-            else
-            {
-                Add(Ui.Text(AudioStrings.Unavailable, PlaceholderScreen.NoteClass, "vv-text-body"));
+                var bgm = new AudioClipCard(AudioClipKind.Bgm, services.AudioClips, services.Bgm, services.SoundEffects, services.FileDialog);
+                if (services.Audio != null)
+                {
+                    // How BGM is mixed, under its list (setup.md 14.1).
+                    bgm.Card.Add(new BgmMixRows(services.Audio));
+                }
+
+                page.Add(bgm);
+                page.Add(new AudioClipCard(AudioClipKind.SoundEffect, services.AudioClips, services.Bgm, services.SoundEffects, services.FileDialog, services.Shortcuts));
             }
 
-            if (tracking != null && captures?.Find(CaptureService.TrackingCameraId) is ICaptureDeviceSource camera)
+            if (services.Audio != null && services.Voice != null)
             {
-                Add(new TrackingCard(tracking, camera));
+                page.Add(new VoiceCard(services.Voice));
             }
-            else
-            {
-                Add(Ui.Text(TrackingStrings.Unavailable, PlaceholderScreen.NoteClass, "vv-text-body"));
-            }
+        }
 
+        private static void FillAvatar(VisualElement page, ScreenServices services, IStageViewPreferences viewPreferences)
+        {
+            IAvatarService avatars = services.Avatars;
+            AddOr(page, avatars != null, () => new AvatarCard(avatars, services.FileDialog, services.SampleAvatar), AvatarStrings.Unavailable);
+            if (avatars != null && services.Mascot != null)
+            {
+                page.Add(new DesktopMascotCard(services.Mascot, avatars));
+            }
+            ICaptureDeviceSource camera = services.Captures?.Find(CaptureService.TrackingCameraId) as ICaptureDeviceSource;
+            AddOr(page, services.Tracking != null && camera != null, () => new TrackingCard(services.Tracking, camera), TrackingStrings.Unavailable);
             if (avatars != null)
             {
-                Add(new AvatarCard(avatars, services.FileDialog));
-                Add(new FaceTuningCard(avatars, services.StreamPreview, services.Lighting));
-            }
-            else
-            {
-                Add(Ui.Text(AvatarStrings.Unavailable, PlaceholderScreen.NoteClass, "vv-text-body"));
+                page.Add(new FaceTuningCard(avatars, services.StreamPreview, services.AvatarFrame));
             }
 
-            if (services.Recording != null)
+            // By the face tuning: both are judged by looking at the face on the stream.
+            if (services.Lighting != null)
             {
-                Add(new RecordingCard(services.Recording, services.FileDialog, services.Explorer));
+                page.Add(new LightingCard(services.Lighting, services.StreamPreview, services.StageView, viewPreferences));
             }
-            else
-            {
-                Add(Ui.Text(RecordingCardStrings.Unavailable, PlaceholderScreen.NoteClass, "vv-text-body"));
-            }
+        }
 
+        private static void FillOutput(VisualElement page, ScreenServices services)
+        {
+            AddOr(page, services.Recording != null, () => new RecordingCard(services.Recording, services.FileDialog, services.Explorer), RecordingCardStrings.Unavailable);
+            AddOr(page, services.Streaming != null, () => new StreamingCard(services.Streaming), StreamingCardStrings.Unavailable);
+        }
+
+        private static void FillApp(VisualElement page, ScreenServices services, VisualElement appSettings)
+        {
             if (appSettings != null)
             {
-                Add(appSettings);
+                page.Add(appSettings);
             }
 
             if (services.Credits != null)
             {
-                Add(new CreditsCard(services.Credits));
+                foreach (CreditsCard credits in CreditsCard.Build(services.Credits))
+                {
+                    page.Add(credits);
+                }
             }
-
-            CloseCards(this);
         }
 
-        /// <summary>
-        /// Makes every Card under <paramref name="screen"/> collapsible and closes it, so the screen
-        /// starts as a short list of titles and states (setup.md 2). Not saved: each start is closed.
-        /// </summary>
-        private static void CloseCards(VisualElement screen)
+        /// <summary>The tabs; the value is the open page.</summary>
+        public TabBar Tabs { get; }
+
+        /// <summary>The page with this id, or the first for an id not known (one saved by another version). Pure.</summary>
+        public static int PageOf(string pageId)
         {
-            screen.Query<Card>().ForEach(card =>
+            return Math.Max(0, Array.IndexOf(s_pageIds, pageId));
+        }
+
+        // Pages stay built and only hide, as screens do (UI foundation detailed design 7.7): a Card keeps
+        // its state, and what it follows, while another page is open.
+        private void ShowPage(int page)
+        {
+            for (int i = 0; i < _pages.Length; i++)
             {
-                card.Collapsible = true;
-                card.Expanded = false;
-            });
+                _pages[i].style.display = i == page ? DisplayStyle.Flex : DisplayStyle.None;
+            }
         }
 
         /// <summary>The Card title of a source. Pure.</summary>

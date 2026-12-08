@@ -84,23 +84,17 @@ namespace VirtualVessel.UI.Tests
         }
 
         [UnityTest]
-        public IEnumerator ATextField_TakesEnglishOnly_AndSaysSo()
+        public IEnumerator ATextField_TakesJapanese()
         {
-            // Japanese input left the caret short of each committed word (the user's video, 2026-10-25).
             var input = new TextInput();
             _scope.Add(input);
             var changes = new List<string>();
             input.RegisterValueChangedCallback(evt => changes.Add(evt.newValue));
             yield return null;
-            TextField field = input.Q<TextField>();
-            input.SetValueWithoutNotify("記録");
-            field.value = "記録 v2";
-            field.value = "記録 v2です";
-            Assert.That(input.value, Is.EqualTo("記録 v2"), "What was there stays; Japanese typed in is dropped.");
-            Assert.That(changes, Is.EqualTo(new[] { "記録 v2" }), "A dropped edit is no change.");
-            Assert.That(field.textSelection.cursorIndex, Is.EqualTo(5));
-            Label hint = input.Q<Label>(className: "vv-field__hint");
-            Assert.That(hint.text, Does.Contain(CommonStrings.EnglishOnly), "The field says it takes English only (the key, with this test's empty table).");
+            input.Q<TextField>().value = "記録です";
+
+            Assert.That(input.value, Is.EqualTo("記録です"));
+            Assert.That(changes, Is.EqualTo(new[] { "記録です" }));
         }
 
         [UnityTest]
@@ -184,7 +178,7 @@ namespace VirtualVessel.UI.Tests
 
             shell.Items[2].Focus();
             Key(shell.Items[2], KeyCode.DownArrow);
-            Assert.That(shell.Items[0].focusController.focusedElement, Is.SameAs(shell.Items[2]), "The hidden Diagnostics item is skipped.");
+            Assert.That(shell.Items[0].focusController.focusedElement, Is.SameAs(shell.QuitItem), "The hidden Diagnostics item is skipped.");
         }
 
         private AppShell Shell()
@@ -431,6 +425,7 @@ namespace VirtualVessel.UI.Tests
             yield return null;
             _root.Settings.SetReducedMotion(ReducedMotionMode.On);
             _root.Shell.Open("setup");
+            ((SetupScreen)_root.Shell.Host.GetScreen("setup")).Tabs.value = SetupScreen.AppPage;
             yield return null;
             yield return null;
             var card = _root.Shell.Host.GetScreen("setup").Q<AppSettingsCard>();
@@ -453,6 +448,41 @@ namespace VirtualVessel.UI.Tests
         }
 
         [UnityTest]
+        public IEnumerator Dropdown_ALongList_StaysInTheWindow_AndOpensScrolledToTheValue()
+        {
+            Build();
+            yield return null;
+            var select = new SelectField();
+            var choices = new List<SelectChoice>();
+            for (int i = 0; i < 60; i++)
+            {
+                choices.Add(SelectChoice.FromText("c" + i, "Choice " + i));
+            }
+
+            select.SetChoices(choices);
+            select.SetValueWithoutNotify("c50");
+            _root.Content.Insert(0, select);
+            yield return null;
+            yield return null;
+
+            select.Open();
+            yield return null;
+            yield return null;
+            yield return null;
+
+            VisualElement window = _root.Content.parent;
+            VisualElement menu = window.Q(className: SelectField.MenuClass);
+            Assert.That(menu.worldBound.yMin, Is.GreaterThanOrEqualTo(window.worldBound.yMin), "The list starts inside the window.");
+            Assert.That(menu.worldBound.yMax, Is.LessThanOrEqualTo(window.worldBound.yMax + 0.5f), "The list ends inside the window.");
+
+            ScrollView list = menu.Q<ScrollView>(className: SelectField.ListClass);
+            Assert.That(list.verticalScroller.highValue, Is.GreaterThan(0f), "The options scroll.");
+            Label chosen = menu.Query<Label>(className: SelectField.OptionClass).AtIndex(50);
+            Assert.That(list.contentViewport.worldBound.Contains(chosen.worldBound.center), Is.True, "The list opens scrolled to the value.");
+            select.Close();
+        }
+
+        [UnityTest]
         public IEnumerator Gallery_HasEverySection_AndItsSamplesOpen()
         {
             WriteSettings("{ \"schemaVersion\": 1, \"developerMode\": true, \"lastScreen\": \"gallery\" }");
@@ -465,7 +495,7 @@ namespace VirtualVessel.UI.Tests
             Assert.That(gallery.Sections.Keys, Is.EquivalentTo(new[]
             {
                 GalleryStrings.Buttons, GalleryStrings.Tooltips, GalleryStrings.Toggles, GalleryStrings.Status, GalleryStrings.Fields,
-                GalleryStrings.Tabs, GalleryStrings.Notices, GalleryStrings.Dialog, GalleryStrings.Menu, GalleryStrings.Table,
+                GalleryStrings.Tabs, GalleryStrings.Notices, GalleryStrings.Dialog, GalleryStrings.Menu, GalleryStrings.Steps, GalleryStrings.Table,
             }));
 
             foreach (ActionButton button in gallery.Sections[GalleryStrings.Notices].Query<ActionButton>().ToList())
@@ -473,7 +503,7 @@ namespace VirtualVessel.UI.Tests
                 Submit(button);
             }
 
-            Assert.That(_root.Notifications.Visible.Count + _root.Notifications.Waiting.Count, Is.EqualTo(4), "One sample notice of each kind.");
+            Assert.That(_root.Notifications.Visible.Count + _root.Notifications.Waiting.Count, Is.EqualTo(5), "One sample notice of each kind, and one that follows pretend work.");
 
             Submit(gallery.Sections[GalleryStrings.Dialog].Q<ActionButton>());
             yield return null;
