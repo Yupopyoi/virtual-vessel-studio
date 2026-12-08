@@ -196,13 +196,13 @@ namespace VirtualVessel.Avatar.Tests
             AvatarImportResult result = await Importer().ImportAsync(WriteSource("a.vrm", s_glb), Array.Empty<AvatarEntry>(), null, CancellationToken.None);
             string file = Path.Combine(_store.FolderOf(result.Entry.Id), AvatarProfile.FileName);
             string[] lines = File.ReadAllLines(file);
-            File.WriteAllLines(file, Array.FindAll(lines, line => !line.Contains("\"idleMotion\"")));
+            File.WriteAllLines(file, Array.FindAll(lines, line => !line.Contains("\"shift\"")));
 
             var store = new ProjectData.Config.ConfigFileStore<AvatarProfile>(_store.FolderOf(result.Entry.Id), AvatarProfile.FileName, AvatarProfile.SchemaVersion, () => new AvatarProfile(), new FixedClock());
             ProjectData.Config.ConfigLoadResult<AvatarProfile> loaded = store.Load();
 
-            Assert.That(File.ReadAllText(file), Does.Not.Contain("idleMotion"), "the field was there to take out");
-            Assert.That(loaded.Value.IdleMotion, Is.EqualTo(IdlePose.DefaultAmount));
+            Assert.That(File.ReadAllText(file), Does.Contain("\"idle\"").And.Not.Contain("\"shift\""), "the field was there to take out");
+            Assert.That(loaded.Value.Idle, Is.EqualTo(new IdleTuning()));
         }
 
         [Test]

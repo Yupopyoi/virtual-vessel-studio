@@ -76,11 +76,11 @@ namespace VirtualVessel.Avatar
             set => _face.Mapping = value;
         }
 
-        /// <summary>The user's amount of the movements of standing still, 0 to <see cref="IdlePose.MaxAmount"/>; 0 holds the body still.</summary>
-        public float IdleAmount
+        /// <summary>The user's amount of each movement of standing still.</summary>
+        public IdleTuning IdleTuning
         {
-            get => _idle.Amount;
-            set => _idle.Amount = value;
+            get => _idle.Tuning;
+            set => _idle.Tuning = IdleTuning.Normalized(value);
         }
 
         /// <summary>
@@ -109,7 +109,7 @@ namespace VirtualVessel.Avatar
             _clearance.Update(_withHands, neck, face.Head, armsInFront, now);
             _steady.Update(_clearance.Current, now);
             BodyTarget body = _steady.Current;
-            float amount = IdlePose.Clamp(_idle.Amount);
+            float amount = IdlePose.Clamp(_idle.Tuning.Breathing);
             float breath = IdlePose.Breath(now);
             for (int i = 0; i < BodyTarget.BoneCount; i++)
             {

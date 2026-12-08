@@ -188,10 +188,10 @@ namespace VirtualVessel.Avatar
             IReadOnlyList<AvatarMaterialState> materials = null,
             IReadOnlyList<AvatarMeshState> meshes = null,
             IReadOnlyList<string> swayParts = null,
-            float idleMotion = IdlePose.DefaultAmount)
+            IdleTuning idle = null)
         {
             SwayParts = swayParts ?? Array.Empty<string>();
-            IdleMotion = IdlePose.Clamp(idleMotion);
+            Idle = IdleTuning.Normalized(idle);
             Materials = materials ?? Array.Empty<AvatarMaterialState>();
             Meshes = meshes ?? Array.Empty<AvatarMeshState>();
             HasSway = hasSway;
@@ -203,8 +203,8 @@ namespace VirtualVessel.Avatar
 
         public bool HasSway { get; }
 
-        /// <summary>The amount of the movements of standing still (avatar detailed design 7.9); every avatar has them.</summary>
-        public float IdleMotion { get; }
+        /// <summary>The amount of each movement of standing still (avatar detailed design 7.9); every avatar has them.</summary>
+        public IdleTuning Idle { get; }
 
         public SwayTuning Sway { get; }
 
@@ -229,7 +229,7 @@ namespace VirtualVessel.Avatar
         /// The adjustments of <paramref name="model"/>, with the sway and the amount of standing still kept in
         /// its profile. Reads the model and changes nothing.
         /// </summary>
-        public static AvatarAdjustments Of(IAvatarModel model, SwayTuning sway, float idleMotion = IdlePose.DefaultAmount)
+        public static AvatarAdjustments Of(IAvatarModel model, SwayTuning sway, IdleTuning idle = null)
         {
             var swayable = model as IAvatarSway;
             var choices = model?.Expressions as IAvatarExpressionChoices;
@@ -253,7 +253,7 @@ namespace VirtualVessel.Avatar
                 appearance?.Materials,
                 appearance?.Meshes,
                 swayable != null && swayable.HasSway ? swayable.SwayParts : null,
-                idleMotion);
+                idle);
         }
     }
 

@@ -60,8 +60,12 @@ namespace VirtualVessel.UI.Screens
         public const string Advanced = "setup.avatar.advanced";
         public const string Motion = "setup.avatar.motion";
         public const string MotionHelp = "setup.avatar.motion.help";
-        public const string MotionIdle = "setup.avatar.motion.idle";
-        public const string MotionIdleHelp = "setup.avatar.motion.idle.help";
+        public const string MotionBreathing = "setup.avatar.motion.breathing";
+        public const string MotionBreathingHelp = "setup.avatar.motion.breathing.help";
+        public const string MotionShift = "setup.avatar.motion.shift";
+        public const string MotionShiftHelp = "setup.avatar.motion.shift.help";
+        public const string MotionFollow = "setup.avatar.motion.follow";
+        public const string MotionFollowHelp = "setup.avatar.motion.follow.help";
         public const string Sway = "setup.avatar.sway";
         public const string SwayHelp = "setup.avatar.sway.help";
         public const string SwaySoftness = "setup.avatar.sway.softness";

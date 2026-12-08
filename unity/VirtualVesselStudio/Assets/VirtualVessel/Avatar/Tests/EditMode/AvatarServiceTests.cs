@@ -466,22 +466,22 @@ namespace VirtualVessel.Avatar.Tests
             _service = await StartAsync();
             AvatarImportResult result = await _service.ImportAsync(Source(), null, CancellationToken.None);
 
-            Assert.That(_service.Adjustments.Value.IdleMotion, Is.EqualTo(IdlePose.DefaultAmount));
-            Assert.That(_service.Controller.IdleAmount, Is.EqualTo(IdlePose.DefaultAmount));
+            Assert.That(_service.Adjustments.Value.Idle, Is.EqualTo(new IdleTuning()));
+            Assert.That(_service.Controller.IdleTuning, Is.EqualTo(new IdleTuning()));
 
-            _service.SetIdleMotion(5f);
+            _service.SetIdle(new IdleTuning { Breathing = 5f, Shift = 0.5f, Follow = 0f });
 
-            Assert.That(_service.Controller.IdleAmount, Is.EqualTo(IdlePose.MaxAmount), "held within range, used at once");
-            Assert.That(_service.Adjustments.Value.IdleMotion, Is.EqualTo(IdlePose.MaxAmount));
-            Assert.That(AvatarEntries.Find(_service.Avatars.Value, result.Entry.Id).Profile.IdleMotion, Is.EqualTo(IdlePose.MaxAmount));
+            var kept = new IdleTuning { Breathing = IdlePose.MaxAmount, Shift = 0.5f, Follow = 0f };
+            Assert.That(_service.Controller.IdleTuning, Is.EqualTo(kept), "held within range, used at once");
+            Assert.That(_service.Adjustments.Value.Idle, Is.EqualTo(kept));
+            Assert.That(AvatarEntries.Find(_service.Avatars.Value, result.Entry.Id).Profile.Idle, Is.EqualTo(kept));
 
-            _service.SetIdleMotion(0f);
             await _service.ShutdownAsync(CancellationToken.None);
             _service.Dispose();
             _service = await StartAsync();
 
-            Assert.That(_service.Controller.IdleAmount, Is.EqualTo(0f), "0 is kept: the body held still");
-            Assert.That(_service.Adjustments.Value.IdleMotion, Is.EqualTo(0f));
+            Assert.That(_service.Controller.IdleTuning, Is.EqualTo(kept), "each amount is kept, 0 too");
+            Assert.That(_service.Adjustments.Value.Idle, Is.EqualTo(kept));
         }
 
         [Test]

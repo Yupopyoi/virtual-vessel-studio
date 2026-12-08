@@ -110,7 +110,7 @@ namespace VirtualVessel.Avatar.Tests
         {
             Quaternion torso = Quaternion.AngleAxis(30f, Vector3.up);
 
-            Assert.That(Quaternion.Angle(IdlePose.HipsTurn(torso, 1f, 0f), Quaternion.identity), Is.LessThan(0.001f));
+            Assert.That(Quaternion.Angle(IdlePose.HipsTurn(torso, 1f, 0f, 0f), Quaternion.identity), Is.LessThan(0.001f));
             Assert.That(IdlePose.HipsShift(1f, 0f, 1.6f), Is.EqualTo(Vector3.zero));
             Assert.That(Quaternion.Angle(IdlePose.Breathing(UpperBodyBone.Chest, 1f, 0f, true), Quaternion.identity), Is.LessThan(0.001f));
         }
@@ -132,7 +132,7 @@ namespace VirtualVessel.Avatar.Tests
         [Test]
         public void TheHips_TiltUpAndMoveOntoTheStandingFoot()
         {
-            Quaternion turn = IdlePose.HipsTurn(Quaternion.identity, 1f, 1f);
+            Quaternion turn = IdlePose.HipsTurn(Quaternion.identity, 1f, 1f, 1f);
 
             Assert.That((turn * Vector3.right).y, Is.GreaterThan(0f), "The right hip rises over the right foot.");
             Assert.That(IdlePose.HipsShift(1f, 1f, 1.6f).x, Is.EqualTo(IdlePose.ShiftMeters).Within(1e-6f));
@@ -144,10 +144,24 @@ namespace VirtualVessel.Avatar.Tests
         {
             Quaternion torso = Quaternion.AngleAxis(30f, Vector3.up);
 
-            Quaternion turn = IdlePose.HipsTurn(torso, 0f, 1f);
+            Quaternion turn = IdlePose.HipsTurn(torso, 0f, 0f, 1f);
 
             // Unity's Slerp is close, not exact (2.975° for 3° here), which no one sees.
             Assert.That(Vector3.SignedAngle(Vector3.forward, turn * Vector3.forward, Vector3.up), Is.EqualTo(30f * IdlePose.FollowShare).Within(0.05f));
+        }
+
+        [Test]
+        public void EachMovement_HasItsOwnAmount()
+        {
+            Quaternion torso = Quaternion.AngleAxis(30f, Vector3.up);
+
+            Quaternion followOnly = IdlePose.HipsTurn(torso, 1f, 0f, 1f);
+            Quaternion shiftOnly = IdlePose.HipsTurn(torso, 1f, 1f, 0f);
+
+            Assert.That((followOnly * Vector3.right).y, Is.EqualTo(0f).Within(1e-4f), "No tilt without the weight shift.");
+            Assert.That((shiftOnly * Vector3.right).y, Is.GreaterThan(0f), "The tilt of the weight shift.");
+            Assert.That(Vector3.SignedAngle(Vector3.forward, shiftOnly * Vector3.forward, Vector3.up), Is.EqualTo(IdlePose.ShiftTurnDegrees).Within(0.05f), "None of the torso's turn without the follow.");
+            Assert.That(IdleTuning.Normalized(new IdleTuning { Breathing = -1f, Shift = float.NaN, Follow = 9f }), Is.EqualTo(new IdleTuning { Breathing = 0f, Shift = IdlePose.DefaultAmount, Follow = IdlePose.MaxAmount }));
         }
 
         [Test]
@@ -155,7 +169,7 @@ namespace VirtualVessel.Avatar.Tests
         {
             AvatarBodyShape shape = Standing();
             var rig = new PoseRig();
-            var motion = new IdleMotion(shape) { Amount = IdlePose.MaxAmount };
+            var motion = new IdleMotion(shape) { Tuning = new IdleTuning { Shift = IdlePose.MaxAmount, Follow = IdlePose.MaxAmount } };
             float hipsTravel = 0f;
             for (int frame = 0; frame < 60 * 30; frame += 7)
             {

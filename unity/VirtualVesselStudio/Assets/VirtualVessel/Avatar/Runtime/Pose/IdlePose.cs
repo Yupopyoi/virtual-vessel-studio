@@ -11,7 +11,7 @@ namespace VirtualVessel.Avatar
     /// </summary>
     public static class IdlePose
     {
-        /// <summary>The user's default amount; 0 holds the body still, as before this existed.</summary>
+        /// <summary>The default amount of each movement; 0 stops it, and all at 0 hold the body still, as before this existed.</summary>
         public const float DefaultAmount = 1f;
 
         /// <summary>The largest amount the user may set.</summary>
@@ -101,17 +101,18 @@ namespace VirtualVessel.Avatar
         }
 
         /// <summary>
-        /// The hips' turn: a share of <paramref name="torso"/> (the top of the torso's rotation), and the tilt
-        /// and turn toward the foot <paramref name="weight"/> stands on.
+        /// The hips' turn: the <paramref name="follow"/> amount of a share of <paramref name="torso"/> (the top of
+        /// the torso's rotation), and the <paramref name="shift"/> amount of tilt and turn toward the foot
+        /// <paramref name="weight"/> stands on.
         /// </summary>
-        public static Quaternion HipsTurn(Quaternion torso, float weight, float amount)
+        public static Quaternion HipsTurn(Quaternion torso, float weight, float shift, float follow)
         {
-            Quaternion follow = Quaternion.Slerp(Quaternion.identity, torso, Mathf.Clamp01(FollowShare * amount));
+            Quaternion followed = Quaternion.Slerp(Quaternion.identity, torso, Mathf.Clamp01(FollowShare * follow));
 
             // Turning about +Z raises +X, the avatar's own right; turning about +Y turns its front to the right.
-            Quaternion tilt = Quaternion.AngleAxis(ShiftTiltDegrees * weight * amount, Vector3.forward);
-            Quaternion turn = Quaternion.AngleAxis(ShiftTurnDegrees * weight * amount, Vector3.up);
-            return follow * turn * tilt;
+            Quaternion tilt = Quaternion.AngleAxis(ShiftTiltDegrees * weight * shift, Vector3.forward);
+            Quaternion turn = Quaternion.AngleAxis(ShiftTurnDegrees * weight * shift, Vector3.up);
+            return followed * turn * tilt;
         }
 
         /// <summary>How far the hips move sideways for an avatar <paramref name="height"/> meters tall.</summary>

@@ -237,7 +237,7 @@ namespace VirtualVessel.Avatar.Tests
         {
             var model = new AvatarFaceTests.RecordingModel();
             // Breathing leans the chest on its own, under a neck that stays where tracking puts it.
-            var controller = new AvatarController(model, ExpressionMapping.Default) { IdleAmount = 0f };
+            var controller = new AvatarController(model, ExpressionMapping.Default) { IdleTuning = new IdleTuning { Breathing = 0f } };
             var frame = new TrackingFrame();
             frame.Body.CopyFrom(Body(Vector3.down, Vector3.down, Vector3.right, Vector3.right));
             Tilt(frame.Body, 20f);

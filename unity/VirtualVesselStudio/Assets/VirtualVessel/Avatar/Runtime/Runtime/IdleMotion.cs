@@ -8,7 +8,7 @@ namespace VirtualVessel.Avatar
     /// on the floor. Breathing is on the torso, which <see cref="AvatarController"/> sets.
     /// </summary>
     /// <remarks>
-    /// Holds only the model's rest measures and the user's amount; every pose comes from the pure
+    /// Holds only the model's rest measures and the user's amounts; every pose comes from the pure
     /// <see cref="IdlePose"/> and <see cref="LegReach"/>. Main thread only; allocates nothing per frame.
     /// </remarks>
     public sealed class IdleMotion
@@ -34,8 +34,8 @@ namespace VirtualVessel.Avatar
             }
         }
 
-        /// <summary>The user's amount, 0 to <see cref="IdlePose.MaxAmount"/>; 0 holds the body still.</summary>
-        public float Amount { get; set; } = IdlePose.DefaultAmount;
+        /// <summary>The user's amount of each movement.</summary>
+        public IdleTuning Tuning { get; set; } = new IdleTuning();
 
         /// <summary>Sets the hips and legs for <paramref name="now"/>, following <paramref name="torso"/> (the top of the torso's rotation).</summary>
         /// <param name="now">Seconds on a clock that only moves forward.</param>
@@ -46,10 +46,11 @@ namespace VirtualVessel.Avatar
                 return;
             }
 
-            float amount = IdlePose.Clamp(Amount);
+            IdleTuning tuning = Tuning ?? new IdleTuning();
+            float shift = IdlePose.Clamp(tuning.Shift);
             float weight = IdlePose.Weight(now);
-            Quaternion turn = IdlePose.HipsTurn(torso, weight, amount);
-            Vector3 hips = _restHips + IdlePose.HipsShift(weight, amount, _height);
+            Quaternion turn = IdlePose.HipsTurn(torso, weight, shift, IdlePose.Clamp(tuning.Follow));
+            Vector3 hips = _restHips + IdlePose.HipsShift(weight, shift, _height);
             Vector3 leftHip = LegReach.Hip(_left, _restHips, hips, turn);
             Vector3 rightHip = LegReach.Hip(_right, _restHips, hips, turn);
             Vector3 sink = Vector3.down * Mathf.Max(LegReach.Sink(_left, leftHip), LegReach.Sink(_right, rightHip));

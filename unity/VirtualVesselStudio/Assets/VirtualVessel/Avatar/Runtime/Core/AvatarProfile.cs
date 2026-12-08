@@ -40,10 +40,10 @@ namespace VirtualVessel.Avatar
         public SwayTuning Sway { get; set; } = new SwayTuning();
 
         /// <summary>
-        /// The user's amount of the movements of standing still (avatar detailed design 7.9), 0 to
-        /// <see cref="IdlePose.MaxAmount"/>; profiles written before it existed take the default.
+        /// The user's amount of each movement of standing still (avatar detailed design 7.9); profiles written
+        /// before it existed take the defaults.
         /// </summary>
-        public float IdleMotion { get; set; } = IdlePose.DefaultAmount;
+        public IdleTuning Idle { get; set; } = new IdleTuning();
 
         /// <summary>What only a VRChat avatar keeps (VRChat avatar import detailed design 6.11); null for other formats.</summary>
         public AvatarVrchatProfile Vrchat { get; set; }
@@ -59,6 +59,7 @@ namespace VirtualVessel.Avatar
             var copy = (AvatarProfile)MemberwiseClone();
             copy.License = License?.Clone() ?? new AvatarLicense();
             copy.Sway = SwayTuning.Normalized(Sway);
+            copy.Idle = IdleTuning.Normalized(Idle);
             copy.Vrchat = Vrchat?.Clone();
             copy.Appearance = new Dictionary<string, MaterialLookOverride>();
             foreach (KeyValuePair<string, MaterialLookOverride> pair in Appearance ?? new Dictionary<string, MaterialLookOverride>())

@@ -46,11 +46,9 @@ namespace VirtualVessel.UI.Screens
 
             // Every avatar moves while standing still, so this section shows for each one.
             _motion = Section(AvatarStrings.Motion, AvatarStrings.MotionHelp);
-            IdleMotion = Ui.Slider(AvatarStrings.MotionIdle, 0f, IdlePose.MaxAmount * PercentPerUnit, "%");
-            IdleMotion.HelpKey = AvatarStrings.MotionIdleHelp;
-            IdleMotion.Step = 10f;
-            IdleMotion.RegisterValueChangedCallback(evt => _avatars.SetIdleMotion(evt.newValue / PercentPerUnit));
-            _motion.Add(IdleMotion);
+            Breathing = MotionSlider(AvatarStrings.MotionBreathing, AvatarStrings.MotionBreathingHelp);
+            Shift = MotionSlider(AvatarStrings.MotionShift, AvatarStrings.MotionShiftHelp);
+            Follow = MotionSlider(AvatarStrings.MotionFollow, AvatarStrings.MotionFollowHelp);
             Add(_motion);
 
             _sway = Section(AvatarStrings.Sway, AvatarStrings.SwayHelp);
@@ -87,8 +85,14 @@ namespace VirtualVessel.UI.Screens
             Show(null);
         }
 
-        /// <summary>How much the avatar moves while standing still, in percent.</summary>
-        public ValueSlider IdleMotion { get; }
+        /// <summary>How much the avatar breathes, in percent.</summary>
+        public ValueSlider Breathing { get; }
+
+        /// <summary>How much the avatar shifts its weight between the feet, in percent.</summary>
+        public ValueSlider Shift { get; }
+
+        /// <summary>How much the hips follow the torso, in percent.</summary>
+        public ValueSlider Follow { get; }
 
         public ValueSlider Softness { get; }
 
@@ -131,7 +135,9 @@ namespace VirtualVessel.UI.Screens
             _motion.style.display = adjustments != null ? DisplayStyle.Flex : DisplayStyle.None;
             if (adjustments != null)
             {
-                IdleMotion.SetValueWithoutNotify(adjustments.IdleMotion * PercentPerUnit);
+                Breathing.SetValueWithoutNotify(adjustments.Idle.Breathing * PercentPerUnit);
+                Shift.SetValueWithoutNotify(adjustments.Idle.Shift * PercentPerUnit);
+                Follow.SetValueWithoutNotify(adjustments.Idle.Follow * PercentPerUnit);
             }
 
             bool sway = adjustments != null && adjustments.HasSway;
@@ -196,6 +202,26 @@ namespace VirtualVessel.UI.Screens
             PartSoftness.SetValueWithoutNotify(own.Softness * PercentPerUnit);
             PartWeight.SetValueWithoutNotify(own.Weight * PercentPerUnit);
             PartReset.SetEnabled(!own.IsNeutral);
+        }
+
+        private ValueSlider MotionSlider(string labelKey, string helpKey)
+        {
+            ValueSlider slider = Ui.Slider(labelKey, 0f, IdlePose.MaxAmount * PercentPerUnit, "%");
+            slider.HelpKey = helpKey;
+            slider.Step = 10f;
+            slider.RegisterValueChangedCallback(_ => SetIdle());
+            _motion.Add(slider);
+            return slider;
+        }
+
+        private void SetIdle()
+        {
+            _avatars.SetIdle(new IdleTuning
+            {
+                Breathing = Breathing.value / PercentPerUnit,
+                Shift = Shift.value / PercentPerUnit,
+                Follow = Follow.value / PercentPerUnit,
+            });
         }
 
         private void SetSway(float softness, float weight)
