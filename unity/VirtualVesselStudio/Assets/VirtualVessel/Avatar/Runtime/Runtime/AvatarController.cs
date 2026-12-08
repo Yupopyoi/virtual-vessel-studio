@@ -8,13 +8,16 @@ namespace VirtualVessel.Avatar
     /// Drives one avatar from tracking every frame (avatar detailed design 4, 8.3): the upper body (torso,
     /// shoulders, arms, and the hands' turn with the forearms' twist), and the face, its expressions and
     /// gaze, and the head's turn shared between the neck and the head on top of the torso, and the fingers
-    /// on the hands (avatar detailed design 7.5).
+    /// on the hands (avatar detailed design 7.5), and the small movements of standing still: breathing,
+    /// the weight moving between the feet, and the hips following the torso (avatar detailed design 7.9).
     /// </summary>
     /// <remarks>Main thread only; allocates nothing per frame.</remarks>
     public sealed class AvatarController
     {
         private readonly IAvatarRig _rig;
         private readonly bool _hasNeck;
+        private readonly bool _hasUpperChest;
+        private readonly IdleMotion _idle;
         private readonly FaceMotion _face;
         private readonly BodyMotion _body;
         private readonly HandMotion _hands = new HandMotion();
@@ -34,6 +37,8 @@ namespace VirtualVessel.Avatar
 
             _rig = model.Rig;
             _hasNeck = _rig.Has(AvatarBone.Neck);
+            _hasUpperChest = _rig.Has(AvatarBone.UpperChest);
+            _idle = new IdleMotion(model.BodyShape);
             _face = new FaceMotion(mapping);
             _body = new BodyMotion(_rig.Has(AvatarBone.UpperChest));
             _clearance = new ClearanceMotion(model.BodyShape);
@@ -57,7 +62,6 @@ namespace VirtualVessel.Avatar
 
         public FingerPose RightFingers => _hands.RightFingers;
 
-        /// <summary>How the tracked face turns into expressions; changed as the user tunes the face.</summary>
         /// <summary>The user's finger strength.</summary>
         public FingerTuning FingerTuning
         {
@@ -65,10 +69,18 @@ namespace VirtualVessel.Avatar
             set => _hands.Tuning = value;
         }
 
+        /// <summary>How the tracked face turns into expressions; changed as the user tunes the face.</summary>
         public ExpressionMapping Mapping
         {
             get => _face.Mapping;
             set => _face.Mapping = value;
+        }
+
+        /// <summary>The user's amount of the movements of standing still, 0 to <see cref="IdlePose.MaxAmount"/>; 0 holds the body still.</summary>
+        public float IdleAmount
+        {
+            get => _idle.Amount;
+            set => _idle.Amount = value;
         }
 
         /// <summary>
@@ -97,11 +109,17 @@ namespace VirtualVessel.Avatar
             _clearance.Update(_withHands, neck, face.Head, armsInFront, now);
             _steady.Update(_clearance.Current, now);
             BodyTarget body = _steady.Current;
+            float amount = Mathf.Clamp(_idle.Amount, 0f, IdlePose.MaxAmount);
+            float breath = IdlePose.Breath(now);
             for (int i = 0; i < BodyTarget.BoneCount; i++)
             {
-                // Bones the model lacks are ignored by the rig.
-                _rig.SetRotation(BodyTarget.ToAvatarBone((UpperBodyBone)i), body.Rotations[i]);
+                // Bones the model lacks are ignored by the rig. Breathing turns the chest and shoulders in
+                // their own frames; the arms are set in the root's space, so they keep pointing where tracked.
+                var bone = (UpperBodyBone)i;
+                _rig.SetRotation(BodyTarget.ToAvatarBone(bone), body.Rotations[i] * IdlePose.Breathing(bone, breath, amount, _hasUpperChest));
             }
+
+            _idle.Apply(_rig, body.TorsoTop, now);
 
             // Rotations are in the root's space, so the head keeps the whole turn and the neck takes its
             // share of the way from the top of the torso.
