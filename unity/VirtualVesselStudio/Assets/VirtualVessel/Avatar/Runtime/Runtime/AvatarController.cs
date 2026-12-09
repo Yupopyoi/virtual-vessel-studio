@@ -23,6 +23,9 @@ namespace VirtualVessel.Avatar
         private readonly BodyMotion _body;
         private readonly HandMotion _hands = new HandMotion();
         private readonly BodyTarget _withHands = new BodyTarget();
+        private readonly FingerPose _leftShownFingers = new FingerPose();
+        private readonly FingerPose _rightShownFingers = new FingerPose();
+        private ArmContacts _contacts;
         private readonly ClearanceMotion _clearance;
         private readonly SteadyMotion _steady = new SteadyMotion();
         private readonly FingerRest _leftFingers;
@@ -111,7 +114,12 @@ namespace VirtualVessel.Avatar
             HandRetargeting.Apply(ArmSide.Right, _hands.RightPalm, _hands.RightPresence, _withHands);
             if (!armsInFront)
             {
-                ArmPlacement.Apply(_shape, _withHands, Tracked(_body.LeftArmPresence), Tracked(_body.RightArmPresence), _withHands);
+                _contacts = ArmPlacement.Place(_shape, _withHands, Tracked(_body.LeftArmPresence), Tracked(_body.RightArmPresence), _withHands);
+                ArmContact.ApplyHands(_contacts, _hands.LeftPresence, _hands.RightPresence, _withHands);
+            }
+            else
+            {
+                _contacts = default;
             }
 
             Quaternion neck = HeadPose.Neck(_withHands.TorsoTop, face.Head);
@@ -138,8 +146,10 @@ namespace VirtualVessel.Avatar
             }
 
             _rig.SetRotation(AvatarBone.Head, face.Head);
-            SetFingers(ArmSide.Left, _leftFingers, body[ArmSide.Left.Hand], _hands.LeftFingers);
-            SetFingers(ArmSide.Right, _rightFingers, body[ArmSide.Right.Hand], _hands.RightFingers);
+            ArmContact.Fingers(_contacts, true, _hands.LeftPresence, _hands.LeftFingers, _leftShownFingers);
+            ArmContact.Fingers(_contacts, false, _hands.RightPresence, _hands.RightFingers, _rightShownFingers);
+            SetFingers(ArmSide.Left, _leftFingers, body[ArmSide.Left.Hand], _leftShownFingers);
+            SetFingers(ArmSide.Right, _rightFingers, body[ArmSide.Right.Hand], _rightShownFingers);
             Expressions.Apply(face);
         }
 

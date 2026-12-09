@@ -118,6 +118,7 @@ flowchart LR
 | `AvatarBodyShape` | Class | 基準の姿勢でのモデルの体：骨の位置、頭の楕円体、胴の部分、腕の太さ。読み込み時に測る（7.6） |
 | `ArmClearance` | Static Class | 腕を頭と胴から奥行き方向に出し、腰と太ももから出し、腕どうしを避ける（純粋関数、7.6） |
 | `ArmPlacement` | Static Class | 体の近くの手を、アバターの体格に合わせて本人の手と同じ場所へ、2本の骨のIKで置く（純粋関数、7.10） |
+| `ArmContact` | Static Class | トラッキングした腕から腕組みと腰に当てた手を見分け、見えない手にそこに置いた形を与える（純粋関数、7.10） |
 | `PoseChain` | Struct | 姿勢に対して腰から骨をたどり、各骨のRoot空間での位置を求める（純粋、7.6、7.10） |
 | `HandRetargeting` | Static Class | 手のひらから、手の回転と前腕のねじれを求める（純粋関数、7.7） |
 | `HandMotion` | Class | 手のひらと指の観測の間の補間と、見失ったときの扱い（7.5、7.7） |
@@ -754,6 +755,10 @@ VRMには、作者がアバターの使い方の条件を書く（アバター�
 - 奥行きのない体のトラッキング（2D、Tracking詳細設計8.6）では使わない。手が体からどれだけ前にあるか分からないからである。
 - 順番：`AvatarController`は、手を回し（7.7）、手を置き、腕を体と互いから避け（7.6）、回る速さを抑える（7.8）。先に置くので、置いた手が体に入らないよう、当たりの回避が後で直す。
 - 利用者の記録のように腰がカメラに映らないときは、腰の位置は標準の割合とする。手も映らないと、肘と手首はMediaPipeの推測になり、どう置いても正しくならない。READMEとカメラのヘルプで、腕を組んだり腰に手を当てたりするときは腰まで映すよう案内する。
+- 腕組みと腰に当てた手（`ArmContact`、利用者の決定、2026-12-09）：どちらも、MediaPipeは見えない手首を推測する。利用者の2026-12-09の記録では、組んだ手首は反対の肘まで届かずお腹の中央で合わさり、腰に当てた手は体より15〜20cm後ろにあり、手はそのFrameの0〜70%でしか見つからなかった。そこで腕からこの姿勢を見分け（上の条件と同じくなめらかに効かせる）、手首を姿勢の置く場所へ置く。
+  - 腕組み（両腕。2本の小さいほう）：曲がり、前腕が中央へ向き（向きの0.1から0.3）、手首が前にあり（肩幅の0.1から0.3）、肩より下で腰より上にあり、自分の側へ出ていない。手首は中央を肩幅の0.3以上越え、反対の肘へ向かう。
+  - 腰に手（腕ごと。腰を測ったアバター、7.6）：45°から75°以上曲がり、上腕が横へ出て、手首が体の横にあり（横に0.25から1.8）、前になく、肩より0.5から1.7下にある。手首はアバターの腰の横へ、前腕の太さだけ外の、腰と同じ奥行きへ置き、肘は横へ少し後ろに出す。
+  - 見えない手（手の存在度、7.7）は、そこに置いた形をとる。腕組みでは指を反対側へ向けて腕に回し、握るように曲げる。腰では手のひらを腰の横に当て、指を前と下へ向け、ほぼ伸ばす（利用者の決定）。見えている手はトラッキングした向きと指を保つので、映った手が優先される。
 - メモリを確保しない純粋関数で、1Frameに腕ごと数個のベクトルと回転の計算である。
 
 測定：[decisions/avatar-motion.md](../decisions/avatar-motion.md)（7.6、7.10）。
@@ -887,7 +892,7 @@ public sealed class AvatarSettings
 
 腕と頭・胴の当たりのTest（2026-10-24）：`ArmClearanceTests`（EditMode。顔を横切る前腕を肘で奥行き方向に回し、前にあれば前へ、後ろにあれば後ろへ出す、頭へ向いた上腕を肩で後ろへ回す、組んだ腕を前へ出す、胸に入った肘を肩で前へ出す、いずれもカメラから見た向きを保つ、前腕がはっきり反対側へ移るまで側を保つ、回した分をなめらかに出し入れする、当たらない腕と形がないときはそのまま、肩が頭に入るときは回さない、頭の向きで楕円体が動く、`AvatarController`が出した姿勢を骨へ設定する、メッシュの点から頭と胴の形を測り首より下の髪を除く）、`VrmLoaderTests.Body_KeepsTheArmsOutOfTheHeadAndTorso`（実際のモデル3体で形を測り、顔を横切る前腕がモデルの骨で頭から出ること、腕を下ろした姿勢は動かさないこと、組んだ腕が胸から出ること）、`VrmRecordingTests.Body_OnTheRecordings_ClearanceMovesTheArmsSmoothly`（開発者の記録で、腕を回した頻度と角度、映像の上でのずれ、残るめり込み、加わった跳び）。
 
-腕どうしと腰の当たり、手の置き場所のTest（2026-12-08）：`ArmClearanceTests`（EditMode。交差した前腕は片方がもう片方の前を通り、カメラからは同じに見える、前側の前腕は避けられるなら肘で回す、後ろの手は前の腕の下に入る、組んだ手は離さない、広いスカートへ垂れる手は肘で横へ出し奥行きでは回さない、スカートの前に入る手は前へ出す、出す向きは別の面がはっきり近くなるまで保つ、腰と太ももは隙間なく積んだ帯で測りスカートとともに広がる）、`ArmPlacementTests`（EditMode。組んだ腕の手をアバターの体の同じ割合の所へ置く、体から離れた腕・トラッキングされていない腕・真っすぐ垂らした腕はそのまま、近さは15cmから5cmへなめらかに効く、届かせる計算は骨の長さを保ちヒントの側へ曲げる）、`VrmLoaderTests.Body_KeepsTheArmsOutOfTheHeadAndTorso`（3体のモデルの腰の帯を記録に出す）。
+腕どうしと腰の当たり、手の置き場所のTest（2026-12-08）：`ArmClearanceTests`（EditMode。交差した前腕は片方がもう片方の前を通り、カメラからは同じに見える、前側の前腕は避けられるなら肘で回す、後ろの手は前の腕の下に入る、組んだ手は離さない、広いスカートへ垂れる手は肘で横へ出し奥行きでは回さない、スカートの前に入る手は前へ出す、出す向きは別の面がはっきり近くなるまで保つ、腰と太ももは隙間なく積んだ帯で測りスカートとともに広がる）、`ArmPlacementTests`（EditMode。組んだ腕の手をアバターの体の同じ割合の所へ置く、体から離れた腕・トラッキングされていない腕・真っすぐ垂らした腕はそのまま、近さは15cmから5cmへなめらかに効く、届かせる計算は骨の長さを保ちヒントの側へ曲げる）、`ArmContactTests`（EditMode。胸の前を横切る前腕は腕組み、肘を横に出し手首が腰にあれば腰に手、垂らした腕と前へ伸ばした腕はどちらでもない、見えない手は姿勢の形で腕を握るか平らに置き、見えている手はトラッキングした向きと指を保つ）、`VrmLoaderTests.Body_KeepsTheArmsOutOfTheHeadAndTorso`（3体のモデルの腰の帯を記録に出す）。
 
 段階5で作ったTest：`AvatarBodyTests`（EditMode。腕を横、下、前へ、肘を前や上へ曲げる、鏡写し、胴の傾きと上限、肩の上がり方、見えない腕、見失った腕を保ってから下ろす（2026-12-09から最後の形による：下に垂らした腕、横に出た腕、組んだ腕）、手首が隠れても前腕の曲がりを保つ、Trackingがないときの基準の姿勢、`AvatarController`と首）、`AvatarRecordingTests`（EditMode、Explicit。開発者の記録で）、`VrmLoaderTests.Body_PointsTheModelsOwnArms_AndAppliesWithinItsBudget`（実際のモデルで、腕と前腕の骨が観測の向きを向くこと、適用の時間）。
 
@@ -941,7 +946,7 @@ Assets/VirtualVessel/Avatar/
 │  │                        AvatarProfile, AvatarSettings, AvatarEntry, AvatarLicense, AvatarModelInfo,
 │  │                        BlendShapeFaceShapes, RigBones, AvatarBodyMeasure（VRMとVRChatで共通。AvatarBodyMeasureは読み込み直後に体の形を測る、7.6）
 │  ├─ Loading/              IAvatarLoader, AvatarProblem, AvatarFileCheck, AvatarImporter, AvatarStore
-│  ├─ Pose/                 AvatarRestPose, HeadPose, PoseRetargeting, BodyTarget, ArmSide, AvatarBodyShape, ArmClearance, ArmPlacement, PoseChain, PlacedPart, HandRetargeting,
+│  ├─ Pose/                 AvatarRestPose, HeadPose, PoseRetargeting, BodyTarget, ArmSide, AvatarBodyShape, ArmClearance, ArmPlacement, ArmContact, PoseChain, PlacedPart, HandRetargeting,
 │  │                        FingerPose, FingerRetargeting
 │  ├─ Expression/           ExpressionCurve, ExpressionMapping, FaceFeatures, ExpressionController, ExpressionSignal, FaceTarget, FaceTuning, FacePart, FacePartProfile
 │  └─ Runtime/              AvatarController, FaceMotion, BodyMotion, HandMotion, ClearanceMotion, SteadyMotion, MotionTiming,

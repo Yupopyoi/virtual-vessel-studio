@@ -69,16 +69,27 @@ namespace VirtualVessel.Avatar
         /// <param name="leftWeight">How much of the left arm is tracked: its presence, the arm's times the forearm's.</param>
         public static void Apply(AvatarBodyShape shape, BodyTarget pose, float leftWeight, float rightWeight, BodyTarget into)
         {
+            Place(shape, pose, leftWeight, rightWeight, into);
+        }
+
+        /// <summary>
+        /// <see cref="Apply"/>, with folded arms and hands on the hips placed as those poses put them
+        /// (<see cref="ArmContact"/>): a folded wrist reaches past the middle toward the other elbow, and a
+        /// hand on the hips goes to the side of the avatar's hips with the elbow out. Returns how much each arm
+        /// is folded or on the hips, for the hands (<see cref="ArmContact.ApplyHands"/>).
+        /// </summary>
+        public static ArmContacts Place(AvatarBodyShape shape, BodyTarget pose, float leftWeight, float rightWeight, BodyTarget into)
+        {
             into.CopyFrom(pose);
             if (shape == null || !shape.Has(AvatarBone.Hips) || !shape.Has(AvatarBone.LeftUpperArm) || !shape.Has(AvatarBone.RightUpperArm))
             {
-                return;
+                return default;
             }
 
             Build build = Build.Of(shape);
             if (build.Width <= 0f || build.Torso <= 0f)
             {
-                return;
+                return default;
             }
 
             var top = new PoseChain(shape.Rest(AvatarBone.Hips));
@@ -89,8 +100,17 @@ namespace VirtualVessel.Avatar
             Vector3 right = Shoulder(shape, top, ArmSide.Right, pose);
             Vector3 middle = (left + right) * 0.5f;
             Quaternion torso = pose.TorsoTop;
-            PlaceArm(shape, build, ArmSide.Left, left, middle, torso, leftWeight, pose, into);
-            PlaceArm(shape, build, ArmSide.Right, right, middle, torso, rightWeight, pose, into);
+            Seen leftArm = Seen.Of(ArmSide.Left, pose, torso);
+            Seen rightArm = Seen.Of(ArmSide.Right, pose, torso);
+            float folded = Mathf.Min(
+                ArmContact.Folding(true, leftArm.Upper, leftArm.Lower, leftArm.Wrist),
+                ArmContact.Folding(false, rightArm.Upper, rightArm.Lower, rightArm.Wrist));
+            float leftHips = build.HasHips ? ArmContact.OnHips(true, leftArm.Upper, leftArm.Lower, leftArm.Wrist) : 0f;
+            float rightHips = build.HasHips ? ArmContact.OnHips(false, rightArm.Upper, rightArm.Lower, rightArm.Wrist) : 0f;
+            var contacts = new ArmContacts(folded * Mathf.Clamp01(leftWeight), folded * Mathf.Clamp01(rightWeight), leftHips * Mathf.Clamp01(leftWeight), rightHips * Mathf.Clamp01(rightWeight));
+            PlaceArm(shape, build, ArmSide.Left, left, middle, torso, leftWeight, folded, leftHips, leftArm, pose, into);
+            PlaceArm(shape, build, ArmSide.Right, right, middle, torso, rightWeight, folded, rightHips, rightArm, pose, into);
+            return contacts;
         }
 
         /// <summary>
@@ -191,7 +211,7 @@ namespace VirtualVessel.Avatar
             return top.Then(shape, side.ShoulderBone, pose[side.Shoulder]).Then(shape, side.UpperArmBone, pose[side.UpperArm]).At;
         }
 
-        private static void PlaceArm(AvatarBodyShape shape, Build build, ArmSide side, Vector3 shoulder, Vector3 middle, Quaternion torso, float weight, BodyTarget pose, BodyTarget into)
+        private static void PlaceArm(AvatarBodyShape shape, Build build, ArmSide side, Vector3 shoulder, Vector3 middle, Quaternion torso, float weight, float folded, float hips, Seen seen, BodyTarget pose, BodyTarget into)
         {
             if (weight <= 0f || !shape.Has(side.LowerArmBone) || !shape.Has(side.HandBone))
             {
@@ -199,19 +219,35 @@ namespace VirtualVessel.Avatar
             }
 
             Vector3 rest = PoseRetargeting.RestDirection(side.IsLeft);
-            Quaternion fromTorso = Quaternion.Inverse(torso);
             Vector3 tracked = pose[side.UpperArm] * rest;
-            Vector3 wrist = PersonWrist(side.IsLeft, fromTorso * tracked, fromTorso * (pose[side.LowerArm] * rest));
-            float share = Mathf.Clamp01(weight) * Nearness(wrist) * Bent(tracked, pose[side.LowerArm] * rest);
+            Vector3 wrist = seen.Wrist;
+            float contact = Mathf.Max(folded, hips);
+            float share = Mathf.Clamp01(weight) * Mathf.Max(Nearness(wrist) * Bent(seen.Upper, seen.Lower), contact);
             if (share <= 0f)
             {
                 return;
             }
 
-            var mapped = new Vector3(wrist.x * build.Width, wrist.y * build.Torso / TorsoShare, build.ChestZ + Depth(wrist.z, build, shape.Arm(side.IsLeft).LowerRadius));
+            // Folded, the wrist reaches past the middle toward the other elbow.
+            float crossed = side.IsLeft ? Mathf.Max(wrist.x, ArmContact.CrossShare) : Mathf.Min(wrist.x, -ArmContact.CrossShare);
+            wrist.x = Mathf.Lerp(wrist.x, crossed, folded);
+            float forearmRadius = shape.Arm(side.IsLeft).LowerRadius;
+            var mapped = new Vector3(wrist.x * build.Width, wrist.y * build.Torso / TorsoShare, build.ChestZ + Depth(wrist.z, build, forearmRadius));
+            Vector3 hint = tracked;
+            if (hips > 0f)
+            {
+                // On the hips, the wrist at the side of the hips' top band, out by the wrist's thickness, and
+                // the elbow out to the side and a little back.
+                float sideX = (side.IsLeft ? -1f : 1f) * (build.HipsHalfWidth + forearmRadius);
+                mapped.x = Mathf.Lerp(mapped.x, build.HipsX + sideX, hips);
+                mapped.z = Mathf.Lerp(mapped.z, build.HipsZ, hips);
+                Vector3 outward = torso * new Vector3(side.IsLeft ? -1f : 1f, 0f, -0.4f).normalized;
+                hint = Vector3.Slerp(tracked, outward, hips);
+            }
+
             Vector3 upperRest = shape.Rest(side.LowerArmBone) - shape.Rest(side.UpperArmBone);
             Vector3 lowerRest = shape.Rest(side.HandBone) - shape.Rest(side.LowerArmBone);
-            if (!(Reach(shoulder, middle + (torso * mapped), upperRest.magnitude, lowerRest.magnitude, tracked) is (Vector3 upper, Vector3 lower) reached))
+            if (!(Reach(shoulder, middle + (torso * mapped), upperRest.magnitude, lowerRest.magnitude, hint) is (Vector3 upper, Vector3 lower) reached))
             {
                 return;
             }
@@ -225,15 +261,45 @@ namespace VirtualVessel.Avatar
             into[side.Hand] = lowerTurn * pose[side.Hand];
         }
 
+        /// <summary>One tracked arm in the torso's frame: its upper arm, forearm, and the person's wrist.</summary>
+        private readonly struct Seen
+        {
+            private Seen(Vector3 upper, Vector3 lower, Vector3 wrist)
+            {
+                Upper = upper;
+                Lower = lower;
+                Wrist = wrist;
+            }
+
+            public Vector3 Upper { get; }
+
+            public Vector3 Lower { get; }
+
+            public Vector3 Wrist { get; }
+
+            public static Seen Of(ArmSide side, BodyTarget pose, Quaternion torso)
+            {
+                Vector3 rest = PoseRetargeting.RestDirection(side.IsLeft);
+                Quaternion fromTorso = Quaternion.Inverse(torso);
+                Vector3 upper = fromTorso * (pose[side.UpperArm] * rest);
+                Vector3 lower = fromTorso * (pose[side.LowerArm] * rest);
+                return new Seen(upper, lower, PersonWrist(side.IsLeft, upper, lower));
+            }
+        }
+
         /// <summary>The avatar's body as the placement maps onto it, from the reference pose.</summary>
         private readonly struct Build
         {
-            private Build(float width, float torso, float chestDepth, float chestZ)
+            private Build(float width, float torso, float chestDepth, float chestZ, bool hasHips, float hipsX, float hipsZ, float hipsHalfWidth)
             {
                 Width = width;
                 Torso = torso;
                 ChestDepth = chestDepth;
                 ChestZ = chestZ;
+                HasHips = hasHips;
+                HipsX = hipsX;
+                HipsZ = hipsZ;
+                HipsHalfWidth = hipsHalfWidth;
             }
 
             /// <summary>The distance between the upper arms' bones.</summary>
@@ -247,6 +313,18 @@ namespace VirtualVessel.Avatar
 
             /// <summary>How far the chest's middle is in front of the shoulders'.</summary>
             public float ChestZ { get; }
+
+            /// <summary>Whether the hips' top band was measured, for hands on the hips.</summary>
+            public bool HasHips { get; }
+
+            /// <summary>The middle of the hips' top band across, from the shoulders' middle.</summary>
+            public float HipsX { get; }
+
+            /// <summary>The middle of the hips' top band front to back, from the shoulders' middle.</summary>
+            public float HipsZ { get; }
+
+            /// <summary>Half the width of the hips' top band.</summary>
+            public float HipsHalfWidth { get; }
 
             public static Build Of(AvatarBodyShape shape)
             {
@@ -271,7 +349,11 @@ namespace VirtualVessel.Avatar
                     }
                 }
 
-                return new Build(width, middle.y - hips, depth, chestZ);
+                // The top band of the hips: the waist and hips the hands rest on.
+                bool hasHips = shape.Hips(0) is PartShape;
+                Vector3 band = hasHips ? shape.Rest(AvatarBone.Hips) + shape.Hips(0).Value.Center - middle : Vector3.zero;
+                float halfWidth = hasHips ? shape.Hips(0).Value.Radii.x : 0f;
+                return new Build(width, middle.y - hips, depth, chestZ, hasHips, band.x, band.z, halfWidth);
             }
         }
     }
