@@ -11,6 +11,7 @@ namespace VirtualVessel.Avatar.Tests
         private const float Width = 0.2f;
         private const float Torso = 0.43f;
         private const float ChestDepth = 0.09f;
+        private const float ForearmRadius = 0.04f;
 
         [Test]
         public void FoldedArms_PutTheHand_AtTheSameShareOfTheAvatarsBody()
@@ -25,9 +26,10 @@ namespace VirtualVessel.Avatar.Tests
 
             ArmPlacement.Apply(shape, pose, 0f, 1f, placed);
 
-            // Across and up and down, the same shares of the width and the torso; in front, the chest's surface
-            // and the distance past it for the avatar's width.
-            var expected = new Vector3(person.x * Width, 1.38f + (person.y * Torso / 1.4f), ChestDepth + ((person.z - 0.33f) * Width));
+            // Across and up and down, the same shares of the width and the torso; in front, in the room for
+            // folded forearms, out to the forearm's thickness from the chest's surface.
+            Assert.That(person.z, Is.InRange(0.33f, 0.63f), "In the room for folded forearms.");
+            var expected = new Vector3(person.x * Width, 1.38f + (person.y * Torso / 1.4f), ChestDepth + (ForearmRadius * (person.z - 0.33f) / 0.3f));
             Assert.That(Vector3.Distance(Wrist(placed), expected), Is.LessThan(0.001f), $"{Wrist(placed)} vs {expected}");
             Assert.That(Wrist(placed).y, Is.LessThan(Wrist(pose).y + 0.05f).And.GreaterThan(Wrist(pose).y), "Higher than pointing alone puts it on the longer torso.");
             AssertSame(placed[UpperBodyBone.LeftUpperArm], pose[UpperBodyBone.LeftUpperArm], "The other arm, weight 0, as it was.");
@@ -140,7 +142,7 @@ namespace VirtualVessel.Avatar.Tests
                 Bone(left ? AvatarBone.LeftHand : AvatarBone.RightHand, side * ((Width * 0.5f) + 0.48f), 1.38f);
             }
 
-            var arm = new ArmShape(0.045f, 0.04f, 0.15f, 0.03f);
+            var arm = new ArmShape(0.045f, ForearmRadius, 0.15f, 0.03f);
             PartShape?[] torso =
             {
                 null,

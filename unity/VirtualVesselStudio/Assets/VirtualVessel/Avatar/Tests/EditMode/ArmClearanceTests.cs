@@ -120,6 +120,46 @@ namespace VirtualVessel.Avatar.Tests
         }
 
         [Test]
+        public void TheForearmInFront_TurnsAtTheElbow_WhenThatClears()
+        {
+            // The left forearm across the chest, its hand over the right forearm near the right elbow; the
+            // forearms themselves apart. A person's forearm in front lies over the other arm from its elbow.
+            AvatarBodyShape shape = Shape(s_headRadii);
+            BodyTarget pose = Arms(
+                new Vector3(0f, -0.9f, 0.6f), new Vector3(1f, 0f, 0f),
+                new Vector3(0.4f, -0.9f, 0.5f), new Vector3(-1f, -0.9f, 0.15f));
+            Assert.That(ArmClearance.Crosses(shape, pose, Quaternion.identity, Quaternion.identity), Is.True, "The hand in the other forearm as tracked.");
+            var cleared = new BodyTarget();
+
+            ArmClearance.ClearanceSides sides = ArmClearance.Apply(shape, pose, Quaternion.identity, Quaternion.identity, default, false, cleared);
+
+            Assert.That(sides.Crossing, Is.EqualTo(1));
+            Assert.That(ArmClearance.Crosses(shape, cleared, Quaternion.identity, Quaternion.identity), Is.False);
+            AssertSame(cleared[UpperBodyBone.LeftUpperArm], ClearedAlone(shape, pose)[UpperBodyBone.LeftUpperArm], "The elbow stays.");
+            Assert.That((cleared[UpperBodyBone.LeftLowerArm] * Vector3.left).z, Is.GreaterThan((pose[UpperBodyBone.LeftLowerArm] * Vector3.left).z), "The forearm comes forward.");
+            AssertSeenAlike(cleared, pose, UpperBodyBone.LeftLowerArm);
+        }
+
+        [Test]
+        public void TheHandBehind_TucksUnderTheArmInFront()
+        {
+            // The right forearm low and back, its hand up at the left elbow, as folded arms hold each other.
+            AvatarBodyShape shape = Shape(s_headRadii);
+            BodyTarget pose = Arms(
+                new Vector3(0f, -0.9f, 0.6f), new Vector3(1f, 0f, 0.35f),
+                new Vector3(0.3f, -1f, 0.35f), new Vector3(-1f, -0.6f, 0.3f));
+            pose[UpperBodyBone.RightHand] = Quaternion.FromToRotation(Vector3.right, new Vector3(-0.5f, 0.87f, 0f).normalized);
+            Assert.That(ArmClearance.Crosses(shape, pose, Quaternion.identity, Quaternion.identity), Is.True, "The hand at the other elbow as tracked.");
+            var cleared = new BodyTarget();
+
+            ArmClearance.Apply(shape, pose, Quaternion.identity, Quaternion.identity, default, false, cleared);
+
+            BodyTarget alone = ClearedAlone(shape, pose);
+            AssertSame(cleared[UpperBodyBone.LeftUpperArm], alone[UpperBodyBone.LeftUpperArm], "The arm in front is not pushed off the hand.");
+            AssertSame(cleared[UpperBodyBone.LeftLowerArm], alone[UpperBodyBone.LeftLowerArm]);
+        }
+
+        [Test]
         public void HandsClaspedTogether_AreNotPushedApart()
         {
             // Palms together in front of the chest: the forearms point inward and forward, the hands meet at 45°.
@@ -466,6 +506,18 @@ namespace VirtualVessel.Avatar.Tests
         /// Both arms folded: the upper arms down and forward, the forearms across the front of the chest, the
         /// left one a little higher so they cross, each at its own share of forward lean.
         /// </summary>
+        private static BodyTarget Arms(Vector3 leftUpper, Vector3 leftFore, Vector3 rightUpper, Vector3 rightFore)
+        {
+            var pose = new BodyTarget();
+            pose[UpperBodyBone.LeftUpperArm] = Quaternion.FromToRotation(Vector3.left, leftUpper.normalized);
+            pose[UpperBodyBone.LeftLowerArm] = Quaternion.FromToRotation(Vector3.left, leftFore.normalized);
+            pose[UpperBodyBone.LeftHand] = pose[UpperBodyBone.LeftLowerArm];
+            pose[UpperBodyBone.RightUpperArm] = Quaternion.FromToRotation(Vector3.right, rightUpper.normalized);
+            pose[UpperBodyBone.RightLowerArm] = Quaternion.FromToRotation(Vector3.right, rightFore.normalized);
+            pose[UpperBodyBone.RightHand] = pose[UpperBodyBone.RightLowerArm];
+            return pose;
+        }
+
         private static BodyTarget Folded(float leftForward, float rightForward)
         {
             var pose = new BodyTarget();

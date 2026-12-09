@@ -317,10 +317,11 @@ namespace VirtualVessel.Avatar
         /// <summary>
         /// Keeps the forearms from passing through each other: when the forearms cross, or a hand crosses the
         /// other's forearm, the arm in front where they meet comes forward until it is clear (<see cref="Turn{T}"/>,
-        /// forward only): its upper arm about the shoulder, carrying the forearm unturned, as folded arms meet
-        /// near the elbows where no turn at the elbow would clear; then, if still needed, its forearm about the
-        /// elbow. On the camera's image both arms point where they did. The hands are not tested against each
-        /// other, nor against the end of the other forearm by the wrist: hands clasped together do meet. The arm in front is
+        /// forward only): its forearm about the elbow, or, when that alone does not clear, its upper arm about
+        /// the shoulder, carrying the forearm unturned, then the forearm for what is left. On the camera's
+        /// image both arms point where they did. The hands are not tested against each other, nor against the
+        /// end of the other forearm by the wrist: hands clasped together do meet. The hand of the arm behind
+        /// does not move the arm in front: in folded arms it is tucked under it. The arm in front is
         /// kept from <paramref name="previous"/> (1 left, -1 right, 0 none) until the other is clearly ahead.
         /// Returns the arm in front, or 0 when the arms do not meet.
         /// </summary>
@@ -351,12 +352,21 @@ namespace VirtualVessel.Avatar
             ArmShape otherThickness = front > 0 ? rightThickness : leftThickness;
             Vector3 otherElbow = other.Shoulder + other.UpperArm;
 
-            var whole = new CrossTest(moving.Shoulder, moving.UpperArm, moving.Forearm, moving.Hand, movingThickness, otherElbow, other.Forearm, other.Hand, otherThickness);
-            Quaternion turn = Turn(whole, 1, frontOnly: true, out _);
-            into[side.UpperArm] = turn * into[side.UpperArm];
-
-            var forearm = new CrossTest(moving.Shoulder + (turn * moving.UpperArm), Vector3.zero, moving.Forearm, moving.Hand, movingThickness, otherElbow, other.Forearm, other.Hand, otherThickness);
+            // The forearm first, about the elbow, as a person's folded forearm in front lies over the other
+            // arm from its elbow at the side; only when that alone does not clear (the other hand at this
+            // elbow), the upper arm about the shoulder, then the forearm for what is left.
+            var forearm = new CrossTest(moving.Shoulder + moving.UpperArm, Vector3.zero, moving.Forearm, moving.Hand, movingThickness, otherElbow, other.Forearm, other.Hand, otherThickness);
             Quaternion foreTurn = Turn(forearm, 1, frontOnly: true, out _);
+            Quaternion turn = Quaternion.identity;
+            if (forearm.Hits(foreTurn, out _))
+            {
+                var whole = new CrossTest(moving.Shoulder, moving.UpperArm, moving.Forearm, moving.Hand, movingThickness, otherElbow, other.Forearm, other.Hand, otherThickness);
+                turn = Turn(whole, 1, frontOnly: true, out _);
+                forearm = new CrossTest(moving.Shoulder + (turn * moving.UpperArm), Vector3.zero, moving.Forearm, moving.Hand, movingThickness, otherElbow, other.Forearm, other.Hand, otherThickness);
+                foreTurn = Turn(forearm, 1, frontOnly: true, out _);
+            }
+
+            into[side.UpperArm] = turn * into[side.UpperArm];
             into[side.LowerArm] = foreTurn * into[side.LowerArm];
             into[side.Hand] = foreTurn * into[side.Hand];
             return front;
@@ -367,7 +377,7 @@ namespace VirtualVessel.Avatar
         /// other's forearm, each forearm short of its wrist: two hands meeting, or wrists side by side, do not
         /// count (hands clasped together), while folded arms cross well before the wrists.
         /// </summary>
-        private static bool Crosses(Vector3 elbow, Vector3 forearm, Vector3 hand, ArmShape thickness, Vector3 otherElbow, Vector3 otherForearm, Vector3 otherHand, ArmShape otherThickness, float margin)
+        private static bool Crosses(Vector3 elbow, Vector3 forearm, Vector3 hand, ArmShape thickness, Vector3 otherElbow, Vector3 otherForearm, Vector3 otherHand, ArmShape otherThickness, float margin, bool otherHandTucked = false)
         {
             Vector3 wrist = elbow + forearm;
             Vector3 otherWrist = otherElbow + otherForearm;
@@ -375,7 +385,7 @@ namespace VirtualVessel.Avatar
             Vector3 otherShortWrist = otherElbow + (otherForearm * ForearmShare);
             return Meet(elbow, shortWrist, thickness.LowerRadius + margin, otherElbow, otherShortWrist, otherThickness.LowerRadius)
                 || Meet(wrist, wrist + hand, thickness.HandRadius + margin, otherElbow, otherShortWrist, otherThickness.LowerRadius)
-                || Meet(elbow, shortWrist, thickness.LowerRadius + margin, otherWrist, otherWrist + otherHand, otherThickness.HandRadius);
+                || (!otherHandTucked && Meet(elbow, shortWrist, thickness.LowerRadius + margin, otherWrist, otherWrist + otherHand, otherThickness.HandRadius));
         }
 
         /// <summary>Whether two capsules, each a segment and a radius, overlap. Pure.</summary>
@@ -815,8 +825,8 @@ namespace VirtualVessel.Avatar
             {
                 center = _otherElbow + (_otherForearm * 0.5f);
                 return _upperArm.sqrMagnitude > 0f
-                    ? Crosses(Pivot + (turn * _upperArm), _forearm, _hand, _thickness, _otherElbow, _otherForearm, _otherHand, _otherThickness, CrossMarginMeters)
-                    : Crosses(Pivot, turn * _forearm, turn * _hand, _thickness, _otherElbow, _otherForearm, _otherHand, _otherThickness, CrossMarginMeters);
+                    ? Crosses(Pivot + (turn * _upperArm), _forearm, _hand, _thickness, _otherElbow, _otherForearm, _otherHand, _otherThickness, CrossMarginMeters, otherHandTucked: true)
+                    : Crosses(Pivot, turn * _forearm, turn * _hand, _thickness, _otherElbow, _otherForearm, _otherHand, _otherThickness, CrossMarginMeters, otherHandTucked: true);
             }
         }
 

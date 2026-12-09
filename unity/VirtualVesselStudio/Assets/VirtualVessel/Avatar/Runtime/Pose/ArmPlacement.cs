@@ -163,16 +163,27 @@ namespace VirtualVessel.Avatar
 
         /// <summary>
         /// How far in front of the avatar's chest's middle a person's wrist <paramref name="z"/> in front of
-        /// theirs goes: within the chest, the same share of its depth, so a hand on it is on the avatar's; out
-        /// of it, the same distance from its surface for the avatar's build, as the forearms are.
+        /// theirs goes: within the chest, the same share of its depth, so a hand on it is on the avatar's; in
+        /// the room for folded forearms in front of it (<see cref="FoldedShare"/>), out to the forearm's
+        /// thickness from its surface, so forearms folded on the person's chest lie on the avatar's; farther,
+        /// the same distance from there for the avatar's build.
         /// </summary>
-        private static float Depth(float z, Build build)
+        private static float Depth(float z, Build build, float forearmRadius)
         {
             float inside = Mathf.Abs(z);
-            float depth = inside <= ChestDepthShare
-                ? inside * build.ChestDepth / ChestDepthShare
-                : build.ChestDepth + ((inside - ChestDepthShare) * build.Width);
-            return z < 0f ? -depth : depth;
+            if (inside <= ChestDepthShare)
+            {
+                return z * build.ChestDepth / ChestDepthShare;
+            }
+
+            if (z < 0f)
+            {
+                return -(build.ChestDepth + ((inside - ChestDepthShare) * build.Width));
+            }
+
+            return inside <= ChestDepthShare + FoldedShare
+                ? build.ChestDepth + (forearmRadius * (inside - ChestDepthShare) / FoldedShare)
+                : build.ChestDepth + forearmRadius + ((inside - ChestDepthShare - FoldedShare) * build.Width);
         }
 
         private static Vector3 Shoulder(AvatarBodyShape shape, PoseChain top, ArmSide side, BodyTarget pose)
@@ -197,7 +208,7 @@ namespace VirtualVessel.Avatar
                 return;
             }
 
-            var mapped = new Vector3(wrist.x * build.Width, wrist.y * build.Torso / TorsoShare, build.ChestZ + Depth(wrist.z, build));
+            var mapped = new Vector3(wrist.x * build.Width, wrist.y * build.Torso / TorsoShare, build.ChestZ + Depth(wrist.z, build, shape.Arm(side.IsLeft).LowerRadius));
             Vector3 upperRest = shape.Rest(side.LowerArmBone) - shape.Rest(side.UpperArmBone);
             Vector3 lowerRest = shape.Rest(side.HandBone) - shape.Rest(side.LowerArmBone);
             if (!(Reach(shoulder, middle + (torso * mapped), upperRest.magnitude, lowerRest.magnitude, tracked) is (Vector3 upper, Vector3 lower) reached))
