@@ -39,17 +39,27 @@ namespace VirtualVessel.Avatar
         /// </summary>
         public static float NextPresence(float presence, bool usable, double lostSeconds, float elapsedSeconds)
         {
+            return NextPresence(presence, usable, lostSeconds, elapsedSeconds, HoldSeconds, FadeOutSeconds);
+        }
+
+        /// <summary>
+        /// The next presence with its own times: up over <see cref="FadeInSeconds"/> while tracked, held for
+        /// <paramref name="holdSeconds"/> after the part is lost (infinity to keep it), then down over
+        /// <paramref name="fadeOutSeconds"/>.
+        /// </summary>
+        public static float NextPresence(float presence, bool usable, double lostSeconds, float elapsedSeconds, double holdSeconds, double fadeOutSeconds)
+        {
             if (usable)
             {
                 return Mathf.Min(1f, presence + (float)(elapsedSeconds / FadeInSeconds));
             }
 
-            if (lostSeconds <= HoldSeconds)
+            if (lostSeconds <= holdSeconds)
             {
                 return presence;
             }
 
-            return Mathf.Max(0f, presence - (float)(elapsedSeconds / FadeOutSeconds));
+            return Mathf.Max(0f, presence - (float)(elapsedSeconds / fadeOutSeconds));
         }
 
         /// <summary>

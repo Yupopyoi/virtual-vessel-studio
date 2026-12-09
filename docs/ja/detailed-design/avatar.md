@@ -545,8 +545,12 @@ VRMには、作者がアバターの使い方の条件を書く（アバター�
 - 肩は、水平より上げた腕のときだけ、上げた分の25%（最大20°）上がる。
 - 見えていない関節は使わない（`BodyPose.IsSeen`：Visibilityが0.5以上で、カメラの画像の中、Tracking詳細設計8.4）。両肩が見えれば胴を、肩と肘で上腕を動かす。手首が見えていれば、画像の外の肘はMediaPipeの推定を使う（`BodyPose.IsArmSeen`。上半身を映すカメラでは、手を上げている間に肘が切れやすいため。利用者の要望、2026-10-30）。手首は前腕の向きだけに使う。
 - 手首が隠れている間（頭の後ろ等）は、上腕は肘を向いて前のねじれを保ち、前腕は最後に見えた曲がりを保つ（`PoseRetargeting.WithoutWrist`）。
-- 肘が画像の中にあり、手首が画像の外にある間は、前腕は曲がりを0.5秒保ち、その後1秒かけて上腕に沿ってまっすぐに戻り、手首が画像に戻ると0.2秒で戻る（`BodyMotion.LeftArmPresence.Forearm`、`RightArmPresence.Forearm`、8.4）。
-- 見失った腕（肩が見えない、または肘と手首の両方が見えない）は、Tポーズではなく、胴から下ろした姿勢（既定で水平から70°下）に戻る。Profileの`pose.armDownAngle`はまだない（17章）。
+- 肘が画像の中にあり、手首が画像の外にある間は、前腕は曲がりを0.5秒保ち、その後1秒かけて上腕に沿ってまっすぐに戻り（最後の形による別の時間は下記）、手首が画像に戻ると0.2秒で戻る（`BodyMotion.LeftArmPresence.Forearm`、`RightArmPresence.Forearm`、8.4）。
+- 見失った腕（肩が見えない、または肘と手首の両方が見えない）は、最後に見えた形で扱いを決める（`BodyMotion.Lost`、利用者の決定、2026-12-09）。手首が画像の外にある前腕も同じとする。
+  - 曲げていて（上腕と前腕の間が45°以上、7.10と同じくなめらかに効く）、手首が肩より下で胴の周りにあるとき（肩の中央から肩幅の割合で、左右1.5以内、下0.25〜1.8、前1.2以内、後ろ0.8以内）は、体がトラッキングされている間その形を保つ。腕組みや腰に手がこれに当たる。組んだ腕は組んだままカメラ画像の下に出る（2026-12-08の利用者の記録で、肘は42%、手首は63%のFrame）。下ろすと、1〜2秒ごとに下がっては戻った。トラッキングがなくなると休みの姿勢になる。
+  - 下から45°以内に垂らしているとき、または画像の下に出たとき（肘か手首が画像より下）は、0.5秒保ち、1秒かけて下ろす。画像の外へ下ろした腕と同じである。
+  - 横、上、前に出ているときは、2秒保ち、2秒かけて下ろす。
+- 下ろす先は、Tポーズではなく、胴から下ろした姿勢（既定で水平から70°下）である。Profileの`pose.armDownAngle`はまだない（17章）。
 - 鏡写しでは、計算の前に本人の左右を入れ替え、X = 0の面で反転する（`PoseRetargeting.Joint`）。見えているかは本人の側で読む。
 - 下半身はトラッキングでは動かさず、腕を下ろした基準姿勢に、立っているときの小さな動き（呼吸、重心の移動、腰の追従。7.9）を足す。
 
@@ -885,7 +889,7 @@ public sealed class AvatarSettings
 
 腕どうしと腰の当たり、手の置き場所のTest（2026-12-08）：`ArmClearanceTests`（EditMode。交差した前腕は片方がもう片方の前を通り、カメラからは同じに見える、前側の前腕は避けられるなら肘で回す、後ろの手は前の腕の下に入る、組んだ手は離さない、広いスカートへ垂れる手は肘で横へ出し奥行きでは回さない、スカートの前に入る手は前へ出す、出す向きは別の面がはっきり近くなるまで保つ、腰と太ももは隙間なく積んだ帯で測りスカートとともに広がる）、`ArmPlacementTests`（EditMode。組んだ腕の手をアバターの体の同じ割合の所へ置く、体から離れた腕・トラッキングされていない腕・真っすぐ垂らした腕はそのまま、近さは15cmから5cmへなめらかに効く、届かせる計算は骨の長さを保ちヒントの側へ曲げる）、`VrmLoaderTests.Body_KeepsTheArmsOutOfTheHeadAndTorso`（3体のモデルの腰の帯を記録に出す）。
 
-段階5で作ったTest：`AvatarBodyTests`（EditMode。腕を横、下、前へ、肘を前や上へ曲げる、鏡写し、胴の傾きと上限、肩の上がり方、見えない腕、見失った腕を保ってから下ろす、手首が隠れても前腕の曲がりを保つ、Trackingがないときの基準の姿勢、`AvatarController`と首）、`AvatarRecordingTests`（EditMode、Explicit。開発者の記録で）、`VrmLoaderTests.Body_PointsTheModelsOwnArms_AndAppliesWithinItsBudget`（実際のモデルで、腕と前腕の骨が観測の向きを向くこと、適用の時間）。
+段階5で作ったTest：`AvatarBodyTests`（EditMode。腕を横、下、前へ、肘を前や上へ曲げる、鏡写し、胴の傾きと上限、肩の上がり方、見えない腕、見失った腕を保ってから下ろす（2026-12-09から最後の形による：下に垂らした腕、横に出た腕、組んだ腕）、手首が隠れても前腕の曲がりを保つ、Trackingがないときの基準の姿勢、`AvatarController`と首）、`AvatarRecordingTests`（EditMode、Explicit。開発者の記録で）、`VrmLoaderTests.Body_PointsTheModelsOwnArms_AndAppliesWithinItsBudget`（実際のモデルで、腕と前腕の骨が観測の向きを向くこと、適用の時間）。
 
 段階4で作ったTest：`AvatarFaceTests`（EditMode。応答の曲線、部位ごとの決まりの適用と部位ごとの値（閉じた笑顔で目は閉じない、いとえ、眉）、Expression Signal（感情、目、口、左右、中立、部位ごとと顔全体で同じ値）、両目とウインク、口の配分と閉じた口、感情、視線、調整、頭の鏡写しと上限、補間と見失ったとき、まばたきの置き換え、`AvatarController`）、`AvatarServiceTests`（Trackingからの頭の向き、鏡写しの設定、調整の反映と保存）、`VrmLookTests`（視線の割合から角度）、`VrmLoaderTests.Face_TurnsTheHead_MovesTheFace_AndAppliesWithinItsBudget`（実際のモデルで頭、表情、視線、適用の時間）。UIは`AvatarCardPanelTests`（表情の調整のCard）、`LiveSetupPanelTests`（動きの速さ）。
 
