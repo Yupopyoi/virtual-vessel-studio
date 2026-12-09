@@ -37,7 +37,7 @@ namespace VirtualVessel.Avatar.Mmd
             // Measured in the T pose, before anything poses it (avatar detailed design 7.6).
             _rig.ResetPose();
             _rig.Apply();
-            BodyShape = AvatarBodyMeasure.Measure(root.transform, rig.BoneTransform, rig.BoneTransform);
+            BodyShape = AvatarBodyMeasure.Measure(root.transform, rig.BoneTransform, rig.BoneTransform, sways: _springs.Moves);
         }
 
         public Transform Root => _root != null ? _root.transform : null;
