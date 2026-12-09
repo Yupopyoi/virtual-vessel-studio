@@ -270,6 +270,45 @@ namespace VirtualVessel.Avatar.Tests
         }
 
         [Test]
+        public void Interval_IsTheStretchedAverageOfTheLatestOnes_WithinTheBounds()
+        {
+            Assert.That(MotionTiming.Interval(false, 10.2, 10.0, 4), Is.EqualTo(0.05 * MotionTiming.IntervalStretch).Within(1e-9));
+            Assert.That(MotionTiming.Interval(true, 10.2, 10.0, 4), Is.EqualTo(MotionTiming.MinInterval), "Nothing to move from.");
+            Assert.That(MotionTiming.Interval(false, 10.0, 10.0, 0), Is.EqualTo(MotionTiming.MinInterval));
+            Assert.That(MotionTiming.Interval(false, 12.0, 10.0, 1), Is.EqualTo(MotionTiming.MaxInterval), "A long pause does not drag.");
+        }
+
+        [Test]
+        public void Clock_OnObservationsUnevenlyTimed_MovesAsFastAfterAShortGapAsAfterALongOne()
+        {
+            // Times 70 and 25 ms apart in turn, as on the user's recording of 2026-12-09.
+            var clock = new ObservationClock();
+            double observed = 0.0;
+            double now = 0.0;
+            float afterShort = 0f;
+            float afterLong = 0f;
+            for (int i = 0; i < 12; i++)
+            {
+                observed += i % 2 == 0 ? 0.07 : 0.025;
+                now += 0.05;
+                clock.Tick(now);
+                clock.Arrive(i == 0, observed, now);
+                float progress = clock.Progress(now);
+                if (i % 2 == 0)
+                {
+                    afterLong = progress;
+                }
+                else
+                {
+                    afterShort = progress;
+                }
+            }
+
+            Assert.That(afterShort, Is.EqualTo(afterLong).Within(0.01f));
+            Assert.That(afterShort, Is.LessThan(0.9f), "the move lasts about one average interval, not the 25 ms since the one before");
+        }
+
+        [Test]
         public void Motion_At60Frames_On30ObservationsASecond_TurnsTheHeadEveryFrame_Evenly()
         {
             var motion = new FaceMotion(ExpressionMapping.Default);
@@ -316,12 +355,13 @@ namespace VirtualVessel.Avatar.Tests
             Assert.That(motion.Current[AvatarExpression.Aa], Is.EqualTo(1f).Within(Tolerance));
             AssertSame(motion.Current.Head, Quaternion.AngleAxis(20f, Vector3.up));
 
-            // The next observation, 0.1 s later, is reached over that interval, timed from the last frame.
+            // The next observation, 0.1 s later, is reached over that interval stretched, timed from the last frame.
             face[FaceShape.JawOpen] = 0f;
             face.Timestamp = 1.1;
+            float move = (float)(0.1 * MotionTiming.IntervalStretch);
             motion.Update(face, false, 1.25);
-            Assert.That(motion.Current[AvatarExpression.Aa], Is.EqualTo(0.5f).Within(Tolerance), "Already a frame's share when it arrives.");
-            motion.Update(face, false, 1.30);
+            Assert.That(motion.Current[AvatarExpression.Aa], Is.EqualTo(1f - (0.05f / move)).Within(Tolerance), "Already a frame's share when it arrives.");
+            motion.Update(face, false, 1.2 + move);
             Assert.That(motion.Current[AvatarExpression.Aa], Is.EqualTo(0f).Within(Tolerance));
 
             // Lost: held for 0.5 s after the last observation, then back to neutral over 1 s.

@@ -62,13 +62,36 @@ namespace VirtualVessel.Avatar
             return Mathf.Max(0f, presence - (float)(elapsedSeconds / fadeOutSeconds));
         }
 
+        /// <summary>How many of the latest intervals between observations the move is timed by.</summary>
+        public const int IntervalSpan = 4;
+
+        /// <summary>
+        /// How much longer than the average interval the move takes, so it is still going when the next
+        /// observation comes a little late instead of standing still until it does.
+        /// </summary>
+        public const double IntervalStretch = 1.3;
+
         /// <summary>
         /// The interval to move over toward an observation taken at <paramref name="observedAt"/>: the
-        /// time since the one before, within the bounds; the shortest when there is none to move from.
+        /// average time between the observations since <paramref name="earlierObservedAt"/>,
+        /// <paramref name="gaps"/> observations before it, times <see cref="IntervalStretch"/>, within the
+        /// bounds; the shortest when there is none to move from.
         /// </summary>
-        public static double Interval(bool fresh, double observedAt, double previousObservedAt)
+        /// <remarks>
+        /// Not the time since the one before alone: on the user's recording of 2026-12-09 the camera gave
+        /// about 18 images a second, but their times often came 70 and 25 ms apart in turn, so the arm dashed to an
+        /// observation in 25 ms, stood still until the next, and jumped up to 9 cm a frame in fast swings.
+        /// Averaged and stretched, the largest jump there was 5 cm, the frames standing still in fast swings
+        /// were halved twice, and the avatar followed about 8 ms later.
+        /// </remarks>
+        public static double Interval(bool fresh, double observedAt, double earlierObservedAt, int gaps)
         {
-            return fresh ? MinInterval : Math.Min(MaxInterval, Math.Max(MinInterval, observedAt - previousObservedAt));
+            if (fresh || gaps <= 0)
+            {
+                return MinInterval;
+            }
+
+            return Math.Min(MaxInterval, Math.Max(MinInterval, IntervalStretch * (observedAt - earlierObservedAt) / gaps));
         }
     }
 }
