@@ -103,6 +103,7 @@ namespace VirtualVessel.Avatar
             _face.Update(frame?.Face, mirror, now);
             _body.Update(frame?.Body, mirror, now);
             _hands.Update(frame, mirror, now);
+            _hands.FollowForearms(_body.Current);
             FaceTarget face = _face.Current;
 
             // The hands, inferred apart from the body, turn on the arms the body set; a hand near the body

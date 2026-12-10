@@ -130,6 +130,31 @@ namespace VirtualVessel.Avatar.Tests
         }
 
         [Test]
+        public void ALostHand_IsCarriedByItsForearm_AndASeenOneIsNot()
+        {
+            var frame = new TrackingFrame();
+            var motion = new HandMotion();
+            var body = new BodyTarget();
+            Quaternion palmUp = Quaternion.LookRotation(Vector3.right, Vector3.down);
+            Hand(frame.RightHand, palmUp, 1.0);
+            motion.Update(frame, mirror: false, now: 1.0);
+            motion.FollowForearms(body);
+            motion.Update(frame, mirror: false, now: 1.3);
+            body[UpperBodyBone.RightLowerArm] = Quaternion.AngleAxis(30f, Vector3.forward);
+            motion.FollowForearms(body);
+            AssertSame(motion.RightPalm, palmUp, "Seen: as tracked.");
+
+            frame.RightHand.Status = TrackingStatus.Lost;
+            Quaternion swing = Quaternion.AngleAxis(-70f, Vector3.forward);
+            motion.Update(frame, mirror: false, now: 1.35);
+            body[UpperBodyBone.RightLowerArm] = swing * body[UpperBodyBone.RightLowerArm];
+            motion.FollowForearms(body);
+            AssertSame(motion.RightPalm, swing * palmUp, "Lost: turned with the forearm.");
+            motion.Update(frame, mirror: false, now: 1.4);
+            AssertSame(motion.RightPalm, swing * palmUp, "And held there.");
+        }
+
+        [Test]
         public void AShownPalm_TurnsAtMostItsSpeed()
         {
             var frame = new TrackingFrame();

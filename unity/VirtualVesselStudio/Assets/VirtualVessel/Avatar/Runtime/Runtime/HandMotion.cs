@@ -60,6 +60,23 @@ namespace VirtualVessel.Avatar
             _right.Update(frame == null ? null : HandRetargeting.PersonHand(frame, ArmSide.Right, mirror), mirror, now, Tuning);
         }
 
+        /// <summary>
+        /// Carries each hand not seen this frame along with its forearm's turn since the last frame, so a
+        /// lost hand keeps its bend at the wrist instead of its direction in the root's space. Called once a
+        /// frame after <see cref="Update"/>, with the body's forearms before the hands twist them.
+        /// </summary>
+        /// <remarks>
+        /// Held in the root's space, a hand lost in a fast swing (on the user's recording of 2026-12-09
+        /// the hands were found on 18% and 4% of the frames of fast swings) stayed pointing where it was
+        /// last seen while the forearm swung on, bending the wrist far over and twisting the forearm toward
+        /// the stale palm.
+        /// </remarks>
+        public void FollowForearms(BodyTarget body)
+        {
+            _left.Follow(body[ArmSide.Left.LowerArm]);
+            _right.Follow(body[ArmSide.Right.LowerArm]);
+        }
+
         private sealed class Side
         {
             private Quaternion _from = Quaternion.identity;
@@ -71,6 +88,9 @@ namespace VirtualVessel.Avatar
             private readonly FingerPose _toFingers = new FingerPose();
             private readonly FingerPose _towardFingers = new FingerPose();
             private readonly FingerPose _presentFingers = new FingerPose();
+            private Quaternion _forearm;
+            private bool _hasForearm;
+            private bool _seen;
 
             public Side(ArmSide side)
             {
@@ -88,6 +108,7 @@ namespace VirtualVessel.Avatar
             {
                 float elapsed = _clock.Tick(now);
                 bool usable = HandRetargeting.TryPalm(hand, mirror, out Quaternion palm);
+                _seen = usable;
                 if (usable && _clock.IsNew(hand.Timestamp))
                 {
                     // Starting from nothing shown, there is no earlier palm to move from.
@@ -114,6 +135,19 @@ namespace VirtualVessel.Avatar
                 Presence = MotionTiming.NextPresence(Presence, usable, lostFor, elapsed);
                 FingerPose.Lerp(FingerPose.Relaxed, _towardFingers, Presence, _presentFingers);
                 FingerPose.MoveTowards(Fingers, _presentFingers, MaxFingerDegreesPerSecond * elapsed, Fingers);
+            }
+
+            public void Follow(Quaternion forearm)
+            {
+                if (_hasForearm && !_seen)
+                {
+                    Shown = HandRetargeting.Carried(Shown, _forearm, forearm);
+                    _from = HandRetargeting.Carried(_from, _forearm, forearm);
+                    _to = HandRetargeting.Carried(_to, _forearm, forearm);
+                }
+
+                _forearm = forearm;
+                _hasForearm = true;
             }
         }
     }

@@ -708,6 +708,7 @@ Step 6, part 1.
 - A hand bent until its back lies along the forearm has no twist to read: below a sine of 0.2 between them the twist is not read, from 0.5 fully.
 - The shown palm turns no faster than 540° a second (`HandMotion.MaxDegreesPerSecond`).
 - The hands are inferred apart from the body, so `HandMotion` has the face's timing (7.3, 8.4): interpolated, held 0.5 s when lost, back to following the forearm over 1 s, in again over 0.2 s.
+- A hand held while lost is carried by its forearm (`HandMotion.FollowForearms`, `HandRetargeting.Carried`): it keeps its bend at the wrist, not its direction in the root's space. Held in the root's space, a hand lost in a fast swing stayed pointing where it was last seen while the forearm swung on, bending the wrist over and twisting the forearm toward the stale palm (on the user's recording of 2026-12-09 the hands were found on 18% and 4% of the frames of fast swings).
 - `AvatarController` turns the hands after the body's motion, places a hand near the body (7.10), then keeps the arms out of the head and torso (7.6).
 
 Why it is so, and the measurements behind it: [decisions/avatar-motion.md](../decisions/avatar-motion.md) (7.7).

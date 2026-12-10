@@ -73,6 +73,15 @@ namespace VirtualVessel.Avatar
         }
 
         /// <summary>
+        /// <paramref name="palm"/> turned with a forearm going from <paramref name="forearmBefore"/> to
+        /// <paramref name="forearmNow"/>, keeping its turn relative to the forearm. Pure.
+        /// </summary>
+        public static Quaternion Carried(Quaternion palm, Quaternion forearmBefore, Quaternion forearmNow)
+        {
+            return forearmNow * Quaternion.Inverse(forearmBefore) * palm;
+        }
+
+        /// <summary>
         /// Twists the forearm of <paramref name="side"/> in <paramref name="into"/> and turns its hand toward
         /// <paramref name="palm"/>, <paramref name="presence"/> of the way from following the forearm (0).
         /// </summary>
