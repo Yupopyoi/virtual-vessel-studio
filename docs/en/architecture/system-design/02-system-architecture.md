@@ -56,7 +56,6 @@ flowchart TB
     Tracking --> Avatar
     Voice --> Audio
     Capture --> Stage
-    Capture --> Audio
     Audio --> Streaming
     Avatar --> Video
     Stage --> Video
@@ -262,7 +261,7 @@ The Capture module manages
 - the GameCapture adapter
 - the SubScreenCapture adapter
 - capture state
-- passing capture textures / audio
+- passing capture textures
 
 ### Module Division Principles
 
@@ -514,14 +513,14 @@ Capture Board / DXGI Desktop Duplication
       ↓
 Capture Adapter
       ↓
-IVideoCaptureSource / IAudioCaptureSource
+IVideoCaptureSource
       ↓
-Capture Texture / Capture Audio
+Capture Texture
       ↓
-Stage / Audio Module
+Stage Module
 ```
 
-GameCapture is treated as a capture source that can provide both video and audio, and SubScreenCapture provides only video in the initial implementation.
+A capture source provides only video. The game's sound (a capture board's audio input, the sound of a game on this PC) does not go through Capture: the Audio module takes it directly from the device or the program (12.16). The setup screen pairs a video with the sound of the same game.
 
 A capture source is responsible only for acquiring video. Where on the stage the acquired video is displayed is the responsibility of the Stage module, and how the final video is streamed or recorded is the responsibility of the Video / Streaming modules.
 

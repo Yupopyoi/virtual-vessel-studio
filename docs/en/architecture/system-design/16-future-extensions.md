@@ -811,16 +811,16 @@ New Capture Backend
         ↓
 Capture Adapter
         ↓
-IVideoCaptureSource / IAudioCaptureSource
+IVideoCaptureSource
         ↓
-Existing Stage / Audio / Video Pipeline
+Existing Stage / Video Pipeline
 ```
 
 ### Rationale
 
 Capture technology differs in implementation approach depending on the OS, GPU API, device, etc.
 
-Maintaining the capture source boundary allows the existing stage display, audio mixing, and streaming pipeline to be reused even when input technologies are added or changed.
+Maintaining the capture source boundary allows the existing stage display and streaming pipeline to be reused even when input technologies are added or changed.
 
 ---
 

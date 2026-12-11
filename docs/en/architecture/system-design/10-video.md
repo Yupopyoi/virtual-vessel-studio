@@ -71,7 +71,7 @@ flowchart LR
 
     GameCapture --> CaptureTexture
     ScreenCapture --> CaptureTexture
-    GameCapture --> CaptureAudio
+    GameDevice --> CaptureAudio
 
     CaptureTexture --> StageSurface
     StageSurface --> Scene
@@ -771,7 +771,6 @@ The Capture module is conceptually assumed to have the following structure.
 Capture/
 ├─ Core/
 │  ├─ IVideoCaptureSource
-│  ├─ IAudioCaptureSource
 │  ├─ CaptureSourceInfo
 │  ├─ CaptureFrameInfo
 │  └─ CaptureState
@@ -813,12 +812,11 @@ For video input, `IVideoCaptureSource` is conceptually provided, and the structu
 - frame rate
 - obtaining a video texture usable in Unity
 
-For capture sources that provide audio, audio responsibilities are not mixed into the video interface; a separate boundary such as `IAudioCaptureSource` is used.
+A capture source handles only video and has no audio responsibility. The Audio module takes the game's sound directly as an audio source (12.16).
 
 ```text
 GameCaptureSource
-├─ IVideoCaptureSource
-└─ IAudioCaptureSource
+└─ IVideoCaptureSource
 
 SubScreenCaptureSource
 └─ IVideoCaptureSource
@@ -852,15 +850,17 @@ Capture Board
 GameCaptureUnityPlugin
     ↓
 GameCapture Adapter
-    ├─ Video → Capture Texture
-    └─ Audio → Audio Module
+    ↓
+Capture Texture
 ```
+
+The capture board's audio appears as a Windows audio input device, which the Audio module opens directly (12.16).
 
 GameCaptureUnityPlugin-specific APIs are not used directly from the stage, audio, UI, etc. but are confined inside `GameCaptureAdapter`.
 
 GameCapture video is not sent directly to the streaming encoder but is passed to the Unity scene as a capture texture.
 
-GameCapture audio is input to the audio mixer defined in Chapter 12 and mixed into the final streaming audio in the same way as voice, BGM, SE, etc.
+Game audio is input to the audio mixer defined in Chapter 12 and mixed into the final streaming audio in the same way as voice, BGM, SE, etc.
 
 ### A Game on This PC
 
@@ -1022,7 +1022,6 @@ Developer diagnostics can show the following as needed:
 - capture frame time
 - missed / dropped frames
 - native plugin state
-- GameCapture audio state
 - exception
 
 Normal users are shown easy-to-understand states such as

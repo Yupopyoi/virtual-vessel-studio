@@ -16,7 +16,7 @@
 
 - 取得した映像をどこへ表示するか（Stage Module、方式設計10.23、11.14）
 - 最終映像の生成とプレビュー（Video Module、方式設計10.5、10.6）
-- GameCaptureの音声（Audio Moduleと合わせて設計する。方式設計12.16）
+- GameCaptureの音声（Audio Moduleが音声の元として直接取る。Captureは映像だけを扱う。方式設計12.16、Audio詳細設計）
 - Capture Setup画面とLive画面の操作（各画面の仕様と合わせて設計する。方式設計14.41）
 - 設定の保存先（ProjectのCapture Profile、Project Data詳細設計）
 
@@ -69,7 +69,7 @@ flowchart LR
 | 機器（Capture Board、モニター）の一覧と選択 | Capture。選択の操作はUI（Setup画面、後続） |
 | 取得した映像の表示位置と配置データ | Stage（後続） |
 | 最終映像の生成 | Video（後続） |
-| GameCaptureの音声のMixとRouting | Audio（後続） |
+| ゲームの音声の取得、MixとRouting | Audio（方式設計12.16） |
 | Sourceの生成と起動・終了の順序 | Application（Composition） |
 
 ---
@@ -473,7 +473,7 @@ tools/native/build-capture.ps1  ビルド、テスト、Unityへのコピー
 | 項目 | 対応予定 |
 |---|---|
 | Native DLLの扱い | 決定：C++のソースをGitで管理し、DLLはGitに入れない。手元では`tools/native/build-capture.ps1`でビルドし、CIの`Native plugins`がビルドとテストを行う（開発運用方針18.1.1）。配布物への組み込みはmain Buildで扱う |
-| GameCaptureの音声（Libraryの選択：NAudio、UnityのMicrophone、Native WASAPI） | Audio Moduleの設計時。NAudioを使う場合は依存の追加として承認を得る |
+| GameCaptureの音声（Libraryの選択：NAudio、UnityのMicrophone、Native WASAPI） | 決定：Audio Moduleが、ネイティブのWASAPIで機器を直接開く（Audio詳細設計）。Captureは映像だけを扱う（方式設計12.16） |
 | Capture設定の保存先 | 完了（2026-10-27）：ProjectのCapture Profile、`Profiles/Capture/<ProfileId>.json`。形式は`capture-settings.json`のまま（Project Data詳細設計6章） |
 | 翻訳したモニターの表示名（番号、主モニターの印） | Setup画面の仕様の作成時。`CaptureDevice`に必要な情報を加える |
 | 縦置きモニターの向きの補正 | 必要になった時点で |

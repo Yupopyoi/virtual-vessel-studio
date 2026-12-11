@@ -404,16 +404,17 @@ BGM再生、SE再生、Mixing、Routing等を責務単位で分離すること�
 
 ## 12.16 Game / Capture Audio方式
 
-GameCaptureが提供するゲーム音声は、Capture Pluginから直接Streamingへ送信せず、Audio Moduleへ入力する。
+ゲームの音声は、Capture Moduleを通さず、Audio Moduleが音声の元（Game Audio）として直接取る。Captureは映像だけを扱う（10.20）。
+
+- Capture Boardの音声は、Windowsの音声入力機器として見えるので、Audio Moduleがその機器を開く。
+- どの映像とどの音声が同じゲームかは、Setup画面のゲーム画面のCardで対応づける。映像の機器を選ぶ同じCardで、音声の機器も選ぶ。
 
 概念的には以下とする。
 
 ```text
-Capture Board
+Capture Boardの音声入力 / このPCのゲームの音
      ↓
-GameCapture Source
-     ↓
-Game / Capture Audio Bus
+Game Audio（Audio Moduleの音声の元）
      ↓
 Audio Mixer
      ├─ Monitor Output

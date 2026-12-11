@@ -821,16 +821,16 @@ New Capture Backend
         ↓
 Capture Adapter
         ↓
-IVideoCaptureSource / IAudioCaptureSource
+IVideoCaptureSource
         ↓
-Existing Stage / Audio / Video Pipeline
+Existing Stage / Video Pipeline
 ```
 
 ### 採用理由
 
 Capture技術はOS、GPU API、Device等によって実装方式が異なる。
 
-Capture Source境界を維持することで、入力技術を追加・変更しても既存のStage表示、Audio Mixing、Streaming Pipelineを再利用できるようにする。
+Capture Source境界を維持することで、入力技術を追加・変更しても既存のStage表示、Streaming Pipelineを再利用できるようにする。
 
 ---
 

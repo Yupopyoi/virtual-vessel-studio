@@ -71,7 +71,7 @@ flowchart LR
 
     GameCapture --> CaptureTexture
     ScreenCapture --> CaptureTexture
-    GameCapture --> CaptureAudio
+    GameDevice --> CaptureAudio
 
     CaptureTexture --> StageSurface
     StageSurface --> Scene
@@ -799,7 +799,6 @@ Capture Moduleは概念的に以下の構成を想定する。
 Capture/
 ├─ Core/
 │  ├─ IVideoCaptureSource
-│  ├─ IAudioCaptureSource
 │  ├─ CaptureSourceInfo
 │  ├─ CaptureFrameInfo
 │  └─ CaptureState
@@ -841,12 +840,11 @@ GameCaptureおよびSubScreenCapture等の外部映像入力は、上位機能�
 - Frame Rate
 - Unityで利用可能な映像Textureの取得
 
-音声を提供するCapture Sourceについては、映像Interfaceへ音声責務を混在させず、別途`IAudioCaptureSource`等の境界を利用する。
+Capture Sourceは映像だけを扱い、音声の責務を持たない。ゲームの音は、Audio Moduleが音声の元として直接取る（12.16）。
 
 ```text
 GameCaptureSource
-├─ IVideoCaptureSource
-└─ IAudioCaptureSource
+└─ IVideoCaptureSource
 
 SubScreenCaptureSource
 └─ IVideoCaptureSource
@@ -880,15 +878,17 @@ Capture Board
 GameCaptureUnityPlugin
     ↓
 GameCapture Adapter
-    ├─ Video → Capture Texture
-    └─ Audio → Audio Module
+    ↓
+Capture Texture
 ```
+
+Capture Boardの音声は、Windowsの音声入力機器として見える。Audio Moduleがその機器を直接開く（12.16）。
 
 GameCaptureUnityPlugin固有のAPIをStage、Audio、UI等から直接利用せず、`GameCaptureAdapter`内部へ閉じ込める。
 
 GameCapture映像は直接配信Encoderへ送らず、Capture TextureとしてUnity Sceneへ渡す。
 
-GameCapture音声は12章で定義するAudio Mixerへ入力し、Voice、BGM、SE等と同様に最終配信音声へMixする。
+ゲームの音声は12章で定義するAudio Mixerへ入力し、Voice、BGM、SE等と同様に最終配信音声へMixする。
 
 ### このPCのゲーム
 
@@ -1052,7 +1052,6 @@ Developer Diagnosticsでは、必要に応じて以下を確認可能とする�
 - Capture Frame Time
 - Missed / Dropped Frame
 - Native Plugin状態
-- GameCapture Audio状態
 - Exception
 
 通常利用者には、

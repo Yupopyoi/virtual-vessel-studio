@@ -56,7 +56,6 @@ flowchart TB
     Tracking --> Avatar
     Voice --> Audio
     Capture --> Stage
-    Capture --> Audio
     Audio --> Streaming
     Avatar --> Video
     Stage --> Video
@@ -268,7 +267,7 @@ Capture Moduleであれば、
 - GameCapture Adapter
 - SubScreenCapture Adapter
 - Capture State
-- Capture Texture / Audioの受け渡し
+- Capture Textureの受け渡し
 
 等を管理する。
 
@@ -528,14 +527,14 @@ Capture Board / DXGI Desktop Duplication
       ↓
 Capture Adapter
       ↓
-IVideoCaptureSource / IAudioCaptureSource
+IVideoCaptureSource
       ↓
-Capture Texture / Capture Audio
+Capture Texture
       ↓
-Stage / Audio Module
+Stage Module
 ```
 
-GameCaptureは映像と音声を提供可能なCapture Sourceとして扱い、SubScreenCaptureは初期実装では映像のみを提供する。
+Capture Sourceは映像だけを提供する。ゲームの音（Capture Boardの音声入力、このPCのゲームの音）はCaptureを通さず、Audio Moduleが機器やプログラムから直接取る（12.16）。どの映像とどの音が同じゲームかは、Setup画面が対応づける。
 
 Capture Sourceは映像取得のみを担当し、取得映像をStage上のどこへ表示するかはStage Module、最終映像をどのように配信・録画するかはVideo / Streaming Moduleの責務とする。
 
