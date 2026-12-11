@@ -91,6 +91,8 @@ flowchart LR
 public sealed class StageService : IApplicationService, IAvatarSpawnPoints, IStageLighting
 {
     public IReadOnlyList<IFrameSource> Screens { get; }   // 配置編集へ渡す。重なり順ではなくSourceの順
+    public IFrameSource AvatarFrameSource { get; }        // アバターの枠（配置編集でキャプチャーの画面と同じく動かす）
+    public StageView View { get; }                        // ステージビュー（IStageView）
     public IAvatarSpawnPoints SpawnPoints { get; }        // アバターの立つ位置（7.1）
     public IReadOnlyObservable<StageLighting> Lighting { get; }  // ライトと環境光（7.3）
     public void SetLighting(StageLighting lighting);             // 範囲に収め、すぐに反映し、保存する。Main Threadから

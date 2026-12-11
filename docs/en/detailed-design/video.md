@@ -315,9 +315,9 @@ References: Core, Diagnostics, ProjectData (saving the streaming profile), URP.
 
 | Item | Planned handling |
 |---|---|
-| Streaming | With its design (the encoder and recording: recording detailed design) |
+| Streaming | Done: [streaming detailed design](streaming.md) (the encoder and recording: recording detailed design) |
 | A screen to change the resolution and frame rate | With the stream settings design |
-| The avatar layer | With the avatar design |
+| The avatar layer | Done: the Avatar Camera and the avatar layer (`AvatarLayer`, 7.2) |
 | MSAA, HDR | After measuring |
 | Choosing front or back of the avatar per video | When it is asked for (7.2) |
 

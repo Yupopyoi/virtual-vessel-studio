@@ -19,7 +19,7 @@
 |---|---|
 | 規約の表示と同意の記録 | VoiceLab（`VoiceTerms`） |
 | 学習環境の構築、確認、削除 | VoiceLab（`VoiceComponentInstaller`） |
-| 学習用の音声の管理 | VoiceLab（`DatasetStore`） |
+| 学習用の音声の管理 | VoiceLab（`DatasetStore`、未実装。今は声を設計する流れが学習用の音声を作る） |
 | 学習の実行と状態 | VoiceLab（`VoiceDesigner`、`TrainingRunStore`、`PythonScripts`） |
 | 声の登録（Voiceへ渡す） | VoiceLab（`VoiceModelRegistrar`） |
 | 登録した声の記録 | Voice（`IVoiceModelRepository`。Voice詳細設計6.1） |
@@ -38,13 +38,22 @@
 
 | Class | 種類 | 役割 |
 |---|---|---|
-| `IVoiceLab` | Interface | 画面が使う：候補、声色の試聴、作成、登録（5）。アクティベーションは後で |
-| `VoiceLabService` | Class | Application Service |
+| `IVoiceLab` | Interface | 画面が使う：候補、声色の試聴、作成、登録、途中の作業、学習環境の削除（5） |
+| `IVoiceLabLibrary` | Interface | 作った声とRunの一覧、名前とコメント、削除、場所の使い方（5） |
+| `IVoiceLabSetup` | Interface | 画面が使うアクティベーション：規約、PCの確認、構築の進み（8.1） |
+| `VoiceLabService` | Class | Application Service。`IVoiceLab`を実装する |
+| `VoiceLabSetupService`、`VoiceLabActivation` | Class | アクティベーションの流れと、その記録（`VoiceActivationRecord`、`VoiceActivationCheck`） |
+| `VoiceLabPcProbe` | Class | 構築の前のPCの確認：NVIDIAのGPUとドライバーの版、作る場所の空き、接続（8.1） |
+| `IComponentDownloader`、`HttpComponentDownloader` | Interface、Class | 一覧（`VoiceComponentManifest`）のものを取得し、ハッシュを確かめる |
+| `VoiceLabLibrary` | Class | `IVoiceLabLibrary`を実装する |
 | `VoiceTerms` | Class | 規約の版、本文の場所、同意の確認 |
 | `VoiceComponentInstaller` | Class | 構築の手順を進める |
 | `VoiceComponentManifest` | Class | 取得するものの一覧、版、ハッシュ |
-| `DatasetStore` | Class | 学習用の音声の取り込みと確認 |
-| `TrainingRunStore` | Class | Training Runのフォルダーと`run.json`（6.3） |
+| `DatasetStore` | Class | 学習用の音声の取り込みと確認。未実装（17章） |
+| `TrainingRunStore` | Class | Training Runのフォルダーと`run.json`（6.3）。`ITrainingRunRepository`を実装する |
+| `WorkStore`、`ShelfFile` | Class | 途中の作業（6.6）と、STEP 1の言葉と例の読み書き |
+| `VoiceLabEnvironmentRemover` | Class | アプリが作った学習環境を消す（11章） |
+| `VoiceLabStorage` | Class | 消して場所を空けられるもの（STEP 1の見本、前の作業の候補と試聴）を数え、消す（8.6） |
 | `PythonScripts` | Class | Python側のスクリプトとのやり取り（8.5）。スクリプトの名前と決まりごとを知るのはここだけ |
 | `VoiceLabEnvironment` | Class | 学習環境の場所。アクティベーションができるまでは開発者が指定する（6.4） |
 | `VoiceModelRegistrar` | Class | 学習結果を、作り方（`design.json`）と一緒にVoiceへ渡す |
@@ -71,17 +80,28 @@ public interface IVoiceLab
     Task MakeSamplesAsync(CancellationToken cancellationToken);  // このPCで見本を作る（8.3.1）
     VoiceLabMaking SamplesProgress { get; }
     VoiceLabAvailability Availability { get; }   // Ready、または学習の環境がないときNotSetUp（6.4）
+    int StartSeed { get; }                       // STEP 1が始めるシード。起動ごとに変え、前回と違う候補にする
 
     // 声を設計する（8.3）
     Task<IReadOnlyList<VoiceLabCandidate>> MakeCandidatesAsync(VoiceLabRequest request, int count, VoiceLabCandidate near, CancellationToken cancellationToken);  // near：null、または近くに作る元の候補（8.3.1）
     Task<VoiceLabPreview> PreviewAsync(VoiceLabCandidate candidate, VoiceLabTimbre timbre, CancellationToken cancellationToken);
     Task<VoiceLabBuild> BuildAsync(VoiceLabCandidate candidate, VoiceLabTimbre timbre, VoiceLabTrainingLength length, CancellationToken cancellationToken);  // 長さ：8.3.3
     VoiceLabMaking CandidatesProgress { get; }    // 候補をいくつ作ったか。モデルの読み込み中は総数なし
+    CrudResult<VoiceLabWork> LoadWork();          // 途中の作業（6.6）。音声のない候補は除く
+    CrudResult SaveWork(VoiceLabWork work);
+    CrudResult DeleteWork();
     VoiceLabBuildProgress BuildProgress { get; }  // 作成中の状態と割合。画面が必要なだけ読む
     void CancelBuild();                           // 作成を止める。配信や録画を始めるとき（方式設計14.26）
     CrudResult<string> Register(string runId, string name);   // 登録した声のID。すぐに使うため
 
     CrudResult<VoiceLabRemake> Remake(string runId);             // 作り直すための、Runの言葉、土台、声色（8.6）
+    CrudResult<string> BuiltVoiceFolder(string runId);           // 登録の前に試すための、できた声のフォルダー（8.3.4）
+    VoiceTone ToneOf(string runId, string voiceFolder);          // STEP 4で試す声の仕上げ（Voice詳細設計8.6）
+    CrudResult KeepTone(string runId, string voiceFolder, VoiceTone tone); // 選んだ仕上げを、登録した声とRunに保存する
+
+    VoiceLabEnvironmentState EnvironmentState { get; }           // 学習の環境が誰のものか（11章）
+    Task<long> EnvironmentSizeAsync(CancellationToken cancellationToken);  // アプリが作った環境の大きさ
+    Task<CrudResult> RemoveEnvironmentAsync();                   // アプリが作った環境を消して場所を空ける
 }
 ```
 
@@ -96,6 +116,10 @@ public interface IVoiceLabLibrary
     CrudResult RenameVoice(string voiceId, string name);
     CrudResult DeleteRun(string runId);                    // 作成中のRunは断る
     CrudResult DeleteVoice(string voiceId);
+    CrudResult<VoiceLabStorageUse> StorageUse();           // STEP 1の見本と、前の作業の候補が使う場所
+    CrudResult DeleteSamples();                            // STEP 1の見本を消す。作り直せる
+    CrudResult DeleteOldCandidates();                      // 前の作業の候補と試聴を消す。声を作ったRunは残す
+    CrudResult<string> VoiceFolder(string voiceId);        // STEP 4で試すための、登録した声のフォルダー
 }
 ```
 
@@ -494,12 +518,14 @@ Voice Labの失敗は、配信に影響させない（CLAUDE.md 21章）。
 ```text
 Assets/VirtualVessel/VoiceLab/Runtime/
 ├─ IVoiceLab.cs、IVoiceLabLibrary.cs、IVoiceLabSetup.cs、VoiceLabShelf.cs、VoiceLabWork.cs   画面との窓口と、その型（5）
-├─ Activation/   VoiceTerms、VoiceComponentInstaller、VoiceComponentManifest
-├─ Dataset/      DatasetStore（後で）
-├─ Scripts/      VoiceLabEnvironment、PythonScripts、ScriptLine
-├─ Training/     TrainingRun、TrainingRunStore
+├─ VoiceLabService（.Tone、.Work）、VoiceLabLibrary、VoiceLabStorage、Threading
+├─ Activation/   VoiceTerms、VoiceComponentInstaller、VoiceComponentManifest、ComponentDownloader（IComponentDownloader、HttpComponentDownloader）、
+│                VoiceLabSetupService、VoiceLabActivation、VoiceActivationRecord、VoiceActivationCheck、VoiceLabPcProbe
+├─ Scripts/      VoiceLabEnvironment、VoiceLabEnvironmentRemover、PythonScripts、ScriptLine
+├─ Training/     TrainingRun、TrainingRunStore、ITrainingRunRepository
 ├─ Registration/ VoiceModelRegistrar
-└─ Design/       VoiceDesigner
+└─ Design/       VoiceDesigner、VoiceDesignTypes、WorkStore、ShelfFile
+（DatasetStoreは未実装。作るときはDataset/に置く）
 
 services/voice-lab/
 ├─ pyproject.toml、uv.lock

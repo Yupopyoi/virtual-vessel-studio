@@ -13,7 +13,7 @@ Out of scope: fetching and updating environments ([Voice Lab detailed design](vo
 | Responsibility | Owner |
 |---|---|
 | Running a process that finishes once | ExternalServices (`ExternalProcessRunner`) |
-| Starting, checking, and stopping a long-running service | ExternalServices (`ExternalServiceManager`) |
+| Starting, checking, and stopping a long-running service | ExternalServices (`ExternalServiceManager`, step 2; not implemented) |
 | Knowing which processes it started | ExternalServices (process ownership) |
 | Saying what to start | Each feature's adapter |
 | Finding the environment | VoiceLab |
@@ -35,7 +35,7 @@ Out of scope: fetching and updating environments ([Voice Lab detailed design](vo
 | `ProcessRules` | Static class | Decisions without side effects: quoting arguments, allowed locations, classifying the end, the environment as logged |
 | `JobObject` | Class (internal) | P/Invoke for Job Objects |
 | `IExternalServiceManager` | Interface | Manages long-running services (second stage) |
-| `ServiceDescriptor` | Class | The items of system design 4.6 |
+| `ServiceDescriptor` | Class | The items of system design 4.6 (step 2) |
 | `ServiceIdentityChecker` | Class | Checks that what answers on a port is genuine (second stage) |
 
 ## 5. Public API
@@ -50,6 +50,7 @@ public interface IExternalProcessRunner
         CancellationToken cancellationToken);
 }
 
+// Step 2 (not implemented)
 public interface IExternalServiceManager
 {
     Task<ServiceHandle> AcquireAsync(string serviceId, CancellationToken cancellationToken);
@@ -155,8 +156,8 @@ It does not run during a stream, and managing processes costs almost nothing.
 ```text
 Assets/VirtualVessel/ExternalServices/Runtime/
 ├─ Process/    IExternalProcessRunner, ExternalProcessRunner, ExternalProcessRequest, ExternalProcessResult, ProcessRules, JobObject
-├─ Services/   IExternalServiceManager, ServiceDescriptor
-└─ Identity/   ServiceIdentityChecker
+├─ Services/   IExternalServiceManager, ServiceDescriptor (step 2; not implemented)
+└─ Identity/   ServiceIdentityChecker (step 2; not implemented)
 ```
 
 ## 17. Stages and Open Issues
@@ -164,7 +165,7 @@ Assets/VirtualVessel/ExternalServices/Runtime/
 Stages:
 
 1. Processes that finish once (needed by activation and RVC training)
-2. Long-running services (needed by VoxCPM2)
+2. Long-running services (needed by VoxCPM2). Not implemented (as of 2026-12-11); Voice Lab now runs VoxCPM2 as a one-shot process (`generate.py`) each time it makes candidates
 
 Open issues:
 

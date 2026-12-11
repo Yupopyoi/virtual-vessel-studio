@@ -2,7 +2,7 @@
 
 ## 1. 目的
 
-配信の映像と音声をエンコードし、動画ファイルに録画する（方式設計10.7〜10.9、10.13）。配信（10.10〜10.12）は、同じエンコードの上に、別の出力先として後で加える。
+配信の映像と音声をエンコードし、動画ファイルに録画する（方式設計10.7〜10.9、10.13）。配信（10.10〜10.12）は、同じエンコードの上に、別の出力先として加えた（[Streaming詳細設計](streaming.md)）。
 
 - 録画を配信より先に作る（利用者の決定、2026-10-27）。ネットワークもストリームキーも要らず、手元で確かめられるためである。
 - 既定は、1920×1080・30fps、音声はAAC、MP4とする（利用者の決定）。映像は、GPUにAV1のエンコーダーがあればAV1、なければH.264（High）とし、利用者はH.264を選べる（利用者の決定、2026-10-28。理由は[decisions/recording.md](../decisions/recording.md)）。
@@ -136,7 +136,7 @@ Idle ──Start──▶ Starting ──開いた──▶ Recording ──Stop
 
 ## 10. 設定
 
-`Profiles/Streaming/<id>.json`。ProjectのStreaming Profile（Project Data詳細設計6章、方式設計6.3）で、後で配信と共有する：
+`Profiles/Streaming/<id>.json`。ProjectのStreaming Profile（Project Data詳細設計6章、方式設計6.3）で、配信と共有する（書き込みは`RecordingService.SaveStream`に集める）：
 
 ```json
 {

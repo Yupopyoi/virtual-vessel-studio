@@ -37,7 +37,7 @@ flowchart LR
 
     subgraph Vrchat["VirtualVessel.Avatar.Vrchat"]
         L1["[1] VrchatAvatarLoader"] --> L2["[2] VRChatの解釈<br/>VrchatAvatarReader"]
-        L1 --> L3["[3] シェーダーの解釈<br/>IShaderInterpreter"]
+        L1 --> L3["[3] シェーダーの解釈<br/>ShaderFamilies、VrchatMaterialLooks"]
     end
     subgraph UnityAssets["VirtualVessel.Avatar.UnityAssets"]
         L4["[4] UnityPackageReader<br/>UnityYaml / UnityFileId"]
@@ -63,11 +63,11 @@ flowchart LR
 | unitypackageの展開と、Unityの素材（GUID、Path、YAML）の索引 | [4] `UnityPackageReader` |
 | Unityのテキスト形式（YAML）の読み取り | [4] `UnityYaml` |
 | 設定が骨を指す番号（fileID）の計算 | [4] `UnityFileId` |
-| VRChatのアバター設定、PhysBone、コンストレイントの解釈 | [2] `VrchatAvatarReader`、`PhysBoneMapping` |
-| マテリアルの値から見た目の記述を作る | [3] `IShaderInterpreter`の実装（シェーダーごと） |
+| VRChatのアバター設定、PhysBone、コンストレイントの解釈 | [2] `VrchatAvatarReader`、`VrchatMotionSetup` |
+| マテリアルの値から見た目の記述を作る | [3] `ShaderFamilies`（系統の見分け）、`VrchatMaterialLooks`（値の写し方） |
 | FBXの形と骨をUnityのMesh、Transformへ組み立てる | [5] `FbxSceneLoader`（Nativeは`VirtualVessel.Model.Native.dll`） |
 | [2]〜[5]を組み合わせて1体を作る | [1] `VrchatAvatarLoader` |
-| 見た目の記述からマテリアルを作り、利用者の設定を当てる | Avatar（`AppearanceBuilder`） |
+| 見た目の記述からマテリアルを作り、利用者の設定を当てる | [1]（`VrchatLook`がマテリアルを作り、`VrchatAppearance`が利用者の変更を当てる） |
 | 見た目の設定の画面 | UI（セットアップ画面のアバターのCard。`docs/ja/ui/screens/setup.md`） |
 
 ---
@@ -103,9 +103,10 @@ flowchart LR
 | `AvatarImportReport`、`AvatarCandidate` | Avatar | Class | 形式に依存しない報告と候補（11章）。画面が使う |
 | `VrchatAvatarDescription` | [2] | Class | 本システムの形：使うFBX、口の形の対応、瞬き、視線の骨、表情の候補、揺れもの、コンストレイント、表示するRenderer |
 | `VrchatScripts` | [2] | Static Class | VRChatの部品を見分けるScriptのGUIDとfileId（アバター設定、PhysBone、PhysBoneCollider、コンストレイント） |
-| `PhysBoneMapping` | [2] | Static Class | PhysBoneとコライダーの値を、SpringBoneの値へ写す（純粋関数、6.6） |
-| `IShaderInterpreter` | [3] | Interface | 1つのシェーダーの系統について、マテリアル（`UnityYamlDocument`）から`MaterialLook`を作る |
-| `LilToonInterpreter`、`VrchatStandardInterpreter`、`PoiyomiInterpreter`、`UnityStandardInterpreter`、`MToonInterpreter` | [3] | Class | 上の実装。見分けはシェーダーのGUIDとプロパティの名前（6.7） |
+| `VrchatMotionSetup` | [2] | Static Class | PhysBone、コライダー、回転のコンストレイントと、それが指すTransformを読む（6.6、6.14）。読むだけで、UnityのObjectを作らない |
+| `VrchatSpringBones` | [1] | Class | PhysBoneをSpringBoneの関節の鎖にし、値を写す（`ToJoint`、純粋関数、6.6）。毎Frame揺れものを動かす |
+| `ShaderFamilies`（`ShaderFamily`） | [3] | Static Class | マテリアルのシェーダーの系統を見分ける。まずシェーダーのGUID、分からなければプロパティの名前（純粋関数、6.7） |
+| `VrchatMaterialLooks` | [3] | Static Class | 作者のマテリアルから、lilToonで描く`MaterialLook`を作る。lilToonは値をすべて、ほかは主な画像と色、影、描き方を写す（純粋関数、6.7、6.9） |
 | `FbxReader` | [5] | Static Class | NativeのPlugin（ufbx）でFBXを読み、`FbxScene`へ写す。P/Invokeを持つ。どのThreadからでも呼べる |
 | `FbxScene`（`FbxNode`、`FbxMesh`、`FbxBlendShape`） | [5] | Class | FBXのノードとメッシュを、Unityの空間の値だけで持つ（UnityのObjectを持たない） |
 | `FbxSceneLoader`、`FbxSceneObjects` | [5] | Static Class、Class | `FbxScene`から、Transformの木、SkinnedMeshRenderer、MeshRenderer、Mesh（BlendShapeを含む）を作る。Unityの読み込みと同じ並び、名前、単位・軸にする（6.5）。Main Thread |
@@ -113,10 +114,11 @@ flowchart LR
 | `VrchatAvatarModel` | [1] | Class（`IAvatarModel`） | 読み込んだ1体。Rig、表情、顔の形、見た目、揺れものの実行 |
 | `HumanoidRig` | Avatar | Class（`IAvatarRig`） | Humanoidの骨の対応から作る正規化した骨格（6.3）。FBX単体のアバターでも使う |
 | `VrchatAvatarExpressions` | [1] | Class（`IAvatarExpressions`） | 口、瞬き、表情のクリップ、視線（6.8）。顔の形を名前で動かすのは、VRMと共通の`BlendShapeFaceShapes` |
-| `MaterialLook` | Avatar | Class | 見た目の記述（6.9）。形式に依存しない |
-| `AppearanceSettings` | Avatar | Class | 利用者が直した見た目（マテリアルごと）。Avatar Profileに保存する（7.2） |
-| `AppearanceBuilder` | Avatar | Class | `MaterialLook`と`AppearanceSettings`からUnityのMaterialを作り、Rendererへ当てる（6.10） |
-| `ShaderCatalog` | Avatar | ScriptableObject | アプリが持つシェーダー（lilToonの各種、MToon、標準に近いもの）への参照。Buildに含めるため（6.10） |
+| `MaterialLook` | [3] | Class | 見た目の記述（6.9）：シェーダー、値、色、画像、描く順番 |
+| `IAvatarAppearance`、`MaterialLookOverride`、`AvatarMaterialState`、`AvatarMeshState` | Avatar | Interface、Class | 利用者が直す見た目（マテリアルごと）とメッシュの表示。Avatar Profileに保存する（7.1、7.2） |
+| `VrchatLook` | [1] | Class | マテリアルの画像を`.meta`の設定で読み、`MaterialLook`からlilToonのMaterialを作り、Rendererへ当てる（6.10） |
+| `VrchatAppearance` | [1] | Class（`IAvatarAppearance`） | 利用者の変更を当てる：マテリアルごとのシェーダー（lilToonかURPのもの）、影、輪郭線、リムライト、メッシュの表示（7.1） |
+| `AvatarShaderCatalog` | [1] | ScriptableObject | アプリが持つシェーダー（lilToonの各種、URPのもの）への参照。Buildに含めるため（`Resources/AvatarShaderCatalog.asset`、6.10） |
 
 ---
 
@@ -130,20 +132,30 @@ public interface IAvatarService
     // 今まで（avatar.md 5.1）に加えて
 
     // 登録（6.2）。chooseは、パッケージに複数のアバターがあるとき、どれを使うかを利用者に選ばせる。
-    // nullを返したら登録しない。アバターが1体だけならchooseは呼ばない
+    // nullを返したら登録しない。アバターが1体だけならchooseは呼ばない。chooseがnullなら最初の1体
     Task<AvatarImportResult> ImportAsync(
         string path,
-        Func<IReadOnlyList<AvatarCandidate>, Task<AvatarCandidate>> choose,
         Func<AvatarModelInfo, Task<bool>> confirm,
-        CancellationToken cancellationToken);
+        CancellationToken cancellationToken,
+        Func<IReadOnlyList<AvatarCandidate>, Task<AvatarCandidate>> choose = null);
 
-    IReadOnlyObservable<AvatarAppearance> Appearance { get; }   // 今のアバターのマテリアルの一覧と、それぞれの見た目
-    void SetAppearance(string materialKey, MaterialLookOverride value);  // すぐに反映して保存する。nullで自動に戻す
+    IReadOnlyObservable<AvatarAdjustments> Adjustments { get; }    // マテリアルとメッシュの一覧（Materials、Meshes）を含む
+    void SetMaterialLook(string key, MaterialLookOverride change); // すぐに反映して保存する。nullで作者のものに戻す
+    void SetMeshShown(string path, bool shown);
+}
+
+// 見た目を変えられるModelが実装する（Avatar）
+public interface IAvatarAppearance
+{
+    IReadOnlyList<AvatarMaterialState> Materials { get; }
+    void SetMaterial(string key, MaterialLookOverride change);
+    IReadOnlyList<AvatarMeshState> Meshes { get; }
+    void SetMeshShown(string path, bool shown);
 }
 ```
 
 - `AvatarCandidate`は、パッケージの中のアバター1体：名前、プレハブのGUID、読めるもの・読めないものの一覧（`AvatarImportReport`、11章）。
-- `AvatarAppearance`は、マテリアルごとに、キー（6.9）、名前、自動で選んだ`MaterialLook`、利用者の上書き、元のシェーダーの系統を持つ。
+- `AvatarMaterialState`は、マテリアルごとに、キー（6.9）、名前、利用者の上書き（`MaterialLookOverride`）を持つ。`AvatarMeshState`は、メッシュのパスと見せるか。VRMのアバターは`IAvatarAppearance`を持たず、一覧は空になる。
 - 今の`ImportAsync(path, confirm, ct)`は残し、chooseなしで呼ぶ（候補が複数なら最初の1体を選ばず、`Problem`で「アバターを選んでください」を返す）。
 
 ### 5.2 Loaderの中の層（内部）
@@ -152,7 +164,7 @@ public interface IAvatarService
 // [4]
 public sealed class UnityPackageReader : IDisposable
 {
-    public static UnityPackageReader Open(string path, UnityPackageLimits limits, string cacheFolder);
+    public static UnityPackageReader Extract(string packagePath, string cacheFolder, UnityPackageLimits limits);
     public IReadOnlyDictionary<string, UnityAsset> Assets { get; }      // GUID → 素材
 }
 
@@ -163,17 +175,21 @@ public static class UnityYaml
 
 public static class UnityFileId
 {
-    public static long ForGameObject(IReadOnlyList<string> pathBelowRoot);          // 6.4
-    public static long ForComponent(IReadOnlyList<string> pathBelowRoot, string typeName);
-    public static long ForMesh(string meshName);
+    public static string GameObjectKey(IReadOnlyList<string> pathBelowRoot);       // 6.4。番号の元になる文字列
+    public static string ComponentKey(IReadOnlyList<string> pathBelowRoot, string typeName);
+    public static string MeshKey(string meshName);
+    public static long FromKey(string key, int collision = 0);                     // XXH64で番号にする
 }
 
 // [3]
-public interface IShaderInterpreter
+public static class ShaderFamilies
 {
-    ShaderFamily Family { get; }
-    bool Matches(UnityObjectRef shader, UnityYamlDocument material);
-    MaterialLook Interpret(UnityYamlDocument material, ITextureSource textures);
+    public static ShaderFamily Classify(UnityYamlDocument material, string shaderName);  // シェーダーのGUID、次にプロパティの名前（6.7）
+}
+
+public static class VrchatMaterialLooks
+{
+    public static MaterialLook Read(UnityYamlDocument material, ShaderFamily family);    // lilToonで描く見た目の記述（6.9）
 }
 ```
 
@@ -191,7 +207,7 @@ DataRoot/Avatars/<AvatarId>/
 ├─ source.unitypackage    コピーした元のパッケージ（変更しない）
 ├─ avatar-profile.json    利用の設定（6.11）
 ├─ thumbnail.png          サムネイル（6.12）
-└─ .cache/                展開した素材。アプリの中だけで使い、消しても作り直せる
+└─ .cache/                展開した素材。アプリの中だけで使い、消しても作り直せる（未実装。今は読み込みのたびに一時Folderへ展開する。8.2）
    ├─ cache.json          キャッシュの版、元のパッケージのSHA-256
    └─ <GUID>/asset        パッケージの素材の本体（1回の展開で全部を取り出す）
 ```
@@ -258,7 +274,7 @@ Mesh       :  "Type:Mesh-><メッシュの名前>" + 衝突の番号
 - 名前は、Unityと同じくFBXのノードの名前をそのまま使う（番号の計算に使うため）。
 - 大きなFBXの読み込みは別のThreadで行い、UnityのObjectの作成はMain Threadで何Frameかに分ける（VRMと同じ）。
 
-### 6.6 揺れもの（PhysBoneMapping）
+### 6.6 揺れもの（VrchatMotionSetup、VrchatSpringBones）
 
 - プレハブとその元のPhysBoneを読み（`VrchatMotionSetup`）、`rootTransform`（なければ部品が付いたGameObject）から下の骨を揺らす。`ignoreTransforms`を除く。
 - 鎖：SpringBoneの1本は、枝分かれのない骨の並びである。そのため木を鎖に分ける（`VrchatSpringBones.Chains`）。子が2つ以上ある骨は、上の鎖の先端（動かない尾）とし、子ごとに鎖を始める。根に子が2つ以上あるとき、`multiChildType`が無視（0）なら根は動かさず、それ以外なら根は最初の子と1本の鎖になる。末端は、`endpointPosition`があれば、その位置に作った点を尾として動かし、なければ尾として動かさない。骨1本だけの鎖は動かないので作らない。2つのPhysBoneが同じ骨を動かすときは、先のものが持つ。
@@ -320,9 +336,9 @@ public sealed class MaterialLook
 - マテリアルのキーは、元のマテリアルの素材のGUID（パッケージの中で変わらない）。FBXの中のマテリアルで、パッケージの側にないものは「FBXのGUID + マテリアルの名前」とする。
 - 利用者の上書き（`MaterialLookOverride`）は、変えた項目だけを持つ。作者の新しい版を取り込み直しても、キーが同じなら残る。
 
-### 6.10 マテリアルを作る（AppearanceBuilder）
+### 6.10 マテリアルを作る（VrchatLook）
 
-- `ShaderCatalog`（ScriptableObject）が、アプリが持つシェーダーを参照する。参照しておくと、Buildに含まれる（`Shader.Find`だけでは消えることがあるため）。
+- `AvatarShaderCatalog`（ScriptableObject）が、アプリが持つシェーダーを参照する。参照しておくと、Buildに含まれる（`Shader.Find`だけでは消えることがあるため）。
 - lilToonは、URPで使う種類だけを入れる（不透明、Cutout、半透明、輪郭線つき）。ラメ等の使わない機能は、lilToonの設定で切ってBuildを小さくする。
 - lilToonのBuildの前の最適化（Buildのシーンのマテリアルが使わない機能を切る）は、`LILTOON_DISABLE_OPTIMIZATION`（StandaloneのScripting Define Symbols）で止める。アバターは実行中に読み込むため、最適化が効くと輪郭線やMatCap等がPlayerから消える。機能を減らすときは、`lilToonSetting.json`で決める。
 - 画像は、`.meta`の設定（sRGB、繰り返し、Filter、最大の大きさ）に合わせて読み込む。PNGとJPEGだけを読む。
@@ -494,15 +510,15 @@ public sealed class MaterialLook
 
 | Test | 種類 | 内容 |
 |---|---|---|
-| `Xxh64Tests` | EditMode | 公開されたXXH64の値と一致する |
-| `UnityFileIdTests` | EditMode | 自作の小さなFBX（Repositoryに入れる、Apache-2.0）をEditorで読み、`AssetDatabase`の番号と、計算した番号がすべて一致する。一番上の骨が1つのもの、同じ名前の骨があるものも作る |
+| `UnityFileIdTests` | EditMode | 公開されたXXH64の値と一致する（`Xxh64_*`）。 自作の小さなFBX（Repositoryに入れる、Apache-2.0）をEditorで読み、`AssetDatabase`の番号と、計算した番号がすべて一致する。一番上の骨が1つのもの、同じ名前の骨があるものも作る |
 | `UnityPackageReaderTests` | EditMode | 自作のパッケージで、索引ができる。フォルダーの外を指す名前、リンク、上限超え、圧縮爆弾を断る |
 | `UnityYamlTests` | EditMode | 文書の区切り、`stripped`、参照、入れ子、上限 |
 | `PrefabResolverTests` | EditMode | 入れ子のプレハブと上書きの解き方 |
-| `PhysBoneMappingTests`、`ShaderInterpreterTests` | EditMode | 値の写し方（純粋関数） |
+| `VrchatSpringBonesTests`、`VrchatMaterialLookTests`、`VrchatConstraintsTests`、`VrchatFaceTests` | EditMode | 値の写し方（純粋関数） |
+| `VrchatAvatarReaderTests`、`VrchatAvatarLoaderTests`、`VrchatReferencePoseTests`、`PrefabModificationsTests` | EditMode | 自作の素材での読み取りと組み立て |
 | `FbxSceneLoaderTests`、`FbxReaderTests` | EditMode | 自作のFBX（`tests/samples/fbx`）を本Loaderと、Unityの読み込み（一時Folderへ写して`AssetDatabase`で読む）の両方で読み、木と並び、Transform、Rendererの種類、メッシュの名前、Submesh、マテリアル、骨、バインドポーズ、BlendShapeが一致する（許容差つき）。名前の付け直しと並べ替えの純粋関数 |
 | `vv_model_tests` | Native | 同じ場面の2つの座標系のFBXが、Unityの空間で同じになる。壊したFBX（途中で切ったもの、書き換えたもの）で落ちず、失敗を返す |
-| `VrchatAvatarFixtureTests` | PlayMode（Explicit） | 開発者のPCにあるアバター（Repositoryの外。決定記録の5体）で、登録から表示まで通る。読めたもの・読めないものの報告を記録する |
+| （未実装）`VrchatAvatarFixtureTests` | PlayMode（Explicit） | 開発者のPCにあるアバター（Repositoryの外。決定記録の5体）で、登録から表示まで通る。読めたもの・読めないものの報告を記録する。今は下のFBXの比べと、アプリでの手動の確認で代えている |
 | `VrchatFbxComparisonTests` | EditMode（Explicit） | 開発者のアバターのパッケージ（`VV_VRC_PACKAGES`に`;`区切りで指定）の中のすべてのFBXを、`.meta`ごとUnityに読ませ、本Loaderと上と同じ項目で比べる。2026-11-28に5体（7つのFBX）で一致した（マテリアルは、パッケージのマテリアルへの差し替えがあるため比べない） |
 
 - アバターのファイルはRepositoryに入れない。自作の素材だけを入れる。
@@ -521,7 +537,7 @@ public sealed class MaterialLook
 
 ```text
 Assets/VirtualVessel/Avatar/
-├─ Runtime/Appearance/          MaterialLook、AppearanceSettings、AppearanceBuilder、ShaderCatalog
+├─ Runtime/Core/AvatarAppearance.cs  IAvatarAppearance、MaterialLookOverride、AvatarMaterialState、AvatarMeshState
 ├─ Runtime/Loading/Humanoid/    HumanoidRig（FBX単体でも使う）
 ├─ Runtime/Core/                BlendShapeFaceShapes、RigBones（VRMと共通）
 ├─ UnityAssets/                 VirtualVessel.Avatar.UnityAssets（[4]、noEngineReferences）
@@ -575,7 +591,7 @@ tests/samples/fbx/              make_test_fbx.pyが作るTest用のFBX（Apache-
    - 実装の状況（2026-11-29）：`VrchatFaceSetup`（アバター設定の顔の設定をFile IDで読む）、`VrchatExpressionClips`（クリップの読み取りと名前からの推し）、`VrchatAvatarExpressions`（重ね方と視線）を実装した。顔の形を名前で動かす部品は、VRMと共通の`BlendShapeFaceShapes`に移した。確かめた5体で、口の5つの形、瞬き、表情（各3〜4個）が見つかった。目は、うーたんとSajiがアバター設定の回転、ぷち尚也とぷち柚希がHumanoidの目、Seedは目の骨がなく動かない。アプリでの見た目の確認はまだ。
 4. **揺れものとコンストレイント。**
    - 実装の状況（2026-11-29）：PhysBoneを読み（`VrchatMotionSetup`）、鎖に分けてSpringBoneの値へ写し、UniVRMのSpringBoneの実行で動かす（`VrchatSpringBones`）。プレハブで足したコライダーのGameObjectも作る。Unityの回転コンストレイントを当てる（`VrchatConstraints`）。確かめた5体で、揺れものは0〜22本作られ、外れたものはなく、揺らしても値が壊れなかった。Sajiの回転コンストレイント2つも当てた。アプリでの揺れ方の確認はまだ。
-5. **見た目：** lilToonを入れ（SBOM）、[3]のlilToon、`AppearanceBuilder`、見た目の設定の画面、メッシュの表示の選択。
-   - 実装の状況（2026-11-29）：lilToonはUPMで入れた（決定記録）。マテリアルの写し方と組み立て（6.10の実装）は済み。`AppearanceBuilder`の名前は使わず、`VrchatLook`が組み立てる。見た目の設定の画面とメッシュの表示の選択は、画面の文章の校正の後に作る。
+5. **見た目：** lilToonを入れ（SBOM）、[3]のlilToon、マテリアルの組み立て（`VrchatLook`）、見た目の設定の画面、メッシュの表示の選択。
+   - 実装の状況（2026-11-29）：lilToonはUPMで入れた（決定記録）。マテリアルの写し方と組み立て（6.10の実装）は済み。`AppearanceBuilder`の名前は使わず、`VrchatLook`が組み立てる。見た目の設定の画面とメッシュの表示の選択は、2026-12-01に作った（`VrchatAppearance`、`AvatarLookView`。7.1）。
 6. **ほかのシェーダー：** VRChatの標準、Unityの標準、Poiyomiの近似、MToon。
 7. **ヘルプ：** VRMが同梱されていればVRMでもよいこと、規約の確かめ方。

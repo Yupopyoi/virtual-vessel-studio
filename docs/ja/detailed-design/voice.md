@@ -70,35 +70,41 @@ public interface IVoiceConverter : IDisposable
     void CopyTimings(Span<double> milliseconds); // 段ごとの時間。呼び出し側のバッファーに書く
     void Abandon();                              // 途中のブロックを捨てる
 }
-    void Start(ReadOnlySpan<float> input);   // ブロックをGPUへ送る。メインスレッド
-    bool Advance(Span<float> output);        // 進める。出力ができたらtrue。待たない
-    void Reset();                            // つなぎ目の状態を捨てる
-    VoiceTimings Timings { get; }            // 方式設計9.10の段階ごとの時間
-}
 
 public interface IVoiceConversion
 {
     IReadOnlyObservable<VoiceConversionState> State { get; }
     CrudResult<IReadOnlyList<VoiceConversionVoice>> ListVoices();  // ID、名前、高さの中央値、使えるか
+    VoiceTone Tone { get; }                  // 変換した声の仕上げ（8.6）
+    CrudResult SetTone(VoiceTone tone);      // すぐに効き、Voice Profileに保存する
     string VoiceId { get; }                  // 選んだ声。試作の声は空文字
     void SelectVoice(string voiceId);        // 変換中なら裏で読み込んで差し替える（8.2）
     void BeginTrial(string folder);          // 登録前の声をマイクで試す。保存しない（8.5）
     void EndTrial();                         // 保存した声と高さに戻す
     string InUseVoiceId { get; }             // 配信で使う声（保存した値）。試しでは変わらない
     bool IsSwitching { get; }                // 選んだ声を準備している間
+    bool MutesMicrophone { get; }            // 変換が止まったとき、地声を流さずマイクを消すか（12章）
     float Semitones { get; set; }            // 利用者の調整。自動がオンなら自動の量に足す
     bool AutoPitch { get; set; }             // 高さの自動合わせ（8.4）。既定はオン
     float AutoSemitones { get; }             // 自動の量
     float UserPitchHz { get; }               // 測った利用者の高さの中央値。測るまでは0
     float VoicePitchHz { get; }              // 声の高さの中央値。分からないときは0
     void RemeasurePitch();                   // 測り直す
+    bool GpuAvailable { get; }               // 声の変換に使えるGPUがあるか
+    float LoadProgress { get; }              // 声の読み込みの進み（0〜1）
+    VoiceConversionStats Stats { get; }      // ブロックの長さ、処理の時間、数、落ちた数（診断画面）
     void SetEnabled(bool enabled);
+    Task<bool> PlayFileAsync(string path);   // 診断画面：マイクの代わりに音声ファイルを流す
+    IReadOnlyList<string> FileExtensions { get; }
+    string FileName { get; }
+    (float Position, float Length) FileTime { get; }
+    void StopFile();
 }
 ```
 
 - 一覧はディスクを読むので、画面を開いたときに読む（方式設計6.31）。使えない声（6.1）も一覧に出し、選べないことを示す。
 - 声を選んでいないときは、一覧の最初の使える声を使う。試作の声があれば、それが最初である。
-- 音の高さと失敗時の扱いは、Voice Profile（6.2）と一緒に足す。
+- 音の高さと失敗時の扱いは、Voice Profile（6.2）に保存する。
 
 ## 6. Data Model
 
@@ -164,20 +170,22 @@ GPUの負担はPCによって違うので、次はProjectでなくPCごとに持
 
 ```mermaid
 stateDiagram-v2
-    [*] --> NotActivated
-    NotActivated --> Off : 声が登録された
+    [*] --> Unavailable
+    Unavailable --> Off : 声が登録された
     Off --> Loading : オンにする
     Loading --> Running
     Loading --> Failed
     Running --> NoMicrophone : マイクが止まった
     NoMicrophone --> Running : 戻った
     Running --> Failed : 例外
+    Running --> PlayingFile : 音声ファイルを流す（診断画面）
+    PlayingFile --> Running : 止める、終わった
     Running --> Off : オフにする
     Failed --> Loading : もう一度
 ```
 
 - オフの間は毎フレームの処理を登録しない。使わない人に負荷をかけない。
-- 登録された声があれば、Voice Labの環境が無くても使える。`NotActivated`は「声がなく、作る準備もしていない」状態である。
+- 登録された声があれば、Voice Labの環境が無くても使える。`Unavailable`は、使える声がないか、マイクの音の元がない状態である。
 
 ## 8. 主な流れ
 

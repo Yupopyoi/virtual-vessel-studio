@@ -344,6 +344,7 @@ public interface IAvatarService
     IReadOnlyObservable<string> CurrentAvatarId { get; }                // 使うアバター。なければnull
     IReadOnlyObservable<AvatarState> State { get; }                     // None、Loading、Ready、Error
     IReadOnlyObservable<AvatarProblem> Problem { get; }                 // 利用者へ伝える問題（11章）
+    IReadOnlyObservable<float?> Height { get; }                         // 配信のアバターの身長（m、6.5）。Stageが画面に収めるのに使う
 
     IReadOnlyList<string> Extensions { get; }                           // 登録できる拡張子（ファイルを選ぶ画面用）
 
@@ -358,6 +359,20 @@ public interface IAvatarService
     IReadOnlyObservable<AvatarAdjustments> Adjustments { get; }              // 表示中のアバターの揺れもの（部位を含む）と表情のクリップ（なければnull）
     void SetSway(SwayTuning tuning);                                           // そのアバターのProfileに保存する
     void SetExpressionClip(AvatarExpression expression, string clip);          // 同上（VRChat向けアバター）
+    void SetMaterialLook(string key, MaterialLookOverride change);            // マテリアルの見た目を直す。nullで作者のものに戻す（VRChat向けアバターの読み込み詳細設計6.11）
+    void SetMeshShown(string path, bool shown);                               // メッシュを見せるか隠すか。そのアバターのProfileに保存する
+
+    // 衣装（アバターの衣装詳細設計5章）
+    IReadOnlyObservable<IReadOnlyList<AvatarOutfitView>> Outfits { get; }
+    IReadOnlyObservable<bool> CanWearOutfits { get; }                         // VRMのアバターは着られない
+    Task<OutfitImportResult> AddOutfitAsync(string avatarId, string path, Func<IReadOnlyList<OutfitCandidate>, Task<OutfitCandidate>> choose,
+        Func<OutfitInfo, Task<bool>> confirm, CancellationToken cancellationToken);
+    Task<CrudResult> RemoveOutfitAsync(string avatarId, string outfitId, CancellationToken cancellationToken);
+    Task<CrudResult> WearOutfitAsync(string avatarId, string outfitId, bool worn, CancellationToken cancellationToken);
+    Task<CrudResult> SetOutfitShapeAsync(string avatarId, string outfitId, string shape, bool on, CancellationToken cancellationToken);
+
+    IReadOnlyObservable<FingerTuning> FingerTuning { get; }                    // 指の曲がりの強さ（7.5）。利用者のもの
+    void SetFingerTuning(FingerTuning tuning);
     FaceTarget Face { get; }                                                   // このFrameの顔。アバターがなければnull
     BodyTarget Body { get; }                                                   // このFrameの上半身。診断画面の骨格の見比べ用。アバターがなければnull
 }
@@ -407,8 +422,9 @@ public interface IAvatarModel : IDisposable
     Transform Root { get; }            // 基準の姿勢で+Zを向く
     IAvatarRig Rig { get; }
     IAvatarExpressions Expressions { get; }
-    AvatarModelInfo Info { get; }      // 名前、形式、元の版、変換したか、利用条件、サムネイル
+    IAvatarFaceShapes FaceShapes { get; } // モデル自身のブレンドシェイプを名前で動かす（7.4）
     AvatarBodyShape BodyShape { get; } // 読み込み時に測った体の形（7.6）。測れなければnull
+    AvatarModelInfo Info { get; }      // 名前、形式、元の版、変換したか、利用条件、サムネイル
     void SetVisible(bool visible);
     void Apply();                      // そのFrameに設定した値を反映し、揺れもの（SpringBone）を動かす
 }
@@ -762,6 +778,7 @@ public sealed class AvatarSettings
 {
     public string CurrentAvatarId { get; set; }   // なければ、アバターを出さない
     public FaceTuning Face { get; set; }          // 表情の調整（7.4）：部位ごとの感度とウインクを許すか。利用者のもの
+    public FingerTuning Fingers { get; set; }     // 指の曲がりの強さ（7.5）。同じく利用者のもの。ない古いファイルは既定の値
 }
 ```
 
@@ -881,12 +898,16 @@ Assets/VirtualVessel/Avatar/
 ├─ Runtime/                                   VirtualVessel.Avatar
 │  ├─ IAvatarService.cs     IAvatarService, AvatarState, AvatarPlacement
 │  ├─ AvatarService.cs      AvatarService
+│  ├─ StreamedAvatarProfile.cs
 │  ├─ Core/                 IAvatarModel, IAvatarRig, IAvatarExpressions, AvatarBone, AvatarExpression,
 │  │                        AvatarProfile, AvatarSettings, AvatarEntry, AvatarLicense, AvatarModelInfo,
-│  │                        BlendShapeFaceShapes, RigBones, AvatarBodyMeasure（VRMとVRChatで共通。AvatarBodyMeasureは読み込み直後に体の形を測る、7.6）
-│  ├─ Loading/              IAvatarLoader, AvatarProblem, AvatarFileCheck, AvatarImporter, AvatarStore
+│  │                        BlendShapeFaceShapes, RigBones, AvatarBodyMeasure（VRMとVRChatで共通。AvatarBodyMeasureは読み込み直後に体の形を測る、7.6）,
+│  │                        AvatarAppearance, SwayTuning, SwayParts（見た目と揺れものの利用者の変更）
+│  ├─ Loading/              IAvatarLoader, AvatarProblem, AvatarFileCheck, AvatarImporter, AvatarImportReport, AvatarLoaders, AvatarStore,
+│  │                        Humanoid/HumanoidRig（VRM以外の形式が共有するHumanoidの骨格）
+│  ├─ Outfits/              衣装（アバターの衣装詳細設計）
 │  ├─ Pose/                 AvatarRestPose, HeadPose, PoseRetargeting, BodyTarget, ArmSide, AvatarBodyShape, ArmClearance, PlacedPart, HandRetargeting,
-│  │                        FingerPose, FingerRetargeting
+│  │                        FingerPose, FingerRetargeting, FingerTuning
 │  ├─ Expression/           ExpressionCurve, ExpressionMapping, FaceFeatures, ExpressionController, ExpressionSignal, FaceTarget, FaceTuning, FacePart, FacePartProfile
 │  └─ Runtime/              AvatarController, FaceMotion, BodyMotion, HandMotion, ClearanceMotion, SteadyMotion, MotionTiming,
 │                           ObservationClock, FrameClock
@@ -896,6 +917,8 @@ Assets/VirtualVessel/Avatar/
 │  ├─ VrmAvatarRig.cs       Control RigによるIAvatarRig
 │  ├─ VrmAvatarExpressions.cs
 │  └─ VrmLicense.cs         VRMのメタ情報からAvatarLicenseへ（純粋関数）
+├─ SpringBones/, Vrchat/, UnityAssets/, Fbx/   VRChat向けアバターの読み込み詳細設計16章
+├─ Mmd/                                       MMDのアバターの読み込み詳細設計
 └─ Tests/
    ├─ EditMode/
    └─ PlayMode/

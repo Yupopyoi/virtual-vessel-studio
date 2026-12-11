@@ -352,7 +352,7 @@ public sealed class CaptureSettings
 ```
 
 - The values are saved as the project's capture profile, `Profiles/Capture/<ProfileId>.json` in the Data Root, in the format of `capture-settings.json` (project data detailed design 6). They are read at startup and passed when `CaptureService` is created, with `ConfigFileStore` (ProjectData). A broken file is moved aside and the defaults are used. Until the refactoring after step 7 it was `capture-settings.json` in the settings folder; the first project took a copy of it (project data detailed design 8).
-- `CaptureService` compares each source's chosen device, flips, cursor, and whether it was started (not `Stopped`) every frame (`CaptureSettingsSnapshot`, pure functions), and saves 0.5 seconds after the last change. At shutdown, anything unsaved is saved with the values from before stopping.
+- `CaptureService` compares each source's chosen device, flips, cursor, and whether it was started (not `Stopped`) every frame (`CaptureChoices`, pure functions), and saves 0.5 seconds after the last change. At shutdown, anything unsaved is saved with the values from before stopping.
 - Sources that were started are started again at the next start. GameCapture opens only when a device is chosen (6.3).
 - The sub monitor's cursor is switched through `IPointerOption` (implemented by SubScreenCaptureSource). Changing it while capturing reopens the native session.
 - When a device does not support the requested resolution or frame rate, it uses something close; `Info` shows the actual values.

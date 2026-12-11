@@ -16,7 +16,7 @@ Not in this design: a virtual microphone (system design 9.4).
 |---|---|
 | Listing audio devices, capturing from input devices, playing to the monitor device | Audio, native `VirtualVessel.Audio.Native` (WASAPI) |
 | Sources, their stages, the buses, and the mix; levels for the meters; aligning sources in time | Audio (native engine, managed control) |
-| Stages that run in Unity, such as RVC on Inference Engine | Voice (later), through the managed stage bridge (8.3) |
+| Stages that run in Unity, such as RVC on Inference Engine | Voice (`VoiceService`, a developer prototype), through the managed stage bridge `IAudioStage` (8.3) |
 | Saving the sources, devices, gains, and sends | Audio (the project's audio profile) |
 | Encoding the stream bus | Video (recording detailed design) |
 | The Audio Card and the meters | UI |
@@ -25,7 +25,7 @@ Not in this design: a virtual microphone (system design 9.4).
 
 - The engine runs in native code: capture, the stages that are native (gain, mute, limiter, later EQ), the mix, the buses. Managed code adds and removes sources, sets their stages and sends, and reads levels a few times a second.
 - A stage that must run in Unity (RVC on Inference Engine, system design 9.5) is not moved into native code. It reads its source's audio from the engine and writes the result back through the managed stage bridge (8.3); its latency is declared, and the mix aligns the other sources to it (8.4).
-- Other modules see `IAudioService`, the stage bridge, and the stream tap (5.3), never WASAPI types.
+- Other modules see `IAudioService`, the stage bridge `IAudioStage`, the stream tap (5.3), and BGM and SE playback ([BGM and SE detailed design](bgm-se.md)), never WASAPI types.
 - Capture's capture board source stays video only; its audio device is chosen here as the "game audio" source (system design 10.21: capture audio is routed through Audio). A game on this PC is the same: Capture takes its window, and its sound is the game audio source's, from that program (8.7).
 - Voice (RVC) depends on Audio, not the other way round.
 
@@ -35,27 +35,38 @@ Not in this design: a virtual microphone (system design 9.4).
 |---|---|---|
 | `IAudioService` | Interface | Sources, devices, buses, the stream tap (5) |
 | `IAudioSource` | Interface | One source: state, gain, mute, sends, levels, its stages |
-| `AudioSourceRole` | Enum | What a source is for: `Microphone`, `GameAudio`, later `Music`, `SoundEffect` |
-| `AudioSourceInput` | Kind | Where its sound comes from: an input device, later a clip player (files, for BGM and SE) |
-| `AudioBus` | Enum | `Stream` (recording, streaming), `Monitor` (the user's headphones) |
-| `IManagedAudioStage` | Interface | A stage that runs in Unity, with its declared latency (8.3) |
+| `AudioSourceRole` | Enum | What a source is for: `Microphone`, `GameAudio`, `Music`, `SoundEffect` |
+| `IAudioMonitor` | Interface | The monitor bus the user hears: output device, volume, mute, level |
+| `IAudioStage` | Interface | The bridge for a stage that runs in Unity: it reads the microphone's audio and writes back what it made (8.3). From `AudioService.MicrophoneStage` |
+| `AudioStreamTap` | Struct | The stream bus's tap (5.3), handed to Video as plain values |
+| `IAudioPreview` | Interface | Playback only the user hears (5.5) |
+| `AudioFile` | Static Class | Reading audio files (5.4) |
+| `AudioClipLibrary`, `BgmPlayer`, `SoundEffectPlayer` | Class | BGM and SE files and playback ([BGM and SE detailed design](bgm-se.md)) |
 | `AudioService` | Class | The application service: builds the sources from the profile, opens devices, reports problems |
 | `AudioSettings` | Class | The audio profile (10) |
 | `NativeAudioEngine` | Class | Wraps `VirtualVessel.Audio.Native` |
-| `VirtualVessel.Audio.Native` | Native DLL | Capture, native stages, the mix, the buses, ring buffers, the stream tap |
+| `VirtualVessel.Audio.Native` | Native DLL | Capture, native stages, the mix, the buses, ring buffers, the stream tap, BGM and SE playback |
+
+The buses are native constants (`VV_AUDIO_BUS_STREAM`, `VV_AUDIO_BUS_MONITOR`), not a managed type.
 
 ## 5. Public API
 
 ```csharp
 public interface IAudioService
 {
-    IReadOnlyList<IAudioSource> Sources { get; }                          // The microphone, then the game audio; BGM and SE add more
+    IReadOnlyList<IAudioSource> Sources { get; }                          // The microphone, the game audio, BGM, SE, in that order
     IReadOnlyObservable<IReadOnlyList<AudioDevice>> InputDevices { get; } // ID, name, and whether it is Windows' default
     IReadOnlyObservable<IReadOnlyList<AudioDevice>> OutputDevices { get; } // Where the monitor can play
     IAudioMonitor Monitor { get; }                      // What the user hears (5.2)
     void RefreshDevices();
-    AudioStreamTap StreamTap { get; }                   // For the encoder (5.3): the context and the function pointer
     TimeSpan StreamLatency { get; }                     // How far the stream bus is behind (8.4)
+    IReadOnlyObservable<TimeSpan> StreamDelay { get; }  // How much later recording and streaming get the sound (8.5)
+    void SetStreamDelay(TimeSpan delay);
+    IReadOnlyObservable<BgmMixOptions> BgmMix { get; }  // BGM ducking and crossfade (BGM and SE detailed design 5)
+    void SetBgmMix(BgmMixOptions options);
+    IReadOnlyObservable<bool> Ducking { get; }          // Whether BGM is lowered under the voice now
+    AudioStreamTap RecordingTap { get; }                // For the recording encoder (5.3): the context and the function pointer
+    AudioStreamTap StreamingTap { get; }                // For the streaming encoder, with its own place apart from recording's
 }
 
 public interface IAudioSource
@@ -80,15 +91,16 @@ public interface IAudioMonitor
 ```
 
 - The user's choices are handled together as `Options` and `SetOptions`, as for tracking and recording, so a change on the setup screen or the live screen shows on both.
-- Adding and removing sources (`AddSource`, `RemoveSource`) and managed stages (`Attach`) come with their steps (17). The first version has its two sources, the microphone and the game audio, from the start.
+- There are four sources from the start: the microphone, the game audio, BGM, and SE. No API adds or removes sources; one comes when it is needed, such as a second microphone.
+- The managed stage comes from `AudioService.MicrophoneStage` (`IAudioStage`); Application hands it to Voice when it composes the modules.
 - `IAudioEngine` stands between `AudioService` and the native engine (`NativeAudioEngine`); tests give a fake one, so `AudioService` is checked without devices or the plugin.
 
 ### 5.2 Sources, Stages, Buses
 
 ```text
-Microphone ─ capture ─▶ [RVC (managed, later)] ─▶ gain/mute ─┬─▶ Stream bus ─▶ limiter ─▶ stream tap ─▶ encoder
-Game audio ─ capture ─────────────────────────▶ gain/mute ─┼─▶ Monitor bus ─▶ limiter ─▶ monitor volume ─▶ output device
-BGM / SE   ─ clip player (later) ─────────────▶ gain/mute ─┘
+Microphone ─ capture ─▶ [RVC (managed, prototype)] ─▶ gain/mute ─┬─▶ Stream bus ─▶ limiter ─▶ stream tap ─▶ encoder
+Game audio ─ capture ─────────────────────────────▶ gain/mute ─┼─▶ Monitor bus ─▶ limiter ─▶ monitor volume ─▶ output device
+BGM / SE   ─ clip player ─────────────────────────▶ gain/mute ─┘
 ```
 
 - Each source's sends set what reaches each bus, so the microphone can go to the stream only, while BGM goes to both, and game audio goes to the monitor too.
@@ -124,7 +136,7 @@ void vv_audio_clip_free(vv_audio_clip* clip);
 - It needs no engine and may be called from any thread. Managed code calls the static `AudioFile.ReadMono` off the main thread; it throws `InvalidDataException` for a file it cannot read and `AudioEngineException` when the plugin is missing or older.
 - Files are read up to `VV_AUDIO_MAX_FILE_SECONDS` (600 s), so a long file chosen by mistake cannot use up the memory.
 - Media Foundation is delay-loaded. On Windows without it (an N edition without the Media Feature Pack) the engine still runs, and only reading a file gives `VV_AUDIO_UNREADABLE`.
-- For now it serves Play an audio file in voice conversion (prototype) on the Diagnostics screen, such as an M4A recorded on a phone. There, WAV is read by Voice's `WavFile`, without the plugin. Later it also serves playing BGM and sound effect files (`AudioSourceInput` in chapter 4).
+- For now it serves Play an audio file in voice conversion (prototype) on the Diagnostics screen, such as an M4A recorded on a phone. There, WAV is read by Voice's `WavFile`, without the plugin. It also reads the length of BGM and SE files (`AudioFile.Probe`).
 
 ### 5.5 Previews to the User
 
@@ -176,7 +188,7 @@ Devices run on clocks of their own; their drift (a few samples a second) is abso
 
 ### 8.3 Stages That Run in Unity (RVC)
 
-- A managed stage declares its latency and block size. The engine gives it a ring buffer of its source's input and takes its output from another, both 48 kHz float.
+- A managed stage (`IAudioStage`) turns its source's capture to itself with `SetEnabled`, reads the stereo frames gathered since its last read with `Read`, and writes back what it made with `Write`. The engine gives it a ring buffer of its source's input and takes its output from another, both 48 kHz float. It declares no latency or block size; the engine measures the delay (`vv_audio_get_stage_delay` below).
 - The stage's work (for RVC, Inference Engine on the GPU) runs on its own schedule in Unity; the engine only copies blocks in and out, so a slow stage never stalls the mix: if its output is late, the engine plays silence for that source and counts it.
 - Removing a stage connects the source straight through again, without reopening the device (system design 9.3, 9.8).
 - `vv_audio_get_stage_delay` (API 7) reports how long a stage's audio waits between the microphone and the monitor. For the rings (the stage's input and output, the monitor) and the output device's buffer it keeps the average fill, a moving average over about half a second; by Little's law the average fill is the average wait there. The devices' own latency is what Windows reports (`GetStreamLatency`). USB, Bluetooth, and the converters are not included.
@@ -187,6 +199,7 @@ The prototype's results are in the [decision record](../decisions/voice-conversi
 
 - Each source's latency is the sum of its stages' latencies (0 for gain and mute). The mix delays every other source to the largest one, so a converted voice and the game's audio stay together.
 - `StreamLatency` reports it; Video delays the stream video by the same amount before encoding, so the mouth and the voice match (system design 10.9). Without RVC it is 30 ms (the 20 ms a source gathers before it plays, and a device period of about 10 ms), and the video is not delayed.
+- **Not implemented** (as of 2026-12-11): `StreamLatency` is a fixed 30 ms, and the mix does not delay the other sources for a stage. With voice conversion (a developer prototype) on, the converted voice reaches the stream bus later than the game audio and the video by the stage's delay (about 270 ms). It is to be built before voice conversion reaches users (step 3 in 17).
 - The stream bus's times come from its sample count since the first block. The mix thread mixes the blocks the QPC clock says are due, not one per wake, so a late wake does not shift the times.
 
 ### 8.5 Delaying the Stream for the Avatar
@@ -249,7 +262,7 @@ The prototype's results are in the [decision record](../decisions/voice-conversi
 
 ## 11. Storage
 
-Settings only (10). No audio is stored by this module; recordings are written by Video. Clip files for BGM and SE (later) are imported into the Data Root's `Audio/BGM` and `Audio/SE` (system design 6.10).
+Settings only (10). No audio is stored by this module; recordings are written by Video. Clip files for BGM and SE are imported into the Data Root's `Audio/BGM` and `Audio/SE` (system design 6.10).
 
 ## 12. Error Handling and Recovery
 
@@ -262,7 +275,7 @@ Settings only (10). No audio is stored by this module; recordings are written by
 ## 13. Logging and Diagnostics
 
 - Devices opened (name, format), lost, and found again; sources added and removed; stage latencies; problems. Nothing per block.
-- Metrics: per source `Audio/<role>.Overruns`, `Underruns`, `DriftCorrections` (roles `Microphone`, `GameAudio`), and the monitor's `Audio/Monitor.Underruns`, `DriftCorrections`. `StageLate` comes with stages; `StreamLatency` is logged at start.
+- Metrics: per source `Audio/<role>.Overruns`, `Underruns`, `DriftCorrections` (roles `Microphone`, `GameAudio`), and the monitor's `Audio/Monitor.Underruns`, `DriftCorrections`. A stage's delay and its late blocks are counted by Voice as `Voice/Delay.*` and `Voice/DroppedBlocks` (voice detailed design); `StreamLatency` is logged at start.
 - Devices are logged by name, never by ID.
 - Audio is never written to logs or diagnostics (CLAUDE.md 20).
 
@@ -270,7 +283,7 @@ Settings only (10). No audio is stored by this module; recordings are written by
 
 | Kind | Target |
 |---|---|
-| Native (ctest) | The mix with synthetic signals: gains, mute, sends, limiting, drift correction, ring buffers, the tap's timing, the monitor bus (its own sends and volume, and no delay), a delayed stage and the alignment of the others. Audio files: a written WAV's rate and mono mix, and a missing file |
+| Native (ctest) | The mix with synthetic signals: gains, mute, sends, limiting, drift correction, ring buffers, the tap's timing, moving audio through a stage, noise removal, the monitor bus (its own sends and volume, and no delay), previews to the user. Audio files: a written WAV's rate and mono mix, and a missing file. BGM and SE playback (`player_tests`) |
 | EditMode | `AudioService` with a fake engine: sources from the profile, adding and removing, device loss and return, settings and migration. `AudioFile` (skipped without the plugin) |
 | Native (this PC) | A program's sound: a copy of the test under another name plays a tone, the source with `app:` and its name runs and hears it (about -6 dB), and is unavailable once the program has exited. Program IDs and choosing the process (pure) |
 | Hardware (manual) | A real microphone and capture board: levels, unplugging, the recording's sync (recording detailed design 14) |
@@ -284,14 +297,18 @@ Settings only (10). No audio is stored by this module; recordings are written by
 ## 16. Directory / Namespace
 
 ```text
-native/audio/include/vv_audio.h        The C API (version 12: a program's sound as a device, 8.7)
+native/audio/include/vv_audio.h        The C API (version 13: BGM crossfade and ducking; BGM and SE detailed design)
 native/audio/src/                      mixer (the mix, the buses, the tap; no threads or devices), frame_ring, fill_tracker (a ring between two clocks),
                                        dsp (gains, limiter), device_loop (a device's thread, WASAPI shared mode), device_source (capture),
-                                       device_output (the monitor's playback), application_loopback (a program's sound, 8.7), audio_file (reading files with Media Foundation), exports (the engine and its mix thread)
-native/audio/tests/                    The mix, drift, and timing with synthetic signals; this PC's devices (skipped on CI)
-Audio/Runtime/                         IAudioService, AudioService, AudioSettings, NativeAudioEngine (IAudioEngine), AudioFile, IAudioPreview
+                                       device_output (the monitor's playback), application_loopback (a program's sound, 8.7), audio_file (reading files with Media Foundation),
+                                       denoiser (noise removal, 8.6), clip_source, clip_convert, bgm_deck, bgm_crossfade, sound_effects (BGM and SE), exports (the engine and its mix thread)
+native/audio/tests/                    audio_tests (the mix, drift, and timing with synthetic signals; this PC's devices, skipped on CI), player_tests (BGM and SE)
+Audio/Runtime/                         IAudioService (IAudioSource, IAudioMonitor, IAudioStage), AudioService, AudioSettings, NativeAudioEngine (IAudioEngine),
+                                       AudioApplication, AudioFile, IAudioPreview, BgmMixOptions
+Audio/Runtime/Clips/                   IAudioClipLibrary, AudioClipLibrary, BuiltInAudioClips
+Audio/Runtime/Playback/                IBgmPlayer, BgmPlayer, SoundEffectPlayer, IAudioPlayerEngine
 Audio/Tests/EditMode/
-UI/Runtime/Screens/                    AudioCard (setup screen), AudioStrip (live screen)
+UI/Runtime/Screens/                    AudioCard, AudioMixerRow, GameAudioRow (setup screen), AudioStrip (live screen), AudioClipCard, AudioPlayersPanel (BGM and SE)
 ```
 
 A new module `VirtualVessel.Audio` (system design 2.4); UI references Audio, as it does Capture and Tracking. The DLL is built by `tools/native/build-audio.ps1` into `Audio/Plugins/x86_64` and kept out of Git; the release build and CI build it too.
@@ -299,11 +316,11 @@ A new module `VirtualVessel.Audio` (system design 2.4); UI references Audio, as 
 ## 17. Steps
 
 1. The microphone and the game's audio, gain and mute, the stream bus, levels, settings (this version).
-2. The monitor bus: game audio and later BGM and SE on the user's headphones, with their own sends (system design 9.4). Done.
-3. Voice conversion as a managed stage on the microphone (8.3), and the stream video delayed to match (8.4).
-4. Clip players for BGM and SE, with their files in the Data Root. See the [BGM and SE detailed design](bgm-se.md).
+2. The monitor bus: game audio, BGM, and SE on the user's headphones, with their own sends (system design 9.4). Done.
+3. Voice conversion as a managed stage on the microphone (8.3), and the stream video delayed to match (8.4). The stage is built (a developer prototype); delaying the other sources and the video to match is not yet.
+4. Clip players for BGM and SE, with their files in the Data Root. See the [BGM and SE detailed design](bgm-se.md). Done.
 
-Taking a game's sound on the same PC without a capture board (application audio loopback), which the user asked for (2026-10-31), was built on 2026-11-20 (8.7). It came as the game audio source's device rather than a new `AudioSourceInput`, so the mix and the settings stayed as they were; its monitor send is none, since the PC plays it already.
+Taking a game's sound on the same PC without a capture board (application audio loopback), which the user asked for (2026-10-31), was built on 2026-11-20 (8.7). It came as the game audio source's device rather than a new kind of source, so the mix and the settings stayed as they were; its monitor send is none, since the PC plays it already.
 
 ## 18. UI
 

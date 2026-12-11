@@ -38,7 +38,7 @@
 | `IStreamingService` | Interface | UIが使う：状態、問題、経過時間、開始、停止、送信先の設定、キーの登録（5章） |
 | `StreamingService` | Class（Streaming） | Application Service：配信の開始と停止、再接続の見張り、統計 |
 | `StreamDestination` | Class（Streaming） | 送信先の種類ごとの値：既定のURL、使えるコーデック、推奨のビットレート。純粋 |
-| `StreamPublisher` | Class（Streaming） | `VirtualVessel.Stream.Native`を包む |
+| `IStreamPublisher`、`NativeStreamPublisher` | Interface、Class（Streaming） | `VirtualVessel.Stream.Native`を包む。Testでは偽物に替える |
 | `ICredentialStore` | Interface（ProjectData） | 秘密情報の保存と読み出し。`WindowsCredentialStore`が実装する |
 | `VirtualVessel.Stream.Native` | ネイティブのDLL | エンコード（Media FoundationのMFT）、FLV、RTMP、TLS、送信の待ち行列、再接続 |
 
