@@ -294,7 +294,7 @@ namespace VirtualVessel.Audio
                 }
             }
 
-            return "a device not connected now";
+            return "the chosen device (not connected now)";
         }
 
         /// <summary>Once per frame: states and levels every tenth of a second, and saves when due.</summary>
@@ -338,7 +338,7 @@ namespace VirtualVessel.Audio
                     _log?.Information($"Audio monitor running on {device}.");
                     break;
                 case AudioSourceState.Unavailable:
-                    _log?.Warning($"Audio monitor: {device} is not connected; it opens again when it is back.");
+                    _log?.Warning($"Audio monitor: waiting for {device} to be connected; it opens when it is back.");
                     break;
                 case AudioSourceState.Error:
                     _log?.Warning($"Audio monitor: {device} cannot be opened ({status.Problem}, HRESULT 0x{status.LastError:X8}).");
@@ -348,14 +348,15 @@ namespace VirtualVessel.Audio
 
         private void LogState(Source source, AudioEngineStatus status)
         {
-            string device = DeviceName(source.Options.Value.DeviceId, _devices.Value);
+            // Players have no device; naming one would read as "no device" in the log.
+            string device = AudioSettings.IsPlayer(source.Role) ? "its player" : DeviceName(source.Options.Value.DeviceId, _devices.Value);
             switch (status.State)
             {
                 case AudioSourceState.Running:
                     _log?.Information($"Audio source {source.Role} running on {device}.");
                     break;
                 case AudioSourceState.Unavailable:
-                    _log?.Warning($"Audio source {source.Role}: {device} is not connected; it opens again when it is back.");
+                    _log?.Warning($"Audio source {source.Role}: waiting for {device} to be connected; it opens when it is back.");
                     break;
                 case AudioSourceState.Error:
                     _log?.Warning($"Audio source {source.Role}: {device} cannot be opened ({status.Problem}, HRESULT 0x{status.LastError:X8}).");
