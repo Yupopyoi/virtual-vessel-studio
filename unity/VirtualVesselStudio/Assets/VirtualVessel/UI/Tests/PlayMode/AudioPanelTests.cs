@@ -15,8 +15,8 @@ using VirtualVessel.UI.Controls;
 using VirtualVessel.UI.Dialogs;
 using VirtualVessel.UI.Icons;
 using VirtualVessel.UI.Screens;
-using VirtualVessel.UI.Voice;
 using Object = UnityEngine.Object;
+using VirtualVessel.Voice;
 
 namespace VirtualVessel.UI.Tests
 {

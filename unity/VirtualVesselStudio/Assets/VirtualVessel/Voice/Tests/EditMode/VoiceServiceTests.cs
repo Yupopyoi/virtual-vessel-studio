@@ -1,7 +1,5 @@
 using NUnit.Framework;
 using VirtualVessel.Audio;
-using VirtualVessel.UI.Screens;
-using VirtualVessel.UI.Voice;
 
 namespace VirtualVessel.Voice.Tests
 {
@@ -49,28 +47,11 @@ namespace VirtualVessel.Voice.Tests
             Assert.That(stereo, Is.EqualTo(new[] { 0.25f, 0.25f, -0.5f, -0.5f }));
         }
 
-        [Test]
-        public void FormatFile_ShowsThePlace_OrNothing()
-        {
-            Assert.That(VoiceConversionCard.FormatFile("a.wav", 3f, 60f), Is.EqualTo("a.wav  3 / 60 s"));
-            Assert.That(VoiceConversionCard.FormatFile(null, 0f, 0f), Is.Empty);
-        }
-
         [TestCase(true, VoiceConversionState.Running)]
         [TestCase(false, VoiceConversionState.NoMicrophone)]
         public void AttachedState_SaysRunningOnlyWithAVoice(bool capturing, VoiceConversionState expected)
         {
             Assert.That(VoiceService.AttachedState(capturing), Is.EqualTo(expected));
-        }
-
-        [TestCase(VoiceConversionState.PlayingFile, VoiceConversionStrings.StatePlayingFile)]
-        [TestCase(VoiceConversionState.NoMicrophone, VoiceConversionStrings.StateNoMicrophone)]
-        [TestCase(VoiceConversionState.Off, VoiceConversionStrings.StateOff)]
-        [TestCase(VoiceConversionState.Running, VoiceConversionStrings.StateRunning)]
-        [TestCase(VoiceConversionState.Failed, VoiceConversionStrings.StateFailed)]
-        public void Card_NamesEachState(VoiceConversionState state, string key)
-        {
-            Assert.That(VoiceConversionCard.StateKey(state), Is.EqualTo(key));
         }
     }
 }

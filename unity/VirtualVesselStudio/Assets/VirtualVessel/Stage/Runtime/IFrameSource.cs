@@ -1,10 +1,11 @@
 using System.Threading;
 using System.Threading.Tasks;
 using UnityEngine;
+using VirtualVessel.Core.Errors;
 using VirtualVessel.Core.Geometry;
 using VirtualVessel.Core.State;
 
-namespace VirtualVessel.UI.Frames
+namespace VirtualVessel.Stage
 {
     /// <summary>
     /// One video placed on the stream screen, as the placement editor sees it (UI foundation detailed

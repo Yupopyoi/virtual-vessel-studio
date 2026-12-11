@@ -8,6 +8,7 @@ using VirtualVessel.ProjectData.Records;
 using VirtualVessel.UI.Controls;
 using VirtualVessel.UI.Localization;
 using VirtualVessel.UI.Voice;
+using VirtualVessel.Voice;
 
 namespace VirtualVessel.UI.Screens
 {

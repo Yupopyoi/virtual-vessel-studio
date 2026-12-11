@@ -5,8 +5,13 @@
         "UnityEngine.TestRunner",
         "VirtualVessel.Core",
         "VirtualVessel.Diagnostics",
+        "VirtualVessel.Stage",
+        "VirtualVessel.Streaming",
         "VirtualVessel.Tracking",
-        "VirtualVessel.UI"
+        "VirtualVessel.UI",
+        "VirtualVessel.Video",
+        "VirtualVessel.Voice",
+        "VirtualVessel.VoiceLab"
     ],
     "includePlatforms": [],
     "excludePlatforms": [],

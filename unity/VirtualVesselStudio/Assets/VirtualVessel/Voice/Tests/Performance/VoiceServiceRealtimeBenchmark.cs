@@ -12,7 +12,6 @@ using UnityEngine.TestTools;
 using VirtualVessel.Audio;
 using VirtualVessel.Core.Lifecycle;
 using VirtualVessel.Core.Time;
-using VirtualVessel.UI.Voice;
 using VirtualVessel.Voice.Models;
 using VirtualVessel.Voice.Rvc;
 

@@ -1,6 +1,6 @@
 using System;
 
-namespace VirtualVessel.UI.Voice
+namespace VirtualVessel.Voice
 {
     /// <summary>
     /// The finish on a converted voice (system design 9.9; Voice detailed design 8.6): four gentle filter bands, each in

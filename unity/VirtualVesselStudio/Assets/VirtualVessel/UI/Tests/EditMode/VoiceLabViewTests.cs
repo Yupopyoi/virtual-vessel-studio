@@ -1,13 +1,14 @@
 using System.Collections.Generic;
 using System.Linq;
 using NUnit.Framework;
+using VirtualVessel.Streaming;
 using VirtualVessel.UI.Commands;
 using VirtualVessel.UI.Controls;
-using VirtualVessel.UI.Recording;
 using VirtualVessel.UI.Screens;
-using VirtualVessel.UI.Streaming;
-using VirtualVessel.UI.Voice;
 using VirtualVessel.UI.VoiceLab;
+using VirtualVessel.Video.Recording;
+using VirtualVessel.Voice;
+using VirtualVessel.VoiceLab;
 
 namespace VirtualVessel.UI.Tests
 {

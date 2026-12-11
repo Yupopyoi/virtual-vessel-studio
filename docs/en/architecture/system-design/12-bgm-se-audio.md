@@ -404,16 +404,17 @@ The class names and directory structure shown in this chapter illustrate the app
 
 ## 12.16 Game / Capture Audio
 
-Game audio provided by GameCapture is not sent directly from the capture plugin to streaming but is input to the Audio module.
+The Audio module takes the game's audio directly as an audio source (Game Audio), without going through the Capture module. Capture handles only video (10.20).
+
+- A capture board's audio appears as a Windows audio input device, so the Audio module opens that device.
+- The setup screen's game screen card pairs a video with the sound of the same game: the same card that chooses the video device chooses the audio device.
 
 Conceptually:
 
 ```text
-Capture Board
+Capture board audio input / the sound of a game on this PC
      ↓
-GameCapture Source
-     ↓
-Game / Capture Audio Bus
+Game Audio (an audio source of the Audio module)
      ↓
 Audio Mixer
      ├─ Monitor Output

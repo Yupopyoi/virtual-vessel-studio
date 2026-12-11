@@ -5,7 +5,6 @@ using System.Threading.Tasks;
 using VirtualVessel.Audio;
 using VirtualVessel.Core.Lifecycle;
 using VirtualVessel.Diagnostics.Logging;
-using VirtualVessel.UI.Voice;
 using VirtualVessel.Voice.Models;
 using VirtualVessel.Voice.Rvc;
 

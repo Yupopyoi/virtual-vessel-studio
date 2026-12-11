@@ -3,7 +3,7 @@ using System.Collections.Generic;
 using UnityEngine;
 using VirtualVessel.Core.State;
 
-namespace VirtualVessel.UI.StageEditing
+namespace VirtualVessel.Stage
 {
     /// <summary>
     /// A 3D view of the stage for building it in Setup, like Unity's Scene View (system design 11.15, Stage
@@ -81,19 +81,6 @@ namespace VirtualVessel.UI.StageEditing
         public override bool Equals(object obj) => obj is StageViewMarker other && Equals(other);
 
         public override int GetHashCode() => HashCode.Combine(ItemId, Uv);
-    }
-
-    /// <summary>
-    /// The user's choice of which way a drag turns the stage view (setup.md 15.2): people expect either way, so each
-    /// direction can be turned around (user's request, 2026-11-22). Saved with the UI settings.
-    /// </summary>
-    public interface IStageViewPreferences
-    {
-        bool StageViewInvertX { get; }
-
-        bool StageViewInvertY { get; }
-
-        void SetStageViewInvert(bool invertX, bool invertY);
     }
 
     /// <summary>The ids of the stage view's editable things.</summary>

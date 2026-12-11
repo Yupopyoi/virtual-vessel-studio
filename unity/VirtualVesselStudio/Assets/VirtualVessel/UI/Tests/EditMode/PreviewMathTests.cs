@@ -1,6 +1,7 @@
 using NUnit.Framework;
 using UnityEngine;
 using VirtualVessel.UI.Preview;
+using VirtualVessel.Video;
 
 namespace VirtualVessel.UI.Tests
 {

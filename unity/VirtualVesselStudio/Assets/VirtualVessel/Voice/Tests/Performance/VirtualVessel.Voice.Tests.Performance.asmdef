@@ -8,7 +8,6 @@
         "UnityEngine.TestRunner",
         "UnityEditor.TestRunner",
         "VirtualVessel.Audio",
-        "VirtualVessel.UI",
         "VirtualVessel.Diagnostics",
         "VirtualVessel.ProjectData"
     ],

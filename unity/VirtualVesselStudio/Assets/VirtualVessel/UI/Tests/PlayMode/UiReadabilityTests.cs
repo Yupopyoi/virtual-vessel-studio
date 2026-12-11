@@ -11,9 +11,10 @@ using VirtualVessel.Core.Time;
 using VirtualVessel.UI.Controls;
 using VirtualVessel.UI.Screens;
 using VirtualVessel.UI.Theme;
-using VirtualVessel.UI.Voice;
 using VirtualVessel.UI.VoiceLab;
 using Object = UnityEngine.Object;
+using VirtualVessel.Voice;
+using VirtualVessel.VoiceLab;
 
 namespace VirtualVessel.UI.Tests
 {

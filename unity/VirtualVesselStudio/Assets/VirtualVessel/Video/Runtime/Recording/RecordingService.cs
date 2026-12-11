@@ -8,7 +8,6 @@ using VirtualVessel.Core.Time;
 using VirtualVessel.Diagnostics.Logging;
 using VirtualVessel.Diagnostics.Performance;
 using VirtualVessel.ProjectData.Config;
-using VirtualVessel.UI.Recording;
 
 namespace VirtualVessel.Video.Recording
 {

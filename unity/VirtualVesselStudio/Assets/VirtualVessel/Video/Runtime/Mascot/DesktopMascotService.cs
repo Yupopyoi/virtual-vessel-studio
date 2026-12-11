@@ -10,7 +10,6 @@ using VirtualVessel.Core.Lifecycle;
 using VirtualVessel.Core.State;
 using VirtualVessel.Diagnostics.Logging;
 using VirtualVessel.ProjectData.Config;
-using VirtualVessel.UI.Mascot;
 
 namespace VirtualVessel.Video.Mascot
 {

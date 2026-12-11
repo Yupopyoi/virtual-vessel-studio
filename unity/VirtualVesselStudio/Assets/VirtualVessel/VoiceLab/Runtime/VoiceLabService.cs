@@ -8,7 +8,6 @@ using VirtualVessel.Core.Time;
 using VirtualVessel.Diagnostics.Logging;
 using VirtualVessel.ExternalServices.Process;
 using VirtualVessel.ProjectData.Records;
-using VirtualVessel.UI.VoiceLab;
 using VirtualVessel.Voice.Models;
 using VirtualVessel.VoiceLab.Activation;
 using VirtualVessel.VoiceLab.Design;

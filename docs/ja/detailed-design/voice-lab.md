@@ -38,7 +38,7 @@
 
 | Class | 種類 | 役割 |
 |---|---|---|
-| `IVoiceLab` | Interface（UI） | 画面が使う：候補、声色の試聴、作成、登録（5）。アクティベーションは後で |
+| `IVoiceLab` | Interface | 画面が使う：候補、声色の試聴、作成、登録（5）。アクティベーションは後で |
 | `VoiceLabService` | Class | Application Service |
 | `VoiceTerms` | Class | 規約の版、本文の場所、同意の確認 |
 | `VoiceComponentInstaller` | Class | 構築の手順を進める |
@@ -61,7 +61,7 @@ Python側：
 
 ## 5. 公開API
 
-`IVoiceLab`はUIのモジュール（`VirtualVessel.UI.VoiceLab`）で宣言し、`VoiceLabService`が実装する。画面はVoice Labのクラスに依存しない。型は画面のためのもので、8.5の要求と結果の型はVoice Labの中に留める。
+`IVoiceLab`はVoice Labのモジュール（`VirtualVessel.VoiceLab`）で宣言し、`VoiceLabService`が実装する。画面はこの窓口だけを使い、Voice Labの実装のクラスに依存しない（方式設計2.5）。型は画面のためのもので、8.5の要求と結果の型はVoice Labの中に留める。
 
 ```csharp
 public interface IVoiceLab
@@ -85,7 +85,7 @@ public interface IVoiceLab
 }
 ```
 
-`IVoiceLabLibrary`（これもUIモジュール）は作ったもので、「作った声」のタブが使う。学習の環境がなくても使えるので、別のインターフェイスにする。`VoiceLabLibrary`がリポジトリの上で実装する（8.6）。
+`IVoiceLabLibrary`（これもVoice Labのモジュール）は作ったもので、「作った声」のタブが使う。学習の環境がなくても使えるので、別のインターフェイスにする。`VoiceLabLibrary`がリポジトリの上で実装する（8.6）。
 
 ```csharp
 public interface IVoiceLabLibrary
@@ -493,6 +493,7 @@ Voice Labの失敗は、配信に影響させない（CLAUDE.md 21章）。
 
 ```text
 Assets/VirtualVessel/VoiceLab/Runtime/
+├─ IVoiceLab.cs、IVoiceLabLibrary.cs、IVoiceLabSetup.cs、VoiceLabShelf.cs、VoiceLabWork.cs   画面との窓口と、その型（5）
 ├─ Activation/   VoiceTerms、VoiceComponentInstaller、VoiceComponentManifest
 ├─ Dataset/      DatasetStore（後で）
 ├─ Scripts/      VoiceLabEnvironment、PythonScripts、ScriptLine

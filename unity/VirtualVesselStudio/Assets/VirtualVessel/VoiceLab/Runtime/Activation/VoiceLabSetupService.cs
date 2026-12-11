@@ -7,7 +7,6 @@ using VirtualVessel.Core.Time;
 using VirtualVessel.Diagnostics.Logging;
 using VirtualVessel.ExternalServices.Process;
 using VirtualVessel.ProjectData.Records;
-using VirtualVessel.UI.VoiceLab;
 using VirtualVessel.VoiceLab.Scripts;
 
 namespace VirtualVessel.VoiceLab.Activation

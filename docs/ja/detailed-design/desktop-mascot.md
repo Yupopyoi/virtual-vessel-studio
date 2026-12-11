@@ -13,7 +13,7 @@
 | `VirtualVessel.Mascot.Native`（`native/mascot`） | Video（Native） | 透明な窓、ドラッグ、右クリックのメニュー、通知領域のアイコン、アプリの窓の表示と非表示 |
 | `DesktopMascotService` | Video | Mascot Camera、描いた画像の読み戻しと窓への受け渡し、メニューの命令の処理 |
 | `DesktopMascotMath` | Video | 窓の大きさ、カメラの位置、最初の位置（純粋関数） |
-| `IDesktopMascot`、`MascotLabels` | UI | 画面から使う窓口（VideoはUIを参照する。`IStreamPreviewSource`と同じ形） |
+| `IDesktopMascot`、`MascotLabels` | Video | 画面から使う窓口（UIがVideoを参照して使う。方式設計2.5） |
 | `DesktopMascotCard` | UI | セットアップ画面のアバターのページの「デスクトップに出す」 |
 
 - Mascot Cameraは、配信の出力にしない（方式設計10.3）。配信用の映像は別のRender Targetなので（10.5）、マスコット表示の間も配信と録画は続く。

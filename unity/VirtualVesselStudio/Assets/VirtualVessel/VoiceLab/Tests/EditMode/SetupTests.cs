@@ -1,7 +1,6 @@
 using System;
 using System.IO;
 using NUnit.Framework;
-using VirtualVessel.UI.VoiceLab;
 using VirtualVessel.VoiceLab.Activation;
 using VirtualVessel.VoiceLab.Scripts;
 

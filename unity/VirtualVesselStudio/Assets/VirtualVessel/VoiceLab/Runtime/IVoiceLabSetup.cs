@@ -4,7 +4,7 @@ using System.Threading;
 using System.Threading.Tasks;
 using VirtualVessel.ProjectData.Records;
 
-namespace VirtualVessel.UI.VoiceLab
+namespace VirtualVessel.VoiceLab
 {
     /// <summary>Where preparing Voice Lab is (Voice Lab detailed design 8.1).</summary>
     public enum VoiceLabSetupState

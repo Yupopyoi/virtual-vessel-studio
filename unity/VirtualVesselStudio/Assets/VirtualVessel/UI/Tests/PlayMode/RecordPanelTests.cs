@@ -10,9 +10,9 @@ using VirtualVessel.Core.State;
 using VirtualVessel.Core.Time;
 using VirtualVessel.UI.Controls;
 using VirtualVessel.UI.Dialogs;
-using VirtualVessel.UI.Recording;
 using VirtualVessel.UI.Screens;
 using Object = UnityEngine.Object;
+using VirtualVessel.Video.Recording;
 
 namespace VirtualVessel.UI.Tests
 {

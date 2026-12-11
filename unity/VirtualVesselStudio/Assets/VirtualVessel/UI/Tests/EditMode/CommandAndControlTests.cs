@@ -2,6 +2,7 @@ using System;
 using System.Threading.Tasks;
 using NUnit.Framework;
 using UnityEngine.UIElements;
+using VirtualVessel.Core.Errors;
 using VirtualVessel.Core.State;
 using VirtualVessel.UI.Commands;
 using VirtualVessel.UI.Controls;

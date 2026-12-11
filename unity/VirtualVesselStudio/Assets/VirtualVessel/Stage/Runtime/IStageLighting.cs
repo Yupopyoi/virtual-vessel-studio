@@ -4,7 +4,7 @@ using System.Linq;
 using UnityEngine;
 using VirtualVessel.Core.State;
 
-namespace VirtualVessel.UI.Lighting
+namespace VirtualVessel.Stage
 {
     /// <summary>
     /// The stage's lights as the settings screen sees them (Stage detailed design 7.3,

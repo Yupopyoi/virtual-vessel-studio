@@ -2,7 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 
-namespace VirtualVessel.UI.VoiceLab
+namespace VirtualVessel.VoiceLab
 {
     /// <summary>A candidate of unfinished work, with its number on the screen and the number it was made near (0 for none).</summary>
     public sealed class VoiceLabWorkCandidate

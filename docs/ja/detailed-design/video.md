@@ -73,7 +73,7 @@ flowchart LR
 ## 3. Module境界
 
 - VideoはCaptureを参照しない。Capture映像は、Stageが平面の映像の層へ置いたものとして描く。
-- VideoはUIの公開Contract（`IStreamPreviewSource`）を実装する。UIはVideoを参照しない。
+- UIとの窓口（`IStreamPreviewSource`、`IRecordingService`、`IDesktopMascot`）はVideoが持ち、UIがVideoを参照して使う（方式設計2.5）。VideoはUIを参照しない。
 - StageはVideoの公開Contract（`IStreamOutput`、`IStreamScreenLayer`）を使う。VideoはStageを参照しない。
 - Unityの`Camera`と`RenderTexture`はVideoの内部に閉じる。外へは`Texture`（読み取り用の映像）と、平面の映像の層の`Transform`だけを出す。
 
@@ -86,7 +86,7 @@ flowchart LR
 | `VideoService` | Class（`IApplicationService`） | Main CameraとStream Render Targetを用意し、毎Frameの計測を行う |
 | `IStreamOutput` | Interface | 配信映像（`Video`）、大きさ、平面の映像の層 |
 | `IStreamScreenLayer` | Interface | 平面の映像を置く場所。配信画面を0〜1で表す`Transform`と、描く層の番号 |
-| `StreamPreviewSource` | Class（UIの`IStreamPreviewSource`） | プレビューへの映像と数値 |
+| `StreamPreviewSource` | Class（`IStreamPreviewSource`） | プレビューへの映像と数値 |
 | `VideoSettings` | Class | 解像度と目標フレームレート |
 | `StreamFrameMeter` | Struct | 実際のフレームレートを数える（純粋） |
 | `ScreenLayerMath` | Static Class | 正射影カメラの大きさと、0〜1の座標の変換（純粋関数） |
@@ -297,6 +297,7 @@ Assets/VirtualVessel/Video/
 │  ├─ VideoSettings.cs
 │  ├─ VideoService.cs
 │  ├─ Recording/                    録画（録画詳細設計16章）
+│  ├─ IStreamPreviewSource.cs        IStreamPreviewSource, PreviewStats
 │  ├─ StreamPreviewSource.cs
 │  ├─ StreamFrameMeter.cs
 │  └─ ScreenLayerMath.cs
@@ -305,7 +306,7 @@ Assets/VirtualVessel/Video/
    └─ PlayMode/
 ```
 
-参照：Core、Diagnostics、ProjectData（Streaming Profileの保存）、UI（`IStreamPreviewSource`、`IRecordingService`）、URP。
+参照：Core、Diagnostics、ProjectData（Streaming Profileの保存）、URP。
 
 ---
 

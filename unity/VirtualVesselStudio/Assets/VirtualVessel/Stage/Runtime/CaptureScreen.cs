@@ -3,10 +3,9 @@ using System.Threading;
 using System.Threading.Tasks;
 using UnityEngine;
 using VirtualVessel.Capture;
+using VirtualVessel.Core.Errors;
 using VirtualVessel.Core.Geometry;
 using VirtualVessel.Core.State;
-using VirtualVessel.UI.Commands;
-using VirtualVessel.UI.Frames;
 using VirtualVessel.Video;
 
 namespace VirtualVessel.Stage

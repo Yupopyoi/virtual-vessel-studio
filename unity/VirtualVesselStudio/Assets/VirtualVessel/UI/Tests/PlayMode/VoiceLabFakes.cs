@@ -5,8 +5,8 @@ using System.Threading.Tasks;
 using VirtualVessel.Audio;
 using VirtualVessel.Core.State;
 using VirtualVessel.ProjectData.Records;
-using VirtualVessel.UI.Voice;
-using VirtualVessel.UI.VoiceLab;
+using VirtualVessel.Voice;
+using VirtualVessel.VoiceLab;
 
 namespace VirtualVessel.UI.Tests
 {

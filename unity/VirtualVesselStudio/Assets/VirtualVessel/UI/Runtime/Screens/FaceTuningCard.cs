@@ -4,11 +4,11 @@ using UnityEngine;
 using UnityEngine.UIElements;
 using VirtualVessel.Avatar;
 using VirtualVessel.Core.Geometry;
+using VirtualVessel.Stage;
 using VirtualVessel.UI.Binding;
 using VirtualVessel.UI.Controls;
-using VirtualVessel.UI.Frames;
 using VirtualVessel.UI.Localization;
-using VirtualVessel.UI.Preview;
+using VirtualVessel.Video;
 
 namespace VirtualVessel.UI.Screens
 {

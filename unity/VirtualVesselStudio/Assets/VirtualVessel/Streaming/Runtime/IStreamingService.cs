@@ -2,7 +2,7 @@ using System;
 using System.Threading.Tasks;
 using VirtualVessel.Core.State;
 
-namespace VirtualVessel.UI.Streaming
+namespace VirtualVessel.Streaming
 {
     /// <summary>Where a stream is (streaming detailed design 7).</summary>
     public enum StreamingState

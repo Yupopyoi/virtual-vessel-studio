@@ -3,12 +3,12 @@ using System.Collections.Generic;
 using System.Globalization;
 using UnityEngine.UIElements;
 using VirtualVessel.Core.State;
+using VirtualVessel.Streaming;
 using VirtualVessel.UI.Binding;
 using VirtualVessel.UI.Commands;
 using VirtualVessel.UI.Controls;
 using VirtualVessel.UI.Localization;
-using VirtualVessel.UI.Streaming;
-using VirtualVessel.UI.VoiceLab;
+using VirtualVessel.VoiceLab;
 
 namespace VirtualVessel.UI.Screens
 {

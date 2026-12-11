@@ -54,7 +54,7 @@ flowchart LR
 
 ## 3. Module境界
 
-- StageはCaptureの公開Contract（`ICaptureSources`、`IVideoCaptureSource`）、Videoの公開Contract（`IStreamScreenLayer`）、UIの公開Contract（`IFrameSource`、`IStageLighting`）を使う。
+- StageはCaptureの公開Contract（`ICaptureSources`、`IVideoCaptureSource`）、Videoの公開Contract（`IStreamScreenLayer`）を使う。UIとの窓口（`IFrameSource`、`IStageLighting`、`IStageView`）はStageが持ち、UIがStageを参照して使う（方式設計2.5）。
 - 映像は`IVideoCaptureSource.Texture`をそのまま板に貼る。Captureの反転は映像そのものの向きの補正で、配置の左右反転（`FrameLayout.FlipHorizontal`）とは別に重なる。
 - Stageは映像をCopyしない。板の材質へTextureを設定するだけである。
 
@@ -73,15 +73,15 @@ flowchart LR
 | `IAvatarSpawnPoints` | Interface | アバターの立つ位置（7.1） |
 | `AvatarFrame` | Class（UIの`IFrameSource`） | アバターの枠。配置からAvatar Cameraの写し方を決める（7.2） |
 | `AvatarFramingMath` | Static Class | アバターの枠から、カメラの位置と投影を求める（純粋関数、7.2） |
-| `IStageLighting`（UI） | Interface | ライトと環境光。設定画面が変え、Stageが実装する（7.3） |
-| `StageLight`、`StageLighting`（UI） | Class（不変） | 1つのライトと、ライトの一覧と環境光。範囲と既定、範囲に収める関数（純粋関数） |
-| `StageLightColors`（UI） | Static Class | ライトの色の一覧と、色温度から色を求める関数（純粋関数） |
+| `IStageLighting` | Interface | ライトと環境光。設定画面が変え、Stageが実装する（7.3） |
+| `StageLight`、`StageLighting` | Class（不変） | 1つのライトと、ライトの一覧と環境光。範囲と既定、範囲に収める関数（純粋関数） |
+| `StageLightColors` | Static Class | ライトの色の一覧と、色温度から色を求める関数（純粋関数） |
 | `StageLightPlacement` | Static Class | ライトの位置、向き、Unityに渡す強さを求める（純粋関数、7.3） |
 | `StageLightRig` | Class（internal） | Unityのライトを作り、消し、値を合わせる。環境光を変え、終了時に戻す |
-| `StageView` | Class | ステージビュー（7.4）。`IStageView`（UI）を実装する。カメラと描画先、視点、案内の線、ドラッグ |
+| `StageView` | Class | ステージビュー（7.4）。`IStageView`を実装する。カメラと描画先、視点、案内の線、ドラッグ |
 | `StageViewMath` | Static Class | 視点の位置と向き、画面の点からの光線、点の画面上の位置、球の上の取っ手（純粋関数） |
 | `IStageViewItem` | Interface（internal） | ステージビューで編集できる物。印の位置、案内の線、取っ手の種類 |
-| `IStageView`、`StageViewMarker`（UI） | Interface、Struct | ステージビューの窓口と、印の位置 |
+| `IStageView`、`StageViewMarker` | Interface、Struct | ステージビューの窓口と、印の位置 |
 
 ---
 
@@ -96,7 +96,7 @@ public sealed class StageService : IApplicationService, IAvatarSpawnPoints, ISta
     public void SetLighting(StageLighting lighting);             // 範囲に収め、すぐに反映し、保存する。Main Threadから
 }
 
-// UI（VirtualVessel.UI.Lighting）。StageはUIを参照するため、窓口はUIに置く（IFrameSourceと同じ）
+// Stage（VirtualVessel.Stage）。UIがStageを参照して使う
 public interface IStageLighting
 {
     IReadOnlyObservable<StageLighting> Lighting { get; }
@@ -242,7 +242,7 @@ Setupで舞台を見ながら組み立てる3Dの表示。UnityのScene Viewに�
 #### 7.4.2 窓口
 
 ```csharp
-// UI（VirtualVessel.UI.StageEditing）。StageはUIを参照するため、窓口はUIに置く（IStageLightingと同じ）
+// Stage（VirtualVessel.Stage）。UIがStageを参照して使う
 public interface IStageView
 {
     IReadOnlyObservable<Texture> Image { get; }             // 開いている間の描画先。閉じているとnull
@@ -408,13 +408,16 @@ Assets/VirtualVessel/Stage/
 │  ├─ ScreenPlacementMath.cs        ScreenPlacementMath, StageDefaults
 │  ├─ DefaultBackdrop.cs             仮の背景の画像
 │  ├─ IAvatarSpawnPoints.cs
+│  ├─ IFrameSource.cs                配置編集の窓口（UI基盤詳細設計9.8）
+│  ├─ IStageLighting.cs              IStageLighting, StageLight, StageLighting, StageLightColors（7.3）
+│  ├─ IStageView.cs                  IStageView, StageViewMarker, StageViewItems（7.4）
 │  └─ Resources/StreamScreen.shader 光を受けない板のShader。切り抜きと反転を材質の値（_MainTex_ST）だけで表す。Buildに含めるためResourcesに置く
 └─ Tests/
    ├─ EditMode/
    └─ PlayMode/
 ```
 
-参照：Core、Diagnostics、ProjectData、Capture、Video、UI。
+参照：Core、Diagnostics、ProjectData、Capture、Video。UIは参照しない。
 
 ---
 

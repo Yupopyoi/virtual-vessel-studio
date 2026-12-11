@@ -54,7 +54,7 @@ flowchart LR
 
 ## 3. Module Boundaries
 
-- Stage uses the public contracts of Capture (`ICaptureSources`, `IVideoCaptureSource`), Video (`IStreamScreenLayer`), and the UI (`IFrameSource`, `IStageLighting`).
+- Stage uses the public contracts of Capture (`ICaptureSources`, `IVideoCaptureSource`), and Video (`IStreamScreenLayer`). The interfaces for the UI (`IFrameSource`, `IStageLighting`, `IStageView`) are Stage's own; the UI references Stage to use them (system design 2.5).
 - The video is `IVideoCaptureSource.Texture`, put on the quad as it is. Capture's flip corrects the video's own orientation; the placement's left-right flip (`FrameLayout.FlipHorizontal`) is separate and applies on top.
 - Stage does not copy video. It only sets the texture on the quad's material.
 
@@ -73,15 +73,15 @@ flowchart LR
 | `IAvatarSpawnPoints` | Interface | Where avatars stand (7.1) |
 | `AvatarFrame` | Class (the UI's `IFrameSource`) | The avatar frame; sets the Avatar Camera's framing from its placement (7.2) |
 | `AvatarFramingMath` | Static class | The camera's position and projection from the avatar frame (pure functions, 7.2) |
-| `IStageLighting` (UI) | Interface | The lights and the ambient light. The settings screen changes them; Stage implements it (7.3) |
-| `StageLight`, `StageLighting` (UI) | Class (immutable) | One light, and the list of lights with the ambient light. Their ranges and defaults, and functions that keep values in range (pure) |
-| `StageLightColors` (UI) | Static Class | The lights' colors, and a function from color temperature to color (pure) |
+| `IStageLighting` | Interface | The lights and the ambient light. The settings screen changes them; Stage implements it (7.3) |
+| `StageLight`, `StageLighting` | Class (immutable) | One light, and the list of lights with the ambient light. Their ranges and defaults, and functions that keep values in range (pure) |
+| `StageLightColors` | Static Class | The lights' colors, and a function from color temperature to color (pure) |
 | `StageLightPlacement` | Static Class | A light's position, rotation, and the intensity given to Unity (pure, 7.3) |
 | `StageLightRig` | Class (internal) | Creates, removes, and sets Unity's lights; changes the ambient light and puts it back at shutdown |
-| `StageView` | Class | The stage view (7.4). Implements `IStageView` (UI): the camera and render target, the viewpoint, the guides, and drags |
+| `StageView` | Class | The stage view (7.4). Implements `IStageView`: the camera and render target, the viewpoint, the guides, and drags |
 | `StageViewMath` | Static Class | The viewpoint's position and rotation, a ray from a point on the view, a point's position on the view, the handle on a sphere (pure) |
 | `IStageViewItem` | Interface (internal) | A thing editable in the stage view: its marker position, guides, and kind of handle |
-| `IStageView`, `StageViewMarker` (UI) | Interface, Struct | The stage view's interface, and a marker's position |
+| `IStageView`, `StageViewMarker` | Interface, Struct | The stage view's interface, and a marker's position |
 
 ---
 
@@ -96,7 +96,7 @@ public sealed class StageService : IApplicationService, IAvatarSpawnPoints, ISta
     public void SetLighting(StageLighting lighting);             // Keeps it in range, applies it at once, and saves; from the main thread
 }
 
-// UI (VirtualVessel.UI.Lighting). Stage references UI, so the contract is in UI (as IFrameSource is)
+// Stage (VirtualVessel.Stage). The UI references Stage to use it
 public interface IStageLighting
 {
     IReadOnlyObservable<StageLighting> Lighting { get; }
@@ -242,7 +242,7 @@ A 3D view for building the stage while looking at it in Setup, corresponding to 
 #### 7.4.2 Interface
 
 ```csharp
-// UI (VirtualVessel.UI.StageEditing). Stage references the UI, so the interface is in the UI (as IStageLighting is)
+// Stage (VirtualVessel.Stage). The UI references Stage to use it
 public interface IStageView
 {
     IReadOnlyObservable<Texture> Image { get; }             // The render target while open; null when closed
@@ -408,13 +408,16 @@ Assets/VirtualVessel/Stage/
 │  ├─ ScreenPlacementMath.cs        ScreenPlacementMath, StageDefaults
 │  ├─ DefaultBackdrop.cs             The provisional backdrop's picture
 │  ├─ IAvatarSpawnPoints.cs
+│  ├─ IFrameSource.cs                The placement editor's interface (UI foundation detailed design 9.8)
+│  ├─ IStageLighting.cs              IStageLighting, StageLight, StageLighting, StageLightColors (7.3)
+│  ├─ IStageView.cs                  IStageView, StageViewMarker, StageViewItems (7.4)
 │  └─ Resources/StreamScreen.shader An unlit quad shader: the crop and flip are only material values (_MainTex_ST); in Resources so that builds include it
 └─ Tests/
    ├─ EditMode/
    └─ PlayMode/
 ```
 
-References: Core, Diagnostics, ProjectData, Capture, Video, UI.
+References: Core, Diagnostics, ProjectData, Capture, Video. Not the UI.
 
 ---
 

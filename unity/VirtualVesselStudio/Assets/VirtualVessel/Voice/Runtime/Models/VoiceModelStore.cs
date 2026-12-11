@@ -6,7 +6,6 @@ using System.Linq;
 using VirtualVessel.Core.Time;
 using VirtualVessel.ProjectData.Config;
 using VirtualVessel.ProjectData.Records;
-using VirtualVessel.UI.Voice;
 
 namespace VirtualVessel.Voice.Models
 {

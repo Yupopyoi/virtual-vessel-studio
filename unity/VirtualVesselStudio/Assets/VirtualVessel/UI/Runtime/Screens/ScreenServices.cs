@@ -5,20 +5,19 @@ using VirtualVessel.Audio.Clips;
 using VirtualVessel.Audio.Playback;
 using VirtualVessel.Avatar;
 using VirtualVessel.Capture;
+using VirtualVessel.Stage;
+using VirtualVessel.Streaming;
 using VirtualVessel.Tracking;
 using VirtualVessel.Tracking.Recording;
 using VirtualVessel.UI.Credits;
 using VirtualVessel.UI.Dialogs;
-using VirtualVessel.UI.Frames;
-using VirtualVessel.UI.Lighting;
-using VirtualVessel.UI.Mascot;
-using VirtualVessel.UI.StageEditing;
 using VirtualVessel.UI.Preview;
-using VirtualVessel.UI.Recording;
 using VirtualVessel.UI.Shortcuts;
-using VirtualVessel.UI.Streaming;
-using VirtualVessel.UI.Voice;
-using VirtualVessel.UI.VoiceLab;
+using VirtualVessel.Video;
+using VirtualVessel.Video.Mascot;
+using VirtualVessel.Video.Recording;
+using VirtualVessel.Voice;
+using VirtualVessel.VoiceLab;
 
 namespace VirtualVessel.UI.Screens
 {

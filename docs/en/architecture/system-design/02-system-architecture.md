@@ -56,7 +56,6 @@ flowchart TB
     Tracking --> Avatar
     Voice --> Audio
     Capture --> Stage
-    Capture --> Audio
     Audio --> Streaming
     Avatar --> Video
     Stage --> Video
@@ -262,7 +261,7 @@ The Capture module manages
 - the GameCapture adapter
 - the SubScreenCapture adapter
 - capture state
-- passing capture textures / audio
+- passing capture textures
 
 ### Module Division Principles
 
@@ -292,11 +291,9 @@ Inter-module cooperation uses the following according to purpose:
 - interface
 - data contract
 - command
-- event
-- service
-- runtime state
+- runtime state (the current state and notification of its changes)
 
-Directly referencing concrete classes inside a module is not the default.
+Directly referencing concrete classes inside a module is not the default. Only the Application module, which assembles the system, knows concrete classes (see "Composition" in this section).
 
 ---
 
@@ -307,13 +304,14 @@ Used as a stable boundary for using functions from other modules.
 Examples:
 
 ```text
-IAvatarLoader
+IAvatarService
+ITrackingSource
 ITrackingProvider
-IVoiceConverter
+ICaptureSources
 IVideoCaptureSource
-IAudioCaptureSource
-IVideoEncoder
-IStreamPublisher
+IAudioService
+IStreamOutput
+IStreamingService
 ```
 
 ### Data Contract
@@ -324,44 +322,93 @@ Examples:
 
 ```text
 TrackingFrame
-AvatarPose
+TrackingOptions
 ExpressionSignal
 CaptureSourceInfo
-CaptureFrameInfo
-FinalStreamAudio
+CrudResult
 ```
 
 ### Command
 
-Passes operation requests from user operations or external input to the runtime.
+Passes user operations to the runtime.
 
-Examples:
-
-```text
-SwitchAvatarCommand
-SwitchCameraCommand
-PlaySeCommand
-ToggleMuteCommand
-```
-
-### Event
-
-Used when state changes and similar need to be notified to multiple modules.
-
-Examples:
-
-```text
-ProjectChanged
-AvatarChanged
-StageChanged
-StreamingStateChanged
-```
+The UI wraps an operation in an `IUiCommand`, which calls methods of the modules' interfaces. Running it and reporting failures (a message for the user and a log for developers) are handled in one place by the UI's `CommandRunner`. Modules do not define a command class per operation.
 
 ### Runtime State
 
-Used to expose the current state to the UI and diagnostics.
+Exposes the current state and its changes to the UI, diagnostics, and other modules.
+
+It is exposed as Core's `IReadOnlyObservable<T>`; receivers read the value or subscribe to changes. No event classes are created only to announce state changes.
 
 The UI does not directly reference internal variables of modules.
+
+---
+
+### Interface Ownership
+
+1. An interface is owned by the module that provides (implements) the function. Users reference that module. The UI is treated as one of the users.
+2. The UI owns only interfaces that the UI itself implements or that belong to the screen mechanisms (text, dialogs, notifications, commands, shortcuts). A feature interface is not placed in the UI just because the UI uses it.
+3. Types passed together with an interface (states, problems, setting values, exceptions) live in the same module as the interface.
+4. A failure carrying a user-facing string key (`UserFacingException`) lives in Core so that any module can throw it.
+5. Only when a lower-layer module needs a function of a higher layer does the lower layer own the interface and the higher layer implement it.
+
+### Dependency Direction
+
+References between modules are restricted by Unity assembly definitions, without cycles. Higher layers reference lower layers, never the reverse.
+
+```text
+Application        references every module and assembles them
+  ↓
+UI                 references the feature modules
+  ↓
+Feature modules    Capture, Audio, Tracking, Avatar, Voice, Video, Stage, Streaming, VoiceLab
+  ↓
+ExternalServices, ProjectData
+  ↓
+Diagnostics        logs, performance metrics
+  ↓
+Core
+```
+
+Between feature modules, only the following references are allowed.
+
+| Referencing module | Referenced module | Purpose |
+|---|---|---|
+| Tracking | Capture | camera video |
+| Avatar | Tracking | observations |
+| Voice | Audio | output of the converted voice |
+| Stage | Capture, Video | captured video, stream screen layers |
+| Streaming | Video | video to stream |
+| VoiceLab | Voice | registering made voices |
+
+Before adding any other reference, update this section first. The repository checks (`tools/ci/repo_checks.py`) read the assembly definitions and verify these directions.
+
+### Main Interfaces by Module
+
+| Module | Main interfaces it owns | Main users |
+|---|---|---|
+| Core | `IApplicationService`, `IFrameLoop`, `IReadOnlyObservable<T>`, `IMonotonicClock`, `ISystemClock`, `IMainThreadDispatcher` | every module |
+| Diagnostics | `ILog`, `ILogProvider`, `IPerformanceMetrics` | every module |
+| ProjectData | `IDataRoot`, `ICredentialStore`, `CrudResult` | Application, Streaming, each module |
+| ExternalServices | `IExternalProcessRunner` | VoiceLab |
+| Capture | `ICaptureSources`, `IVideoCaptureSource`, `ICaptureDeviceSource` | Tracking, Stage, UI |
+| Audio | `IAudioService`, `IAudioStage`, `IBgmPlayer`, `ISoundEffectPlayer`, `IAudioClipLibrary`, `IAudioPreview` | Voice, UI |
+| Tracking | `ITrackingSource`, `ITrackingProvider`, `ITrackingRecordings` | Avatar, UI |
+| Avatar | `IAvatarService`, `IAvatarLoader` | UI, Application |
+| Voice | `IVoiceConversion`, `IVoiceTrial`, `IVoiceModelRepository` | UI, VoiceLab |
+| Video | `IStreamOutput`, `IStreamScreenLayer`, `IAvatarCamera`, `IFrameSink`, `IStreamFrameReader`, `IStreamPreviewSource`, `IRecordingService`, `IDesktopMascot` | Stage, Streaming, UI |
+| Stage | `IFrameSource`, `IStageLighting`, `IStageView`, `IAvatarSpawnPoints` | UI |
+| Streaming | `IStreamingService` | UI |
+| VoiceLab | `IVoiceLab`, `IVoiceLabLibrary`, `IVoiceLabSetup` | UI |
+| UI | `ILocalizer`, `IUiCommand`, `IDialogService`, `IFileDialog`, `INotificationService`, `IGlobalShortcuts` | inside the UI, Application |
+
+The detailed promises of each interface (meaning of arguments, which thread may call it, whether a returned value may be kept) are written in each module's detailed design and in the interface's documentation in the source code.
+
+### Composition
+
+Only the Application module's `ApplicationComposition` creates concrete classes and passes them to modules as interfaces. Automatic discovery (reflection) is not used, so that the creation order and the dependencies can be reviewed in one place.
+
+Each service implements `IApplicationService`. The host initializes services in startup order and shuts them down in reverse order.
 
 ---
 
@@ -382,7 +429,7 @@ Button
   ↓
 Command
   ↓
-Avatar Module
+Avatar module interface
   ↓
 Internal implementation
 ```
@@ -392,6 +439,8 @@ Internal implementation
 This allows the same processing to be reused from different input sources such as the UI, external devices, and automation.
 
 Reducing dependencies on concrete classes also limits the impact of internal implementation changes.
+
+Placing interfaces with the module that owns the function, and keeping one dependency direction, lets feature modules be used without the screens (shortcuts, the desktop mascot, automation, tests), and leaves no doubt about where a new interface belongs.
 
 ---
 
@@ -464,14 +513,14 @@ Capture Board / DXGI Desktop Duplication
       ↓
 Capture Adapter
       ↓
-IVideoCaptureSource / IAudioCaptureSource
+IVideoCaptureSource
       ↓
-Capture Texture / Capture Audio
+Capture Texture
       ↓
-Stage / Audio Module
+Stage Module
 ```
 
-GameCapture is treated as a capture source that can provide both video and audio, and SubScreenCapture provides only video in the initial implementation.
+A capture source provides only video. The game's sound (a capture board's audio input, the sound of a game on this PC) does not go through Capture: the Audio module takes it directly from the device or the program (12.16). The setup screen pairs a video with the sound of the same game.
 
 A capture source is responsible only for acquiring video. Where on the stage the acquired video is displayed is the responsibility of the Stage module, and how the final video is streamed or recorded is the responsibility of the Video / Streaming modules.
 

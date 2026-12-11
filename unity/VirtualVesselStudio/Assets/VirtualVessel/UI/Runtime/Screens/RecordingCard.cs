@@ -9,7 +9,7 @@ using VirtualVessel.UI.Commands;
 using VirtualVessel.UI.Controls;
 using VirtualVessel.UI.Dialogs;
 using VirtualVessel.UI.Localization;
-using VirtualVessel.UI.Recording;
+using VirtualVessel.Video.Recording;
 
 namespace VirtualVessel.UI.Screens
 {

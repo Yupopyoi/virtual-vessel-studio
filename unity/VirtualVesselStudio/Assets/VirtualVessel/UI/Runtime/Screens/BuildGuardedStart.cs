@@ -3,7 +3,7 @@ using System.Threading;
 using System.Threading.Tasks;
 using VirtualVessel.UI.Commands;
 using VirtualVessel.UI.Localization;
-using VirtualVessel.UI.VoiceLab;
+using VirtualVessel.VoiceLab;
 
 namespace VirtualVessel.UI.Screens
 {

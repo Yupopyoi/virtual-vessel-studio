@@ -41,7 +41,7 @@ namespace VirtualVessel.Voice.Tests
             service.EndTrial();
 
             Assert.That((service.VoiceId, service.Semitones, service.AutoPitch), Is.EqualTo(("voice-b", 2f, true)));
-            Assert.That(service.State.Value, Is.EqualTo(UI.Voice.VoiceConversionState.Off), "Off again, as before the trial.");
+            Assert.That(service.State.Value, Is.EqualTo(VoiceConversionState.Off), "Off again, as before the trial.");
         }
 
         [Test]
@@ -57,9 +57,9 @@ namespace VirtualVessel.Voice.Tests
             Assert.That(storage.Profile.Enabled, Is.True);
 
             var next = new VoiceService(new IdleStage(), new IdleLoop(), null, null, null, storage);
-            Assert.That(next.State.Value, Is.EqualTo(UI.Voice.VoiceConversionState.Off));
+            Assert.That(next.State.Value, Is.EqualTo(VoiceConversionState.Off));
             next.InitializeAsync(System.Threading.CancellationToken.None).Wait();
-            Assert.That(next.State.Value, Is.Not.EqualTo(UI.Voice.VoiceConversionState.Off), "On again at start; unavailable here without voices.");
+            Assert.That(next.State.Value, Is.Not.EqualTo(VoiceConversionState.Off), "On again at start; unavailable here without voices.");
         }
 
         [Test]

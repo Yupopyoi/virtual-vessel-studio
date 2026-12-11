@@ -1,4 +1,5 @@
 using VirtualVessel.UI.Localization;
+using VirtualVessel.VoiceLab;
 
 namespace VirtualVessel.UI.VoiceLab
 {

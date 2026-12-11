@@ -38,7 +38,7 @@ Out of scope: real-time conversion ([Voice detailed design](voice.md)), and star
 
 | Class | Kind | Role |
 |---|---|---|
-| `IVoiceLab` | Interface (UI) | For the screen: candidates, timbre previews, building, registration (5); activation later |
+| `IVoiceLab` | Interface | For the screen: candidates, timbre previews, building, registration (5); activation later |
 | `VoiceLabService` | Class | Application Service |
 | `VoiceTerms` | Class | The terms' version, where the text is, checking agreement |
 | `VoiceComponentInstaller` | Class | Moves the build through its steps |
@@ -61,7 +61,7 @@ On the Python side:
 
 ## 5. Public API
 
-`IVoiceLab` is declared in the UI module (`VirtualVessel.UI.VoiceLab`), so the screen depends on no Voice Lab class; `VoiceLabService` implements it. Its types are the screen's own: the request and result types of 8.5 stay inside Voice Lab.
+`IVoiceLab` is declared in the Voice Lab module (`VirtualVessel.VoiceLab`), and `VoiceLabService` implements it. The screen uses only this interface and depends on no Voice Lab implementation class (system design 2.5). Its types are the screen's own: the request and result types of 8.5 stay inside Voice Lab.
 
 ```csharp
 public interface IVoiceLab
@@ -85,7 +85,7 @@ public interface IVoiceLab
 }
 ```
 
-`IVoiceLabLibrary` (also in the UI module) is what was made, for the Made voices tab. It works without a training environment, so it is a separate interface; `VoiceLabLibrary` implements it over the repositories (8.6).
+`IVoiceLabLibrary` (also in the Voice Lab module) is what was made, for the Made voices tab. It works without a training environment, so it is a separate interface; `VoiceLabLibrary` implements it over the repositories (8.6).
 
 ```csharp
 public interface IVoiceLabLibrary
@@ -494,6 +494,7 @@ Actual fetching and training do not run in CI. They run by hand on the self-host
 
 ```text
 Assets/VirtualVessel/VoiceLab/Runtime/
+├─ IVoiceLab.cs, IVoiceLabLibrary.cs, IVoiceLabSetup.cs, VoiceLabShelf.cs, VoiceLabWork.cs   The screen's interfaces and their types (5)
 ├─ Activation/   VoiceTerms, VoiceComponentInstaller, VoiceComponentManifest
 ├─ Dataset/      DatasetStore (later)
 ├─ Scripts/      VoiceLabEnvironment, PythonScripts, ScriptLine

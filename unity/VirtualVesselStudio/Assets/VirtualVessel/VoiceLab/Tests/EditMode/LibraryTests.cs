@@ -4,7 +4,6 @@ using System.IO;
 using System.Linq;
 using NUnit.Framework;
 using VirtualVessel.ProjectData.Records;
-using VirtualVessel.UI.VoiceLab;
 using VirtualVessel.VoiceLab.Design;
 using VirtualVessel.Voice.Models;
 using VirtualVessel.VoiceLab.Registration;

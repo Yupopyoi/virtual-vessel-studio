@@ -1,6 +1,5 @@
 using System.Linq;
 using NUnit.Framework;
-using VirtualVessel.UI.Screens;
 
 namespace VirtualVessel.Voice.Tests
 {
@@ -94,13 +93,6 @@ namespace VirtualVessel.Voice.Tests
             Assert.That(PitchMeter.Median(new[] { 3f, 1f, 2f }, scratch), Is.EqualTo(2f));
             Assert.That(PitchMeter.Median(new[] { 4f, 1f, 3f, 2f }, scratch), Is.EqualTo(2.5f));
             Assert.That(PitchMeter.Median(new float[0], scratch), Is.EqualTo(0f));
-        }
-
-        [Test]
-        public void TheCard_ShowsBothPitchesAndTheShift()
-        {
-            Assert.That(VoiceConversionCard.FormatPitch(190f, 285f, 7f), Is.EqualTo("190 Hz -> 285 Hz  (+7)"));
-            Assert.That(VoiceConversionCard.FormatPitch(0f, 0f, 0f), Is.EqualTo("? Hz -> ? Hz  (0)"));
         }
     }
 }

@@ -21,6 +21,9 @@ Checks the files tracked by git:
 * License files: tools/release/license-files.json maps each shipped license file to its source.
   Every file an SBOM component names (property virtual-vessel-studio:license-file) is in it, every
   license file of Assets/ThirdParty is shipped, and sources kept in Git exist.
+* Module references: the runtime assemblies of Assets/VirtualVessel reference other modules only in
+  the directions system design 2.5 allows: a higher layer references a lower one, and feature modules
+  reference each other only through the listed pairs. Test and Editor assemblies are not checked.
 
 Run from the repository root:  python tools/ci/repo_checks.py
 Standard library only; Python 3.10 or later.
@@ -47,6 +50,38 @@ WORKFLOWS_DIR = ".github/workflows"
 DEPS_DIR = "tools/deps"
 LICENSE_FILES_PATH = "tools/release/license-files.json"
 LICENSE_FILE_PROPERTY = "virtual-vessel-studio:license-file"
+
+MODULES_ROOT = "unity/VirtualVesselStudio/Assets/VirtualVessel"
+
+# System design 2.5: each module's layer; a module may reference modules of lower layers.
+MODULE_LAYERS = {
+    "Core": 0,
+    "Diagnostics": 1,
+    "ProjectData": 2,
+    "ExternalServices": 2,
+    "Capture": 3,
+    "Audio": 3,
+    "Tracking": 3,
+    "Avatar": 3,
+    "Voice": 3,
+    "Video": 3,
+    "Stage": 3,
+    "Streaming": 3,
+    "VoiceLab": 3,
+    "UI": 4,
+    "Application": 5,
+}
+
+# System design 2.5: the only references allowed between modules of the same layer.
+ALLOWED_SAME_LAYER = {
+    ("Tracking", "Capture"),
+    ("Avatar", "Tracking"),
+    ("Voice", "Audio"),
+    ("Stage", "Capture"),
+    ("Stage", "Video"),
+    ("Streaming", "Video"),
+    ("VoiceLab", "Voice"),
+}
 
 # Sources that are not in Git: fetched by tools/deps or resolved by Unity, so only the build sees them.
 UNTRACKED_SOURCE_ROOTS = (
@@ -406,6 +441,51 @@ def check_license_files(text: str, sbom_files: Mapping[str, list[str]], tracked:
     return errors
 
 
+def module_of(assembly: str) -> str | None:
+    """The module an assembly belongs to: VirtualVessel.Avatar.Vrm is Avatar. None for other assemblies. Pure."""
+    parts = assembly.split(".")
+    return parts[1] if len(parts) >= 2 and parts[0] == "VirtualVessel" else None
+
+
+def module_references(asmdefs: Mapping[str, str]) -> tuple[dict[str, set[str]], list[str]]:
+    """The modules each module's assemblies reference, from each .asmdef path and its text. Pure."""
+    references: dict[str, set[str]] = defaultdict(set)
+    errors = []
+    for path, text in sorted(asmdefs.items()):
+        try:
+            data = json.loads(text.lstrip("﻿"))
+        except json.JSONDecodeError as error:
+            errors.append(f"Invalid JSON in {path}: {error}")
+            continue
+
+        module = module_of(data.get("name", ""))
+        if module is None:
+            continue
+        own = references[module]
+        for reference in data.get("references", []):
+            target = module_of(reference)
+            if target is not None and target != module:
+                own.add(target)
+    return dict(references), errors
+
+
+def check_module_references(references: Mapping[str, Iterable[str]],
+                            layers: Mapping[str, int] = MODULE_LAYERS,
+                            same_layer: set[tuple[str, str]] = ALLOWED_SAME_LAYER) -> list[str]:
+    """References between modules that system design 2.5 does not allow. Pure."""
+    errors = []
+    for module, targets in sorted(references.items()):
+        if module not in layers:
+            errors.append(f"Module {module} has no layer in system design 2.5")
+            continue
+        for target in sorted(targets):
+            if target not in layers:
+                errors.append(f"Module {target} has no layer in system design 2.5")
+            elif layers[target] > layers[module] or (layers[target] == layers[module] and (module, target) not in same_layer):
+                errors.append(f"Module {module} must not reference {target} (system design 2.5)")
+    return errors
+
+
 def tracked_files(repository: Path) -> list[str]:
     output = subprocess.run(
         ["git", "ls-files", "-z"], cwd=repository, check=True, capture_output=True
@@ -437,6 +517,15 @@ def run(repository: Path) -> list[str]:
         if p.endswith(TEXT_EXTENSIONS) and (repository / p).is_file()
     }
     errors += check_control_characters(texts)
+
+    asmdefs = {
+        p: (repository / p).read_text(encoding="utf-8")
+        for p in tracked
+        if p.startswith(MODULES_ROOT + "/") and p.endswith(".asmdef") and "/Tests/" not in p and "/Editor/" not in p
+    }
+    references, asmdef_errors = module_references(asmdefs)
+    errors += asmdef_errors
+    errors += check_module_references(references)
 
     workflows = {
         p: (repository / p).read_text(encoding="utf-8")

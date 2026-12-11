@@ -16,7 +16,7 @@ These are out of scope and handled by later designs:
 
 - Where captured video is shown (Stage module, system design 10.23, 11.14)
 - Producing the final video and its preview (Video module, system design 10.5, 10.6)
-- GameCapture audio (designed together with the Audio module, system design 12.16)
+- GameCapture audio (the Audio module takes it directly as an audio source; Capture handles only video. System design 12.16, audio detailed design)
 - The Capture setup screen and live screen controls (designed with each screen's specification, system design 14.41)
 - Where settings are stored (the project's capture profile, project data detailed design)
 
@@ -69,7 +69,7 @@ flowchart LR
 | Listing and choosing devices (capture boards, monitors) | Capture. The choosing itself is UI (setup screen, later) |
 | Where captured video is shown, and the placement data | Stage (later) |
 | Producing the final video | Video (later) |
-| Mixing and routing GameCapture audio | Audio (later) |
+| Taking, mixing, and routing the game's audio | Audio (system design 12.16) |
 | Creating sources and the start/stop order | Application (composition) |
 
 ---
@@ -473,7 +473,7 @@ tools/native/build-capture.ps1  Builds, tests, and copies the plugin into Unity
 | Item | Planned handling |
 |---|---|
 | How the native DLL is handled | Decided: the C++ sources are kept in Git and the DLL is not. It is built locally with `tools/native/build-capture.ps1`, and the CI workflow `Native plugins` builds and tests it (development workflow 18.1.1). Putting it into the distributed application is handled by the main build |
-| GameCapture audio (library: NAudio, Unity's Microphone, native WASAPI) | With the Audio module design. Using NAudio needs approval as a new dependency |
+| GameCapture audio (library: NAudio, Unity's Microphone, native WASAPI) | Decided: the Audio module opens the device directly with native WASAPI (audio detailed design). Capture handles only video (system design 12.16) |
 | Where capture settings are stored | Done (2026-10-27): the project's capture profile, `Profiles/Capture/<ProfileId>.json`, in the format of `capture-settings.json` (project data detailed design 6) |
 | Translated monitor names (a number, a mark for the main monitor) | When the setup screen's specification is written; `CaptureDevice` gets the information it needs then |
 | Correcting the orientation of portrait monitors | When it is needed |

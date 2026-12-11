@@ -1,6 +1,6 @@
 using VirtualVessel.Core.State;
 
-namespace VirtualVessel.UI.Mascot
+namespace VirtualVessel.Video.Mascot
 {
     /// <summary>
     /// The desktop mascot (desktop mascot design): the avatar alone, on a transparent window on the desktop,
