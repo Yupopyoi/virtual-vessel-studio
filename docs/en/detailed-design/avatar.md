@@ -791,7 +791,7 @@ public sealed class AvatarSettings
 
 ## 11. Logging and Diagnostics
 
-- Registration, loading, swapping, and failures are logged at Information with the avatar id, format, version, and loading time. Missing bones and expressions are logged at Warning (system design 7.13). Full file paths are not logged (they contain the user name); only file names are.
+- Registration, loading, swapping, and failures are logged at Information with the avatar id, format, version, and loading time. Finger bones and expressions the model lacks are logged at Information, since they describe the model and are not a fault (system design 7.13). Full file paths are not logged (they contain the user name); only file names are.
 - Performance metrics:
 
 | Metric | Kind | Content |
