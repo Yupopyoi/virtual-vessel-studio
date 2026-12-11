@@ -364,7 +364,9 @@ UI                 references the feature modules
   ↓
 Feature modules    Capture, Audio, Tracking, Avatar, Voice, Video, Stage, Streaming, VoiceLab
   ↓
-ExternalServices, ProjectData, Diagnostics
+ExternalServices, ProjectData
+  ↓
+Diagnostics        logs, performance metrics
   ↓
 Core
 ```
@@ -380,7 +382,7 @@ Between feature modules, only the following references are allowed.
 | Streaming | Video | video to stream |
 | VoiceLab | Voice | registering made voices |
 
-Before adding any other reference, update this section first.
+Before adding any other reference, update this section first. The repository checks (`tools/ci/repo_checks.py`) read the assembly definitions and verify these directions.
 
 ### Main Interfaces by Module
 

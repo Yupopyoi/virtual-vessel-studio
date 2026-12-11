@@ -374,7 +374,9 @@ UI                 機能Moduleを参照する
   ↓
 機能Module         Capture、Audio、Tracking、Avatar、Voice、Video、Stage、Streaming、VoiceLab
   ↓
-ExternalServices、ProjectData、Diagnostics
+ExternalServices、ProjectData
+  ↓
+Diagnostics        Log、性能の計測
   ↓
 Core
 ```
@@ -390,7 +392,7 @@ Core
 | Streaming | Video | 配信する映像 |
 | VoiceLab | Voice | 作った声の登録 |
 
-これ以外の参照を足すときは、先に本節を更新する。
+これ以外の参照を足すときは、先に本節を更新する。この向きは、リポジトリの検査（`tools/ci/repo_checks.py`）がAssembly Definitionを読んで確かめる。
 
 ### Module別の主なInterface
 

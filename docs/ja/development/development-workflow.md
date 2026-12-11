@@ -910,6 +910,7 @@ PR CIが失敗している変更は原則Mergeしない。
 | SBOM | `sbom/virtual-vessel-studio.cdx.json`に、すべてのUnity Package（ロックされた版で）、`Assets/ThirdParty`の各フォルダー、Workflowが使うGitHub Action、Pythonコンポーネントの`services/*/uv.lock`にあるすべてのPackage（ロックされた版で。Windowsに入らないものも含む）が載っていること。各項目に版、ライセンス、範囲（`required`／`excluded`）があること。取得して使う依存（`tools/deps/*.json`、Embedded Package）は、そこに固定した版で載り、SBOMのダウンロード先とSHA-256が一致すること |
 | 取得して使う依存 | `tools/deps/*.json`に、Package名、版、`https`のダウンロード先、SHA-256（モデル等の中身のHashも）があること |
 | ライセンスのファイル | `tools/release/license-files.json`が、配布物に入れるライセンスのファイルと、その元のファイルを対応づけていること。SBOMの項目が挙げるファイル（18.1.2）がすべてそこにあること。`Assets/ThirdParty`のライセンスのファイルがすべて配布されること。Gitで管理する元のファイルが存在すること |
+| Module間の参照 | `Assets/VirtualVessel`の実行時のAssembly Definitionが、方式設計2.5の向きだけで他のModuleを参照すること（上の層から下の層へ。機能Module同士は表に挙げた組だけ）。TestとEditorのAssemblyは対象にしない |
 
 - 確認はgitで追跡しているファイルに対して行う。手元にだけあるファイルは対象にしないため、コミットし忘れや`.meta`の抜けを見つけられる。
 - 確認処理は`tools/ci/repo_checks.py`にあり、確認処理自体の単体テスト（`tools/ci/test_repo_checks.py`）もCIで実行する。
