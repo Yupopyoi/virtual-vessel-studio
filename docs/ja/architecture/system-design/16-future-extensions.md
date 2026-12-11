@@ -167,8 +167,9 @@ Fingers
 ```text
 IAvatarLoader
 ├─ VrmAvatarLoader
-├─ FbxAvatarLoader
-└─ FutureAvatarLoader
+├─ VrchatAvatarLoader   （unitypackageの3Dアバター）
+├─ MmdAvatarLoader
+└─ FutureAvatarLoader   （FBX単体など）
 ```
 
 新しいLoaderは、モデル形式固有情報をAvatar RuntimeおよびAvatar Profileから利用可能な共通形式へ変換する。
@@ -220,8 +221,7 @@ Pose、Expression、Tracking等の既存機能へモデル形式固有処理を�
 
 ```text
 IVoiceConverter
-├─ RvcVoiceConverter
-├─ PassThroughVoiceConverter
+├─ RvcStream
 └─ FutureVoiceConverter
 ```
 
@@ -291,9 +291,8 @@ Register
 
 ```text
 IStreamPublisher
-├─ YouTubePublisher
-├─ FuturePublisherA
-└─ FuturePublisherB
+├─ NativeStreamPublisher   （RTMP(S)。YouTubeとそのほかのRTMP(S)の配信先）
+└─ FuturePublisher         （別のプロトコル）
 ```
 
 Streaming Pipelineの、

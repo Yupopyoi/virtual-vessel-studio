@@ -109,12 +109,14 @@ The user also checks the architecture, major specifications, UI, perceived quali
 
 The repository is structured so that functional responsibilities and the boundaries between the runtime and external services are easy to understand.
 
-A conceptual example is shown below.
+The current structure is shown below.
 
 ```text
 virtual-vessel-studio/
 ├─ CLAUDE.md
-├─ README.md
+├─ README.md, README.ja.md
+├─ LICENSE, NOTICE, TRADEMARKS.md
+├─ sbom/
 │
 ├─ docs/
 │  ├─ ja/
@@ -134,6 +136,7 @@ virtual-vessel-studio/
 ├─ unity/
 │  └─ VirtualVesselStudio/
 │     ├─ Assets/
+│     │  ├─ ThirdParty/
 │     │  └─ VirtualVessel/
 │     │     ├─ Core/
 │     │     ├─ Application/
@@ -154,22 +157,22 @@ virtual-vessel-studio/
 │     └─ ProjectSettings/
 │
 ├─ native/
+│  ├─ audio/, capture/, encode/, stream/, mascot/, model/
+│  └─ common/
 │
 ├─ services/
-│  ├─ voxcpm/
-│  ├─ voice-analysis/
-│  └─ adapters/
+│  └─ voice-lab/
 │
 ├─ tests/
-│  ├─ unit/
-│  ├─ integration/
-│  ├─ system/
-│  └─ performance/
+│  ├─ samples/
+│  └─ performance/     (not implemented)
 │
 └─ tools/
+   ├─ ci/, deps/, release/
+   └─ audio/, native/, ui/, unity/, voice/
 ```
 
-The actual Unity project structure, etc. will be adjusted during implementation.
+Each module of the Unity project has, as a rule, `Runtime/` and `Tests/` (`EditMode/`, `PlayMode/`, `Performance/`). The structure inside each module is decided in its detailed design.
 
 What matters is not the directories themselves but that responsibility boundaries can be understood from the repository structure.
 
@@ -201,9 +204,9 @@ External OSS itself is not mixed with project-owned code.
 
 ### tests
 
-Manages unit, integration, and system tests by purpose.
+Tests that run in Unity are placed in each module's `Tests/`. `tests/` holds what does not belong to one component: currently the sample models for tests and for trying the application (`tests/samples/`).
 
-For product performance measurements such as RVC latency, capture performance, and long-run operation, the performance tests that run in Unity are placed in each module's `Tests/Performance/`, and `tests/performance/` holds the scripts for hardware CI, baselines for comparison, and result history.
+For product performance measurements such as RVC latency, capture performance, and long-run operation, the performance tests that run in Unity are placed in each module's `Tests/Performance/`, and `tests/performance/` holds the scripts for hardware CI, baselines for comparison, and result history (not implemented).
 
 Historical benchmark / prototype implementations are reference snapshots outside the repository and are not copied into this repository.
 

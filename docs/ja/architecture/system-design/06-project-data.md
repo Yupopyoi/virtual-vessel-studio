@@ -133,18 +133,17 @@ Project
 ├─ DisplayName
 ├─ CreatedAt
 ├─ UpdatedAt
-├─ AvatarId
 ├─ TrackingProfileId
-├─ VoiceProfileId
-├─ StageId
-├─ CameraProfileId
 ├─ CaptureProfileId
-├─ AudioProfileId
 ├─ StreamingProfileId
+├─ AudioProfileId
+├─ VoiceProfileId
 └─ Project-specific Settings
 ```
 
-Project固有でのみ必要な設定については、Project自身に保持可能とする。
+Project固有でのみ必要な設定については、Project自身に保持可能とする。現在は、使うアバター（`AvatarId`）と顔・指の調整を`avatar-settings.json`に、画面の配置と照明を`stage-settings.json`に置き、どちらもProjectのFolderに保存する。
+
+StageのID、Camera ProfileのIDは未実装である。Stageを選べるようになったとき（11章）、Camera Profileを作るときに、Projectへ加える。
 
 ### 採用理由
 
@@ -165,7 +164,7 @@ ProjectやProfile等の設定データについては、人間および開発者
 
 初期実装ではJSONを基本形式とする。
 
-SQLiteは、13章のTraining Run履歴等、検索・履歴管理が重要なデータに使用する。
+SQLiteは、検索・履歴管理が重要なデータに使用する。ただし未実装であり、現在は13章のTraining Runも`run.json`等のFileで持つ。件数が増えて検索が必要になったときに導入する。
 
 ### 採用理由
 
@@ -191,9 +190,11 @@ Projectや各Profile間の関連付けには、表示名やファイルパスで
 
 ```text
 Project
-  AvatarId = avatar_001
-  VoiceProfileId = voice_profile_003
-  StageId = stage_room_001
+  TrackingProfileId = 8c41…
+  VoiceProfileId = 0d97…
+avatar-settings.json
+  CurrentAvatarId = 3f2a…
+（どれも作成時に作るGUID）
 ```
 
 表示名は利用者向け情報として別に保持する。
@@ -326,19 +327,18 @@ DataRoot/
 │
 ├─ Profiles/
 │  ├─ Tracking/
-│  ├─ Voice/
-│  ├─ Camera/
 │  ├─ Capture/
+│  ├─ Streaming/
 │  ├─ Audio/
-│  └─ Streaming/
+│  └─ Voice/
 │
 ├─ Avatars/
 │  └─ <AvatarId>/
-│     ├─ model.vrm
+│     ├─ model.<拡張子>
 │     ├─ avatar-profile.json
-│     └─ thumbnail.png
+│     └─ thumbnail.<拡張子>
 │
-├─ Stages/
+├─ Stages/            （未実装）
 │
 ├─ VoiceModels/
 │
@@ -347,14 +347,15 @@ DataRoot/
 │  └─ SE/
 │
 ├─ VoiceLab/
-│  ├─ voice-lab.db
-│  ├─ Datasets/
-│  ├─ TrainingRuns/
-│  └─ Models/
+│  ├─ Samples/
+│  ├─ Designs/
+│  └─ TrainingRuns/
 │
 ├─ Cache/
 └─ Logs/
 ```
+
+各Folderの中身は、それぞれの詳細設計で決める（Project Data、Avatar、Voice、BGM/SE、Voice Lab、Logging）。Dataset、SQLiteのDB（6.5）、Stageの取り込みは未実装である。
 
 RVC、VoxCPM2等の外部OSSについては、13章で定義したExternal管理領域として別途管理する。
 
@@ -381,9 +382,9 @@ RVC、VoxCPM2等の外部OSSについては、13章で定義したExternal管理
 ```text
 Avatars/
 └─ <AvatarId>/
-   ├─ model.vrm
+   ├─ model.<拡張子>
    ├─ avatar-profile.json
-   └─ thumbnail.png
+   └─ thumbnail.<拡張子>
 ```
 
 のように保存する。
@@ -393,10 +394,10 @@ Avatars/
 ```text
 Profiles/
 ├─ Tracking/
-├─ Voice/
-├─ Camera/
+├─ Capture/
+├─ Streaming/
 ├─ Audio/
-└─ Streaming/
+└─ Voice/
 ```
 
 等の共通領域へ保存する。
@@ -851,49 +852,17 @@ Project読み込みやデータ移行のエラーは、複数Module、Profile、
 
 ## 6.29 内部責務分割
 
-概念的には以下の構成を想定する。
+責務は次の単位で分ける：
 
-```text
-DataManagement/
-├─ Bootstrap/
-│  ├─ BootstrapSettings
-│  └─ DataRootResolver
-│
-├─ Project/
-│  ├─ ProjectProfile
-│  ├─ ProjectManager
-│  └─ ProjectValidator
-│
-├─ Profiles/
-│  ├─ ProfileRepository
-│  └─ ProfileResolver
-│
-├─ Assets/
-│  ├─ AssetManager
-│  └─ AssetRegistry
-│
-├─ Serialization/
-│  └─ JsonSerializer
-│
-├─ Migration/
-│  └─ DataMigrationManager
-│
-├─ Backup/
-│  └─ BackupManager
-│
-├─ Transfer/
-│  ├─ ImportManager
-│  └─ ExportManager
-│
-├─ Credentials/
-│  └─ CredentialStore
-│
-├─ Cache/
-│  └─ CacheManager
-│
-└─ Runtime/
-   └─ ProjectRuntimeLoader
-```
+- Data Rootの場所の決定と、その中の場所（DataRoot）
+- Projectを開き、作り、移す（Projects）
+- 設定ファイルの読み書き、壊れたファイルの退避、Schemaの移行、まとめた保存（Config）
+- 秘密の保存（Windowsの資格情報。Credentials）
+- CRUDの結果の型（Records）
+- Assetの登録と一覧は、それぞれのModuleが持つ（アバター、BGMとSE、声）
+- ProjectのImport / Export、Backup。未実装
+
+実際のClassとFolderは、[Project Data詳細設計](../../detailed-design/project-data.md)16章を参照する。名前と構成はそちらに置き、ここでは責務の分け方だけを決める。
 
 ### 採用理由
 

@@ -274,22 +274,20 @@ its logs can be tracked as the same operation.
 
 Logs are saved in the Logs area within the Data Root defined in Chapter 6 or the application-managed area.
 
-Conceptual example:
+Current layout:
 
 ```text
 DataRoot/
 └─ Logs/
-   ├─ Application/
-   ├─ VoiceLab/
-   ├─ ExternalServices/
-   └─ Diagnostics/
+   ├─ Application/   runs of the built application
+   └─ Editor/        Play Mode in the Unity Editor
 ```
 
-The actual layout is aligned with the overall Data Root structure.
+Logs of external processes such as Voice Lab are kept not in Logs/ but in the working folder of that operation (below). The details of the layout are decided in 7.3 of the [logging detailed design](../../detailed-design/diagnostics-logging.md).
 
 Normal runtime logs and logs belonging to a specific training run, etc. are separated as needed.
 
-For example, logs specific to a training run can be kept in
+For example, logs specific to a training run are kept in
 
 ```text
 VoiceLab/
@@ -297,6 +295,8 @@ VoiceLab/
    └─ <RunId>/
       └─ logs/
 ```
+
+Likewise, the logs of one voice design session are kept in `Designs/<start time>/logs/`.
 
 ### Rationale
 
@@ -691,7 +691,7 @@ This avoids asking users to manually check a large amount of information when re
 
 ## 5.21 Diagnostics Export
 
-Information needed for failure reports can be exported together from developer diagnostics.
+Information needed for failure reports can be exported together from developer diagnostics. This is not implemented yet.
 
 Conceptual example:
 
@@ -1113,38 +1113,15 @@ Logging / diagnostics are treated as part of feature implementation.
 
 ## 5.38 Internal Division of Responsibilities
 
-Conceptually, the following structure is assumed.
+Responsibilities are divided into:
 
-```text
-Diagnostics/
-├─ Logging/
-│  ├─ Logger
-│  ├─ LogEntry
-│  ├─ LogContext
-│  ├─ LogWriter
-│  └─ LogRotation
-│
-├─ Runtime/
-│  ├─ RuntimeDiagnostics
-│  ├─ ModuleDiagnostics
-│  └─ PerformanceMetrics
-│
-├─ External/
-│  ├─ ProcessLogCollector
-│  ├─ ServiceHealthMonitor
-│  └─ VersionCollector
-│
-├─ Snapshot/
-│  ├─ DiagnosticsSnapshot
-│  └─ DiagnosticsExporter
-│
-├─ Privacy/
-│  ├─ SecretMasker
-│  └─ DiagnosticsSanitizer
-│
-└─ UI/
-   └─ DiagnosticsController
-```
+- Accepting log entries, masking secrets, suppressing repeats, the writer thread, and file retention (Logging)
+- Performance metrics: timers, counters, gauges, and their aggregation and records (Performance)
+- Version and session information per run (Application)
+- Showing them on screen (the UI's Diagnostics screen)
+- Exporting diagnostics and gathering external processes' logs. Not implemented
+
+The actual classes and folders are in chapter 17 of the [logging detailed design](../../detailed-design/diagnostics-logging.md), chapter 17 of the [performance detailed design](../../detailed-design/diagnostics-performance.md). Names and structure live there; this section decides only how responsibilities are divided.
 
 ### Rationale
 

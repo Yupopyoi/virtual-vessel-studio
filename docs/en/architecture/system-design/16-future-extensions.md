@@ -163,8 +163,9 @@ Conceptually:
 ```text
 IAvatarLoader
 ├─ VrmAvatarLoader
-├─ FbxAvatarLoader
-└─ FutureAvatarLoader
+├─ VrchatAvatarLoader   (3D avatars in a unitypackage)
+├─ MmdAvatarLoader
+└─ FutureAvatarLoader   (a standalone FBX, etc.)
 ```
 
 A new loader converts model-format-specific information into a common format usable by the Avatar Runtime and the avatar profile.
@@ -216,8 +217,7 @@ The voice converter boundary defined in Chapter 9 is used.
 
 ```text
 IVoiceConverter
-├─ RvcVoiceConverter
-├─ PassThroughVoiceConverter
+├─ RvcStream
 └─ FutureVoiceConverter
 ```
 
@@ -285,9 +285,8 @@ Conceptually:
 
 ```text
 IStreamPublisher
-├─ YouTubePublisher
-├─ FuturePublisherA
-└─ FuturePublisherB
+├─ NativeStreamPublisher   (RTMP(S): YouTube and other RTMP(S) destinations)
+└─ FuturePublisher         (another protocol)
 ```
 
 The

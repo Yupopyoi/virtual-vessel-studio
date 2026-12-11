@@ -388,29 +388,15 @@ Stage追加やStage制作を将来的に外部へ開放した場合、環境依�
 
 ## 11.13 内部責務分割
 
-概念的には以下の構成を想定する。
+責務は次の単位で分ける：
 
-```text
-Stage/
-├─ Core/
-│  ├─ StageProfile
-│  └─ StageState
-│
-├─ Loading/
-│  └─ StageLoader
-│
-├─ Camera/
-│  └─ CameraPoint
-│
-├─ Avatar/
-│  └─ AvatarSpawnPoint
-│
-├─ Runtime/
-│  └─ StageManager
-│
-└─ Setup/
-   └─ StageSetupController
-```
+- 取り込んだ映像を配信の画面に置くScreen（Stream Screen、配置の保存）
+- アバターの枠と立つ位置
+- ライトと環境光
+- ステージビュー（舞台を見回す確認用の表示。配信には出さない）
+- Stage Scene（3Dの舞台）の読み込み、Camera Point。未実装（3Dの舞台の設計で決める）
+
+実際のClassとFolderは、[Stage詳細設計](../../detailed-design/stage.md)16章を参照する。名前と構成はそちらに置き、ここでは責務の分け方だけを決める。
 
 ### 採用理由
 
