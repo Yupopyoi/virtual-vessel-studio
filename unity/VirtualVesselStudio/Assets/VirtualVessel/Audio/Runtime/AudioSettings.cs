@@ -131,6 +131,112 @@ namespace VirtualVessel.Audio
             return found;
         }
 
+        /// <summary>
+        /// The settings with each device found again: a saved device that is not listed now is replaced by the
+        /// one listed device of the same name, when there is exactly one (Windows can give a device a new ID).
+        /// Then the names of the listed devices are recorded. Players and program sounds have no device. Pure.
+        /// </summary>
+        public static AudioSettings FollowDevices(AudioSettings settings, IReadOnlyList<AudioDevice> inputs, IReadOnlyList<AudioDevice> outputs)
+        {
+            AudioSettings next = settings.Clone();
+            foreach (AudioSourceSettings source in next.Sources)
+            {
+                if (source != null && !(RoleOf(source.Role) is AudioSourceRole role && IsPlayer(role)))
+                {
+                    source.DeviceId = Followed(source.DeviceId, source.DeviceName, inputs);
+                }
+            }
+
+            if (next.Monitor != null)
+            {
+                next.Monitor.DeviceId = Followed(next.Monitor.DeviceId, next.Monitor.DeviceName, outputs);
+            }
+
+            return WithDeviceNames(next, inputs, outputs);
+        }
+
+        /// <summary>The settings with the name of each saved device that is listed now; others keep their saved name. Pure.</summary>
+        public static AudioSettings WithDeviceNames(AudioSettings settings, IReadOnlyList<AudioDevice> inputs, IReadOnlyList<AudioDevice> outputs)
+        {
+            AudioSettings next = settings.Clone();
+            foreach (AudioSourceSettings source in next.Sources)
+            {
+                if (source != null)
+                {
+                    source.DeviceName = NameOf(source.DeviceId, inputs) ?? source.DeviceName;
+                }
+            }
+
+            if (next.Monitor != null)
+            {
+                next.Monitor.DeviceName = NameOf(next.Monitor.DeviceId, outputs) ?? next.Monitor.DeviceName;
+            }
+
+            return next;
+        }
+
+        /// <summary>Whether the two settings choose the same devices under the same names. Pure.</summary>
+        public static bool SameDevices(AudioSettings a, AudioSettings b)
+        {
+            if (a.Sources.Count != b.Sources.Count || (a.Monitor?.DeviceId, a.Monitor?.DeviceName) != (b.Monitor?.DeviceId, b.Monitor?.DeviceName))
+            {
+                return false;
+            }
+
+            for (int i = 0; i < a.Sources.Count; i++)
+            {
+                if ((a.Sources[i]?.DeviceId, a.Sources[i]?.DeviceName) != (b.Sources[i]?.DeviceId, b.Sources[i]?.DeviceName))
+                {
+                    return false;
+                }
+            }
+
+            return true;
+        }
+
+        private static string Followed(string id, string name, IReadOnlyList<AudioDevice> devices)
+        {
+            if (string.IsNullOrEmpty(id) || AudioApplication.IsApplication(id) || string.IsNullOrEmpty(name) || NameOf(id, devices) != null)
+            {
+                return id;
+            }
+
+            string found = null;
+            foreach (AudioDevice device in devices ?? Array.Empty<AudioDevice>())
+            {
+                if (device.Name == name)
+                {
+                    if (found != null)
+                    {
+                        // Two devices of the same name: which one was meant is unknown, so the user chooses.
+                        return id;
+                    }
+
+                    found = device.Id;
+                }
+            }
+
+            return found ?? id;
+        }
+
+        private static string NameOf(string id, IReadOnlyList<AudioDevice> devices)
+        {
+            if (string.IsNullOrEmpty(id))
+            {
+                return null;
+            }
+
+            foreach (AudioDevice device in devices ?? Array.Empty<AudioDevice>())
+            {
+                if (device.Id == id)
+                {
+                    return device.Name;
+                }
+            }
+
+            return null;
+        }
+
         /// <summary>A delay in range, in whole milliseconds. Pure.</summary>
         public static int ClampDelayMs(double milliseconds)
         {
@@ -195,6 +301,12 @@ namespace VirtualVessel.Audio
         /// <summary>The output's endpoint ID; null for none.</summary>
         public string DeviceId { get; set; }
 
+        /// <summary>
+        /// The output's name when it was last seen, to find it again under a new ID (<see cref="AudioSettings.FollowDevices"/>).
+        /// Added in version 1 without a step: null, as in a file from before, finds nothing.
+        /// </summary>
+        public string DeviceName { get; set; }
+
         public float GainDb { get; set; }
 
         public bool Muted { get; set; }
@@ -215,6 +327,14 @@ namespace VirtualVessel.Audio
         {
             return new AudioMonitorSettings { DeviceId = options.DeviceId, GainDb = options.GainDb, Muted = options.Muted };
         }
+
+        /// <summary>A copy with the user's options, keeping the saved device name when the device is the same. Pure.</summary>
+        public AudioMonitorSettings With(AudioMonitorOptions options)
+        {
+            AudioMonitorSettings next = Of(options);
+            next.DeviceName = options.DeviceId == DeviceId ? DeviceName : null;
+            return next;
+        }
     }
 
     /// <summary>One source in the audio profile.</summary>
@@ -226,6 +346,12 @@ namespace VirtualVessel.Audio
 
         /// <summary>The endpoint ID; null for none.</summary>
         public string DeviceId { get; set; }
+
+        /// <summary>
+        /// The device's name when it was last seen, to find it again under a new ID (<see cref="AudioSettings.FollowDevices"/>).
+        /// Added in version 1 without a step: null, as in a file from before, finds nothing.
+        /// </summary>
+        public string DeviceName { get; set; }
 
         public float GainDb { get; set; }
 
@@ -257,6 +383,7 @@ namespace VirtualVessel.Audio
         public AudioSourceSettings With(AudioSourceOptions options)
         {
             AudioSourceSettings next = Clone();
+            next.DeviceName = options.DeviceId == DeviceId ? DeviceName : null;
             next.DeviceId = options.DeviceId;
             next.GainDb = ClampGain(options.GainDb);
             next.Muted = options.Muted;

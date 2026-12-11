@@ -98,6 +98,54 @@ namespace VirtualVessel.Audio.Tests
         }
 
         [Test]
+        public void ADeviceWithANewId_IsFoundAgainByItsName_OnlyWhenTheNameIsUnique()
+        {
+            var inputs = new[] { new AudioDevice("mic-new", "Microphone", true), new AudioDevice("cam-1", "Camera", false), new AudioDevice("cam-2", "Camera", false) };
+            var outputs = new[] { new AudioDevice("tv-new", "TV", true) };
+            var saved = new AudioSettings
+            {
+                Sources = new List<AudioSourceSettings>
+                {
+                    new AudioSourceSettings { Id = "m", Role = AudioSettings.MicrophoneRole, DeviceId = "mic-old", DeviceName = "Microphone" },
+                    new AudioSourceSettings { Id = "g", Role = AudioSettings.GameAudioRole, DeviceId = "cam-old", DeviceName = "Camera" },
+                    new AudioSourceSettings { Id = "x", Role = AudioSettings.GameAudioRole, DeviceId = "gone", DeviceName = null },
+                    new AudioSourceSettings { Id = "p", Role = AudioSettings.GameAudioRole, DeviceId = "app:game.exe", DeviceName = "Microphone" },
+                },
+                Monitor = new AudioMonitorSettings { DeviceId = "tv-old", DeviceName = "TV" },
+            };
+
+            AudioSettings followed = AudioSettings.FollowDevices(saved, inputs, outputs);
+
+            Assert.That(followed.Sources.Select(s => s.DeviceId), Is.EqualTo(new[] { "mic-new", "cam-old", "gone", "app:game.exe" }), "Two devices named Camera: the user chooses; no name: nothing to find; a program's sound has no device.");
+            Assert.That(followed.Monitor.DeviceId, Is.EqualTo("tv-new"));
+            Assert.That(AudioSettings.SameDevices(saved, followed), Is.False);
+            Assert.That(saved.Sources[0].DeviceId, Is.EqualTo("mic-old"), "The original is not changed.");
+        }
+
+        [Test]
+        public void TheNamesOfListedDevices_AreRecorded_AndAChangedDeviceForgetsTheOldName()
+        {
+            var inputs = new[] { new AudioDevice("usb", "USB mic", true) };
+            var saved = new AudioSettings
+            {
+                Sources = new List<AudioSourceSettings>
+                {
+                    new AudioSourceSettings { Id = "m", Role = AudioSettings.MicrophoneRole, DeviceId = "usb" },
+                    new AudioSourceSettings { Id = "g", Role = AudioSettings.GameAudioRole, DeviceId = "unplugged", DeviceName = "Capture" },
+                },
+            };
+
+            AudioSettings named = AudioSettings.WithDeviceNames(saved, inputs, Array.Empty<AudioDevice>());
+
+            Assert.That(named.Sources.Select(s => s.DeviceName), Is.EqualTo(new[] { "USB mic", "Capture" }), "An unplugged device keeps its saved name.");
+            Assert.That(named.Sources[0].With(named.Sources[0].ToOptions().WithDevice("other")).DeviceName, Is.Null);
+            Assert.That(named.Sources[0].With(named.Sources[0].ToOptions().WithGain(3)).DeviceName, Is.EqualTo("USB mic"));
+            var monitor = new AudioMonitorSettings { DeviceId = "tv", DeviceName = "TV" };
+            Assert.That(monitor.With(monitor.ToOptions().WithMuted(true)).DeviceName, Is.EqualTo("TV"));
+            Assert.That(monitor.With(monitor.ToOptions().WithDevice("pc")).DeviceName, Is.Null);
+        }
+
+        [Test]
         public void Options_AndTheSavedSource_GoBothWays()
         {
             var saved = new AudioSourceSettings { Id = "a", Role = AudioSettings.MicrophoneRole, DeviceId = "usb", GainDb = 40, Sends = new Dictionary<string, float> { [AudioSettings.StreamBus] = -130f, ["monitor"] = -6f } };
@@ -136,6 +184,28 @@ namespace VirtualVessel.Audio.Tests
             Assert.That(_engine.Devices[0], Is.EqualTo("default-mic"));
             Assert.That(_engine.Gains[1], Is.EqualTo((AudioSettings.GameAudioGainDb, false)));
             Assert.That(service.InputDevices.Value.Count, Is.EqualTo(2));
+        }
+
+        [Test]
+        public void SavedDevicesWithANewId_AreOpenedByName_AtStartAndOnRefresh()
+        {
+            var saved = new AudioSettings
+            {
+                Sources = new List<AudioSourceSettings> { new AudioSourceSettings { Id = "m", Role = AudioSettings.MicrophoneRole, DeviceId = "old-mic", DeviceName = "Microphone" } },
+                Monitor = new AudioMonitorSettings { DeviceId = "old-speakers", DeviceName = "Speakers" },
+            };
+
+            using AudioService service = Start(saved);
+
+            Assert.That(service.Sources[0].Options.Value.DeviceId, Is.EqualTo("default-mic"));
+            Assert.That(_engine.Devices[0], Is.EqualTo("default-mic"));
+            Assert.That(_engine.MonitorDevice, Is.EqualTo("speakers"));
+
+            _engine.Inputs = new[] { new AudioDevice("newer-mic", "Microphone", true) };
+            service.RefreshDevices();
+
+            Assert.That(service.Sources[0].Options.Value.DeviceId, Is.EqualTo("newer-mic"));
+            Assert.That(_engine.Devices[0], Is.EqualTo("newer-mic"));
         }
 
         [Test]
@@ -450,9 +520,11 @@ namespace VirtualVessel.Audio.Tests
                 return MonitorStatus;
             }
 
+            public IReadOnlyList<AudioDevice> Inputs { get; set; } = new[] { new AudioDevice("default-mic", "Microphone", true), new AudioDevice("capture-board", "Capture board", false) };
+
             public IReadOnlyList<AudioDevice> ListInputs()
             {
-                return new[] { new AudioDevice("default-mic", "Microphone", true), new AudioDevice("capture-board", "Capture board", false) };
+                return Inputs;
             }
 
             public int AddSource()
