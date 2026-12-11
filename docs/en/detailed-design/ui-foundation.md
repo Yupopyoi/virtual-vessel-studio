@@ -517,7 +517,7 @@ The delay and the position numbers are current defaults and may change. The numb
 | Language | Dropdown | The string tables' `displayName` (日本語, English) |
 | Palette | Dropdown | The palette names in `ThemeAssets` |
 | Background | Segmented | Dark, Light |
-| UI size | Dropdown (five or more choices) | 100%, 110%, 125%, 150%, 175%, 200% |
+| UI size | Dropdown (five or more choices) | Automatic, 100%, 110%, 125%, 150%, 175%, 200% |
 | Reduce motion | Dropdown (a long choice) | Match Windows settings, On (reduce motion), Off. "On" alone did not say what is on, so the brackets add it (user decision, 2026-11-22). The Help Hint says motion stops when Animation effects is off in Windows |
 | Developer Mode | Toggle | Shows the Diagnostics screen |
 
@@ -664,7 +664,7 @@ New notices go on the side nearest the corner: at the bottom for the bottom corn
 
 - PanelSettings use `ConstantPhysicalSize` (reference 96 DPI), so they follow the Windows display scale (125%, 150%, and so on). The `uiScale` setting is then applied through `scale`.
 - In a window too small for the display scale, the display scale is taken down until the window holds 1280 × 720 of layout, but not below 100% (`UiPanelScale`, a pure function; 2026-10-24). The user's `uiScale` still applies in full, because it is chosen to read more easily. On a 4K monitor at 225%, a Full HD window held only 853 × 480 of layout, and the setup screen's columns were squeezed until their text stood one character a line (the user's screenshot). Now that window is drawn at 150%, with 1280 × 720 of layout. `UiRoot` checks the window size every frame and logs only when the limit starts or stops applying. A panel drawn into a texture at a constant pixel size, as for the screenshots (7.10), fits the texture at 96 DPI, so the screenshots are unchanged.
-- This decides the smaller side of #35. Scaling the UI up with a large window is still open there.
+- "Automatic" (`uiScale` of 0, the default of a new settings file) makes the UI larger with a large window (#35, the user's decision, 2026-12-12). A 1920×1080 window is 100%, and a larger window is drawn larger by the same ratio (the smaller of the width and height ratios). It is not multiplied with the Windows display scale (fitted to the window as above); the larger of the two is used, so the Windows scale is never applied twice. For example, a 4K window is drawn at 200% at both 100% and 150% Windows scale, and at 225% stays at 225%. A Full HD window follows the display scale. A user who chose a size (a numeric `uiScale`) is unaffected.
 
 **"system" for reduced motion**
 
@@ -740,7 +740,7 @@ A development tool that writes the real UI's screens to PNG for the visual revie
   "language": "ja",
   "palette": "lavender",
   "background": "dark",
-  "uiScale": 1.0,
+  "uiScale": 0,
   "reducedMotion": "system",
   "fontSet": "NotoSans",
   "developerMode": false,
@@ -757,7 +757,7 @@ A development tool that writes the real UI's screens to PNG for the visual revie
 | `language` | `ja` if the OS language is Japanese, otherwise `en` | Only languages with a string table |
 | `palette` | `lavender` | |
 | `background` | `dark` | |
-| `uiScale` | `1.0` | 1.0, 1.1, 1.25, 1.5, 1.75, 2.0. 175% and 200% are for high-resolution monitors used without raising the Windows scale |
+| `uiScale` | `0` | 0 (automatic, 7.9), 1.0, 1.1, 1.25, 1.5, 1.75, 2.0. 0 was added in schema version 1 without a step: an older version of the application reads it as an unknown value and uses 1.0. A file that saved the former default of 1.0 stays at 1.0 |
 | `reducedMotion` | `system` | `system`, `on`, `off` |
 | `fontSet` | `NotoSans` | |
 | `developerMode` | `false` | |

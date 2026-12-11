@@ -517,7 +517,7 @@ public interface IUiCommand
 | 言語 | Dropdown | 文字列表の`displayName`（日本語、English） |
 | パレット | Dropdown | `ThemeAssets`のパレット名 |
 | 背景 | Segmented | ダーク、ライト |
-| UIの大きさ | Dropdown（選択肢が5個以上のため） | 100%、110%、125%、150%、175%、200% |
+| UIの大きさ | Dropdown（選択肢が5個以上のため） | 自動、100%、110%、125%、150%、175%、200% |
 | 動きを減らす | Dropdown（選択肢の文字が長いため） | Windowsの設定に合わせる、オン（動きを減らす）、オフ。「オン」だけでは何がオンか分かりにくいため、括弧で補う（利用者の決定、2026-11-22）。Help Hintに、Windowsの「アニメーション効果」がオフのときに止まることを書く |
 | Developer Mode | Toggle | 診断の画面を表示する |
 
@@ -664,7 +664,7 @@ public interface IUiCommand
 
 - PanelSettingsは`ConstantPhysicalSize`（基準96 DPI）とし、Windowsの表示スケール（125%、150%等）に従う。そのうえで`scale`に設定の`uiScale`を掛ける。
 - 表示スケールに対して窓が小さいときは、窓の中に1280×720の広さが入るところまで表示スケールを下げる。ただし100%より下げない（`UiPanelScale`、純粋関数。2026-10-24）。利用者の`uiScale`は、読みやすくするために選ぶものなので、常にそのまま掛ける。4Kのモニターを225%で使うと、Full HDの窓には853×480の広さしかなく、設定の画面の列が押しつぶされて、文字が1行に1文字になった（利用者のスクリーンショット）。今は、その窓は150%で描き、1280×720の広さになる。`UiRoot`は毎Frame窓の大きさを確かめ、Logは下げ始めたときと戻したときだけ記録する。画面の書き出し（7.10）のように、Textureへ一定のPixelの大きさで描くパネルは、96 DPIとしてTextureに合わせるため、書き出す画像は変わらない。
-- これで#35のうち、小さい窓の側を決めた。大きい窓に合わせてUIを大きくするかは、#35で引き続き検討する。
+- 「自動」（`uiScale`が0。新しい設定ファイルの既定）は、大きい窓に合わせてUIを大きくする（#35、利用者の決定、2026-12-12）。窓を1920×1080で100%とし、それより大きい窓は同じ比で大きく描く（幅と高さの比の小さいほう）。Windowsの表示スケール（上の、窓に合わせて下げたもの）とは掛け合わせず、大きいほうを使う。Windowsの拡大率を二重に掛けないためである。例：4Kの窓は、100%でも150%でも200%で描く。225%なら225%のまま。Full HDの窓では、表示スケールのとおり。文字の大きさを選んだ利用者（数値の`uiScale`）は、これまでどおり。
 
 **動きを減らす設定の「system」**
 
@@ -740,7 +740,7 @@ public interface IUiCommand
   "language": "ja",
   "palette": "lavender",
   "background": "dark",
-  "uiScale": 1.0,
+  "uiScale": 0,
   "reducedMotion": "system",
   "fontSet": "NotoSans",
   "developerMode": false,
@@ -757,7 +757,7 @@ public interface IUiCommand
 | `language` | OSの言語が日本語なら`ja`、それ以外は`en` | 文字列表が存在する言語のみ |
 | `palette` | `lavender` | |
 | `background` | `dark` | |
-| `uiScale` | `1.0` | 1.0、1.1、1.25、1.5、1.75、2.0。175%と200%は、Windowsの拡大率を上げずに高い解像度のモニターを使う場合のため |
+| `uiScale` | `0` | 0（自動、7.9）、1.0、1.1、1.25、1.5、1.75、2.0。0はSchema version 1のまま手順なしで加えた。古い版のアプリは知らない値として1.0で読む。以前の既定の1.0を保存したファイルは、そのまま1.0とする |
 | `reducedMotion` | `system` | `system`、`on`、`off` |
 | `fontSet` | `NotoSans` | |
 | `developerMode` | `false` | |

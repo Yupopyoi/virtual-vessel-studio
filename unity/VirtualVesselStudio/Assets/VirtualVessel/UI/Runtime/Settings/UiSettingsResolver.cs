@@ -247,9 +247,17 @@ namespace VirtualVessel.UI.Settings
             };
         }
 
-        /// <summary>The allowed scale step for <paramref name="value"/>, or null if it is not one of them.</summary>
+        /// <summary>
+        /// The allowed scale step for <paramref name="value"/>, <see cref="UiPanelScale.Auto"/> for 0, or null if
+        /// it is neither.
+        /// </summary>
         public static float? FindScale(double value)
         {
+            if (Math.Abs(value - UiPanelScale.Auto) < 0.001)
+            {
+                return UiPanelScale.Auto;
+            }
+
             foreach (float step in s_uiScales)
             {
                 // Hand-written JSON may say 1.1 while the float step is 1.10000002.
