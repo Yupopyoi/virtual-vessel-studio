@@ -39,6 +39,12 @@ namespace VirtualVessel.Tracking.MediaPipe
 
         public bool IsHeld => Volatile.Read(ref _uses) > 0;
 
+        /// <summary>
+        /// Main thread: its pool was closed while a readback into it was pending, so it is freed when
+        /// that readback ends (<see cref="ImageBufferPool.FreeIfRetired"/>).
+        /// </summary>
+        public bool Retired { get; set; }
+
         /// <summary>Taken from the pool, to be filled and handed to MediaPipe.</summary>
         public void Reserve()
         {
@@ -151,9 +157,10 @@ namespace VirtualVessel.Tracking.MediaPipe
         }
 
         /// <summary>
-        /// Frees the buffers MediaPipe no longer holds; returns how many it still holds. Those are left
-        /// allocated rather than freed under MediaPipe, a leak preferred to a crash. Call after closing
-        /// the tasks, which releases their images.
+        /// Frees the free buffers and returns how many MediaPipe still holds. Those are left allocated
+        /// rather than freed under MediaPipe, a leak preferred to a crash. A buffer with a readback still
+        /// pending is retired instead: the readback writes into it until it ends, and the reader frees it
+        /// then. Call on the main thread after closing the tasks, which releases their images.
         /// </summary>
         public int FreeAll()
         {
@@ -162,7 +169,15 @@ namespace VirtualVessel.Tracking.MediaPipe
             {
                 if (buffer.InUse)
                 {
-                    leaked++;
+                    if (buffer.IsHeld)
+                    {
+                        leaked++;
+                    }
+                    else
+                    {
+                        buffer.Retired = true;
+                    }
+
                     continue;
                 }
 
@@ -170,6 +185,15 @@ namespace VirtualVessel.Tracking.MediaPipe
             }
 
             return leaked;
+        }
+
+        /// <summary>Frees <paramref name="buffer"/> if its pool was closed and nothing uses it now. Main thread.</summary>
+        public static void FreeIfRetired(ImageBuffer buffer)
+        {
+            if (buffer.Retired && buffer.IsFree)
+            {
+                Free(buffer);
+            }
         }
 
         void IDisposable.Dispose()

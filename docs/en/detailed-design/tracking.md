@@ -330,7 +330,7 @@ Common to each part:
 
 1. `Start()`: starts the Capture `camera` source. The tracking camera is used only for tracking, so it starts and stops together with tracking.
 2. When camera images arrive, the provider loads models (without blocking the main thread, chapter 9) and starts inference. `Running`.
-3. `Stop()`: stops inference, discards pending readbacks without waiting, and releases buffers and models.
+3. `Stop()`: stops inference, discards pending readbacks without waiting, and releases buffers and models. A buffer with a readback still pending is released when that readback ends (the GPU writes into it until then). Buffers MediaPipe still holds are not released; this is recorded in the developer log.
 
 ### 7.3 Status of Each Part
 

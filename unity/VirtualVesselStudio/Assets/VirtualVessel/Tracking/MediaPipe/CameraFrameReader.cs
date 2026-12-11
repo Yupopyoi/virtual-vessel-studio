@@ -91,6 +91,9 @@ namespace VirtualVessel.Tracking.MediaPipe
             if (_disposed || request.hasError)
             {
                 buffer.Cancel();
+
+                // Tracking may have stopped while this read was pending; the pool left the buffer to us.
+                ImageBufferPool.FreeIfRetired(buffer);
                 return;
             }
 
@@ -102,6 +105,12 @@ namespace VirtualVessel.Tracking.MediaPipe
             if (_target == null)
             {
                 return;
+            }
+
+            // Graphics.Blit leaves the target active; releasing an active texture makes Unity warn.
+            if (RenderTexture.active == _target)
+            {
+                RenderTexture.active = null;
             }
 
             _target.Release();
