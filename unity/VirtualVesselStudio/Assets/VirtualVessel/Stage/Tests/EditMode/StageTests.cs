@@ -320,6 +320,18 @@ namespace VirtualVessel.Stage.Tests
         }
 
         [Test]
+        public void Dispose_PutsTheAmbientLightBack_WhenUnityDestroyedTheLightsFirst()
+        {
+            UnityEngine.Rendering.SphericalHarmonicsL2 scene = RenderSettings.ambientProbe;
+            _stage.SetLighting(_stage.Lighting.Value.WithAmbient(0.5f));
+            UnityEngine.Object.DestroyImmediate(_stage.DefaultLight.gameObject);
+
+            Assert.DoesNotThrow(() => _stage.Dispose(), "Leaving Play Mode destroys the lights before the services.");
+            Assert.That(RenderSettings.ambientProbe, Is.EqualTo(scene));
+            _stage = Create();
+        }
+
+        [Test]
         public void EachCaptureSource_GetsAScreen_WithTheDefaultPlacement_AndATranslatedName()
         {
             Assert.That(_stage.Screens.Count, Is.EqualTo(2));
