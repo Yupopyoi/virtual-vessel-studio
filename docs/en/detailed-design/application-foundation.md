@@ -362,7 +362,7 @@ The user-facing screen is the startup problem screen in UI foundation detailed d
 - If heavy processing is done in `InitializeAsync` / `ShutdownAsync`, each service is responsible for moving it to a worker thread.
 - Application passes a `CancellationToken` shared by all services and cancels it when shutdown starts.
 - `async void` is not used. The entry point called from Unity is limited to `ApplicationBootstrap`, which always catches exceptions.
-- `UnityMainThreadDispatcher` only adds to an internal queue and does not block the calling thread. The per-frame drain has an item limit to avoid concentrating load in one frame.
+- `MainThreadDispatcher` only adds to an internal queue and does not block the calling thread. The per-frame drain has an item limit to avoid concentrating load in one frame.
 
 ---
 
@@ -524,7 +524,7 @@ Assets/Scenes/
 └─ Persistent.unity                 Build index 0
 ```
 
-The `SampleScene` remaining from the URP template is removed from the build settings and deleted when `Persistent.unity` is created.
+The `SampleScene` left from the URP template was removed from the build settings and deleted when `Persistent.unity` was created.
 
 Even when Play Mode is started in the Editor from a scene other than the persistent scene, `PersistentScenePlayModeStarter` sets `EditorSceneManager.playModeStartScene` so that Play Mode starts from the persistent scene.
 
@@ -536,7 +536,7 @@ Because PlayMode tests also enter Play Mode, this setting is cleared while tests
 
 | Item | Planned handling |
 |---|---|
-| Embedding the build identifier (Git commit, etc.) | When CI is introduced |
+| Embedding the build identifier (Git commit, etc.) | Done: the release build (`ReleaseBuild`) writes `StreamingAssets/build-id.txt`, and `BuildInfo` reads it |
 | Preventing multiple instances from running at the same time (conflicting use of the same Data Root) | Designed separately after confirming the need |
 | Changing and migrating the Data Root | Project / Data detailed design |
 | Choosing the Data Root during first-time setup (show the default, allow changing it, and explain the storage size) | UI foundation and Project / Data detailed designs (system design 14.32) |

@@ -37,7 +37,7 @@ flowchart LR
 
     subgraph Vrchat["VirtualVessel.Avatar.Vrchat"]
         L1["[1] VrchatAvatarLoader"] --> L2["[2] VRChat interpretation<br/>VrchatAvatarReader"]
-        L1 --> L3["[3] Shader interpretation<br/>IShaderInterpreter"]
+        L1 --> L3["[3] Shader interpretation<br/>ShaderFamilies, VrchatMaterialLooks"]
     end
     subgraph UnityAssets["VirtualVessel.Avatar.UnityAssets"]
         L4["[4] UnityPackageReader<br/>UnityYaml / UnityFileId"]
@@ -63,11 +63,11 @@ flowchart LR
 | Extract a unitypackage and index Unity assets (GUID, path, YAML) | [4] `UnityPackageReader` |
 | Read Unity's text format (YAML) | [4] `UnityYaml` |
 | Compute the IDs settings use to point at bones (fileID) | [4] `UnityFileId` |
-| Interpret the VRChat avatar descriptor, PhysBones, and constraints | [2] `VrchatAvatarReader`, `PhysBoneMapping` |
-| Build the appearance description from material values | [3] implementations of `IShaderInterpreter` (one per shader) |
+| Interpret the VRChat avatar descriptor, PhysBones, and constraints | [2] `VrchatAvatarReader`, `VrchatMotionSetup` |
+| Build the appearance description from material values | [3] `ShaderFamilies` (telling the family), `VrchatMaterialLooks` (mapping the values) |
 | Build Unity Meshes and Transforms from an FBX's shape and skeleton | [5] `FbxSceneLoader` (native: `VirtualVessel.Model.Native.dll`) |
 | Combine [2] to [5] into one avatar | [1] `VrchatAvatarLoader` |
-| Create materials from the appearance description and apply the user's settings | Avatar (`AppearanceBuilder`) |
+| Create materials from the appearance description and apply the user's settings | [1] (`VrchatLook` makes the materials; `VrchatAppearance` applies the user's changes) |
 | The appearance settings screen | UI (the avatar card on the setup screen; `docs/en/ui/screens/setup.md`) |
 
 ---
@@ -103,9 +103,10 @@ flowchart LR
 | `AvatarImportReport`, `AvatarCandidate` | Avatar | Class | The format-independent report and candidate (chapter 11), used by the UI |
 | `VrchatAvatarDescription` | [2] | Class | This system's form: the FBX used, mouth shape mapping, blinks, gaze bones, expression candidates, secondary motion, constraints, and the renderers shown |
 | `VrchatScripts` | [2] | Static class | Script GUIDs and fileIds that identify VRChat components (avatar descriptor, PhysBone, PhysBoneCollider, constraints) |
-| `PhysBoneMapping` | [2] | Static class | Maps PhysBone and collider values to SpringBone values (pure function, 6.6) |
-| `IShaderInterpreter` | [3] | Interface | For one shader family, creates `MaterialLook` from a material (`UnityYamlDocument`) |
-| `LilToonInterpreter`, `VrchatStandardInterpreter`, `PoiyomiInterpreter`, `UnityStandardInterpreter`, `MToonInterpreter` | [3] | Class | Implementations of the above. Identified by shader GUID and property names (6.7) |
+| `VrchatMotionSetup` | [2] | Static class | Reads PhysBones, colliders, and rotation constraints, and the transforms they point to (6.6, 6.14); reading only, no Unity objects |
+| `VrchatSpringBones` | [1] | Class | Turns PhysBones into SpringBone joint chains with mapped values (`ToJoint`, pure function, 6.6) and runs the secondary motion each frame |
+| `ShaderFamilies` (`ShaderFamily`) | [3] | Static class | Tells a material's shader family: by the shader's GUID first, else by property names (pure function, 6.7) |
+| `VrchatMaterialLooks` | [3] | Static class | Makes a `MaterialLook` drawn with lilToon from the author's material: every value for lilToon, the main texture and color, shadow, and render mode for others (pure function, 6.7, 6.9) |
 | `FbxReader` | [5] | Static class | Reads an FBX with the native plugin (ufbx) into an `FbxScene`. Holds the P/Invoke. Callable from any thread |
 | `FbxScene` (`FbxNode`, `FbxMesh`, `FbxBlendShape`) | [5] | Class | The FBX's nodes and meshes as values in Unity's space only (no Unity objects) |
 | `FbxSceneLoader`, `FbxSceneObjects` | [5] | Static class, class | Creates the Transform tree, SkinnedMeshRenderers, MeshRenderers, and Meshes (with BlendShapes) from an `FbxScene`, with the same order, names, units, and axes as Unity's import (6.5). Main thread |
@@ -113,10 +114,11 @@ flowchart LR
 | `VrchatAvatarModel` | [1] | Class (`IAvatarModel`) | One loaded avatar: rig, expressions, face shapes, appearance, running secondary motion |
 | `HumanoidRig` | Avatar | Class (`IAvatarRig`) | A normalized skeleton built from the Humanoid bone mapping (6.3). Also used for standalone FBX avatars |
 | `VrchatAvatarExpressions` | [1] | Class (`IAvatarExpressions`) | Mouth, blinks, expression clips, and gaze (6.8). Moving face shapes by name is `BlendShapeFaceShapes`, shared with VRM |
-| `MaterialLook` | Avatar | Class | The appearance description (6.9). Format independent |
-| `AppearanceSettings` | Avatar | Class | The appearance the user changed, per material. Saved in the Avatar Profile (7.2) |
-| `AppearanceBuilder` | Avatar | Class | Creates Unity Materials from `MaterialLook` and `AppearanceSettings` and applies them to renderers (6.10) |
-| `ShaderCatalog` | Avatar | ScriptableObject | References to the shaders the application includes (lilToon variants, MToon, ones close to the standard shaders), so they are included in builds (6.10) |
+| `MaterialLook` | [3] | Class | The appearance description (6.9): shader, values, colors, textures, render queue |
+| `IAvatarAppearance`, `MaterialLookOverride`, `AvatarMaterialState`, `AvatarMeshState` | Avatar | Interface, class | The look the user changes per material, and which meshes show; saved in the Avatar Profile (7.1, 7.2) |
+| `VrchatLook` | [1] | Class | Loads the materials' images with their `.meta` settings, makes lilToon materials from `MaterialLook`, and applies them to renderers (6.10) |
+| `VrchatAppearance` | [1] | Class (`IAvatarAppearance`) | Applies the user's changes: per material the shader (lilToon or one of URP's), shadow, outline, rim light, and which meshes show (7.1) |
+| `AvatarShaderCatalog` | [1] | ScriptableObject | References to the shaders the application includes (lilToon variants, URP's), so builds include them (`Resources/AvatarShaderCatalog.asset`, 6.10) |
 
 ---
 
@@ -130,20 +132,30 @@ public interface IAvatarService
     // In addition to the current members (avatar.md 5.1)
 
     // Registration (6.2). choose lets the user pick which avatar to use when the package contains several.
-    // Returning null cancels registration. choose is not called when there is only one avatar
+    // Returning null cancels registration. choose is not called when there is only one avatar; a null choose takes the first
     Task<AvatarImportResult> ImportAsync(
         string path,
-        Func<IReadOnlyList<AvatarCandidate>, Task<AvatarCandidate>> choose,
         Func<AvatarModelInfo, Task<bool>> confirm,
-        CancellationToken cancellationToken);
+        CancellationToken cancellationToken,
+        Func<IReadOnlyList<AvatarCandidate>, Task<AvatarCandidate>> choose = null);
 
-    IReadOnlyObservable<AvatarAppearance> Appearance { get; }   // The current avatar's materials and their appearance
-    void SetAppearance(string materialKey, MaterialLookOverride value);  // Applied at once and saved; null goes back to automatic
+    IReadOnlyObservable<AvatarAdjustments> Adjustments { get; }    // Includes the materials and meshes (Materials, Meshes)
+    void SetMaterialLook(string key, MaterialLookOverride change); // Applied at once and saved; null goes back to the author's
+    void SetMeshShown(string path, bool shown);
+}
+
+// Implemented by models whose look can change (Avatar)
+public interface IAvatarAppearance
+{
+    IReadOnlyList<AvatarMaterialState> Materials { get; }
+    void SetMaterial(string key, MaterialLookOverride change);
+    IReadOnlyList<AvatarMeshState> Meshes { get; }
+    void SetMeshShown(string path, bool shown);
 }
 ```
 
 - `AvatarCandidate` is one avatar in the package: name, prefab GUID, and the list of what can and cannot be read (`AvatarImportReport`, chapter 11).
-- `AvatarAppearance` holds, per material, the key (6.9), name, the automatically chosen `MaterialLook`, the user's override, and the original shader family.
+- `AvatarMaterialState` holds, per material, the key (6.9), the name, and the user's override (`MaterialLookOverride`); `AvatarMeshState`, a mesh's path and whether it shows. VRM avatars have no `IAvatarAppearance`, so the lists are empty.
 - The current `ImportAsync(path, confirm, ct)` stays, called without choose (with several candidates it does not pick the first one; it returns a `Problem` saying "choose an avatar").
 
 ### 5.2 Layers inside the loader (internal)
@@ -152,7 +164,7 @@ public interface IAvatarService
 // [4]
 public sealed class UnityPackageReader : IDisposable
 {
-    public static UnityPackageReader Open(string path, UnityPackageLimits limits, string cacheFolder);
+    public static UnityPackageReader Extract(string packagePath, string cacheFolder, UnityPackageLimits limits);
     public IReadOnlyDictionary<string, UnityAsset> Assets { get; }      // GUID → asset
 }
 
@@ -163,17 +175,21 @@ public static class UnityYaml
 
 public static class UnityFileId
 {
-    public static long ForGameObject(IReadOnlyList<string> pathBelowRoot);          // 6.4
-    public static long ForComponent(IReadOnlyList<string> pathBelowRoot, string typeName);
-    public static long ForMesh(string meshName);
+    public static string GameObjectKey(IReadOnlyList<string> pathBelowRoot);       // 6.4; the text the number comes from
+    public static string ComponentKey(IReadOnlyList<string> pathBelowRoot, string typeName);
+    public static string MeshKey(string meshName);
+    public static long FromKey(string key, int collision = 0);                     // The number, by XXH64
 }
 
 // [3]
-public interface IShaderInterpreter
+public static class ShaderFamilies
 {
-    ShaderFamily Family { get; }
-    bool Matches(UnityObjectRef shader, UnityYamlDocument material);
-    MaterialLook Interpret(UnityYamlDocument material, ITextureSource textures);
+    public static ShaderFamily Classify(UnityYamlDocument material, string shaderName);  // The shader's GUID, then property names (6.7)
+}
+
+public static class VrchatMaterialLooks
+{
+    public static MaterialLook Read(UnityYamlDocument material, ShaderFamily family);    // The look description, drawn with lilToon (6.9)
 }
 ```
 
@@ -191,7 +207,7 @@ DataRoot/Avatars/<AvatarId>/
 ├─ source.unitypackage    The copied original package (not changed)
 ├─ avatar-profile.json    Usage settings (6.11)
 ├─ thumbnail.png          Thumbnail (6.12)
-└─ .cache/                Extracted assets, used only inside the application, rebuildable if deleted
+└─ .cache/                Extracted assets, used only inside the application, rebuildable if deleted (not implemented; each load extracts to a temporary folder for now, 8.2)
    ├─ cache.json          Cache version and the original package's SHA-256
    └─ <GUID>/asset        The bodies of the package's assets (one extraction takes them all)
 ```
@@ -258,7 +274,7 @@ Mesh       :  "Type:Mesh-><mesh name>" + collision number
 - Names are the FBX node names as they are, as in Unity (they are used to compute IDs).
 - Reading a large FBX happens on another thread, and Unity objects are created on the main thread over several frames (as for VRM).
 
-### 6.6 Secondary motion (PhysBoneMapping)
+### 6.6 Secondary motion (VrchatMotionSetup, VrchatSpringBones)
 
 - The PhysBones of the prefab and its sources are read (`VrchatMotionSetup`); the bones below `rootTransform` (or the GameObject the component is on) move, excluding `ignoreTransforms`.
 - Chains: a SpringBone is a row of bones without branches, so the tree is split into chains (`VrchatSpringBones.Chains`). A bone with two or more children is the end (a tail that does not move) of the chain above it, and each child starts a chain. When the root has two or more children, it does not move if `multiChildType` is ignore (0); otherwise it joins its first child in one chain. A leaf with an `endpointPosition` moves toward a point made there as its tail; without one, the leaf is a tail and does not move. A chain of one bone moves nothing and is not made. When two PhysBones move the same bone, the first keeps it.
@@ -320,9 +336,9 @@ public sealed class MaterialLook
 - The material key is the original material asset's GUID (stable within the package). For materials inside the FBX that have no asset in the package, it is "FBX GUID + material name".
 - The user's override (`MaterialLookOverride`) holds only the changed fields. It survives re-importing a new version from the author while the key stays the same.
 
-### 6.10 Creating materials (AppearanceBuilder)
+### 6.10 Creating materials (VrchatLook)
 
-- `ShaderCatalog` (ScriptableObject) references the shaders the application includes. Referenced shaders are included in builds (`Shader.Find` alone can lose them).
+- `AvatarShaderCatalog` (ScriptableObject) references the shaders the application includes. Referenced shaders are included in builds (`Shader.Find` alone can lose them).
 - Only the lilToon variants used with URP are included (opaque, cutout, transparent, with outline). Unused features such as glitter are turned off in lilToon's settings to keep builds small.
 - lilToon's pre-build optimization (turning off the features no material in the build scenes uses) is stopped by `LILTOON_DISABLE_OPTIMIZATION` (the Standalone scripting define symbols). Avatars are loaded at runtime, so with the optimization outlines, MatCaps, and the rest would be gone from the player. Features are reduced, when needed, in `lilToonSetting.json`.
 - Images are loaded according to their `.meta` settings (sRGB, wrap, filter, maximum size). Only PNG and JPEG are read.
@@ -494,15 +510,15 @@ The limits are revisited by measuring the five checked avatars and popular paid 
 
 | Test | Kind | Content |
 |---|---|---|
-| `Xxh64Tests` | EditMode | Matches published XXH64 values |
-| `UnityFileIdTests` | EditMode | Small self-made FBX files (added to the repository, Apache-2.0) are imported in the Editor, and every computed ID matches `AssetDatabase`. Includes one with a single top-level node and one with repeated bone names |
+| `UnityFileIdTests` | EditMode | Matches published XXH64 values (`Xxh64_*`). Small self-made FBX files (added to the repository, Apache-2.0) are imported in the Editor, and every computed ID matches `AssetDatabase`. Includes one with a single top-level node and one with repeated bone names |
 | `UnityPackageReaderTests` | EditMode | Self-made packages are indexed. Names pointing outside the folder, links, limit overruns, and compression bombs are refused |
 | `UnityYamlTests` | EditMode | Document separators, `stripped`, references, nesting, limits |
 | `PrefabResolverTests` | EditMode | Resolving nested prefabs and overrides |
-| `PhysBoneMappingTests`, `ShaderInterpreterTests` | EditMode | Value mappings (pure functions) |
+| `VrchatSpringBonesTests`, `VrchatMaterialLookTests`, `VrchatConstraintsTests`, `VrchatFaceTests` | EditMode | Value mappings (pure functions) |
+| `VrchatAvatarReaderTests`, `VrchatAvatarLoaderTests`, `VrchatReferencePoseTests`, `PrefabModificationsTests` | EditMode | Reading and assembling with the project's own assets |
 | `FbxSceneLoaderTests`, `FbxReaderTests` | EditMode | Self-made FBX files (`tests/samples/fbx`) are read by this loader and by Unity's import (copied into a temporary folder and read with `AssetDatabase`), and the tree and its order, transforms, renderer kinds, mesh names, submeshes, materials, bones, bind poses, and BlendShapes match (within tolerances). The pure functions for renaming and sorting |
 | `vv_model_tests` | Native | FBX files of the same scene in two coordinate systems come out the same in Unity's space. Corrupted FBX files (cut short, overwritten) do not crash and return failure |
-| `VrchatAvatarFixtureTests` | PlayMode (Explicit) | With avatars on the developer's PC (outside the repository; the five in the decision record), registration through display works. The report of what was and was not read is recorded |
+| (not implemented) `VrchatAvatarFixtureTests` | PlayMode (Explicit) | With avatars on the developer's PC (outside the repository; the five in the decision record), registration through display works. The report of what was and was not read is recorded. For now the FBX comparison below and manual checks in the app stand in for it |
 | `VrchatFbxComparisonTests` | EditMode (Explicit) | Every FBX in the developer's avatar packages (paths in `VV_VRC_PACKAGES`, separated by `;`) is imported by Unity with its `.meta` and compared with this loader on the items above. Matched on five avatars (seven FBX files) on 2026-11-28 (materials are not compared, as they are remapped to the package's materials) |
 
 - Avatar files are not added to the repository. Only self-made assets are.
@@ -521,7 +537,7 @@ The limits are revisited by measuring the five checked avatars and popular paid 
 
 ```text
 Assets/VirtualVessel/Avatar/
-├─ Runtime/Appearance/          MaterialLook, AppearanceSettings, AppearanceBuilder, ShaderCatalog
+├─ Runtime/Core/AvatarAppearance.cs  IAvatarAppearance, MaterialLookOverride, AvatarMaterialState, AvatarMeshState
 ├─ Runtime/Loading/Humanoid/    HumanoidRig (also for standalone FBX)
 ├─ Runtime/Core/                BlendShapeFaceShapes, RigBones (shared with VRM)
 ├─ UnityAssets/                 VirtualVessel.Avatar.UnityAssets ([4], noEngineReferences)
@@ -576,7 +592,7 @@ Each step includes its tests and is committed (CLAUDE.md 29.2).
    - Status (2026-11-29): `VrchatFaceSetup` (reads the descriptor's face settings by file ID), `VrchatExpressionClips` (reads clips and guesses from names), and `VrchatAvatarExpressions` (mixing and gaze) are implemented. Moving face shapes by name moved to `BlendShapeFaceShapes`, shared with VRM. In the five checked avatars, the five mouth shapes, the blink, and three or four expressions each were found. For the eyes, U-tan and Saji use the descriptor's rotations, petit Naoya and petit Yuzuki the Humanoid eyes, and Seed has no eye bones, so its eyes do not move. Not yet seen in the application.
 4. **Secondary motion and constraints.**
    - Status (2026-11-29): PhysBones are read (`VrchatMotionSetup`), split into chains, mapped to SpringBone values, and run by UniVRM's SpringBone runtime (`VrchatSpringBones`). Collider GameObjects the prefab adds are made too. Unity's rotation constraints are applied (`VrchatConstraints`). In the five checked avatars, 0 to 22 chains were made with none left out, and swaying kept every value finite. Saji's two rotation constraints are applied. Not yet seen in the application.
-5. **Appearance:** add lilToon (SBOM), [3] for lilToon, `AppearanceBuilder`, the appearance settings screen, and choosing which meshes are shown.
-   - Status (2026-11-29): lilToon is installed by UPM (decision record). Mapping and building the materials (the implementation of 6.10) is done; `VrchatLook` builds them, and the name `AppearanceBuilder` is not used. The appearance settings screen and choosing which meshes are shown come after the screen text is proofread.
+5. **Appearance:** add lilToon (SBOM), [3] for lilToon, building the materials (`VrchatLook`), the appearance settings screen, and choosing which meshes are shown.
+   - Status (2026-11-29): lilToon is installed by UPM (decision record). Mapping and building the materials (the implementation of 6.10) is done; `VrchatLook` builds them, and the name `AppearanceBuilder` is not used. The appearance settings screen and choosing which meshes are shown were built on 2026-12-01 (`VrchatAppearance`, `AvatarLookView`; 7.1).
 6. **Other shaders:** VRChat standard, Unity standard, the Poiyomi approximation, MToon.
 7. **Help:** a VRM included with the work may be used instead, and how to check the terms.

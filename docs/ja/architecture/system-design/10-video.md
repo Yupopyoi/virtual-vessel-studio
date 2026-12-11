@@ -289,23 +289,15 @@ UnityのScene Viewや別Cameraをプレビューとして使用すると、
 
 配信用映像は、Video Encoderによってリアルタイムエンコードする。
 
-初期実装では、YouTubeとの互換性を考慮し、H.264を基本映像コーデックとして想定する。
-
-YouTube Liveは現在、RTMP/RTMPS配信においてH.264、H.265、AV1等をサポートしている。初期実装では対応環境が広いH.264を基本とし、将来的に他コーデックを追加可能な構成とする。
+YouTube Liveは、RTMP/RTMPS配信においてH.264、H.265、AV1等をサポートしている。GPUのエンコーダーが対応していればAV1を使い、なければ対応環境が広いH.264を使う。AV1を受け付けない配信先にはH.264を使う。コーデックごとの選び方は[配信詳細設計](../../detailed-design/streaming.md)と[録画詳細設計](../../detailed-design/recording.md)で決める。
 
 Video Encoderについては抽象化し、特定のEncoder実装を映像Pipeline全体へ露出させない。
 
-概念的には以下の構成とする。
+録画では`IVideoEncoder`の後ろに、ネイティブのPluginを使う実装を置く。配信では、エンコードからRTMP(S)の送信までをネイティブのPluginの中で行い、`IStreamPublisher`の後ろに隠す（16.9）。エンコーダーの選択は、どちらもPluginの中で行う。
 
-```text
-IVideoEncoder
-├─ HardwareVideoEncoder
-└─ SoftwareVideoEncoder
-```
+GPU等が提供するハードウェアエンコードを優先して利用する。ハードウェアのエンコーダーがない場合、録画はソフトウェアのH.264で行う。
 
-利用可能な環境では、GPU等が提供するハードウェアエンコードを優先して利用できる構成とする。
-
-Encoderの実装は、外部ライブラリをなるべく使わず、Windows標準の機能（Media Foundation等）を基本とする（利用者の決定、2026-10-22）。具体的な方式は、配信の実装に着手するときに決める。
+Encoderの実装は、外部ライブラリをなるべく使わず、Windows標準の機能（Media Foundation）を使う（利用者の決定、2026-10-22）。
 
 ### 採用理由
 
@@ -739,43 +731,15 @@ Stream Key等の秘密情報は出力しない。
 
 カメラ・映像出力機能は、カメラ制御、映像生成、エンコード、同期、配信等を責務単位で分離する。
 
-概念的には以下の構成を想定する。
+責務は次の単位で分ける：
 
-```text
-Video/
-├─ Camera/
-│  ├─ CameraManager
-│  ├─ MainCameraController
-│  └─ CameraPoint
-│
-├─ RenderCapture/
-│  └─ StreamRenderTarget
-│
-├─ Encoding/
-│  ├─ IVideoEncoder
-│  ├─ VideoEncoder
-│  └─ AudioEncoder
-│
-├─ Synchronization/
-│  └─ AvSynchronizer
-│
-├─ Streaming/
-│  ├─ IStreamPublisher
-│  ├─ RtmpsPublisher
-│  └─ StreamMuxer
-│
-├─ Recording/
-│  └─ VideoRecorder
-│
-├─ ExternalOutput/
-│  └─ ExternalVideoOutput
-│
-├─ Runtime/
-│  └─ VideoRuntime
-│
-└─ Setup/
-   └─ VideoSetupController
-```
+- Main Camera、配信の映像（Stream Render Target）、アバターのCamera、配信の画面の見本（Video）
+- エンコードと録画（Recording）
+- 配信の送り先への送信（Streaming Module）
+- デスクトップマスコット（Mascot）
+- 外部映像出力（仮想カメラ等）。未実装
+
+実際のClassとFolderは、[Video詳細設計](../../detailed-design/video.md)16章、[録画詳細設計](../../detailed-design/recording.md)16章、[Streaming詳細設計](../../detailed-design/streaming.md)16章を参照する。名前と構成はそちらに置き、ここでは責務の分け方だけを決める。
 
 ### 採用理由
 
@@ -791,39 +755,18 @@ Video/
 
 それぞれを独立した責務として分離することで、機能の追加・変更による影響範囲を限定する。
 
-GameCapture / SubScreenCapture等の映像・音声取得は、Video Moduleではなく、2.4で定義した独立した**Capture Module**が担当する。
+GameCapture / SubScreenCapture等の映像の取得は、Video Moduleではなく、2.4で定義した独立した**Capture Module**が担当する。
 
-Capture Moduleは概念的に以下の構成を想定する。
+Capture Moduleは、次の単位で分ける：
 
-```text
-Capture/
-├─ Core/
-│  ├─ IVideoCaptureSource
-│  ├─ CaptureSourceInfo
-│  ├─ CaptureFrameInfo
-│  └─ CaptureState
-│
-├─ Sources/
-│  ├─ GameCaptureSource
-│  └─ SubScreenCaptureSource
-│
-├─ Adapters/
-│  ├─ GameCaptureAdapter
-│  └─ DesktopDuplicationAdapter
-│
-├─ Runtime/
-│  └─ CaptureSourceManager
-│
-├─ Diagnostics/
-│  └─ CaptureDiagnostics
-│
-└─ Setup/
-   └─ CaptureSetupController
-```
+- 取り込みの元の共通の契約、状態の判断、設定（`IVideoCaptureSource`、`CaptureService`）
+- キャプチャーボードとこのPCのウィンドウの映像（Game）
+- サブモニターの映像（SubScreen。DXGI Desktop Duplication）
+- ゲームの音声は扱わない。Audio Moduleが機器かプログラムの音として開く（12.16）
+
+実際のClassとFolderは、[Capture詳細設計](../../detailed-design/capture.md)16章を参照する。名前と構成はそちらに置き、ここでは責務の分け方だけを決める。
 
 Video ModuleはCapture Sourceを直接参照せず、Stage上のScreen Surfaceを含むUnity SceneをMain Cameraから描画した結果のみを扱う（10.23参照）。
-
-なお、ここで示すクラス名やディレクトリ構造は責務分割の考え方を示すものであり、詳細な実装構造については後続の設計および実装時に決定する。
 
 ---
 
@@ -877,14 +820,14 @@ Capture Board
     ↓
 GameCaptureUnityPlugin
     ↓
-GameCapture Adapter
+GameCaptureSource（Capture Module）
     ↓
 Capture Texture
 ```
 
 Capture Boardの音声は、Windowsの音声入力機器として見える。Audio Moduleがその機器を直接開く（12.16）。
 
-GameCaptureUnityPlugin固有のAPIをStage、Audio、UI等から直接利用せず、`GameCaptureAdapter`内部へ閉じ込める。
+GameCaptureUnityPlugin固有のAPIをStage、Audio、UI等から直接利用せず、Capture Moduleの`IVideoCaptureSource`の実装（`GameCaptureSource`）の内部へ閉じ込める。
 
 GameCapture映像は直接配信Encoderへ送らず、Capture TextureとしてUnity Sceneへ渡す。
 

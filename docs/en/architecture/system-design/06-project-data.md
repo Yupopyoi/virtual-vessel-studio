@@ -131,18 +131,17 @@ Project
 ├─ DisplayName
 ├─ CreatedAt
 ├─ UpdatedAt
-├─ AvatarId
 ├─ TrackingProfileId
-├─ VoiceProfileId
-├─ StageId
-├─ CameraProfileId
 ├─ CaptureProfileId
-├─ AudioProfileId
 ├─ StreamingProfileId
+├─ AudioProfileId
+├─ VoiceProfileId
 └─ Project-specific Settings
 ```
 
-Settings needed only for a specific project can be held in the project itself.
+Settings needed only for a specific project can be held in the project itself. Currently the avatar in use (`AvatarId`) and the face and finger tuning are in `avatar-settings.json`, and the screen placement and lighting are in `stage-settings.json`, both saved in the project's folder.
+
+A stage ID and a camera profile ID are not implemented. They are added to the project when stages become selectable (Chapter 11) and when camera profiles are created.
 
 ### Rationale
 
@@ -161,7 +160,7 @@ Configuration data such as projects and profiles uses, as a rule, a text format 
 
 The initial implementation uses JSON as the basic format.
 
-SQLite is used for data where search and history management are important, such as the training run history in Chapter 13.
+SQLite is used for data where search and history management are important. It is not implemented yet: training runs in Chapter 13 are also kept in files such as `run.json`. It is introduced when the number of records grows and search becomes necessary.
 
 ### Rationale
 
@@ -185,9 +184,11 @@ Example:
 
 ```text
 Project
-  AvatarId = avatar_001
-  VoiceProfileId = voice_profile_003
-  StageId = stage_room_001
+  TrackingProfileId = 8c41…
+  VoiceProfileId = 0d97…
+avatar-settings.json
+  CurrentAvatarId = 3f2a…
+(each a GUID created when the item is made)
 ```
 
 Display names are kept separately as user-facing information.
@@ -318,19 +319,18 @@ DataRoot/
 │
 ├─ Profiles/
 │  ├─ Tracking/
-│  ├─ Voice/
-│  ├─ Camera/
 │  ├─ Capture/
+│  ├─ Streaming/
 │  ├─ Audio/
-│  └─ Streaming/
+│  └─ Voice/
 │
 ├─ Avatars/
 │  └─ <AvatarId>/
-│     ├─ model.vrm
+│     ├─ model.<extension>
 │     ├─ avatar-profile.json
-│     └─ thumbnail.png
+│     └─ thumbnail.<extension>
 │
-├─ Stages/
+├─ Stages/            (not implemented)
 │
 ├─ VoiceModels/
 │
@@ -339,14 +339,15 @@ DataRoot/
 │  └─ SE/
 │
 ├─ VoiceLab/
-│  ├─ voice-lab.db
-│  ├─ Datasets/
-│  ├─ TrainingRuns/
-│  └─ Models/
+│  ├─ Samples/
+│  ├─ Designs/
+│  └─ TrainingRuns/
 │
 ├─ Cache/
 └─ Logs/
 ```
+
+The contents of each folder are decided in its detailed design (Project Data, Avatar, Voice, BGM/SE, Voice Lab, Logging). Datasets, the SQLite database (6.5), and importing stages are not implemented.
 
 External OSS such as RVC and VoxCPM2 is managed separately as the external management area defined in Chapter 13.
 
@@ -373,9 +374,9 @@ For example, an avatar profile is stored as
 ```text
 Avatars/
 └─ <AvatarId>/
-   ├─ model.vrm
+   ├─ model.<extension>
    ├─ avatar-profile.json
-   └─ thumbnail.png
+   └─ thumbnail.<extension>
 ```
 
 On the other hand, profiles reused by multiple assets or projects are stored in common areas such as
@@ -383,10 +384,10 @@ On the other hand, profiles reused by multiple assets or projects are stored in 
 ```text
 Profiles/
 ├─ Tracking/
-├─ Voice/
-├─ Camera/
+├─ Capture/
+├─ Streaming/
 ├─ Audio/
-└─ Streaming/
+└─ Voice/
 ```
 
 ### Rationale
@@ -837,49 +838,17 @@ Normal users are given the information needed for recovery, and developers are g
 
 ## 6.29 Internal Division of Responsibilities
 
-Conceptually, the following structure is assumed.
+Responsibilities are divided into:
 
-```text
-DataManagement/
-├─ Bootstrap/
-│  ├─ BootstrapSettings
-│  └─ DataRootResolver
-│
-├─ Project/
-│  ├─ ProjectProfile
-│  ├─ ProjectManager
-│  └─ ProjectValidator
-│
-├─ Profiles/
-│  ├─ ProfileRepository
-│  └─ ProfileResolver
-│
-├─ Assets/
-│  ├─ AssetManager
-│  └─ AssetRegistry
-│
-├─ Serialization/
-│  └─ JsonSerializer
-│
-├─ Migration/
-│  └─ DataMigrationManager
-│
-├─ Backup/
-│  └─ BackupManager
-│
-├─ Transfer/
-│  ├─ ImportManager
-│  └─ ExportManager
-│
-├─ Credentials/
-│  └─ CredentialStore
-│
-├─ Cache/
-│  └─ CacheManager
-│
-└─ Runtime/
-   └─ ProjectRuntimeLoader
-```
+- Deciding where the Data Root is, and the places inside it (DataRoot)
+- Opening, creating, and moving projects (Projects)
+- Reading and writing settings files, setting damaged files aside, schema migration, and batched saves (Config)
+- Storing secrets (Windows credentials; Credentials)
+- The CRUD result types (Records)
+- Registering and listing assets belongs to each module (avatars, BGM and SE, voices)
+- Project import / export and backup. Not implemented
+
+The actual classes and folders are in chapter 16 of the [project data detailed design](../../detailed-design/project-data.md). Names and structure live there; this section decides only how responsibilities are divided.
 
 ### Rationale
 

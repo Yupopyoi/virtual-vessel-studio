@@ -1072,43 +1072,15 @@ Environment setup and actual service use are separated.
 
 ## 4.36 Internal Division of Responsibilities
 
-Conceptually, the following structure is assumed.
+Responsibilities are divided into:
 
-```text
-ExternalServices/
-├─ Core/
-│  ├─ ServiceDescriptor
-│  ├─ ServiceState
-│  ├─ ServiceInstance
-│  └─ ServiceId
-│
-├─ Management/
-│  ├─ ExternalServiceManager
-│  ├─ ServiceRegistry
-│  ├─ ServiceLifecycleManager
-│  └─ ServiceRequestCoordinator
-│
-├─ Process/
-│  ├─ ExternalProcessRunner
-│  ├─ ProcessOwnership
-│  └─ ProcessResult
-│
-├─ Network/
-│  ├─ PortChecker
-│  └─ ServiceIdentityChecker
-│
-├─ Health/
-│  ├─ HealthChecker
-│  └─ ServiceHealth
-│
-├─ Adapters/
-│  ├─ VoxCpmServiceAdapter
-│  ├─ VoiceAnalysisServiceAdapter
-│  └─ FutureServiceAdapter
-│
-└─ Diagnostics/
-   └─ ExternalServiceDiagnostics
-```
+- Running one-shot processes and managing their process trees (Job Objects)
+- Decisions without side effects: quoting arguments, allowed locations, classifying how a process ended
+- The lifecycle of long-running services (starting, detecting one already running, health checks, stopping). Not implemented
+- Checking that what answers on a port is genuine. Not implemented
+- What to start and how: each feature's adapter (such as Voice Lab's script calls)
+
+The actual classes and folders are in chapter 16 of the [external services detailed design](../../detailed-design/external-services.md). Names and structure live there; this section decides only how responsibilities are divided.
 
 External OSS source, venv, versions, updates, etc. are separated into the external component management function in Chapter 13.
 

@@ -178,18 +178,18 @@ classDiagram
 
     class IVoiceConverter {
         <<interface>>
-        Process()
-        LoadModel()
-        Enable()
-        Disable()
+        BlockSamples
+        AlgorithmDelaySamples
+        Semitones
+        Start(input)
+        Advance(output, wait)
+        Prime()
     }
 
-    class RvcVoiceConverter
-    class PassThroughVoiceConverter
+    class RvcStream
     class FutureVoiceConverter
 
-    IVoiceConverter <|.. RvcVoiceConverter
-    IVoiceConverter <|.. PassThroughVoiceConverter
+    IVoiceConverter <|.. RvcStream
     IVoiceConverter <|.. FutureVoiceConverter
 ```
 
@@ -489,43 +489,16 @@ and
 
 The voice conversion function separates audio I/O, voice conversion, post-processing, model management, etc. by responsibility.
 
-Conceptually, the following structure is assumed.
+Responsibilities are divided into:
 
-```text
-Voice/
-├─ Core/
-│  ├─ AudioFrame
-│  ├─ VoiceState
-│  └─ VoiceModelProfile
-│
-├─ Input/
-│  ├─ IAudioInput
-│  └─ MicrophoneInput
-│
-├─ Conversion/
-│  ├─ IVoiceConverter
-│  ├─ RvcVoiceConverter
-│  └─ PassThroughVoiceConverter
-│
-├─ Processing/
-│  ├─ PitchProcessor
-│  ├─ GainProcessor
-│  └─ AudioProcessorPipeline
-│
-├─ Model/
-│  ├─ VoiceModelManager
-│  └─ VoiceModelLoader
-│
-├─ Output/
-│  ├─ MonitorOutput
-│  └─ StreamOutput
-│
-├─ Runtime/
-│  └─ VoiceRuntime
-│
-└─ Setup/
-   └─ VoiceSetupController
-```
+- Audio I/O goes through the Audio module's stage bridge (`IAudioStage`); Voice opens no devices
+- The conversion method's interface (`IVoiceConverter`) and the RVC implementation (Rvc)
+- Moving blocks, switching voices, automatic pitch matching, and what to do on failure (`VoiceService`)
+- The finish on the converted voice (the tone filter, the limiter)
+- Listing and loading registered voices (Models)
+- Trying a voice before it is registered (`VoiceTrialService`)
+
+The actual classes and folders are in chapter 16 of the [voice detailed design](../../detailed-design/voice.md). Names and structure live there; this section decides only how responsibilities are divided.
 
 ### Rationale
 
@@ -538,5 +511,3 @@ Separating by responsibility makes it easier to independently
 - add post-processing
 - change the model management approach
 - measure performance
-
-The class names and directory structure shown here illustrate the approach to dividing responsibilities, and details are adjusted during implementation.

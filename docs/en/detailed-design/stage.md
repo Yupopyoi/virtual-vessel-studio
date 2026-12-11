@@ -91,6 +91,8 @@ flowchart LR
 public sealed class StageService : IApplicationService, IAvatarSpawnPoints, IStageLighting
 {
     public IReadOnlyList<IFrameSource> Screens { get; }   // Passed to the placement editor; in source order, not stacking order
+    public IFrameSource AvatarFrameSource { get; }        // The avatar's frame, moved in layout editing like a capture screen
+    public StageView View { get; }                        // The stage view (IStageView)
     public IAvatarSpawnPoints SpawnPoints { get; }        // Where avatars stand (7.1)
     public IReadOnlyObservable<StageLighting> Lighting { get; }  // The lights and the ambient light (7.3)
     public void SetLighting(StageLighting lighting);             // Keeps it in range, applies it at once, and saves; from the main thread

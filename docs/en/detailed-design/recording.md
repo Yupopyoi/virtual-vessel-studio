@@ -2,7 +2,7 @@
 
 ## 1. Purpose
 
-Encode the stream video and the stream audio, and record them to a video file (system design 10.7–10.9, 10.13). Streaming (10.10–10.12) is added on the same encoding later, as another output.
+Encode the stream video and the stream audio, and record them to a video file (system design 10.7–10.9, 10.13). Streaming (10.10–10.12) was added on the same encoding as another output ([streaming detailed design](streaming.md)).
 
 - Recording comes before streaming (the user's decision, 2026-10-27): it is checked locally, without a network or a stream key.
 - The defaults are 1920×1080 at 30 fps, with AAC audio, in MP4 (the user's decision). The video is AV1 where the GPU has an AV1 encoder and H.264 (High) elsewhere; the user can choose H.264 (the user's decision, 2026-10-28; why: [decisions/recording.md](../decisions/recording.md)).
@@ -136,7 +136,7 @@ Idle ──Start──▶ Starting ──opened──▶ Recording ──Stop─
 
 ## 10. Configuration
 
-`Profiles/Streaming/<id>.json`, the project's streaming profile (project data detailed design 6; system design 6.3), shared with streaming later:
+`Profiles/Streaming/<id>.json`, the project's streaming profile (project data detailed design 6; system design 6.3), shared with streaming (writes go through `RecordingService.SaveStream`):
 
 ```json
 {

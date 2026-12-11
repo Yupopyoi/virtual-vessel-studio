@@ -81,7 +81,7 @@ flowchart TB
 | Contents of UI-specific settings (`ui-settings.json`) | UI |
 | Reading and writing settings files (schema version, atomic write, keeping unknown fields) | ProjectData |
 | Placement editing math (move, resize, snap, crop) | Core (`FrameEditMath`, no Unity dependency) |
-| Storing placement data (`FrameLayout`) and applying it to the stream video | Stage (when implemented). The UI requests changes through commands |
+| Storing placement data (`FrameLayout`) and applying it to the stream video | Stage (`StageService`, `stage-settings.json`). The UI requests changes through commands |
 | State and operations of each function | Each module. The UI only displays state and calls commands |
 
 ---
@@ -1181,19 +1181,21 @@ Assets/VirtualVessel/
    │  ├─ Binding/, Commands/ (IUiCommand, CommandRunner, DangerCommand)
    │  ├─ Preview/           StreamPreview, PreviewMath   VirtualVessel.UI.Preview
    │  ├─ Tooltips/          TooltipService, TooltipOptions, TooltipPlacement   VirtualVessel.UI.Tooltips
-   │  ├─ Dialogs/           DialogService, ConfirmDialog          VirtualVessel.UI.Dialogs
+│  ├─ Dialogs/           DialogService, ConfirmDialog, IFileDialog, WindowsFileDialog, WindowsFileExplorer, WindowsSystemSettings   VirtualVessel.UI.Dialogs
    │  ├─ Notifications/     NotificationService, Notice, WaitingCount, NotificationOptions, NotificationPolicy   VirtualVessel.UI.Notifications
    │  ├─ Theme/             ThemeService, FontService, FontSet, ThemeAssets, ThemeSettings
    │  ├─ Localization/      ILocalizer, Localizer, StringTemplate, StringTable, LocaleInfo, CommonStrings
    │  ├─ Credits/           CreditCatalog, CreditEntry, ICreditFiles, CreditFiles, CreditText (setup.md chapter 8)   VirtualVessel.UI.Credits
    │  ├─ VoiceLab/          VoiceLabScreen and its steps, VoiceLabView (screens/voice-lab.md)   VirtualVessel.UI.VoiceLab
    │  ├─ Screens/           AppShell, ScreenHost, ScreenDefinition, IScreen, ScreenNavigation, ScreenStrings, PlaceholderScreen, ScreenServices, AppSettingsCard, CreditsCard, FaceTuningCard, DiagnosticsScreen, TrackingRecordingsCard, SkeletonCard, SkeletonView, SkeletonProjection, FaceCover, DiagnosticsFormat, ComponentGalleryScreen   VirtualVessel.UI.Screens
+│  ├─ Shortcuts/         IGlobalShortcuts, WindowsGlobalShortcuts, KeyChord, ShortcutButton, SoundEffectShortcuts (BGM and SE detailed design 8.3)
+│  ├─ StageEditing/      IStageViewPreferences, StageViewPanel (Stage detailed design)
+│  ├─ Voice/             VoiceToneKnobs (the voice finish knobs, shared by the Diagnostics screen and Voice Lab)
    │  └─ Settings/          UiSettings, UiSettingsResolver, UiSettingsService, UiSettingsPeek, SaveDebounce, SystemMotionPreference, DeveloperModeService   VirtualVessel.UI.Settings
    ├─ Styles/               components.uss (imports the USS of each part), Components/ USS of each part
    ├─ Theme/                design-tokens.json, ThemeAssets.asset, Generated/*.uss
    ├─ Fonts/                FontSet (NotoSans.asset)
    ├─ Strings/              ja.json, en.json
-   ├─ Uxml/                 screen UXML
    ├─ Editor/               ThemeGenerator, ThemeStyleSheetGenerator, ThemeColor, DesignTokens, UiAssetsUpdater, UiScreenshotCapture   VirtualVessel.UI.Editor
    ├─ UiAssets.asset, PanelSettings.asset, RuntimeTheme.tss
    └─ Tests/
@@ -1238,6 +1240,6 @@ Each step is one branch and includes its tests (CLAUDE.md 29.2).
 
 | Item | Planned handling |
 |---|---|
-| How Stage stores `FrameLayout` and applies it to the stream video | Stage detailed design |
+| How Stage stores `FrameLayout` and applies it to the stream video | Decided: [Stage detailed design](stage.md) (`stage-settings.json`, Stream Screen) |
 | Rotation (rotating a `MediaFrame`) | Consider when needed |
 | Specifications of each screen (`docs/<lang>/ui/screens/`) | When each screen is designed |

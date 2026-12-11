@@ -45,7 +45,7 @@ A crossfade when switching tracks (8.5) and ducking, lowering BGM only while the
 | `AudioClipKind` | Enum | `Bgm`, `SoundEffect` |
 | `BuiltInAudioClips` | Class (service) | Registers the BGM and SE that come with the app in the library on the first start (6.3) |
 | `AudioClipRecord` | Record | One registration: ID, kind, name (and, for a built-in file, the names per language), `Settings` (`AudioClipSettings`: the volume and loop the user changes), and `File` (`AudioClipFile`: unchanged since it was registered: the file in the library, the original file name, the length, when it was added) |
-| `IBgmPlayer` | Interface | Plays and stops BGM, and its current state |
+| `IBgmPlayer` | Interface | Plays and stops BGM, and its current state (`BgmStatus`: a `BgmPlayState` and the track ID) |
 | `IBgmSequence` | Interface | Decides the next track. The first version has `SingleTrack` (one track, looped or not) |
 | `ISoundEffectPlayer` | Interface | Plays an SE, stops them all |
 | `AudioSourceRole.Music`, `SoundEffect` | Enum values | Sources that become mixer rows (planned in audio detailed design chapter 4) |
@@ -75,7 +75,7 @@ public interface IAudioClipLibrary
 
 public interface IBgmPlayer
 {
-    IReadOnlyObservable<BgmState> State { get; } // the track's ID, Idle / Starting / Playing / Stopping / Failed, the problem
+    IReadOnlyObservable<BgmStatus> Status { get; } // the track's ID and Idle / Starting / Playing / Stopping / Failed
     void Play(IBgmSequence sequence);            // fades out what plays and replaces it
     void Stop();                                 // fades out
     float? Progress { get; }                     // 0 to 1; null when nothing plays
@@ -84,7 +84,7 @@ public interface IBgmPlayer
 public interface IBgmSequence
 {
     // The track to play first, and when the current one ends (a track not looped). Null ends.
-    BgmCue Next(BgmCue finished);
+    BgmCue? Next(BgmCue? finished);
 }
 
 public interface ISoundEffectPlayer
@@ -346,7 +346,7 @@ Stages:
 4. Live screen: choosing, playing, stopping BGM and its volume; SE buttons (`live.md`). Done.
 5. The built-in BGM and SE (6.3). Done (2026-11-17).
 6. SE shortcuts (8.3). Done (2026-11-21).
-7. Ducking (8.4) and the crossfade when switching tracks (8.5). The live screen can switch tracks while one plays.
+7. Ducking (8.4) and the crossfade when switching tracks (8.5). The live screen can switch tracks while one plays. Done (2026-11-23).
 
 An integration test through the real plugin (`AudioPlayersIntegrationTests`) registers a WAV, plays it as BGM to its end, is refused deleting it while it plays, and loads and plays it as an effect.
 

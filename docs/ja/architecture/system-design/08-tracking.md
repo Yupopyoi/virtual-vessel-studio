@@ -126,22 +126,20 @@ TrackingFrameは概念的に以下の情報を持つ。
 - Face Tracking
 - Timestamp
 - Tracking Confidence
-- Tracking Source
 - Tracking Status
 
-Body、Hand、Faceについては、それぞれ独立したデータ構造として保持可能とする。
-
-概念例：
+Body、Hand、Faceについては、それぞれ独立したデータ構造として保持し、部位ごとにStatus、Confidence、Timestampを持つ。
 
 ```text
 TrackingFrame
-├─ Timestamp
-├─ Body
+├─ Sequence、Time
+├─ Body        （Status、Confidence、Timestamp、関節の位置）
 ├─ LeftHand
 ├─ RightHand
-├─ Face
-└─ Status
+└─ Face        （頭の向きと位置、表情の値、視線）
 ```
+
+どのProviderから来たかはTrackingFrameに持たせず、Providerの状態として扱う。各部位の中身は[Tracking詳細設計](../../detailed-design/tracking.md)で決める。
 
 ### 採用理由
 
@@ -476,36 +474,16 @@ Setup時に必要な設定を保存し、Runtimeでは保存済み設定を使�
 
 トラッキング機能は、入力、正規化、平滑化、状態管理等を責務単位で分離する。
 
-概念的には以下の構成を想定する。
+責務は次の単位で分ける：
 
-```text
-Tracking/
-├─ Core/
-│  ├─ TrackingFrame
-│  ├─ BodyTrackingData
-│  ├─ HandTrackingData
-│  ├─ FaceTrackingData
-│  └─ TrackingStatus
-│
-├─ Providers/
-│  ├─ ITrackingProvider
-│  ├─ MediaPipeTrackingProvider
-│  └─ MocopiTrackingProvider
-│
-├─ Processing/
-│  ├─ CoordinateNormalizer
-│  ├─ TrackingFilter
-│  └─ ConfidenceProcessor
-│
-├─ Calibration/
-│  └─ TrackingCalibration
-│
-├─ Runtime/
-│  └─ TrackingManager
-│
-└─ Setup/
-   └─ TrackingSetupController
-```
+- Providerごとの取得と、本システムの形（`TrackingFrame`）への写し（MediaPipeは別のAssembly）
+- 観測の補正、外れ値の除外、平滑化、状態の判断（Processing）
+- 記録と再生（Recording）。診断と調整に使う
+- Threadの間の受け渡し（Threading）
+- 画面へ出す状態、設定、Service（TrackingService）
+- キャリブレーション。未実装
+
+実際のClassとFolderは、[Tracking詳細設計](../../detailed-design/tracking.md)16章を参照する。名前と構成はそちらに置き、ここでは責務の分け方だけを決める。
 
 ### 採用理由
 
@@ -519,5 +497,3 @@ Provider固有処理、座標変換、平滑化等を単一クラスへ集約す
 - デバッグ機能追加
 
 等を互いに独立して行いやすくする。
-
-なお、ここで示すクラス名やディレクトリ構造は責務分割の考え方を示すものであり、詳細は実装時に調整する。

@@ -38,7 +38,7 @@ Not in this design: the YouTube API (OAuth, creating broadcasts), streaming to s
 | `IStreamingService` | Interface | What UI uses: state, problem, elapsed time, start, stop, the destination's settings, registering the key (5) |
 | `StreamingService` | Class (Streaming) | An application service: starts and stops the stream, watches reconnection, statistics |
 | `StreamDestination` | Class (Streaming) | Per kind of destination: the default URL, the codecs it takes, the recommended bitrate; pure |
-| `StreamPublisher` | Class (Streaming) | Wraps `VirtualVessel.Stream.Native` |
+| `IStreamPublisher`, `NativeStreamPublisher` | Interface, class (Streaming) | Wraps `VirtualVessel.Stream.Native`; tests swap in a fake |
 | `ICredentialStore` | Interface (ProjectData) | Keeps and reads secrets; `WindowsCredentialStore` implements it |
 | `VirtualVessel.Stream.Native` | Native DLL | Encoding (Media Foundation MFTs), FLV, RTMP, TLS, the send queue, reconnection |
 

@@ -81,7 +81,7 @@ flowchart TB
 | UI固有設定（`ui-settings.json`）の内容 | UI |
 | 設定ファイルの読み書き（Schema Version、Atomic Write、不明な項目の保持） | ProjectData |
 | 配置編集の計算（移動、拡大縮小、吸着、切り抜き） | Core（`FrameEditMath`、Unityに依存しない） |
-| 配置データ（`FrameLayout`）の保存と、配信映像への反映 | Stage（実装時）。UIはCommandで変更を依頼する |
+| 配置データ（`FrameLayout`）の保存と、配信映像への反映 | Stage（`StageService`、`stage-settings.json`）。UIはCommandで変更を依頼する |
 | 各機能の状態と操作 | 各Module。UIは状態を表示し、Commandを呼ぶだけ |
 
 ---
@@ -1181,19 +1181,21 @@ Assets/VirtualVessel/
    │  ├─ Binding/, Commands/（IUiCommand、CommandRunner、DangerCommand）
    │  ├─ Preview/           StreamPreview, PreviewMath   VirtualVessel.UI.Preview
    │  ├─ Tooltips/          TooltipService, TooltipOptions, TooltipPlacement   VirtualVessel.UI.Tooltips
-   │  ├─ Dialogs/           DialogService, ConfirmDialog          VirtualVessel.UI.Dialogs
+│  ├─ Dialogs/           DialogService, ConfirmDialog, IFileDialog, WindowsFileDialog, WindowsFileExplorer, WindowsSystemSettings   VirtualVessel.UI.Dialogs
    │  ├─ Notifications/     NotificationService, Notice, WaitingCount, NotificationOptions, NotificationPolicy   VirtualVessel.UI.Notifications
    │  ├─ Theme/             ThemeService, FontService, FontSet, ThemeAssets, ThemeSettings
    │  ├─ Localization/      ILocalizer, Localizer, StringTemplate, StringTable, LocaleInfo, CommonStrings
    │  ├─ Credits/           CreditCatalog, CreditEntry, ICreditFiles, CreditFiles, CreditText（setup.md 8章）   VirtualVessel.UI.Credits
    │  ├─ VoiceLab/          VoiceLabScreenと各段階、VoiceLabView（screens/voice-lab.md）   VirtualVessel.UI.VoiceLab
    │  ├─ Screens/           AppShell, ScreenHost, ScreenDefinition, IScreen, ScreenNavigation, ScreenStrings, PlaceholderScreen, ScreenServices, AppSettingsCard, CreditsCard, FaceTuningCard, DiagnosticsScreen, TrackingRecordingsCard, SkeletonCard, SkeletonView, SkeletonProjection, FaceCover, DiagnosticsFormat, ComponentGalleryScreen   VirtualVessel.UI.Screens
+│  ├─ Shortcuts/         IGlobalShortcuts、WindowsGlobalShortcuts、KeyChord、ShortcutButton、SoundEffectShortcuts（BGM・SE詳細設計8.3）
+│  ├─ StageEditing/      IStageViewPreferences、StageViewPanel（Stage詳細設計）
+│  ├─ Voice/             VoiceToneKnobs（声の仕上げのつまみ。診断画面とVoice Labで共通）
    │  └─ Settings/          UiSettings, UiSettingsResolver, UiSettingsService, UiSettingsPeek, SaveDebounce, SystemMotionPreference, DeveloperModeService   VirtualVessel.UI.Settings
    ├─ Styles/               components.uss（各部品のUSSを読み込む）、Components/各部品のUSS
    ├─ Theme/                design-tokens.json, ThemeAssets.asset, Generated/*.uss
    ├─ Fonts/                FontSet（NotoSans.asset）
    ├─ Strings/              ja.json, en.json
-   ├─ Uxml/                 画面のUXML
    ├─ Editor/               ThemeGenerator, ThemeStyleSheetGenerator, ThemeColor, DesignTokens, UiAssetsUpdater, UiScreenshotCapture   VirtualVessel.UI.Editor
    ├─ UiAssets.asset, PanelSettings.asset, RuntimeTheme.tss
    └─ Tests/
@@ -1238,6 +1240,6 @@ Assets/ThirdParty/
 
 | 項目 | 対応予定 |
 |---|---|
-| `FrameLayout`をStageがどう保存し、配信映像へ反映するか | Stageの詳細設計 |
+| `FrameLayout`をStageがどう保存し、配信映像へ反映するか | 決定：[Stage詳細設計](stage.md)（`stage-settings.json`、Stream Screen） |
 | 回転（`MediaFrame`の回転操作） | 必要になった時点で検討する |
 | 各画面の仕様（`docs/<lang>/ui/screens/`） | 各画面の設計時 |

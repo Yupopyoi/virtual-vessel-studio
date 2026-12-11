@@ -283,27 +283,15 @@ Pythonを使用するExternal Componentについて、**開発者向け実行環
 
 開発者はNative Python + `venv`を用いて、Sourceから各Componentを直接実行・Test可能とする。
 
-原則として、External Componentごと、かつVersionごとに環境を分離する。
-
-概念的には以下の構成とする。
+依存関係が両立しない場合は、External Componentごとに環境を分離する。現在は、RVCの学習とVoxCPM2の生成の両方を1つの環境で動かす（[Voice Lab詳細設計](../../detailed-design/voice-lab.md)8.5、2026-11-03の決定）。
 
 ```text
-Development/
-├─ RVC/
-│  └─ <Version>/
-│     ├─ source/
-│     └─ .venv/
-│
-├─ VoxCPM2/
-│  └─ <Version>/
-│     ├─ source/
-│     └─ .venv/
-│
-└─ VoiceAnalysis/
-   └─ <Version>/
-      ├─ source/
-      └─ .venv/
+services/voice-lab/
+├─ pyproject.toml、uv.lock
+└─ train.py、export_voice.py、generate.py、timbre.py
 ```
+
+環境は`uv.lock`から作る（13.7）。
 
 Dependencyは`pyproject.toml`、requirements系File、Lock File等の明示的な定義によって管理し、未固定のGlobal Environmentへ依存しない。
 
@@ -668,21 +656,20 @@ VoiceLab/
 
 Training Runごとに専用の管理ディレクトリを作成する。
 
-概念例：
-
 ```text
 TrainingRuns/
 └─ <RunId>/
     ├─ run.json
-    ├─ logs/
-    ├─ checkpoints/
-    ├─ output/
-    │  ├─ model.pth
-    │  └─ model.index
-    └─ diagnostics/
+    ├─ requests/、logs/
+    ├─ speech/、speech-edited/
+    ├─ train/voice.pth
+    └─ output/
+       ├─ voice.sentis
+       ├─ voice.spk
+       └─ voice.json
 ```
 
-RVC本体の出力ディレクトリと異なる場合は、学習終了後に必要な成果物を本システム管理領域へ収集またはコピーする。
+RVC本体の出力ディレクトリと異なる場合は、学習終了後に必要な成果物を本システム管理領域へ収集またはコピーする。`output/`の成果物は、配信で使える形式（`.sentis`等）に書き出したものである。各Folderの中身は[Voice Lab詳細設計](../../detailed-design/voice-lab.md)で決める。
 
 ### 採用理由
 
@@ -997,49 +984,16 @@ Python学習環境では、外部OSS、Python、GPU、依存ライブラリ等�
 
 ## 13.25 内部責務分割
 
-概念的には以下の構成を想定する。
+責務は次の単位で分ける：
 
-```text
-VoiceLab/
-├─ Core/
-│  ├─ TrainingRun
-│  ├─ TrainingState
-│  └─ DatasetProfile
-│
-├─ External/
-│  ├─ ExternalComponentManager
-│  ├─ ExternalComponentManifest
-│  └─ PythonEnvironmentManager
-│
-├─ Dataset/
-│  └─ DatasetManager
-│
-├─ Training/
-│  ├─ TrainingManager
-│  └─ RvcAdapter
-│
-├─ Generation/
-│  └─ VoxCpmAdapter
-│
-├─ Analysis/
-│  └─ VoiceAnalysisAdapter
-│
-├─ Evaluation/
-│  └─ VoiceModelEvaluator
-│
-├─ History/
-│  ├─ TrainingHistoryRepository
-│  └─ SQLiteTrainingHistoryDatabase
-│
-├─ ModelRegistration/
-│  └─ RuntimeModelRegistrar
-│
-├─ Services/
-│  └─ VoiceLabServiceManager
-│
-└─ Setup/
-   └─ VoiceLabSetupController
-```
+- アクティベーション：規約、PCの確認、学習環境の取得と構築、更新（Activation）
+- Python側のスクリプトとのやり取りと、学習環境の場所（Scripts）
+- 声を設計する流れ：候補、声色、学習用の音声、作成（Design）
+- Training Runの記録（Training）
+- 作った声のVoiceへの登録（Registration）
+- 学習用の音声の取り込み（Dataset）、解析、評価、学習履歴のSQLite。未実装
+
+実際のClassとFolderは、[Voice Lab詳細設計](../../detailed-design/voice-lab.md)16章を参照する。名前と構成はそちらに置き、ここでは責務の分け方だけを決める。
 
 ### 採用理由
 

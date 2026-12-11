@@ -70,35 +70,41 @@ public interface IVoiceConverter : IDisposable
     void CopyTimings(Span<double> milliseconds); // Time per part, into the caller's buffer
     void Abandon();                              // Forgets a block on its way
 }
-    void Start(ReadOnlySpan<float> input);   // Sends a block to the GPU. Main thread
-    bool Advance(Span<float> output);        // Moves along; true once output is ready. Never waits
-    void Reset();                            // Forgets the state at the join
-    VoiceTimings Timings { get; }            // Stage times of system design 9.10
-}
 
 public interface IVoiceConversion
 {
     IReadOnlyObservable<VoiceConversionState> State { get; }
     CrudResult<IReadOnlyList<VoiceConversionVoice>> ListVoices();  // ID, name, median pitch, usable
+    VoiceTone Tone { get; }                  // The finish on the converted voice (8.6)
+    CrudResult SetTone(VoiceTone tone);      // Applied at once and saved in the Voice Profile
     string VoiceId { get; }                  // The chosen voice; the prototype's is the empty string
     void SelectVoice(string voiceId);        // While converting, loads behind and takes over (8.2)
     void BeginTrial(string folder);          // Tries a voice not yet registered on the microphone; saves nothing (8.5)
     void EndTrial();                         // Puts the saved voice and pitch back
     string InUseVoiceId { get; }             // The voice for the stream as saved; a trial does not change it
     bool IsSwitching { get; }                // While the chosen voice gets ready
+    bool MutesMicrophone { get; }            // Whether a stopped conversion silences the microphone instead of passing the real voice (12)
     float Semitones { get; set; }            // The user's adjustment, added to the automatic shift when on
     bool AutoPitch { get; set; }             // Automatic pitch matching (8.4); on by default
     float AutoSemitones { get; }             // The automatic shift
     float UserPitchHz { get; }               // The user's measured median pitch; 0 until measured
     float VoicePitchHz { get; }              // The voice's median pitch; 0 when unknown
     void RemeasurePitch();                   // Measure again
+    bool GpuAvailable { get; }               // Whether a GPU usable for conversion is present
+    float LoadProgress { get; }              // How far the voice has loaded (0 to 1)
+    VoiceConversionStats Stats { get; }      // Block length, work time, count, dropped (Diagnostics screen)
     void SetEnabled(bool enabled);
+    Task<bool> PlayFileAsync(string path);   // Diagnostics screen: an audio file in place of the microphone
+    IReadOnlyList<string> FileExtensions { get; }
+    string FileName { get; }
+    (float Position, float Length) FileTime { get; }
+    void StopFile();
 }
 ```
 
 - The list reads the disk, so it is read when a screen opens (system design 6.31). Voices that cannot be used (6.1) are listed too, marked as not selectable.
 - With no voice chosen, the first usable voice in the list is used. The prototype's voice, when present, comes first.
-- Pitch and what to do on failure are added with the Voice Profile (6.2).
+- Pitch and what to do on failure are saved in the Voice Profile (6.2).
 
 ## 6. Data Model
 
@@ -164,20 +170,22 @@ The window is fixed at 1 s and the overlap at joins at 50 ms; neither is a setti
 
 ```mermaid
 stateDiagram-v2
-    [*] --> NotActivated
-    NotActivated --> Off : a voice is registered
+    [*] --> Unavailable
+    Unavailable --> Off : a voice is registered
     Off --> Loading : turned on
     Loading --> Running
     Loading --> Failed
     Running --> NoMicrophone : the microphone stopped
     NoMicrophone --> Running : it came back
     Running --> Failed : exception
+    Running --> PlayingFile : an audio file plays (Diagnostics screen)
+    PlayingFile --> Running : stopped, or it ended
     Running --> Off : turned off
     Failed --> Loading : retry
 ```
 
 - While off, no per-frame work is registered, so people who do not use it pay nothing.
-- A registered voice works without the Voice Lab environment. `NotActivated` means no voices, and nothing prepared to make one.
+- A registered voice works without the Voice Lab environment. `Unavailable` means no usable voice, or no microphone source.
 
 ## 8. Important Sequences
 

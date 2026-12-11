@@ -279,23 +279,15 @@ Previewing the same video as the actual streaming video source gives the easy-to
 
 Streaming video is encoded in real time by a video encoder.
 
-The initial implementation assumes H.264 as the basic video codec, considering compatibility with YouTube.
-
-YouTube Live currently supports H.264, H.265, AV1, etc. for RTMP/RTMPS streaming. The initial implementation uses the widely supported H.264 as the basis, and the structure allows other codecs to be added in the future.
+YouTube Live supports H.264, H.265, AV1, etc. for RTMP/RTMPS streaming. AV1 is used when the GPU's encoder supports it, and otherwise the widely supported H.264. Destinations that do not accept AV1 get H.264. How the codec is chosen is decided in the [streaming detailed design](../../detailed-design/streaming.md) and the [recording detailed design](../../detailed-design/recording.md).
 
 The video encoder is abstracted, and a specific encoder implementation is not exposed to the entire video pipeline.
 
-Conceptually, the structure is as follows.
+For recording, an implementation using a native plugin sits behind `IVideoEncoder`. For streaming, everything from encoding to sending over RTMP(S) happens inside a native plugin, hidden behind `IStreamPublisher` (16.9). In both cases the encoder is chosen inside the plugin.
 
-```text
-IVideoEncoder
-├─ HardwareVideoEncoder
-└─ SoftwareVideoEncoder
-```
+Hardware encoding provided by the GPU, etc. is used preferentially. Without a hardware encoder, recording uses software H.264.
 
-In environments where it is available, hardware encoding provided by the GPU, etc. can be used preferentially.
-
-The encoder is built on Windows' own features (Media Foundation and the like), using external libraries as little as possible (user's decision, 2026-10-22). The concrete method is decided when the streaming implementation starts.
+The encoder is built on Windows' own features (Media Foundation), using external libraries as little as possible (user's decision, 2026-10-22).
 
 ### Rationale
 
@@ -711,43 +703,15 @@ and
 
 The camera and video output functions separate camera control, video generation, encoding, synchronization, streaming, etc. by responsibility.
 
-Conceptually, the following structure is assumed.
+Responsibilities are divided into:
 
-```text
-Video/
-├─ Camera/
-│  ├─ CameraManager
-│  ├─ MainCameraController
-│  └─ CameraPoint
-│
-├─ RenderCapture/
-│  └─ StreamRenderTarget
-│
-├─ Encoding/
-│  ├─ IVideoEncoder
-│  ├─ VideoEncoder
-│  └─ AudioEncoder
-│
-├─ Synchronization/
-│  └─ AvSynchronizer
-│
-├─ Streaming/
-│  ├─ IStreamPublisher
-│  ├─ RtmpsPublisher
-│  └─ StreamMuxer
-│
-├─ Recording/
-│  └─ VideoRecorder
-│
-├─ ExternalOutput/
-│  └─ ExternalVideoOutput
-│
-├─ Runtime/
-│  └─ VideoRuntime
-│
-└─ Setup/
-   └─ VideoSetupController
-```
+- The main camera, the stream video (Stream Render Target), the avatar camera, and the stream preview (Video)
+- Encoding and recording (Recording)
+- Sending to the streaming destination (the Streaming module)
+- The desktop mascot (Mascot)
+- External video output (such as a virtual camera). Not implemented
+
+The actual classes and folders are in chapter 16 of the [video detailed design](../../detailed-design/video.md), chapter 16 of the [recording detailed design](../../detailed-design/recording.md), chapter 16 of the [streaming detailed design](../../detailed-design/streaming.md). Names and structure live there; this section decides only how responsibilities are divided.
 
 ### Rationale
 
@@ -763,39 +727,18 @@ and so on affect each other.
 
 Separating each as an independent responsibility limits the impact of adding or changing functions.
 
-Video / audio acquisition such as GameCapture / SubScreenCapture is the responsibility of the independent **Capture module** defined in 2.4, not the Video module.
+Video acquisition such as GameCapture / SubScreenCapture is the responsibility of the independent **Capture module** defined in 2.4, not the Video module.
 
-The Capture module is conceptually assumed to have the following structure.
+The Capture module is divided into:
 
-```text
-Capture/
-├─ Core/
-│  ├─ IVideoCaptureSource
-│  ├─ CaptureSourceInfo
-│  ├─ CaptureFrameInfo
-│  └─ CaptureState
-│
-├─ Sources/
-│  ├─ GameCaptureSource
-│  └─ SubScreenCaptureSource
-│
-├─ Adapters/
-│  ├─ GameCaptureAdapter
-│  └─ DesktopDuplicationAdapter
-│
-├─ Runtime/
-│  └─ CaptureSourceManager
-│
-├─ Diagnostics/
-│  └─ CaptureDiagnostics
-│
-└─ Setup/
-   └─ CaptureSetupController
-```
+- The common contract of capture sources, deciding their state, and the settings (`IVideoCaptureSource`, `CaptureService`)
+- The capture board's video and a window on this PC (Game)
+- A sub-monitor's video (SubScreen; DXGI Desktop Duplication)
+- No game audio: the Audio module opens it as a device or a program's sound (12.16)
+
+The actual classes and folders are in chapter 16 of the [capture detailed design](../../detailed-design/capture.md). Names and structure live there; this section decides only how responsibilities are divided.
 
 The Video module does not reference capture sources directly; it handles only the result of rendering the Unity scene, including screen surfaces on the stage, from the main camera (see 10.23).
-
-The class names and directory structure shown here illustrate the approach to dividing responsibilities, and the detailed implementation structure is decided in later design and implementation.
 
 ---
 
@@ -849,14 +792,14 @@ Capture Board
     ↓
 GameCaptureUnityPlugin
     ↓
-GameCapture Adapter
+GameCaptureSource (Capture module)
     ↓
 Capture Texture
 ```
 
 The capture board's audio appears as a Windows audio input device, which the Audio module opens directly (12.16).
 
-GameCaptureUnityPlugin-specific APIs are not used directly from the stage, audio, UI, etc. but are confined inside `GameCaptureAdapter`.
+GameCaptureUnityPlugin-specific APIs are not used directly from the stage, audio, UI, etc. but are confined inside the Capture module's implementation of `IVideoCaptureSource` (`GameCaptureSource`).
 
 GameCapture video is not sent directly to the streaming encoder but is passed to the Unity scene as a capture texture.
 

@@ -19,7 +19,7 @@ Out of scope: real-time conversion ([Voice detailed design](voice.md)), and star
 |---|---|
 | Showing the terms and recording agreement | VoiceLab (`VoiceTerms`) |
 | Building, checking, and removing the training environment | VoiceLab (`VoiceComponentInstaller`) |
-| Managing training audio | VoiceLab (`DatasetStore`) |
+| Managing training audio | VoiceLab (`DatasetStore`, not implemented; for now the voice design flow makes the training audio) |
 | Running training and its state | VoiceLab (`VoiceDesigner`, `TrainingRunStore`, `PythonScripts`) |
 | Registering a voice (handing it over to Voice) | VoiceLab (`VoiceModelRegistrar`) |
 | Records of registered voices | Voice (`IVoiceModelRepository`; Voice detailed design 6.1) |
@@ -38,13 +38,22 @@ Out of scope: real-time conversion ([Voice detailed design](voice.md)), and star
 
 | Class | Kind | Role |
 |---|---|---|
-| `IVoiceLab` | Interface | For the screen: candidates, timbre previews, building, registration (5); activation later |
-| `VoiceLabService` | Class | Application Service |
+| `IVoiceLab` | Interface | For the screen: candidates, timbre previews, building, registration, unfinished work, removing the training environment (5) |
+| `IVoiceLabLibrary` | Interface | The voices and runs made, names and comments, deleting, space used (5) |
+| `IVoiceLabSetup` | Interface | Activation for the screen: terms, the PC check, build progress (8.1) |
+| `VoiceLabService` | Class | Application Service; implements `IVoiceLab` |
+| `VoiceLabSetupService`, `VoiceLabActivation` | Class | The activation flow and its record (`VoiceActivationRecord`, `VoiceActivationCheck`) |
+| `VoiceLabPcProbe` | Class | The PC check before a build: an NVIDIA GPU and its driver version, space where it is built, a connection (8.1) |
+| `IComponentDownloader`, `HttpComponentDownloader` | Interface, class | Fetches what the list (`VoiceComponentManifest`) names and checks the hashes |
+| `VoiceLabLibrary` | Class | Implements `IVoiceLabLibrary` |
 | `VoiceTerms` | Class | The terms' version, where the text is, checking agreement |
 | `VoiceComponentInstaller` | Class | Moves the build through its steps |
 | `VoiceComponentManifest` | Class | What to fetch, with versions and hashes |
-| `DatasetStore` | Class | Importing and checking training audio |
-| `TrainingRunStore` | Class | Training Run folders and `run.json` (6.3) |
+| `DatasetStore` | Class | Importing and checking training audio. Not implemented (17) |
+| `TrainingRunStore` | Class | Training Run folders and `run.json` (6.3); implements `ITrainingRunRepository` |
+| `WorkStore`, `ShelfFile` | Class | Reading and writing the unfinished work (6.6) and STEP 1's words and examples |
+| `VoiceLabEnvironmentRemover` | Class | Deletes the training environment the app built (11) |
+| `VoiceLabStorage` | Class | Counts and deletes what can go to free space: STEP 1's samples, earlier sessions' candidates and previews (8.6) |
 | `PythonScripts` | Class | Talks to the Python scripts (8.5); the only place that knows their names and protocol |
 | `VoiceLabEnvironment` | Class | Where the training environment is; a developer names it until activation exists (6.4) |
 | `VoiceModelRegistrar` | Class | Hands a training result over to Voice, with how it was made (`design.json`) |
@@ -67,6 +76,7 @@ On the Python side:
 public interface IVoiceLab
 {
     VoiceLabAvailability Availability { get; }   // Ready, or NotSetUp without a training environment (6.4)
+    int StartSeed { get; }                       // The seed STEP 1 starts at, new each session, so candidates differ from last time
     VoiceLabShelf Shelf { get; }                 // STEP 1's words and examples (8.3.1); null when not set up
     string SampleFile(string language, string name);           // A sample's file, or null before it is made
     Task MakeSamplesAsync(CancellationToken cancellationToken);  // Makes the samples on this PC (8.3.1)
@@ -77,11 +87,21 @@ public interface IVoiceLab
     Task<VoiceLabPreview> PreviewAsync(VoiceLabCandidate candidate, VoiceLabTimbre timbre, CancellationToken cancellationToken);
     Task<VoiceLabBuild> BuildAsync(VoiceLabCandidate candidate, VoiceLabTimbre timbre, VoiceLabTrainingLength length, CancellationToken cancellationToken);  // length: 8.3.3
     VoiceLabMaking CandidatesProgress { get; }    // Candidates made of the round; no total while the model loads
+    CrudResult<VoiceLabWork> LoadWork();          // The unfinished work (6.6); candidates whose audio is gone are left out
+    CrudResult SaveWork(VoiceLabWork work);
+    CrudResult DeleteWork();
     void CancelBuild();                           // Stops the build, for starting a stream or a recording (system design 14.26)
     VoiceLabBuildProgress BuildProgress { get; }  // The running build's state and fraction, read by the screen as often as it needs
     CrudResult<string> Register(string runId, string name);   // The registered voice's ID, to use it right away
 
     CrudResult<VoiceLabRemake> Remake(string runId);             // A run's words, base, and timbre, to make it again (8.6)
+    CrudResult<string> BuiltVoiceFolder(string runId);           // The built voice's folder, to try it before registering (8.3.4)
+    VoiceTone ToneOf(string runId, string voiceFolder);          // The finish of the voice STEP 4 tries (voice detailed design 8.6)
+    CrudResult KeepTone(string runId, string voiceFolder, VoiceTone tone); // Keeps the chosen finish with the registered voice and the run
+
+    VoiceLabEnvironmentState EnvironmentState { get; }           // Whose training environment this is (11)
+    Task<long> EnvironmentSizeAsync(CancellationToken cancellationToken);  // The size of the environment the app built
+    Task<CrudResult> RemoveEnvironmentAsync();                   // Deletes the environment the app built, to free space
 }
 ```
 
@@ -96,6 +116,10 @@ public interface IVoiceLabLibrary
     CrudResult RenameVoice(string voiceId, string name);
     CrudResult DeleteRun(string runId);                    // Refused while that run is being made
     CrudResult DeleteVoice(string voiceId);
+    CrudResult<VoiceLabStorageUse> StorageUse();           // The space STEP 1's samples and earlier candidates take
+    CrudResult DeleteSamples();                            // Deletes STEP 1's samples; they can be made again
+    CrudResult DeleteOldCandidates();                      // Deletes earlier sessions' candidates and previews; runs that built voices stay
+    CrudResult<string> VoiceFolder(string voiceId);        // A registered voice's folder, to try it in STEP 4
 }
 ```
 
@@ -495,12 +519,14 @@ Actual fetching and training do not run in CI. They run by hand on the self-host
 ```text
 Assets/VirtualVessel/VoiceLab/Runtime/
 ├─ IVoiceLab.cs, IVoiceLabLibrary.cs, IVoiceLabSetup.cs, VoiceLabShelf.cs, VoiceLabWork.cs   The screen's interfaces and their types (5)
-├─ Activation/   VoiceTerms, VoiceComponentInstaller, VoiceComponentManifest
-├─ Dataset/      DatasetStore (later)
-├─ Scripts/      VoiceLabEnvironment, PythonScripts, ScriptLine
-├─ Training/     TrainingRun, TrainingRunStore
+├─ VoiceLabService (.Tone, .Work), VoiceLabLibrary, VoiceLabStorage, Threading
+├─ Activation/   VoiceTerms, VoiceComponentInstaller, VoiceComponentManifest, ComponentDownloader (IComponentDownloader, HttpComponentDownloader),
+│                VoiceLabSetupService, VoiceLabActivation, VoiceActivationRecord, VoiceActivationCheck, VoiceLabPcProbe
+├─ Scripts/      VoiceLabEnvironment, VoiceLabEnvironmentRemover, PythonScripts, ScriptLine
+├─ Training/     TrainingRun, TrainingRunStore, ITrainingRunRepository
 ├─ Registration/ VoiceModelRegistrar
-└─ Design/       VoiceDesigner
+└─ Design/       VoiceDesigner, VoiceDesignTypes, WorkStore, ShelfFile
+(DatasetStore is not implemented; it goes in Dataset/ when built)
 
 services/voice-lab/
 ├─ pyproject.toml, uv.lock

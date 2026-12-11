@@ -352,7 +352,7 @@ public sealed class CaptureSettings
 ```
 
 - 値は、ProjectのCapture Profileとして、Data Rootの`Profiles/Capture/<ProfileId>.json`に保存する。形式は`capture-settings.json`のままである（Project Data詳細設計6章）。起動時に`ConfigFileStore`（ProjectData）で読み、`CaptureService`の生成時に渡す。壊れていたら退避して既定に戻す。段階7の後のリファクタリングまでは設定のFolderの`capture-settings.json`にあり、最初のProjectがその写しを取った（Project Data詳細設計8章）。
-- `CaptureService`は、各Sourceの選んだ機器、反転、カーソル、開始していたか（`Stopped`以外）を毎Frame比べ（`CaptureSettingsSnapshot`、純粋関数）、変わったら最後の変化から0.5秒後に保存する。終了時は、止める前の値で未保存の分を保存する。
+- `CaptureService`は、各Sourceの選んだ機器、反転、カーソル、開始していたか（`Stopped`以外）を毎Frame比べ（`CaptureChoices`、純粋関数）、変わったら最後の変化から0.5秒後に保存する。終了時は、止める前の値で未保存の分を保存する。
 - 開始していたSourceは、次の起動で自動で開始する。GameCaptureは機器が選ばれているときだけ開く（6.3）。
 - サブモニターのカーソルは`IPointerOption`（SubScreenCaptureSourceが実装）で切り替える。取り込み中に変えると、Native側のSessionを開き直す。
 - 希望の解像度とFrame Rateは、機器が対応しなければ近い値になる。実際の値は`Info`で分かる。
