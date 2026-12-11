@@ -32,7 +32,7 @@
 
 | Class | 種類 | 役割 |
 |---|---|---|
-| `IRecordingService` | Interface（UI） | UIが使う：状態、経過時間、開始、停止、最後のファイル、フォルダーと画質（5章） |
+| `IRecordingService` | Interface | UIが使う：状態、経過時間、開始、停止、最後のファイル、フォルダーと画質（5章） |
 | `RecordingService` | Class（Video） | Application Service：録画の開始と停止、フォルダーと空き容量の確認、ファイル名 |
 | `StreamFrameReader` | Class（Video） | Stream Render Targetを出力のFrame Rateで読み出し（`AsyncGPUReadback`）、Frameごとに共通の時計の時刻を付ける |
 | `NativeEncoder` | Class（Video） | `VirtualVessel.Encode.Native`を包む（`IVideoEncoder`） |
@@ -59,7 +59,7 @@ public interface IRecordingService
 }
 ```
 
-- `IRecordingService`と`RecordingOptions`、状態と問題の列挙は、UIの`VirtualVessel.UI.Recording`に置き、Videoが実装する。VideoはUIを参照する（`IStreamPreviewSource`と同じ向き）ため、UIはVideoを参照できない。
+- `IRecordingService`と`RecordingOptions`、状態と問題の列挙は、Videoの`VirtualVessel.Video.Recording`に置き、Videoが実装する。UIはVideoを参照して使う（方式設計2.5）。
 - `RecordingQuality`：`Standard`（6Mbps）、`High`（12Mbps）。ファイルのビットレートは、近いほうの画質として読む。画質を変えないかぎり、ファイルで直したビットレートは保つ。
 - `RecordingCodec`：`Av1`、`H264`。`RecordingOptions.Codec`は次の録画の形式、`Av1Available`はGPUにAV1のエンコーダーがあるか（起動時に1度だけ`vv_encode_hardware_available`で調べる）。ない場合、形式は常にH.264になる。
 
@@ -192,8 +192,7 @@ Idle ──Start──▶ Starting ──開いた──▶ Recording ──Stop
 
 ```text
 native/encode/                         VirtualVessel.Encode.Native（CMake、Test）
-Video/Runtime/Recording/               RecordingService、RecordingEnvironment、StreamFrameReader、FramePacing、NativeEncoder、RecordingNames、RecordingSettings
-UI/Runtime/Recording/IRecordingService.cs   IRecordingService、RecordingOptions、状態と問題の列挙
+Video/Runtime/Recording/               IRecordingService、RecordingOptions、状態と問題の列挙、RecordingService、RecordingEnvironment、StreamFrameReader、FramePacing、NativeEncoder、RecordingNames、RecordingSettings
 UI/Runtime/Screens/                    RecordControl（ライブ画面）、RecordingCard（設定画面）
 ```
 

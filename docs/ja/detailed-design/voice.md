@@ -25,7 +25,7 @@ Voice Moduleは、マイクの声を登録済みの声へリアルタイムに�
 ## 3. Moduleの境界
 
 - `VirtualVessel.Voice`は`VirtualVessel.Audio`の`IAudioStage`だけを使う。ネイティブの音声プラグインを直接呼ばない。
-- UIは`IVoiceConversion`（UIに置くInterface）だけを見る。RVC、モデル、Inference Engineの型はUIへ出さない。
+- UIは`IVoiceConversion`（Voiceが持つInterface。方式設計2.5）だけを見る。RVC、モデル、Inference Engineの型はUIへ出さない。
 - Inference Engineの型は`RvcVoiceConverter`の中に閉じる（方式設計9.12）。上位は`IVoiceConverter`だけを見る（方式設計9.6）。
 - Voice Labが壊れていても、登録済みの声は動く（方式設計13.23）。VoiceはVoiceLabもExternalServicesも参照しない。
 - 登録済みの声はVoiceが持つ。VoiceLabは作った声を`IVoiceModelRepository.Add`で渡し、名前の変更と削除もこれを通す。参照はVoiceLabからVoiceへの一方向である（利用者の決定、2026-11-08）。
@@ -34,7 +34,7 @@ Voice Moduleは、マイクの声を登録済みの声へリアルタイムに�
 
 | Class | 種類 | 役割 |
 |---|---|---|
-| `IVoiceConversion` | Interface（UI） | 状態、選んだ声、音の高さ、オンとオフ |
+| `IVoiceConversion` | Interface | 状態、選んだ声、音の高さ、オンとオフ |
 | `VoiceService` | Class | Application Service：フレームごとにブロックを進め、どの声を使うかを決める |
 | `VoiceLoader` | Class | 声のモデルをThread Poolで読み、`RvcStream`をメインスレッドで作る。HuBERTとRMVPEは使い回す（8.2） |
 | `VoiceWarmup` | Class | 次の声の下ごしらえと準備運転。差し替えてよいかを決める（8.2） |
@@ -219,7 +219,7 @@ stateDiagram-v2
 
 ### 8.5 録音で試す
 
-Voice LabのSTEP 4で、作った声を録音で試す（Voice Lab詳細設計8.3.4、利用者の決定、2026-11-08）。`IVoiceTrial`（UIに置くInterface）を`VoiceTrialService`が実装する。
+Voice LabのSTEP 4で、作った声を録音で試す（Voice Lab詳細設計8.3.4、利用者の決定、2026-11-08）。`IVoiceTrial`（Voiceが持つInterface）を`VoiceTrialService`が実装する。
 
 ```text
 声のフォルダー（作ったばかりのRunの出力、または登録した声）と録音
@@ -334,6 +334,7 @@ Assets/VirtualVessel/Voice/
 ├─ Runtime/
 │  ├─ VoiceService.cs、.Loading.cs（声の読み込みと切り替え）、.Stream.cs（リアルタイムの経路）
 │  ├─ VoiceLoader.cs、VoiceWarmup.cs
+│  ├─ IVoiceConversion.cs、IVoiceTrial.cs、VoiceTone.cs   画面との窓口と、その型
 │  ├─ Conversion/   IVoiceConverter、RvcVoiceConverter、RvcDsp
 │  └─ Models/       IVoiceModelRepository、VoiceModelStore、VoiceModelLibrary、VoiceModelManifest
 ├─ Editor/          VoiceModelImport（開発者がひな形を作る）
@@ -342,7 +343,7 @@ Assets/VirtualVessel/Voice/
    └─ Performance/  PlayModeで動く
 ```
 
-`VirtualVessel.Voice`のasmdefは`VirtualVessel.Audio`、`VirtualVessel.Core`、`VirtualVessel.Diagnostics`、`VirtualVessel.ProjectData`、`VirtualVessel.UI`、`Unity.InferenceEngine`を参照する。
+`VirtualVessel.Voice`のasmdefは`VirtualVessel.Audio`、`VirtualVessel.Core`、`VirtualVessel.Diagnostics`、`VirtualVessel.ProjectData`、`Unity.InferenceEngine`を参照する。UIは参照しない。
 
 ## 17. 段階と未解決
 

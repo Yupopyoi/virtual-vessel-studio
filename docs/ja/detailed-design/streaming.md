@@ -35,7 +35,7 @@
 
 | Class | 種類 | 役割 |
 |---|---|---|
-| `IStreamingService` | Interface（UI） | UIが使う：状態、問題、経過時間、開始、停止、送信先の設定、キーの登録（5章） |
+| `IStreamingService` | Interface | UIが使う：状態、問題、経過時間、開始、停止、送信先の設定、キーの登録（5章） |
 | `StreamingService` | Class（Streaming） | Application Service：配信の開始と停止、再接続の見張り、統計 |
 | `StreamDestination` | Class（Streaming） | 送信先の種類ごとの値：既定のURL、使えるコーデック、推奨のビットレート。純粋 |
 | `StreamPublisher` | Class（Streaming） | `VirtualVessel.Stream.Native`を包む |
@@ -207,10 +207,9 @@ Idle ──Start──▶ Connecting ──publishが受理──▶ Live ──
 
 ```text
 native/stream/                          VirtualVessel.Stream.Native（エンコード、FLV、RTMP、TLS、Test）
-Streaming/Runtime/                      IStreamingServiceの実装、StreamingService、StreamDestination、StreamPublisher
+Streaming/Runtime/                      IStreamingServiceと状態・問題・設定の型、StreamingService、StreamDestination、StreamPublisher
 Streaming/Tests/EditMode/
 ProjectData/Runtime/Credentials/        ICredentialStore、WindowsCredentialStore
-UI/Runtime/Streaming/IStreamingService.cs
 UI/Runtime/Screens/                     StreamControl（ライブ画面）、StreamingCard（設定画面）
 Streaming/Plugins/x86_64/               VirtualVessel.Stream.Native.dll（Gitには含めない）
 Video/Runtime/Resources/                NV12への変換（StreamNv12.compute）

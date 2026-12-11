@@ -32,7 +32,7 @@ Not in this design: streaming (RTMPS), external video output (Spout), other code
 
 | Class | Kind | Role |
 |---|---|---|
-| `IRecordingService` | Interface (UI) | What UI uses: state, elapsed time, start, stop, the last file, the folder and quality (5) |
+| `IRecordingService` | Interface | What UI uses: state, elapsed time, start, stop, the last file, the folder and quality (5) |
 | `RecordingService` | Class (Video) | An application service: starts and stops recordings, checks the folder and free space, names files |
 | `StreamFrameReader` | Class (Video) | Reads the Stream Render Target back (`AsyncGPUReadback`) at the output frame rate and stamps each frame with the shared clock |
 | `NativeEncoder` | Class (Video) | Wraps `VirtualVessel.Encode.Native` (`IVideoEncoder`) |
@@ -59,7 +59,7 @@ public interface IRecordingService
 }
 ```
 
-- `IRecordingService`, `RecordingOptions`, and the state and problem enums are in UI's `VirtualVessel.UI.Recording`, and Video implements them. Video references UI (as for `IStreamPreviewSource`), so UI cannot reference Video.
+- `IRecordingService`, `RecordingOptions`, and the state and problem enums are in Video's `VirtualVessel.Video.Recording`, and Video implements them. The UI references Video to use them (system design 2.5).
 - `RecordingQuality`: `Standard` (6 Mbit/s), `High` (12 Mbit/s). A bitrate in the file reads as the nearer quality; an edited bitrate is kept until the quality is changed.
 - `RecordingCodec`: `Av1`, `H264`. `RecordingOptions.Codec` is the format the next recording uses, and `Av1Available` whether the GPU has an AV1 encoder (read once at startup, `vv_encode_hardware_available`). Without one the codec is always H.264.
 
@@ -192,8 +192,7 @@ The recordings are the user's own files and are never deleted by the application
 
 ```text
 native/encode/                         VirtualVessel.Encode.Native (CMake, tests)
-Video/Runtime/Recording/               RecordingService, RecordingEnvironment, StreamFrameReader, FramePacing, NativeEncoder, RecordingNames, RecordingSettings
-UI/Runtime/Recording/IRecordingService.cs   IRecordingService, RecordingOptions, the state and problem enums
+Video/Runtime/Recording/               IRecordingService, RecordingOptions, the state and problem enums, RecordingService, RecordingEnvironment, StreamFrameReader, FramePacing, NativeEncoder, RecordingNames, RecordingSettings
 UI/Runtime/Screens/                    RecordControl (live screen), RecordingCard (setup screen)
 ```
 

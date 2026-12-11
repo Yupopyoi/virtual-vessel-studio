@@ -955,7 +955,7 @@ Menuの各項目にもTooltipとショートカットを表示する。
 
 **Stageとの窓口**
 
-UIとStageの間は`IFrameSource`（UI Module）でつなぐ。Stageが映像ごとに実装する。
+UIとStageの間は`IFrameSource`（Stage Module）でつなぐ。Stageが映像ごとに実装し、UIはStageを参照して使う（方式設計2.5）。
 
 ```csharp
 public interface IFrameSource
@@ -1177,17 +1177,16 @@ Assets/VirtualVessel/
    │  ├─ UiRoot.cs, UiAssets.cs, UiApplicationService.cs, StartupProblemView.cs
    │  ├─ Controls/          共通Component（PopupMenuを含む）、UiServices、KeyedText、FocusRing、ReducedMotion、Ui   VirtualVessel.UI.Controls
    │  ├─ Icons/             IconName、IconLibrary、IconGeometry    VirtualVessel.UI.Icons
-   │  ├─ Frames/            IFrameSource, FrameCanvas, MediaFrame, FrameCanvasMath, FrameCommands, FrameHistory, LayerList, CursorService   VirtualVessel.UI.Frames
+   │  ├─ Frames/            FrameCanvas, MediaFrame, FrameCanvasMath, FrameCommands, FrameHistory, LayerList, CursorService   VirtualVessel.UI.Frames
    │  ├─ Binding/, Commands/（IUiCommand、CommandRunner、DangerCommand）
-   │  ├─ Preview/           StreamPreview, IStreamPreviewSource, PreviewMath   VirtualVessel.UI.Preview
-   │  ├─ Lighting/          IStageLighting, StageLightIntensity（Stageが実装する窓口）   VirtualVessel.UI.Lighting
+   │  ├─ Preview/           StreamPreview, PreviewMath   VirtualVessel.UI.Preview
    │  ├─ Tooltips/          TooltipService, TooltipOptions, TooltipPlacement   VirtualVessel.UI.Tooltips
    │  ├─ Dialogs/           DialogService, ConfirmDialog          VirtualVessel.UI.Dialogs
    │  ├─ Notifications/     NotificationService, Notice, WaitingCount, NotificationOptions, NotificationPolicy   VirtualVessel.UI.Notifications
    │  ├─ Theme/             ThemeService, FontService, FontSet, ThemeAssets, ThemeSettings
    │  ├─ Localization/      ILocalizer, Localizer, StringTemplate, StringTable, LocaleInfo, CommonStrings
    │  ├─ Credits/           CreditCatalog, CreditEntry, ICreditFiles, CreditFiles, CreditText（setup.md 8章）   VirtualVessel.UI.Credits
-   │  ├─ VoiceLab/          IVoiceLab、VoiceLabScreenと各段階、VoiceLabView（screens/voice-lab.md）   VirtualVessel.UI.VoiceLab
+   │  ├─ VoiceLab/          VoiceLabScreenと各段階、VoiceLabView（screens/voice-lab.md）   VirtualVessel.UI.VoiceLab
    │  ├─ Screens/           AppShell, ScreenHost, ScreenDefinition, IScreen, ScreenNavigation, ScreenStrings, PlaceholderScreen, ScreenServices, AppSettingsCard, CreditsCard, FaceTuningCard, DiagnosticsScreen, TrackingRecordingsCard, SkeletonCard, SkeletonView, SkeletonProjection, FaceCover, DiagnosticsFormat, ComponentGalleryScreen   VirtualVessel.UI.Screens
    │  └─ Settings/          UiSettings, UiSettingsResolver, UiSettingsService, UiSettingsPeek, SaveDebounce, SystemMotionPreference, DeveloperModeService   VirtualVessel.UI.Settings
    ├─ Styles/               components.uss（各部品のUSSを読み込む）、Components/各部品のUSS

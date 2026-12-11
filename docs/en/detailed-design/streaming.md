@@ -35,7 +35,7 @@ Not in this design: the YouTube API (OAuth, creating broadcasts), streaming to s
 
 | Class | Kind | Role |
 |---|---|---|
-| `IStreamingService` | Interface (UI) | What UI uses: state, problem, elapsed time, start, stop, the destination's settings, registering the key (5) |
+| `IStreamingService` | Interface | What UI uses: state, problem, elapsed time, start, stop, the destination's settings, registering the key (5) |
 | `StreamingService` | Class (Streaming) | An application service: starts and stops the stream, watches reconnection, statistics |
 | `StreamDestination` | Class (Streaming) | Per kind of destination: the default URL, the codecs it takes, the recommended bitrate; pure |
 | `StreamPublisher` | Class (Streaming) | Wraps `VirtualVessel.Stream.Native` |
@@ -207,10 +207,9 @@ Added to `Profiles/Streaming/<id>.json`, the streaming profile shared with recor
 
 ```text
 native/stream/                          VirtualVessel.Stream.Native (encoding, FLV, RTMP, TLS, tests)
-Streaming/Runtime/                      StreamingService, StreamDestination, StreamPublisher
+Streaming/Runtime/                      IStreamingService and its state, problem, and option types, StreamingService, StreamDestination, StreamPublisher
 Streaming/Tests/EditMode/
 ProjectData/Runtime/Credentials/        ICredentialStore, WindowsCredentialStore
-UI/Runtime/Streaming/IStreamingService.cs
 UI/Runtime/Screens/                     StreamControl (live screen), StreamingCard (setup screen)
 Streaming/Plugins/x86_64/               VirtualVessel.Stream.Native.dll (kept out of Git)
 Video/Runtime/Resources/                The NV12 conversion (StreamNv12.compute)

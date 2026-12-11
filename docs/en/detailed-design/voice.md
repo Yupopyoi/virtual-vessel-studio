@@ -25,7 +25,7 @@ Out of scope: making voices ([Voice Lab detailed design](voice-lab.md)), a virtu
 ## 3. Module Boundaries
 
 - `VirtualVessel.Voice` uses only `IAudioStage` from `VirtualVessel.Audio`. It does not call the native audio plugin.
-- The UI sees only `IVoiceConversion`, an interface placed in UI. Types from RVC, the models, and Inference Engine do not reach the UI.
+- The UI sees only `IVoiceConversion`, an interface Voice owns (system design 2.5). Types from RVC, the models, and Inference Engine do not reach the UI.
 - Inference Engine's types stay inside `RvcVoiceConverter` (system design 9.12). Everything above sees only `IVoiceConverter` (system design 9.6).
 - Registered voices work even if Voice Lab is broken (system design 13.23). Voice references neither VoiceLab nor ExternalServices.
 - Voice owns registered voices. VoiceLab hands a voice it made over through `IVoiceModelRepository.Add`, and renames and deletes through it too. References go one way, from VoiceLab to Voice (user's decision, 2026-11-08).
@@ -34,7 +34,7 @@ Out of scope: making voices ([Voice Lab detailed design](voice-lab.md)), a virtu
 
 | Class | Kind | Role |
 |---|---|---|
-| `IVoiceConversion` | Interface (UI) | State, chosen voice, pitch, on and off |
+| `IVoiceConversion` | Interface | State, chosen voice, pitch, on and off |
 | `VoiceService` | Class | Application Service: moves blocks along each frame and decides which voice runs |
 | `VoiceLoader` | Class | Loads a voice's models on the thread pool and makes its `RvcStream` on the main thread; reuses HuBERT and RMVPE (8.2) |
 | `VoiceWarmup` | Class | Primes and warms the next voice, and says when it can take over (8.2) |
@@ -219,7 +219,7 @@ shift     = (when automatic is on) semitones + the user's adjustment
 
 ### 8.5 Trying with a recording
 
-Voice Lab's STEP 4 tries a voice just made with a recording (Voice Lab detailed design 8.3.4; user's decision, 2026-11-08). `IVoiceTrial`, an interface placed in UI, is implemented by `VoiceTrialService`.
+Voice Lab's STEP 4 tries a voice just made with a recording (Voice Lab detailed design 8.3.4; user's decision, 2026-11-08). `IVoiceTrial`, an interface Voice owns, is implemented by `VoiceTrialService`.
 
 ```text
 A voice's folder (a run's output just made, or a registered voice) and a recording
@@ -334,6 +334,7 @@ Assets/VirtualVessel/Voice/
 ├─ Runtime/
 │  ├─ VoiceService.cs, .Loading.cs (loading and switching voices), .Stream.cs (the real-time path)
 │  ├─ VoiceLoader.cs, VoiceWarmup.cs
+│  ├─ IVoiceConversion.cs, IVoiceTrial.cs, VoiceTone.cs   The screen's interfaces and their types
 │  ├─ Conversion/   IVoiceConverter, RvcVoiceConverter, RvcDsp
 │  └─ Models/       IVoiceModelRepository, VoiceModelStore, VoiceModelLibrary, VoiceModelManifest
 ├─ Editor/          VoiceModelImport (developers make the template)
@@ -342,7 +343,7 @@ Assets/VirtualVessel/Voice/
    └─ Performance/  Runs in PlayMode
 ```
 
-The `VirtualVessel.Voice` asmdef references `VirtualVessel.Audio`, `VirtualVessel.Core`, `VirtualVessel.Diagnostics`, `VirtualVessel.ProjectData`, `VirtualVessel.UI`, and `Unity.InferenceEngine`.
+The `VirtualVessel.Voice` asmdef references `VirtualVessel.Audio`, `VirtualVessel.Core`, `VirtualVessel.Diagnostics`, `VirtualVessel.ProjectData`, and `Unity.InferenceEngine`. Not the UI.
 
 ## 17. Stages and Open Issues
 

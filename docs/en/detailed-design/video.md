@@ -73,7 +73,7 @@ flowchart LR
 ## 3. Module Boundaries
 
 - Video does not reference Capture. It draws capture videos as Stage placed them on the flat video layer.
-- Video implements the UI's public contract (`IStreamPreviewSource`). The UI does not reference Video.
+- The interfaces for the UI (`IStreamPreviewSource`, `IRecordingService`, `IDesktopMascot`) are Video's own; the UI references Video to use them (system design 2.5). Video does not reference the UI.
 - Stage uses Video's public contracts (`IStreamOutput`, `IStreamScreenLayer`). Video does not reference Stage.
 - Unity's `Camera` and `RenderTexture` stay inside Video. Only a `Texture` (the video, to read) and the `Transform` of the flat video layer go out.
 
@@ -86,7 +86,7 @@ flowchart LR
 | `VideoService` | Class (`IApplicationService`) | Sets up the Main Camera and the Stream Render Target, and measures every frame |
 | `IStreamOutput` | Interface | The stream video (`Video`), its size, and the flat video layer |
 | `IStreamScreenLayer` | Interface | Where flat videos go: a `Transform` that maps the stream screen to 0 to 1, and the layer number to draw |
-| `StreamPreviewSource` | Class (the UI's `IStreamPreviewSource`) | The video and numbers for the preview |
+| `StreamPreviewSource` | Class (`IStreamPreviewSource`) | The video and numbers for the preview |
 | `VideoSettings` | Class | Resolution and target frame rate |
 | `StreamFrameMeter` | Struct | Counts the actual frame rate (pure) |
 | `ScreenLayerMath` | Static class | The orthographic camera's size and the 0-to-1 coordinates (pure functions) |
@@ -298,6 +298,7 @@ Assets/VirtualVessel/Video/
 │  ├─ VideoSettings.cs
 │  ├─ VideoService.cs
 │  ├─ Recording/                    Recording (recording detailed design 16)
+│  ├─ IStreamPreviewSource.cs        IStreamPreviewSource, PreviewStats
 │  ├─ StreamPreviewSource.cs
 │  ├─ StreamFrameMeter.cs
 │  └─ ScreenLayerMath.cs
@@ -306,7 +307,7 @@ Assets/VirtualVessel/Video/
    └─ PlayMode/
 ```
 
-References: Core, Diagnostics, ProjectData (saving the streaming profile), UI (`IStreamPreviewSource`, `IRecordingService`), URP.
+References: Core, Diagnostics, ProjectData (saving the streaming profile), URP.
 
 ---
 
