@@ -15,7 +15,7 @@ Voice Moduleは、マイクの声を登録済みの声へリアルタイムに�
 | マイクの取り込み、混ぜ合わせ、モニター、配信用のバス | Audio |
 | 処理の段の出し入れ（`IAudioStage`） | Audio |
 | ブロックの受け渡し、変換のオンとオフ、失敗時の扱い | Voice（`VoiceService`） |
-| 変換の処理（DSP、モデルの実行） | Voice（`RvcVoiceConverter`） |
+| 変換の処理（DSP、モデルの実行） | Voice（`IVoiceConverter`。RVCは`RvcStream`） |
 | 登録済みの声の記録（追加、一覧、名前の変更、削除） | Voice（`IVoiceModelRepository`） |
 | 登録済みの声の検証、読み込み | Voice（`VoiceModelLibrary`） |
 | 声の選択、音の高さ、失敗時の扱いの保存 | ProjectData（Voice Profile） |
@@ -26,7 +26,7 @@ Voice Moduleは、マイクの声を登録済みの声へリアルタイムに�
 
 - `VirtualVessel.Voice`は`VirtualVessel.Audio`の`IAudioStage`だけを使う。ネイティブの音声プラグインを直接呼ばない。
 - UIは`IVoiceConversion`（Voiceが持つInterface。方式設計2.5）だけを見る。RVC、モデル、Inference Engineの型はUIへ出さない。
-- Inference Engineの型は`RvcVoiceConverter`の中に閉じる（方式設計9.12）。上位は`IVoiceConverter`だけを見る（方式設計9.6）。
+- Inference Engineの型は、RVCの実装（`RvcStream`と、それを作る`VoiceLoader`）の中に閉じる（方式設計9.12）。上位（`VoiceService`、`VoiceWarmup`、`VoiceTrialService`）は`IVoiceConverter`だけを見る（方式設計9.6）。
 - Voice Labが壊れていても、登録済みの声は動く（方式設計13.23）。VoiceはVoiceLabもExternalServicesも参照しない。
 - 登録済みの声はVoiceが持つ。VoiceLabは作った声を`IVoiceModelRepository.Add`で渡し、名前の変更と削除もこれを通す。参照はVoiceLabからVoiceへの一方向である（利用者の決定、2026-11-08）。
 
@@ -36,17 +36,18 @@ Voice Moduleは、マイクの声を登録済みの声へリアルタイムに�
 |---|---|---|
 | `IVoiceConversion` | Interface | 状態、選んだ声、音の高さ、オンとオフ |
 | `VoiceService` | Class | Application Service：フレームごとにブロックを進め、どの声を使うかを決める |
-| `VoiceLoader` | Class | 声のモデルをThread Poolで読み、`RvcStream`をメインスレッドで作る。HuBERTとRMVPEは使い回す（8.2） |
+| `VoiceLoader` | Class | 声のモデルをThread Poolで読み、変換エンジン（`RvcStream`）をメインスレッドで作って`IVoiceConverter`として渡す。HuBERTとRMVPEは使い回す（8.2） |
 | `VoiceWarmup` | Class | 次の声の下ごしらえと準備運転。差し替えてよいかを決める（8.2） |
 | `VoiceTrialService` | Class | 録音を指定の声で変換し、聞くためのファイルにする（`IVoiceTrial`。8.5） |
-| `IVoiceConverter` | Interface | 変換方式の抽象（方式設計9.6） |
-| `RvcVoiceConverter` | Class | RVC v2の実装。試作の`RvcStream` |
+| `IVoiceConverter` | Interface | 変換エンジンの抽象（方式設計9.6）。ブロックの発行と回収を分ける（5章） |
+| `RvcStream` | Class | RVC v2の実装（方式設計9.6の`RvcVoiceConverter`にあたる） |
+| `VoiceConverters` | Static Class | どのエンジンにも共通の使い方（準備運転で1ブロックを待って変換する） |
 | `RvcDsp` | Static Class | リサンプル、メル、F0、クロスフェード。副作用なし |
 | `IVoiceModelRepository` | Interface | 登録済みの声の記録：追加（ファイルを写す）、取得、一覧、名前の変更、削除。CRUDは方式設計6.31に従う |
 | `VoiceModelStore` | Class | その最初の実装。声ごとの`model.json` |
 | `VoiceModelLibrary` | Class | `VoiceModels`の検証、読み込み |
-| `VoiceModelManifest` | Class | `voice.json`の内容 |
-| `VoiceActivation` | Class | アクティベーションの状態を読む |
+| `VoiceModelRecord` | Class | `model.json`の内容 |
+| `VoiceModelFiles` | Struct | 1つの声が読み込むファイルと、`voice.json`の高さの中央値 |
 
 ## 5. 公開API
 
@@ -55,9 +56,20 @@ Voice Moduleは、マイクの声を登録済みの声へリアルタイムに�
 ```csharp
 public interface IVoiceConverter : IDisposable
 {
-    int BlockSamples { get; }                // 48 kHz、モノラル
-    TimeSpan AlgorithmDelay { get; }         // ブロックと処理の時間を除く遅れ
+    int BlockSamples { get; }                    // VoiceAudio.SampleRate（48 kHz）、モノラル
+    int AlgorithmDelaySamples { get; }           // ブロックと処理の時間を除く遅れ
+    float Semitones { get; set; }                // 次のブロックから
     bool IsBusy { get; }
+    bool CanStart { get; }
+    double IssueMs { get; }                      // 直前のブロックでメインスレッドが使った時間（待ちを除く）
+    IReadOnlyList<string> TimingParts { get; }   // CopyTimingsが返す段の名前。エンジンごとに決まる
+    void Start(ReadOnlySpan<float> input);       // ブロックの仕事を始める。メインスレッド
+    bool Advance(Span<float> output, bool wait); // 進める。出力ができたらtrue。waitは準備運転とベンチマークだけ
+    IEnumerator Prime();                         // 変換中の声の横で、フレームごとに少しずつ下ごしらえする（8.2）
+    void CopySettledPitch(Span<float> target);   // 入力の高さ（10 msごと）。高さの自動合わせ（8.4）が使う
+    void CopyTimings(Span<double> milliseconds); // 段ごとの時間。呼び出し側のバッファーに書く
+    void Abandon();                              // 途中のブロックを捨てる
+}
     void Start(ReadOnlySpan<float> input);   // ブロックをGPUへ送る。メインスレッド
     bool Advance(Span<float> output);        // 進める。出力ができたらtrue。待たない
     void Reset();                            // つなぎ目の状態を捨てる
@@ -335,8 +347,9 @@ Assets/VirtualVessel/Voice/
 │  ├─ VoiceService.cs、.Loading.cs（声の読み込みと切り替え）、.Stream.cs（リアルタイムの経路）
 │  ├─ VoiceLoader.cs、VoiceWarmup.cs
 │  ├─ IVoiceConversion.cs、IVoiceTrial.cs、VoiceTone.cs   画面との窓口と、その型
-│  ├─ Conversion/   IVoiceConverter、RvcVoiceConverter、RvcDsp
-│  └─ Models/       IVoiceModelRepository、VoiceModelStore、VoiceModelLibrary、VoiceModelManifest
+│  ├─ IVoiceConverter.cs   IVoiceConverter、VoiceAudio、VoiceConverters
+│  ├─ Rvc/          RvcStream、RvcDsp、SpeechAnchor
+│  └─ Models/       IVoiceModelRepository、VoiceModelStore、VoiceModelLibrary、VoiceModelRecord
 ├─ Editor/          VoiceModelImport（開発者がひな形を作る）
 └─ Tests/
    ├─ EditMode/

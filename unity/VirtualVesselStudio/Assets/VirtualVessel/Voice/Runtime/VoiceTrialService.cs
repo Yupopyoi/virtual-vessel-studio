@@ -6,7 +6,6 @@ using VirtualVessel.Audio;
 using VirtualVessel.Core.Lifecycle;
 using VirtualVessel.Diagnostics.Logging;
 using VirtualVessel.Voice.Models;
-using VirtualVessel.Voice.Rvc;
 
 namespace VirtualVessel.Voice
 {
@@ -86,8 +85,8 @@ namespace VirtualVessel.Voice
             try
             {
                 float[] converted = await job.Run().ConfigureAwait(true);
-                string path = await Task.Run(() => Replace("trial-", converted, RvcStream.DeviceRate), cancellationToken).ConfigureAwait(true);
-                _log?.Information($"A trial converted {recording.Length / RvcStream.DeviceRate} s at {job.Semitones:+0;-0;0} semitones.");
+                string path = await Task.Run(() => Replace("trial-", converted, VoiceAudio.SampleRate), cancellationToken).ConfigureAwait(true);
+                _log?.Information($"A trial converted {recording.Length / VoiceAudio.SampleRate} s at {job.Semitones:+0;-0;0} semitones.");
                 return new VoiceTrialResult(path, job.UserHz, files.MedianPitchHz, job.Semitones);
             }
             finally
@@ -163,7 +162,7 @@ namespace VirtualVessel.Voice
             private readonly VoiceWarmup _warmup = new VoiceWarmup();
             private readonly PitchMeter _meter = new PitchMeter();
             private IDisposable _tick;
-            private RvcStream _stream;
+            private IVoiceConverter _stream;
             private float[] _block;
             private float[] _out;
             private float[] _pitch;
@@ -239,7 +238,7 @@ namespace VirtualVessel.Voice
                         _stream = _warmup.Take();
                         _block = new float[_stream.BlockSamples];
                         _out = new float[_stream.BlockSamples];
-                        _pitch = new float[_stream.BlockSamples / 480];
+                        _pitch = new float[_stream.BlockSamples / VoiceAudio.SamplesPerFrame];
                         _output = new float[_input.Length + _stream.BlockSamples];
                     }
 

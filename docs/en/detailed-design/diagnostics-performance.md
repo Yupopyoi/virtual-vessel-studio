@@ -186,23 +186,21 @@ public sealed class PerfGauge
 ### 5.5 Usage Example
 
 ```csharp
-internal sealed class RvcVoiceConverter
+public sealed partial class VoiceService
 {
-    private readonly PerfTimer _inferenceTime;
-    private readonly PerfCounter _deadlineMisses;
+    private readonly PerfTimer _workTimer;
+    private readonly PerfCounter _droppedCounter;
 
-    public RvcVoiceConverter(IPerformanceMetrics metrics, ...)
+    public VoiceService(..., IPerformanceMetrics metrics = null, ...)
     {
-        _inferenceTime = metrics.Timer("Voice", "RvcInference", budget: TimeSpan.FromMilliseconds(200));
-        _deadlineMisses = metrics.Counter("Voice", "DeadlineMiss");
+        _workTimer = metrics?.Timer("Voice", "BlockWork");
+        _droppedCounter = metrics?.Counter("Voice", "DroppedBlocks");
     }
 
-    public void Process(...)
+    private void Deliver()
     {
-        using (_inferenceTime.Measure())
-        {
-            RunInference();
-        }
+        double work = ...;  // from the block's start to its audio
+        _workTimer?.Record(TimeSpan.FromMilliseconds(work));
     }
 }
 ```

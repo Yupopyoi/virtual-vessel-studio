@@ -1,7 +1,6 @@
 using System;
 using System.Collections;
 using System.Diagnostics;
-using VirtualVessel.Voice.Rvc;
 
 namespace VirtualVessel.Voice
 {
@@ -18,7 +17,7 @@ namespace VirtualVessel.Voice
         // How long a frame may spend preparing the next voice's layers; a few ms keep the frame well inside a block.
         private const double PrimeBudgetMs = 4.0;
 
-        private RvcStream _stream;
+        private IVoiceConverter _stream;
         private IEnumerator _priming;
         private int _warmed;
         private float[] _silence;
@@ -40,7 +39,7 @@ namespace VirtualVessel.Voice
         }
 
         /// <summary>Starts getting a stream ready; one that was getting ready is let go.</summary>
-        public void Begin(RvcStream stream, string voiceId)
+        public void Begin(IVoiceConverter stream, string voiceId)
         {
             Dispose();
             _stream = stream ?? throw new ArgumentNullException(nameof(stream));
@@ -97,9 +96,9 @@ namespace VirtualVessel.Voice
         }
 
         /// <summary>Hands the ready stream over; the caller owns it from now on.</summary>
-        public RvcStream Take()
+        public IVoiceConverter Take()
         {
-            RvcStream stream = _stream;
+            IVoiceConverter stream = _stream;
             _stream = null;
             Reset();
             return stream;

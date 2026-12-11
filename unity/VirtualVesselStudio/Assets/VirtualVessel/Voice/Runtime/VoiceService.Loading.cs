@@ -11,7 +11,6 @@ using VirtualVessel.Diagnostics.Logging;
 using VirtualVessel.Diagnostics.Performance;
 using VirtualVessel.ProjectData.Records;
 using VirtualVessel.Voice.Models;
-using VirtualVessel.Voice.Rvc;
 
 namespace VirtualVessel.Voice
 {
@@ -110,7 +109,7 @@ namespace VirtualVessel.Voice
         private void FinishLoading()
         {
             bool switching = _stream != null && IsAttached;
-            RvcStream stream = null;
+            IVoiceConverter stream = null;
             string voiceId = _loader.LoadingVoice;
             try
             {
@@ -123,23 +122,24 @@ namespace VirtualVessel.Voice
                     return;
                 }
 
-                _stereo ??= new float[RvcStream.DeviceRate * ChannelCount];
-                _waiting ??= new float[RvcStream.DeviceRate];
+                _stereo ??= new float[VoiceAudio.SampleRate * ChannelCount];
+                _waiting ??= new float[VoiceAudio.SampleRate];
                 _block ??= new float[stream.BlockSamples];
                 _output ??= new float[stream.BlockSamples * ChannelCount];
-                _blockPitch ??= new float[stream.BlockSamples / BlockSamplesPerFrame];
+                _blockPitch ??= new float[stream.BlockSamples / VoiceAudio.SamplesPerFrame];
 
                 // The first runs compile the shaders and take far longer than a block, so they happen
                 // here, where nobody is waiting for the audio yet.
                 var silence = new float[stream.BlockSamples];
                 for (int i = 0; i < VoiceWarmup.Blocks; i++)
                 {
-                    stream.Process(silence, silence);
+                    VoiceConverters.ConvertNow(stream, silence, silence);
                     Array.Clear(silence, 0, silence.Length);
                 }
 
                 _stream?.Dispose();
                 _stream = stream;
+                UseTimingParts(stream);
                 _streamVoice = voiceId;
                 _voicePitchHz = _loadingPitchHz;
                 ApplyTone();
@@ -219,6 +219,7 @@ namespace VirtualVessel.Voice
             _voicePitchHz = _loadingPitchHz;
             _stream.Dispose();
             _stream = _next.Take();
+            UseTimingParts(_stream);
             ApplyPitch();
             ApplyTone();
         }

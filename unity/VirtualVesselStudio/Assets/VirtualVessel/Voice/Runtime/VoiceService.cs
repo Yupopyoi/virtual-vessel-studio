@@ -11,12 +11,11 @@ using VirtualVessel.Diagnostics.Logging;
 using VirtualVessel.Diagnostics.Performance;
 using VirtualVessel.ProjectData.Records;
 using VirtualVessel.Voice.Models;
-using VirtualVessel.Voice.Rvc;
 
 namespace VirtualVessel.Voice
 {
     /// <summary>
-    /// Runs <see cref="RvcStream"/> as a stage on the microphone. Inference Engine must be driven from the
+    /// Runs the voice's <see cref="IVoiceConverter"/> as a stage on the microphone. Inference Engine must be driven from the
     /// main thread, so each frame moves blocks along and the GPU works between frames; the mix never waits
     /// for it (audio detailed design 8.3). A prototype: developers turn it on, and it is not saved.
     /// A chosen voice loads behind the one converting and takes over at a block's end, so the audio never
@@ -30,9 +29,6 @@ namespace VirtualVessel.Voice
 
         /// <summary>Marks a voice ID that is a folder, for a voice chosen by its folder.</summary>
         public const string FolderPrefix = "folder:";
-
-        // 48 kHz samples in one 10 ms frame of the models.
-        private const int BlockSamplesPerFrame = 480;
 
         // The stage's output comes in bursts, so the first one is put back by this much silence, which
         // every later burst inherits, to let a late burst arrive before the mix runs dry.
@@ -56,8 +52,8 @@ namespace VirtualVessel.Voice
 
         // The finish on what is converted (Voice detailed design 8.6), after the voice and before the stage: one filter
         // whose state runs on from block to block, retuned when the voice or its finish changes.
-        private readonly ToneFilter _tone = new ToneFilter(default, RvcStream.DeviceRate);
-        private readonly PeakLimiter _limiter = new PeakLimiter(RvcStream.DeviceRate);
+        private readonly ToneFilter _tone = new ToneFilter(default, VoiceAudio.SampleRate);
+        private readonly PeakLimiter _limiter = new PeakLimiter(VoiceAudio.SampleRate);
         private readonly VoiceWarmup _next = new VoiceWarmup();
         private readonly PitchMeter _meter = new PitchMeter();
         private float[] _blockPitch;
@@ -70,7 +66,7 @@ namespace VirtualVessel.Voice
         private readonly ObservableValue<VoiceConversionState> _state = new ObservableValue<VoiceConversionState>(VoiceConversionState.Off);
 
         private IDisposable _tick;
-        private RvcStream _stream;
+        private IVoiceConverter _stream;
         private string _streamVoice;
         private string _wantedVoice;
         private float[] _stereo;
@@ -87,7 +83,9 @@ namespace VirtualVessel.Voice
         private readonly PerfTimer _workTimer;
         private readonly PerfTimer _issueTimer;
         private readonly PerfCounter _droppedCounter;
-        private readonly PerfTimer[] _stageTimers;
+        private PerfTimer[] _partTimers = Array.Empty<PerfTimer>();
+        private IReadOnlyList<string> _timingParts = Array.Empty<string>();
+        private double[] _timings = Array.Empty<double>();
         private readonly PerfTimer[] _delayTimers;
         private readonly double[] _delayParts = new double[DelayParts.Length];
         private readonly IPerformanceMetrics _metrics;
@@ -111,7 +109,6 @@ namespace VirtualVessel.Voice
             _workTimer = metrics?.Timer("Voice", "BlockWork");
             _issueTimer = metrics?.Timer("Voice", "BlockIssue");
             _droppedCounter = metrics?.Counter("Voice", "DroppedBlocks");
-            _stageTimers = new[] { "Prepare", "Features", "Pitch", "Generator", "Finish" }.Select(name => metrics?.Timer("Voice", "Issue." + name)).ToArray();
             _metrics = metrics;
             // Timers, not gauges: they are durations, and the totals at exit list timers.
             _delayTimers = DelayParts.Select(name => metrics?.Timer("Voice", "Delay." + name)).ToArray();
@@ -270,10 +267,13 @@ namespace VirtualVessel.Voice
 
         public string FileName => _file == null ? null : _fileName;
 
-        public (float Position, float Length) FileTime => _file == null ? (0f, 0f) : (_fileRead / (float)RvcStream.DeviceRate, (_file.Length - RvcStream.DeviceRate) / (float)RvcStream.DeviceRate);
+        public (float Position, float Length) FileTime => _file == null ? (0f, 0f) : (_fileRead / (float)VoiceAudio.SampleRate, (_file.Length - VoiceAudio.SampleRate) / (float)VoiceAudio.SampleRate);
 
-        /// <summary>The last block's times on the main thread, for diagnostics.</summary>
-        public RvcTimings LastTimings { get; private set; }
+        /// <summary>The parts of a block's work the converter in use times (<see cref="IVoiceConverter.TimingParts"/>).</summary>
+        public IReadOnlyList<string> TimingParts => _timingParts;
+
+        /// <summary>The last block's milliseconds per part, in the order of <see cref="TimingParts"/>, for diagnostics.</summary>
+        public ReadOnlySpan<double> LastTimings => _timings;
 
         /// <summary>What stopped the conversion, for tests and diagnostics.</summary>
         public Exception Failure { get; private set; }
@@ -429,7 +429,7 @@ namespace VirtualVessel.Voice
         // What the microphone captured while muted is let go each frame, so the stage does not count it as overrun.
         private void Discard()
         {
-            _discard ??= new float[RvcStream.DeviceRate * ChannelCount];
+            _discard ??= new float[VoiceAudio.SampleRate * ChannelCount];
             _stage.Read(_discard, _discard.Length / ChannelCount);
         }
 
@@ -502,8 +502,8 @@ namespace VirtualVessel.Voice
             float[] decoded = string.Equals(Path.GetExtension(path), ".wav", StringComparison.OrdinalIgnoreCase)
                 ? WavFile.Read(File.ReadAllBytes(path), out int rate)
                 : AudioFile.ReadMono(path, out rate);
-            float[] samples = WavFile.ToRate(decoded, rate, RvcStream.DeviceRate);
-            Array.Resize(ref samples, samples.Length + RvcStream.DeviceRate);
+            float[] samples = WavFile.ToRate(decoded, rate, VoiceAudio.SampleRate);
+            Array.Resize(ref samples, samples.Length + VoiceAudio.SampleRate);
             return samples;
         }
 

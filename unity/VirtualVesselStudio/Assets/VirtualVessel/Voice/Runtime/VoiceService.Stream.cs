@@ -11,7 +11,6 @@ using VirtualVessel.Diagnostics.Logging;
 using VirtualVessel.Diagnostics.Performance;
 using VirtualVessel.ProjectData.Records;
 using VirtualVessel.Voice.Models;
-using VirtualVessel.Voice.Rvc;
 
 namespace VirtualVessel.Voice
 {
@@ -79,7 +78,7 @@ namespace VirtualVessel.Voice
         /// </summary>
         public static void DelayMs(AudioStageDelay outside, int waitingSamples, double workMs, int algorithmSamples, Span<double> parts)
         {
-            const double MsPerSample = 1000.0 / RvcStream.DeviceRate;
+            const double MsPerSample = 1000.0 / VoiceAudio.SampleRate;
             parts[0] = outside.CaptureDeviceMs;
             parts[1] = outside.StageInputMs;
             parts[2] = waitingSamples * MsPerSample;
@@ -195,7 +194,7 @@ namespace VirtualVessel.Voice
         private void CollectFile(int room)
         {
             _fileClock.Start();
-            long due = _fileClock.ElapsedMilliseconds * RvcStream.DeviceRate / 1000;
+            long due = _fileClock.ElapsedMilliseconds * VoiceAudio.SampleRate / 1000;
             int take = (int)Math.Min(room, Math.Min(due - _fileRead, _file.Length - _fileRead));
             Array.Copy(_file, _fileRead, _waiting, _waitingSamples, take);
             _fileRead += take;
@@ -232,16 +231,32 @@ namespace VirtualVessel.Voice
             double work = (System.Diagnostics.Stopwatch.GetTimestamp() - started) * 1000.0 / System.Diagnostics.Stopwatch.Frequency;
             _workTimer?.Record(TimeSpan.FromMilliseconds(work));
             _lastWorkMs = work;
-            RvcTimings timings = _stream.Timings;
-            _issueTimer?.Record(TimeSpan.FromMilliseconds(timings.Issue));
-            double[] stages = { timings.Prepare, timings.Features, timings.Pitch, timings.Generator, timings.Finish };
-            for (int i = 0; i < stages.Length; i++)
+            double issue = _stream.IssueMs;
+            _issueTimer?.Record(TimeSpan.FromMilliseconds(issue));
+            _stream.CopyTimings(_timings);
+            for (int i = 0; i < _partTimers.Length; i++)
             {
-                _stageTimers[i]?.Record(TimeSpan.FromMilliseconds(stages[i]));
+                _partTimers[i]?.Record(TimeSpan.FromMilliseconds(_timings[i]));
             }
 
-            LastTimings = timings;
-            _stats = new VoiceConversionStats(_stream.BlockSamples / 48.0, work, _stream.Timings.Issue, _blocks, _dropped);
+            _stats = new VoiceConversionStats(_stream.BlockSamples * 1000.0 / VoiceAudio.SampleRate, work, issue, _blocks, _dropped);
+        }
+
+        /// <summary>
+        /// Gets the timers and buffer for a converter's timed parts, when it times other parts than the last one.
+        /// Not per block: it allocates.
+        /// </summary>
+        private void UseTimingParts(IVoiceConverter converter)
+        {
+            IReadOnlyList<string> parts = converter.TimingParts;
+            if (parts.SequenceEqual(_timingParts))
+            {
+                return;
+            }
+
+            _timingParts = parts;
+            _timings = new double[parts.Count];
+            _partTimers = parts.Select(name => _metrics?.Timer("Voice", "Block." + name)).ToArray();
         }
     }
 }
