@@ -150,7 +150,7 @@ namespace VirtualVessel.UI.VoiceLab
             if (!ReferenceEquals(_heldFor, _draft.Candidate))
             {
                 // Held timbres belong to one base.
-                _held.Clear();
+                _held.ClearHeld();
                 _heldFor = _draft.Candidate;
             }
 

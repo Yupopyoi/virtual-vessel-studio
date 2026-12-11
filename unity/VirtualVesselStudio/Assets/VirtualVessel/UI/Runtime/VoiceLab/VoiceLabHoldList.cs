@@ -74,7 +74,7 @@ namespace VirtualVessel.UI.VoiceLab
             return true;
         }
 
-        public void Clear()
+        public void ClearHeld()
         {
             _held.Clear();
             _next = 1;
