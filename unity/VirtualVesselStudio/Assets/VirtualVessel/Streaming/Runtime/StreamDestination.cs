@@ -1,5 +1,4 @@
 using System;
-using VirtualVessel.UI.Streaming;
 using VirtualVessel.Video.Recording;
 
 namespace VirtualVessel.Streaming

@@ -3,11 +3,11 @@ using System.Collections.Generic;
 using System.Threading;
 using System.Threading.Tasks;
 using UnityEngine.UIElements;
+using VirtualVessel.Streaming;
 using VirtualVessel.UI.Binding;
 using VirtualVessel.UI.Commands;
 using VirtualVessel.UI.Controls;
 using VirtualVessel.UI.Localization;
-using VirtualVessel.UI.Streaming;
 
 namespace VirtualVessel.UI.Screens
 {

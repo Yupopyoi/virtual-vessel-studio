@@ -3,8 +3,6 @@ using System.Linq;
 using System.Text;
 using NUnit.Framework;
 using UnityEngine;
-using VirtualVessel.UI.Localization;
-using VirtualVessel.UI.VoiceLab;
 using VirtualVessel.VoiceLab.Design;
 
 namespace VirtualVessel.VoiceLab.Tests
@@ -34,33 +32,6 @@ namespace VirtualVessel.VoiceLab.Tests
             Assert.That(shelf.Word("friendly").IsDefault, Is.True, "The character's start word is in the base, so its sample is the base.");
             Assert.That(shelf.GroupOf("shy").Id, Is.EqualTo("character"));
             Assert.That(shelf.DefaultLine, Does.StartWith("今日はとてもいい天気ですね。"), "The Japanese line, which generate.py reads too.");
-        }
-
-        [Test]
-        public void EveryGroupWordAndExample_HasItsTextsInEveryTable()
-        {
-            // Built from the shelf's ids rather than declared, so the key test of the string tables does not see them.
-            VoiceLabShelf shelf = Load();
-            string folder = Path.Combine(Application.dataPath, "VirtualVessel", "UI", "Strings");
-            foreach (string file in Directory.GetFiles(folder, "*.json"))
-            {
-                StringTable table = StringTable.Parse(File.ReadAllText(file, Encoding.UTF8));
-                foreach (VoiceLabShelfGroup group in shelf.Groups)
-                {
-                    Assert.That(table.Strings.Keys, Does.Contain(group.NameKey), file);
-                }
-
-                foreach (VoiceLabShelfWord word in shelf.Words)
-                {
-                    Assert.That(table.Strings.Keys, Does.Contain(word.LabelKey), file);
-                    Assert.That(table.Strings.Keys, Does.Contain(word.PhraseKey), file);
-                }
-
-                foreach (VoiceLabExample example in shelf.Examples)
-                {
-                    Assert.That(table.Strings.Keys, Does.Contain(example.NameKey), file);
-                }
-            }
         }
 
         [TestCase("{\"schemaVersion\":2}")]

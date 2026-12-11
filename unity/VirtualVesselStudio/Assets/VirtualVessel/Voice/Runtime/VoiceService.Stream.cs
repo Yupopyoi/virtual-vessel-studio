@@ -10,7 +10,6 @@ using VirtualVessel.Core.State;
 using VirtualVessel.Diagnostics.Logging;
 using VirtualVessel.Diagnostics.Performance;
 using VirtualVessel.ProjectData.Records;
-using VirtualVessel.UI.Voice;
 using VirtualVessel.Voice.Models;
 using VirtualVessel.Voice.Rvc;
 

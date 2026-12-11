@@ -1,6 +1,6 @@
 using System.IO;
 using VirtualVessel.ProjectData.Records;
-using VirtualVessel.UI.Voice;
+using VirtualVessel.Voice;
 using VirtualVessel.Voice.Models;
 using VirtualVessel.VoiceLab.Training;
 

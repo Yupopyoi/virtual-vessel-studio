@@ -6,7 +6,6 @@ using System.Threading;
 using System.Threading.Tasks;
 using VirtualVessel.Diagnostics.Logging;
 using VirtualVessel.ExternalServices.Process;
-using VirtualVessel.UI.VoiceLab;
 
 namespace VirtualVessel.VoiceLab.Activation
 {

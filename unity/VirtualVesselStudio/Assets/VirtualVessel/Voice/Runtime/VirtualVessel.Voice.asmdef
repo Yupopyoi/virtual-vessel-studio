@@ -6,7 +6,6 @@
         "VirtualVessel.Core",
         "VirtualVessel.Diagnostics",
         "VirtualVessel.ProjectData",
-        "VirtualVessel.UI",
         "Unity.InferenceEngine"
     ],
     "includePlatforms": [],

@@ -5,6 +5,7 @@ using NUnit.Framework;
 using UnityEngine;
 using VirtualVessel.Core.Geometry;
 using VirtualVessel.Core.State;
+using VirtualVessel.Stage;
 using VirtualVessel.UI.Frames;
 
 namespace VirtualVessel.UI.Tests

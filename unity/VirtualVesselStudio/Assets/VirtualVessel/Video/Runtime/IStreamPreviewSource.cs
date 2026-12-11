@@ -1,7 +1,7 @@
 using UnityEngine;
 using VirtualVessel.Core.State;
 
-namespace VirtualVessel.UI.Preview
+namespace VirtualVessel.Video
 {
     /// <summary>
     /// The stream video for the in-app preview (system design 10.6). The Video module implements it with

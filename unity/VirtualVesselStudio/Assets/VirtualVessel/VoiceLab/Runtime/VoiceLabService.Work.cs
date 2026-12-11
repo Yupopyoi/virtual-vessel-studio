@@ -4,7 +4,6 @@ using System.IO;
 using System.Linq;
 using VirtualVessel.Diagnostics.Logging;
 using VirtualVessel.ProjectData.Records;
-using VirtualVessel.UI.VoiceLab;
 using VirtualVessel.VoiceLab.Design;
 
 namespace VirtualVessel.VoiceLab

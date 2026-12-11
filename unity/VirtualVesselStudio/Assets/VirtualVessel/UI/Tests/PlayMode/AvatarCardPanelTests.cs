@@ -13,10 +13,9 @@ using VirtualVessel.Avatar;
 using VirtualVessel.Core.Geometry;
 using VirtualVessel.Core.State;
 using VirtualVessel.Core.Time;
+using VirtualVessel.Stage;
 using VirtualVessel.UI.Controls;
 using VirtualVessel.UI.Dialogs;
-using VirtualVessel.UI.Frames;
-using VirtualVessel.UI.Lighting;
 using VirtualVessel.UI.Screens;
 using Object = UnityEngine.Object;
 
@@ -396,10 +395,10 @@ namespace VirtualVessel.UI.Tests
             yield return new WaitForSeconds(0.4f);
             Assert.That(card.View.IsOpen, Is.True);
             Assert.That(_stageView.Opens, Is.EqualTo(1));
-            Assert.That(_stageView.Selected, Is.EqualTo(StageEditing.StageViewItems.Light(0)));
+            Assert.That(_stageView.Selected, Is.EqualTo(Stage.StageViewItems.Light(0)));
 
             Submit(card.AddButton);
-            Assert.That(_stageView.Selected, Is.EqualTo(StageEditing.StageViewItems.Light(1)), "The new light is chosen in the view too.");
+            Assert.That(_stageView.Selected, Is.EqualTo(Stage.StageViewItems.Light(1)), "The new light is chosen in the view too.");
 
             // Which way a drag turns the view, kept with the UI settings.
             Assert.That(card.InvertXToggle, Is.Not.Null);
@@ -443,8 +442,8 @@ namespace VirtualVessel.UI.Tests
             yield return new WaitForSeconds(0.4f);
             var dark = new Color(0.1f, 0.05f, 0.2f);
             _stageView.SetMarkers(
-                new StageEditing.StageViewMarker("light:0", "1", new Vector2(0.5f, 0.5f), true, dark),
-                new StageEditing.StageViewMarker("light:1", "2", new Vector2(0.3f, 0.5f), true, Color.white));
+                new Stage.StageViewMarker("light:0", "1", new Vector2(0.5f, 0.5f), true, dark),
+                new Stage.StageViewMarker("light:1", "2", new Vector2(0.3f, 0.5f), true, Color.white));
             yield return null;
 
             foreach (Label marker in card.View.MarkerLabels)
@@ -465,9 +464,9 @@ namespace VirtualVessel.UI.Tests
         {
             var markers = new[]
             {
-                new StageEditing.StageViewMarker("light:0", "1", new Vector2(0.5f, 0.5f), true, Color.white),
-                new StageEditing.StageViewMarker("light:1", "2", new Vector2(0.55f, 0.5f), true, Color.white),
-                new StageEditing.StageViewMarker("light:2", "3", new Vector2(0.2f, 0.2f), false, Color.white),
+                new Stage.StageViewMarker("light:0", "1", new Vector2(0.5f, 0.5f), true, Color.white),
+                new Stage.StageViewMarker("light:1", "2", new Vector2(0.55f, 0.5f), true, Color.white),
+                new Stage.StageViewMarker("light:2", "3", new Vector2(0.2f, 0.2f), false, Color.white),
             };
             var size = new Vector2(400f, 200f);
             Assert.That(StageEditing.StageViewPanel.Pick(markers, new Vector2(204f, 100f), size), Is.EqualTo("light:0"));
@@ -1020,10 +1019,10 @@ namespace VirtualVessel.UI.Tests
             }
         }
 
-        internal sealed class FakeStageView : StageEditing.IStageView
+        internal sealed class FakeStageView : Stage.IStageView
         {
             private readonly ObservableValue<Texture> _image = new ObservableValue<Texture>(null);
-            private readonly ObservableValue<IReadOnlyList<StageEditing.StageViewMarker>> _markers = new ObservableValue<IReadOnlyList<StageEditing.StageViewMarker>>(Array.Empty<StageEditing.StageViewMarker>());
+            private readonly ObservableValue<IReadOnlyList<Stage.StageViewMarker>> _markers = new ObservableValue<IReadOnlyList<Stage.StageViewMarker>>(Array.Empty<Stage.StageViewMarker>());
 
             public int Opens { get; private set; }
 
@@ -1031,9 +1030,9 @@ namespace VirtualVessel.UI.Tests
 
             public IReadOnlyObservable<Texture> Image => _image;
 
-            public IReadOnlyObservable<IReadOnlyList<StageEditing.StageViewMarker>> Markers => _markers;
+            public IReadOnlyObservable<IReadOnlyList<Stage.StageViewMarker>> Markers => _markers;
 
-            public void SetMarkers(params StageEditing.StageViewMarker[] markers)
+            public void SetMarkers(params Stage.StageViewMarker[] markers)
             {
                 _markers.Value = markers;
             }

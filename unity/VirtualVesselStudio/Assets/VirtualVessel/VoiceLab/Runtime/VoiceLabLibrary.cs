@@ -5,7 +5,6 @@ using System.IO;
 using System.Linq;
 using VirtualVessel.Core.Time;
 using VirtualVessel.ProjectData.Records;
-using VirtualVessel.UI.VoiceLab;
 using VirtualVessel.Voice.Models;
 using VirtualVessel.VoiceLab.Design;
 using VirtualVessel.VoiceLab.Registration;

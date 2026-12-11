@@ -9,9 +9,14 @@
         "VirtualVessel.Core",
         "VirtualVessel.Diagnostics",
         "VirtualVessel.ProjectData",
+        "VirtualVessel.Stage",
+        "VirtualVessel.Streaming",
         "VirtualVessel.Tracking",
         "VirtualVessel.UI",
-        "VirtualVessel.UI.Editor"
+        "VirtualVessel.UI.Editor",
+        "VirtualVessel.Video",
+        "VirtualVessel.Voice",
+        "VirtualVessel.VoiceLab"
     ],
     "includePlatforms": [
         "Editor"

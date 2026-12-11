@@ -2,7 +2,6 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using VirtualVessel.ProjectData.Config;
-using VirtualVessel.UI.VoiceLab;
 
 namespace VirtualVessel.VoiceLab.Design
 {

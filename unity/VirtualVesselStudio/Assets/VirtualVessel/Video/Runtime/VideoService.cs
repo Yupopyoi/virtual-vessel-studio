@@ -8,7 +8,6 @@ using VirtualVessel.Core.State;
 using VirtualVessel.Core.Time;
 using VirtualVessel.Diagnostics.Logging;
 using VirtualVessel.Diagnostics.Performance;
-using VirtualVessel.UI.Preview;
 
 namespace VirtualVessel.Video
 {

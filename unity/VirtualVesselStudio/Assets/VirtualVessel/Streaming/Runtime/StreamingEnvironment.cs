@@ -48,7 +48,7 @@ namespace VirtualVessel.Streaming
                 NativeStreamPublisher.Open,
                 (format, publisher) => new StreamFrameReader(video, format.Width, format.Height, format.FrameRate, publisher, new Nv12FrameReadback(format.Width, format.Height), clock),
                 url => NativeStreamPublisher.TestConnection(url, ConnectionTestTimeoutMs),
-                NativeEncoder.HardwareAvailable(VirtualVessel.UI.Recording.RecordingCodec.Av1),
+                NativeEncoder.HardwareAvailable(VirtualVessel.Video.Recording.RecordingCodec.Av1),
                 audio);
         }
     }

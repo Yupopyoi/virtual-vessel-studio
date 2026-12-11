@@ -1,6 +1,5 @@
 using System;
 using System.Runtime.InteropServices;
-using VirtualVessel.UI.Recording;
 
 namespace VirtualVessel.Video.Recording
 {

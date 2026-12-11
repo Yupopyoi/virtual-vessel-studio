@@ -3,7 +3,6 @@ using System.Collections.Generic;
 using NUnit.Framework;
 using VirtualVessel.Audio;
 using VirtualVessel.Core.Lifecycle;
-using VirtualVessel.UI.Voice;
 
 namespace VirtualVessel.Voice.Tests
 {

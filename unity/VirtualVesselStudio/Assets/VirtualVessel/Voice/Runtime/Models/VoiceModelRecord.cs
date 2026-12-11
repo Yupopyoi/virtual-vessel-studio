@@ -1,5 +1,4 @@
 using System.Collections.Generic;
-using VirtualVessel.UI.Voice;
 
 namespace VirtualVessel.Voice.Models
 {

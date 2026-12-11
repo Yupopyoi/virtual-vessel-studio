@@ -3,7 +3,7 @@ using System.Threading.Tasks;
 using VirtualVessel.Core.State;
 using VirtualVessel.ProjectData.Records;
 
-namespace VirtualVessel.UI.Voice
+namespace VirtualVessel.Voice
 {
     public enum VoiceConversionState
     {

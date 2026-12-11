@@ -1,7 +1,6 @@
 using System;
 using System.Runtime.InteropServices;
 using System.Text;
-using VirtualVessel.UI.Streaming;
 using VirtualVessel.Video.Recording;
 
 namespace VirtualVessel.Streaming

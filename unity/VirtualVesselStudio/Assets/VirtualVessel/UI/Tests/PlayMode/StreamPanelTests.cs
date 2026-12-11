@@ -9,11 +9,11 @@ using UnityEngine.TestTools;
 using UnityEngine.UIElements;
 using VirtualVessel.Core.State;
 using VirtualVessel.Core.Time;
+using VirtualVessel.Streaming;
 using VirtualVessel.UI.Controls;
 using VirtualVessel.UI.Screens;
-using VirtualVessel.UI.Streaming;
-using VirtualVessel.UI.VoiceLab;
 using Object = UnityEngine.Object;
+using VirtualVessel.VoiceLab;
 
 namespace VirtualVessel.UI.Tests
 {

@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.IO;
 using NUnit.Framework;
 using VirtualVessel.ProjectData.Records;
+using VirtualVessel.Voice;
 using VirtualVessel.VoiceLab.Design;
 using VirtualVessel.VoiceLab.Training;
 
@@ -99,7 +100,7 @@ namespace VirtualVessel.VoiceLab.Tests
         [Test]
         public void TheFinishChosenInStep4_IsKeptWithTheRun_AndHandedToTheVoice()
         {
-            var tone = new UI.Voice.VoiceTone(1f, 2f, 3f, 4f);
+            var tone = new Voice.VoiceTone(1f, 2f, 3f, 4f);
             TrainingRun run = _runs.Create(Design()).Value;
 
             TrainingRun toned = run.WithTone(Voice.Models.ToneValues.From(tone));

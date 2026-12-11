@@ -3,6 +3,7 @@ using UnityEngine.UIElements;
 using VirtualVessel.UI.Controls;
 using VirtualVessel.UI.Localization;
 using VirtualVessel.UI.VoiceLab;
+using VirtualVessel.Voice;
 
 namespace VirtualVessel.UI.Voice
 {

@@ -6,7 +6,7 @@ using VirtualVessel.UI.Controls;
 using VirtualVessel.UI.Dialogs;
 using VirtualVessel.UI.Localization;
 using VirtualVessel.ProjectData.Records;
-using VirtualVessel.UI.Voice;
+using VirtualVessel.Voice;
 
 namespace VirtualVessel.UI.Screens
 {

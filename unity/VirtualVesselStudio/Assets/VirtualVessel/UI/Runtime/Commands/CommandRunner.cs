@@ -2,6 +2,7 @@ using System;
 using System.Threading;
 using System.Threading.Tasks;
 using UnityEngine;
+using VirtualVessel.Core.Errors;
 using VirtualVessel.Diagnostics.Logging;
 using VirtualVessel.UI.Controls;
 using VirtualVessel.UI.Localization;

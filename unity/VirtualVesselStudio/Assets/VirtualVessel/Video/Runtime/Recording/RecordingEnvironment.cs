@@ -3,7 +3,6 @@ using System.Runtime.InteropServices;
 using UnityEngine;
 using VirtualVessel.Core.State;
 using VirtualVessel.Core.Time;
-using VirtualVessel.UI.Recording;
 
 namespace VirtualVessel.Video.Recording
 {

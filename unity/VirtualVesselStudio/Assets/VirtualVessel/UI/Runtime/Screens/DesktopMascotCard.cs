@@ -5,7 +5,7 @@ using VirtualVessel.Avatar;
 using VirtualVessel.UI.Binding;
 using VirtualVessel.UI.Controls;
 using VirtualVessel.UI.Localization;
-using VirtualVessel.UI.Mascot;
+using VirtualVessel.Video.Mascot;
 
 namespace VirtualVessel.UI.Screens
 {

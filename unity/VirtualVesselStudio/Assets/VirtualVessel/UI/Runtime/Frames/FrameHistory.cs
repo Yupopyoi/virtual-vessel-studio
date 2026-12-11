@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using VirtualVessel.Core.Geometry;
+using VirtualVessel.Stage;
 
 namespace VirtualVessel.UI.Frames
 {

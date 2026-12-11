@@ -8,10 +8,12 @@ using UnityEngine.TestTools;
 using UnityEngine.UIElements;
 using VirtualVessel.Core.Geometry;
 using VirtualVessel.Core.State;
+using VirtualVessel.Stage;
 using VirtualVessel.UI.Controls;
 using VirtualVessel.UI.Frames;
 using VirtualVessel.UI.Localization;
 using VirtualVessel.UI.Preview;
+using VirtualVessel.Video;
 
 namespace VirtualVessel.UI.Tests
 {

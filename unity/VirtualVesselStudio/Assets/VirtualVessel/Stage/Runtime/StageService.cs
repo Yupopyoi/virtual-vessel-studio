@@ -11,8 +11,6 @@ using VirtualVessel.Core.Time;
 using VirtualVessel.Diagnostics.Logging;
 using VirtualVessel.ProjectData.Config;
 using VirtualVessel.Core.State;
-using VirtualVessel.UI.Frames;
-using VirtualVessel.UI.Lighting;
 using VirtualVessel.Video;
 
 namespace VirtualVessel.Stage
