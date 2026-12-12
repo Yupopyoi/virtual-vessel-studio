@@ -125,7 +125,8 @@ flowchart LR
 | `FingerPose` | Class | One hand's finger angles: the bend at each joint and the spread. Reused every frame (7.5) |
 | `FingerRetargeting` | Static class | Finger angles from the tracked hand, and the finger bones' rotations from them (pure functions, 7.5). `FingerRest` holds the model's hand in the reference pose |
 | `SteadyMotion` | Class | The upper body's last step: how fast the arm bones may turn (7.8) |
-| `ClearanceMotion` | Class | Keeping the arms out over time: remembers each limb's side and eases the added turn in and out (7.6) |
+| `ClearanceMotion` | Class | Keeping the arms out over time: remembers each limb's side and follows the added turn (7.6, 7.11) |
+| `AddedTurnMotion` | Class | Follows what is added to the tracked arms as a critically damped spring, the tracked motion shown at once (7.11) |
 | `PlacedPart` | Struct | The head (an ellipsoid) or a part of the torso (an elliptic cylinder) this frame, and whether an arm's capsule reaches into it (pure functions, 7.6) |
 | `ArmSide` | Struct | Each of the avatar's arms: its bones (`UpperBodyBone`, `AvatarBone`) and the tracked joints of the same name. Keeps choosing bones by side in one place |
 | `ExpressionCurve` | Struct | The response curve from a value to an expression weight (7.4) |
@@ -689,7 +690,7 @@ Only directions are carried over (7.1), so on an avatar built differently from t
 - Front or back: the limb turns forward when its end is in front of the center of the part entered, else back. The side is kept until the end moves more than 5 cm to the other side (`ArmClearance.ClearanceSides`); the other side is tried only when the first cannot clear. The least angle is found by halving (12 times).
 - 2D (tracking detailed design 8.6): the arms always go in front of the body (`frontOnly`).
 - Limits: up to 60°, and no closer than 5° to the camera's axis. A head the shoulder is in, or a part the elbow is in, is left out.
-- Timing (`ClearanceMotion`): the turn added eases with a time constant of 0.08 s; the tracked motion itself is followed without delay.
+- Timing (`ClearanceMotion`): the turn added is followed over time, coming about two thirds of the way in 0.16 s (7.11); the tracked motion itself is followed without delay.
 - The head and the torso's parts move with the torso's rotation and the head's turn (`FaceTarget.Head`). `AvatarController` applies it to `BodyMotion`'s output every frame; `AvatarController.Body` is the pose after it.
 - Known limits: poses depth alone cannot clear (a forearm crossing over the head) stay inside; when the side changes, the arm moves over 0.1–0.2 s; the arms are not kept out of the lower legs; clothes skinned to the lower legs are not measured; a tail on the hips widens the bands behind them.
 
@@ -754,7 +755,7 @@ Pointing the bones alone (7.1) puts the hand of an avatar built differently from
 
 - An arm hanging relaxed beside the body is straight, so it stays as tracked: with the person's share, the hand of an avatar with longer arms would be pulled up and the elbow bent.
 - Not for a body tracked without depth (2D, tracking detailed design 8.6): how far a hand is in front of the body is not known.
-- Order: `AvatarController` turns the hands (7.7), places the hands, keeps the arms out of the body and each other (7.6), and limits how fast they turn (7.8). Placing first lets the clearance keep a placed hand from sinking in.
+- Order: `AvatarController` turns the hands (7.7), places the hands (what placing adds followed over time, 7.11), keeps the arms out of the body and each other (7.6), and limits how fast they turn (7.8). Placing first lets the clearance keep a placed hand from sinking in.
 - When the hips are out of the camera image, as on the user's recording, their place is the typical share; with the hands out of it too, the elbows and wrists are MediaPipe's guess, which no placement can make right. The README and the camera's help ask for the waist in view to fold the arms or put the hands on the hips.
 - Folded arms and hands on the hips (`ArmContact`; the user's decision, 2026-12-09): in both, MediaPipe guesses the wrists it cannot see. On the user's recording of 2026-12-09 folded wrists met in the middle of the belly instead of reaching the other elbow, hands on the hips were 15 to 20 cm behind the body, and the hands were found on 0 to 70% of those frames. So these poses are told from the arms, eased like the conditions above, and the wrists go where the pose puts them:
   - Folded (both arms, the lesser of the two): bent, the forearm pointing in toward the middle (from 0.1 to 0.3 of its direction), the wrist in front (0.1 to 0.3 of the shoulder width), below the shoulders and above the hips, and not out on its own side. The wrist reaches at least 0.3 of the shoulder width past the middle, toward the other elbow.
@@ -763,6 +764,16 @@ Pointing the bones alone (7.1) puts the hand of an avatar built differently from
 - Pure functions with no allocation; a few vectors and rotations per arm a frame.
 
 Measurements: [decisions/avatar-motion.md](../decisions/avatar-motion.md) (7.6, 7.10).
+
+### 7.11 Following What Is Added to the Tracked Arms (AddedTurnMotion)
+
+Keeping the arms out of the body (7.6) and placing a hand near it (7.10) add a turn to the tracked arms, and what they add changes at once: a fold is recognised within a few frames, an arm sliding off a part is let go, the side an arm is moved to changes. Eased by a share of the way each frame, the added turn set off at full speed each time, and on the user's recording "1213" (2026-12-13) an arm moved up to 8 cm a frame more than it was tracked, and an unseen hand turned up to 68° a frame going from a fold to the hips. The user felt fast swings as motion "snapping in" (2026-12-11).
+
+- Only what is added is followed over time; the tracked motion itself is shown at once. Each arm bone's added turn (shown = added × tracked) moves like a critically damped spring toward the new one (`AddedTurnMotion.Follow`, pure, solved exactly so any frame time is stable): it starts and stops moving smoothly, never overshoots, and ends exactly on the turn once within 0.01° and nearly still, so a still arm ends just clear.
+- Speed, as the time to come about two thirds of the way: keeping out of the body 0.16 s (`ClearanceMotion.FollowSeconds`), placing the hands 0.12 s (`AvatarController.PlacementFollowSeconds`). On the first frame, at once.
+- An unseen hand's fingers going from a fold to the hips blend the two shapes by their shares instead of switching where they are equal (`ArmContact.Fingers`).
+- Measured on the recordings with the sample MMD model (the probe of 7.10; [decisions/avatar-motion.md](../decisions/avatar-motion.md)): frames where the shown wrist moved more than 2 cm beyond the tracked one went from 39 / 102 (left / right) to 0 / 3 on "1213", from 7 / 20 to 0 / 1 on "1209", and from 18 / 19 to 12 / 9 on "1208"; the largest turn of an unseen hand in a frame from 68° to 18°. The arms take a little longer to be pushed out, so in folds the forearms come closer (forearms within 2 cm of each other's axis on "1208": 64 → 278 frames, mostly a hand tucked under the other arm, which looked as before in renders).
+- Nothing is allocated per frame: six turns and velocities per follower.
 
 ---
 
@@ -885,6 +896,8 @@ public sealed class AvatarSettings
 | Hardware | Camera, MediaPipe, and avatar connected and checked visually (demo branch) |
 | Performance | Loading time and the longest frame; per-frame application time |
 
+Tests for following what is added to the arms (2026-12-13): `AddedTurnMotionTests` (EditMode: a new turn starts slowly, two thirds of the way after its time however the frames fall, no overshoot and ending exactly on the turn, a turn reversed midway slows instead of leaping back, the tracked motion shown at once), `ArmContactTests.AnUnseenHand_GoingFromAFoldToTheHips_BlendsItsFingers_WithoutSwitching`.
+
 Tests for how fast the arms turn (2026-10-24): `SteadyMotionTests` (EditMode: a turn within the limits is taken whole; where a bone points and its twist are each held to their limits; the torso is not held), `VrmRecordingTests.Body_OnTheRecordings_MovesSteadily` (Explicit: on the developer's recordings, each bone's largest turn in a frame, how often past 15°, the shake, and the worst moments with tracking's turn alone).
 
 Tests for the fingers (2026-10-24): `FingerTests` (EditMode: an open hand is straight; a fist bends each joint within its limit and folds the thumb; the spread is toward the thumb on either hand and within its limit; a hand not seen is not measured; the fingers bend into the palm and the thumb across it on either hand, a tucked thumb lying on the palm without going out in front of it or back toward the wrist, joints carrying their parent's turn and turning with the hand; a lost hand holds its fingers, then closes them loosely), `VrmLoaderTests.Fingers_CloseTheModelsOwnHand` (PlayMode, Explicit: a fist turns the model's own index finger into its palm), and `VrmRecordingTests.Body_OnTheRecordings_MovesSteadily`, which also measures the fingers.
@@ -950,7 +963,7 @@ Assets/VirtualVessel/Avatar/
 │  ├─ Pose/                 AvatarRestPose, HeadPose, PoseRetargeting, BodyTarget, ArmSide, AvatarBodyShape, ArmClearance, ArmPlacement, ArmContact, PoseChain, PlacedPart, HandRetargeting,
 │  │                        FingerPose, FingerRetargeting
 │  ├─ Expression/           ExpressionCurve, ExpressionMapping, FaceFeatures, ExpressionController, ExpressionSignal, FaceTarget, FaceTuning, FacePart, FacePartProfile
-│  └─ Runtime/              AvatarController, FaceMotion, BodyMotion, HandMotion, ClearanceMotion, SteadyMotion, MotionTiming,
+│  └─ Runtime/              AvatarController, FaceMotion, BodyMotion, HandMotion, ClearanceMotion, AddedTurnMotion, SteadyMotion, MotionTiming,
 │                           ObservationClock, FrameClock
 ├─ Vrm/                                       VirtualVessel.Avatar.Vrm (the only assembly that references UniVRM's VRM loading; SpringBones/, Vrchat/, and Mmd/ use only its SpringBone jobs)
 │  ├─ VrmAvatarLoader.cs

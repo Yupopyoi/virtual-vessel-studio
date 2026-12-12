@@ -125,7 +125,8 @@ flowchart LR
 | `FingerPose` | Class | 片手の指の角度：関節ごとの曲げと開き。毎Frame使い回す（7.5） |
 | `FingerRetargeting` | Static Class | トラッキングの手から指の角度を求め、そこから指の骨の回転を求める（純粋関数、7.5）。`FingerRest`は基準の姿勢でのモデルの手を持つ |
 | `SteadyMotion` | Class | 上半身の最後の段：腕の骨の回る速さの上限（7.8） |
-| `ClearanceMotion` | Class | 腕を出す処理の時間の扱い：前後の側を覚え、回した分をなめらかに出し入れする（7.6） |
+| `ClearanceMotion` | Class | 腕を出す処理の時間の扱い：前後の側を覚え、足した回転を時間で追う（7.6、7.11） |
+| `AddedTurnMotion` | Class | トラッキングした腕に足した分を臨界減衰のばねとして追う。トラッキングした動きはすぐに表示する（7.11） |
 | `PlacedPart` | Struct | そのFrameの頭（楕円体）や胴の部分（楕円柱）と、腕のカプセルとの当たり（純粋関数、7.6） |
 | `ArmSide` | Struct | アバターの左右の腕ごとの骨（`UpperBodyBone`、`AvatarBone`）と、同じ名前の観測の関節。左右で骨を選ぶ処理を1か所にまとめる |
 | `ExpressionCurve` | Struct | 値から表情の重みへの応答の曲線（7.4） |
@@ -689,7 +690,7 @@ VRMには、作者がアバターの使い方の条件を書く（アバター�
 - 前か後ろか：手足の先が入った部分の中心より前なら前へ、後ろなら後ろへ回す。選んだ側は、先が反対側へ5cmより大きく動くまで保つ（`ArmClearance.ClearanceSides`）。反対側を試すのは、最初の側で外に出られないときだけである。最小の角度は二分（12回）で求める。
 - 2D（Tracking詳細設計8.6）では、腕はいつも体の前へ出す（`frontOnly`）。
 - 上限：60°まで、カメラの軸に5°より近づけない。肩が入っている頭、肘が入っている部分は除く。
-- 時間（`ClearanceMotion`）：足した回転は時定数0.08秒でなめらかに変える。トラッキングした動きそのものは遅らせない。
+- 時間（`ClearanceMotion`）：足した回転は時間で追い、0.16秒で約3分の2まで進む（7.11）。トラッキングした動きそのものは遅らせない。
 - 頭と胴の各部は、胴の回転と頭の向き（`FaceTarget.Head`）とともに動く。`AvatarController`が毎Frame`BodyMotion`の出力に適用する。`AvatarController.Body`はその後の姿勢である。
 - 分かっている限界：奥行きだけでは外に出られない姿勢（頭の上を横切る前腕等）は中に残る。側が替わると、腕は0.1〜0.2秒かけて反対側へ動く。すねからは避けない。すねにSkinされた服は測らない。腰に付いた尻尾は、帯を後ろへ広げる。
 
@@ -754,7 +755,7 @@ VRMには、作者がアバターの使い方の条件を書く（アバター�
 
 - 体の横に力を抜いて垂らした腕は真っすぐなので、トラッキングのままにする。本人の割合に合わせると、腕の長いアバターでは手が引き上げられて肘が曲がるからである。
 - 奥行きのない体のトラッキング（2D、Tracking詳細設計8.6）では使わない。手が体からどれだけ前にあるか分からないからである。
-- 順番：`AvatarController`は、手を回し（7.7）、手を置き、腕を体と互いから避け（7.6）、回る速さを抑える（7.8）。先に置くので、置いた手が体に入らないよう、当たりの回避が後で直す。
+- 順番：`AvatarController`は、手を回し（7.7）、手を置き（置いて足した分は時間で追う、7.11）、腕を体と互いから避け（7.6）、回る速さを抑える（7.8）。先に置くので、置いた手が体に入らないよう、当たりの回避が後で直す。
 - 利用者の記録のように腰がカメラに映らないときは、腰の位置は標準の割合とする。手も映らないと、肘と手首はMediaPipeの推測になり、どう置いても正しくならない。READMEとカメラのヘルプで、腕を組んだり腰に手を当てたりするときは腰まで映すよう案内する。
 - 腕組みと腰に当てた手（`ArmContact`、利用者の決定、2026-12-09）：どちらも、MediaPipeは見えない手首を推測する。利用者の2026-12-09の記録では、組んだ手首は反対の肘まで届かずお腹の中央で合わさり、腰に当てた手は体より15〜20cm後ろにあり、手はそのFrameの0〜70%でしか見つからなかった。そこで腕からこの姿勢を見分け（上の条件と同じくなめらかに効かせる）、手首を姿勢の置く場所へ置く。
   - 腕組み（両腕。2本の小さいほう）：曲がり、前腕が中央へ向き（向きの0.1から0.3）、手首が前にあり（肩幅の0.1から0.3）、肩より下で腰より上にあり、自分の側へ出ていない。手首は中央を肩幅の0.3以上越え、反対の肘へ向かう。
@@ -763,6 +764,16 @@ VRMには、作者がアバターの使い方の条件を書く（アバター�
 - メモリを確保しない純粋関数で、1Frameに腕ごと数個のベクトルと回転の計算である。
 
 測定：[decisions/avatar-motion.md](../decisions/avatar-motion.md)（7.6、7.10）。
+
+### 7.11 トラッキングした腕に足した分を時間で追う（AddedTurnMotion）
+
+腕を体から出すこと（7.6）と、手を体の近くへ置くこと（7.10）は、トラッキングした腕に回転を足す。足す回転は一度に変わる。腕組みは数Frameで認識され、体の部分から外れた腕は放され、腕を出す側も変わる。1Frameごとに残りの一定の割合だけ近づける方法では、変わるたびに最大の速さで動き出した。利用者の記録「1213」（2026-12-13）では、腕がトラッキングより1Frameに最大8cm多く動き、見えない手は腕組みから腰へ移るときに1Frameに最大68°回った。利用者は速い振りを「急に反映される」と感じていた（2026-12-11）。
+
+- 時間で追うのは足した分だけで、トラッキングした動きそのものはすぐに表示する。腕の骨ごとの足した回転（表示 = 足した回転 × トラッキング）は、臨界減衰のばねのように新しい回転へ向かう（`AddedTurnMotion.Follow`、純粋関数。厳密に解くので、どのFrame時間でも安定する）。動き出しと止まりがなめらかで、行き過ぎず、0.01°以内でほぼ止まったらその回転にちょうど合わせる。止まった腕は体のぎりぎり外で止まる。
+- 速さ（約3分の2まで進む時間）：体から出す回転は0.16秒（`ClearanceMotion.FollowSeconds`）、手を置く回転は0.12秒（`AvatarController.PlacementFollowSeconds`）。最初のFrameはすぐに合わせる。
+- 見えない手の指は、腕組みから腰へ移るとき、2つの形をそれぞれの割合で混ぜる。等しくなったところで切り替えない（`ArmContact.Fingers`）。
+- 記録とサンプルのMMDモデルで計測した（7.10の計測用のプローブ。[decisions/avatar-motion.md](../decisions/avatar-motion.md)）。表示の手首がトラッキングより2cmを超えて多く動いたFrameは、「1213」で39 / 102（左 / 右）から0 / 3、「1209」で7 / 20から0 / 1、「1208」で18 / 19から12 / 9になった。見えない手の1Frameの最大の回転は68°から18°になった。腕を出すのが少し遅れるため、腕組みでは前腕どうしが近づく（「1208」で前腕の軸どうしが2cm以内のFrameが64から278。主に、もう一方の腕の下へ入れた手で、描画では前と同じに見えた）。
+- 毎Frameの確保はない。1つの追従につき6つの回転と速度を持つ。
 
 ---
 
@@ -885,6 +896,8 @@ public sealed class AvatarSettings
 | 実機 | カメラ、MediaPipe、アバターをつないで目視で確かめる（デモブランチ） |
 | 性能 | 読み込みの時間と最も長いFrame、毎Frameの適用の時間 |
 
+腕に足した分を時間で追うTest（2026-12-13）：`AddedTurnMotionTests`（EditMode。新しい回転はゆっくり動き出す、Frameの刻みによらず決めた時間で約3分の2まで進む、行き過ぎずにちょうどその回転で止まる、途中で逆向きになっても跳ね戻らずに減速する、トラッキングした動きはすぐに表示する）、`ArmContactTests.AnUnseenHand_GoingFromAFoldToTheHips_BlendsItsFingers_WithoutSwitching`。
+
 腕の回る速さの上限のTest（2026-10-24）：`SteadyMotionTests`（EditMode。上限内の回転はそのまま、向きとねじれをそれぞれの上限で止める、胴は止めない）、`VrmRecordingTests.Body_OnTheRecordings_MovesSteadily`（Explicit。開発者の記録で、骨ごとの1Frameの最大の回転、15°を超えた回数、揺れ、最悪の瞬間とトラッキングだけの回転）。
 
 指のTest（2026-10-24）：`FingerTests`（EditMode。開いた手はまっすぐ、握りこぶしは関節ごとに上限内で曲がり親指を倒す、開きは左右の手とも親指の側で上限内、見えない手は測らない、指は左右の手とも手のひらの側へ・親指は手のひらを横切って曲がり、握り込んだ親指は手のひらの前へ出ず手首の方へも折れずに手のひらの上に収まり、関節は親の回転を引き継ぎ手とともに回る、見失った手は指を保ってから軽く握る）、`VrmLoaderTests.Fingers_CloseTheModelsOwnHand`（PlayMode、Explicit。握りこぶしでモデル自身の人差し指が手のひらへ向く）、`VrmRecordingTests.Body_OnTheRecordings_MovesSteadily`（指も測る）。
@@ -950,7 +963,7 @@ Assets/VirtualVessel/Avatar/
 │  ├─ Pose/                 AvatarRestPose, HeadPose, PoseRetargeting, BodyTarget, ArmSide, AvatarBodyShape, ArmClearance, ArmPlacement, ArmContact, PoseChain, PlacedPart, HandRetargeting,
 │  │                        FingerPose, FingerRetargeting
 │  ├─ Expression/           ExpressionCurve, ExpressionMapping, FaceFeatures, ExpressionController, ExpressionSignal, FaceTarget, FaceTuning, FacePart, FacePartProfile
-│  └─ Runtime/              AvatarController, FaceMotion, BodyMotion, HandMotion, ClearanceMotion, SteadyMotion, MotionTiming,
+│  └─ Runtime/              AvatarController, FaceMotion, BodyMotion, HandMotion, ClearanceMotion, AddedTurnMotion, SteadyMotion, MotionTiming,
 │                           ObservationClock, FrameClock
 ├─ Vrm/                                       VirtualVessel.Avatar.Vrm（UniVRMのVRMの読み込みを参照する唯一のAssembly。SpringBones/、Vrchat/、Mmd/はSpringBoneのJobだけを使う）
 │  ├─ VrmAvatarLoader.cs
