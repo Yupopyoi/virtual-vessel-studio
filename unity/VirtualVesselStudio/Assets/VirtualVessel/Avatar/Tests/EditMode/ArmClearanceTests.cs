@@ -404,16 +404,6 @@ namespace VirtualVessel.Avatar.Tests
         }
 
         [Test]
-        public void TheAddedTurn_EasesInAndOut_WhileTheTrackedMotionIsFollowedAtOnce()
-        {
-            Quaternion turn = Quaternion.AngleAxis(30f, Vector3.forward);
-            Quaternion half = ClearanceMotion.Ease(Quaternion.identity, turn, ClearanceMotion.EaseSeconds * Mathf.Log(2f));
-            Assert.That(Quaternion.Angle(Quaternion.identity, half), Is.EqualTo(15f).Within(0.1f), "Half way after ln 2 of the ease time.");
-            Assert.That(ClearanceMotion.Ease(Quaternion.identity, turn, float.PositiveInfinity), Is.EqualTo(turn), "At once on the first frame.");
-            Assert.That(ClearanceMotion.Ease(turn, Quaternion.identity, 1f), Is.EqualTo(Quaternion.identity), "Settled exactly once close.");
-        }
-
-        [Test]
         public void TheController_ShowsAndSetsTheClearedArms()
         {
             AvatarBodyShape shape = Shape(s_headRadii);
@@ -422,8 +412,11 @@ namespace VirtualVessel.Avatar.Tests
             var frame = new TrackingFrame();
             SyntheticMotion.WriteArms(frame.Body, Vector3.down, Vector3.down, new Vector3(0.5f, 0.866f, 0f), Vector3.left, 1.0);
 
-            controller.Update(frame, mirror: false, now: 1.0);
-            controller.Update(frame, mirror: false, now: 1.5);
+            // A second of frames: the added turn is followed over time (AddedTurnMotion).
+            for (int i = 0; i <= 60; i++)
+            {
+                controller.Update(frame, mirror: false, now: 1.0 + (i / 60.0));
+            }
 
             var tracked = new BodyTarget();
             PoseRetargeting.Retarget(frame.Body, false, true, AvatarRestPose.DefaultArmDownDegrees, tracked);

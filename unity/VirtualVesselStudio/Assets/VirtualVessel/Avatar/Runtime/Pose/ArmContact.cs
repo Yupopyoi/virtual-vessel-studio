@@ -85,13 +85,18 @@ namespace VirtualVessel.Avatar
         /// Writes into <paramref name="into"/> the fingers of the hand of <paramref name="left"/>: as
         /// <paramref name="shown"/> gives them, turned toward holding the other arm (<see cref="Holding"/>) or
         /// lying flat on the hips (<see cref="Flat"/>) as far as the arm rests there and the hand is not seen.
+        /// An arm moving from one to the other, from folded to a hand on the hip, blends the two by their
+        /// shares, rather than switching where they are equal. <paramref name="into"/> must not be
+        /// <paramref name="shown"/>.
         /// </summary>
         public static void Fingers(ArmContacts contacts, bool left, float handPresence, FingerPose shown, FingerPose into)
         {
             float folded = left ? contacts.LeftFolded : contacts.RightFolded;
             float hips = left ? contacts.LeftHips : contacts.RightHips;
             float weight = Mathf.Max(folded, hips) * (1f - Mathf.Clamp01(handPresence));
-            FingerPose.Lerp(shown, folded >= hips ? Holding : Flat, weight, into);
+            float flat = folded + hips > 0f ? hips / (folded + hips) : 0f;
+            FingerPose.Lerp(Holding, Flat, flat, into);
+            FingerPose.Lerp(shown, into, weight, into);
         }
 
         /// <summary>Fingers curled around the other arm.</summary>

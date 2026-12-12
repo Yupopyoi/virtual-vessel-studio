@@ -14,6 +14,9 @@ namespace VirtualVessel.Avatar
     /// <remarks>Main thread only; allocates nothing per frame.</remarks>
     public sealed class AvatarController
     {
+        /// <summary>How fast a hand placed near the body (7.10) follows: after this long, about two thirds of the way.</summary>
+        public const float PlacementFollowSeconds = 0.12f;
+
         private readonly IAvatarRig _rig;
         private readonly AvatarBodyShape _shape;
         private readonly bool _hasNeck;
@@ -23,6 +26,8 @@ namespace VirtualVessel.Avatar
         private readonly BodyMotion _body;
         private readonly HandMotion _hands = new HandMotion();
         private readonly BodyTarget _withHands = new BodyTarget();
+        private readonly BodyTarget _placedTarget = new BodyTarget();
+        private readonly AddedTurnMotion _placement = new AddedTurnMotion(PlacementFollowSeconds);
         private readonly FingerPose _leftShownFingers = new FingerPose();
         private readonly FingerPose _rightShownFingers = new FingerPose();
         private ArmContacts _contacts;
@@ -115,13 +120,19 @@ namespace VirtualVessel.Avatar
             HandRetargeting.Apply(ArmSide.Right, _hands.RightPalm, _hands.RightPresence, _withHands);
             if (!armsInFront)
             {
-                _contacts = ArmPlacement.Place(_shape, _withHands, Tracked(_body.LeftArmPresence), Tracked(_body.RightArmPresence), _withHands);
-                ArmContact.ApplyHands(_contacts, _hands.LeftPresence, _hands.RightPresence, _withHands);
+                _contacts = ArmPlacement.Place(_shape, _withHands, Tracked(_body.LeftArmPresence), Tracked(_body.RightArmPresence), _placedTarget);
+                ArmContact.ApplyHands(_contacts, _hands.LeftPresence, _hands.RightPresence, _placedTarget);
             }
             else
             {
                 _contacts = default;
+                _placedTarget.CopyFrom(_withHands);
             }
+
+            // Placing moves a hand as soon as a fold or a hand on the hips is recognised; what it adds is
+            // followed over time, so the hand glides there (7.11).
+            _placement.Update(_withHands, _placedTarget, now, _placedTarget);
+            _withHands.CopyFrom(_placedTarget);
 
             Quaternion neck = HeadPose.Neck(_withHands.TorsoTop, face.Head);
             _clearance.Update(_withHands, neck, face.Head, armsInFront, now);

@@ -106,6 +106,24 @@ namespace VirtualVessel.Avatar.Tests
             Assert.That(into.Values, Is.EqualTo(shown.Values).Within(1e-3f));
         }
 
+        [Test]
+        public void AnUnseenHand_GoingFromAFoldToTheHips_BlendsItsFingers_WithoutSwitching()
+        {
+            var shown = new FingerPose();
+            shown.CopyFrom(FingerPose.Relaxed);
+            var below = new FingerPose();
+            var above = new FingerPose();
+
+            // Just either side of folded and on the hips being equal.
+            ArmContact.Fingers(new ArmContacts(0.501f, 0.501f, 0.499f, 0.499f), true, 0f, shown, below);
+            ArmContact.Fingers(new ArmContacts(0.499f, 0.499f, 0.501f, 0.501f), true, 0f, shown, above);
+
+            for (int i = 0; i < below.Values.Length; i++)
+            {
+                Assert.That(above.Values[i], Is.EqualTo(below.Values[i]).Within(0.2f), $"Angle {i}.");
+            }
+        }
+
         private static Vector3 Mirror(Vector3 value)
         {
             return new Vector3(-value.x, value.y, value.z);
