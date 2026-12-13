@@ -15,7 +15,7 @@ namespace VirtualVessel.Avatar
     public sealed class AvatarController
     {
         /// <summary>How fast a hand placed near the body (7.10) follows: after this long, about two thirds of the way.</summary>
-        public const float PlacementFollowSeconds = 0.12f;
+        public const float PlacementFollowSeconds = 0.16f;
 
         private readonly IAvatarRig _rig;
         private readonly AvatarBodyShape _shape;
@@ -124,14 +124,14 @@ namespace VirtualVessel.Avatar
                 // the resting palm and the wrist is not wrung (7.10).
                 float leftWeight = Tracked(_body.LeftArmPresence);
                 float rightWeight = Tracked(_body.RightArmPresence);
-                _contacts = ArmPlacement.Contacts(_shape, _body.Current, leftWeight, rightWeight);
+                _contacts = ArmPlacement.Contacts(_shape, _body.Current, leftWeight, rightWeight, _contacts.FrontArm);
                 Quaternion torso = _body.Current.TorsoTop;
                 (Quaternion leftPalm, float leftPresence) = ArmContact.RestingPalm(_contacts, true, _hands.LeftPalm, _hands.LeftPresence, torso);
                 (Quaternion rightPalm, float rightPresence) = ArmContact.RestingPalm(_contacts, false, _hands.RightPalm, _hands.RightPresence, torso);
                 _placedTarget.CopyFrom(_body.Current);
                 HandRetargeting.Apply(ArmSide.Left, leftPalm, leftPresence, _placedTarget);
                 HandRetargeting.Apply(ArmSide.Right, rightPalm, rightPresence, _placedTarget);
-                ArmPlacement.Place(_shape, _placedTarget, leftWeight, rightWeight, _placedTarget);
+                ArmPlacement.Place(_shape, _placedTarget, leftWeight, rightWeight, _placedTarget, _contacts.FrontArm);
             }
             else
             {

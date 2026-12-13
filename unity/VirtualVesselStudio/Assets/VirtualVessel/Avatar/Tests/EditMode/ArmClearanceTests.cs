@@ -120,10 +120,12 @@ namespace VirtualVessel.Avatar.Tests
         }
 
         [Test]
-        public void TheForearmInFront_TurnsAtTheElbow_WhenThatClears()
+        public void TheArmInFront_ComesForwardAtTheShoulder_ItsForearmStillAcross()
         {
             // The left forearm across the chest, its hand over the right forearm near the right elbow; the
-            // forearms themselves apart. A person's forearm in front lies over the other arm from its elbow.
+            // forearms themselves apart. A person's folded arm in front comes forward from the shoulder, its
+            // forearm still across: turned at the elbow, the forearm would be shortened on the camera's image
+            // and draw its wrist back to its own side.
             AvatarBodyShape shape = Shape(s_headRadii);
             BodyTarget pose = Arms(
                 new Vector3(0f, -0.9f, 0.6f), new Vector3(1f, 0f, 0f),
@@ -135,9 +137,10 @@ namespace VirtualVessel.Avatar.Tests
 
             Assert.That(sides.Crossing, Is.EqualTo(1));
             Assert.That(ArmClearance.Crosses(shape, cleared, Quaternion.identity, Quaternion.identity), Is.False);
-            AssertSame(cleared[UpperBodyBone.LeftUpperArm], ClearedAlone(shape, pose)[UpperBodyBone.LeftUpperArm], "The elbow stays.");
-            Assert.That((cleared[UpperBodyBone.LeftLowerArm] * Vector3.left).z, Is.GreaterThan((pose[UpperBodyBone.LeftLowerArm] * Vector3.left).z), "The forearm comes forward.");
-            AssertSeenAlike(cleared, pose, UpperBodyBone.LeftLowerArm);
+            Assert.That((cleared[UpperBodyBone.LeftUpperArm] * Vector3.left).z, Is.GreaterThan((ClearedAlone(shape, pose)[UpperBodyBone.LeftUpperArm] * Vector3.left).z), "The elbow comes forward.");
+            AssertSeenAlike(cleared, pose, UpperBodyBone.LeftUpperArm);
+            Vector3 forearm = cleared[UpperBodyBone.LeftLowerArm] * Vector3.left;
+            Assert.That(forearm.x, Is.GreaterThan(0.99f), "The forearm still points straight across.");
         }
 
         [Test]

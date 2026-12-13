@@ -170,16 +170,23 @@ namespace VirtualVessel.Avatar
         }
     }
 
-    /// <summary>How much each arm is folded or on the hips (<see cref="ArmContact"/>), 0 to 1.</summary>
+    /// <summary>
+    /// How much each arm is folded or on the hips (<see cref="ArmContact"/>), 0 to 1, and which folded arm
+    /// is in front.
+    /// </summary>
     public readonly struct ArmContacts
     {
-        public ArmContacts(float leftFolded, float rightFolded, float leftHips, float rightHips)
+        public ArmContacts(float leftFolded, float rightFolded, float leftHips, float rightHips, int frontArm = 0)
         {
             LeftFolded = leftFolded;
             RightFolded = rightFolded;
             LeftHips = leftHips;
             RightHips = rightHips;
+            FrontArm = frontArm;
         }
+
+        /// <summary>Which arm's forearm lies in front in folded arms: 1 left, -1 right, 0 not folded.</summary>
+        public int FrontArm { get; }
 
         public float LeftFolded { get; }
 

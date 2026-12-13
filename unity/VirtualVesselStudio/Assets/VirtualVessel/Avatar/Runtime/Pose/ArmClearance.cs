@@ -352,19 +352,16 @@ namespace VirtualVessel.Avatar
             ArmShape otherThickness = front > 0 ? rightThickness : leftThickness;
             Vector3 otherElbow = other.Shoulder + other.UpperArm;
 
-            // The forearm first, about the elbow, as a person's folded forearm in front lies over the other
-            // arm from its elbow at the side; only when that alone does not clear (the other hand at this
-            // elbow), the upper arm about the shoulder, then the forearm for what is left.
-            var forearm = new CrossTest(moving.Shoulder + moving.UpperArm, Vector3.zero, moving.Forearm, moving.Hand, movingThickness, otherElbow, other.Forearm, other.Hand, otherThickness);
+            // The upper arm first, about the shoulder, carrying the forearm unturned, as a person's folded
+            // arm in front comes forward from the shoulder with its forearm still across; then the forearm,
+            // about the elbow, for what is left. Turning the forearm in depth keeps where it points on the
+            // camera's image but shortens it there, so a forearm turned first drew its wrist back across to
+            // its own side: on the user's recording of folded arms (2026-12-13) by two thirds of the
+            // shoulder width, the folded arms looking like hands laid over each other.
+            var whole = new CrossTest(moving.Shoulder, moving.UpperArm, moving.Forearm, moving.Hand, movingThickness, otherElbow, other.Forearm, other.Hand, otherThickness);
+            Quaternion turn = Turn(whole, 1, frontOnly: true, out _);
+            var forearm = new CrossTest(moving.Shoulder + (turn * moving.UpperArm), Vector3.zero, moving.Forearm, moving.Hand, movingThickness, otherElbow, other.Forearm, other.Hand, otherThickness);
             Quaternion foreTurn = Turn(forearm, 1, frontOnly: true, out _);
-            Quaternion turn = Quaternion.identity;
-            if (forearm.Hits(foreTurn, out _))
-            {
-                var whole = new CrossTest(moving.Shoulder, moving.UpperArm, moving.Forearm, moving.Hand, movingThickness, otherElbow, other.Forearm, other.Hand, otherThickness);
-                turn = Turn(whole, 1, frontOnly: true, out _);
-                forearm = new CrossTest(moving.Shoulder + (turn * moving.UpperArm), Vector3.zero, moving.Forearm, moving.Hand, movingThickness, otherElbow, other.Forearm, other.Hand, otherThickness);
-                foreTurn = Turn(forearm, 1, frontOnly: true, out _);
-            }
 
             into[side.UpperArm] = turn * into[side.UpperArm];
             into[side.LowerArm] = foreTurn * into[side.LowerArm];

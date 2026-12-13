@@ -36,6 +36,29 @@ namespace VirtualVessel.Avatar.Tests
         }
 
         [Test]
+        public void FoldedForearms_LieInFrontOfTheChest_TheOneInFrontFurther_AndItStaysInFront()
+        {
+            AvatarBodyShape shape = Shape();
+            BodyTarget pose = Folded(leftForward: 0.4f, rightForward: 0.3f);
+            var placed = new BodyTarget();
+
+            ArmContacts contacts = ArmPlacement.Place(shape, pose, 1f, 1f, placed);
+
+            // The chest's front is its depth in front of the shoulders here; behind, the forearm's thickness
+            // and a gap out from it; in front, two forearms' thickness and a gap further, as its forearm rises from an elbow nearly as far back.
+            Assert.That(contacts.LeftFolded, Is.GreaterThan(0.99f));
+            Assert.That(contacts.FrontArm, Is.EqualTo(1), "The left wrist is further forward.");
+            Assert.That(LeftWrist(placed).z, Is.EqualTo(ChestDepth + (4f * ForearmRadius) + 0.01f).Within(0.002f));
+            Assert.That(Wrist(placed).z, Is.EqualTo(ChestDepth + ForearmRadius + 0.005f).Within(0.002f));
+
+            // Nearly level, the arm in front stays in front.
+            BodyTarget level = Folded(leftForward: 0.3f, rightForward: 0.32f);
+            Assert.That(ArmPlacement.Contacts(shape, level, 1f, 1f, previousFront: 1).FrontArm, Is.EqualTo(1));
+            Assert.That(ArmPlacement.Contacts(shape, level, 1f, 1f, previousFront: -1).FrontArm, Is.EqualTo(-1));
+            Assert.That(ArmPlacement.Contacts(shape, Folded(leftForward: 0.1f, rightForward: 0.6f), 1f, 1f, previousFront: 1).FrontArm, Is.EqualTo(-1), "Clearly behind, it goes behind.");
+        }
+
+        [Test]
         public void AnArmAwayFromTheBody_OrNotTracked_IsLeftAsItIs()
         {
             AvatarBodyShape shape = Shape();
@@ -102,6 +125,25 @@ namespace VirtualVessel.Avatar.Tests
         private static Vector3 Wrist(BodyTarget pose)
         {
             return new Vector3(0.1f, 1.38f, 0f) + (pose[UpperBodyBone.RightUpperArm] * new Vector3(0.25f, 0f, 0f)) + (pose[UpperBodyBone.RightLowerArm] * new Vector3(0.23f, 0f, 0f));
+        }
+
+        private static Vector3 LeftWrist(BodyTarget pose)
+        {
+            return new Vector3(-0.1f, 1.38f, 0f) + (pose[UpperBodyBone.LeftUpperArm] * new Vector3(-0.25f, 0f, 0f)) + (pose[UpperBodyBone.LeftLowerArm] * new Vector3(-0.23f, 0f, 0f));
+        }
+
+        // Both arms folded: the upper arms down and a little forward, the forearms across the chest, the
+        // forearm of each forward by its own share.
+        private static BodyTarget Folded(float leftForward, float rightForward)
+        {
+            var pose = new BodyTarget();
+            pose[UpperBodyBone.RightUpperArm] = Quaternion.FromToRotation(Vector3.right, new Vector3(0f, -0.9f, 0.44f).normalized);
+            pose[UpperBodyBone.RightLowerArm] = Quaternion.FromToRotation(Vector3.right, new Vector3(-1f, 0.1f, rightForward).normalized);
+            pose[UpperBodyBone.RightHand] = pose[UpperBodyBone.RightLowerArm];
+            pose[UpperBodyBone.LeftUpperArm] = Quaternion.FromToRotation(Vector3.left, new Vector3(0f, -0.9f, 0.44f).normalized);
+            pose[UpperBodyBone.LeftLowerArm] = Quaternion.FromToRotation(Vector3.left, new Vector3(1f, 0.1f, leftForward).normalized);
+            pose[UpperBodyBone.LeftHand] = pose[UpperBodyBone.LeftLowerArm];
+            return pose;
         }
 
         private static BodyTarget Pose(Vector3 upper, Vector3 fore)
