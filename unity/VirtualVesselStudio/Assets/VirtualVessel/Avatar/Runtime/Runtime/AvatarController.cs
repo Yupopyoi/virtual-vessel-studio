@@ -120,8 +120,18 @@ namespace VirtualVessel.Avatar
             HandRetargeting.Apply(ArmSide.Right, _hands.RightPalm, _hands.RightPresence, _withHands);
             if (!armsInFront)
             {
-                _contacts = ArmPlacement.Place(_shape, _withHands, Tracked(_body.LeftArmPresence), Tracked(_body.RightArmPresence), _placedTarget);
-                ArmContact.ApplyHands(_contacts, _hands.LeftPresence, _hands.RightPresence, _placedTarget);
+                // A hand resting on the body turns before it twists its forearm, so the forearm twists for
+                // the resting palm and the wrist is not wrung (7.10).
+                float leftWeight = Tracked(_body.LeftArmPresence);
+                float rightWeight = Tracked(_body.RightArmPresence);
+                _contacts = ArmPlacement.Contacts(_shape, _body.Current, leftWeight, rightWeight);
+                Quaternion torso = _body.Current.TorsoTop;
+                (Quaternion leftPalm, float leftPresence) = ArmContact.RestingPalm(_contacts, true, _hands.LeftPalm, _hands.LeftPresence, torso);
+                (Quaternion rightPalm, float rightPresence) = ArmContact.RestingPalm(_contacts, false, _hands.RightPalm, _hands.RightPresence, torso);
+                _placedTarget.CopyFrom(_body.Current);
+                HandRetargeting.Apply(ArmSide.Left, leftPalm, leftPresence, _placedTarget);
+                HandRetargeting.Apply(ArmSide.Right, rightPalm, rightPresence, _placedTarget);
+                ArmPlacement.Place(_shape, _placedTarget, leftWeight, rightWeight, _placedTarget);
             }
             else
             {

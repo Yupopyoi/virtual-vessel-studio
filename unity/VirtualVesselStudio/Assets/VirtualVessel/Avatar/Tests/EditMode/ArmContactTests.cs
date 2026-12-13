@@ -3,7 +3,7 @@ using UnityEngine;
 
 namespace VirtualVessel.Avatar.Tests
 {
-    /// <summary>Telling folded arms and hands on the hips, and how the unseen hands rest there (avatar detailed design 7.10).</summary>
+    /// <summary>Telling folded arms and hands on the hips, and how the hands rest there (avatar detailed design 7.10).</summary>
     public sealed class ArmContactTests
     {
         // In the torso's frame (+X the avatar's right, +Y up, +Z front), for the left arm; wrists in shares
@@ -72,24 +72,70 @@ namespace VirtualVessel.Avatar.Tests
         }
 
         [Test]
-        public void AnUnseenHand_RestsWhereItsArmIs_AndASeenOneKeepsItsTracking()
+        public void AnUnseenFoldedHand_HoldsTheOtherArm_AndASeenOneKeepsItsTracking()
         {
-            var into = new BodyTarget();
             Quaternion tracked = Quaternion.Euler(10f, 20f, 30f);
-            into[UpperBodyBone.LeftHand] = tracked;
-            into[UpperBodyBone.RightHand] = tracked;
-            var contacts = new ArmContacts(1f, 0f, 0f, 1f);
+            var contacts = new ArmContacts(1f, 1f, 0f, 0f);
 
-            ArmContact.ApplyHands(contacts, 0f, 1f, into);
+            (Quaternion unseen, float unseenPresence) = ArmContact.RestingPalm(contacts, true, tracked, 0f, Quaternion.identity);
+            Assert.That(Quaternion.Angle(unseen, ArmContact.FoldedPalm(true, Quaternion.identity)), Is.LessThan(0.01f));
+            Assert.That(unseenPresence, Is.EqualTo(1f), "the forearm twists for the resting palm");
 
-            Vector3 fingers = into[UpperBodyBone.LeftHand] * PoseRetargeting.RestDirection(true);
-            Vector3 expected = ArmContact.FoldedPalm(true, into.TorsoTop) * Vector3.forward;
-            Assert.That(Vector3.Angle(fingers, expected), Is.LessThan(0.1f));
-            Assert.That(Quaternion.Angle(into[UpperBodyBone.RightHand], tracked), Is.LessThan(0.01f), "the right hand is seen");
+            (Quaternion seen, float seenPresence) = ArmContact.RestingPalm(contacts, true, tracked, 1f, Quaternion.identity);
+            Assert.That(Quaternion.Angle(seen, tracked), Is.LessThan(0.01f));
+            Assert.That(seenPresence, Is.EqualTo(1f));
+
+            (Quaternion free, float freePresence) = ArmContact.RestingPalm(default, true, tracked, 0.3f, Quaternion.identity);
+            Assert.That(Quaternion.Angle(free, tracked), Is.LessThan(0.01f), "an arm resting nowhere keeps its hand");
+            Assert.That(freePresence, Is.EqualTo(0.3f));
         }
 
         [Test]
-        public void AnUnseenHand_HoldsTheOtherArm_OrLiesFlatOnTheHips_AndASeenOneKeepsItsFingers()
+        public void AHandOnTheHips_LiesWithItsPalmOnThem_SeenOrNot()
+        {
+            var contacts = new ArmContacts(0f, 0f, 1f, 1f);
+
+            // Seen with the palm read facing out and the fingers back: the palm turns to the body, the fingers stay back.
+            Quaternion outward = Quaternion.LookRotation(new Vector3(0f, -0.3f, -1f), Vector3.right);
+            (Quaternion seen, float presence) = ArmContact.RestingPalm(contacts, true, outward, 1f, Quaternion.identity);
+            Assert.That((seen * Vector3.up).x, Is.LessThan(-0.99f), "the back of the left hand outward, the palm on the hip");
+            Assert.That((seen * Vector3.forward).z, Is.LessThan(-0.9f), "the fingers as tracked");
+            Assert.That(presence, Is.EqualTo(1f));
+
+            // Seen with the fingers up, which do not rest on the hip: forward, not up.
+            Quaternion up = Quaternion.LookRotation(new Vector3(0f, 1f, 0.5f), Vector3.right);
+            Vector3 level = ArmContact.OnHipsPalm(false, up, Quaternion.identity) * Vector3.forward;
+            Assert.That(level.y, Is.InRange(-0.1f, 0f));
+            Assert.That(level.z, Is.GreaterThan(0.99f));
+
+            // Seen with the fingers into the body, which says nothing of where they point there: forward and down.
+            Quaternion into = Quaternion.LookRotation(Vector3.right, Vector3.up);
+            Assert.That(Quaternion.Angle(ArmContact.OnHipsPalm(true, into, Quaternion.identity), ArmContact.HipsPalm(true, Quaternion.identity)), Is.LessThan(0.01f));
+
+            (Quaternion unseen, _) = ArmContact.RestingPalm(contacts, false, outward, 0f, Quaternion.identity);
+            Assert.That(Quaternion.Angle(unseen, ArmContact.HipsPalm(false, Quaternion.identity)), Is.LessThan(0.01f));
+        }
+
+        [Test]
+        public void AnUnseenHand_GoingFromAFoldToTheHips_TurnsWithoutSwitching()
+        {
+            Quaternion shown = Quaternion.Euler(10f, 20f, 30f);
+            (Quaternion below, _) = ArmContact.RestingPalm(new ArmContacts(0.501f, 0.501f, 0.499f, 0.499f), true, shown, 0f, Quaternion.identity);
+            (Quaternion above, _) = ArmContact.RestingPalm(new ArmContacts(0.499f, 0.499f, 0.501f, 0.501f), true, shown, 0f, Quaternion.identity);
+            Assert.That(Quaternion.Angle(below, above), Is.LessThan(1f));
+        }
+
+        [Test]
+        public void ThePalmsOnTheBody_TurnWithTheTorso()
+        {
+            Quaternion torso = Quaternion.Euler(0f, 30f, 10f);
+            Quaternion tracked = torso * Quaternion.LookRotation(new Vector3(0f, -0.5f, 1f), Vector3.right);
+            Quaternion expected = torso * ArmContact.OnHipsPalm(true, Quaternion.LookRotation(new Vector3(0f, -0.5f, 1f), Vector3.right), Quaternion.identity);
+            Assert.That(Quaternion.Angle(ArmContact.OnHipsPalm(true, tracked, torso), expected), Is.LessThan(0.01f));
+        }
+
+        [Test]
+        public void AHand_HoldsTheOtherArmUnseen_OrLiesFlatOnTheHips_AndASeenFoldedOneKeepsItsFingers()
         {
             var shown = new FingerPose();
             shown.CopyFrom(FingerPose.Relaxed);
@@ -104,6 +150,9 @@ namespace VirtualVessel.Avatar.Tests
 
             ArmContact.Fingers(new ArmContacts(1f, 1f, 0f, 0f), true, 1f, shown, into);
             Assert.That(into.Values, Is.EqualTo(shown.Values).Within(1e-3f));
+
+            ArmContact.Fingers(new ArmContacts(0f, 0f, 1f, 1f), true, 1f, shown, into);
+            Assert.That(into.Values, Is.EqualTo(ArmContact.Flat.Values).Within(1e-3f), "a seen hand on the hips lies flat too");
         }
 
         [Test]

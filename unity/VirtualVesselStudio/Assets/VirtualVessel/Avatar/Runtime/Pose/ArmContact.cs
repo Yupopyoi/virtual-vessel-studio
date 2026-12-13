@@ -55,9 +55,29 @@ namespace VirtualVessel.Avatar
         /// </summary>
         public static Quaternion HipsPalm(bool left, Quaternion torso)
         {
-            Vector3 fingers = new Vector3(0f, -0.5f, 1f).normalized;
-            Vector3 back = left ? Vector3.left : Vector3.right;
-            return torso * Quaternion.LookRotation(fingers, back);
+            return torso * Quaternion.LookRotation(s_hipsFingers, left ? Vector3.left : Vector3.right);
+        }
+
+        /// <summary>
+        /// A seen <paramref name="palm"/> laid flat on the hips: the palm toward the body, the fingers as
+        /// tracked across the side of the hips but not up (a wrist bent so far up does not rest there), and
+        /// toward <see cref="HipsPalm"/>'s as they point into or out of the body, where the tracking says
+        /// nothing about them. The hand at the hip is mostly hidden or at the edge of the image, and its palm
+        /// read there faced anywhere. Pure.
+        /// </summary>
+        public static Quaternion OnHipsPalm(bool left, Quaternion palm, Quaternion torso)
+        {
+            Vector3 fingers = Quaternion.Inverse(torso) * (palm * Vector3.forward);
+            fingers.x = 0f;
+            fingers.y = Mathf.Min(fingers.y, 0f);
+            float sure = Ease(fingers.magnitude, 0.2f, 0.5f);
+            fingers = (s_hipsFingers * (1f - sure)) + (fingers.normalized * sure);
+            if (fingers.sqrMagnitude < 1e-6f)
+            {
+                fingers = s_hipsFingers;
+            }
+
+            return torso * Quaternion.LookRotation(fingers, left ? Vector3.left : Vector3.right);
         }
 
         /// <summary>
@@ -72,19 +92,37 @@ namespace VirtualVessel.Avatar
         }
 
         /// <summary>
-        /// Turns each hand in <paramref name="into"/> toward resting where its arm is, as far as the arm is
-        /// folded or on the hips and the hand is not seen (<paramref name="leftHandPresence"/>: 1 seen).
+        /// The palm and its presence (as <see cref="HandRetargeting.Apply"/> takes them) of the hand of
+        /// <paramref name="left"/>, from the <paramref name="shown"/> one: resting where its arm is. A folded
+        /// hand not seen holds the other arm (<see cref="FoldedPalm"/>) as far as the arm is folded. A hand on
+        /// the hips lies on them as far as the arm rests there, seen or not: a seen one laid flat
+        /// (<see cref="OnHipsPalm"/>), one not seen as <see cref="HipsPalm"/> puts it. An arm going from one
+        /// to the other blends the two by their shares, as <see cref="Fingers"/> does. The forearm then
+        /// twists for the palm as for a tracked one, so the wrist is not wrung. Pure.
         /// </summary>
-        public static void ApplyHands(ArmContacts contacts, float leftHandPresence, float rightHandPresence, BodyTarget into)
+        public static (Quaternion Palm, float Presence) RestingPalm(ArmContacts contacts, bool left, Quaternion shown, float presence, Quaternion torso)
         {
-            ApplyHand(ArmSide.Left, contacts.LeftFolded, contacts.LeftHips, leftHandPresence, into);
-            ApplyHand(ArmSide.Right, contacts.RightFolded, contacts.RightHips, rightHandPresence, into);
+            float folded = left ? contacts.LeftFolded : contacts.RightFolded;
+            float hips = left ? contacts.LeftHips : contacts.RightHips;
+            float unseen = 1f - Mathf.Clamp01(presence);
+            float holding = folded * unseen;
+            float weight = Mathf.Max(holding, hips);
+            if (weight <= 0f)
+            {
+                return (shown, presence);
+            }
+
+            // Blended by their shares, so an arm going from one to the other turns its hand without a jump.
+            Quaternion onHips = Quaternion.Slerp(OnHipsPalm(left, shown, torso), HipsPalm(left, torso), unseen);
+            Quaternion resting = Quaternion.Slerp(FoldedPalm(left, torso), onHips, hips / (holding + hips));
+            return (Quaternion.Slerp(shown, resting, weight), Mathf.Lerp(presence, 1f, weight));
         }
 
         /// <summary>
         /// Writes into <paramref name="into"/> the fingers of the hand of <paramref name="left"/>: as
         /// <paramref name="shown"/> gives them, turned toward holding the other arm (<see cref="Holding"/>) or
-        /// lying flat on the hips (<see cref="Flat"/>) as far as the arm rests there and the hand is not seen.
+        /// lying flat on the hips (<see cref="Flat"/>) as far as the arm rests there: holding only when the
+        /// hand is not seen, flat on the hips seen or not, as <see cref="RestingPalm"/> lays the palm.
         /// An arm moving from one to the other, from folded to a hand on the hip, blends the two by their
         /// shares, rather than switching where they are equal. <paramref name="into"/> must not be
         /// <paramref name="shown"/>.
@@ -93,7 +131,7 @@ namespace VirtualVessel.Avatar
         {
             float folded = left ? contacts.LeftFolded : contacts.RightFolded;
             float hips = left ? contacts.LeftHips : contacts.RightHips;
-            float weight = Mathf.Max(folded, hips) * (1f - Mathf.Clamp01(handPresence));
+            float weight = Mathf.Max(folded * (1f - Mathf.Clamp01(handPresence)), hips);
             float flat = folded + hips > 0f ? hips / (folded + hips) : 0f;
             FingerPose.Lerp(Holding, Flat, flat, into);
             FingerPose.Lerp(shown, into, weight, into);
@@ -104,6 +142,9 @@ namespace VirtualVessel.Avatar
 
         /// <summary>Fingers nearly straight, lying on the hips.</summary>
         public static readonly FingerPose Flat = Curled(5f, 5f, 5f, 8f, 8f, 5f);
+
+        // Where the fingers of a hand on the hips point, in the torso's frame: forward and down.
+        private static readonly Vector3 s_hipsFingers = new Vector3(0f, -0.5f, 1f).normalized;
 
         private static FingerPose Curled(float thumbBase, float thumbMiddle, float thumbEnd, float fingerBase, float fingerMiddle, float fingerEnd)
         {
@@ -120,22 +161,6 @@ namespace VirtualVessel.Avatar
             }
 
             return pose;
-        }
-
-        private static void ApplyHand(ArmSide side, float folded, float hips, float presence, BodyTarget into)
-        {
-            float unseen = 1f - Mathf.Clamp01(presence);
-            float weight = Mathf.Max(folded, hips) * unseen;
-            if (weight <= 0f)
-            {
-                return;
-            }
-
-            bool left = side.IsLeft;
-            Quaternion torso = into.TorsoTop;
-            Quaternion palm = folded >= hips ? FoldedPalm(left, torso) : HipsPalm(left, torso);
-            Quaternion hand = palm * Quaternion.Inverse(Quaternion.LookRotation(PoseRetargeting.RestDirection(left), Vector3.up));
-            into[side.Hand] = Quaternion.Slerp(into[side.Hand], hand, weight);
         }
 
         private static float Ease(float value, float from, float to)

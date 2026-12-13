@@ -73,23 +73,45 @@ namespace VirtualVessel.Avatar
         }
 
         /// <summary>
+        /// How much each arm of <paramref name="pose"/> is folded or on the hips (<see cref="ArmContact"/>),
+        /// each as far as its weight; none without a shape that has the hips and both upper arms. It reads
+        /// where the arms point, not their twist, so the hands' turn does not change it. Pure.
+        /// </summary>
+        public static ArmContacts Contacts(AvatarBodyShape shape, BodyTarget pose, float leftWeight, float rightWeight)
+        {
+            return Measure(shape, pose) is Measured measured ? measured.Contacts(leftWeight, rightWeight) : default;
+        }
+
+        /// <summary>
         /// <see cref="Apply"/>, with folded arms and hands on the hips placed as those poses put them
         /// (<see cref="ArmContact"/>): a folded wrist reaches past the middle toward the other elbow, and a
         /// hand on the hips goes to the side of the avatar's hips with the elbow out. Returns how much each arm
-        /// is folded or on the hips, for the hands (<see cref="ArmContact.ApplyHands"/>).
+        /// is folded or on the hips (<see cref="Contacts"/>).
         /// </summary>
         public static ArmContacts Place(AvatarBodyShape shape, BodyTarget pose, float leftWeight, float rightWeight, BodyTarget into)
         {
             into.CopyFrom(pose);
-            if (shape == null || !shape.Has(AvatarBone.Hips) || !shape.Has(AvatarBone.LeftUpperArm) || !shape.Has(AvatarBone.RightUpperArm))
+            if (!(Measure(shape, pose) is Measured m))
             {
                 return default;
+            }
+
+            PlaceArm(shape, m.Build, ArmSide.Left, m.LeftShoulder, m.Middle, m.Torso, leftWeight, m.Folded, m.LeftHips, m.LeftArm, pose, into);
+            PlaceArm(shape, m.Build, ArmSide.Right, m.RightShoulder, m.Middle, m.Torso, rightWeight, m.Folded, m.RightHips, m.RightArm, pose, into);
+            return m.Contacts(leftWeight, rightWeight);
+        }
+
+        private static Measured? Measure(AvatarBodyShape shape, BodyTarget pose)
+        {
+            if (shape == null || !shape.Has(AvatarBone.Hips) || !shape.Has(AvatarBone.LeftUpperArm) || !shape.Has(AvatarBone.RightUpperArm))
+            {
+                return null;
             }
 
             Build build = Build.Of(shape);
             if (build.Width <= 0f || build.Torso <= 0f)
             {
-                return default;
+                return null;
             }
 
             var top = new PoseChain(shape.Rest(AvatarBone.Hips));
@@ -98,7 +120,6 @@ namespace VirtualVessel.Avatar
             top = top.Then(shape, AvatarBone.UpperChest, pose[UpperBodyBone.UpperChest]);
             Vector3 left = Shoulder(shape, top, ArmSide.Left, pose);
             Vector3 right = Shoulder(shape, top, ArmSide.Right, pose);
-            Vector3 middle = (left + right) * 0.5f;
             Quaternion torso = pose.TorsoTop;
             Seen leftArm = Seen.Of(ArmSide.Left, pose, torso);
             Seen rightArm = Seen.Of(ArmSide.Right, pose, torso);
@@ -107,10 +128,7 @@ namespace VirtualVessel.Avatar
                 ArmContact.Folding(false, rightArm.Upper, rightArm.Lower, rightArm.Wrist));
             float leftHips = build.HasHips ? ArmContact.OnHips(true, leftArm.Upper, leftArm.Lower, leftArm.Wrist) : 0f;
             float rightHips = build.HasHips ? ArmContact.OnHips(false, rightArm.Upper, rightArm.Lower, rightArm.Wrist) : 0f;
-            var contacts = new ArmContacts(folded * Mathf.Clamp01(leftWeight), folded * Mathf.Clamp01(rightWeight), leftHips * Mathf.Clamp01(leftWeight), rightHips * Mathf.Clamp01(rightWeight));
-            PlaceArm(shape, build, ArmSide.Left, left, middle, torso, leftWeight, folded, leftHips, leftArm, pose, into);
-            PlaceArm(shape, build, ArmSide.Right, right, middle, torso, rightWeight, folded, rightHips, rightArm, pose, into);
-            return contacts;
+            return new Measured(build, left, right, torso, leftArm, rightArm, folded, leftHips, rightHips);
         }
 
         /// <summary>
@@ -259,6 +277,51 @@ namespace VirtualVessel.Avatar
             into[side.UpperArm] = upperTurn * pose[side.UpperArm];
             into[side.LowerArm] = lowerTurn * pose[side.LowerArm];
             into[side.Hand] = lowerTurn * pose[side.Hand];
+        }
+
+        /// <summary>The body and arms as <see cref="Measure"/> read them, before any arm is placed.</summary>
+        private readonly struct Measured
+        {
+            public Measured(Build build, Vector3 leftShoulder, Vector3 rightShoulder, Quaternion torso, Seen leftArm, Seen rightArm, float folded, float leftHips, float rightHips)
+            {
+                Build = build;
+                LeftShoulder = leftShoulder;
+                RightShoulder = rightShoulder;
+                Middle = (leftShoulder + rightShoulder) * 0.5f;
+                Torso = torso;
+                LeftArm = leftArm;
+                RightArm = rightArm;
+                Folded = folded;
+                LeftHips = leftHips;
+                RightHips = rightHips;
+            }
+
+            public Build Build { get; }
+
+            public Vector3 LeftShoulder { get; }
+
+            public Vector3 RightShoulder { get; }
+
+            public Vector3 Middle { get; }
+
+            public Quaternion Torso { get; }
+
+            public Seen LeftArm { get; }
+
+            public Seen RightArm { get; }
+
+            public float Folded { get; }
+
+            public float LeftHips { get; }
+
+            public float RightHips { get; }
+
+            public ArmContacts Contacts(float leftWeight, float rightWeight)
+            {
+                float left = Mathf.Clamp01(leftWeight);
+                float right = Mathf.Clamp01(rightWeight);
+                return new ArmContacts(Folded * left, Folded * right, LeftHips * left, RightHips * right);
+            }
         }
 
         /// <summary>One tracked arm in the torso's frame: its upper arm, forearm, and the person's wrist.</summary>
