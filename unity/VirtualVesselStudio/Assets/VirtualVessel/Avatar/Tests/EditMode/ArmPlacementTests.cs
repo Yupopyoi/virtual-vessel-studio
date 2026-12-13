@@ -126,7 +126,12 @@ namespace VirtualVessel.Avatar.Tests
             Assert.That(Vector3.Distance(LeftWrist(byBuild), Wrist(byBuild)), Is.LessThan(expected - 0.02f), "Without palms, by the build.");
             Vector3 middle = (LeftWrist(byPalms) + Wrist(byPalms)) * 0.5f;
             Vector3 middleByBuild = (LeftWrist(byBuild) + Wrist(byBuild)) * 0.5f;
-            Assert.That(Vector3.Distance(middle, middleByBuild), Is.LessThan(0.005f), "Moved apart about their middle.");
+            Assert.That(Vector2.Distance(new Vector2(middle.x, middle.y), new Vector2(middleByBuild.x, middleByBuild.y)), Is.LessThan(0.005f), "Moved apart about their middle.");
+
+            // Held out as far in forearms as the person's (0.68 of the shoulder width; the avatar's 0.23 m).
+            float forward = (left.z + right.z) * 0.5f / 0.68f * 0.23f;
+            Assert.That(middle.z, Is.EqualTo(Mathf.Max(forward, middleByBuild.z)).Within(0.005f));
+            Assert.That(ArmPlacement.HandsForward(new Vector3(0f, 0f, 0.3f), new Vector3(0f, 0f, 0.3f), new Vector3(0f, 0f, 0.68f), new Vector3(0f, 0f, 0.68f), 0.2f), Is.EqualTo(0f), "Never back.");
         }
 
         [Test]
