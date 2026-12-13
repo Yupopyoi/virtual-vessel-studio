@@ -95,6 +95,54 @@ namespace VirtualVessel.Tracking.Tests
         }
 
         [Test]
+        public void HandsTouchingEachOther_KeepTheirOwnDepth_LeanedAlike()
+        {
+            // A two-handed heart: the wrists 0.2 m apart, the hands up and bent back from forearms leaning
+            // toward the camera, the index fingertips and the thumbs meeting.
+            var frame = new TrackingFrame();
+            SyntheticMotion.WriteBody(frame.Body, 90f, 1.0);
+            Quaternion up = Quaternion.LookRotation(Vector3.up, Vector3.back);
+            foreach (bool left in new[] { true, false })
+            {
+                HandPose hand = left ? frame.LeftHand : frame.RightHand;
+                float side = left ? 1f : -1f;
+                hand.Status = TrackingStatus.Tracked;
+                hand.PalmRotation = up;
+                hand[HandJoint.Wrist] = new Vector3(side * 0.1f, 0.3f, 0.2f);
+                hand[HandJoint.MiddleMcp] = new Vector3(side * 0.1f, 0.39f, 0.2f);
+                hand[HandJoint.IndexTip] = new Vector3(side * 0.01f, 0.45f, 0.2f);
+                hand[HandJoint.MiddleTip] = new Vector3(side * 0.05f, 0.47f, 0.2f);
+                hand[HandJoint.ThumbTip] = new Vector3(side * 0.01f, 0.3f, 0.2f);
+            }
+
+            Assert.That(HandDepthFromForearm.Touching(frame.LeftHand, frame.RightHand), Is.EqualTo(1f));
+            new HandDepthFromForearm().Apply(frame);
+            Assert.That(Quaternion.Angle(frame.LeftHand.PalmRotation, up), Is.LessThan(0.1f), "Touching, the hand's own depth.");
+
+            // Fingertips apart only in depth still touch, as seen from the front.
+            frame.RightHand[HandJoint.IndexTip] += new Vector3(0f, 0f, 0.2f);
+            Assert.That(HandDepthFromForearm.Touching(frame.LeftHand, frame.RightHand), Is.EqualTo(1f), "Apart only in depth.");
+
+            // Guessed leaning opposite ways in depth, they lean alike, keeping their turn across and up.
+            Quaternion toward = Quaternion.LookRotation(new Vector3(0.3f, 0.8f, 0.5f), Vector3.back);
+            Quaternion away = Quaternion.LookRotation(new Vector3(-0.3f, 0.8f, -0.3f), Vector3.back);
+            (Quaternion l, Quaternion r) = HandDepthFromForearm.LeanAlike(toward, away);
+            Vector3 lf = l * Vector3.forward;
+            Vector3 rf = r * Vector3.forward;
+            float mean = ((toward * Vector3.forward).z + (away * Vector3.forward).z) * 0.5f;
+            Assert.That(lf.z, Is.EqualTo(mean).Within(1e-3f));
+            Assert.That(rf.z, Is.EqualTo(mean).Within(1e-3f));
+            Assert.That(Vector2.Angle(new Vector2(lf.x, lf.y), new Vector2(0.3f, 0.8f)), Is.LessThan(0.1f), "Across and up kept.");
+
+            frame.RightHand[HandJoint.IndexTip] = new Vector3(-0.3f, 0.45f, 0.2f);
+            frame.RightHand[HandJoint.MiddleTip] = new Vector3(-0.3f, 0.47f, 0.2f);
+            frame.RightHand[HandJoint.ThumbTip] = new Vector3(-0.3f, 0.3f, 0.2f);
+            Assert.That(HandDepthFromForearm.Touching(frame.LeftHand, frame.RightHand), Is.EqualTo(0f), "Fingertips over 1.5 palms apart.");
+            frame.RightHand.Status = TrackingStatus.Lost;
+            Assert.That(HandDepthFromForearm.Touching(frame.LeftHand, frame.RightHand), Is.EqualTo(0f), "One hand not usable.");
+        }
+
+        [Test]
         public void AJoint_IsSeen_OnlyVisibleAndInsideTheImage()
         {
             Assert.That(BodyPose.IsSeen(0.9f, new Vector2(0.5f, 0.5f)), Is.True);
