@@ -702,11 +702,11 @@ Step 6, part 1.
 
 - The palm (`HandPose.PalmRotation`) becomes the hand's rotation in the avatar root's space. In the reference pose the palm is down and the fingers point along the arm. In a mirror the person's other hand is used, reflected through X = 0.
 - The hand takes the palm's whole turn; its depth is set from the forearm's in Tracking (tracking detailed design 8.4).
-- The twist is measured from neutral: the back of the hand along the elbow's hinge axis. Supination (palm up) is positive; a reading more than 150° toward pronation is read as supination.
+- The twist is measured from neutral: the back of the hand along the elbow's hinge axis. It is read by the line across the palm (from the little finger's side to the thumb's): bending the wrist up and down turns the hand about that line, so it leaves the reading where it is. Supination (palm up) is positive; a reading more than 150° toward pronation is read as supination.
 - The forearm and wrist turn up to ±90° from neutral; a twist past that is left out (the shoulder is not turned).
 - The forearm's bone takes half of the twist (`ForearmTwistShare`), the wrist the rest.
 - Within 30° of the reading's wrap (210° of supination, 150° of pronation) the twist fades back to neutral.
-- A hand bent until its back lies along the forearm has no twist to read: below a sine of 0.2 between them the twist is not read, from 0.5 fully.
+- A hand turned until the line across its palm lies along the forearm (far past how far a wrist bends sideways) has no twist to read: below a sine of 0.2 between them the twist is not read, from 0.5 fully.
 - The shown palm turns no faster than 540° a second (`HandMotion.MaxDegreesPerSecond`).
 - The hands are inferred apart from the body, so `HandMotion` has the face's timing (7.3, 8.4): interpolated, held 0.5 s when lost, back to following the forearm over 1 s, in again over 0.2 s.
 - A hand held while lost is carried by its forearm (`HandMotion.FollowForearms`, `HandRetargeting.Carried`): it keeps its bend at the wrist, not its direction in the root's space. Held in the root's space, a hand lost in a fast swing stayed pointing where it was last seen while the forearm swung on, bending the wrist over and twisting the forearm toward the stale palm (on the user's recording of 2026-12-09 the hands were found on 18% and 4% of the frames of fast swings).

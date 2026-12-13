@@ -69,6 +69,24 @@ namespace VirtualVessel.Avatar.Tests
         }
 
         [Test]
+        public void BendingTheWristUpOrDown_DoesNotChangeTheTwist()
+        {
+            // The right forearm along +X; the palm turned up 60°, then the wrist bent about the line across
+            // the palm (the palm's own X) up to 100° either way: only the twist turns the palm about the forearm.
+            Quaternion lower = Quaternion.identity;
+            Quaternion twisted = Quaternion.AngleAxis(-60f, Vector3.right) * s_palmDown;
+            foreach (float bend in new[] { -100f, -60f, 0f, 60f, 100f })
+            {
+                Quaternion bent = twisted * Quaternion.AngleAxis(bend, Vector3.right);
+                Assert.That(HandRetargeting.Twist(false, lower, bent), Is.EqualTo(60f).Within(0.1f), $"Bent {bend}°.");
+            }
+
+            // Turned sideways until the line across the palm lies along the forearm, there is no twist to read.
+            Quaternion sideways = s_palmDown * Quaternion.AngleAxis(90f, Vector3.up);
+            Assert.That(HandRetargeting.Twist(false, lower, sideways), Is.EqualTo(0f).Within(0.1f));
+        }
+
+        [Test]
         public void ThePresence_BlendsFromFollowingTheForearm_ToThePalm()
         {
             Quaternion palmUp = Quaternion.LookRotation(Vector3.right, Vector3.down);

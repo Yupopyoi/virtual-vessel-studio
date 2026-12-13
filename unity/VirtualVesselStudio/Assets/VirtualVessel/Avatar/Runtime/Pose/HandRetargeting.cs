@@ -5,8 +5,10 @@ namespace VirtualVessel.Avatar
 {
     /// <summary>
     /// The hand's turn and the forearm's twist from the tracked palm (avatar detailed design 7.1, 7.7). The
-    /// palm's twist about the forearm is measured from neutral: the back of the hand along the elbow's
-    /// hinge axis, as with the thumb up when the forearm points forward from an arm at the side. The
+    /// palm's twist about the forearm is measured from neutral, as with the thumb up when the forearm
+    /// points forward from an arm at the side, by the line across the palm (from the little finger's side
+    /// to the thumb's): bending the wrist up and down turns the hand about that line, so only the twist
+    /// turns it about the forearm. The
     /// forearm and wrist turn at most a quarter turn either way from there, and a twist past that is left
     /// out. The shoulder is not turned: turning it for the rest on straight arms twisted the upper arm's
     /// sleeve far more than it looked like the person's (the user's screen recording, 2026-10-24). Pure.
@@ -32,9 +34,12 @@ namespace VirtualVessel.Avatar
         public const float WrapDegrees = 150f;
 
         /// <summary>
-        /// How much of the back of the hand must lie across the forearm (the sine of the angle between them)
-        /// for its twist to be read at all, and fully. Bent further, the reading turned at random, and the
-        /// hand jumped up to 100° in a frame on the recordings replayed in 2D.
+        /// How much of the line across the palm must lie across the forearm (the sine of the angle between
+        /// them) for its twist to be read at all, and fully. Only a wrist bent sideways far past what it can
+        /// moves that line toward the forearm. Read from the back of the hand, bending the wrist up and down
+        /// moved the reading: on the user's recording of wrist snaps (2026-12-13) it jumped by more than 10°
+        /// in a frame 27 times where the wrist was bent 60-90°, against 7 times read across the palm, and
+        /// twisted the forearm by up to 81° in a frame.
         /// </summary>
         public const float TwistSeenFrom = 0.2f;
         public const float TwistSeenFully = 0.5f;
@@ -105,22 +110,27 @@ namespace VirtualVessel.Avatar
 
         /// <summary>
         /// The palm's twist about the forearm from neutral, in degrees, supination positive, read from
-        /// <see cref="WrapDegrees"/> of pronation to 360° less that of supination. A hand bent at the wrist
-        /// until its back lies along the forearm has no twist to read, so the reading fades to neutral
-        /// toward there (<see cref="TwistSeenFrom"/>, <see cref="TwistSeenFully"/>). Pure.
+        /// <see cref="WrapDegrees"/> of pronation to 360° less that of supination, by the line across the
+        /// palm, which the wrist's bend up and down leaves where it is. A hand turned until that line lies
+        /// along the forearm has no twist to read, so the reading fades to neutral toward there
+        /// (<see cref="TwistSeenFrom"/>, <see cref="TwistSeenFully"/>). Pure.
         /// </summary>
         public static float Twist(bool left, Quaternion lower, Quaternion palm)
         {
-            Vector3 axis = lower * PoseRetargeting.RestDirection(left);
-            Vector3 forearmBack = Vector3.ProjectOnPlane(lower * Vector3.up, axis);
-            Vector3 handBack = Vector3.ProjectOnPlane(palm * Vector3.up, axis);
-            if (forearmBack.sqrMagnitude < 1e-8f || handBack.sqrMagnitude < 1e-8f)
+            Vector3 rest = PoseRetargeting.RestDirection(left);
+            Vector3 axis = lower * rest;
+
+            // The palm's across (its X: fingers forward, back up) and the forearm's in the same frame, the
+            // reference pose's palm laid along the forearm.
+            Vector3 forearmAcross = Vector3.ProjectOnPlane(lower * (Quaternion.LookRotation(rest, Vector3.up) * Vector3.right), axis);
+            Vector3 handAcross = Vector3.ProjectOnPlane(palm * Vector3.right, axis);
+            if (forearmAcross.sqrMagnitude < 1e-8f || handAcross.sqrMagnitude < 1e-8f)
             {
                 return 0f;
             }
 
-            float twist = Vector3.SignedAngle(forearmBack, handBack, axis) * (left ? 1f : -1f);
-            float seen = Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(TwistSeenFrom, TwistSeenFully, handBack.magnitude));
+            float twist = Vector3.SignedAngle(forearmAcross, handAcross, axis) * (left ? 1f : -1f);
+            float seen = Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(TwistSeenFrom, TwistSeenFully, handAcross.magnitude));
             return (twist < -WrapDegrees ? twist + 360f : twist) * seen;
         }
 
