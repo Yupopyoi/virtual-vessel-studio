@@ -106,6 +106,44 @@ namespace VirtualVessel.Avatar.Tests
         }
 
         [Test]
+        public void HandsTogether_InFrontOfTheChest_AreAsManyPalmsApartAsThePersons()
+        {
+            // Both hands up in front of the chest, the wrists well under three palms of a
+            // person's (0.29 of the shoulder width) apart. The avatar's palm is half its shoulder width, far larger for its build.
+            BodyTarget pose = Heart();
+            Vector3 left = ArmPlacement.PersonWrist(true, new Vector3(0f, -0.9f, 0.44f), new Vector3(0.35f, 0.75f, 0.55f));
+            Vector3 right = ArmPlacement.PersonWrist(false, new Vector3(0f, -0.9f, 0.44f), new Vector3(-0.35f, 0.75f, 0.55f));
+            Assert.That(ArmPlacement.Together(left, right), Is.EqualTo(1f));
+            Assert.That(ArmPlacement.Contacts(Shape(), pose, 1f, 1f).LeftFolded, Is.EqualTo(0f), "Not folded arms.");
+
+            var byBuild = new BodyTarget();
+            ArmPlacement.Place(Shape(), pose, 1f, 1f, byBuild);
+            var byPalms = new BodyTarget();
+            ArmPlacement.Place(Shape(palm: 0.1f), pose, 1f, 1f, byPalms);
+
+            float expected = Vector3.Distance(left, right) * 0.1f / 0.29f;
+            Assert.That(Vector3.Distance(LeftWrist(byPalms), Wrist(byPalms)), Is.EqualTo(expected).Within(0.005f));
+            Assert.That(Vector3.Distance(LeftWrist(byBuild), Wrist(byBuild)), Is.LessThan(expected - 0.02f), "Without palms, by the build.");
+            Vector3 middle = (LeftWrist(byPalms) + Wrist(byPalms)) * 0.5f;
+            Vector3 middleByBuild = (LeftWrist(byBuild) + Wrist(byBuild)) * 0.5f;
+            Assert.That(Vector3.Distance(middle, middleByBuild), Is.LessThan(0.005f), "Moved apart about their middle.");
+        }
+
+        [Test]
+        public void Together_EasesOut_From3To6PalmsApart_AndHandsApartKeepsTheMiddle()
+        {
+            Assert.That(ArmPlacement.Together(Vector3.zero, new Vector3(0.29f * 3f, 0f, 0f)), Is.EqualTo(1f).Within(1e-4f));
+            Assert.That(ArmPlacement.Together(Vector3.zero, new Vector3(0.29f * 4.5f, 0f, 0f)), Is.EqualTo(0.5f).Within(1e-3f));
+            Assert.That(ArmPlacement.Together(Vector3.zero, new Vector3(0.29f * 6f, 0f, 0f)), Is.EqualTo(0f).Within(1e-4f));
+
+            (Vector3 l, Vector3 r) = ArmPlacement.HandsApart(new Vector3(-0.05f, 0f, 0.1f), new Vector3(0.05f, 0f, 0.1f), new Vector3(-0.29f, 0f, 0f), new Vector3(0.29f, 0f, 0f), 0.08f, 1f);
+            Assert.That(Vector3.Distance(l, r), Is.EqualTo(0.16f).Within(1e-5f), "Two palms apart.");
+            Assert.That(Vector3.Distance((l + r) * 0.5f, new Vector3(0f, 0f, 0.1f)), Is.LessThan(1e-5f));
+            (Vector3 l0, Vector3 r0) = ArmPlacement.HandsApart(new Vector3(-0.05f, 0f, 0.1f), new Vector3(0.05f, 0f, 0.1f), new Vector3(-0.29f, 0f, 0f), new Vector3(0.29f, 0f, 0f), 0.08f, 0f);
+            Assert.That(Vector3.Distance(r0 - l0, new Vector3(0.1f, 0f, 0f)), Is.LessThan(1e-5f), "Apart, as placed.");
+        }
+
+        [Test]
         public void Reach_KeepsTheBonesLengths_BendsTowardTheHint_AndReachesStraightPastItsLength()
         {
             var shoulder = new Vector3(0.1f, 1.4f, 0f);
@@ -146,6 +184,19 @@ namespace VirtualVessel.Avatar.Tests
             return pose;
         }
 
+        // Both hands up in front of the chest, the forearms rising toward each other, as in a two-handed heart.
+        private static BodyTarget Heart()
+        {
+            var pose = new BodyTarget();
+            pose[UpperBodyBone.RightUpperArm] = Quaternion.FromToRotation(Vector3.right, new Vector3(0f, -0.9f, 0.44f).normalized);
+            pose[UpperBodyBone.RightLowerArm] = Quaternion.FromToRotation(Vector3.right, new Vector3(-0.35f, 0.75f, 0.55f).normalized);
+            pose[UpperBodyBone.RightHand] = pose[UpperBodyBone.RightLowerArm];
+            pose[UpperBodyBone.LeftUpperArm] = Quaternion.FromToRotation(Vector3.left, new Vector3(0f, -0.9f, 0.44f).normalized);
+            pose[UpperBodyBone.LeftLowerArm] = Quaternion.FromToRotation(Vector3.left, new Vector3(0.35f, 0.75f, 0.55f).normalized);
+            pose[UpperBodyBone.LeftHand] = pose[UpperBodyBone.LeftLowerArm];
+            return pose;
+        }
+
         private static BodyTarget Pose(Vector3 upper, Vector3 fore)
         {
             var pose = new BodyTarget();
@@ -158,8 +209,11 @@ namespace VirtualVessel.Avatar.Tests
             return pose;
         }
 
-        /// <summary>Hips at 1 m, thighs at 0.95 m, upper arms at 1.38 m, 0.1 m from the middle, arms out along X.</summary>
-        private static AvatarBodyShape Shape()
+        /// <summary>
+        /// Hips at 1 m, thighs at 0.95 m, upper arms at 1.38 m, 0.1 m from the middle, arms out along X; with
+        /// <paramref name="palm"/>, the middle fingers' bases that far past the wrists.
+        /// </summary>
+        private static AvatarBodyShape Shape(float palm = 0f)
         {
             var rest = new Vector3[AvatarBones.Count];
             var has = new bool[AvatarBones.Count];
@@ -182,6 +236,10 @@ namespace VirtualVessel.Avatar.Tests
                 Bone(left ? AvatarBone.LeftUpperArm : AvatarBone.RightUpperArm, side * Width * 0.5f, 1.38f);
                 Bone(left ? AvatarBone.LeftLowerArm : AvatarBone.RightLowerArm, side * ((Width * 0.5f) + 0.25f), 1.38f);
                 Bone(left ? AvatarBone.LeftHand : AvatarBone.RightHand, side * ((Width * 0.5f) + 0.48f), 1.38f);
+                if (palm > 0f)
+                {
+                    Bone(left ? AvatarBone.LeftMiddleProximal : AvatarBone.RightMiddleProximal, side * ((Width * 0.5f) + 0.48f + palm), 1.38f);
+                }
             }
 
             var arm = new ArmShape(0.045f, ForearmRadius, 0.15f, 0.03f);
