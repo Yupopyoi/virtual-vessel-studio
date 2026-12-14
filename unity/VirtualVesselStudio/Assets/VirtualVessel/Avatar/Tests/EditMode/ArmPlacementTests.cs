@@ -135,6 +135,33 @@ namespace VirtualVessel.Avatar.Tests
         }
 
         [Test]
+        public void AWristSeen_IsReadAsSharesOfTheBody_AndPutAtTheSameSharesOnTheAvatar()
+        {
+            // Shoulders 0.32 m apart at 1.4 m, the nose 0.16 m above them; the left wrist 0.08 m past the
+            // middle toward the right shoulder (across, inward) and halfway up to the nose.
+            var left = new Vector3(0.16f, 1.4f, 0f);
+            var right = new Vector3(-0.16f, 1.4f, 0f);
+            var nose = new Vector3(0f, 1.56f, 0.05f);
+            ImageWrist up = ImageWrist.From(new Vector3(-0.08f, 1.48f, 0.3f), left, left, right, nose);
+            Assert.That(up.Across, Is.EqualTo(-0.25f).Within(1e-4f), "Inward of the middle, negative.");
+            Assert.That(up.Up, Is.EqualTo(0.5f).Within(1e-4f), "Above the shoulders, of the nose's height.");
+            Assert.That(up.Weight, Is.EqualTo(1f));
+            ImageWrist down = ImageWrist.From(new Vector3(0.32f, 1.24f, 0f), left, left, right, nose);
+            Assert.That(down.Across, Is.EqualTo(1f).Within(1e-4f), "Outward, a shoulder width from the middle.");
+            Assert.That(down.Up, Is.EqualTo(-0.5f).Within(1e-4f), "Below, of the shoulder width.");
+            Assert.That(ImageWrist.From(Vector3.zero, left, left, right, new Vector3(0f, 1.3f, 0f)).Weight, Is.EqualTo(0f), "No nose above the shoulders.");
+
+            // On an avatar 0.2 m wide with the nose 0.14 m up and a torso of 0.43 m.
+            Vector3 placed = ArmPlacement.ImageTarget(up, true, 0.2f, 0.14f, 0.43f, 0.12f);
+            Assert.That(Vector3.Distance(placed, new Vector3(0.05f, 0.07f, 0.12f)), Is.LessThan(1e-4f), "The left arm's outward is -X.");
+            Vector3 below = ArmPlacement.ImageTarget(down, false, 0.2f, 0.14f, 0.43f, 0f);
+            Assert.That(below.y, Is.EqualTo(-0.5f * 0.43f / 1.4f).Within(1e-4f), "Down as a person's torso is to the avatar's.");
+            Assert.That(ArmPlacement.BelowFace(0.5f), Is.EqualTo(1f).Within(1e-4f), "Up to the chin, fully.");
+            Assert.That(ArmPlacement.BelowFace(0.75f), Is.EqualTo(0.5f).Within(1e-3f));
+            Assert.That(ArmPlacement.BelowFace(1f), Is.EqualTo(0f).Within(1e-4f), "At the nose and above, as the arms point.");
+        }
+
+        [Test]
         public void Together_EasesOut_From3To6PalmsApart_AndHandsApartKeepsTheMiddle()
         {
             Assert.That(ArmPlacement.Together(Vector3.zero, new Vector3(0.29f * 3f, 0f, 0f)), Is.EqualTo(1f).Within(1e-4f));

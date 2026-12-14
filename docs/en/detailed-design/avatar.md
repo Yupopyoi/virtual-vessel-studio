@@ -768,6 +768,7 @@ Pointing the bones alone (7.1) puts the hand of an avatar built differently from
   - Their middle only moves forward, to as many of the avatar's forearms in front of the shoulders as the person's. By the build, the large hands came near the chest and into the chin.
   - The hands take back the tracked turn they had before placing turned them with the forearms, which tipped a heart's hands forward.
   - The arms reach the moved wrists with the elbows kept on their side (`Reach`).
+- A tracked wrist seen goes, across and up as the camera sees it, to the same shares of the avatar's body (`ImageWrist`, `ArmPlacement.ImageTarget`; on trial): across by the shoulder width, above the shoulders by the nose's height, below by the shoulder width, the avatar's below by its torso (the shares of 7.10). The depth stays as placed. The person's place is read from the smoothed positions in person space, X and Y (the image positions are not smoothed, and moved the hands 40% more). Not for a straight arm (`Bent`), above 0.5 to 1.0 of the nose's height (`BelowFace`: an avatar with a large head took wrists at the same shares into it), or folded arms and hands on the hips. With eye bones, the nose is a third of the way from the eyes down to the head's bone.
 - Pure functions with no allocation; a few vectors and rotations per arm a frame.
 
 Measurements: [decisions/avatar-motion.md](../decisions/avatar-motion.md) (7.6, 7.10).
