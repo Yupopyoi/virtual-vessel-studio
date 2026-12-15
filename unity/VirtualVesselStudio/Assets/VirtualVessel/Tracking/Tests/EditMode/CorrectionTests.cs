@@ -115,13 +115,13 @@ namespace VirtualVessel.Tracking.Tests
                 hand[HandJoint.ThumbTip] = new Vector3(side * 0.01f, 0.3f, 0.2f);
             }
 
-            Assert.That(HandDepthFromForearm.Touching(frame.LeftHand, frame.RightHand), Is.EqualTo(1f));
+            Assert.That(HandPose.Touching(frame.LeftHand, frame.RightHand), Is.EqualTo(1f));
             new HandDepthFromForearm().Apply(frame);
             Assert.That(Quaternion.Angle(frame.LeftHand.PalmRotation, up), Is.LessThan(0.1f), "Touching, the hand's own depth.");
 
             // Fingertips apart only in depth still touch, as seen from the front.
             frame.RightHand[HandJoint.IndexTip] += new Vector3(0f, 0f, 0.2f);
-            Assert.That(HandDepthFromForearm.Touching(frame.LeftHand, frame.RightHand), Is.EqualTo(1f), "Apart only in depth.");
+            Assert.That(HandPose.Touching(frame.LeftHand, frame.RightHand), Is.EqualTo(1f), "Apart only in depth.");
 
             // Guessed leaning opposite ways in depth, they lean alike, keeping their turn across and up.
             Quaternion toward = Quaternion.LookRotation(new Vector3(0.3f, 0.8f, 0.5f), Vector3.back);
@@ -137,9 +137,9 @@ namespace VirtualVessel.Tracking.Tests
             frame.RightHand[HandJoint.IndexTip] = new Vector3(-0.3f, 0.45f, 0.2f);
             frame.RightHand[HandJoint.MiddleTip] = new Vector3(-0.3f, 0.47f, 0.2f);
             frame.RightHand[HandJoint.ThumbTip] = new Vector3(-0.3f, 0.3f, 0.2f);
-            Assert.That(HandDepthFromForearm.Touching(frame.LeftHand, frame.RightHand), Is.EqualTo(0f), "Fingertips over 1.5 palms apart.");
+            Assert.That(HandPose.Touching(frame.LeftHand, frame.RightHand), Is.EqualTo(0f), "Fingertips over 1.5 palms apart.");
             frame.RightHand.Status = TrackingStatus.Lost;
-            Assert.That(HandDepthFromForearm.Touching(frame.LeftHand, frame.RightHand), Is.EqualTo(0f), "One hand not usable.");
+            Assert.That(HandPose.Touching(frame.LeftHand, frame.RightHand), Is.EqualTo(0f), "One hand not usable.");
         }
 
         [Test]

@@ -133,7 +133,7 @@ namespace VirtualVessel.Avatar
                 HandRetargeting.Apply(ArmSide.Right, rightPalm, rightPresence, _placedTarget);
                 ImageWrist leftImage = ImageWrist.Of(frame?.Body, ArmSide.Left, mirror);
                 ImageWrist rightImage = ImageWrist.Of(frame?.Body, ArmSide.Right, mirror);
-                ArmPlacement.Place(_shape, _placedTarget, leftWeight, rightWeight, _placedTarget, leftImage, rightImage, _contacts.FrontArm);
+                ArmPlacement.Place(_shape, _placedTarget, leftWeight, rightWeight, _placedTarget, leftImage, rightImage, _contacts.FrontArm, ArmPlacement.SeenGap(frame?.Body, mirror));
             }
             else
             {
@@ -172,6 +172,7 @@ namespace VirtualVessel.Avatar
             _rig.SetRotation(AvatarBone.Head, face.Head);
             ArmContact.Fingers(_contacts, true, _hands.LeftPresence, _hands.LeftFingers, _leftShownFingers);
             ArmContact.Fingers(_contacts, false, _hands.RightPresence, _hands.RightFingers, _rightShownFingers);
+            MeetThumbs(frame, body);
             SetFingers(ArmSide.Left, _leftFingers, body[ArmSide.Left.Hand], _leftShownFingers);
             SetFingers(ArmSide.Right, _rightFingers, body[ArmSide.Right.Hand], _rightShownFingers);
             Expressions.Apply(face);
@@ -181,6 +182,24 @@ namespace VirtualVessel.Avatar
         private static float Tracked(BodyMotion.ArmPresence presence)
         {
             return presence.Arm * presence.Forearm;
+        }
+
+        // Touching hands whose thumbs meet show them meeting (7.5), from where the arms put the hands.
+        private void MeetThumbs(TrackingFrame frame, BodyTarget body)
+        {
+            float meet = frame == null ? 0f : FingerRetargeting.ThumbsMeet(frame.LeftHand, frame.RightHand);
+            if (meet <= 0f
+                || !(FingerRetargeting.Thumb(_shape, body, ArmSide.Left) is (Vector3 leftBase, float length))
+                || !(FingerRetargeting.Thumb(_shape, body, ArmSide.Right) is (Vector3 rightBase, _)))
+            {
+                return;
+            }
+
+            // The aim lets go as a thumb tucks in, so the meeting goes as far as both follow theirs.
+            float weight = meet * Mathf.Min(_leftShownFingers.ThumbAim, _rightShownFingers.ThumbAim) / 100f;
+            (Vector3 left, Vector3 right) = FingerRetargeting.Meeting(leftBase, _leftShownFingers.ThumbDirection, rightBase, _rightShownFingers.ThumbDirection, length, weight);
+            _leftShownFingers.ThumbDirection = left;
+            _rightShownFingers.ThumbDirection = right;
         }
 
         private void SetFingers(ArmSide side, in FingerRest rest, Quaternion hand, FingerPose pose)

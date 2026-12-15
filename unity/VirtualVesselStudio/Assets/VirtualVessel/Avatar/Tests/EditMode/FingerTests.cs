@@ -81,36 +81,97 @@ namespace VirtualVessel.Avatar.Tests
         }
 
         [Test]
-        public void HiddenFingers_FollowTheNearestSeen_AndNoneSeenKeepTheirOwn()
+        public void HiddenFingers_FollowTheNearSeenOnes_AsFarAsHidden_AndNoneSeenKeepTheirOwn()
         {
             var pose = new FingerPose();
-            pose.SetBend(Finger.Index, 1, 10f);
-            pose.SetBend(Finger.Middle, 1, 20f);
-            pose.SetBend(Finger.Ring, 1, 30f);
-            pose.SetBend(Finger.Little, 1, 40f);
+            SetMiddleBends(pose, 10f, 20f, 30f, 40f);
+            FingerRetargeting.FollowSeenFingers(new Vector4(1f, 1f, 1f, 0f), pose);
+            Assert.That(pose.Bend(Finger.Index, 1), Is.EqualTo(40f).Within(Tolerance), "Only the little finger is seen.");
+            Assert.That(pose.Bend(Finger.Ring, 1), Is.EqualTo(40f).Within(Tolerance));
+            Assert.That(pose.Bend(Finger.Little, 1), Is.EqualTo(40f), "A finger seen keeps its own.");
 
-            FingerRetargeting.FollowSeenFingers(0b0111, pose);
-            Assert.That(pose.Bend(Finger.Index, 1), Is.EqualTo(40f));
-            Assert.That(pose.Bend(Finger.Ring, 1), Is.EqualTo(40f));
+            SetMiddleBends(pose, 10f, 20f, 30f, 40f);
+            FingerRetargeting.FollowSeenFingers(new Vector4(0f, 1f, 0f, 0f), pose);
+            Assert.That(pose.Bend(Finger.Middle, 1), Is.EqualTo(((10f + 30f) + (40f * 0.25f)) / 2.25f).Within(Tolerance), "Its neighbors on both sides, the next one a quarter as much.");
 
-            pose.SetBend(Finger.Index, 1, 10f);
-            pose.SetBend(Finger.Middle, 1, 20f);
-            FingerRetargeting.FollowSeenFingers(0b0010, pose);
-            Assert.That(pose.Bend(Finger.Middle, 1), Is.EqualTo(40f), "The nearer of the two, toward the little finger on a tie.");
+            SetMiddleBends(pose, 10f, 20f, 30f, 40f);
+            FingerRetargeting.FollowSeenFingers(new Vector4(0f, 0.5f, 0f, 0f), pose);
+            Assert.That(pose.Bend(Finger.Middle, 1), Is.EqualTo((20f + (((10f + 30f) + (40f * 0.25f)) / 2.25f)) * 0.5f).Within(Tolerance), "Half hidden: halfway.");
 
-            pose.SetBend(Finger.Middle, 1, 20f);
-            FingerRetargeting.FollowSeenFingers(0b1111, pose);
+            SetMiddleBends(pose, 10f, 20f, 30f, 40f);
+            FingerRetargeting.FollowSeenFingers(Vector4.one, pose);
             Assert.That(pose.Bend(Finger.Middle, 1), Is.EqualTo(20f));
+        }
+
+        [Test]
+        public void AFingerHalfHidden_MovesItsFollowersGradually_NotByJumps()
+        {
+            // The middle and index fingers hidden, the ring finger becoming hidden behind the little finger:
+            // as it goes, the other two move steadily from the ring finger's bend toward the little finger's.
+            float previous = float.NaN;
+            for (float ring = 0f; ring <= 1.001f; ring += 0.1f)
+            {
+                var pose = new FingerPose();
+                SetMiddleBends(pose, 60f, 60f, 43f, 27f);
+                FingerRetargeting.FollowSeenFingers(new Vector4(1f, 1f, ring, 0f), pose);
+                float middle = pose.Bend(Finger.Middle, 1);
+                if (!float.IsNaN(previous))
+                {
+                    Assert.That(Mathf.Abs(middle - previous), Is.LessThan(5f), $"At {ring:F1} hidden: steadily, not in a jump.");
+                }
+
+                previous = middle;
+            }
+
+            Assert.That(previous, Is.EqualTo(27f).Within(Tolerance));
+        }
+
+        private static void SetMiddleBends(FingerPose pose, float index, float middle, float ring, float little)
+        {
+            pose.SetBend(Finger.Index, 1, index);
+            pose.SetBend(Finger.Middle, 1, middle);
+            pose.SetBend(Finger.Ring, 1, ring);
+            pose.SetBend(Finger.Little, 1, little);
         }
 
         [Test]
         public void HiddenFingers_AreThoseBehindOthers_InAHandSeenEdgeOn()
         {
             HandPose hand = EdgeOnHand(new[] { 0.2f, 0.4f, 0.6f, 0.8f });
-            Assert.That(FingerRetargeting.HiddenFingers(hand), Is.EqualTo(0b0111), "The little finger is the nearest, and hides the rest.");
+            Assert.That(FingerRetargeting.HiddenFingers(hand), Is.EqualTo(new Vector4(1f, 1f, 1f, 0f)), "The little finger is the nearest, and hides the rest.");
 
             hand = EdgeOnHand(new[] { 0.8f, 0.6f, 0.4f, 0.2f });
-            Assert.That(FingerRetargeting.HiddenFingers(hand), Is.EqualTo(0b1110));
+            Assert.That(FingerRetargeting.HiddenFingers(hand), Is.EqualTo(new Vector4(0f, 1f, 1f, 1f)));
+        }
+
+        [Test]
+        public void AJointReadRightAtTheReach_HidesItsFingerHalfway()
+        {
+            // The little finger in front; the ring finger's joints at the reach from it in the image, the
+            // others' far off. Read at the reach on one observation and just inside it on the next, the
+            // finger was hidden and then not; now it goes gradually.
+            HandPose hand = EdgeOnHand(new[] { 0.2f, 0.4f, 0.6f, 0.8f });
+            float reach = 0.1f * FingerRetargeting.HiddenReach;
+            for (int finger = 0; finger < 3; finger++)
+            {
+                for (int joint = 1; joint < 4; joint++)
+                {
+                    int at = (int)HandJoint.IndexMcp + (finger * 4) + joint;
+                    float off = finger == 2 ? reach : reach * 3f * (finger + 1);
+                    hand.ImagePositions[at] += new Vector2(off, 0f);
+                }
+            }
+
+            Vector4 atReach = FingerRetargeting.HiddenFingers(hand);
+            Assert.That(atReach.z, Is.EqualTo(0.5f).Within(0.01f), "Each joint half covered: one and a half of two.");
+            Assert.That(atReach.x, Is.EqualTo(0f));
+
+            for (int joint = 1; joint < 4; joint++)
+            {
+                hand.ImagePositions[(int)HandJoint.RingMcp + joint] -= new Vector2(reach * 0.02f, 0f);
+            }
+
+            Assert.That(FingerRetargeting.HiddenFingers(hand).z, Is.EqualTo(atReach.z).Within(0.1f), "Just inside the reach: about the same.");
         }
 
         [Test]
@@ -120,7 +181,7 @@ namespace VirtualVessel.Avatar.Tests
             hand[HandJoint.IndexMcp] = new Vector3(0.05f, 0.1f, 0f);
             hand[HandJoint.LittleMcp] = new Vector3(-0.05f, 0.1f, 0f);
 
-            Assert.That(FingerRetargeting.HiddenFingers(hand), Is.EqualTo(0), "A hand facing the camera shows its fingers; one folded behind the palm is folded.");
+            Assert.That(FingerRetargeting.HiddenFingers(hand), Is.EqualTo(Vector4.zero), "A hand facing the camera shows its fingers; one folded behind the palm is folded.");
         }
 
         private static HandPose EdgeOnHand(float[] depths)
@@ -258,6 +319,73 @@ namespace VirtualVessel.Avatar.Tests
             hand[HandJoint.ThumbTip] = new Vector3(-0.044f, -0.01f, 0.07f);
             FingerRetargeting.TryMeasure(hand, left: false, pose);
             Assert.That(pose.Bend(Finger.Thumb, 0), Is.EqualTo(0f), "Beside the index finger: no fold.");
+        }
+
+        [Test]
+        public void AThumbHeldAwayFromTheCurledFingers_IsNotTucked_HoweverFarAcrossItsTipReaches()
+        {
+            // Half of a two-handed heart: the fingers curled, the tip as far across as the index finger's
+            // base, but well out in front of the palm, away from the fingers, toward the other thumb.
+            HandPose hand = Hand(bends: 60f, middleBends: 60f, endBends: 40f, spread: 0f, thumbOpen: 10f, thumbBends: 18f);
+            hand[HandJoint.ThumbTip] = new Vector3(-0.025f, -0.08f, 0.03f);
+            Assert.That(FingerRetargeting.OnTheFingers(hand), Is.EqualTo(0f));
+
+            var pose = new FingerPose();
+            FingerRetargeting.TryMeasure(hand, left: false, pose);
+            Assert.That(pose.Bend(Finger.Thumb, 0), Is.EqualTo(0f), "Not folded across the palm.");
+            Assert.That(pose.ThumbAim, Is.EqualTo(100f), "It points where the person's does.");
+        }
+
+        [Test]
+        public void ThumbsOfTouchingHands_MeetBetweenWhereTheirTipsWouldBe()
+        {
+            // Pointing in, level, but a palm short of each other, as the avatar's hands were placed.
+            var leftBase = new Vector3(-0.06f, 1.15f, 0.25f);
+            var rightBase = new Vector3(0.06f, 1.15f, 0.25f);
+            (Vector3 left, Vector3 right) = FingerRetargeting.Meeting(leftBase, new Vector3(1f, -0.3f, 0f), rightBase, new Vector3(-1f, 0f, 0f), 0.04f, 1f);
+            Vector3 leftTip = leftBase + (left.normalized * 0.04f);
+            Vector3 rightTip = rightBase + (right.normalized * 0.04f);
+            Vector3 middle = (leftBase + (new Vector3(1f, -0.3f, 0f).normalized * 0.04f) + rightBase + (Vector3.left * 0.04f)) * 0.5f;
+            Assert.That(Vector3.Angle(leftTip - leftBase, middle - leftBase), Is.LessThan(0.1f), "Both point at the middle of where their tips were.");
+            Assert.That(Vector3.Angle(rightTip - rightBase, middle - rightBase), Is.LessThan(0.1f));
+
+            (Vector3 keptLeft, _) = FingerRetargeting.Meeting(leftBase, Vector3.right, rightBase, Vector3.left, 0.04f, 0f);
+            Assert.That(keptLeft, Is.EqualTo(Vector3.right), "Not meeting: as tracked.");
+        }
+
+        [Test]
+        public void ThumbsMeet_OnlyWithTheHandsTouching_AndTheirTipsNear()
+        {
+            HandPose left = Hand(bends: 60f, middleBends: 60f, endBends: 40f, spread: 0f, thumbOpen: 30f, thumbBends: 10f);
+            HandPose right = Mirrored(Hand(bends: 60f, middleBends: 60f, endBends: 40f, spread: 0f, thumbOpen: 30f, thumbBends: 10f));
+            Vector3 shift = new Vector3(0.025f, 0f, 0f);
+            for (int i = 0; i < HandPose.JointCount; i++)
+            {
+                left.Positions[i] += shift;
+                right.Positions[i] -= shift;
+            }
+
+            Assert.That(HandPose.Touching(left, right), Is.EqualTo(1f), "The hands touch.");
+            Assert.That(FingerRetargeting.ThumbsMeet(left, right), Is.EqualTo(1f));
+
+            right[HandJoint.ThumbTip] += new Vector3(0f, -0.3f, 0f);
+            Assert.That(FingerRetargeting.ThumbsMeet(left, right), Is.EqualTo(0f), "One thumb far off.");
+            Assert.That(FingerRetargeting.ThumbsMeet(left, null), Is.EqualTo(0f));
+        }
+
+        [Test]
+        public void TouchingHands_ShowTheirThumbs_AsTheCameraSawThem_AcrossAndUp()
+        {
+            // Read pointing in and back into the body, as the heart's thumbs were guessed behind the fingers.
+            var thumb = new Vector3(0.6f, 0.2f, -0.8f);
+            Vector3 apart = FingerRetargeting.ThumbDirection(thumb, mirror: false, touching: 0f);
+            Assert.That(apart.z, Is.LessThan(-0.7f), "Apart: as read.");
+
+            Vector3 touching = FingerRetargeting.ThumbDirection(thumb, mirror: true, touching: 1f);
+            Assert.That(touching.z, Is.EqualTo(0f).Within(0.001f), "Touching: no depth.");
+            Assert.That(Vector3.Distance(touching, new Vector3(-0.6f, 0.2f, 0f).normalized), Is.LessThan(0.001f), "Across and up as seen, mirrored.");
+
+            Assert.That(FingerRetargeting.ThumbDirection(Vector3.forward, mirror: false, touching: 1f), Is.EqualTo(Vector3.forward), "Pointing straight at the camera, it keeps that.");
         }
 
         [Test]

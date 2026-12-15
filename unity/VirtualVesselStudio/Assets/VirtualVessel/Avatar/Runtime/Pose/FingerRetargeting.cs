@@ -1,3 +1,4 @@
+using System;
 using UnityEngine;
 using VirtualVessel.Tracking;
 
@@ -50,6 +51,18 @@ namespace VirtualVessel.Avatar
         /// <summary>How many of a finger's three joints must be hidden.</summary>
         public const int HiddenJoints = 2;
 
+        /// <summary>
+        /// How gradually a joint counts as hidden, as a share of <see cref="HiddenReach"/> either side of it,
+        /// and how gradually a hand counts as edge-on, either side of <see cref="MaxEdgeOnFacing"/>. Counted at
+        /// once, a joint read right at the reach hid its finger on one observation and not the next, and the
+        /// hidden fingers took their bends from another finger each time: in half of a heart the ring finger's
+        /// end joint lay 0.97-1.06 of the reach from the little finger's, and the index and middle fingers
+        /// went between its 43° and the little finger's 27° several times a second (the user's report of
+        /// fingers jumping fast and recording "1215ハート", 2026-12-15).
+        /// </summary>
+        public const float HiddenSoftness = 0.5f;
+        public const float EdgeOnSoftness = 0.1f;
+
         /// <summary>How far a hand may face the camera and still count as edge-on: the palm's normal along the camera's axis.</summary>
         public const float MaxEdgeOnFacing = 0.7f;
 
@@ -74,6 +87,20 @@ namespace VirtualVessel.Avatar
         /// </summary>
         public const float TuckFrom = -0.3f;
         public const float TuckFull = 0f;
+
+        /// <summary>
+        /// How near the curled fingers the thumb's tip must be to count as tucked or wrapped, as a share of
+        /// the palm's length (from the wrist to the middle finger's base), to their nearest middle or end
+        /// joint: fully within <see cref="OnFingers"/>, not at all from <see cref="OffFingers"/>. A thumb
+        /// tucked in or wrapped over the fingers lies against them, and one held away from them is not tucked
+        /// however far across its tip reaches. In a two-handed heart the tip reached as far across as in a
+        /// wrapped fist (-0.17 to 0.13), so the thumb folded into the palm and the heart lost its point (the
+        /// user's report, 2026-12-15); there the tip stayed 0.55 or more from those joints (0.69 at the median),
+        /// and tips across the palm (0.3 or more, a peace sign holding the ring finger) were 0.19 at the
+        /// median, 0.38 at the 95th percentile (the user's recording "1215ハート").
+        /// </summary>
+        public const float OnFingers = 0.4f;
+        public const float OffFingers = 0.55f;
 
         /// <summary>
         /// The thumb tucked in: folded across the palm at its base, and bent at least this far at its middle
@@ -114,8 +141,9 @@ namespace VirtualVessel.Avatar
         /// false, writing nothing, when the hand is not seen. <paramref name="left"/> is whether it is the
         /// person's left hand, whose thumb is on the other side. <paramref name="tuning"/> is the user's
         /// strength; null is the default. <paramref name="mirror"/> is whether the avatar mirrors the user.
+        /// <paramref name="touching"/> is how far the two hands touch each other, 0 to 1 (<see cref="ThumbDirection"/>).
         /// </summary>
-        public static bool TryMeasure(HandPose hand, bool left, FingerPose into, FingerTuning tuning = null, bool mirror = false)
+        public static bool TryMeasure(HandPose hand, bool left, FingerPose into, FingerTuning tuning = null, bool mirror = false, float touching = 0f)
         {
             tuning ??= FingerTuning.Default;
             float baseGain = BaseGain * tuning.Bend;
@@ -162,12 +190,12 @@ namespace VirtualVessel.Avatar
             Vector3 thumbBase = hand[HandJoint.ThumbMcp] - hand[HandJoint.ThumbCmc];
             Vector3 thumbMiddle = hand[HandJoint.ThumbIp] - hand[HandJoint.ThumbMcp];
             Vector3 thumbEnd = hand[HandJoint.ThumbTip] - hand[HandJoint.ThumbIp];
-            float tuck = Tuck(hand[HandJoint.ThumbTip] - indexBase, thumbward);
+            float tuck = Tuck(hand[HandJoint.ThumbTip] - indexBase, thumbward) * OnTheFingers(hand);
             into.SetBend(Finger.Thumb, 0, MaxThumbFold * tuck);
             into.SetBend(Finger.Thumb, 1, Mathf.Max(Shown(Vector3.Angle(thumbBase, thumbMiddle), ThumbOpenBend, thumbGain, MaxThumbBend), ThumbTuckBend * tuck));
             into.SetBend(Finger.Thumb, 2, Mathf.Max(Shown(Vector3.Angle(thumbMiddle, thumbEnd), ThumbOpenBend, thumbGain, MaxThumbEndBend), ThumbTuckEndBend * tuck));
             into.SetSpread(Finger.Thumb, 0f);
-            into.ThumbDirection = ThumbDirection(hand[HandJoint.ThumbTip] - hand[HandJoint.ThumbCmc], mirror);
+            into.ThumbDirection = ThumbDirection(hand[HandJoint.ThumbTip] - hand[HandJoint.ThumbCmc], mirror, touching);
             into.ThumbAim = (1f - tuck) * 100f;
             return true;
         }
@@ -197,98 +225,120 @@ namespace VirtualVessel.Avatar
         }
 
         /// <summary>
-        /// Which of the four fingers are hidden behind others, a bit each from the index finger. A hand seen
-        /// edge-on lines its fingers up, and MediaPipe only guesses those behind: in half of a heart the
-        /// little finger was in front and the other three read unlike it and each other (the user's recordings,
-        /// 2026-10-30). A finger counts when most of its joints lie close to a nearer finger in the image.
-        /// Only fingers hide it, and only edge-on: a finger folded behind the palm is seen as folded, and
-        /// following a raised one would open it. Pure.
+        /// How hidden each of the four fingers is behind others, 0 to 1, x the index finger to w the little
+        /// finger. A hand seen edge-on lines its fingers up, and MediaPipe only guesses those behind: in half
+        /// of a heart the little finger was in front and the other three read unlike it and each other (the
+        /// user's recordings, 2026-10-30). A finger counts as its joints lie close to a nearer finger in the
+        /// image, two of its three joints making it fully hidden, and gradually around the reach and around
+        /// edge-on (<see cref="HiddenSoftness"/>, <see cref="EdgeOnSoftness"/>). Only fingers hide it, and only
+        /// edge-on: a finger folded behind the palm is seen as folded, and following a raised one would open
+        /// it. Pure.
         /// </summary>
-        public static int HiddenFingers(HandPose hand)
+        public static Vector4 HiddenFingers(HandPose hand)
         {
             Vector2[] image = hand.ImagePositions;
             float reach = Vector2.Distance(image[(int)HandJoint.Wrist], image[(int)HandJoint.MiddleMcp]) * HiddenReach;
             Vector3 normal = Vector3.Cross(hand[HandJoint.IndexMcp] - hand[HandJoint.Wrist], hand[HandJoint.LittleMcp] - hand[HandJoint.Wrist]).normalized;
-            if (reach <= 0f || Mathf.Abs(normal.z) > MaxEdgeOnFacing)
+            float edgeOn = Mathf.InverseLerp(MaxEdgeOnFacing + EdgeOnSoftness, MaxEdgeOnFacing - EdgeOnSoftness, Mathf.Abs(normal.z));
+            var hidden = Vector4.zero;
+            if (reach <= 0f || edgeOn <= 0f)
             {
-                return 0;
+                return hidden;
             }
 
-            int hidden = 0;
             for (int finger = 0; finger < 4; finger++)
             {
                 int first = (int)HandJoint.IndexMcp + (finger * 4);
-                int covered = 0;
+                float covered = 0f;
                 for (int joint = first + 1; joint < first + 4; joint++)
                 {
-                    covered += IsCovered(hand, joint, finger, reach) ? 1 : 0;
+                    covered += Covered(hand, joint, finger, reach);
                 }
 
-                hidden |= covered >= HiddenJoints ? 1 << finger : 0;
+                hidden[finger] = Mathf.InverseLerp(HiddenJoints - 1, HiddenJoints, covered) * edgeOn;
             }
 
             return hidden;
         }
 
         /// <summary>
-        /// Gives each finger in <paramref name="hidden"/> (<see cref="HiddenFingers"/>) the bends of the nearest
-        /// finger seen, in <paramref name="pose"/>; with none seen, each keeps its own. Writes the caller's buffer.
+        /// Moves each finger's bends in <paramref name="pose"/> toward those of the fingers seen, as far as it
+        /// is hidden (<see cref="HiddenFingers"/>): the nearer a finger and the more it is seen, the more it
+        /// counts, each step away a quarter as much. With none seen, each keeps its own. Writes the caller's
+        /// buffer.
         /// </summary>
-        public static void FollowSeenFingers(int hidden, FingerPose pose)
+        public static void FollowSeenFingers(Vector4 hidden, FingerPose pose)
         {
-            if (hidden == 0 || hidden == 0b1111)
+            if (hidden == Vector4.zero)
             {
                 return;
             }
 
+            // The bends as read, before any finger takes another's: 4 fingers by 3 joints.
+            Span<float> read = stackalloc float[4 * FingerPose.JointCount];
             for (int finger = 0; finger < 4; finger++)
             {
-                if ((hidden & (1 << finger)) == 0)
+                for (int joint = 0; joint < FingerPose.JointCount; joint++)
+                {
+                    read[(finger * FingerPose.JointCount) + joint] = pose.Bend(Finger.Index + finger, joint);
+                }
+            }
+
+            for (int finger = 0; finger < 4; finger++)
+            {
+                if (hidden[finger] <= 0f)
                 {
                     continue;
                 }
 
-                int seen = NearestSeen(hidden, finger);
+                float total = 0f;
+                for (int other = 0; other < 4; other++)
+                {
+                    total += other == finger ? 0f : (1f - hidden[other]) * Nearness(finger, other);
+                }
+
+                if (total < 1e-4f)
+                {
+                    continue;
+                }
+
                 for (int joint = 0; joint < FingerPose.JointCount; joint++)
                 {
-                    pose.SetBend(Finger.Index + finger, joint, pose.Bend(Finger.Index + seen, joint));
+                    float seen = 0f;
+                    for (int other = 0; other < 4; other++)
+                    {
+                        seen += other == finger ? 0f : (1f - hidden[other]) * Nearness(finger, other) * read[(other * FingerPose.JointCount) + joint];
+                    }
+
+                    pose.SetBend(Finger.Index + finger, joint, Mathf.Lerp(read[(finger * FingerPose.JointCount) + joint], seen / total, hidden[finger]));
                 }
             }
         }
 
-        private static int NearestSeen(int hidden, int finger)
+        private static float Nearness(int finger, int other)
         {
-            for (int distance = 1; distance < 4; distance++)
-            {
-                if (finger + distance < 4 && (hidden & (1 << (finger + distance))) == 0)
-                {
-                    return finger + distance;
-                }
-
-                if (finger - distance >= 0 && (hidden & (1 << (finger - distance))) == 0)
-                {
-                    return finger - distance;
-                }
-            }
-
-            return finger;
+            int apart = Mathf.Abs(finger - other);
+            return apart == 1 ? 1f : apart == 2 ? 0.25f : 0.0625f;
         }
 
-        private static bool IsCovered(HandPose hand, int joint, int finger, float reach)
+        // How far a nearer finger hides the joint: fully within half the reach, not from one and a half.
+        private static float Covered(HandPose hand, int joint, int finger, float reach)
         {
+            float covered = 0f;
             for (int other = 0; other < 4; other++)
             {
                 int first = (int)HandJoint.IndexMcp + (other * 4);
                 for (int near = first + 1; other != finger && near < first + 4; near++)
                 {
-                    if (hand.Positions[near].z > hand.Positions[joint].z && Vector2.Distance(hand.ImagePositions[joint], hand.ImagePositions[near]) < reach)
+                    if (hand.Positions[near].z > hand.Positions[joint].z)
                     {
-                        return true;
+                        float apart = Vector2.Distance(hand.ImagePositions[joint], hand.ImagePositions[near]);
+                        covered = Mathf.Max(covered, Mathf.InverseLerp(reach * (1f + HiddenSoftness), reach * (1f - HiddenSoftness), apart));
                     }
                 }
             }
 
-            return false;
+            return covered;
         }
 
         /// <summary>
@@ -296,12 +346,91 @@ namespace VirtualVessel.Avatar
         /// root's space. A model's thumb rests in its own direction, and only following its bend pointed it at
         /// the face in half of a heart, where the user's points down (the user's report, 2026-10-30). In root
         /// space and not in the palm, because the shown palm can differ from the tracked one: 30° on those
-        /// recordings, which kept the thumb above level while the tracked one was below. Pure.
+        /// recordings, which kept the thumb above level while the tracked one was below. With the hands
+        /// touching each other (<paramref name="touching"/>, 0 to 1), the thumb keeps only its direction
+        /// across and up, as the camera saw it: in a two-handed heart the thumbs are guessed behind the
+        /// fingers, and read pointing back into the body by 0.3 to 0.8 (unlike each other), which hid them
+        /// behind the hands where the heart's point should be (the user's report and recording "1215ハート",
+        /// 2026-12-15). Pure.
         /// </summary>
-        public static Vector3 ThumbDirection(Vector3 thumb, bool mirror)
+        public static Vector3 ThumbDirection(Vector3 thumb, bool mirror, float touching = 0f)
         {
             Vector3 direction = thumb.normalized;
+            var seen = new Vector3(direction.x, direction.y, direction.z * (1f - Mathf.Clamp01(touching)));
+            direction = seen.sqrMagnitude > 1e-8f ? seen.normalized : direction;
             return mirror ? new Vector3(-direction.x, direction.y, direction.z) : direction;
+        }
+
+        /// <summary>
+        /// How far the person's thumbs meet, 0 to 1: the hands touch each other (<see cref="HandPose.Touching"/>)
+        /// and the thumbs' tips are within <see cref="ThumbsMeetPalms"/> of a palm of each other across and up,
+        /// not from <see cref="ThumbsApartPalms"/>. In the hearts of the user's recordings the tracked thumb
+        /// tips stayed 0.8–1.6 palms apart while the person's touched (the user's report, 2026-12-16). Pure.
+        /// </summary>
+        public static float ThumbsMeet(HandPose left, HandPose right)
+        {
+            float touching = HandPose.Touching(left, right);
+            if (touching <= 0f)
+            {
+                return 0f;
+            }
+
+            float palm = (Vector3.Distance(left[HandJoint.Wrist], left[HandJoint.MiddleMcp]) + Vector3.Distance(right[HandJoint.Wrist], right[HandJoint.MiddleMcp])) * 0.5f;
+            Vector3 apart = left[HandJoint.ThumbTip] - right[HandJoint.ThumbTip];
+            float palms = new Vector2(apart.x, apart.y).magnitude / palm;
+            return touching * Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(ThumbsApartPalms, ThumbsMeetPalms, palms));
+        }
+
+        /// <summary>How near the thumb tips are, in palms across and up, for the thumbs to meet fully, and from where not at all (<see cref="ThumbsMeet"/>).</summary>
+        public const float ThumbsMeetPalms = 1.6f;
+        public const float ThumbsApartPalms = 2.5f;
+
+        /// <summary>
+        /// The two thumbs' directions turned toward each other by <paramref name="weight"/>: each from its
+        /// base (<paramref name="leftBase"/>, <paramref name="rightBase"/>) toward the middle of where their
+        /// tips, <paramref name="length"/> out, would be. The model's hands are placed by the arms, so their
+        /// thumbs, pointing as tracked, came out a palm apart at the bottom of a heart. Pure.
+        /// </summary>
+        public static (Vector3 Left, Vector3 Right) Meeting(Vector3 leftBase, Vector3 leftDirection, Vector3 rightBase, Vector3 rightDirection, float length, float weight)
+        {
+            if (weight <= 0f || leftDirection.sqrMagnitude < 1e-8f || rightDirection.sqrMagnitude < 1e-8f)
+            {
+                return (leftDirection, rightDirection);
+            }
+
+            Vector3 middle = (leftBase + (leftDirection.normalized * length) + rightBase + (rightDirection.normalized * length)) * 0.5f;
+            Vector3 left = middle - leftBase;
+            Vector3 right = middle - rightBase;
+            return (
+                left.sqrMagnitude < 1e-8f ? leftDirection : Vector3.Slerp(leftDirection.normalized, left.normalized, weight),
+                right.sqrMagnitude < 1e-8f ? rightDirection : Vector3.Slerp(rightDirection.normalized, right.normalized, weight));
+        }
+
+        /// <summary>
+        /// Where <paramref name="side"/>'s thumb starts on the model posed by <paramref name="body"/>, in the
+        /// root's space, and how far its tip reaches from there (its bones' length and a third more for the
+        /// last bone's end); null when the model lacks the bones. Pure.
+        /// </summary>
+        public static (Vector3 Base, float Length)? Thumb(AvatarBodyShape shape, BodyTarget body, ArmSide side)
+        {
+            AvatarBone first = Bone(side, Finger.Thumb, 0);
+            AvatarBone last = Bone(side, Finger.Thumb, FingerPose.JointCount - 1);
+            if (shape == null || !shape.Has(AvatarBone.Hips) || !shape.Has(side.HandBone) || !shape.Has(first) || !shape.Has(last))
+            {
+                return null;
+            }
+
+            PoseChain chain = new PoseChain(shape.Rest(AvatarBone.Hips))
+                .Then(shape, AvatarBone.Spine, body[UpperBodyBone.Spine])
+                .Then(shape, AvatarBone.Chest, body[UpperBodyBone.Chest])
+                .Then(shape, AvatarBone.UpperChest, body[UpperBodyBone.UpperChest])
+                .Then(shape, side.ShoulderBone, body[side.Shoulder])
+                .Then(shape, side.UpperArmBone, body[side.UpperArm])
+                .Then(shape, side.LowerArmBone, body[side.LowerArm])
+                .Then(shape, side.HandBone, body[side.Hand]);
+            Vector3 at = chain.At + (body[side.Hand] * (shape.Rest(first) - shape.Rest(side.HandBone)));
+            float length = Vector3.Distance(shape.Rest(first), shape.Rest(last)) * 4f / 3f;
+            return (at, length);
         }
 
         /// <summary>The bend shown for a bend read: past <paramref name="open"/>, scaled by <paramref name="gain"/>, from 0 to <paramref name="max"/>. Pure.</summary>
@@ -320,6 +449,30 @@ namespace VirtualVessel.Avatar
         {
             float width = thumbward.magnitude;
             return width < 1e-6f ? 0f : Mathf.InverseLerp(TuckFrom, TuckFull, -Vector3.Dot(tipFromIndexBase, thumbward) / (width * width));
+        }
+
+        /// <summary>
+        /// How much the thumb's tip lies against the curled fingers, 0 to 1: its distance to the nearest
+        /// middle or end joint of the four fingers, from <see cref="OffFingers"/> to <see cref="OnFingers"/>
+        /// of the palm's length. Pure.
+        /// </summary>
+        public static float OnTheFingers(HandPose hand)
+        {
+            float palm = Vector3.Distance(hand[HandJoint.Wrist], hand[HandJoint.MiddleMcp]);
+            if (palm < 1e-6f)
+            {
+                return 1f;
+            }
+
+            Vector3 tip = hand[HandJoint.ThumbTip];
+            float nearest = float.MaxValue;
+            for (int finger = 0; finger < 4; finger++)
+            {
+                int first = (int)HandJoint.IndexMcp + (finger * 4);
+                nearest = Mathf.Min(nearest, Mathf.Min(Vector3.Distance(tip, hand.Positions[first + 1]), Vector3.Distance(tip, hand.Positions[first + 2])));
+            }
+
+            return Mathf.InverseLerp(OffFingers, OnFingers, nearest / palm);
         }
 
         /// <summary>
