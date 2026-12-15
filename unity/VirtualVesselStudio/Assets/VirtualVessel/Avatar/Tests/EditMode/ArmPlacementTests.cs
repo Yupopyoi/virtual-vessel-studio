@@ -165,6 +165,63 @@ namespace VirtualVessel.Avatar.Tests
             Assert.That(ArmPlacement.Reach(shoulder, target, 0.25f, 0.23f, target - shoulder).HasValue, Is.False, "The hint along the reach says no side.");
         }
 
+        [Test]
+        public void TheElbow_GoesWhereTheForearmPointsAsTracked_ForTheSameWrist()
+        {
+            var shoulder = new Vector3(0.1f, 1.4f, 0f);
+            var target = new Vector3(-0.02f, 1.3f, 0.25f);
+            Vector3 tracked = new Vector3(-0.6f, 0.5f, 0.6f).normalized;
+            Vector3 hint = ArmPlacement.ElbowToward(shoulder, target, tracked, 0.23f, Vector3.down);
+            (Vector3 Upper, Vector3 Lower)? toward = ArmPlacement.Reach(shoulder, target, 0.25f, 0.23f, hint);
+            (Vector3 Upper, Vector3 Lower)? down = ArmPlacement.Reach(shoulder, target, 0.25f, 0.23f, Vector3.down);
+            Assert.That(Vector3.Distance(shoulder + (toward.Value.Upper * 0.25f) + (toward.Value.Lower * 0.23f), target), Is.LessThan(1e-4f), "The same wrist.");
+            Assert.That(Vector3.Angle(toward.Value.Lower, tracked), Is.LessThan(Vector3.Angle(down.Value.Lower, tracked)), "The forearm nearer the tracked one.");
+
+            foreach (Vector3 swivel in new[] { Vector3.down, Vector3.right, Vector3.back, new Vector3(0f, -1f, 1f) })
+            {
+                (Vector3 Upper, Vector3 Lower)? other = ArmPlacement.Reach(shoulder, target, 0.25f, 0.23f, swivel);
+                Assert.That(Vector3.Angle(toward.Value.Lower, tracked), Is.LessThanOrEqualTo(Vector3.Angle(other.Value.Lower, tracked) + 0.01f), "No other elbow on the circle does better.");
+            }
+
+            Assert.That(ArmPlacement.ElbowToward(shoulder, target, Vector3.zero, 0.23f, Vector3.down), Is.EqualTo(Vector3.down), "No tracked forearm: the fallback.");
+        }
+
+        [Test]
+        public void HandsTogether_AreApartAcrossAndUp_AsTheCameraSawTheWrists_InTheAvatarsPalms()
+        {
+            // Placed level, where the person's wrists were seen a tenth of a shoulder width apart in height.
+            Quaternion torso = Quaternion.AngleAxis(10f, Vector3.forward);
+            var left = new Vector3(-0.08f, 0f, 0.2f);
+            var right = new Vector3(0.08f, 0f, 0.25f);
+            (Vector3 l, Vector3 r) = ArmPlacement.SeenApart(left, right, torso, new Vector2(0.58f, 0.1f), 0.08f);
+            Vector3 apart = torso * (r - l);
+            Assert.That(apart.x, Is.EqualTo(0.58f / 0.29f * 0.08f).Within(1e-4f), "Two palms across.");
+            Assert.That(apart.y, Is.EqualTo(0.1f / 0.29f * 0.08f).Within(1e-4f));
+            Assert.That(apart.z, Is.EqualTo((torso * (right - left)).z).Within(1e-4f), "The depth between them kept.");
+            Assert.That(Vector3.Distance((l + r) * 0.5f, (left + right) * 0.5f), Is.LessThan(1e-5f), "About their middle.");
+
+            var body = new VirtualVessel.Tracking.BodyPose { Status = VirtualVessel.Tracking.TrackingStatus.Tracked, Confidence = 1f };
+            foreach (VirtualVessel.Tracking.BodyJoint j in new[] { VirtualVessel.Tracking.BodyJoint.LeftShoulder, VirtualVessel.Tracking.BodyJoint.RightShoulder, VirtualVessel.Tracking.BodyJoint.LeftWrist, VirtualVessel.Tracking.BodyJoint.RightWrist })
+            {
+                body.JointConfidence[(int)j] = 1f;
+                body.ImagePositions[(int)j] = new Vector2(0.5f, 0.5f);
+            }
+
+            body[VirtualVessel.Tracking.BodyJoint.LeftShoulder] = new Vector3(-0.2f, 0.5f, 0f);
+            body[VirtualVessel.Tracking.BodyJoint.RightShoulder] = new Vector3(0.2f, 0.5f, 0f);
+            body[VirtualVessel.Tracking.BodyJoint.LeftWrist] = new Vector3(-0.1f, 0.4f, 0.3f);
+            body[VirtualVessel.Tracking.BodyJoint.RightWrist] = new Vector3(0.1f, 0.44f, 0.3f);
+            Vector2 seen = ArmPlacement.SeenGap(body, mirror: false).Value;
+            Assert.That(seen.x, Is.EqualTo(0.5f).Within(1e-4f));
+            Assert.That(seen.y, Is.EqualTo(0.1f).Within(1e-4f));
+            Vector2 mirrored = ArmPlacement.SeenGap(body, mirror: true).Value;
+            Assert.That(mirrored.x, Is.EqualTo(0.5f).Within(1e-4f), "In a mirror the avatar's left is the person's right, shown on the left.");
+            Assert.That(mirrored.y, Is.EqualTo(-0.1f).Within(1e-4f), "The person's right wrist is the higher, and is the avatar's left.");
+
+            body.JointConfidence[(int)VirtualVessel.Tracking.BodyJoint.LeftWrist] = 0f;
+            Assert.That(ArmPlacement.SeenGap(body, mirror: false).HasValue, Is.False, "A wrist not seen.");
+        }
+
         private static Vector3 Wrist(BodyTarget pose)
         {
             return new Vector3(0.1f, 1.38f, 0f) + (pose[UpperBodyBone.RightUpperArm] * new Vector3(0.25f, 0f, 0f)) + (pose[UpperBodyBone.RightLowerArm] * new Vector3(0.23f, 0f, 0f));

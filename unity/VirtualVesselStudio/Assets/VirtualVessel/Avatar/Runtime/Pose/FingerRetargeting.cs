@@ -361,6 +361,78 @@ namespace VirtualVessel.Avatar
             return mirror ? new Vector3(-direction.x, direction.y, direction.z) : direction;
         }
 
+        /// <summary>
+        /// How far the person's thumbs meet, 0 to 1: the hands touch each other (<see cref="HandPose.Touching"/>)
+        /// and the thumbs' tips are within <see cref="ThumbsMeetPalms"/> of a palm of each other across and up,
+        /// not from <see cref="ThumbsApartPalms"/>. In the hearts of the user's recordings the tracked thumb
+        /// tips stayed 0.8–1.6 palms apart while the person's touched (the user's report, 2026-12-16). Pure.
+        /// </summary>
+        public static float ThumbsMeet(HandPose left, HandPose right)
+        {
+            float touching = HandPose.Touching(left, right);
+            if (touching <= 0f)
+            {
+                return 0f;
+            }
+
+            float palm = (Vector3.Distance(left[HandJoint.Wrist], left[HandJoint.MiddleMcp]) + Vector3.Distance(right[HandJoint.Wrist], right[HandJoint.MiddleMcp])) * 0.5f;
+            Vector3 apart = left[HandJoint.ThumbTip] - right[HandJoint.ThumbTip];
+            float palms = new Vector2(apart.x, apart.y).magnitude / palm;
+            return touching * Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(ThumbsApartPalms, ThumbsMeetPalms, palms));
+        }
+
+        /// <summary>How near the thumb tips are, in palms across and up, for the thumbs to meet fully, and from where not at all (<see cref="ThumbsMeet"/>).</summary>
+        public const float ThumbsMeetPalms = 1.6f;
+        public const float ThumbsApartPalms = 2.5f;
+
+        /// <summary>
+        /// The two thumbs' directions turned toward each other by <paramref name="weight"/>: each from its
+        /// base (<paramref name="leftBase"/>, <paramref name="rightBase"/>) toward the middle of where their
+        /// tips, <paramref name="length"/> out, would be. The model's hands are placed by the arms, so their
+        /// thumbs, pointing as tracked, came out a palm apart at the bottom of a heart. Pure.
+        /// </summary>
+        public static (Vector3 Left, Vector3 Right) Meeting(Vector3 leftBase, Vector3 leftDirection, Vector3 rightBase, Vector3 rightDirection, float length, float weight)
+        {
+            if (weight <= 0f || leftDirection.sqrMagnitude < 1e-8f || rightDirection.sqrMagnitude < 1e-8f)
+            {
+                return (leftDirection, rightDirection);
+            }
+
+            Vector3 middle = (leftBase + (leftDirection.normalized * length) + rightBase + (rightDirection.normalized * length)) * 0.5f;
+            Vector3 left = middle - leftBase;
+            Vector3 right = middle - rightBase;
+            return (
+                left.sqrMagnitude < 1e-8f ? leftDirection : Vector3.Slerp(leftDirection.normalized, left.normalized, weight),
+                right.sqrMagnitude < 1e-8f ? rightDirection : Vector3.Slerp(rightDirection.normalized, right.normalized, weight));
+        }
+
+        /// <summary>
+        /// Where <paramref name="side"/>'s thumb starts on the model posed by <paramref name="body"/>, in the
+        /// root's space, and how far its tip reaches from there (its bones' length and a third more for the
+        /// last bone's end); null when the model lacks the bones. Pure.
+        /// </summary>
+        public static (Vector3 Base, float Length)? Thumb(AvatarBodyShape shape, BodyTarget body, ArmSide side)
+        {
+            AvatarBone first = Bone(side, Finger.Thumb, 0);
+            AvatarBone last = Bone(side, Finger.Thumb, FingerPose.JointCount - 1);
+            if (shape == null || !shape.Has(AvatarBone.Hips) || !shape.Has(side.HandBone) || !shape.Has(first) || !shape.Has(last))
+            {
+                return null;
+            }
+
+            PoseChain chain = new PoseChain(shape.Rest(AvatarBone.Hips))
+                .Then(shape, AvatarBone.Spine, body[UpperBodyBone.Spine])
+                .Then(shape, AvatarBone.Chest, body[UpperBodyBone.Chest])
+                .Then(shape, AvatarBone.UpperChest, body[UpperBodyBone.UpperChest])
+                .Then(shape, side.ShoulderBone, body[side.Shoulder])
+                .Then(shape, side.UpperArmBone, body[side.UpperArm])
+                .Then(shape, side.LowerArmBone, body[side.LowerArm])
+                .Then(shape, side.HandBone, body[side.Hand]);
+            Vector3 at = chain.At + (body[side.Hand] * (shape.Rest(first) - shape.Rest(side.HandBone)));
+            float length = Vector3.Distance(shape.Rest(first), shape.Rest(last)) * 4f / 3f;
+            return (at, length);
+        }
+
         /// <summary>The bend shown for a bend read: past <paramref name="open"/>, scaled by <paramref name="gain"/>, from 0 to <paramref name="max"/>. Pure.</summary>
         public static float Shown(float read, float open, float gain, float max)
         {

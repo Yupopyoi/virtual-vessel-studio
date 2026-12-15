@@ -337,6 +337,43 @@ namespace VirtualVessel.Avatar.Tests
         }
 
         [Test]
+        public void ThumbsOfTouchingHands_MeetBetweenWhereTheirTipsWouldBe()
+        {
+            // Pointing in, level, but a palm short of each other, as the avatar's hands were placed.
+            var leftBase = new Vector3(-0.06f, 1.15f, 0.25f);
+            var rightBase = new Vector3(0.06f, 1.15f, 0.25f);
+            (Vector3 left, Vector3 right) = FingerRetargeting.Meeting(leftBase, new Vector3(1f, -0.3f, 0f), rightBase, new Vector3(-1f, 0f, 0f), 0.04f, 1f);
+            Vector3 leftTip = leftBase + (left.normalized * 0.04f);
+            Vector3 rightTip = rightBase + (right.normalized * 0.04f);
+            Vector3 middle = (leftBase + (new Vector3(1f, -0.3f, 0f).normalized * 0.04f) + rightBase + (Vector3.left * 0.04f)) * 0.5f;
+            Assert.That(Vector3.Angle(leftTip - leftBase, middle - leftBase), Is.LessThan(0.1f), "Both point at the middle of where their tips were.");
+            Assert.That(Vector3.Angle(rightTip - rightBase, middle - rightBase), Is.LessThan(0.1f));
+
+            (Vector3 keptLeft, _) = FingerRetargeting.Meeting(leftBase, Vector3.right, rightBase, Vector3.left, 0.04f, 0f);
+            Assert.That(keptLeft, Is.EqualTo(Vector3.right), "Not meeting: as tracked.");
+        }
+
+        [Test]
+        public void ThumbsMeet_OnlyWithTheHandsTouching_AndTheirTipsNear()
+        {
+            HandPose left = Hand(bends: 60f, middleBends: 60f, endBends: 40f, spread: 0f, thumbOpen: 30f, thumbBends: 10f);
+            HandPose right = Mirrored(Hand(bends: 60f, middleBends: 60f, endBends: 40f, spread: 0f, thumbOpen: 30f, thumbBends: 10f));
+            Vector3 shift = new Vector3(0.025f, 0f, 0f);
+            for (int i = 0; i < HandPose.JointCount; i++)
+            {
+                left.Positions[i] += shift;
+                right.Positions[i] -= shift;
+            }
+
+            Assert.That(HandPose.Touching(left, right), Is.EqualTo(1f), "The hands touch.");
+            Assert.That(FingerRetargeting.ThumbsMeet(left, right), Is.EqualTo(1f));
+
+            right[HandJoint.ThumbTip] += new Vector3(0f, -0.3f, 0f);
+            Assert.That(FingerRetargeting.ThumbsMeet(left, right), Is.EqualTo(0f), "One thumb far off.");
+            Assert.That(FingerRetargeting.ThumbsMeet(left, null), Is.EqualTo(0f));
+        }
+
+        [Test]
         public void TouchingHands_ShowTheirThumbs_AsTheCameraSawThem_AcrossAndUp()
         {
             // Read pointing in and back into the body, as the heart's thumbs were guessed behind the fingers.
