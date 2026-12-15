@@ -1,6 +1,5 @@
 using UnityEngine;
 using VirtualVessel.Tracking;
-using VirtualVessel.Tracking.Processing;
 
 namespace VirtualVessel.Avatar
 {
@@ -57,8 +56,7 @@ namespace VirtualVessel.Avatar
         /// <param name="now">Seconds on the clock of the hands' timestamps.</param>
         public void Update(TrackingFrame frame, bool mirror, double now)
         {
-            // The same measure by which Tracking lets touching hands keep their own depth.
-            float touching = frame == null ? 0f : HandDepthFromForearm.Touching(frame.LeftHand, frame.RightHand);
+            float touching = frame == null ? 0f : HandPose.Touching(frame.LeftHand, frame.RightHand);
             _left.Update(frame == null ? null : HandRetargeting.PersonHand(frame, ArmSide.Left, mirror), mirror, now, Tuning, touching);
             _right.Update(frame == null ? null : HandRetargeting.PersonHand(frame, ArmSide.Right, mirror), mirror, now, Tuning, touching);
         }

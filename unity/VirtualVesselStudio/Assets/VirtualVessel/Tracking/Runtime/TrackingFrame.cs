@@ -115,6 +115,13 @@ namespace VirtualVessel.Tracking
     {
         public const int JointCount = 21;
 
+        /// <summary>
+        /// How near across and up, in palms (wrist to the middle finger's base), the hands' nearest fingertips
+        /// are for the hands to touch fully (<see cref="Touching"/>), and from where not at all.
+        /// </summary>
+        public const float TouchingPalms = 1f;
+        public const float ApartPalms = 1.5f;
+
         public Vector3[] Positions { get; } = new Vector3[JointCount];
 
         /// <summary>Positions in the image, 0 to 1 from the top left; for showing the points over the camera image.</summary>
@@ -129,12 +136,41 @@ namespace VirtualVessel.Tracking
             set => Positions[(int)joint] = value;
         }
 
+        /// <summary>
+        /// How much two hands touch each other (tracking detailed design 6.4): 1 with the nearest of their
+        /// thumb, index, and middle fingertips within <see cref="TouchingPalms"/> of a palm of each other
+        /// across and up, 0 from <see cref="ApartPalms"/>, eased between; 0 unless both are usable. Across and
+        /// up only: the depth is the poorly seen part. Used by Tracking's corrections and by Avatar alike. Pure.
+        /// </summary>
+        public static float Touching(HandPose left, HandPose right)
+        {
+            if (left == null || right == null || !left.IsUsable || !right.IsUsable)
+            {
+                return 0f;
+            }
+
+            float palm = (Vector3.Distance(left[HandJoint.Wrist], left[HandJoint.MiddleMcp]) + Vector3.Distance(right[HandJoint.Wrist], right[HandJoint.MiddleMcp])) * 0.5f;
+            if (palm <= 1e-6f)
+            {
+                return 0f;
+            }
+
+            float nearest = Mathf.Min(Across(left, right, HandJoint.ThumbTip), Mathf.Min(Across(left, right, HandJoint.IndexTip), Across(left, right, HandJoint.MiddleTip)));
+            return Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(ApartPalms, TouchingPalms, nearest / palm));
+        }
+
         public void CopyFrom(HandPose other)
         {
             CopyHeader(other);
             Array.Copy(other.Positions, Positions, JointCount);
             Array.Copy(other.ImagePositions, ImagePositions, JointCount);
             PalmRotation = other.PalmRotation;
+        }
+
+        private static float Across(HandPose left, HandPose right, HandJoint joint)
+        {
+            Vector3 apart = left[joint] - right[joint];
+            return new Vector2(apart.x, apart.y).magnitude;
         }
     }
 
