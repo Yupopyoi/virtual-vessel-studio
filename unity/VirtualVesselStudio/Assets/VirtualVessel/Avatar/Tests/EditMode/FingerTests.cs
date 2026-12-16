@@ -391,6 +391,64 @@ namespace VirtualVessel.Avatar.Tests
         }
 
         [Test]
+        public void TipsMeet_WhenTheNearerOfTheIndexAndMiddleTipsAreNear()
+        {
+            HandPose left = Hand(bends: 30f, middleBends: 20f, endBends: 10f, spread: 0f, thumbOpen: 30f, thumbBends: 10f);
+            HandPose right = Mirrored(Hand(bends: 30f, middleBends: 20f, endBends: 10f, spread: 0f, thumbOpen: 30f, thumbBends: 10f));
+            float palm = Vector3.Distance(left[HandJoint.Wrist], left[HandJoint.MiddleMcp]);
+
+            // The index tips a third of a palm apart across, and farther in depth, which is not counted.
+            right[HandJoint.IndexTip] = left[HandJoint.IndexTip] + new Vector3(0.3f * palm, 0f, 0.05f);
+            right[HandJoint.MiddleTip] = left[HandJoint.MiddleTip] + new Vector3(0f, 0.9f * palm, 0f);
+            Assert.That(HandPose.Touching(left, right), Is.EqualTo(1f), "The hands touch.");
+            Assert.That(FingerRetargeting.TipsMeet(left, right), Is.EqualTo(1f));
+
+            right[HandJoint.IndexTip] = left[HandJoint.IndexTip] + new Vector3(1.1f * palm, 0f, 0f);
+            right[HandJoint.MiddleTip] = left[HandJoint.MiddleTip] + new Vector3(0.8f * palm, 0f, 0f);
+            Assert.That(FingerRetargeting.TipsMeet(left, right), Is.InRange(0.01f, 0.99f), "The middle tips are the nearer; eased between.");
+
+            right[HandJoint.MiddleTip] = left[HandJoint.MiddleTip] + new Vector3(1.1f * palm, 0f, 0f);
+            Assert.That(HandPose.Touching(left, right), Is.GreaterThan(0f), "Still touching.");
+            Assert.That(FingerRetargeting.TipsMeet(left, right), Is.EqualTo(0f), "Neither pair near.");
+            Assert.That(FingerRetargeting.TipsMeet(left, null), Is.EqualTo(0f));
+        }
+
+        [Test]
+        public void AFingersTip_IsPastItsLastJoint_OnTheBonesAsTheyAreTurned()
+        {
+            AvatarBodyShape shape = FingerShape();
+            FingerRest rest = FingerRest.Of(shape, ArmSide.Left);
+            var wrist = new Vector3(0.1f, 1.2f, 0.3f);
+            var pose = new FingerPose();
+            Vector3 proximal = shape.Rest(AvatarBone.LeftIndexProximal);
+            Vector3 intermediate = shape.Rest(AvatarBone.LeftIndexIntermediate);
+            Vector3 distal = shape.Rest(AvatarBone.LeftIndexDistal);
+            Vector3 expected = wrist + (distal - shape.Rest(AvatarBone.LeftHand)) + ((distal - intermediate) * FingerRetargeting.LastBoneShare);
+            Vector3? straight = FingerRetargeting.Tip(shape, rest, ArmSide.Left, wrist, Quaternion.identity, pose, Finger.Index);
+            Assert.That(Vector3.Distance(straight.Value, expected), Is.LessThan(1e-5f), "Straight: along the bones.");
+
+            // Bent and the hand turned: where the rotations the rig is given put it.
+            Quaternion hand = Quaternion.Euler(10f, 40f, -20f);
+            pose.SetBend(Finger.Index, 0, 40f);
+            pose.SetBend(Finger.Index, 1, 50f);
+            pose.SetBend(Finger.Index, 2, 30f);
+            pose.SetSpread(Finger.Index, 8f);
+            var rotations = new Quaternion[FingerPose.FingerCount * FingerPose.JointCount];
+            FingerRetargeting.Rotations(rest, hand, pose, rotations);
+            int first = (int)Finger.Index * FingerPose.JointCount;
+            Vector3 bent = wrist + (hand * (proximal - shape.Rest(AvatarBone.LeftHand)))
+                + (rotations[first] * (intermediate - proximal))
+                + (rotations[first + 1] * (distal - intermediate))
+                + (rotations[first + 2] * ((distal - intermediate) * FingerRetargeting.LastBoneShare));
+            Vector3? tip = FingerRetargeting.Tip(shape, rest, ArmSide.Left, wrist, hand, pose, Finger.Index);
+            Assert.That(Vector3.Distance(tip.Value, bent), Is.LessThan(1e-5f));
+            Assert.That(Vector3.Distance(tip.Value, wrist), Is.LessThan(Vector3.Distance(straight.Value, wrist)), "Bent in, nearer the wrist.");
+
+            Assert.That(FingerRetargeting.Tip(shape, rest, ArmSide.Left, wrist, hand, pose, Finger.Ring), Is.Null, "A finger the model lacks.");
+            Assert.That(FingerRetargeting.Tips(shape, rest, ArmSide.Left, wrist, hand, pose), Is.Null, "Both are needed to meet.");
+        }
+
+        [Test]
         public void TouchingHands_ShowTheirThumbs_AsTheCameraSawThem_AcrossAndUp()
         {
             // Read pointing in and back into the body, as the heart's thumbs were guessed behind the fingers.
@@ -560,6 +618,25 @@ namespace VirtualVessel.Avatar.Tests
             hand[HandJoint.ThumbIp] = hand[HandJoint.ThumbMcp] + (thumbDirection * 0.03f);
             hand[HandJoint.ThumbTip] = hand[HandJoint.ThumbIp] + (bent * 0.025f);
             return hand;
+        }
+
+        /// <summary>A model's left hand along -X with an index finger 0.08, 0.04, and 0.025 m long to its last joint.</summary>
+        private static AvatarBodyShape FingerShape()
+        {
+            var rest = new Vector3[AvatarBones.Count];
+            var has = new bool[AvatarBones.Count];
+            void Bone(AvatarBone bone, Vector3 at)
+            {
+                rest[(int)bone] = at;
+                has[(int)bone] = true;
+            }
+
+            Bone(AvatarBone.LeftHand, new Vector3(-0.5f, 1.38f, 0f));
+            Bone(AvatarBone.LeftIndexProximal, new Vector3(-0.58f, 1.38f, 0.02f));
+            Bone(AvatarBone.LeftIndexIntermediate, new Vector3(-0.62f, 1.38f, 0.02f));
+            Bone(AvatarBone.LeftIndexDistal, new Vector3(-0.645f, 1.38f, 0.02f));
+            var arm = new ArmShape(0.045f, 0.04f, 0.15f, 0.03f);
+            return new AvatarBodyShape(rest, has, new PartShape(Vector3.zero, Vector3.one * 0.1f), arm, arm, new PartShape?[3]);
         }
 
         /// <summary>The same hand reflected through X = 0: the person's left hand.</summary>

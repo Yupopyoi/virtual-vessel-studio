@@ -249,6 +249,28 @@ namespace VirtualVessel.Avatar.Tests
             Assert.That(ArmPlacement.SeenGap(body, mirror: false).HasValue, Is.False, "A wrist not seen.");
         }
 
+        [Test]
+        public void MovingTheWrists_ReachesTheArmsThere_ElbowsBentAsTheyWere_HandsKeepingTheirTurn()
+        {
+            AvatarBodyShape shape = Shape();
+            BodyTarget heart = Heart();
+            Vector3 leftBefore = HandRetargeting.WristAt(shape, heart, ArmSide.Left).Value;
+            Vector3 rightBefore = HandRetargeting.WristAt(shape, heart, ArmSide.Right).Value;
+            var by = new Vector3(0.02f, -0.01f, 0.03f);
+            var moved = new BodyTarget();
+            ArmPlacement.WristsMoved(shape, heart, by, -by, moved);
+
+            Assert.That(Vector3.Distance(HandRetargeting.WristAt(shape, moved, ArmSide.Left).Value, leftBefore + by), Is.LessThan(1e-4f));
+            Assert.That(Vector3.Distance(HandRetargeting.WristAt(shape, moved, ArmSide.Right).Value, rightBefore - by), Is.LessThan(1e-4f));
+            AssertSame(moved[UpperBodyBone.LeftHand], heart[UpperBodyBone.LeftHand], "The hand keeps its turn.");
+            Vector3 elbowBefore = heart[UpperBodyBone.LeftUpperArm] * Vector3.left;
+            Vector3 elbowAfter = moved[UpperBodyBone.LeftUpperArm] * Vector3.left;
+            Assert.That(Vector3.Angle(elbowBefore, elbowAfter), Is.LessThan(15f), "The elbow stays about where it was.");
+
+            ArmPlacement.WristsMoved(shape, heart, Vector3.zero, Vector3.zero, moved);
+            AssertSame(moved[UpperBodyBone.LeftUpperArm], heart[UpperBodyBone.LeftUpperArm], "Not moved.");
+        }
+
         private static Vector3 Wrist(BodyTarget pose)
         {
             return new Vector3(0.1f, 1.38f, 0f) + (pose[UpperBodyBone.RightUpperArm] * new Vector3(0.25f, 0f, 0f)) + (pose[UpperBodyBone.RightLowerArm] * new Vector3(0.23f, 0f, 0f));

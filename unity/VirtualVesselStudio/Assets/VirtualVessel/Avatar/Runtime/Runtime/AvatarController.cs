@@ -36,6 +36,8 @@ namespace VirtualVessel.Avatar
         private readonly FingerRest _leftFingers;
         private readonly FingerRest _rightFingers;
         private readonly float _fingerReach;
+        private float _tipsMeet;
+        private double _updatedAt = double.NaN;
         private readonly Quaternion[] _fingerRotations = new Quaternion[FingerPose.FingerCount * FingerPose.JointCount];
 
         public AvatarController(IAvatarModel model, ExpressionMapping mapping)
@@ -147,6 +149,12 @@ namespace VirtualVessel.Avatar
             // followed over time, so the hand glides there (7.11).
             _placement.Update(_withHands, _placedTarget, now, _placedTarget);
             _withHands.CopyFrom(_placedTarget);
+            ArmContact.Fingers(_contacts, true, _hands.LeftPresence, _hands.LeftFingers, _leftShownFingers);
+            ArmContact.Fingers(_contacts, false, _hands.RightPresence, _hands.RightFingers, _rightShownFingers);
+            float elapsed = double.IsNaN(_updatedAt) ? 0f : Mathf.Max(0f, (float)(now - _updatedAt));
+            _updatedAt = now;
+            float tipsMeet = armsInFront || frame == null ? 0f : FingerRetargeting.TipsMeet(frame.LeftHand, frame.RightHand);
+            _tipsMeet = Mathf.MoveTowards(_tipsMeet, tipsMeet, HandRetargeting.TipsMeetPerSecond * elapsed);
             if (!armsInFront)
             {
                 MeetFingertips(frame);
@@ -176,8 +184,6 @@ namespace VirtualVessel.Avatar
             }
 
             _rig.SetRotation(AvatarBone.Head, face.Head);
-            ArmContact.Fingers(_contacts, true, _hands.LeftPresence, _hands.LeftFingers, _leftShownFingers);
-            ArmContact.Fingers(_contacts, false, _hands.RightPresence, _hands.RightFingers, _rightShownFingers);
             MeetThumbs(frame, body);
             SetFingers(ArmSide.Left, _leftFingers, body[ArmSide.Left.Hand], _leftShownFingers);
             SetFingers(ArmSide.Right, _rightFingers, body[ArmSide.Right.Hand], _rightShownFingers);
@@ -190,11 +196,12 @@ namespace VirtualVessel.Avatar
             return presence.Arm * presence.Forearm;
         }
 
-        // Touching hands lean so their fingertips meet in depth where the arms put the wrists (7.10).
+        // Touching hands lean so their fingertips meet in depth where the arms put the wrists, and the arms
+        // then bring the fingertips together where the person's meet (7.10).
         private void MeetFingertips(TrackingFrame frame)
         {
             float touching = frame == null ? 0f : HandPose.Touching(frame.LeftHand, frame.RightHand);
-            if (touching <= 0f
+            if ((touching <= 0f && _tipsMeet <= 0f)
                 || !(HandRetargeting.WristAt(_shape, _withHands, ArmSide.Left) is Vector3 leftWrist)
                 || !(HandRetargeting.WristAt(_shape, _withHands, ArmSide.Right) is Vector3 rightWrist))
             {
@@ -203,6 +210,17 @@ namespace VirtualVessel.Avatar
 
             (_withHands[ArmSide.Left.Hand], _withHands[ArmSide.Right.Hand]) = HandRetargeting.FingertipsMeet(
                 _withHands[ArmSide.Left.Hand], _withHands[ArmSide.Right.Hand], leftWrist, rightWrist, _fingerReach, touching);
+
+            // The meeting is followed over time, so it may still be letting go after the hands part.
+            if (_tipsMeet <= 0f
+                || !(FingerRetargeting.Tips(_shape, _leftFingers, ArmSide.Left, leftWrist, _withHands[ArmSide.Left.Hand], _leftShownFingers) is Vector3 leftTip)
+                || !(FingerRetargeting.Tips(_shape, _rightFingers, ArmSide.Right, rightWrist, _withHands[ArmSide.Right.Hand], _rightShownFingers) is Vector3 rightTip))
+            {
+                return;
+            }
+
+            Vector3 by = HandRetargeting.TipsTogether(leftTip, rightTip, _fingerReach * HandRetargeting.MostTipsMove, _tipsMeet);
+            ArmPlacement.WristsMoved(_shape, _withHands, by, -by, _withHands);
         }
 
         // Touching hands whose thumbs meet show them meeting (7.5), from where the arms put the hands.

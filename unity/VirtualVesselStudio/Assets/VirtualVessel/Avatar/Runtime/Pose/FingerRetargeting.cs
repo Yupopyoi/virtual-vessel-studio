@@ -416,6 +416,50 @@ namespace VirtualVessel.Avatar
         public const float ThumbsApartPalms = 2.5f;
 
         /// <summary>
+        /// How far the person's index and middle fingertips meet, 0 to 1: the hands touch each other
+        /// (<see cref="HandPose.Touching"/>) and the nearer of those pairs is within <see cref="TipsMeetPalms"/>
+        /// of a palm across and up, not from <see cref="TipsApartPalms"/>. In the hearts of the user's
+        /// recordings the tracked index tips stayed 0.2–0.6 palms apart while the person's touched ("1215" and
+        /// "1216", 2026-12-16). The two pairs are met together (<see cref="Tips"/>): they were as near as each
+        /// other, and meeting whichever was nearer switched between them 20–40 times in a recording. Pure.
+        /// </summary>
+        public static float TipsMeet(HandPose left, HandPose right)
+        {
+            float touching = HandPose.Touching(left, right);
+            if (touching <= 0f)
+            {
+                return 0f;
+            }
+
+            float palm = (Vector3.Distance(left[HandJoint.Wrist], left[HandJoint.MiddleMcp]) + Vector3.Distance(right[HandJoint.Wrist], right[HandJoint.MiddleMcp])) * 0.5f;
+            float index = Across(left[HandJoint.IndexTip] - right[HandJoint.IndexTip]);
+            float middle = Across(left[HandJoint.MiddleTip] - right[HandJoint.MiddleTip]);
+            float palms = Mathf.Min(index, middle) / palm;
+            return touching * Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(TipsApartPalms, TipsMeetPalms, palms));
+        }
+
+        /// <summary>
+        /// The middle of the index and middle fingertips of <paramref name="side"/>'s hand (<see cref="Tip"/>),
+        /// where touching hands meet; null when the model lacks the bones. Pure.
+        /// </summary>
+        public static Vector3? Tips(AvatarBodyShape shape, in FingerRest rest, ArmSide side, Vector3 wrist, Quaternion hand, FingerPose pose)
+        {
+            return Tip(shape, rest, side, wrist, hand, pose, Finger.Index) is Vector3 index
+                && Tip(shape, rest, side, wrist, hand, pose, Finger.Middle) is Vector3 middle
+                ? (index + middle) * 0.5f
+                : (Vector3?)null;
+        }
+
+        /// <summary>How near the index or middle fingertips are, in palms across and up, to meet fully, and from where not at all (<see cref="TipsMeet"/>).</summary>
+        public const float TipsMeetPalms = 0.6f;
+        public const float TipsApartPalms = 1f;
+
+        private static float Across(Vector3 apart)
+        {
+            return new Vector2(apart.x, apart.y).magnitude;
+        }
+
+        /// <summary>
         /// The two thumbs' directions turned toward each other by <paramref name="weight"/>: each from its
         /// base (<paramref name="leftBase"/>, <paramref name="rightBase"/>) toward the middle of where their
         /// tips, <paramref name="length"/> out, would be. The model's hands are placed by the arms, so their
@@ -525,28 +569,73 @@ namespace VirtualVessel.Avatar
                 Quaternion chain = hand;
                 for (int joint = 0; joint < FingerPose.JointCount; joint++)
                 {
-                    Vector3 direction = rest.Direction(finger, joint);
-                    // The fingers bend into the palm; the thumb bends across it, toward the little finger.
-                    Vector3 toward = finger == Finger.Thumb ? -rest.Thumbward : -rest.Back;
-                    Quaternion turn = Quaternion.AngleAxis(pose.Bend(finger, joint), Axis(direction, toward));
-                    if (joint == 0 && finger == Finger.Thumb && pose.ThumbDirection.sqrMagnitude > 1e-4f)
-                    {
-                        // The turn is in the hand's frame, and the direction is in the root's.
-                        Quaternion aim = Quaternion.FromToRotation(direction, Quaternion.Inverse(hand) * pose.ThumbDirection);
-                        turn = Quaternion.Slerp(Quaternion.identity, aim, pose.ThumbAim / 100f) * turn;
-                    }
-
-                    if (joint == 0 && finger != Finger.Thumb)
-                    {
-                        turn = Quaternion.AngleAxis(pose.Spread(finger), Axis(direction, rest.Thumbward)) * turn;
-                    }
-
                     // In the reference pose every bone's rotation is identity, so a joint's turn about an axis
                     // of the reference pose follows its parent's.
-                    chain *= turn;
+                    chain *= Turn(rest, hand, pose, finger, joint);
                     into[((int)finger * FingerPose.JointCount) + joint] = chain;
                 }
             }
+        }
+
+        /// <summary>
+        /// Where the tip of <paramref name="side"/>'s <paramref name="finger"/> is, in the root's space, on
+        /// the hand at <paramref name="wrist"/> turned by <paramref name="hand"/> with its fingers posed by
+        /// <paramref name="pose"/> as <see cref="Rotations"/> turns them: the last bone reaches past its joint
+        /// as far as <see cref="LastBoneShare"/> of the bone before; null when the model lacks the bones. Pure.
+        /// </summary>
+        public static Vector3? Tip(AvatarBodyShape shape, in FingerRest rest, ArmSide side, Vector3 wrist, Quaternion hand, FingerPose pose, Finger finger)
+        {
+            if (shape == null || !shape.Has(side.HandBone))
+            {
+                return null;
+            }
+
+            for (int joint = 0; joint < FingerPose.JointCount; joint++)
+            {
+                if (!shape.Has(Bone(side, finger, joint)))
+                {
+                    return null;
+                }
+            }
+
+            Vector3 at = wrist + (hand * (shape.Rest(Bone(side, finger, 0)) - shape.Rest(side.HandBone)));
+            Quaternion chain = hand;
+            Vector3 bone = Vector3.zero;
+            for (int joint = 0; joint < FingerPose.JointCount; joint++)
+            {
+                chain *= Turn(rest, hand, pose, finger, joint);
+                bone = joint < FingerPose.JointCount - 1
+                    ? shape.Rest(Bone(side, finger, joint + 1)) - shape.Rest(Bone(side, finger, joint))
+                    : bone * LastBoneShare;
+                at += chain * bone;
+            }
+
+            return at;
+        }
+
+        /// <summary>How far a finger's last bone reaches past its joint, as a share of the bone before it (<see cref="Tip"/>).</summary>
+        public const float LastBoneShare = 0.8f;
+
+        // One joint's turn in its parent's frame: the fingers bend into the palm, and the thumb across it,
+        // toward the little finger.
+        private static Quaternion Turn(in FingerRest rest, Quaternion hand, FingerPose pose, Finger finger, int joint)
+        {
+            Vector3 direction = rest.Direction(finger, joint);
+            Vector3 toward = finger == Finger.Thumb ? -rest.Thumbward : -rest.Back;
+            Quaternion turn = Quaternion.AngleAxis(pose.Bend(finger, joint), Axis(direction, toward));
+            if (joint == 0 && finger == Finger.Thumb && pose.ThumbDirection.sqrMagnitude > 1e-4f)
+            {
+                // The turn is in the hand's frame, and the direction is in the root's.
+                Quaternion aim = Quaternion.FromToRotation(direction, Quaternion.Inverse(hand) * pose.ThumbDirection);
+                turn = Quaternion.Slerp(Quaternion.identity, aim, pose.ThumbAim / 100f) * turn;
+            }
+
+            if (joint == 0 && finger != Finger.Thumb)
+            {
+                turn = Quaternion.AngleAxis(pose.Spread(finger), Axis(direction, rest.Thumbward)) * turn;
+            }
+
+            return turn;
         }
 
         /// <summary>The axis about which a positive angle turns <paramref name="direction"/> toward <paramref name="toward"/>.</summary>
