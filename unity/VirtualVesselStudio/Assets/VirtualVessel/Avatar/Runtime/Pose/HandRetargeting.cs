@@ -48,6 +48,32 @@ namespace VirtualVessel.Avatar
         public const float WrapFadeDegrees = 30f;
 
         /// <summary>
+        /// The most a hand bends from its forearm, in degrees. A wrist bends about 80° down and 70° up; past
+        /// that the forearm is placed wrong or late: a hand found again as the person raised their hands
+        /// pointed up while the forearm still hung, bent 145° for a quarter of a second (the user's recording,
+        /// 2026-12-16). Bends past 100° were 0.1% of the frames on the user's recordings, and the recording
+        /// of wrist snaps bent 97° at its 99th percentile.
+        /// </summary>
+        public const float MaxWristBendDegrees = 100f;
+
+        /// <summary>
+        /// <paramref name="hand"/> (a root-space rotation whose fingers point along it times
+        /// <paramref name="rest"/>) turned toward <paramref name="forearm"/> as far as it bends from it past
+        /// <paramref name="max"/> degrees. Pure.
+        /// </summary>
+        public static Quaternion WithinBend(Quaternion hand, Vector3 forearm, Vector3 rest, float max)
+        {
+            Vector3 fingers = hand * rest;
+            float bend = Vector3.Angle(forearm, fingers);
+            if (bend <= max || bend < 1e-3f)
+            {
+                return hand;
+            }
+
+            return Quaternion.Slerp(Quaternion.identity, Quaternion.FromToRotation(fingers, forearm), (bend - max) / bend) * hand;
+        }
+
+        /// <summary>
         /// The most the fingers of touching hands lean toward or away from the camera to meet
         /// (<see cref="FingertipsMeet"/>): the sine of the angle, 64°.
         /// </summary>
@@ -189,6 +215,7 @@ namespace VirtualVessel.Avatar
             into[side.LowerArm] = twisted;
 
             Quaternion hand = Quaternion.AngleAxis(-impossible * sign, lowerAxis) * palm * Quaternion.Inverse(Quaternion.LookRotation(rest, Vector3.up));
+            hand = WithinBend(hand, twisted * rest, rest, MaxWristBendDegrees);
             into[side.Hand] = Quaternion.Slerp(twisted, hand, presence);
         }
 

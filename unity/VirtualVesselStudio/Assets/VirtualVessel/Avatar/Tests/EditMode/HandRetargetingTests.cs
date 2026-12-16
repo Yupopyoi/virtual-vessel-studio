@@ -40,6 +40,25 @@ namespace VirtualVessel.Avatar.Tests
         }
 
         [Test]
+        public void AHandBentPastWhatAWristCan_IsHeldAtTheLimit()
+        {
+            // The forearm hanging, the palm read pointing up: bent 180° as read.
+            var body = new BodyTarget();
+            body[UpperBodyBone.LeftLowerArm] = Quaternion.FromToRotation(PoseRetargeting.RestDirection(true), Vector3.down);
+            Quaternion up = Quaternion.LookRotation(new Vector3(0.1f, 1f, 0.2f), Vector3.back);
+            HandRetargeting.Apply(ArmSide.Left, up, 1f, body);
+            Vector3 forearm = body[UpperBodyBone.LeftLowerArm] * PoseRetargeting.RestDirection(true);
+            Vector3 fingers = body[UpperBodyBone.LeftHand] * PoseRetargeting.RestDirection(true);
+            Assert.That(Vector3.Angle(forearm, fingers), Is.EqualTo(HandRetargeting.MaxWristBendDegrees).Within(0.5f));
+
+            // Within the limit, as read.
+            Quaternion hand = Quaternion.FromToRotation(Vector3.right, new Vector3(1f, 1f, 0f));
+            Assert.That(HandRetargeting.WithinBend(hand, Vector3.right, Vector3.right, HandRetargeting.MaxWristBendDegrees), Is.EqualTo(hand));
+            Quaternion far = Quaternion.FromToRotation(Vector3.right, new Vector3(-1f, 0.2f, 0f));
+            Assert.That(Vector3.Angle(Vector3.right, HandRetargeting.WithinBend(far, Vector3.right, Vector3.right, 100f) * Vector3.right), Is.EqualTo(100f).Within(0.1f));
+        }
+
+        [Test]
         public void APalmDown_IsTheReferencePose()
         {
             var arm = new BodyTarget();
