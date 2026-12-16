@@ -12,6 +12,34 @@ namespace VirtualVessel.Avatar.Tests
         private static readonly Quaternion s_palmDown = Quaternion.LookRotation(Vector3.right, Vector3.up);
 
         [Test]
+        public void TouchingHands_LeanSoTheirFingertipsMeetInDepth_WhereTheArmsPutTheWrists()
+        {
+            // Half of a heart each, the fingers up and in, leaned alike; the left wrist placed 0.06 m nearer the camera.
+            Quaternion left = Quaternion.FromToRotation(PoseRetargeting.RestDirection(true), new Vector3(0.5f, 0.85f, 0.1f).normalized);
+            Quaternion right = Quaternion.FromToRotation(PoseRetargeting.RestDirection(false), new Vector3(-0.5f, 0.85f, 0.1f).normalized);
+            var leftWrist = new Vector3(-0.09f, 1.1f, 0.26f);
+            var rightWrist = new Vector3(0.09f, 1.1f, 0.2f);
+            const float reach = 0.12f;
+
+            (Quaternion l, Quaternion r) = HandRetargeting.FingertipsMeet(left, right, leftWrist, rightWrist, reach, 1f);
+            Vector3 lf = l * PoseRetargeting.RestDirection(true);
+            Vector3 rf = r * PoseRetargeting.RestDirection(false);
+            Assert.That(leftWrist.z + (reach * lf.z), Is.EqualTo(rightWrist.z + (reach * rf.z)).Within(1e-4f), "The fingertips at one depth.");
+            Assert.That(lf.z, Is.LessThan(0f), "The nearer hand leans back.");
+            Assert.That(rf.z, Is.GreaterThan(0.1f), "The farther one forward.");
+            Assert.That(Vector2.Angle(new Vector2(lf.x, lf.y), new Vector2(0.5f, 0.85f)), Is.LessThan(0.1f), "Across and up kept.");
+            Assert.That(Quaternion.Angle(l, left), Is.EqualTo(Vector3.Angle(left * PoseRetargeting.RestDirection(true), lf)).Within(0.1f), "Turned only to lean.");
+
+            (Quaternion half, _) = HandRetargeting.FingertipsMeet(left, right, leftWrist, rightWrist, reach, 0.5f);
+            Assert.That(Quaternion.Angle(half, left), Is.EqualTo(Quaternion.Angle(l, left) * 0.5f).Within(0.1f), "As far as the weight.");
+            Assert.That(HandRetargeting.FingertipsMeet(left, right, leftWrist, rightWrist, reach, 0f).Left, Is.EqualTo(left), "Not touching.");
+
+            // Wrists far apart in depth: the lean is held to the limit.
+            (l, _) = HandRetargeting.FingertipsMeet(left, right, leftWrist + new Vector3(0f, 0f, 0.5f), rightWrist, reach, 1f);
+            Assert.That((l * PoseRetargeting.RestDirection(true)).z, Is.EqualTo(-HandRetargeting.MaxMeetingLean).Within(1e-4f));
+        }
+
+        [Test]
         public void APalmDown_IsTheReferencePose()
         {
             var arm = new BodyTarget();

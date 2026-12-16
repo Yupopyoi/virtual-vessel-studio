@@ -35,6 +35,7 @@ namespace VirtualVessel.Avatar
         private readonly SteadyMotion _steady = new SteadyMotion();
         private readonly FingerRest _leftFingers;
         private readonly FingerRest _rightFingers;
+        private readonly float _fingerReach;
         private readonly Quaternion[] _fingerRotations = new Quaternion[FingerPose.FingerCount * FingerPose.JointCount];
 
         public AvatarController(IAvatarModel model, ExpressionMapping mapping)
@@ -56,6 +57,7 @@ namespace VirtualVessel.Avatar
             _steady.Current.CopyFrom(_body.Current);
             _leftFingers = FingerRest.Of(model.BodyShape, ArmSide.Left);
             _rightFingers = FingerRest.Of(model.BodyShape, ArmSide.Right);
+            _fingerReach = HandRetargeting.FingerReach(model.BodyShape);
             Expressions = new ExpressionController(model.Expressions, model.FaceShapes);
         }
 
@@ -143,6 +145,10 @@ namespace VirtualVessel.Avatar
             // followed over time, so the hand glides there (7.11).
             _placement.Update(_withHands, _placedTarget, now, _placedTarget);
             _withHands.CopyFrom(_placedTarget);
+            if (!armsInFront)
+            {
+                MeetFingertips(frame);
+            }
 
             Quaternion neck = HeadPose.Neck(_withHands.TorsoTop, face.Head);
             _clearance.Update(_withHands, neck, face.Head, armsInFront, now);
@@ -180,6 +186,21 @@ namespace VirtualVessel.Avatar
         private static float Tracked(BodyMotion.ArmPresence presence)
         {
             return presence.Arm * presence.Forearm;
+        }
+
+        // Touching hands lean so their fingertips meet in depth where the arms put the wrists (7.10).
+        private void MeetFingertips(TrackingFrame frame)
+        {
+            float touching = frame == null ? 0f : HandPose.Touching(frame.LeftHand, frame.RightHand);
+            if (touching <= 0f
+                || !(HandRetargeting.WristAt(_shape, _withHands, ArmSide.Left) is Vector3 leftWrist)
+                || !(HandRetargeting.WristAt(_shape, _withHands, ArmSide.Right) is Vector3 rightWrist))
+            {
+                return;
+            }
+
+            (_withHands[ArmSide.Left.Hand], _withHands[ArmSide.Right.Hand]) = HandRetargeting.FingertipsMeet(
+                _withHands[ArmSide.Left.Hand], _withHands[ArmSide.Right.Hand], leftWrist, rightWrist, _fingerReach, touching);
         }
 
         // Touching hands whose thumbs meet show them meeting (7.5), from where the arms put the hands.

@@ -415,20 +415,12 @@ namespace VirtualVessel.Avatar
         {
             AvatarBone first = Bone(side, Finger.Thumb, 0);
             AvatarBone last = Bone(side, Finger.Thumb, FingerPose.JointCount - 1);
-            if (shape == null || !shape.Has(AvatarBone.Hips) || !shape.Has(side.HandBone) || !shape.Has(first) || !shape.Has(last))
+            if (shape == null || !shape.Has(first) || !shape.Has(last) || !(HandRetargeting.WristAt(shape, body, side) is Vector3 wrist))
             {
                 return null;
             }
 
-            PoseChain chain = new PoseChain(shape.Rest(AvatarBone.Hips))
-                .Then(shape, AvatarBone.Spine, body[UpperBodyBone.Spine])
-                .Then(shape, AvatarBone.Chest, body[UpperBodyBone.Chest])
-                .Then(shape, AvatarBone.UpperChest, body[UpperBodyBone.UpperChest])
-                .Then(shape, side.ShoulderBone, body[side.Shoulder])
-                .Then(shape, side.UpperArmBone, body[side.UpperArm])
-                .Then(shape, side.LowerArmBone, body[side.LowerArm])
-                .Then(shape, side.HandBone, body[side.Hand]);
-            Vector3 at = chain.At + (body[side.Hand] * (shape.Rest(first) - shape.Rest(side.HandBone)));
+            Vector3 at = wrist + (body[side.Hand] * (shape.Rest(first) - shape.Rest(side.HandBone)));
             float length = Vector3.Distance(shape.Rest(first), shape.Rest(last)) * 4f / 3f;
             return (at, length);
         }
