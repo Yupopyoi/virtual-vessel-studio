@@ -143,6 +143,43 @@ namespace VirtualVessel.Tracking.Tests
         }
 
         [Test]
+        public void AHandPointingAtTheCamera_TakesTheLineAcrossItsPalmFromTheImage()
+        {
+            // The person's right hand reaching toward the camera, palm down: the index finger's base on the
+            // person's left (-X), which is the image's right.
+            Vector3 wrist = Vector3.zero;
+            var index = new Vector3(-0.04f, 0f, 0.08f);
+            var middle = new Vector3(0f, 0f, 0.09f);
+            var little = new Vector3(0.04f, 0f, 0.08f);
+            Quaternion truth = MediaPipe.MediaPipeConversion.PalmRotation(wrist, index, middle, little, left: false);
+            Vector2 seen = PalmAcrossFromImage.SeenAcross(new Vector2(0.54f, 0.5f), new Vector2(0.46f, 0.5f), PalmAcrossFromImage.ImageAspect);
+            Assert.That(seen.x, Is.LessThan(0f), "Toward the person's left.");
+            Assert.That(seen.y, Is.EqualTo(0f).Within(1e-6f), "Level.");
+
+            // The hand's own depth guess rolled it 100° about its fingers; the image puts it back.
+            Quaternion rolled = Quaternion.AngleAxis(100f, truth * Vector3.forward) * truth;
+            Quaternion corrected = PalmAcrossFromImage.Corrected(rolled, seen, left: false);
+            Assert.That(Quaternion.Angle(corrected, truth), Is.LessThan(0.5f));
+
+            // The same hand as the person's left: the back is the other way round, as the hand's points take it.
+            Quaternion leftTruth = MediaPipe.MediaPipeConversion.PalmRotation(wrist, index, middle, little, left: true);
+            Assert.That(Quaternion.Angle(PalmAcrossFromImage.Corrected(rolled, seen, left: true), leftTruth), Is.LessThan(0.5f));
+
+            // Fingers up in the image's plane: the hand's own guess of its depth is kept.
+            Quaternion upright = Quaternion.LookRotation(new Vector3(0.2f, 1f, 0.3f), Vector3.back);
+            Assert.That(PalmAcrossFromImage.Corrected(upright, new Vector2(0f, 1f), left: false), Is.EqualTo(upright));
+
+            // Partly toward the camera: partly turned, the fingers kept.
+            Quaternion slanted = Quaternion.LookRotation(new Vector3(0f, 0.6f, 0.73f), Vector3.up);
+            Quaternion partly = PalmAcrossFromImage.Corrected(slanted, new Vector2(0f, -1f), left: false);
+            Assert.That(Vector3.Angle(partly * Vector3.forward, slanted * Vector3.forward), Is.LessThan(0.01f), "The fingers kept.");
+            Vector3 fingers = slanted * Vector3.forward;
+            var across = new Vector3(0f, -1f, fingers.y / fingers.z);
+            Quaternion fully = Quaternion.LookRotation(fingers, Vector3.Cross(across, fingers));
+            Assert.That(Quaternion.Angle(partly, slanted), Is.GreaterThan(1f).And.LessThan(Quaternion.Angle(fully, slanted) - 1f), "Part of the way.");
+        }
+
+        [Test]
         public void AJoint_IsSeen_OnlyVisibleAndInsideTheImage()
         {
             Assert.That(BodyPose.IsSeen(0.9f, new Vector2(0.5f, 0.5f)), Is.True);
@@ -159,6 +196,7 @@ namespace VirtualVessel.Tracking.Tests
         {
             ObservationCorrections camera = ObservationCorrections.For(ObservationTraits.MonocularDepth, ObservationCorrections.Catalog);
             Assert.That(camera.Corrections.OfType<CameraAxisArmStraightening>().Count(), Is.EqualTo(1));
+            Assert.That(camera.Corrections.OfType<PalmAcrossFromImage>().Count(), Is.EqualTo(1));
 
             // Sensors on the body (mocopi, for example) have no camera axis to correct for.
             Assert.That(ObservationCorrections.For(ObservationTraits.None, ObservationCorrections.Catalog).Any, Is.False);

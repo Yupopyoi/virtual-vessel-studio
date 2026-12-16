@@ -34,6 +34,9 @@ namespace VirtualVessel.Tracking.Processing
         {
             new CameraAxisArmStraightening(),
 
+            // Before the hand takes the forearm's depth, which keeps the palm's back.
+            new PalmAcrossFromImage(),
+
             // After the arm, so the hand follows the forearm as corrected.
             new HandDepthFromForearm(),
         };
