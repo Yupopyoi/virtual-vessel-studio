@@ -152,6 +152,50 @@ namespace VirtualVessel.Avatar
             return m.Contacts(leftWeight, rightWeight);
         }
 
+        /// <summary>
+        /// Writes into <paramref name="into"/> <paramref name="pose"/> (which may be it) with each arm reaching
+        /// so its wrist moves by <paramref name="leftBy"/> and <paramref name="rightBy"/> (meters, the root's
+        /// space), the elbow bent the way it is; the hands keep their turn. Arms the model lacks stay. Pure but
+        /// for <paramref name="into"/>.
+        /// </summary>
+        public static void WristsMoved(AvatarBodyShape shape, BodyTarget pose, Vector3 leftBy, Vector3 rightBy, BodyTarget into)
+        {
+            into.CopyFrom(pose);
+            if (shape == null || !shape.Has(AvatarBone.Hips))
+            {
+                return;
+            }
+
+            var top = new PoseChain(shape.Rest(AvatarBone.Hips));
+            top = top.Then(shape, AvatarBone.Spine, pose[UpperBodyBone.Spine]);
+            top = top.Then(shape, AvatarBone.Chest, pose[UpperBodyBone.Chest]);
+            top = top.Then(shape, AvatarBone.UpperChest, pose[UpperBodyBone.UpperChest]);
+            MoveWrist(shape, top, ArmSide.Left, leftBy, into);
+            MoveWrist(shape, top, ArmSide.Right, rightBy, into);
+        }
+
+        private static void MoveWrist(AvatarBodyShape shape, PoseChain top, ArmSide side, Vector3 by, BodyTarget into)
+        {
+            if (by.sqrMagnitude < 1e-12f || !shape.Has(side.UpperArmBone) || !shape.Has(side.LowerArmBone) || !shape.Has(side.HandBone))
+            {
+                return;
+            }
+
+            Vector3 shoulder = Shoulder(shape, top, side, into);
+            Vector3 upperRest = shape.Rest(side.LowerArmBone) - shape.Rest(side.UpperArmBone);
+            Vector3 lowerRest = shape.Rest(side.HandBone) - shape.Rest(side.LowerArmBone);
+            Vector3 upperNow = into[side.UpperArm] * upperRest;
+            Vector3 lowerNow = into[side.LowerArm] * lowerRest;
+            Vector3 wrist = shoulder + upperNow + lowerNow;
+            if (!(Reach(shoulder, wrist + by, upperRest.magnitude, lowerRest.magnitude, upperNow) is (Vector3 upper, Vector3 lower)))
+            {
+                return;
+            }
+
+            into[side.UpperArm] = Quaternion.FromToRotation(upperNow, upper) * into[side.UpperArm];
+            into[side.LowerArm] = Quaternion.FromToRotation(lowerNow, lower) * into[side.LowerArm];
+        }
+
         private static Measured? Measure(AvatarBodyShape shape, BodyTarget pose, int previousFront)
         {
             if (shape == null || !shape.Has(AvatarBone.Hips) || !shape.Has(AvatarBone.LeftUpperArm) || !shape.Has(AvatarBone.RightUpperArm))

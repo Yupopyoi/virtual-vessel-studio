@@ -40,6 +40,20 @@ namespace VirtualVessel.Avatar.Tests
         }
 
         [Test]
+        public void TouchingFingertips_AreBroughtTogether_EachWristMovingHalfTheWay_AtMostSoFar()
+        {
+            var leftTip = new Vector3(-0.02f, 1.2f, 0.3f);
+            var rightTip = new Vector3(0.02f, 1.21f, 0.33f);
+            Vector3 by = HandRetargeting.TipsTogether(leftTip, rightTip, 0.1f, 1f);
+            Assert.That(Vector3.Distance(leftTip + by, rightTip - by), Is.LessThan(1e-6f), "They meet.");
+
+            Vector3 half = HandRetargeting.TipsTogether(leftTip, rightTip, 0.1f, 0.5f);
+            Assert.That(Vector3.Distance(half, by * 0.5f), Is.LessThan(1e-6f), "As far as the weight.");
+            Assert.That(HandRetargeting.TipsTogether(leftTip, rightTip, 0.01f, 1f).magnitude, Is.EqualTo(0.01f).Within(1e-6f), "At most so far.");
+            Assert.That(HandRetargeting.TipsTogether(leftTip, rightTip, 0.1f, 0f), Is.EqualTo(Vector3.zero), "Not meeting.");
+        }
+
+        [Test]
         public void AHandBentPastWhatAWristCan_IsHeldAtTheLimit()
         {
             // The forearm hanging, the palm read pointing up: bent 180° as read.

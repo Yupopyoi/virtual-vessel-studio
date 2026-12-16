@@ -144,6 +144,38 @@ namespace VirtualVessel.Avatar
             return (Quaternion.Slerp(left, leftMet, weight), Quaternion.Slerp(right, rightMet, weight));
         }
 
+        /// <summary>
+        /// How far to move the left wrist (the right one moves the other way) so the fingertips at
+        /// <paramref name="leftTip"/> and <paramref name="rightTip"/> (the root's space) meet, as far as
+        /// <paramref name="weight"/>; each wrist moves at most <paramref name="most"/>. The model's wrists are
+        /// placed by the arms and its fingers bent as tracked, and in front hearts its fingertips came out
+        /// 1.5–4 cm apart, in turned ones 5–11 cm, where the person's touched (the user's report and
+        /// recordings "1215" and "1216", 2026-12-16). Pure.
+        /// </summary>
+        public static Vector3 TipsTogether(Vector3 leftTip, Vector3 rightTip, float most, float weight)
+        {
+            if (weight <= 0f || most <= 0f)
+            {
+                return Vector3.zero;
+            }
+
+            return Vector3.ClampMagnitude((rightTip - leftTip) * (0.5f * Mathf.Min(weight, 1f)), most);
+        }
+
+        /// <summary>
+        /// The most each wrist moves for touching fingertips to meet (<see cref="TipsTogether"/>), as a share of
+        /// the reach from the wrist to the index finger's end joint.
+        /// </summary>
+        public const float MostTipsMove = 0.5f;
+
+        /// <summary>
+        /// How fast touching fingertips come to meet and part, in their weight (<see cref="TipsTogether"/>) per
+        /// second. The person's tips in turned hearts went in and out of reach of meeting from one frame to
+        /// the next, and met as read, the wrists went back and forth by up to 0.3 m more a second
+        /// (recording "1216", 2026-12-17).
+        /// </summary>
+        public const float TipsMeetPerSecond = 4f;
+
         // The hand turned so its fingers lean by z along the root's Z, keeping their direction across and up.
         private static Quaternion Leaned(Quaternion hand, Vector3 fingers, float z)
         {
