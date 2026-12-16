@@ -286,7 +286,24 @@ namespace VirtualVessel.Avatar.Tests
             FingerRetargeting.TryMeasure(Hand(bends: 80f, middleBends: 120f, endBends: 60f, spread: 0f, thumbOpen: 10f, thumbBends: 50f), left: false, pose);
             Assert.That(pose.Bend(Finger.Middle, 0), Is.EqualTo(FingerRetargeting.MaxBaseBend), "Held to the limit.");
             Assert.That(pose.Bend(Finger.Middle, 1), Is.EqualTo(FingerRetargeting.MaxMiddleBend));
-            Assert.That(pose.Bend(Finger.Middle, 2), Is.EqualTo(FingerRetargeting.MaxMiddleBend * FingerRetargeting.EndShare).Within(0.01f));
+            Assert.That(pose.Bend(Finger.Middle, 2), Is.EqualTo(Mathf.Max(FingerRetargeting.MaxMiddleBend * FingerRetargeting.EndShare, FingerRetargeting.ShownEnd(Finger.Middle, 60f))).Within(0.01f));
+        }
+
+        [Test]
+        public void AFingerCurledAtItsEnd_ShowsTheEndBent_ButAnOpenOnesEndReadingIsLeftOut()
+        {
+            // Half of a heart: the middle joints bent 55°, the ends 65°, more than a share of the middle.
+            var pose = new FingerPose();
+            FingerRetargeting.TryMeasure(Hand(bends: 30f, middleBends: 55f, endBends: 65f, spread: 0f, thumbOpen: 45f, thumbBends: 0f), left: false, pose);
+            Assert.That(pose.Bend(Finger.Index, 2), Is.EqualTo(FingerRetargeting.ShownEnd(Finger.Index, 65f)).Within(Tolerance), "The end as read.");
+            Assert.That(pose.Bend(Finger.Index, 2), Is.GreaterThan(pose.Bend(Finger.Index, 1) * FingerRetargeting.EndShare + 10f), "More than a share of the middle joint.");
+
+            // Open, the end joint reading 60° by chance: straight.
+            FingerRetargeting.TryMeasure(Hand(bends: 0f, middleBends: 0f, endBends: 60f, spread: 0f, thumbOpen: 45f, thumbBends: 0f), left: false, pose);
+            Assert.That(pose.Bend(Finger.Index, 2), Is.EqualTo(0f).Within(Tolerance));
+
+            Assert.That(FingerRetargeting.ShownEnd(Finger.Index, 40f), Is.EqualTo(0f), "An open index finger's reading.");
+            Assert.That(FingerRetargeting.ShownEnd(Finger.Index, 80f), Is.EqualTo(FingerRetargeting.MaxEndBend));
         }
 
         [Test]

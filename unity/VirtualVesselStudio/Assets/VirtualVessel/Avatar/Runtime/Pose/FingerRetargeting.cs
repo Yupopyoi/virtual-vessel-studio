@@ -45,6 +45,23 @@ namespace VirtualVessel.Avatar
         /// </summary>
         public const float EndShare = 2f / 3f;
 
+        /// <summary>
+        /// How bent the middle joint is shown before the end joint's own reading starts to count, and from
+        /// where it counts fully (<see cref="ShownEnd"/>). In a two-handed heart the person's index fingers
+        /// read 44–63° at the middle joint and 51–68° at the end, more than in a fist (41–48°), and shown as
+        /// a share of the middle joint they stayed straight, the heart a peaked roof (2026-12-16); an open
+        /// hand's end joint reads by chance and its middle joint is straight.
+        /// </summary>
+        public const float EndReadFrom = 10f;
+        public const float EndReadFully = 30f;
+
+        /// <summary>How far past an open hand's reading the end joint reads when fully bent (<see cref="MaxEndBend"/>).</summary>
+        public const float EndReadRange = 40f;
+
+        // The end joint's reading of an open hand, per finger from the index: about the 90th percentile on
+        // the user's recordings of 2026-12-05 to 2026-12-16 (medians 32, 12, 9, 23).
+        private static readonly float[] s_endOpen = { 40f, 25f, 22f, 42f };
+
         /// <summary>How close in the image a nearer finger hides a joint, as a share of the palm's length there (<see cref="HiddenFingers"/>).</summary>
         public const float HiddenReach = 0.2f;
 
@@ -181,7 +198,9 @@ namespace VirtualVessel.Avatar
                 (float baseBend, float middleBend) = Arc(Shown(bend, OpenBend, baseGain, MaxBaseBend), Mathf.Min(ShownMiddle(finger, Vector3.Angle(proximal, middle)) * tuning.Bend, MaxMiddleBend));
                 into.SetBend(finger, 0, baseBend);
                 into.SetBend(finger, 1, middleBend);
-                into.SetBend(finger, 2, Mathf.Min(middleBend * EndShare, MaxEndBend));
+                Vector3 end = hand.Positions[first + 3] - hand.Positions[first + 2];
+                float endRead = ShownEnd(finger, Vector3.Angle(middle, end)) * tuning.Bend * Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(EndReadFrom, EndReadFully, middleBend));
+                into.SetBend(finger, 2, Mathf.Min(Mathf.Max(middleBend * EndShare, endRead), MaxEndBend));
                 into.SetSpread(finger, Mathf.Clamp(spread, -MaxSpread, MaxSpread));
             }
 
@@ -209,6 +228,17 @@ namespace VirtualVessel.Avatar
         {
             int i = (int)finger - 1;
             return Mathf.InverseLerp(s_middleOpen[i], s_middleFist[i], read) * MaxMiddleBend;
+        }
+
+        /// <summary>
+        /// The end joint's bend shown for <paramref name="read"/> on <paramref name="finger"/> (not the
+        /// thumb): none up to an open hand's reading, <see cref="MaxEndBend"/> <see cref="EndReadRange"/>
+        /// past it, and in proportion between. Pure.
+        /// </summary>
+        public static float ShownEnd(Finger finger, float read)
+        {
+            float open = s_endOpen[(int)finger - 1];
+            return Mathf.InverseLerp(open, open + EndReadRange, read) * MaxEndBend;
         }
 
         /// <summary>
@@ -415,20 +445,12 @@ namespace VirtualVessel.Avatar
         {
             AvatarBone first = Bone(side, Finger.Thumb, 0);
             AvatarBone last = Bone(side, Finger.Thumb, FingerPose.JointCount - 1);
-            if (shape == null || !shape.Has(AvatarBone.Hips) || !shape.Has(side.HandBone) || !shape.Has(first) || !shape.Has(last))
+            if (shape == null || !shape.Has(first) || !shape.Has(last) || !(HandRetargeting.WristAt(shape, body, side) is Vector3 wrist))
             {
                 return null;
             }
 
-            PoseChain chain = new PoseChain(shape.Rest(AvatarBone.Hips))
-                .Then(shape, AvatarBone.Spine, body[UpperBodyBone.Spine])
-                .Then(shape, AvatarBone.Chest, body[UpperBodyBone.Chest])
-                .Then(shape, AvatarBone.UpperChest, body[UpperBodyBone.UpperChest])
-                .Then(shape, side.ShoulderBone, body[side.Shoulder])
-                .Then(shape, side.UpperArmBone, body[side.UpperArm])
-                .Then(shape, side.LowerArmBone, body[side.LowerArm])
-                .Then(shape, side.HandBone, body[side.Hand]);
-            Vector3 at = chain.At + (body[side.Hand] * (shape.Rest(first) - shape.Rest(side.HandBone)));
+            Vector3 at = wrist + (body[side.Hand] * (shape.Rest(first) - shape.Rest(side.HandBone)));
             float length = Vector3.Distance(shape.Rest(first), shape.Rest(last)) * 4f / 3f;
             return (at, length);
         }

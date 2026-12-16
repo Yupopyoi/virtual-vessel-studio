@@ -47,6 +47,116 @@ namespace VirtualVessel.Avatar
         /// <summary>How far before the wrap a reading starts to fade back to neutral, in degrees.</summary>
         public const float WrapFadeDegrees = 30f;
 
+        /// <summary>
+        /// The most a hand bends from its forearm, in degrees. A wrist bends about 80° down and 70° up; past
+        /// that the forearm is placed wrong or late: a hand found again as the person raised their hands
+        /// pointed up while the forearm still hung, bent 145° for a quarter of a second (the user's recording,
+        /// 2026-12-16). Bends past 100° were 0.1% of the frames on the user's recordings, and the recording
+        /// of wrist snaps bent 97° at its 99th percentile.
+        /// </summary>
+        public const float MaxWristBendDegrees = 100f;
+
+        /// <summary>
+        /// <paramref name="hand"/> (a root-space rotation whose fingers point along it times
+        /// <paramref name="rest"/>) turned toward <paramref name="forearm"/> as far as it bends from it past
+        /// <paramref name="max"/> degrees. Pure.
+        /// </summary>
+        public static Quaternion WithinBend(Quaternion hand, Vector3 forearm, Vector3 rest, float max)
+        {
+            Vector3 fingers = hand * rest;
+            float bend = Vector3.Angle(forearm, fingers);
+            if (bend <= max || bend < 1e-3f)
+            {
+                return hand;
+            }
+
+            return Quaternion.Slerp(Quaternion.identity, Quaternion.FromToRotation(fingers, forearm), (bend - max) / bend) * hand;
+        }
+
+        /// <summary>
+        /// The most the fingers of touching hands lean toward or away from the camera to meet
+        /// (<see cref="FingertipsMeet"/>): the sine of the angle, 64°.
+        /// </summary>
+        public const float MaxMeetingLean = 0.9f;
+
+        /// <summary>
+        /// Where <paramref name="side"/>'s wrist (its hand bone) is on the model posed by <paramref name="body"/>,
+        /// in the root's space; null when the model lacks the bones. Pure.
+        /// </summary>
+        public static Vector3? WristAt(AvatarBodyShape shape, BodyTarget body, ArmSide side)
+        {
+            if (shape == null || !shape.Has(AvatarBone.Hips) || !shape.Has(side.HandBone))
+            {
+                return null;
+            }
+
+            return new PoseChain(shape.Rest(AvatarBone.Hips))
+                .Then(shape, AvatarBone.Spine, body[UpperBodyBone.Spine])
+                .Then(shape, AvatarBone.Chest, body[UpperBodyBone.Chest])
+                .Then(shape, AvatarBone.UpperChest, body[UpperBodyBone.UpperChest])
+                .Then(shape, side.ShoulderBone, body[side.Shoulder])
+                .Then(shape, side.UpperArmBone, body[side.UpperArm])
+                .Then(shape, side.LowerArmBone, body[side.LowerArm])
+                .Then(shape, side.HandBone, body[side.Hand])
+                .At;
+        }
+
+        /// <summary>
+        /// How far the model's hands reach to where touching hands meet: from the wrist to the index finger's
+        /// end joint, on the left hand, or the right without it; 0 when the model has neither. Pure.
+        /// </summary>
+        public static float FingerReach(AvatarBodyShape shape)
+        {
+            foreach (ArmSide side in new[] { ArmSide.Left, ArmSide.Right })
+            {
+                AvatarBone end = FingerRetargeting.Bone(side, Finger.Index, FingerPose.JointCount - 1);
+                if (shape != null && shape.Has(side.HandBone) && shape.Has(end))
+                {
+                    return Vector3.Distance(shape.Rest(side.HandBone), shape.Rest(end));
+                }
+            }
+
+            return 0f;
+        }
+
+        /// <summary>
+        /// The two hands (root-space rotations, as <see cref="Apply"/> sets them) turned, as far as
+        /// <paramref name="weight"/>, so their fingertips, <paramref name="reach"/> out from the wrists at
+        /// <paramref name="leftWrist"/> and <paramref name="rightWrist"/>, come to the same depth (the
+        /// root's Z, toward the camera), the mean of where the hands' own lean takes them; each keeps its
+        /// direction across and up and its turn about the fingers. The model's wrists are placed by its arms,
+        /// whose proportions differ from the person's: in a heart held turned they came out up to 7 cm apart
+        /// in depth, and in one the other way round from the person's, so the hands, leaned as tracked,
+        /// crossed instead of meeting (2026-12-16). Pure.
+        /// </summary>
+        public static (Quaternion Left, Quaternion Right) FingertipsMeet(Quaternion left, Quaternion right, Vector3 leftWrist, Vector3 rightWrist, float reach, float weight)
+        {
+            if (weight <= 0f || reach <= 1e-4f)
+            {
+                return (left, right);
+            }
+
+            Vector3 leftFingers = left * PoseRetargeting.RestDirection(true);
+            Vector3 rightFingers = right * PoseRetargeting.RestDirection(false);
+            float meet = (leftWrist.z + rightWrist.z + (reach * (leftFingers.z + rightFingers.z))) * 0.5f;
+            Quaternion leftMet = Leaned(left, leftFingers, Mathf.Clamp((meet - leftWrist.z) / reach, -MaxMeetingLean, MaxMeetingLean));
+            Quaternion rightMet = Leaned(right, rightFingers, Mathf.Clamp((meet - rightWrist.z) / reach, -MaxMeetingLean, MaxMeetingLean));
+            return (Quaternion.Slerp(left, leftMet, weight), Quaternion.Slerp(right, rightMet, weight));
+        }
+
+        // The hand turned so its fingers lean by z along the root's Z, keeping their direction across and up.
+        private static Quaternion Leaned(Quaternion hand, Vector3 fingers, float z)
+        {
+            var seen = new Vector2(fingers.x, fingers.y);
+            if (seen.sqrMagnitude < 1e-12f)
+            {
+                return hand;
+            }
+
+            Vector2 across = seen.normalized * Mathf.Sqrt(Mathf.Max(0f, 1f - (z * z)));
+            return Quaternion.FromToRotation(fingers, new Vector3(across.x, across.y, z)) * hand;
+        }
+
         /// <summary>The person's hand that moves the avatar's <paramref name="side"/>: the other one in a mirror.</summary>
         public static HandPose PersonHand(TrackingFrame frame, ArmSide side, bool mirror)
         {
@@ -105,6 +215,7 @@ namespace VirtualVessel.Avatar
             into[side.LowerArm] = twisted;
 
             Quaternion hand = Quaternion.AngleAxis(-impossible * sign, lowerAxis) * palm * Quaternion.Inverse(Quaternion.LookRotation(rest, Vector3.up));
+            hand = WithinBend(hand, twisted * rest, rest, MaxWristBendDegrees);
             into[side.Hand] = Quaternion.Slerp(twisted, hand, presence);
         }
 

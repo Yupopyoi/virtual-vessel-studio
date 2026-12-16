@@ -95,7 +95,7 @@ namespace VirtualVessel.Tracking.Tests
         }
 
         [Test]
-        public void HandsTouchingEachOther_KeepTheirOwnDepth_LeanedAlike()
+        public void HandsTouchingEachOther_KeepTheirOwnDepth_LeanedSoTheirFingertipsMeet()
         {
             // A two-handed heart: the wrists 0.2 m apart, the hands up and bent back from forearms leaning
             // toward the camera, the index fingertips and the thumbs meeting.
@@ -123,10 +123,11 @@ namespace VirtualVessel.Tracking.Tests
             frame.RightHand[HandJoint.IndexTip] += new Vector3(0f, 0f, 0.2f);
             Assert.That(HandPose.Touching(frame.LeftHand, frame.RightHand), Is.EqualTo(1f), "Apart only in depth.");
 
-            // Guessed leaning opposite ways in depth, they lean alike, keeping their turn across and up.
+            // Guessed leaning opposite ways in depth from wrists at the same depth, they lean alike,
+            // keeping their turn across and up.
             Quaternion toward = Quaternion.LookRotation(new Vector3(0.3f, 0.8f, 0.5f), Vector3.back);
             Quaternion away = Quaternion.LookRotation(new Vector3(-0.3f, 0.8f, -0.3f), Vector3.back);
-            (Quaternion l, Quaternion r) = HandDepthFromForearm.LeanAlike(toward, away);
+            (Quaternion l, Quaternion r) = HandDepthFromForearm.MeetInDepth(toward, away, 0.2f, 0.2f, 0.12f, 0.12f);
             Vector3 lf = l * Vector3.forward;
             Vector3 rf = r * Vector3.forward;
             float mean = ((toward * Vector3.forward).z + (away * Vector3.forward).z) * 0.5f;
@@ -134,12 +135,62 @@ namespace VirtualVessel.Tracking.Tests
             Assert.That(rf.z, Is.EqualTo(mean).Within(1e-3f));
             Assert.That(Vector2.Angle(new Vector2(lf.x, lf.y), new Vector2(0.3f, 0.8f)), Is.LessThan(0.1f), "Across and up kept.");
 
+            // A heart held turned: the left wrist 0.1 m nearer the camera, the hands guessed leaning the
+            // wrong way, their fingertips 0.1 m apart in depth. They lean so the fingertips meet between.
+            Quaternion back = Quaternion.LookRotation(new Vector3(-0.4f, 0.8f, -0.2f), Vector3.back);
+            Quaternion front = Quaternion.LookRotation(new Vector3(0.4f, 0.8f, 0.3f), Vector3.back);
+            (l, r) = HandDepthFromForearm.MeetInDepth(back, front, 0.3f, 0.2f, 0.12f, 0.12f);
+            lf = l * Vector3.forward;
+            rf = r * Vector3.forward;
+            Assert.That(0.3f + (0.12f * lf.z), Is.EqualTo(0.2f + (0.12f * rf.z)).Within(1e-3f), "The fingertips at one depth.");
+            Assert.That(lf.z, Is.LessThan(0f), "The nearer hand leans away from the camera.");
+            Assert.That(rf.z, Is.GreaterThan(0f), "The farther one toward it.");
+            Assert.That(Vector2.Angle(new Vector2(lf.x, lf.y), new Vector2(-0.4f, 0.8f)), Is.LessThan(0.1f), "Across and up kept.");
+            Assert.That(Quaternion.Angle(l, back) - Vector3.Angle(back * Vector3.forward, lf), Is.LessThan(0.1f), "Turned only as far as the fingers lean.");
+
             frame.RightHand[HandJoint.IndexTip] = new Vector3(-0.3f, 0.45f, 0.2f);
             frame.RightHand[HandJoint.MiddleTip] = new Vector3(-0.3f, 0.47f, 0.2f);
             frame.RightHand[HandJoint.ThumbTip] = new Vector3(-0.3f, 0.3f, 0.2f);
             Assert.That(HandPose.Touching(frame.LeftHand, frame.RightHand), Is.EqualTo(0f), "Fingertips over 1.5 palms apart.");
             frame.RightHand.Status = TrackingStatus.Lost;
             Assert.That(HandPose.Touching(frame.LeftHand, frame.RightHand), Is.EqualTo(0f), "One hand not usable.");
+        }
+
+        [Test]
+        public void AHandPointingAtTheCamera_TakesTheLineAcrossItsPalmFromTheImage()
+        {
+            // The person's right hand reaching toward the camera, palm down: the index finger's base on the
+            // person's left (-X), which is the image's right.
+            Vector3 wrist = Vector3.zero;
+            var index = new Vector3(-0.04f, 0f, 0.08f);
+            var middle = new Vector3(0f, 0f, 0.09f);
+            var little = new Vector3(0.04f, 0f, 0.08f);
+            Quaternion truth = MediaPipe.MediaPipeConversion.PalmRotation(wrist, index, middle, little, left: false);
+            Vector2 seen = PalmAcrossFromImage.SeenAcross(new Vector2(0.54f, 0.5f), new Vector2(0.46f, 0.5f), PalmAcrossFromImage.ImageAspect);
+            Assert.That(seen.x, Is.LessThan(0f), "Toward the person's left.");
+            Assert.That(seen.y, Is.EqualTo(0f).Within(1e-6f), "Level.");
+
+            // The hand's own depth guess rolled it 100° about its fingers; the image puts it back.
+            Quaternion rolled = Quaternion.AngleAxis(100f, truth * Vector3.forward) * truth;
+            Quaternion corrected = PalmAcrossFromImage.Corrected(rolled, seen, left: false);
+            Assert.That(Quaternion.Angle(corrected, truth), Is.LessThan(0.5f));
+
+            // The same hand as the person's left: the back is the other way round, as the hand's points take it.
+            Quaternion leftTruth = MediaPipe.MediaPipeConversion.PalmRotation(wrist, index, middle, little, left: true);
+            Assert.That(Quaternion.Angle(PalmAcrossFromImage.Corrected(rolled, seen, left: true), leftTruth), Is.LessThan(0.5f));
+
+            // Fingers up in the image's plane: the hand's own guess of its depth is kept.
+            Quaternion upright = Quaternion.LookRotation(new Vector3(0.2f, 1f, 0.3f), Vector3.back);
+            Assert.That(PalmAcrossFromImage.Corrected(upright, new Vector2(0f, 1f), left: false), Is.EqualTo(upright));
+
+            // Partly toward the camera: partly turned, the fingers kept.
+            Quaternion slanted = Quaternion.LookRotation(new Vector3(0f, 0.6f, 0.73f), Vector3.up);
+            Quaternion partly = PalmAcrossFromImage.Corrected(slanted, new Vector2(0f, -1f), left: false);
+            Assert.That(Vector3.Angle(partly * Vector3.forward, slanted * Vector3.forward), Is.LessThan(0.01f), "The fingers kept.");
+            Vector3 fingers = slanted * Vector3.forward;
+            var across = new Vector3(0f, -1f, fingers.y / fingers.z);
+            Quaternion fully = Quaternion.LookRotation(fingers, Vector3.Cross(across, fingers));
+            Assert.That(Quaternion.Angle(partly, slanted), Is.GreaterThan(1f).And.LessThan(Quaternion.Angle(fully, slanted) - 1f), "Part of the way.");
         }
 
         [Test]
@@ -159,6 +210,7 @@ namespace VirtualVessel.Tracking.Tests
         {
             ObservationCorrections camera = ObservationCorrections.For(ObservationTraits.MonocularDepth, ObservationCorrections.Catalog);
             Assert.That(camera.Corrections.OfType<CameraAxisArmStraightening>().Count(), Is.EqualTo(1));
+            Assert.That(camera.Corrections.OfType<PalmAcrossFromImage>().Count(), Is.EqualTo(1));
 
             // Sensors on the body (mocopi, for example) have no camera axis to correct for.
             Assert.That(ObservationCorrections.For(ObservationTraits.None, ObservationCorrections.Catalog).Any, Is.False);
