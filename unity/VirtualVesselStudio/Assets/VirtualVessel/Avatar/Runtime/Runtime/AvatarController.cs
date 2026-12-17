@@ -242,15 +242,19 @@ namespace VirtualVessel.Avatar
         private Vector3 TurnForThumb(TrackingFrame frame, bool mirror, ArmSide side, in FingerRest rest, FingerPose fingers, float weight, BodyTarget into)
         {
             Quaternion hand = into[side.Hand];
-            if (!(FingerRetargeting.ThumbFromIndex(HandRetargeting.PersonHand(frame, side, mirror), mirror) is Vector2 person)
+            if (_palm <= 0f
+                || !(FingerRetargeting.ThumbFromIndex(HandRetargeting.PersonHand(frame, side, mirror), mirror) is Vector2 person)
                 || !(HandRetargeting.WristAt(_shape, into, side) is Vector3 wrist)
                 || !(FingerRetargeting.Tip(_shape, rest, side, wrist, hand, fingers, Finger.Index) is Vector3 index)
-                || !(FingerRetargeting.Tip(_shape, rest, side, wrist, hand, fingers, Finger.Thumb) is Vector3 thumb))
+                || !(FingerRetargeting.Thumb(_shape, into, side) is (Vector3 thumbBase, float length)))
             {
                 return Vector3.zero;
             }
 
-            float degrees = HandRetargeting.ThumbTurn(new Vector2(thumb.x - index.x, thumb.y - index.y), person, HandRetargeting.MaxThumbTurnDegrees) * weight;
+            // From the thumb's base on the hand and the index tip only: the tracked thumb's own direction, read
+            // with its depth dropped while the hands touch, shook the turn while the person held still.
+            Vector3 reached = FingerRetargeting.Reached(thumbBase, length, index + (new Vector3(person.x, person.y, 0f) * _palm));
+            float degrees = HandRetargeting.ThumbTurn(new Vector2(reached.x - index.x, reached.y - index.y), person, HandRetargeting.MaxThumbTurnDegrees) * weight;
             Quaternion turn = Quaternion.AngleAxis(degrees, Vector3.forward);
             into[side.Hand] = turn * hand;
             return index + (turn * (wrist - index)) - wrist;
