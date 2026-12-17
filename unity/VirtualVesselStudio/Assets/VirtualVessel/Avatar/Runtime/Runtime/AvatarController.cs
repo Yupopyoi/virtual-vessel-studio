@@ -145,10 +145,6 @@ namespace VirtualVessel.Avatar
                 _placedTarget.CopyFrom(_withHands);
             }
 
-            // Placing moves a hand as soon as a fold or a hand on the hips is recognised; what it adds is
-            // followed over time, so the hand glides there (7.11).
-            _placement.Update(_withHands, _placedTarget, now, _placedTarget);
-            _withHands.CopyFrom(_placedTarget);
             ArmContact.Fingers(_contacts, true, _hands.LeftPresence, _hands.LeftFingers, _leftShownFingers);
             ArmContact.Fingers(_contacts, false, _hands.RightPresence, _hands.RightFingers, _rightShownFingers);
             float elapsed = double.IsNaN(_updatedAt) ? 0f : Mathf.Max(0f, (float)(now - _updatedAt));
@@ -157,8 +153,15 @@ namespace VirtualVessel.Avatar
             _tipsMeet = Mathf.MoveTowards(_tipsMeet, tipsMeet, HandRetargeting.TipsMeetPerSecond * elapsed);
             if (!armsInFront)
             {
-                MeetFingertips(frame);
+                MeetFingertips(frame, _placedTarget);
             }
+
+            // Placing moves a hand as soon as a fold or a hand on the hips is recognised; what it adds is
+            // followed over time, so the hand glides there (7.11). Meeting touching hands is followed with
+            // it: the fingertips it meets carry the fingers' small shakes, which moved the wrists back and
+            // forth every few frames.
+            _placement.Update(_withHands, _placedTarget, now, _placedTarget);
+            _withHands.CopyFrom(_placedTarget);
 
             Quaternion neck = HeadPose.Neck(_withHands.TorsoTop, face.Head);
             _clearance.Update(_withHands, neck, face.Head, armsInFront, now);
@@ -198,29 +201,29 @@ namespace VirtualVessel.Avatar
 
         // Touching hands lean so their fingertips meet in depth where the arms put the wrists, and the arms
         // then bring the fingertips together where the person's meet (7.10).
-        private void MeetFingertips(TrackingFrame frame)
+        private void MeetFingertips(TrackingFrame frame, BodyTarget into)
         {
             float touching = frame == null ? 0f : HandPose.Touching(frame.LeftHand, frame.RightHand);
             if ((touching <= 0f && _tipsMeet <= 0f)
-                || !(HandRetargeting.WristAt(_shape, _withHands, ArmSide.Left) is Vector3 leftWrist)
-                || !(HandRetargeting.WristAt(_shape, _withHands, ArmSide.Right) is Vector3 rightWrist))
+                || !(HandRetargeting.WristAt(_shape, into, ArmSide.Left) is Vector3 leftWrist)
+                || !(HandRetargeting.WristAt(_shape, into, ArmSide.Right) is Vector3 rightWrist))
             {
                 return;
             }
 
-            (_withHands[ArmSide.Left.Hand], _withHands[ArmSide.Right.Hand]) = HandRetargeting.FingertipsMeet(
-                _withHands[ArmSide.Left.Hand], _withHands[ArmSide.Right.Hand], leftWrist, rightWrist, _fingerReach, touching);
+            (into[ArmSide.Left.Hand], into[ArmSide.Right.Hand]) = HandRetargeting.FingertipsMeet(
+                into[ArmSide.Left.Hand], into[ArmSide.Right.Hand], leftWrist, rightWrist, _fingerReach, touching);
 
             // The meeting is followed over time, so it may still be letting go after the hands part.
             if (_tipsMeet <= 0f
-                || !(FingerRetargeting.Tips(_shape, _leftFingers, ArmSide.Left, leftWrist, _withHands[ArmSide.Left.Hand], _leftShownFingers) is Vector3 leftTip)
-                || !(FingerRetargeting.Tips(_shape, _rightFingers, ArmSide.Right, rightWrist, _withHands[ArmSide.Right.Hand], _rightShownFingers) is Vector3 rightTip))
+                || !(FingerRetargeting.Tips(_shape, _leftFingers, ArmSide.Left, leftWrist, into[ArmSide.Left.Hand], _leftShownFingers) is Vector3 leftTip)
+                || !(FingerRetargeting.Tips(_shape, _rightFingers, ArmSide.Right, rightWrist, into[ArmSide.Right.Hand], _rightShownFingers) is Vector3 rightTip))
             {
                 return;
             }
 
             Vector3 by = HandRetargeting.TipsTogether(leftTip, rightTip, _fingerReach * HandRetargeting.MostTipsMove, _tipsMeet);
-            ArmPlacement.WristsMoved(_shape, _withHands, by, -by, _withHands);
+            ArmPlacement.WristsMoved(_shape, into, by, -by, into);
         }
 
         // Touching hands whose thumbs meet show them meeting (7.5), from where the arms put the hands.
