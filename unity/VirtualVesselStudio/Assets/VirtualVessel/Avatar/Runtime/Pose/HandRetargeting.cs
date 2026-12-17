@@ -120,6 +120,27 @@ namespace VirtualVessel.Avatar
         }
 
         /// <summary>
+        /// The model's palm: from the hand bone to the middle finger's base, the mean of the hands that have
+        /// them; 0 when neither does. Pure.
+        /// </summary>
+        public static float Palm(AvatarBodyShape shape)
+        {
+            float sum = 0f;
+            int count = 0;
+            foreach (ArmSide side in new[] { ArmSide.Left, ArmSide.Right })
+            {
+                AvatarBone middle = FingerRetargeting.Bone(side, Finger.Middle, 0);
+                if (shape != null && shape.Has(side.HandBone) && shape.Has(middle))
+                {
+                    sum += Vector3.Distance(shape.Rest(side.HandBone), shape.Rest(middle));
+                    count++;
+                }
+            }
+
+            return count > 0 ? sum / count : 0f;
+        }
+
+        /// <summary>
         /// The two hands (root-space rotations, as <see cref="Apply"/> sets them) turned, as far as
         /// <paramref name="weight"/>, so their fingertips, <paramref name="reach"/> out from the wrists at
         /// <paramref name="leftWrist"/> and <paramref name="rightWrist"/>, come to the same depth (the
@@ -175,6 +196,34 @@ namespace VirtualVessel.Avatar
         /// (recording "1216", 2026-12-17).
         /// </summary>
         public const float TipsMeetPerSecond = 4f;
+
+        /// <summary>
+        /// How far to turn a hand about the camera's axis (degrees, the root's Z, counterclockwise as the camera
+        /// sees it), about its index fingertip, so its thumb tip lies the way from the index fingertip the
+        /// person's does: from <paramref name="apart"/> (the model's, across and up) to
+        /// <paramref name="person"/>, at most <paramref name="most"/> either way. 0 when either is too short to
+        /// tell a direction (under <see cref="ThumbTurnFrom"/> of a palm for the person's). Pure.
+        /// </summary>
+        public static float ThumbTurn(Vector2 apart, Vector2 person, float most)
+        {
+            if (apart.sqrMagnitude < 1e-8f || person.magnitude < ThumbTurnFrom)
+            {
+                return 0f;
+            }
+
+            return Mathf.Clamp(Vector2.SignedAngle(apart, person), -most, most);
+        }
+
+        /// <summary>
+        /// The most a hand of touching hands turns for its thumb (<see cref="ThumbTurn"/>), in degrees. The
+        /// model's index fingers are long for its thumbs: with the index tips met in the user's hearts, the
+        /// thumbs could not reach where the person's were from them, 20–50° off, and the user chose to turn
+        /// the hands as far as they do not look unnatural (2026-12-17).
+        /// </summary>
+        public const float MaxThumbTurnDegrees = 25f;
+
+        /// <summary>How far the person's thumb tip must be from their index fingertip, in palms, for its direction to count (<see cref="ThumbTurn"/>).</summary>
+        public const float ThumbTurnFrom = 0.2f;
 
         // The hand turned so its fingers lean by z along the root's Z, keeping their direction across and up.
         private static Quaternion Leaned(Quaternion hand, Vector3 fingers, float z)

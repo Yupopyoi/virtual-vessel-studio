@@ -54,6 +54,18 @@ namespace VirtualVessel.Avatar.Tests
         }
 
         [Test]
+        public void AHandTurnsForItsThumb_TheWayThePersonsIs_AtMostSoFar()
+        {
+            // The model's thumb tip straight below its index tip; the person's down and to the right.
+            Vector2 apart = new Vector2(0f, -0.05f);
+            float turn = HandRetargeting.ThumbTurn(apart, new Vector2(0.2f, -0.5f), 45f);
+            Assert.That(turn, Is.EqualTo(Vector2.SignedAngle(Vector2.down, new Vector2(0.2f, -0.5f))).Within(0.01f));
+            Assert.That(turn, Is.GreaterThan(0f), "Counterclockwise as the camera sees it.");
+            Assert.That(HandRetargeting.ThumbTurn(apart, new Vector2(0.5f, -0.2f), 25f), Is.EqualTo(25f), "At most so far.");
+            Assert.That(HandRetargeting.ThumbTurn(apart, new Vector2(0.1f, 0f), 25f), Is.EqualTo(0f), "The person's too near to tell.");
+        }
+
+        [Test]
         public void AHandBentPastWhatAWristCan_IsHeldAtTheLimit()
         {
             // The forearm hanging, the palm read pointing up: bent 180° as read.

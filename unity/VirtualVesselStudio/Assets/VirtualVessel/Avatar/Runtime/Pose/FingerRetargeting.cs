@@ -460,6 +460,76 @@ namespace VirtualVessel.Avatar
         }
 
         /// <summary>
+        /// Where the person's thumb tip is from their index fingertip, across and up in the avatar root's
+        /// space (reflected in a mirror), in palms (the wrist to the middle finger's base); null when
+        /// <paramref name="hand"/> is not usable. The depth is left out: it is the poorly seen part. Pure.
+        /// </summary>
+        public static Vector2? ThumbFromIndex(HandPose hand, bool mirror)
+        {
+            if (hand == null || !hand.IsUsable)
+            {
+                return null;
+            }
+
+            float palm = Vector3.Distance(hand[HandJoint.Wrist], hand[HandJoint.MiddleMcp]);
+            if (palm < 1e-6f)
+            {
+                return null;
+            }
+
+            Vector3 apart = (hand[HandJoint.ThumbTip] - hand[HandJoint.IndexTip]) / palm;
+            return new Vector2(mirror ? -apart.x : apart.x, apart.y);
+        }
+
+        /// <summary>
+        /// Where the two thumbs' tips go: <paramref name="left"/> and <paramref name="right"/>, drawn to their
+        /// middle as far as <paramref name="meet"/>. The targets are where the person's thumb tips are from
+        /// their index fingertips (<see cref="ThumbFromIndex"/>, <see cref="ThumbTarget"/>): pointed as tracked
+        /// from the model's own hands, the thumbs of the user's hearts came out 20–50° off where the person's
+        /// were, seen from the index fingertips, and a heart tilted to one side came out upright (recording
+        /// "1216", 2026-12-17). Pure.
+        /// </summary>
+        public static (Vector3 Left, Vector3 Right) TargetsMeeting(Vector3 left, Vector3 right, float meet)
+        {
+            Vector3 middle = (left + right) * 0.5f;
+            float share = Mathf.Clamp01(meet);
+            return (Vector3.Lerp(left, middle, share), Vector3.Lerp(right, middle, share));
+        }
+
+        /// <summary>
+        /// Where a thumb's tip goes, from the index fingertip at <paramref name="index"/> toward
+        /// <paramref name="apart"/> (where the person's is, scaled to the model): its end when a thumb from
+        /// <paramref name="thumbBase"/>, <paramref name="length"/> long, reaches it; otherwise along that line
+        /// as near to its end as the thumb reaches, or the end itself when the line passes out of reach. The model's index fingers are long for its thumbs, so
+        /// at the person's distance the thumb tips of the user's hearts fell 1–3 cm short (recording "1216",
+        /// 2026-12-17); along the line the thumb keeps the person's direction from the index fingertip. Pure.
+        /// </summary>
+        public static Vector3 ThumbTarget(Vector3 thumbBase, float length, Vector3 index, Vector3 apart)
+        {
+            float far = apart.magnitude;
+            if (far < 1e-6f || length <= 0f || (index + apart - thumbBase).sqrMagnitude <= length * length)
+            {
+                return index + apart;
+            }
+
+            // |index + s * along - thumbBase| = length, for s along the line from the index fingertip.
+            Vector3 along = apart / far;
+            Vector3 from = index - thumbBase;
+            float b = Vector3.Dot(from, along);
+            float disc = (b * b) - from.sqrMagnitude + (length * length);
+            if (disc < 0f)
+            {
+                return index + apart;
+            }
+
+            float root = Mathf.Sqrt(disc);
+            float near = -b - root;
+            float farther = -b + root;
+            float s = Mathf.Abs(near - far) < Mathf.Abs(farther - far) ? near : farther;
+            return s <= 0f ? index + apart : index + (along * s);
+        }
+
+        /// <summary>
         /// The two thumbs' directions turned toward each other by <paramref name="weight"/>: each from its
         /// base (<paramref name="leftBase"/>, <paramref name="rightBase"/>) toward the middle of where their
         /// tips, <paramref name="length"/> out, would be. The model's hands are placed by the arms, so their
@@ -571,7 +641,7 @@ namespace VirtualVessel.Avatar
                 {
                     // In the reference pose every bone's rotation is identity, so a joint's turn about an axis
                     // of the reference pose follows its parent's.
-                    chain *= Turn(rest, hand, pose, finger, joint);
+                    chain *= Turn(rest, hand, pose, pose.ThumbDirection, finger, joint);
                     into[((int)finger * FingerPose.JointCount) + joint] = chain;
                 }
             }
@@ -584,6 +654,48 @@ namespace VirtualVessel.Avatar
         /// as far as <see cref="LastBoneShare"/> of the bone before; null when the model lacks the bones. Pure.
         /// </summary>
         public static Vector3? Tip(AvatarBodyShape shape, in FingerRest rest, ArmSide side, Vector3 wrist, Quaternion hand, FingerPose pose, Finger finger)
+        {
+            return Tip(shape, rest, side, wrist, hand, pose, pose.ThumbDirection, finger);
+        }
+
+        /// <summary>
+        /// The thumb's direction (<see cref="FingerPose.ThumbDirection"/>, the root's space) turned from
+        /// <paramref name="direction"/>, as far as <paramref name="aim"/>, so the tip of <paramref name="side"/>'s
+        /// thumb, posed by <paramref name="pose"/> on the hand at <paramref name="wrist"/> turned by
+        /// <paramref name="hand"/>, points at <paramref name="target"/> from the thumb's base. The direction
+        /// turns the thumb's first bone, and its joints bent 20–30° beyond took the tip that far off where the
+        /// bone pointed, so the tip found is turned onto the target <see cref="ThumbTowardSteps"/> times. Pure.
+        /// </summary>
+        public static Vector3 ThumbToward(AvatarBodyShape shape, in FingerRest rest, ArmSide side, Vector3 wrist, Quaternion hand, FingerPose pose, Vector3 direction, Vector3 target, float aim)
+        {
+            if (aim <= 0f || direction.sqrMagnitude < 1e-8f || shape == null || !shape.Has(side.HandBone) || !shape.Has(Bone(side, Finger.Thumb, 0)))
+            {
+                return direction;
+            }
+
+            Vector3 thumbBase = wrist + (hand * (shape.Rest(Bone(side, Finger.Thumb, 0)) - shape.Rest(side.HandBone)));
+            Vector3 toward = target - thumbBase;
+            Vector3 aimed = direction.normalized;
+            for (int i = 0; i < ThumbTowardSteps; i++)
+            {
+                if (!(Tip(shape, rest, side, wrist, hand, pose, aimed, Finger.Thumb) is Vector3 tip) || toward.sqrMagnitude < 1e-8f || (tip - thumbBase).sqrMagnitude < 1e-8f)
+                {
+                    return direction;
+                }
+
+                aimed = Quaternion.FromToRotation(tip - thumbBase, toward) * aimed;
+            }
+
+            return Vector3.Slerp(direction.normalized, aimed, Mathf.Clamp01(aim));
+        }
+
+        /// <summary>
+        /// How many times <see cref="ThumbToward"/> turns the tip it finds onto the target: turning the first
+        /// bone also rolls the bent joints beyond it, so each turn leaves part of the error.
+        /// </summary>
+        public const int ThumbTowardSteps = 4;
+
+        private static Vector3? Tip(AvatarBodyShape shape, in FingerRest rest, ArmSide side, Vector3 wrist, Quaternion hand, FingerPose pose, Vector3 thumbDirection, Finger finger)
         {
             if (shape == null || !shape.Has(side.HandBone))
             {
@@ -603,7 +715,7 @@ namespace VirtualVessel.Avatar
             Vector3 bone = Vector3.zero;
             for (int joint = 0; joint < FingerPose.JointCount; joint++)
             {
-                chain *= Turn(rest, hand, pose, finger, joint);
+                chain *= Turn(rest, hand, pose, thumbDirection, finger, joint);
                 bone = joint < FingerPose.JointCount - 1
                     ? shape.Rest(Bone(side, finger, joint + 1)) - shape.Rest(Bone(side, finger, joint))
                     : bone * LastBoneShare;
@@ -618,15 +730,15 @@ namespace VirtualVessel.Avatar
 
         // One joint's turn in its parent's frame: the fingers bend into the palm, and the thumb across it,
         // toward the little finger.
-        private static Quaternion Turn(in FingerRest rest, Quaternion hand, FingerPose pose, Finger finger, int joint)
+        private static Quaternion Turn(in FingerRest rest, Quaternion hand, FingerPose pose, Vector3 thumbDirection, Finger finger, int joint)
         {
             Vector3 direction = rest.Direction(finger, joint);
             Vector3 toward = finger == Finger.Thumb ? -rest.Thumbward : -rest.Back;
             Quaternion turn = Quaternion.AngleAxis(pose.Bend(finger, joint), Axis(direction, toward));
-            if (joint == 0 && finger == Finger.Thumb && pose.ThumbDirection.sqrMagnitude > 1e-4f)
+            if (joint == 0 && finger == Finger.Thumb && thumbDirection.sqrMagnitude > 1e-4f)
             {
                 // The turn is in the hand's frame, and the direction is in the root's.
-                Quaternion aim = Quaternion.FromToRotation(direction, Quaternion.Inverse(hand) * pose.ThumbDirection);
+                Quaternion aim = Quaternion.FromToRotation(direction, Quaternion.Inverse(hand) * thumbDirection);
                 turn = Quaternion.Slerp(Quaternion.identity, aim, pose.ThumbAim / 100f) * turn;
             }
 
