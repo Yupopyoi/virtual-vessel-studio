@@ -59,12 +59,31 @@ namespace VirtualVessel.Avatar.Tests
             // The model's thumb tip straight below its index tip; the person's down and to the right.
             Vector2 apart = new Vector2(0f, -0.05f);
             float turn = HandRetargeting.ThumbTurn(apart, new Vector2(0.2f, -0.5f), 45f);
-            Assert.That(turn, Is.EqualTo(Vector2.SignedAngle(Vector2.down, new Vector2(0.2f, -0.5f)) - HandRetargeting.ThumbTurnDeadDegrees).Within(0.01f), "Past the dead zone.");
+            Assert.That(turn, Is.EqualTo(Vector2.SignedAngle(Vector2.down, new Vector2(0.2f, -0.5f))).Within(0.01f));
             Assert.That(turn, Is.GreaterThan(0f), "Counterclockwise as the camera sees it.");
-            Assert.That(HandRetargeting.ThumbTurn(apart, new Vector2(-0.02f, -0.5f), 25f), Is.EqualTo(0f), "Within the dead zone.");
-            Assert.That(HandRetargeting.ThumbTurn(apart, new Vector2(-0.2f, -0.5f), 45f), Is.LessThan(0f), "Clockwise the other way.");
             Assert.That(HandRetargeting.ThumbTurn(apart, new Vector2(0.5f, -0.2f), 25f), Is.EqualTo(25f), "At most so far.");
             Assert.That(HandRetargeting.ThumbTurn(apart, new Vector2(0.1f, 0f), 25f), Is.EqualTo(0f), "The person's too near to tell.");
+        }
+
+        [Test]
+        public void AHeldTurn_StaysWhileTheTargetShakes_AndFollowsItFurther()
+        {
+            Assert.That(HandRetargeting.Held(float.NaN, 12f, 4f), Is.EqualTo(12f), "Nothing held: the target.");
+            Assert.That(HandRetargeting.Held(12f, 15f, 4f), Is.EqualTo(12f), "A shake within the band.");
+            Assert.That(HandRetargeting.Held(12f, 9f, 4f), Is.EqualTo(12f), "Either way.");
+            Assert.That(HandRetargeting.Held(12f, 20f, 4f), Is.EqualTo(16f), "Dragged along, the band behind.");
+            Assert.That(HandRetargeting.Held(12f, 2f, 4f), Is.EqualTo(6f), "Back the other way.");
+        }
+
+        [Test]
+        public void AHandsTurnForItsThumb_IsHeld_AndChangesAtALimitedRate()
+        {
+            float band = HandRetargeting.ThumbTurnHoldDegrees;
+            float rate = HandRetargeting.ThumbTurnPerSecond;
+            Assert.That(HandRetargeting.HeldTurn(float.NaN, 20f, 0.1f), Is.EqualTo(20f), "Nothing held: the target.");
+            Assert.That(HandRetargeting.HeldTurn(10f, 10f + (band * 0.5f), 0.1f), Is.EqualTo(10f), "A shake within the band.");
+            Assert.That(HandRetargeting.HeldTurn(0f, -25f, 0.1f), Is.EqualTo(-rate * 0.1f).Within(1e-4f), "A swing goes at the rate.");
+            Assert.That(HandRetargeting.HeldTurn(0f, 25f, 10f), Is.EqualTo(25f - band).Within(1e-4f), "In time it reaches the band behind.");
         }
 
         [Test]
