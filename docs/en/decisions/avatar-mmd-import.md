@@ -209,3 +209,13 @@ A temporary switch (not in the repository) then froze the sway, so the braids an
 **Checked:** `MmdSpringBonesTests`, `MmdAvatarTests`, `VrchatSpringBonesTests`, and `VrchatAvatarLoaderTests` pass (EditMode). On Usada Pekora, 60 swaying rigid bodies became 28 chains of 60 joints. The user checked the look in the application: no judder, swaying as expected.
 
 **Left:** per-part tuning (the user wants it), MMD's joint limits, and swaying parts colliding with each other (detailed design chapter 17).
+
+## 2026-12-18: A Still Foot Going Up and Down
+
+**Found:** the user saw only 夏色まつり's model shaking at the feet. By the shake measure her left foot shook 0.63 mm and the right 0.15 mm, Tsunomaki Watame's model's 0, and the left foot went up and down by 1.5 mm every frame. The bones as the rig set them were the same every frame; after Unity MMD Tools' runtime, the leg either stayed or had its knee bent. The runtime skips a leg's IK when the foot is within about 0.35 mm of its IK bone (`math.EPSILON` on the squared distance) and otherwise solves from the pose it finds, and the rig's foot was on that border. Setting the IK links back to the model's own pose before each solve changed nothing, as the runtime already starts from the pose the rig sets.
+
+**Decided:** IK that turns a bone the rig poses is turned off when the model is built (detailed design chapter 7). The rig places those bones, the legs too, as it does on models with no IK; IK that turns only other bones, such as sleeves, stays.
+
+**Checked:** on "1215" with 夏色まつり's model (runtime running), the feet's shake went from 0.63 / 0.15 mm to 0 / 0, the other parts the same, and the pose at 24 s looked the same. `MmdAvatarTests` pass (EditMode).
+
+**Left:** the user's check in the application.
