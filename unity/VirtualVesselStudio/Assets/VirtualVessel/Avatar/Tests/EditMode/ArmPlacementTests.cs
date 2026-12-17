@@ -250,6 +250,13 @@ namespace VirtualVessel.Avatar.Tests
         }
 
         [Test]
+        public void ThePalm_IsFromTheHandToTheMiddleFingersBase()
+        {
+            Assert.That(HandRetargeting.Palm(Shape(palm: 0.08f)), Is.EqualTo(0.08f).Within(1e-5f));
+            Assert.That(HandRetargeting.Palm(Shape()), Is.EqualTo(0f), "Without fingers.");
+        }
+
+        [Test]
         public void MovingTheWrists_ReachesTheArmsThere_ElbowsBentAsTheyWere_HandsKeepingTheirTurn()
         {
             AvatarBodyShape shape = Shape();

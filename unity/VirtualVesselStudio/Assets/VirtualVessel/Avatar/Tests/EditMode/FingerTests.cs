@@ -449,6 +449,58 @@ namespace VirtualVessel.Avatar.Tests
         }
 
         [Test]
+        public void ThePersonsThumbFromTheirIndexTip_IsAcrossAndUpInPalms_ReflectedInAMirror()
+        {
+            HandPose hand = Hand(bends: 30f, middleBends: 20f, endBends: 10f, spread: 0f, thumbOpen: 30f, thumbBends: 10f);
+            float palm = Vector3.Distance(hand[HandJoint.Wrist], hand[HandJoint.MiddleMcp]);
+            hand[HandJoint.ThumbTip] = hand[HandJoint.IndexTip] + new Vector3(0.2f * palm, -0.5f * palm, 0.3f);
+            Vector2 apart = FingerRetargeting.ThumbFromIndex(hand, mirror: false).Value;
+            Assert.That(Vector2.Distance(apart, new Vector2(0.2f, -0.5f)), Is.LessThan(1e-4f), "Depth left out.");
+            Assert.That(Vector2.Distance(FingerRetargeting.ThumbFromIndex(hand, mirror: true).Value, new Vector2(-0.2f, -0.5f)), Is.LessThan(1e-4f));
+            Assert.That(FingerRetargeting.ThumbFromIndex(null, false), Is.Null);
+        }
+
+        [Test]
+        public void AThumbsTarget_IsAlongTheLineFromTheIndexTip_WithinTheThumbsReach()
+        {
+            var thumbBase = new Vector3(-0.1f, 1f, 0f);
+            var index = new Vector3(0f, 1.05f, 0f);
+            var apart = new Vector3(0f, -0.1f, 0f);
+            Vector3 target = FingerRetargeting.ThumbTarget(thumbBase, 0.11f, index, apart);
+            Assert.That(Vector3.Distance(target, thumbBase), Is.EqualTo(0.11f).Within(1e-4f), "As far as the thumb reaches.");
+            Assert.That(Vector3.Cross(target - index, apart).magnitude, Is.LessThan(1e-5f), "On the line from the index tip.");
+            Assert.That(Vector3.Dot(target - index, apart), Is.GreaterThan(0f), "The person's way from it.");
+
+            Assert.That(FingerRetargeting.ThumbTarget(thumbBase, 0.5f, index, apart), Is.EqualTo(index + apart), "In reach: where the person's is.");
+            Assert.That(FingerRetargeting.ThumbTarget(thumbBase, 0.05f, index, apart), Is.EqualTo(index + apart), "Out of reach: where the person's is.");
+
+            (Vector3 left, Vector3 right) = FingerRetargeting.TargetsMeeting(Vector3.zero, Vector3.right, 0.5f);
+            Assert.That(left.x, Is.EqualTo(0.25f).Within(1e-6f));
+            Assert.That(right.x, Is.EqualTo(0.75f).Within(1e-6f), "Drawn to their middle as far as they meet.");
+        }
+
+        [Test]
+        public void AThumbAimed_PutsItsTip_TowardTheTarget_ItsJointsBendsAndAll()
+        {
+            AvatarBodyShape shape = FingerShape();
+            FingerRest rest = FingerRest.Of(shape, ArmSide.Left);
+            var wrist = new Vector3(0.1f, 1.2f, 0.3f);
+            Quaternion hand = Quaternion.Euler(0f, 0f, 30f);
+            var pose = new FingerPose { ThumbAim = 100f };
+            pose.SetBend(Finger.Thumb, 1, 25f);
+            pose.SetBend(Finger.Thumb, 2, 20f);
+            Vector3 thumbBase = wrist + (hand * (shape.Rest(AvatarBone.LeftThumbProximal) - shape.Rest(AvatarBone.LeftHand)));
+            Vector3 target = thumbBase + new Vector3(0.03f, -0.05f, 0.01f);
+
+            Vector3 aimed = FingerRetargeting.ThumbToward(shape, rest, ArmSide.Left, wrist, hand, pose, Vector3.left, target, 1f);
+            pose.ThumbDirection = aimed;
+            Vector3 tip = FingerRetargeting.Tip(shape, rest, ArmSide.Left, wrist, hand, pose, Finger.Thumb).Value;
+            Assert.That(Vector3.Angle(tip - thumbBase, target - thumbBase), Is.LessThan(1f));
+
+            Assert.That(FingerRetargeting.ThumbToward(shape, rest, ArmSide.Left, wrist, hand, pose, Vector3.left, target, 0f), Is.EqualTo(Vector3.left), "Not aimed: as tracked.");
+        }
+
+        [Test]
         public void TouchingHands_ShowTheirThumbs_AsTheCameraSawThem_AcrossAndUp()
         {
             // Read pointing in and back into the body, as the heart's thumbs were guessed behind the fingers.
@@ -620,7 +672,7 @@ namespace VirtualVessel.Avatar.Tests
             return hand;
         }
 
-        /// <summary>A model's left hand along -X with an index finger 0.08, 0.04, and 0.025 m long to its last joint.</summary>
+        /// <summary>A model's left hand along -X with an index finger 0.08, 0.04, and 0.025 m long to its last joint, and a thumb forward of it.</summary>
         private static AvatarBodyShape FingerShape()
         {
             var rest = new Vector3[AvatarBones.Count];
@@ -635,6 +687,9 @@ namespace VirtualVessel.Avatar.Tests
             Bone(AvatarBone.LeftIndexProximal, new Vector3(-0.58f, 1.38f, 0.02f));
             Bone(AvatarBone.LeftIndexIntermediate, new Vector3(-0.62f, 1.38f, 0.02f));
             Bone(AvatarBone.LeftIndexDistal, new Vector3(-0.645f, 1.38f, 0.02f));
+            Bone(AvatarBone.LeftThumbProximal, new Vector3(-0.52f, 1.37f, 0.03f));
+            Bone(AvatarBone.LeftThumbIntermediate, new Vector3(-0.55f, 1.37f, 0.05f));
+            Bone(AvatarBone.LeftThumbDistal, new Vector3(-0.575f, 1.37f, 0.06f));
             var arm = new ArmShape(0.045f, 0.04f, 0.15f, 0.03f);
             return new AvatarBodyShape(rest, has, new PartShape(Vector3.zero, Vector3.one * 0.1f), arm, arm, new PartShape?[3]);
         }

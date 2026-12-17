@@ -804,21 +804,7 @@ namespace VirtualVessel.Avatar
 
             private static float PalmOf(AvatarBodyShape shape)
             {
-                float sum = 0f;
-                int count = 0;
-                for (int i = 0; i < 2; i++)
-                {
-                    bool left = i == 0;
-                    ArmSide side = ArmSide.Of(left);
-                    AvatarBone middle = left ? AvatarBone.LeftMiddleProximal : AvatarBone.RightMiddleProximal;
-                    if (shape.Has(side.HandBone) && shape.Has(middle))
-                    {
-                        sum += Vector3.Distance(shape.Rest(side.HandBone), shape.Rest(middle));
-                        count++;
-                    }
-                }
-
-                return count > 0 ? sum / count : 0f;
+                return HandRetargeting.Palm(shape);
             }
         }
     }
