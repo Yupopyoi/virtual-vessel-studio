@@ -863,7 +863,7 @@
         "setup.tracking.problem.noperson": "Sit in front of the camera so your face and upper body are in view.",
         "setup.tracking.mirror": "Mirror",
         "setup.tracking.mirror.help": "When on, the avatar moves like your reflection in a mirror: when you raise your right hand, the hand on the right of the screen goes up.",
-        "setup.tracking.load": "App {fps} fps · Tracking {rate}/s · CPU {cpu} · GPU {gpu}",
+        "setup.tracking.load": "App {fps} fps · Tracking {rate}/s · CPU {cpu} · GPU {gpu} · Avatar shake {shake}",
         "setup.recording.title": "Recording",
         "setup.recording.unavailable": "Recording is not available.",
         "setup.recording.folder": "Folder",
