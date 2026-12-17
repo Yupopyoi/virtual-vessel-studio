@@ -530,16 +530,6 @@ namespace VirtualVessel.Avatar
         }
 
         /// <summary>
-        /// Where a thumb from <paramref name="thumbBase"/>, <paramref name="length"/> long, reaching straight
-        /// toward <paramref name="target"/> puts its tip: the target itself within reach. Pure.
-        /// </summary>
-        public static Vector3 Reached(Vector3 thumbBase, float length, Vector3 target)
-        {
-            Vector3 toward = target - thumbBase;
-            return toward.sqrMagnitude <= length * length ? target : thumbBase + (toward.normalized * length);
-        }
-
-        /// <summary>
         /// The two thumbs' directions turned toward each other by <paramref name="weight"/>: each from its
         /// base (<paramref name="leftBase"/>, <paramref name="rightBase"/>) toward the middle of where their
         /// tips, <paramref name="length"/> out, would be. The model's hands are placed by the arms, so their

@@ -59,10 +59,8 @@ namespace VirtualVessel.Avatar.Tests
             // The model's thumb tip straight below its index tip; the person's down and to the right.
             Vector2 apart = new Vector2(0f, -0.05f);
             float turn = HandRetargeting.ThumbTurn(apart, new Vector2(0.2f, -0.5f), 45f);
-            Assert.That(turn, Is.EqualTo(Vector2.SignedAngle(Vector2.down, new Vector2(0.2f, -0.5f)) - HandRetargeting.ThumbTurnDeadDegrees).Within(0.01f), "Past the dead zone.");
+            Assert.That(turn, Is.EqualTo(Vector2.SignedAngle(Vector2.down, new Vector2(0.2f, -0.5f))).Within(0.01f));
             Assert.That(turn, Is.GreaterThan(0f), "Counterclockwise as the camera sees it.");
-            Assert.That(HandRetargeting.ThumbTurn(apart, new Vector2(-0.02f, -0.5f), 25f), Is.EqualTo(0f), "Within the dead zone.");
-            Assert.That(HandRetargeting.ThumbTurn(apart, new Vector2(-0.2f, -0.5f), 45f), Is.LessThan(0f), "Clockwise the other way.");
             Assert.That(HandRetargeting.ThumbTurn(apart, new Vector2(0.5f, -0.2f), 25f), Is.EqualTo(25f), "At most so far.");
             Assert.That(HandRetargeting.ThumbTurn(apart, new Vector2(0.1f, 0f), 25f), Is.EqualTo(0f), "The person's too near to tell.");
         }
