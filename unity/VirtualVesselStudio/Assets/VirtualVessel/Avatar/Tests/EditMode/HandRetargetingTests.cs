@@ -66,6 +66,27 @@ namespace VirtualVessel.Avatar.Tests
         }
 
         [Test]
+        public void AHeldTurn_StaysWhileTheTargetShakes_AndFollowsItFurther()
+        {
+            Assert.That(HandRetargeting.Held(float.NaN, 12f, 4f), Is.EqualTo(12f), "Nothing held: the target.");
+            Assert.That(HandRetargeting.Held(12f, 15f, 4f), Is.EqualTo(12f), "A shake within the band.");
+            Assert.That(HandRetargeting.Held(12f, 9f, 4f), Is.EqualTo(12f), "Either way.");
+            Assert.That(HandRetargeting.Held(12f, 20f, 4f), Is.EqualTo(16f), "Dragged along, the band behind.");
+            Assert.That(HandRetargeting.Held(12f, 2f, 4f), Is.EqualTo(6f), "Back the other way.");
+        }
+
+        [Test]
+        public void AHandsTurnForItsThumb_IsHeld_AndChangesAtALimitedRate()
+        {
+            float band = HandRetargeting.ThumbTurnHoldDegrees;
+            float rate = HandRetargeting.ThumbTurnPerSecond;
+            Assert.That(HandRetargeting.HeldTurn(float.NaN, 20f, 0.1f), Is.EqualTo(20f), "Nothing held: the target.");
+            Assert.That(HandRetargeting.HeldTurn(10f, 10f + (band * 0.5f), 0.1f), Is.EqualTo(10f), "A shake within the band.");
+            Assert.That(HandRetargeting.HeldTurn(0f, -25f, 0.1f), Is.EqualTo(-rate * 0.1f).Within(1e-4f), "A swing goes at the rate.");
+            Assert.That(HandRetargeting.HeldTurn(0f, 25f, 10f), Is.EqualTo(25f - band).Within(1e-4f), "In time it reaches the band behind.");
+        }
+
+        [Test]
         public void AHandBentPastWhatAWristCan_IsHeldAtTheLimit()
         {
             // The forearm hanging, the palm read pointing up: bent 180° as read.

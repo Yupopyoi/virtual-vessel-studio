@@ -225,6 +225,53 @@ namespace VirtualVessel.Avatar
         /// <summary>How far the person's thumb tip must be from their index fingertip, in palms, for its direction to count (<see cref="ThumbTurn"/>).</summary>
         public const float ThumbTurnFrom = 0.2f;
 
+        /// <summary>
+        /// A turn kept at <paramref name="held"/> while <paramref name="target"/> stays within
+        /// <paramref name="band"/> of it, and dragged along by the target once it goes further, so it is that
+        /// far behind; <paramref name="target"/> itself when nothing is held (NaN). Pure.
+        /// </summary>
+        public static float Held(float held, float target, float band)
+        {
+            if (float.IsNaN(held))
+            {
+                return target;
+            }
+
+            return Mathf.Clamp(held, target - band, target + band);
+        }
+
+        /// <summary>
+        /// How far a hand's turn for its thumb (<see cref="ThumbTurn"/>) may come and go before the hand turns
+        /// (<see cref="Held"/>), in degrees. The turn follows the shown thumb and the person's, which shake by a
+        /// few degrees: turned as read, the hands moved while the person held a heart still (the user's report,
+        /// 2026-12-17). Measuring the turn another way to steady it lost the heart's shape instead.
+        /// </summary>
+        public const float ThumbTurnHoldDegrees = 4f;
+
+        /// <summary>
+        /// How fast a hand's turn for its thumb may change, in degrees a second. The thumbs of touching hands
+        /// are tracked poorly: in a heart the person held still, both thumbs' directions from the index tips
+        /// went 60° the other way within 0.3 s and back (recording "1215", 2026-12-17). A heart is a held pose,
+        /// so the turn may lag.
+        /// </summary>
+        public const float ThumbTurnPerSecond = 20f;
+
+        /// <summary>
+        /// A hand's turn for its thumb this frame, from the last (<paramref name="held"/>, NaN for none:
+        /// <paramref name="target"/> itself) toward <paramref name="target"/>, held within
+        /// <see cref="ThumbTurnHoldDegrees"/> (<see cref="Held"/>) and changed at most
+        /// <see cref="ThumbTurnPerSecond"/> over <paramref name="elapsed"/> seconds. Pure.
+        /// </summary>
+        public static float HeldTurn(float held, float target, float elapsed)
+        {
+            if (float.IsNaN(held))
+            {
+                return target;
+            }
+
+            return Mathf.MoveTowards(held, Held(held, target, ThumbTurnHoldDegrees), ThumbTurnPerSecond * elapsed);
+        }
+
         // The hand turned so its fingers lean by z along the root's Z, keeping their direction across and up.
         private static Quaternion Leaned(Quaternion hand, Vector3 fingers, float z)
         {
