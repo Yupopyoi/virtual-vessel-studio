@@ -1,3 +1,4 @@
+using System;
 using UnityEngine;
 using VirtualVessel.Tracking;
 
@@ -85,6 +86,9 @@ namespace VirtualVessel.Avatar
             private readonly ObservationClock _clock = new ObservationClock();
             private readonly ArmSide _side;
             private readonly FingerPose _measured = new FingerPose();
+            private readonly FingerPose _steadied = new FingerPose();
+            private readonly FingerPose _fingerSpeeds = new FingerPose();
+            private double _measuredAt;
             private readonly FingerPose _fromFingers = new FingerPose();
             private readonly FingerPose _toFingers = new FingerPose();
             private readonly FingerPose _towardFingers = new FingerPose();
@@ -123,8 +127,20 @@ namespace VirtualVessel.Avatar
                         _measured.CopyFrom(_toFingers);
                     }
 
-                    _fromFingers.CopyFrom(fresh ? _measured : _towardFingers);
-                    _toFingers.CopyFrom(_measured);
+                    // Steadied over the observations' own times, so the steadying does not depend on the frame rate.
+                    if (fresh)
+                    {
+                        _steadied.CopyFrom(_measured);
+                        Array.Clear(_fingerSpeeds.Values, 0, _fingerSpeeds.Values.Length);
+                    }
+                    else
+                    {
+                        FingerSmoothing.Step(_steadied, _measured, (float)(hand.Timestamp - _measuredAt), _fingerSpeeds);
+                    }
+
+                    _measuredAt = hand.Timestamp;
+                    _fromFingers.CopyFrom(fresh ? _steadied : _towardFingers);
+                    _toFingers.CopyFrom(_steadied);
                     _clock.Arrive(fresh, hand.Timestamp, now);
                 }
 
