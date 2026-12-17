@@ -1128,6 +1128,8 @@ namespace VirtualVessel.UI.Tests
 
             public List<string> Imported { get; } = new List<string>();
 
+            public AvatarShake Shake { get; set; } = AvatarShake.None;
+
             public List<string> Removed { get; } = new List<string>();
 
             public IReadOnlyObservable<IReadOnlyList<AvatarEntry>> Avatars => _avatars;

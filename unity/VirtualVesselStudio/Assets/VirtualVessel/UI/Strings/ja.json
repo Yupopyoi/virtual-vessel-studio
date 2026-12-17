@@ -863,7 +863,7 @@
         "setup.tracking.problem.noperson": "カメラの前に座り、顔と上半身がカメラに映るようにしてください。",
         "setup.tracking.mirror": "鏡写しにする",
         "setup.tracking.mirror.help": "オンにすると、アバターが鏡に映ったように動きます。自分が右手を上げると、画面の右側の手が上がります。",
-        "setup.tracking.load": "アプリ {fps} fps · トラッキング {rate} 回/秒 · CPU {cpu} · GPU {gpu}",
+        "setup.tracking.load": "アプリ {fps} fps · トラッキング {rate} 回/秒 · CPU {cpu} · GPU {gpu} · アバターの揺れ {shake}",
         "setup.recording.title": "録画",
         "setup.recording.unavailable": "録画は使えません。",
         "setup.recording.folder": "保存先",
