@@ -201,7 +201,7 @@ namespace VirtualVessel.Avatar
         /// How far to turn a hand about the camera's axis (degrees, the root's Z, counterclockwise as the camera
         /// sees it), about its index fingertip, so its thumb tip lies the way from the index fingertip the
         /// person's does: from <paramref name="apart"/> (the model's, across and up) to
-        /// <paramref name="person"/>, at most <paramref name="most"/> either way. 0 when either is too short to
+        /// <paramref name="person"/>, less <see cref="ThumbTurnDeadDegrees"/>, at most <paramref name="most"/> either way. 0 when either is too short to
         /// tell a direction (under <see cref="ThumbTurnFrom"/> of a palm for the person's). Pure.
         /// </summary>
         public static float ThumbTurn(Vector2 apart, Vector2 person, float most)
@@ -211,8 +211,17 @@ namespace VirtualVessel.Avatar
                 return 0f;
             }
 
-            return Mathf.Clamp(Vector2.SignedAngle(apart, person), -most, most);
+            float angle = Vector2.SignedAngle(apart, person);
+            float past = Mathf.Max(0f, Mathf.Abs(angle) - ThumbTurnDeadDegrees);
+            return Mathf.Clamp(Mathf.Sign(angle) * past, -most, most);
         }
+
+        /// <summary>
+        /// How far off the thumb may be before a hand turns for it (<see cref="ThumbTurn"/>), in degrees: only
+        /// what is past it turns the hand. The small turns that come and go with the hands' and fingers' own
+        /// small movements moved the hands while the person held a heart still (the user's report, 2026-12-17).
+        /// </summary>
+        public const float ThumbTurnDeadDegrees = 5f;
 
         /// <summary>
         /// The most a hand of touching hands turns for its thumb (<see cref="ThumbTurn"/>), in degrees. The

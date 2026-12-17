@@ -474,6 +474,11 @@ namespace VirtualVessel.Avatar.Tests
             Assert.That(FingerRetargeting.ThumbTarget(thumbBase, 0.5f, index, apart), Is.EqualTo(index + apart), "In reach: where the person's is.");
             Assert.That(FingerRetargeting.ThumbTarget(thumbBase, 0.05f, index, apart), Is.EqualTo(index + apart), "Out of reach: where the person's is.");
 
+            Assert.That(FingerRetargeting.Reached(thumbBase, 0.5f, index + apart), Is.EqualTo(index + apart), "Reached within reach.");
+            Vector3 reached = FingerRetargeting.Reached(thumbBase, 0.05f, index + apart);
+            Assert.That(Vector3.Distance(reached, thumbBase), Is.EqualTo(0.05f).Within(1e-5f), "Short of it, straight toward it.");
+            Assert.That(Vector3.Angle(reached - thumbBase, index + apart - thumbBase), Is.LessThan(0.01f));
+
             (Vector3 left, Vector3 right) = FingerRetargeting.TargetsMeeting(Vector3.zero, Vector3.right, 0.5f);
             Assert.That(left.x, Is.EqualTo(0.25f).Within(1e-6f));
             Assert.That(right.x, Is.EqualTo(0.75f).Within(1e-6f), "Drawn to their middle as far as they meet.");
