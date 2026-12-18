@@ -122,6 +122,14 @@ namespace VirtualVessel.Tracking
         public const float TouchingPalms = 1f;
         public const float ApartPalms = 1.5f;
 
+        /// <summary>
+        /// The camera image's width over its height, for reading shapes from <see cref="ImagePositions"/>.
+        /// Image positions are shares of each, and the observation does not carry the image's size; on the
+        /// user's recordings a hand's shape fitted 1.7 at the median, near 16:9. A 4:3 image would tilt a line
+        /// across the palm at 45° in the image by 8°.
+        /// </summary>
+        public const float ImageAspect = 16f / 9f;
+
         public Vector3[] Positions { get; } = new Vector3[JointCount];
 
         /// <summary>Positions in the image, 0 to 1 from the top left; for showing the points over the camera image.</summary>

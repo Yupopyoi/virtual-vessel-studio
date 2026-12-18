@@ -20,12 +20,8 @@ namespace VirtualVessel.Tracking.Processing
         public const float AlongFrom = 0.6f;
         public const float AlongFully = 0.85f;
 
-        /// <summary>
-        /// The camera image's width over its height. Image positions are shares of each, and the observation
-        /// does not carry the image's size; on the user's recordings a hand's shape fitted 1.7 at the median,
-        /// near 16:9. A 4:3 image would tilt a line across the palm at 45° in the image by 8°.
-        /// </summary>
-        public const float ImageAspect = 16f / 9f;
+        /// <summary>The camera image's width over its height (<see cref="HandPose.ImageAspect"/>).</summary>
+        public const float ImageAspect = HandPose.ImageAspect;
 
         public ObservationTraits Requires => ObservationTraits.MonocularDepth;
 
