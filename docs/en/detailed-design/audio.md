@@ -241,10 +241,10 @@ The prototype's results are in the [decision record](../decisions/voice-conversi
 {
   "schemaVersion": 1,
   "sources": [
-    { "id": "...", "role": "microphone", "deviceId": "...", "gainDb": 0, "muted": false, "denoise": true, "sends": { "stream": 0, "monitor": -120 } },
+    { "id": "...", "role": "microphone", "deviceId": "...", "deviceName": "Microphone (USB)", "gainDb": 0, "muted": false, "denoise": true, "sends": { "stream": 0, "monitor": -120 } },
     { "id": "...", "role": "gameAudio", "deviceId": null, "gainDb": -6, "muted": false, "sends": { "stream": 0, "monitor": 0 } }
   ],
-  "monitor": { "deviceId": "...", "gainDb": 0, "muted": false },
+  "monitor": { "deviceId": "...", "deviceName": "Speakers", "gainDb": 0, "muted": false },
   "streamDelayMs": 300
 }
 ```
@@ -258,6 +258,7 @@ The prototype's results are in the [decision record](../decisions/voice-conversi
 - The BGM and SE sources (`music`, `soundEffect`) have no device; a file without them gets them with defaults ([BGM and SE detailed design](bgm-se.md) 6.2).
 - The microphone defaults to Windows' default input device on first use; the game audio has no default (a capture board must be chosen).
 - A `deviceId` of `app:` and a program's file name is that program's sound (8.7). It was added in schema version 1 without a step: an older version of the application does not find such a device and leaves the source unavailable.
+- `deviceName` is the device's name when it was last seen. Windows can give a device a new ID, as after a driver update. When the saved `deviceId` is not listed and exactly one device has the same name, the source or monitor moves to it and the profile is saved again, at start and when the device list is read again (`AudioSettings.FollowDevices`). With two or more devices of that name, which one was meant is unknown, so it does not move and the user chooses. It was added in schema version 1 without a step: a file without it is not searched by name (the name is recorded the next time the device is seen).
 - `ProfileKind` gains `Audio`.
 
 ## 11. Storage

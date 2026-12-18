@@ -241,10 +241,10 @@ public interface IAudioPreview
 {
   "schemaVersion": 1,
   "sources": [
-    { "id": "...", "role": "microphone", "deviceId": "...", "gainDb": 0, "muted": false, "denoise": true, "sends": { "stream": 0, "monitor": -120 } },
+    { "id": "...", "role": "microphone", "deviceId": "...", "deviceName": "Microphone (USB)", "gainDb": 0, "muted": false, "denoise": true, "sends": { "stream": 0, "monitor": -120 } },
     { "id": "...", "role": "gameAudio", "deviceId": null, "gainDb": -6, "muted": false, "sends": { "stream": 0, "monitor": 0 } }
   ],
-  "monitor": { "deviceId": "...", "gainDb": 0, "muted": false },
+  "monitor": { "deviceId": "...", "deviceName": "Speakers", "gainDb": 0, "muted": false },
   "streamDelayMs": 300
 }
 ```
@@ -258,6 +258,7 @@ public interface IAudioPreview
 - BGMとSEの音の元（`music`、`soundEffect`）は機器を持たない。ないファイルには既定の値で加える（[BGM・SE詳細設計](bgm-se.md)6.2）。
 - マイクは、初めて使うときにWindowsの既定の入力の機器とする。ゲームの音声には既定がない（キャプチャーボードを選ぶ必要がある）。
 - `deviceId`が`app:`とプログラムのファイル名なら、そのプログラムの音である（8.7）。Schema version 1のまま手順なしで加えた。古い版のアプリは、その機器が見つからず、音の元を`Unavailable`のままにする。
+- `deviceName`は、機器を最後に見たときの名前である。Windowsは、ドライバーの更新などで機器に新しいIDを付けることがある。保存した`deviceId`の機器がなく、同じ名前の機器が1つだけあるときは、起動時と機器の一覧を読み直したときに、その機器へ移って保存し直す（`AudioSettings.FollowDevices`）。同じ名前の機器が2つ以上あるときは、どちらか分からないので移らず、利用者が選ぶ。Schema version 1のまま手順なしで加えた。ない古いファイルは、名前で探さない（次に機器が見えたときに名前を記録する）。
 - `ProfileKind`に`Audio`を加える。
 
 ## 11. 保存
