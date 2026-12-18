@@ -4,8 +4,6 @@ using System.IO;
 using System.Linq;
 using NUnit.Framework;
 using VirtualVessel.Core.Time;
-using VirtualVessel.UI.Screens;
-using VirtualVessel.UI.Voice;
 using VirtualVessel.Voice.Models;
 
 namespace VirtualVessel.Voice.Tests
@@ -139,22 +137,6 @@ namespace VirtualVessel.Voice.Tests
             Assert.That(VoiceService.LogName(VoiceModelLibrary.PrototypeId), Is.EqualTo("prototype"));
             Assert.That(VoiceService.LogName("voice-a"), Is.EqualTo("voice-a"));
             Assert.That(VoiceService.LogName(null), Is.EqualTo("none"));
-        }
-
-        [Test]
-        public void TheCardsChoices_NameThePrototype_AndMarkAVoiceThatCannotRun()
-        {
-            var choices = VoiceConversionCard.Choices(new[]
-            {
-                new VoiceConversionVoice(VoiceModelLibrary.PrototypeId, null, 0, true),
-                new VoiceConversionVoice("voice-a", "Fuwari", 300, true),
-                new VoiceConversionVoice("voice-b", "Old", 0, false),
-            });
-
-            Assert.That(choices.Select(c => c.Id), Is.EqualTo(new[] { "", "voice-a", "voice-b" }));
-            Assert.That(choices[0].TextKey, Is.EqualTo(VoiceConversionStrings.Prototype));
-            Assert.That(choices[1].Text, Is.EqualTo("Fuwari"));
-            Assert.That(choices[2].TextKey, Is.EqualTo(VoiceConversionStrings.Unusable));
         }
 
         private void Register(string id, string name, string manifest)

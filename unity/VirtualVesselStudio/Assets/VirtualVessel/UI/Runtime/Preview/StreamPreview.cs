@@ -5,6 +5,7 @@ using UnityEngine.UIElements;
 using VirtualVessel.UI.Binding;
 using VirtualVessel.UI.Controls;
 using VirtualVessel.UI.Icons;
+using VirtualVessel.Video;
 
 namespace VirtualVessel.UI.Preview
 {

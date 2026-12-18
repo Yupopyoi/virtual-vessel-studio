@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.Diagnostics;
 using Unity.Collections;
 using Unity.InferenceEngine;
@@ -76,9 +77,9 @@ namespace VirtualVessel.Voice.Rvc
     /// waits for a frame, and two trips made a block take longer than a block under load.
     /// </para>
     /// </summary>
-    public sealed class RvcStream : IDisposable
+    public sealed class RvcStream : IVoiceConverter
     {
-        public const int DeviceRate = 48000;
+        public const int DeviceRate = VoiceAudio.SampleRate;
 
         private const int GeneratorRate = 40000;
         private const int SamplesPerFrame16k = RvcDsp.HopSamples;
@@ -93,6 +94,9 @@ namespace VirtualVessel.Voice.Rvc
         // The pitch frames the generator decodes from RMVPE each block; upstream drops RMVPE's first three and
         // its last, which lean on padded audio.
         private const int FreshPitchFrames = 28;
+
+        // The parts of RvcTimings that CopyTimings reports, in its order.
+        private static readonly string[] s_timingParts = { "Prepare", "Features", "Pitch", "Generator", "Finish", "FeaturesWait", "PitchWait", "GeneratorWait" };
 
         private readonly RvcStreamShape _shape;
         private readonly Worker _features;
@@ -196,6 +200,10 @@ namespace VirtualVessel.Voice.Rvc
         /// <summary>The last finished block's times.</summary>
         public RvcTimings Timings => _blockTimings;
 
+        public double IssueMs => _blockTimings.Issue;
+
+        public IReadOnlyList<string> TimingParts => s_timingParts;
+
         /// <summary>Semitones applied to the voice's pitch, from the next block.</summary>
         public float Semitones
         {
@@ -293,6 +301,24 @@ namespace VirtualVessel.Voice.Rvc
             _audioRead = false;
             _pitchRead = false;
             _busy = true;
+        }
+
+        public void CopyTimings(Span<double> milliseconds)
+        {
+            if (milliseconds.Length < s_timingParts.Length)
+            {
+                throw new ArgumentException($"The buffer needs {s_timingParts.Length} values.", nameof(milliseconds));
+            }
+
+            RvcTimings t = _blockTimings;
+            milliseconds[0] = t.Prepare;
+            milliseconds[1] = t.Features;
+            milliseconds[2] = t.Pitch;
+            milliseconds[3] = t.Generator;
+            milliseconds[4] = t.Finish;
+            milliseconds[5] = t.FeaturesWait;
+            milliseconds[6] = t.PitchWait;
+            milliseconds[7] = t.GeneratorWait;
         }
 
         /// <summary>

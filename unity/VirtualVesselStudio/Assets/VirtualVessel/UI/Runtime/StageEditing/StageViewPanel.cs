@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.UIElements;
+using VirtualVessel.Stage;
 using VirtualVessel.UI.Controls;
 
 namespace VirtualVessel.UI.StageEditing

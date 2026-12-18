@@ -2,9 +2,10 @@ using System;
 using System.Collections.Generic;
 using System.Globalization;
 using VirtualVessel.ProjectData.Records;
+using VirtualVessel.Streaming;
 using VirtualVessel.UI.Localization;
-using VirtualVessel.UI.Recording;
-using VirtualVessel.UI.Streaming;
+using VirtualVessel.Video.Recording;
+using VirtualVessel.VoiceLab;
 
 namespace VirtualVessel.UI.VoiceLab
 {

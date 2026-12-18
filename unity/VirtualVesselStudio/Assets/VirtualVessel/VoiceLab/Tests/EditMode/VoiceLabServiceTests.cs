@@ -3,7 +3,6 @@ using System.IO;
 using System.Threading;
 using NUnit.Framework;
 using VirtualVessel.ProjectData.Records;
-using VirtualVessel.UI.VoiceLab;
 using VirtualVessel.VoiceLab.Training;
 
 namespace VirtualVessel.VoiceLab.Tests

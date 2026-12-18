@@ -13,7 +13,7 @@ Unityの外で動く処理の起動、監視、停止を、1か所で管理す�
 | 責務 | 担当 |
 |---|---|
 | 1回で終わるProcessの実行 | ExternalServices（`ExternalProcessRunner`） |
-| 常駐するServiceの起動、確認、停止 | ExternalServices（`ExternalServiceManager`） |
+| 常駐するServiceの起動、確認、停止 | ExternalServices（`ExternalServiceManager`、第2段階。未実装） |
 | 自分が起動したProcessの把握 | ExternalServices（Process Ownership） |
 | 何を起動するかの指定 | 各機能のAdapter |
 | 環境の場所の解決 | VoiceLab |
@@ -35,7 +35,7 @@ Unityの外で動く処理の起動、監視、停止を、1か所で管理す�
 | `ProcessRules` | 静的Class | 副作用のない判定：引数の引用、許可された場所か、終わり方の分類、ログに出す環境 |
 | `JobObject` | Class（内部） | Job ObjectのP/Invoke |
 | `IExternalServiceManager` | Interface | 常駐Serviceの管理（第2段階） |
-| `ServiceDescriptor` | Class | 方式設計4.6の項目 |
+| `ServiceDescriptor` | Class | 方式設計4.6の項目（第2段階） |
 | `ServiceIdentityChecker` | Class | Portの相手が本物かを確かめる（第2段階） |
 
 ## 5. 公開API
@@ -50,6 +50,7 @@ public interface IExternalProcessRunner
         CancellationToken cancellationToken);
 }
 
+// 第2段階（未実装）
 public interface IExternalServiceManager
 {
     Task<ServiceHandle> AcquireAsync(string serviceId, CancellationToken cancellationToken);
@@ -155,8 +156,8 @@ Job Objectを使うので、アプリの異常終了のあとに残ったProcess
 ```text
 Assets/VirtualVessel/ExternalServices/Runtime/
 ├─ Process/    IExternalProcessRunner、ExternalProcessRunner、ExternalProcessRequest、ExternalProcessResult、ProcessRules、JobObject
-├─ Services/   IExternalServiceManager、ServiceDescriptor
-└─ Identity/   ServiceIdentityChecker
+├─ Services/   IExternalServiceManager、ServiceDescriptor（第2段階。未実装）
+└─ Identity/   ServiceIdentityChecker（第2段階。未実装）
 ```
 
 ## 17. 段階と未解決
@@ -164,7 +165,7 @@ Assets/VirtualVessel/ExternalServices/Runtime/
 段階：
 
 1. 1回で終わるProcess（アクティベーションとRVCの学習に必要）
-2. 常駐Service（VoxCPM2に必要）
+2. 常駐Service（VoxCPM2に必要）。未実装（2026-12-11時点）。今のVoice Labは、VoxCPM2を候補を作るたびに1回のProcess（`generate.py`）として動かす
 
 未解決：
 

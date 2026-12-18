@@ -9,8 +9,8 @@ using VirtualVessel.UI.Commands;
 using VirtualVessel.UI.Controls;
 using VirtualVessel.UI.Dialogs;
 using VirtualVessel.UI.Localization;
-using VirtualVessel.UI.Recording;
-using VirtualVessel.UI.VoiceLab;
+using VirtualVessel.Video.Recording;
+using VirtualVessel.VoiceLab;
 
 namespace VirtualVessel.UI.Screens
 {

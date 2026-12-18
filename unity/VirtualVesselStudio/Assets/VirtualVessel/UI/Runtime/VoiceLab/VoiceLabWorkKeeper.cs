@@ -3,6 +3,7 @@ using UnityEngine.UIElements;
 using VirtualVessel.Diagnostics.Logging;
 using VirtualVessel.ProjectData.Records;
 using VirtualVessel.UI.Controls;
+using VirtualVessel.VoiceLab;
 
 namespace VirtualVessel.UI.VoiceLab
 {

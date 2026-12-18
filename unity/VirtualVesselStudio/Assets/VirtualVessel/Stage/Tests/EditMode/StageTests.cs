@@ -6,12 +6,11 @@ using System.Threading;
 using NUnit.Framework;
 using UnityEngine;
 using VirtualVessel.Capture;
+using VirtualVessel.Core.Errors;
 using VirtualVessel.Core.Geometry;
 using VirtualVessel.Core.Lifecycle;
 using VirtualVessel.Core.State;
 using VirtualVessel.Core.Time;
-using VirtualVessel.UI.Commands;
-using VirtualVessel.UI.Lighting;
 using VirtualVessel.Video;
 
 namespace VirtualVessel.Stage.Tests
@@ -316,6 +315,18 @@ namespace VirtualVessel.Stage.Tests
             Assert.That(RenderSettings.ambientProbe, Is.EqualTo(scene * 0.5f));
 
             _stage.Dispose();
+            Assert.That(RenderSettings.ambientProbe, Is.EqualTo(scene));
+            _stage = Create();
+        }
+
+        [Test]
+        public void Dispose_PutsTheAmbientLightBack_WhenUnityDestroyedTheLightsFirst()
+        {
+            UnityEngine.Rendering.SphericalHarmonicsL2 scene = RenderSettings.ambientProbe;
+            _stage.SetLighting(_stage.Lighting.Value.WithAmbient(0.5f));
+            UnityEngine.Object.DestroyImmediate(_stage.DefaultLight.gameObject);
+
+            Assert.DoesNotThrow(() => _stage.Dispose(), "Leaving Play Mode destroys the lights before the services.");
             Assert.That(RenderSettings.ambientProbe, Is.EqualTo(scene));
             _stage = Create();
         }

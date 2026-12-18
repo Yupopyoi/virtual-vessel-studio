@@ -8,7 +8,6 @@ using System.Threading.Tasks;
 using NUnit.Framework;
 using UnityEngine.TestTools;
 using VirtualVessel.Core.Time;
-using VirtualVessel.UI.Voice;
 using VirtualVessel.Voice.Models;
 
 namespace VirtualVessel.Voice.Tests

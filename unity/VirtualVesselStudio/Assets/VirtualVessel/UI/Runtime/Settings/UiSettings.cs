@@ -22,7 +22,12 @@ namespace VirtualVessel.UI.Settings
 
         public string Background { get; set; } = UiSettingsResolver.Dark;
 
-        public double UiScale { get; set; } = 1.0;
+        /// <summary>
+        /// One of <see cref="UiSettingsResolver.UiScales"/>, or 0 for the automatic size that follows the window
+        /// (<see cref="UiPanelScale.Auto"/>), the default for a new file. Added in version 1 without a step: an
+        /// older version of the application reads 0 as an unknown size and uses 100%.
+        /// </summary>
+        public double UiScale { get; set; } = UiPanelScale.Auto;
 
         public string ReducedMotion { get; set; } = UiSettingsResolver.MotionSystem;
 

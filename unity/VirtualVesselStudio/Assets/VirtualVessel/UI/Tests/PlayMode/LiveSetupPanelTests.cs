@@ -11,14 +11,15 @@ using VirtualVessel.Capture;
 using VirtualVessel.Core.State;
 using VirtualVessel.Core.Time;
 using VirtualVessel.Diagnostics.Performance;
+using VirtualVessel.Stage;
 using VirtualVessel.Tracking;
 using VirtualVessel.Tracking.Recording;
 using VirtualVessel.UI.Controls;
 using VirtualVessel.UI.Credits;
-using VirtualVessel.UI.Frames;
 using VirtualVessel.UI.Preview;
 using VirtualVessel.UI.Screens;
 using Object = UnityEngine.Object;
+using VirtualVessel.Video;
 
 namespace VirtualVessel.UI.Tests
 {

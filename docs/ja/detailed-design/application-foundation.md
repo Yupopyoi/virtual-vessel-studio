@@ -362,7 +362,7 @@ stateDiagram-v2
 - `InitializeAsync` / `ShutdownAsync`内で重い処理を行う場合は、各Serviceの責任でWorker Threadへ移す。
 - Applicationは全Serviceに共通の`CancellationToken`を渡し、終了開始時にCancelする。
 - `async void`は使用しない。Unityから呼び出す入口は`ApplicationBootstrap`に限定し、例外を必ず捕捉する。
-- `UnityMainThreadDispatcher`は内部Queueへ追加するのみで、呼び出しThreadをBlockしない。毎FrameのDrain処理は件数上限を設け、1Frameへの負荷集中を避ける。
+- `MainThreadDispatcher`は内部Queueへ追加するのみで、呼び出しThreadをBlockしない。毎FrameのDrain処理は件数上限を設け、1Frameへの負荷集中を避ける。
 
 ---
 
@@ -524,7 +524,7 @@ Assets/Scenes/
 └─ Persistent.unity                 Build Index 0
 ```
 
-URP Templateから残っている`SampleScene`は、`Persistent.unity`作成時にBuild Settingsから外し削除する。
+URP Templateから残っていた`SampleScene`は、`Persistent.unity`を作ったときにBuild Settingsから外して削除した。
 
 Editor上でPersistent Scene以外のSceneからPlay Modeを開始した場合も、`PersistentScenePlayModeStarter`が`EditorSceneManager.playModeStartScene`を設定し、Persistent Sceneから開始する。
 
@@ -536,7 +536,7 @@ PlayMode TestもPlay Modeへ入るため、Test実行中およびBatch Modeで�
 
 | 項目 | 対応予定 |
 |---|---|
-| Build識別子（Git Commit等）の埋め込み | CI導入時 |
+| Build識別子（Git Commit等）の埋め込み | 完了：リリースのBuild（`ReleaseBuild`）が`StreamingAssets/build-id.txt`に書き、`BuildInfo`が読む |
 | 複数Instance同時起動の防止（同一Data Rootの競合） | 必要性を確認後に別途設計 |
 | Data Root変更・移行 | Project / Data詳細設計 |
 | 初回セットアップでのData Root選択（既定値を表示し、変更可能とする。容量についても説明する） | UI基盤およびProject / Data詳細設計（方式設計14.32） |

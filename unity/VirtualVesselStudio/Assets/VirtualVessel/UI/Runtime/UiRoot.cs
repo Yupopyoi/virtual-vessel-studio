@@ -486,13 +486,14 @@ namespace VirtualVessel.UI
             }
 
             _panel.scale = scale;
-            bool limited = scale < _uiScale - 0.001f;
+            float requested = UiPanelScale.Requested(_uiScale, dpi);
+            bool limited = UiPanelScale.Drawn(_uiScale, dpi, width, height) < requested - 0.001f;
             if (limited != _limited)
             {
                 // On a change of state only, as a window being resized changes the size every frame.
                 _limited = limited;
                 _log?.Information(limited
-                    ? $"UI drawn smaller to fit a {width}x{height} window: {UiPanelScale.Drawn(_uiScale, dpi, width, height):0.##} instead of {UiPanelScale.DisplayScale(dpi) * _uiScale:0.##}."
+                    ? $"UI drawn smaller to fit a {width}x{height} window: {UiPanelScale.Drawn(_uiScale, dpi, width, height):0.##} instead of {requested:0.##}."
                     : "UI drawn at the display scale and UI size again.");
             }
         }

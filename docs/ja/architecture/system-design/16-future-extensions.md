@@ -167,8 +167,9 @@ Fingers
 ```text
 IAvatarLoader
 ├─ VrmAvatarLoader
-├─ FbxAvatarLoader
-└─ FutureAvatarLoader
+├─ VrchatAvatarLoader   （unitypackageの3Dアバター）
+├─ MmdAvatarLoader
+└─ FutureAvatarLoader   （FBX単体など）
 ```
 
 新しいLoaderは、モデル形式固有情報をAvatar RuntimeおよびAvatar Profileから利用可能な共通形式へ変換する。
@@ -220,8 +221,7 @@ Pose、Expression、Tracking等の既存機能へモデル形式固有処理を�
 
 ```text
 IVoiceConverter
-├─ RvcVoiceConverter
-├─ PassThroughVoiceConverter
+├─ RvcStream
 └─ FutureVoiceConverter
 ```
 
@@ -291,9 +291,8 @@ Register
 
 ```text
 IStreamPublisher
-├─ YouTubePublisher
-├─ FuturePublisherA
-└─ FuturePublisherB
+├─ NativeStreamPublisher   （RTMP(S)。YouTubeとそのほかのRTMP(S)の配信先）
+└─ FuturePublisher         （別のプロトコル）
 ```
 
 Streaming Pipelineの、
@@ -821,16 +820,16 @@ New Capture Backend
         ↓
 Capture Adapter
         ↓
-IVideoCaptureSource / IAudioCaptureSource
+IVideoCaptureSource
         ↓
-Existing Stage / Audio / Video Pipeline
+Existing Stage / Video Pipeline
 ```
 
 ### 採用理由
 
 Capture技術はOS、GPU API、Device等によって実装方式が異なる。
 
-Capture Source境界を維持することで、入力技術を追加・変更しても既存のStage表示、Audio Mixing、Streaming Pipelineを再利用できるようにする。
+Capture Source境界を維持することで、入力技術を追加・変更しても既存のStage表示、Streaming Pipelineを再利用できるようにする。
 
 ---
 

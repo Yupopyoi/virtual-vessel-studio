@@ -1,6 +1,7 @@
 using System;
 using UnityEngine.UIElements;
 using VirtualVessel.Core.Geometry;
+using VirtualVessel.Stage;
 using VirtualVessel.UI.Binding;
 using VirtualVessel.UI.Controls;
 

@@ -51,7 +51,7 @@ namespace VirtualVessel.Application
 
         private void Awake()
         {
-            if (FindObjectsByType<ApplicationBootstrap>(FindObjectsSortMode.None).Length > 1)
+            if (FindObjectsByType<ApplicationBootstrap>().Length > 1)
             {
                 Debug.LogError($"[Application] More than one {nameof(ApplicationBootstrap)} exists. The duplicate on '{name}' is destroyed.");
                 Destroy(gameObject);

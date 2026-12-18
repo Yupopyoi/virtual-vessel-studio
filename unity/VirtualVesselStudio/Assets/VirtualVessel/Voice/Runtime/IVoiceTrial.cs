@@ -2,7 +2,7 @@ using System;
 using System.Threading;
 using System.Threading.Tasks;
 
-namespace VirtualVessel.UI.Voice
+namespace VirtualVessel.Voice
 {
     /// <summary>What to convert in a trial, and with which voice and pitch.</summary>
     public sealed class VoiceTrialRequest

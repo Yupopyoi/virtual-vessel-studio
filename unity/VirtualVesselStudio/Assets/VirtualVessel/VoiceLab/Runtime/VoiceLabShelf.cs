@@ -2,7 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 
-namespace VirtualVessel.UI.VoiceLab
+namespace VirtualVessel.VoiceLab
 {
     /// <summary>
     /// STEP 1's shelf of words (Voice Lab detailed design 8.3.1), as services/voice-lab/voicelab/shelf.json

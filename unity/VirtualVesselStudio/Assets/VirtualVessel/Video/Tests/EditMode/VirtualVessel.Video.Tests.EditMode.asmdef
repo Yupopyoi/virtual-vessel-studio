@@ -7,7 +7,6 @@
         "VirtualVessel.Core",
         "VirtualVessel.Diagnostics",
         "VirtualVessel.ProjectData",
-        "VirtualVessel.UI",
         "VirtualVessel.Video"
     ],
     "includePlatforms": [

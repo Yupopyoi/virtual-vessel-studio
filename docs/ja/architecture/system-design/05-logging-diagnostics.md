@@ -276,18 +276,16 @@ Artifact Collection
 
 ログは6章で定義したData Rootまたはアプリケーション管理領域内のLogs領域へ保存する。
 
-概念例：
+現在の配置：
 
 ```text
 DataRoot/
 └─ Logs/
-   ├─ Application/
-   ├─ VoiceLab/
-   ├─ ExternalServices/
-   └─ Diagnostics/
+   ├─ Application/   ビルドしたApplicationの実行
+   └─ Editor/        Unity Editor上のPlay Mode
 ```
 
-実際の配置については全体のData Root構成と整合させる。
+Voice Lab等の外部Processのログは、Logs/ではなく、その処理の作業Folderに置く（下記）。配置の詳細は[Logging詳細設計](../../detailed-design/diagnostics-logging.md)7.3で決める。
 
 通常Runtimeログと、特定Training Run等に属するログは必要に応じて分離する。
 
@@ -300,7 +298,7 @@ VoiceLab/
       └─ logs/
 ```
 
-へ保持できる。
+に置く。声の設計の1回分のログも、`Designs/<開始時刻>/logs/`に置く。
 
 ### 採用理由
 
@@ -699,7 +697,7 @@ Snapshotには必要に応じて以下を含める。
 
 ## 5.21 診断情報Export
 
-Developer Diagnosticsから、障害報告に必要な情報をまとめてExport可能とする。
+Developer Diagnosticsから、障害報告に必要な情報をまとめてExport可能とする。現在は未実装である。
 
 概念例：
 
@@ -1121,38 +1119,15 @@ Logging / Diagnosticsも機能実装の一部として扱う。
 
 ## 5.38 内部責務分割
 
-概念的には以下の構成を想定する。
+責務は次の単位で分ける：
 
-```text
-Diagnostics/
-├─ Logging/
-│  ├─ Logger
-│  ├─ LogEntry
-│  ├─ LogContext
-│  ├─ LogWriter
-│  └─ LogRotation
-│
-├─ Runtime/
-│  ├─ RuntimeDiagnostics
-│  ├─ ModuleDiagnostics
-│  └─ PerformanceMetrics
-│
-├─ External/
-│  ├─ ProcessLogCollector
-│  ├─ ServiceHealthMonitor
-│  └─ VersionCollector
-│
-├─ Snapshot/
-│  ├─ DiagnosticsSnapshot
-│  └─ DiagnosticsExporter
-│
-├─ Privacy/
-│  ├─ SecretMasker
-│  └─ DiagnosticsSanitizer
-│
-└─ UI/
-   └─ DiagnosticsController
-```
+- ログの受け付け、秘密の伏せ字、繰り返しの抑制、書き出しのThread、ファイルの保持期間（Logging）
+- 性能の計測：Timer、Counter、Gauge、その集計と記録（Performance）
+- 起動ごとの版とセッションの情報（Application）
+- 画面での表示（UIの診断画面）
+- 診断情報のExport、外部Processのログの集約。未実装
+
+実際のClassとFolderは、[Logging詳細設計](../../detailed-design/diagnostics-logging.md)17章、[性能計測詳細設計](../../detailed-design/diagnostics-performance.md)17章を参照する。名前と構成はそちらに置き、ここでは責務の分け方だけを決める。
 
 ### 採用理由
 

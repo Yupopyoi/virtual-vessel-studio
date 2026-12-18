@@ -4,8 +4,6 @@ using System.Linq;
 using UnityEngine;
 using VirtualVessel.Core.Lifecycle;
 using VirtualVessel.Core.State;
-using VirtualVessel.UI.Lighting;
-using VirtualVessel.UI.StageEditing;
 using VirtualVessel.Video;
 
 namespace VirtualVessel.Stage

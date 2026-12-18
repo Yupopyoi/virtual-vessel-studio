@@ -6,7 +6,6 @@ using NUnit.Framework;
 using VirtualVessel.Core.Lifecycle;
 using VirtualVessel.Core.Time;
 using VirtualVessel.ProjectData.Credentials;
-using VirtualVessel.UI.Streaming;
 using VirtualVessel.Video;
 using VirtualVessel.Video.Recording;
 

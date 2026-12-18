@@ -10,7 +10,6 @@ using UnityEngine.TestTools;
 using VirtualVessel.Core.Lifecycle;
 using VirtualVessel.Audio;
 using VirtualVessel.Core.Time;
-using VirtualVessel.UI.Recording;
 using VirtualVessel.Video.Recording;
 using Debug = UnityEngine.Debug;
 

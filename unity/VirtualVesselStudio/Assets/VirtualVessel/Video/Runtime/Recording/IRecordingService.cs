@@ -1,7 +1,7 @@
 using System;
 using VirtualVessel.Core.State;
 
-namespace VirtualVessel.UI.Recording
+namespace VirtualVessel.Video.Recording
 {
     /// <summary>Where a recording is (recording detailed design 6).</summary>
     public enum RecordingState

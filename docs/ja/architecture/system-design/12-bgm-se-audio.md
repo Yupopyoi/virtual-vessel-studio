@@ -149,7 +149,7 @@ BGM再生処理と完全に同一の制御方式へ限定せず、短時間音�
 概念例：
 
 ```text
-Data/
+DataRoot/
 └─ Audio/
     ├─ BGM/
     │  └─ <AudioId>/
@@ -366,54 +366,35 @@ Voice、BGM、SEが同時に大音量で再生されると、合成後の信号�
 
 ## 12.15 内部責務分割
 
-概念的には以下の構成を想定する。
+責務は次の単位で分ける：
 
-```text
-Audio/
-├─ Core/
-│  ├─ AudioProfile
-│  └─ AudioState
-│
-├─ BGM/
-│  └─ BgmPlayer
-│
-├─ SE/
-│  └─ SePlayer
-│
-├─ Mixer/
-│  ├─ AudioBus
-│  └─ AudioMixerController
-│
-├─ Routing/
-│  └─ AudioRouter
-│
-├─ Runtime/
-│  └─ AudioRuntime
-│
-└─ Setup/
-   └─ AudioSetupController
-```
+- 機器の取り込み、混ぜ合わせ、バス、モニターの再生（ネイティブのエンジン）
+- 音の元、機器、音量の操作と保存（`AudioService`）
+- BGMとSEのファイルの登録と一覧（Clips）
+- BGMとSEの再生（Playback）
+- Unityの中で動く処理の段（声の変換）の受け渡し口
+
+実際のClassとFolderは、[Audio詳細設計](../../detailed-design/audio.md)16章、[BGM・SE詳細設計](../../detailed-design/bgm-se.md)16章を参照する。名前と構成はそちらに置き、ここでは責務の分け方だけを決める。
 
 ### 採用理由
 
 BGM再生、SE再生、Mixing、Routing等を責務単位で分離することで、将来的な音響機能追加による影響範囲を限定する。
 
-なお、本章で示すクラス名やディレクトリ構造は責務分割の考え方を示すものであり、実装時に詳細を調整する。
-
 ---
 
 ## 12.16 Game / Capture Audio方式
 
-GameCaptureが提供するゲーム音声は、Capture Pluginから直接Streamingへ送信せず、Audio Moduleへ入力する。
+ゲームの音声は、Capture Moduleを通さず、Audio Moduleが音声の元（Game Audio）として直接取る。Captureは映像だけを扱う（10.20）。
+
+- Capture Boardの音声は、Windowsの音声入力機器として見えるので、Audio Moduleがその機器を開く。
+- どの映像とどの音声が同じゲームかは、Setup画面のゲーム画面のCardで対応づける。映像の機器を選ぶ同じCardで、音声の機器も選ぶ。
 
 概念的には以下とする。
 
 ```text
-Capture Board
+Capture Boardの音声入力 / このPCのゲームの音
      ↓
-GameCapture Source
-     ↓
-Game / Capture Audio Bus
+Game Audio（Audio Moduleの音声の元）
      ↓
 Audio Mixer
      ├─ Monitor Output

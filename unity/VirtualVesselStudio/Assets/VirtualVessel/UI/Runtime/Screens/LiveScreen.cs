@@ -2,11 +2,13 @@ using System;
 using System.Collections.Generic;
 using UnityEngine.UIElements;
 using VirtualVessel.Audio;
+using VirtualVessel.Stage;
 using VirtualVessel.Tracking;
 using VirtualVessel.UI.Controls;
 using VirtualVessel.UI.Frames;
 using VirtualVessel.UI.Localization;
 using VirtualVessel.UI.Preview;
+using VirtualVessel.Video;
 
 namespace VirtualVessel.UI.Screens
 {

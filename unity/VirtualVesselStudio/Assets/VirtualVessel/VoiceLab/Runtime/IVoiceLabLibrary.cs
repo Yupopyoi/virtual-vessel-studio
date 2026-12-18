@@ -2,7 +2,7 @@ using System;
 using System.Collections.Generic;
 using VirtualVessel.ProjectData.Records;
 
-namespace VirtualVessel.UI.VoiceLab
+namespace VirtualVessel.VoiceLab
 {
     /// <summary>
     /// What Voice Lab has made, for the Made voices tab (Voice Lab detailed design 8.6): runs and registered

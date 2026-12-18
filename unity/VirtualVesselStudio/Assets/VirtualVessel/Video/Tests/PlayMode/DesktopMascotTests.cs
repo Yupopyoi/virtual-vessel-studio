@@ -6,7 +6,6 @@ using UnityEngine;
 using UnityEngine.TestTools;
 using VirtualVessel.Core.Lifecycle;
 using VirtualVessel.Core.State;
-using VirtualVessel.UI.Mascot;
 using VirtualVessel.Video.Mascot;
 using Object = UnityEngine.Object;
 
