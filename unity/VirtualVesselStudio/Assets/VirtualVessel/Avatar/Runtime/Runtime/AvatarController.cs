@@ -122,9 +122,9 @@ namespace VirtualVessel.Avatar
             FaceTarget face = _face.Current;
 
             // The hands, inferred apart from the body, turn on the arms the body set; a hand near the body
-            // goes where the person's is for the avatar's build (7.10), but not from a body tracked without
-            // depth, which cannot tell how far in front of the body it is; the arms then keep out of the
-            // head and torso, hands and all.
+            // goes where the person's is for the avatar's build, and a seen wrist where the camera saw it
+            // across and up (7.10), but not from a body tracked without depth, which cannot tell how far in
+            // front of the body it is; the arms then keep out of the head and torso, hands and all.
             _withHands.CopyFrom(_body.Current);
             HandRetargeting.Apply(ArmSide.Left, _hands.LeftPalm, _hands.LeftPresence, _withHands);
             HandRetargeting.Apply(ArmSide.Right, _hands.RightPalm, _hands.RightPresence, _withHands);
@@ -141,7 +141,9 @@ namespace VirtualVessel.Avatar
                 _placedTarget.CopyFrom(_body.Current);
                 HandRetargeting.Apply(ArmSide.Left, leftPalm, leftPresence, _placedTarget);
                 HandRetargeting.Apply(ArmSide.Right, rightPalm, rightPresence, _placedTarget);
-                ArmPlacement.Place(_shape, _placedTarget, leftWeight, rightWeight, _placedTarget, _contacts.FrontArm, ArmPlacement.SeenGap(frame?.Body, mirror));
+                ImageWrist leftImage = ImageWrist.Of(frame?.Body, ArmSide.Left, mirror);
+                ImageWrist rightImage = ImageWrist.Of(frame?.Body, ArmSide.Right, mirror);
+                ArmPlacement.Place(_shape, _placedTarget, leftWeight, rightWeight, _placedTarget, leftImage, rightImage, _contacts.FrontArm, ArmPlacement.SeenGap(frame?.Body, mirror));
             }
             else
             {
