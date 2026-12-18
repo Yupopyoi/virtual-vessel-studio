@@ -12,6 +12,38 @@ namespace VirtualVessel.Avatar.Tests
     public sealed class MmdAvatarTests
     {
         [Test]
+        public void IkThatTurnsARigBone_IsChosen_AndOtherIkIsNot()
+        {
+            var made = new List<GameObject>();
+            MMDBoneTransform Bone(string name)
+            {
+                var o = new GameObject(name);
+                made.Add(o);
+                return o.AddComponent<MMDBoneTransform>();
+            }
+
+            try
+            {
+                MMDBoneTransform knee = Bone("ひざ");
+                MMDBoneTransform sleeve = Bone("袖");
+                MMDBoneTransform legIk = Bone("足ＩＫ");
+                legIk.ik.links = new[] { new MMDBoneIKLinkData { bone = knee } };
+                MMDBoneTransform sleeveIk = Bone("袖IK");
+                sleeveIk.ik.links = new[] { new MMDBoneIKLinkData { bone = sleeve } };
+                MMDBoneTransform plain = Bone("センター");
+
+                IReadOnlyList<MMDBoneTransform> chosen = MmdAvatarModel.TurningRig(
+                    new[] { legIk, sleeveIk, plain, null }, new HashSet<Transform> { knee.transform });
+
+                Assert.That(chosen, Is.EqualTo(new[] { legIk }));
+            }
+            finally
+            {
+                made.ForEach(Object.DestroyImmediate);
+            }
+        }
+
+        [Test]
         public void TheFullModel_IsChosenOverTheLightOne_AndReadmesAreTerms()
         {
             MmdPackageContents contents = MmdPackage.Describe(new[]

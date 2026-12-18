@@ -79,7 +79,8 @@ namespace VirtualVessel.Avatar.Vrm
         internal AvatarBodyShape MeasureBody()
         {
             Vrm10RuntimeControlRig rig = _instance.Runtime.ControlRig;
-            return rig == null ? null : AvatarBodyMeasure.Measure(_instance.transform, bone => rig.GetBoneTransform((HumanBodyBones)bone), bone => _instance.Humanoid.GetBoneTransform((HumanBodyBones)bone));
+            var swaying = new HashSet<Transform>(_joints.Select(j => j.Joint.transform));
+            return rig == null ? null : AvatarBodyMeasure.Measure(_instance.transform, bone => rig.GetBoneTransform((HumanBodyBones)bone), bone => _instance.Humanoid.GetBoneTransform((HumanBodyBones)bone), sways: swaying.Contains);
         }
 
         public void SetVisible(bool visible)

@@ -244,6 +244,11 @@ namespace VirtualVessel.Avatar.Tests
                     UnityEngine.Debug.Log($"[Avatar/BodyShape] {sample}: {AvatarBodyShape.TorsoBones[i]} " + (shape.Torso(i) is PartShape part ? $"center {part.Center * 100f} cm, half sizes {part.Radii * 100f} cm" : "not measured"));
                 }
 
+                for (int i = 0; i < AvatarBodyShape.HipsBands; i++)
+                {
+                    UnityEngine.Debug.Log($"[Avatar/BodyShape] {sample}: hips band {i} " + (shape.Hips(i) is PartShape part ? $"center {part.Center * 100f} cm, half sizes {part.Radii * 100f} cm" : "not measured"));
+                }
+
                 // At rest the arms hang beside the torso; how far keeping them out of it moves them.
                 var resting = new AvatarController(model, ExpressionMapping.Default);
                 resting.Update(null, mirror: false, now: 1.0);

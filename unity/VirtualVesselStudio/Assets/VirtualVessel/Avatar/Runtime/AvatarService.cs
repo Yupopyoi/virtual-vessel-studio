@@ -52,6 +52,10 @@ namespace VirtualVessel.Avatar
         private ExpressionMapping _mapping;
         private IAvatarModel _model;
         private AvatarController _controller;
+        private ShakeMeter _shakeMeter;
+        private AvatarShake _shake = AvatarShake.None;
+        private double _shakeMeasuredAt;
+        private readonly PerfGauge[] _shakeGauges;
         private CancellationTokenSource _loading;
         private string _loadingId;
         private int _generation;
@@ -94,7 +98,18 @@ namespace VirtualVessel.Avatar
             _applyTimer = metrics?.Timer("Avatar", "Apply");
             _loadTimer = metrics?.Timer("Avatar", "Load");
             _loadFrameTimer = metrics?.Timer("Avatar", "LoadLongestFrame");
+            _shakeGauges = metrics == null ? null : new[]
+            {
+                metrics.Gauge("Avatar", "ShakeFingers", "mm"),
+                metrics.Gauge("Avatar", "ShakeWrists", "mm"),
+                metrics.Gauge("Avatar", "ShakeElbows", "mm"),
+                metrics.Gauge("Avatar", "ShakeFeet", "mm"),
+                metrics.Gauge("Avatar", "ShakeHead", "mm"),
+            };
         }
+
+        /// <summary>How often the shake is measured, in seconds.</summary>
+        public const double ShakeInterval = 1.0;
 
         public string Name => ServiceName;
 
@@ -107,6 +122,8 @@ namespace VirtualVessel.Avatar
         public IReadOnlyObservable<AvatarProblem> Problem => _problem;
 
         public IReadOnlyObservable<float?> Height => _height;
+
+        public AvatarShake Shake => _model == null ? AvatarShake.None : _shake;
 
         public IReadOnlyList<string> Extensions => _loaders.Extensions;
 
@@ -397,6 +414,8 @@ namespace VirtualVessel.Avatar
             IAvatarModel old = _model;
             _model = model;
             _controller = controller;
+            _shakeMeter = model.Rig is IAvatarBoneTransforms bones ? new ShakeMeter(bones, model.Root) : null;
+            _shake = AvatarShake.None;
             _height.Value = AvatarBodyShape.HeightOf(model.BodyShape);
             return old;
         }
@@ -406,6 +425,7 @@ namespace VirtualVessel.Avatar
         {
             old?.Dispose();
             _profile.Open(avatarId, entry.Profile, _model);
+            _controller.IdleTuning = _profile.Profile.Idle;
             ShowOutfits();
             SetCurrent(avatarId);
             _state.Value = AvatarState.Ready;
@@ -443,6 +463,16 @@ namespace VirtualVessel.Avatar
         }
 
         public void SetSway(SwayTuning tuning) => _profile.SetSway(_model, tuning);
+
+        public void SetIdle(IdleTuning tuning)
+        {
+            if (_model == null || _controller == null)
+            {
+                return;
+            }
+
+            _controller.IdleTuning = _profile.SetIdle(_model, tuning);
+        }
 
         public void SetExpressionClip(AvatarExpression expression, string clip) => _profile.SetExpressionClip(_model, expression, clip);
 
@@ -647,13 +677,50 @@ namespace VirtualVessel.Avatar
                 // Tracking registers with the frame loop before Avatar, so its frame is this frame's.
                 long begin = _applyTimer?.Begin() ?? 0;
                 TrackingOptions options = _tracking?.Options.Value ?? TrackingOptions.Default;
-                _controller.Update(_tracking?.Current, options.Mirror, now / (double)_clock.Frequency, options.BodyDepth == BodyDepth.Flat);
+                double seconds = now / (double)_clock.Frequency;
+                _controller.Update(_tracking?.Current, options.Mirror, seconds, options.BodyDepth == BodyDepth.Flat);
                 _model.Apply();
                 _applyTimer?.End(begin);
+                MeasureShake(seconds);
             }
 
             _saves?.Tick();
             _profile.Tick();
+        }
+
+        // Samples the bones as shown each frame and measures their shake about once a second, for the setup screen
+        // and the diagnostics (avatar detailed design 11).
+        private void MeasureShake(double seconds)
+        {
+            if (_shakeMeter == null)
+            {
+                return;
+            }
+
+            _shakeMeter.Sample(seconds);
+            if (seconds - _shakeMeasuredAt < ShakeInterval)
+            {
+                return;
+            }
+
+            _shakeMeasuredAt = seconds;
+            _shake = _shakeMeter.Measure(seconds);
+            if (_shakeGauges != null)
+            {
+                SetGauge(_shakeGauges[0], _shake.Fingers);
+                SetGauge(_shakeGauges[1], _shake.Wrists);
+                SetGauge(_shakeGauges[2], _shake.Elbows);
+                SetGauge(_shakeGauges[3], _shake.Feet);
+                SetGauge(_shakeGauges[4], _shake.Head);
+            }
+        }
+
+        private static void SetGauge(PerfGauge gauge, float value)
+        {
+            if (!float.IsNaN(value))
+            {
+                gauge.Set(value);
+            }
         }
 
         private void CancelLoad()
@@ -670,6 +737,8 @@ namespace VirtualVessel.Avatar
             IAvatarModel model = _model;
             _model = null;
             _controller = null;
+            _shakeMeter = null;
+            _shake = AvatarShake.None;
             _height.Value = null;
             model?.Dispose();
         }

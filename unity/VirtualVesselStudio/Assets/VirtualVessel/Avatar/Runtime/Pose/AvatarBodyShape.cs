@@ -67,6 +67,7 @@ namespace VirtualVessel.Avatar
         private readonly ArmShape _left;
         private readonly ArmShape _right;
         private readonly PartShape?[] _torso;
+        private readonly PartShape?[] _hips;
 
         /// <param name="rest">Per <see cref="AvatarBone"/>, where the bone is in the reference pose; read only where <paramref name="has"/> is true.</param>
         /// <param name="torso">The parts of the torso on Spine, Chest, and UpperChest, in that order; null for one not measured.</param>
@@ -74,7 +75,8 @@ namespace VirtualVessel.Avatar
         /// The highest point of the head and what hangs from it (hair tufts, ears, a hat), in the root's space;
         /// 0 when not measured. The head's box leaves such outliers out, but the avatar is that tall.
         /// </param>
-        public AvatarBodyShape(Vector3[] rest, bool[] has, PartShape head, ArmShape left, ArmShape right, PartShape?[] torso = null, float top = 0f)
+        /// <param name="hips">The <see cref="HipsBands"/> bands around the hips, the thighs, and what hangs from them, from the top; null for one not measured.</param>
+        public AvatarBodyShape(Vector3[] rest, bool[] has, PartShape head, ArmShape left, ArmShape right, PartShape?[] torso = null, float top = 0f, PartShape?[] hips = null)
         {
             if (rest == null || rest.Length < AvatarBones.Count || has == null || has.Length < AvatarBones.Count)
             {
@@ -92,7 +94,19 @@ namespace VirtualVessel.Avatar
             {
                 Array.Copy(torso, _torso, Math.Min(torso.Length, _torso.Length));
             }
+
+            _hips = new PartShape?[HipsBands];
+            if (hips != null)
+            {
+                Array.Copy(hips, _hips, Math.Min(hips.Length, _hips.Length));
+            }
         }
+
+        /// <summary>
+        /// How many bands, one above the other, the hips and thighs and what hangs from them (a skirt) are
+        /// measured in: a skirt flares, and one box would be as wide at the waist as at the hem.
+        /// </summary>
+        public const int HipsBands = 4;
 
         /// <summary>The bones the torso's parts are on, from the bottom.</summary>
         public static IReadOnlyList<AvatarBone> TorsoBones { get; } = new[] { AvatarBone.Spine, AvatarBone.Chest, AvatarBone.UpperChest };
@@ -125,6 +139,15 @@ namespace VirtualVessel.Avatar
         public PartShape? Torso(int index)
         {
             return _torso[index];
+        }
+
+        /// <summary>
+        /// The <paramref name="band"/>th band, from the top, of the hips, the thighs, and what hangs from them,
+        /// as a part on the hips bone; null when not measured.
+        /// </summary>
+        public PartShape? Hips(int band)
+        {
+            return _hips[band];
         }
 
         public bool Has(AvatarBone bone)
@@ -195,7 +218,64 @@ namespace VirtualVessel.Avatar
                 highest = Mathf.Max(highest, point.y);
             }
 
-            return new AvatarBodyShape(rest, has, Box(above, headBone), MeasureArm(rest, points, left: true), MeasureArm(rest, points, left: false), torso, highest);
+            // A skirt hangs from the hips or is skinned to the thighs; both go in the bands.
+            var lower = new List<Vector3>(Points(points, AvatarBone.Hips));
+            lower.AddRange(Points(points, AvatarBone.LeftUpperLeg));
+            lower.AddRange(Points(points, AvatarBone.RightUpperLeg));
+            PartShape?[] hips = has[(int)AvatarBone.Hips] ? MeasureHips(lower, rest[(int)AvatarBone.Hips]) : null;
+            return new AvatarBodyShape(rest, has, Box(above, headBone), MeasureArm(rest, points, left: true), MeasureArm(rest, points, left: false), torso, highest, hips);
+        }
+
+        /// <summary>
+        /// The points of the hips and thighs, from the highest to the lowest once the outliers are left out, in
+        /// <see cref="HipsBands"/> bands of the same height, each a box around its own points that fills its
+        /// band's height, so the bands stack without gaps; a band with too few points is left out.
+        /// </summary>
+        private static PartShape?[] MeasureHips(IReadOnlyList<Vector3> points, Vector3 origin)
+        {
+            var bands = new PartShape?[HipsBands];
+            if (points.Count < MinTorsoPoints)
+            {
+                return bands;
+            }
+
+            var ys = new List<float>(points.Count);
+            foreach (Vector3 point in points)
+            {
+                ys.Add(point.y);
+            }
+
+            (float bottom, float top) = Range(ys);
+            float height = (top - bottom) / HipsBands;
+            if (height <= 0f)
+            {
+                return bands;
+            }
+
+            var found = new List<Vector3>(points.Count);
+            for (int band = 0; band < HipsBands; band++)
+            {
+                float upper = top - (band * height);
+                float lower = upper - height;
+                found.Clear();
+                foreach (Vector3 point in points)
+                {
+                    if (point.y <= upper && point.y >= lower)
+                    {
+                        found.Add(point);
+                    }
+                }
+
+                if (found.Count >= MinTorsoPoints)
+                {
+                    PartShape box = Box(found, origin);
+                    bands[band] = new PartShape(
+                        new Vector3(box.Center.x, ((upper + lower) * 0.5f) - origin.y, box.Center.z),
+                        new Vector3(box.Radii.x, height * 0.5f, box.Radii.z));
+                }
+            }
+
+            return bands;
         }
 
         /// <summary>The box around most of <paramref name="points"/>, as a center from <paramref name="origin"/> and half sizes. Needs a point.</summary>

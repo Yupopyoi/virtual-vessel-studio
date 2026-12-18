@@ -204,7 +204,7 @@ The names of the files that look like terms (6.3) are shown with it.
 ## 7. Physics and Bone Mechanisms
 
 - Inherited rotation and movement and IK are computed by Unity MMD Tools' runtime after this module applies the pose (execution order 10000, LateUpdate).
-- IK stays on. Some models move parts such as sleeves with arm IK bones (checked on Uka). Leg IK keeps the feet where the model stands.
+- IK stays on. Some models move parts such as sleeves with arm IK bones (checked on Uka). IK that turns a bone the rig poses is turned off when the model is built (`MmdAvatarModel.TurningRig`, the model's `ikEnabled`): the rig already places those bones, the legs too (avatar detailed design 7.9), and a leg's IK solved again from them flipped between two solutions frame by frame. The runtime skips the solve when the foot is within about 0.35 mm of its IK bone and otherwise bends the knee from the pose it finds, so a still foot of 夏色まつり's model went up and down by 1.5 mm every frame (the user's report, 2026-12-18; 0.63 mm by the shake measure, chapter 11 of the avatar detailed design, and 0 after).
 - The Animator is disabled. The pose comes from tracking.
 - Unity MMD Tools' Bullet physics is not used (`livePhysics` off). It advanced in 120 Hz steps against the frame rate, and braids juddered however the steps were timed (decision record, 2026-12-06). Without live physics its runtime does not set `Application.targetFrameRate` to 60 either.
 - Swaying parts run as VRM SpringBones instead (`MmdSpringBones`, as unitypackage PhysBones do), once a frame after Unity MMD Tools (`MmdSpringBoneDriver`, execution order 10001), so the chains hang from the bones as they are shown.

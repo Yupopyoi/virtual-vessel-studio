@@ -187,9 +187,11 @@ namespace VirtualVessel.Avatar
             IReadOnlyDictionary<AvatarExpression, string> chosen,
             IReadOnlyList<AvatarMaterialState> materials = null,
             IReadOnlyList<AvatarMeshState> meshes = null,
-            IReadOnlyList<string> swayParts = null)
+            IReadOnlyList<string> swayParts = null,
+            IdleTuning idle = null)
         {
             SwayParts = swayParts ?? Array.Empty<string>();
+            Idle = IdleTuning.Normalized(idle);
             Materials = materials ?? Array.Empty<AvatarMaterialState>();
             Meshes = meshes ?? Array.Empty<AvatarMeshState>();
             HasSway = hasSway;
@@ -200,6 +202,9 @@ namespace VirtualVessel.Avatar
         }
 
         public bool HasSway { get; }
+
+        /// <summary>The amount of each movement of standing still (avatar detailed design 7.9); every avatar has them.</summary>
+        public IdleTuning Idle { get; }
 
         public SwayTuning Sway { get; }
 
@@ -221,10 +226,10 @@ namespace VirtualVessel.Avatar
         public IReadOnlyList<AvatarMeshState> Meshes { get; }
 
         /// <summary>
-        /// The adjustments of <paramref name="model"/>, with the sway kept in its profile. Reads the model and
-        /// changes nothing.
+        /// The adjustments of <paramref name="model"/>, with the sway and the amount of standing still kept in
+        /// its profile. Reads the model and changes nothing.
         /// </summary>
-        public static AvatarAdjustments Of(IAvatarModel model, SwayTuning sway)
+        public static AvatarAdjustments Of(IAvatarModel model, SwayTuning sway, IdleTuning idle = null)
         {
             var swayable = model as IAvatarSway;
             var choices = model?.Expressions as IAvatarExpressionChoices;
@@ -247,7 +252,8 @@ namespace VirtualVessel.Avatar
                 chosen,
                 appearance?.Materials,
                 appearance?.Meshes,
-                swayable != null && swayable.HasSway ? swayable.SwayParts : null);
+                swayable != null && swayable.HasSway ? swayable.SwayParts : null,
+                idle);
         }
     }
 

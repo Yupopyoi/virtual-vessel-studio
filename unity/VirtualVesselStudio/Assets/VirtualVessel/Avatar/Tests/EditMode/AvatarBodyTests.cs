@@ -129,23 +129,23 @@ namespace VirtualVessel.Avatar.Tests
         }
 
         [Test]
-        public void ALostArm_Holds_ThenHangs_AndComesBack()
+        public void ALostArm_HangingDown_Holds_ThenHangs_AndComesBack()
         {
+            // The right arm down and a little out, as lowered out of the camera image.
             var motion = new BodyMotion(hasUpperChest: true);
-            BodyPose body = Body(Vector3.left, Vector3.left, Vector3.right, Vector3.right);
+            Vector3 down = new Vector3(0.3f, -1f, 0f);
+            BodyPose body = Body(Vector3.left, Vector3.left, down, down);
 
             Observe(motion, body, 1.0, 1.0);
             Observe(motion, body, 1.3, 1.3);
             Assert.That(motion.RightArmPresence.Arm, Is.EqualTo(1f));
-            AssertSame(motion.Current[UpperBodyBone.RightUpperArm], Quaternion.identity);
+            Quaternion seen = motion.Current[UpperBodyBone.RightUpperArm];
 
-            body.JointConfidence[(int)BodyJoint.RightElbow] = 0.1f;
-
-            body.JointConfidence[(int)BodyJoint.RightWrist] = 0.1f;
+            Hide(body, BodyJoint.RightElbow, BodyJoint.RightWrist);
             Observe(motion, body, 1.4, 1.4);
             Observe(motion, body, 1.7, 1.7);
             Assert.That(motion.RightArmPresence.Arm, Is.EqualTo(1f), "Held for 0.5 s.");
-            AssertSame(motion.Current[UpperBodyBone.RightUpperArm], Quaternion.identity, "Where it was last seen, not dropped at once.");
+            AssertSame(motion.Current[UpperBodyBone.RightUpperArm], seen, "Where it was last seen, not dropped at once.");
 
             // Times from whole tenths, so adding 0.1 again and again cannot drift past the last one.
             for (int tenths = 18; tenths <= 30; tenths++)
@@ -157,11 +157,73 @@ namespace VirtualVessel.Avatar.Tests
             AssertSame(motion.Current[UpperBodyBone.RightUpperArm], AvatarRestPose.UpperArm(false, AvatarRestPose.DefaultArmDownDegrees), "Back to hanging.");
             Assert.That(motion.LeftArmPresence.Arm, Is.EqualTo(1f), "The other arm is its own.");
 
-            body.JointConfidence[(int)BodyJoint.RightElbow] = 0.9f;
-
-            body.JointConfidence[(int)BodyJoint.RightWrist] = 0.9f;
+            Show(body, BodyJoint.RightElbow, BodyJoint.RightWrist);
             Observe(motion, body, 3.1, 3.1);
             Assert.That(motion.RightArmPresence.Arm, Is.EqualTo(0.5f).Within(0.05f), "Back over 0.2 s.");
+        }
+
+        [Test]
+        public void ALostArm_OutToTheSide_HoldsLonger_ThenLowersSlowly()
+        {
+            var motion = new BodyMotion(hasUpperChest: true);
+            BodyPose body = Body(Vector3.left, Vector3.left, Vector3.right, Vector3.right);
+            Observe(motion, body, 1.0, 1.0);
+            Observe(motion, body, 1.3, 1.3);
+
+            Hide(body, BodyJoint.RightElbow, BodyJoint.RightWrist);
+            for (int tenths = 14; tenths <= 33; tenths++)
+            {
+                Observe(motion, body, tenths / 10.0, tenths / 10.0);
+            }
+
+            Assert.That(motion.RightArmPresence.Arm, Is.EqualTo(1f), "Held for 2 s.");
+            for (int tenths = 34; tenths <= 43; tenths++)
+            {
+                Observe(motion, body, tenths / 10.0, tenths / 10.0);
+            }
+
+            Assert.That(motion.RightArmPresence.Arm, Is.EqualTo(0.5f).Within(0.06f), "Halfway down after 1 of 2 s.");
+            for (int tenths = 44; tenths <= 54; tenths++)
+            {
+                Observe(motion, body, tenths / 10.0, tenths / 10.0);
+            }
+
+            Assert.That(motion.RightArmPresence.Arm, Is.EqualTo(0f));
+            Assert.That(BodyMotion.Lost(motion.Current, ArmSide.Left, belowImage: false), Is.EqualTo(BodyMotion.LostArm.LowerSlowly), "The other arm, out to the side too.");
+            Assert.That(BodyMotion.Lost(motion.Current, ArmSide.Left, belowImage: true), Is.EqualTo(BodyMotion.LostArm.Lower), "Gone below the image, it was lowered.");
+        }
+
+        [Test]
+        public void ALostArm_FoldedInFront_KeepsItsShape_WhileTheBodyIsTracked()
+        {
+            // The right arm folded across the chest, then its elbow and wrist out of the image at the bottom.
+            var motion = new BodyMotion(hasUpperChest: true);
+            BodyPose body = Body(Vector3.down, Vector3.down, new Vector3(0f, -0.9f, 0.44f), new Vector3(-1f, 0.1f, 0.3f));
+            Observe(motion, body, 1.0, 1.0);
+            Observe(motion, body, 1.3, 1.3);
+            Assert.That(BodyMotion.Lost(motion.Current, ArmSide.Right, belowImage: true), Is.EqualTo(BodyMotion.LostArm.Keep), "Folded arms dip below the image.");
+            Quaternion upper = motion.Current[UpperBodyBone.RightUpperArm];
+            Quaternion lower = motion.Current[UpperBodyBone.RightLowerArm];
+
+            body.ImagePositions[(int)BodyJoint.RightElbow] = new Vector2(0.7f, 1.05f);
+            body.ImagePositions[(int)BodyJoint.RightWrist] = new Vector2(0.5f, 1.05f);
+            for (int tenths = 14; tenths <= 60; tenths++)
+            {
+                Observe(motion, body, tenths / 10.0, tenths / 10.0);
+            }
+
+            Assert.That(motion.RightArmPresence.Arm, Is.EqualTo(1f));
+            Assert.That(motion.RightArmPresence.Forearm, Is.EqualTo(1f));
+            AssertSame(motion.Current[UpperBodyBone.RightUpperArm], upper, "Still folded.");
+            AssertSame(motion.Current[UpperBodyBone.RightLowerArm], lower);
+
+            // Without tracking, it rests after all.
+            for (int tenths = 61; tenths <= 80; tenths++)
+            {
+                motion.Update(null, false, tenths / 10.0);
+            }
+
+            Assert.That(motion.RightArmPresence.Arm, Is.EqualTo(0f));
         }
 
         [Test]
@@ -204,9 +266,10 @@ namespace VirtualVessel.Avatar.Tests
             body.ImagePositions[(int)BodyJoint.RightWrist] = new Vector2(0.8f, 1.2f);
             Observe(motion, body, 1.4, 1.4);
             Observe(motion, body, 1.7, 1.7);
-            AssertSame(Quaternion.Inverse(motion.Current[UpperBodyBone.RightUpperArm]) * motion.Current[UpperBodyBone.RightLowerArm], bend, "Held for 0.5 s.");
+            AssertSame(Quaternion.Inverse(motion.Current[UpperBodyBone.RightUpperArm]) * motion.Current[UpperBodyBone.RightLowerArm], bend, "Held at first.");
 
-            for (int tenths = 18; tenths <= 30; tenths++)
+            // Out to the side, it holds 2 s and straightens over 2 s.
+            for (int tenths = 18; tenths <= 56; tenths++)
             {
                 Observe(motion, body, tenths / 10.0, tenths / 10.0);
             }
@@ -217,7 +280,7 @@ namespace VirtualVessel.Avatar.Tests
             Assert.That(motion.RightArmPresence.Arm, Is.EqualTo(1f), "The upper arm is still seen.");
 
             body.ImagePositions[(int)BodyJoint.RightWrist] = new Vector2(0.8f, 0.5f);
-            Observe(motion, body, 3.1, 3.1);
+            Observe(motion, body, 5.7, 5.7);
             Assert.That(motion.RightArmPresence.Forearm, Is.EqualTo(0.5f).Within(0.05f), "Back over 0.2 s.");
         }
 
@@ -236,7 +299,8 @@ namespace VirtualVessel.Avatar.Tests
         public void TheController_SetsTheUpperBody_AndTurnsTheNeckFromTheTorso()
         {
             var model = new AvatarFaceTests.RecordingModel();
-            var controller = new AvatarController(model, ExpressionMapping.Default);
+            // Breathing leans the chest on its own, under a neck that stays where tracking puts it.
+            var controller = new AvatarController(model, ExpressionMapping.Default) { IdleTuning = new IdleTuning { Breathing = 0f } };
             var frame = new TrackingFrame();
             frame.Body.CopyFrom(Body(Vector3.down, Vector3.down, Vector3.right, Vector3.right));
             Tilt(frame.Body, 20f);
@@ -261,6 +325,22 @@ namespace VirtualVessel.Avatar.Tests
         {
             body.Timestamp = timestamp;
             motion.Update(body, false, now);
+        }
+
+        private static void Hide(BodyPose body, params BodyJoint[] joints)
+        {
+            foreach (BodyJoint joint in joints)
+            {
+                body.JointConfidence[(int)joint] = 0.1f;
+            }
+        }
+
+        private static void Show(BodyPose body, params BodyJoint[] joints)
+        {
+            foreach (BodyJoint joint in joints)
+            {
+                body.JointConfidence[(int)joint] = 0.9f;
+            }
         }
 
         /// <summary>A body in person space with each upper arm and forearm pointing the given ways.</summary>

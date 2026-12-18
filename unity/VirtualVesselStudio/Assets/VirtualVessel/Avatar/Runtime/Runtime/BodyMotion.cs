@@ -6,8 +6,9 @@ namespace VirtualVessel.Avatar
     /// <summary>
     /// The avatar's upper body over time (avatar detailed design 7.2, 7.3, 8.4), as <see cref="FaceMotion"/>
     /// is for the face: every render frame it moves toward the newest observation over one observation
-    /// interval. The torso and each arm are found and lost on their own: a lost arm holds, then goes back
-    /// to hanging from the torso, and fades back in when seen again.
+    /// interval. The torso and each arm are found and lost on their own: a lost arm holds, then, by the shape
+    /// it was last seen in (<see cref="Lost"/>), keeps it or goes back to hanging from the torso, and fades
+    /// back in when seen again.
     /// </summary>
     /// <remarks>
     /// The state lives here; the rotations are the pure <see cref="PoseRetargeting"/>, the timing
@@ -15,6 +16,25 @@ namespace VirtualVessel.Avatar
     /// </remarks>
     public sealed class BodyMotion
     {
+        /// <summary>How far from pointing down a lost arm's upper arm may be to be lowered as before.</summary>
+        public const float LowerDegrees = 45f;
+
+        /// <summary>How long a lost arm out to the side, up, or forward holds before it lowers.</summary>
+        public const double SlowHoldSeconds = 2.0;
+
+        /// <summary>How long such an arm takes to lower.</summary>
+        public const double SlowFadeOutSeconds = 2.0;
+
+        // Where a lost, bent arm's wrist keeps its shape, as shares of the shoulder width from the middle of
+        // the shoulders (ArmPlacement.PersonWrist): on the user's recording (2026-12-08) folded wrists were
+        // tracked up to 0.96 in front and from 0.35 below, and hands on the hips up to 1.45 across, while
+        // fists held up in front were at the shoulders' height.
+        private const float KeepAcross = 1.5f;
+        private const float KeepBelow = 0.25f;
+        private const float KeepDown = 1.8f;
+        private const float KeepFront = 1.2f;
+        private const float KeepBack = 0.8f;
+
         private readonly bool _hasUpperChest;
         private readonly float _armDownDegrees;
         private readonly BodyTarget _observed = new BodyTarget();
@@ -64,17 +84,48 @@ namespace VirtualVessel.Avatar
 
             BodyTarget.Lerp(_from, _to, _clock.Progress(now), _shown);
             TorsoPresence = MotionTiming.NextPresence(TorsoPresence, usable && _to.TorsoSeen, LostFor(_torsoSeenAt, now, body), elapsed);
-            LeftArmPresence = NextPresence(LeftArmPresence, usable, _to.LeftArm, _leftTimes, now, body, elapsed);
-            RightArmPresence = NextPresence(RightArmPresence, usable, _to.RightArm, _rightTimes, now, body, elapsed);
+            LeftArmPresence = NextPresence(LeftArmPresence, usable, _to.LeftArm, _leftTimes, usable ? Lost(_to, ArmSide.Left, _to.LeftArm.BelowImage) : LostArm.Lower, now, body, elapsed);
+            RightArmPresence = NextPresence(RightArmPresence, usable, _to.RightArm, _rightTimes, usable ? Lost(_to, ArmSide.Right, _to.RightArm.BelowImage) : LostArm.Lower, now, body, elapsed);
             Compose(_shown, TorsoPresence, LeftArmPresence, RightArmPresence, _armDownDegrees, Current);
         }
 
-        /// <summary>One arm's presence after <paramref name="elapsed"/> seconds, from what was last seen of it and when. Pure.</summary>
-        private static ArmPresence NextPresence(ArmPresence current, bool usable, ArmView seen, ArmTimes times, double now, BodyPose body, float elapsed)
+        /// <summary>
+        /// How an arm goes while it is lost, from the shape it was last seen in, <paramref name="held"/>
+        /// (avatar detailed design 8.4). Bent, with the hand below the shoulders and around the torso, as
+        /// folded arms or hands on the hips, it keeps that shape: folded arms dip out of the camera image at
+        /// its bottom while still folded (elbows on 42% of the frames, wrists on 63%, the user's recording,
+        /// 2026-12-08), and lowering them dropped them and brought them back every second or two. Otherwise,
+        /// hanging within <see cref="LowerDegrees"/> of down, or gone below the image
+        /// (<paramref name="belowImage"/>: its elbow or wrist there), it goes on down, as an arm lowered out
+        /// of the image does; out to the side, up, or forward, it holds longer and lowers slowly. Pure.
+        /// </summary>
+        public static LostArm Lost(BodyTarget held, ArmSide side, bool belowImage)
         {
+            Quaternion fromTorso = Quaternion.Inverse(held.TorsoTop);
+            Vector3 rest = PoseRetargeting.RestDirection(side.IsLeft);
+            Vector3 upper = fromTorso * (held[side.UpperArm] * rest);
+            Vector3 lower = fromTorso * (held[side.LowerArm] * rest);
+            Vector3 wrist = ArmPlacement.PersonWrist(side.IsLeft, upper, lower);
+            bool aroundTorso = Mathf.Abs(wrist.x) <= KeepAcross && wrist.y <= -KeepBelow && wrist.y >= -KeepDown && wrist.z <= KeepFront && wrist.z >= -KeepBack;
+            if (aroundTorso && ArmPlacement.Bent(upper, lower) >= 0.5f)
+            {
+                return LostArm.Keep;
+            }
+
+            return belowImage || Vector3.Angle(upper, Vector3.down) <= LowerDegrees ? LostArm.Lower : LostArm.LowerSlowly;
+        }
+
+        /// <summary>One arm's presence after <paramref name="elapsed"/> seconds, from what was last seen of it and when. Pure.</summary>
+        private static ArmPresence NextPresence(ArmPresence current, bool usable, ArmView seen, ArmTimes times, LostArm lost, double now, BodyPose body, float elapsed)
+        {
+            (double hold, double fade) = lost == LostArm.Keep
+                ? (double.PositiveInfinity, MotionTiming.FadeOutSeconds)
+                : lost == LostArm.LowerSlowly
+                    ? (SlowHoldSeconds, SlowFadeOutSeconds)
+                    : (MotionTiming.HoldSeconds, MotionTiming.FadeOutSeconds);
             return new ArmPresence(
-                MotionTiming.NextPresence(current.Arm, usable && seen.Seen, LostFor(times.SeenAt, now, body), elapsed),
-                MotionTiming.NextPresence(current.Forearm, usable && seen.WristInView, LostFor(times.WristInViewAt, now, body), elapsed));
+                MotionTiming.NextPresence(current.Arm, usable && seen.Seen, LostFor(times.SeenAt, now, body), elapsed, hold, fade),
+                MotionTiming.NextPresence(current.Forearm, usable && seen.WristInView, LostFor(times.WristInViewAt, now, body), elapsed, hold, fade));
         }
 
         /// <summary>
@@ -193,6 +244,19 @@ namespace VirtualVessel.Avatar
             _from.CopyFrom(fresh ? _observed : _shown);
             _to.CopyFrom(_observed);
             _clock.Arrive(fresh, body.Timestamp, now);
+        }
+
+        /// <summary>How a lost arm goes (<see cref="Lost"/>).</summary>
+        public enum LostArm
+        {
+            /// <summary>Holds, then goes down to hanging: lowered out of the camera image.</summary>
+            Lower,
+
+            /// <summary>Keeps its shape while the body is tracked: folded, or a hand on the hips.</summary>
+            Keep,
+
+            /// <summary>Holds longer, then lowers slowly: out to the side, up, or forward.</summary>
+            LowerSlowly,
         }
 
         /// <summary>How much of one tracked arm is shown: the arm from hanging, the forearm's bend from straight.</summary>
