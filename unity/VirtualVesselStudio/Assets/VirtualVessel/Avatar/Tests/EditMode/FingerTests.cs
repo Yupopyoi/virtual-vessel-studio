@@ -39,6 +39,41 @@ namespace VirtualVessel.Avatar.Tests
         }
 
         [Test]
+        public void TheLittleFingersBendInTheImage_ShowsWhileTheHandsTouch_AsFarAsTheRingFinger()
+        {
+            // The other fingers bent 60° at the middle joint; the little finger straight in depth and bent
+            // 60° at its middle joint in the image (16:9).
+            HandPose hand = Hand(bends: 0f, middleBends: 60f, endBends: 0f, spread: 0f, thumbOpen: 45f, thumbBends: 0f);
+            int first = (int)HandJoint.LittleMcp;
+            Vector3 along = hand.Positions[first].normalized;
+            for (int joint = 1; joint <= 3; joint++)
+            {
+                hand.Positions[first + joint] = hand.Positions[first] + (along * 0.03f * joint);
+            }
+
+            Vector2 knuckle = new Vector2(0.5f, 0.5f);
+            Vector2 middle = knuckle + new Vector2(0f, -0.04f);
+            Vector2 end = middle + (Vector2)(Quaternion.Euler(0f, 0f, 60f) * new Vector2(0f, -0.03f));
+            hand.ImagePositions[first] = new Vector2(knuckle.x / HandPose.ImageAspect, knuckle.y);
+            hand.ImagePositions[first + 1] = new Vector2(middle.x / HandPose.ImageAspect, middle.y);
+            hand.ImagePositions[first + 2] = new Vector2(end.x / HandPose.ImageAspect, end.y);
+
+            Assert.That(FingerRetargeting.SeenBend(hand.ImagePositions, HandPose.ImageAspect, first, first + 1, first + 2), Is.EqualTo(60f).Within(0.1f));
+
+            var apart = new FingerPose();
+            var touching = new FingerPose();
+            FingerRetargeting.TryMeasure(hand, left: false, apart);
+            FingerRetargeting.TryMeasure(hand, left: false, touching, touching: 1f);
+            float Total(FingerPose pose, Finger finger) => pose.Bend(finger, 0) + pose.Bend(finger, 1);
+
+            // Seen, the little finger would bend past the ring finger (75 against 59); it stops there.
+            Assert.That(Total(apart, Finger.Little), Is.LessThan(Total(apart, Finger.Ring) - 30f));
+            Assert.That(Total(touching, Finger.Little), Is.EqualTo(Total(touching, Finger.Ring)).Within(Tolerance));
+            Assert.That(Total(touching, Finger.Ring), Is.EqualTo(Total(apart, Finger.Ring)).Within(0.01f));
+            Assert.That(touching.Bend(Finger.Index, 1), Is.EqualTo(apart.Bend(Finger.Index, 1)).Within(0.01f));
+        }
+
+        [Test]
         public void AnOpenHand_IsStraight()
         {
             HandPose hand = Hand(bends: 0f, middleBends: 0f, endBends: 0f, spread: 0f, thumbOpen: 45f, thumbBends: 0f);
