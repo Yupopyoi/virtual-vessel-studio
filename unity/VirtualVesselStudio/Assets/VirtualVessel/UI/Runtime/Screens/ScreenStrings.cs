@@ -33,6 +33,7 @@ namespace VirtualVessel.UI.Screens
         public const string Light = "settings.light";
         public const string Scale = "settings.scale";
         public const string ScaleHelp = "settings.scale.help";
+        public const string ScaleAuto = "settings.scale.auto";
         public const string Scale100 = "settings.scale.100";
         public const string Scale110 = "settings.scale.110";
         public const string Scale125 = "settings.scale.125";
