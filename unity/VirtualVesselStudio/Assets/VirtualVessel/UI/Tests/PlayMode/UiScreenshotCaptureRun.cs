@@ -9,6 +9,7 @@ using UnityEngine.UIElements;
 using VirtualVessel.Audio.Clips;
 using VirtualVessel.Core.Time;
 using VirtualVessel.Diagnostics.Performance;
+using VirtualVessel.Stage;
 using VirtualVessel.UI.Credits;
 using VirtualVessel.UI.Screens;
 using VirtualVessel.UI.Theme;
@@ -126,9 +127,9 @@ namespace VirtualVessel.UI.Tests
         {
             var view = new AvatarCardPanelTests.FakeStageView();
             view.SetMarkers(
-                new StageEditing.StageViewMarker("light:0", "1", new Vector2(0.35f, 0.4f), true, new Color(0.1f, 0.05f, 0.2f)),
-                new StageEditing.StageViewMarker("light:1", "2", new Vector2(0.55f, 0.3f), true, Color.white),
-                new StageEditing.StageViewMarker("light:2", "3", new Vector2(0.7f, 0.6f), true, new Color(1f, 0.85f, 0.3f)));
+                new Stage.StageViewMarker("light:0", "1", new Vector2(0.35f, 0.4f), true, new Color(0.1f, 0.05f, 0.2f)),
+                new Stage.StageViewMarker("light:1", "2", new Vector2(0.55f, 0.3f), true, Color.white),
+                new Stage.StageViewMarker("light:2", "3", new Vector2(0.7f, 0.6f), true, new Color(1f, 0.85f, 0.3f)));
             return view;
         }
 

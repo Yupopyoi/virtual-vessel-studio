@@ -68,6 +68,12 @@ namespace VirtualVessel.Avatar
         /// <summary>Unregisters the avatar and deletes its folder; the UI asks first.</summary>
         Task RemoveAsync(string avatarId, CancellationToken cancellationToken);
 
+        /// <summary>
+        /// How much the avatar on the stream shook over about the last second (avatar detailed design 11), measured
+        /// about once a second; <see cref="AvatarShake.None"/> without an avatar.
+        /// </summary>
+        AvatarShake Shake { get; }
+
         /// <summary>How strongly the user's face moves the avatar (avatar detailed design 7.4). Never null.</summary>
         IReadOnlyObservable<FaceTuning> FaceTuning { get; }
 
@@ -83,6 +89,13 @@ namespace VirtualVessel.Avatar
 
         /// <summary>Applies to the avatar on the stream at once and saves it with that avatar; nothing without one.</summary>
         void SetSway(SwayTuning tuning);
+
+        /// <summary>
+        /// Sets how much the avatar on the stream breathes, shifts its weight, and turns its hips with the torso
+        /// while standing still (avatar detailed design 7.9), at once, and saves it with that avatar; nothing
+        /// without one.
+        /// </summary>
+        void SetIdle(IdleTuning tuning);
 
         /// <summary>Shows <paramref name="clip"/> (null for none) for <paramref name="expression"/> and saves it with the avatar.</summary>
         void SetExpressionClip(AvatarExpression expression, string clip);

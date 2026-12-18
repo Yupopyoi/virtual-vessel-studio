@@ -1,11 +1,12 @@
 using System;
 using System.IO;
+using VirtualVessel.Streaming;
 using VirtualVessel.UI.Controls;
 using VirtualVessel.UI.Localization;
-using VirtualVessel.UI.Recording;
 using VirtualVessel.UI.Screens;
-using VirtualVessel.UI.Streaming;
 using VirtualVessel.UI.VoiceLab;
+using VirtualVessel.Video.Recording;
+using VirtualVessel.VoiceLab;
 
 namespace VirtualVessel.UI.Notifications
 {

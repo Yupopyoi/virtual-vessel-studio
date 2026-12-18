@@ -156,7 +156,7 @@ namespace VirtualVessel.VoiceLab.Tests
             Directory.CreateDirectory(Path.Combine(_folders.Scripts, "voicelab"));
             File.Copy(Path.GetFullPath(Path.Combine("..", "..", "services", "voice-lab", "voicelab", "shelf.json")), Path.Combine(_folders.Scripts, "voicelab", "shelf.json"));
             VoiceLabService voiceLab = VoiceLabService.Create(_config, Path.Combine(_folder, "VoiceLab"), Path.Combine(_folder, "VoiceModels"), new FixedClock(), new NullLog());
-            Assert.That(voiceLab.EnvironmentState, Is.EqualTo(UI.VoiceLab.VoiceLabEnvironmentState.AppBuilt));
+            Assert.That(voiceLab.EnvironmentState, Is.EqualTo(VoiceLabEnvironmentState.AppBuilt));
             voiceLab.EnvironmentRemoved += activation.ForgetEnvironment;
 
             ProjectData.Records.CrudResult removed;

@@ -3,12 +3,12 @@ using System.Collections.Generic;
 using System.Linq;
 using UnityEngine;
 using UnityEngine.UIElements;
+using VirtualVessel.Stage;
 using VirtualVessel.UI.Binding;
 using VirtualVessel.UI.Controls;
-using VirtualVessel.UI.Lighting;
 using VirtualVessel.UI.Localization;
-using VirtualVessel.UI.Preview;
 using VirtualVessel.UI.StageEditing;
+using VirtualVessel.Video;
 
 namespace VirtualVessel.UI.Screens
 {

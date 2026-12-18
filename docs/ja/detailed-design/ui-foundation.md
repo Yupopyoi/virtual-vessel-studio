@@ -81,7 +81,7 @@ flowchart TB
 | UI固有設定（`ui-settings.json`）の内容 | UI |
 | 設定ファイルの読み書き（Schema Version、Atomic Write、不明な項目の保持） | ProjectData |
 | 配置編集の計算（移動、拡大縮小、吸着、切り抜き） | Core（`FrameEditMath`、Unityに依存しない） |
-| 配置データ（`FrameLayout`）の保存と、配信映像への反映 | Stage（実装時）。UIはCommandで変更を依頼する |
+| 配置データ（`FrameLayout`）の保存と、配信映像への反映 | Stage（`StageService`、`stage-settings.json`）。UIはCommandで変更を依頼する |
 | 各機能の状態と操作 | 各Module。UIは状態を表示し、Commandを呼ぶだけ |
 
 ---
@@ -517,7 +517,7 @@ public interface IUiCommand
 | 言語 | Dropdown | 文字列表の`displayName`（日本語、English） |
 | パレット | Dropdown | `ThemeAssets`のパレット名 |
 | 背景 | Segmented | ダーク、ライト |
-| UIの大きさ | Dropdown（選択肢が5個以上のため） | 100%、110%、125%、150%、175%、200% |
+| UIの大きさ | Dropdown（選択肢が5個以上のため） | 自動、100%、110%、125%、150%、175%、200% |
 | 動きを減らす | Dropdown（選択肢の文字が長いため） | Windowsの設定に合わせる、オン（動きを減らす）、オフ。「オン」だけでは何がオンか分かりにくいため、括弧で補う（利用者の決定、2026-11-22）。Help Hintに、Windowsの「アニメーション効果」がオフのときに止まることを書く |
 | Developer Mode | Toggle | 診断の画面を表示する |
 
@@ -664,7 +664,7 @@ public interface IUiCommand
 
 - PanelSettingsは`ConstantPhysicalSize`（基準96 DPI）とし、Windowsの表示スケール（125%、150%等）に従う。そのうえで`scale`に設定の`uiScale`を掛ける。
 - 表示スケールに対して窓が小さいときは、窓の中に1280×720の広さが入るところまで表示スケールを下げる。ただし100%より下げない（`UiPanelScale`、純粋関数。2026-10-24）。利用者の`uiScale`は、読みやすくするために選ぶものなので、常にそのまま掛ける。4Kのモニターを225%で使うと、Full HDの窓には853×480の広さしかなく、設定の画面の列が押しつぶされて、文字が1行に1文字になった（利用者のスクリーンショット）。今は、その窓は150%で描き、1280×720の広さになる。`UiRoot`は毎Frame窓の大きさを確かめ、Logは下げ始めたときと戻したときだけ記録する。画面の書き出し（7.10）のように、Textureへ一定のPixelの大きさで描くパネルは、96 DPIとしてTextureに合わせるため、書き出す画像は変わらない。
-- これで#35のうち、小さい窓の側を決めた。大きい窓に合わせてUIを大きくするかは、#35で引き続き検討する。
+- 「自動」（`uiScale`が0。新しい設定ファイルの既定）は、大きい窓に合わせてUIを大きくする（#35、利用者の決定、2026-12-12）。窓を1920×1080で100%とし、それより大きい窓は同じ比で大きく描く（幅と高さの比の小さいほう）。Windowsの表示スケール（上の、窓に合わせて下げたもの）とは掛け合わせず、大きいほうを使う。Windowsの拡大率を二重に掛けないためである。例：4Kの窓は、100%でも150%でも200%で描く。225%なら225%のまま。Full HDの窓では、表示スケールのとおり。文字の大きさを選んだ利用者（数値の`uiScale`）は、これまでどおり。
 
 **動きを減らす設定の「system」**
 
@@ -740,7 +740,7 @@ public interface IUiCommand
   "language": "ja",
   "palette": "lavender",
   "background": "dark",
-  "uiScale": 1.0,
+  "uiScale": 0,
   "reducedMotion": "system",
   "fontSet": "NotoSans",
   "developerMode": false,
@@ -757,7 +757,7 @@ public interface IUiCommand
 | `language` | OSの言語が日本語なら`ja`、それ以外は`en` | 文字列表が存在する言語のみ |
 | `palette` | `lavender` | |
 | `background` | `dark` | |
-| `uiScale` | `1.0` | 1.0、1.1、1.25、1.5、1.75、2.0。175%と200%は、Windowsの拡大率を上げずに高い解像度のモニターを使う場合のため |
+| `uiScale` | `0` | 0（自動、7.9）、1.0、1.1、1.25、1.5、1.75、2.0。0はSchema version 1のまま手順なしで加えた。古い版のアプリは知らない値として1.0で読む。以前の既定の1.0を保存したファイルは、そのまま1.0とする |
 | `reducedMotion` | `system` | `system`、`on`、`off` |
 | `fontSet` | `NotoSans` | |
 | `developerMode` | `false` | |
@@ -955,7 +955,7 @@ Menuの各項目にもTooltipとショートカットを表示する。
 
 **Stageとの窓口**
 
-UIとStageの間は`IFrameSource`（UI Module）でつなぐ。Stageが映像ごとに実装する。
+UIとStageの間は`IFrameSource`（Stage Module）でつなぐ。Stageが映像ごとに実装し、UIはStageを参照して使う（方式設計2.5）。
 
 ```csharp
 public interface IFrameSource
@@ -1177,24 +1177,25 @@ Assets/VirtualVessel/
    │  ├─ UiRoot.cs, UiAssets.cs, UiApplicationService.cs, StartupProblemView.cs
    │  ├─ Controls/          共通Component（PopupMenuを含む）、UiServices、KeyedText、FocusRing、ReducedMotion、Ui   VirtualVessel.UI.Controls
    │  ├─ Icons/             IconName、IconLibrary、IconGeometry    VirtualVessel.UI.Icons
-   │  ├─ Frames/            IFrameSource, FrameCanvas, MediaFrame, FrameCanvasMath, FrameCommands, FrameHistory, LayerList, CursorService   VirtualVessel.UI.Frames
+   │  ├─ Frames/            FrameCanvas, MediaFrame, FrameCanvasMath, FrameCommands, FrameHistory, LayerList, CursorService   VirtualVessel.UI.Frames
    │  ├─ Binding/, Commands/（IUiCommand、CommandRunner、DangerCommand）
-   │  ├─ Preview/           StreamPreview, IStreamPreviewSource, PreviewMath   VirtualVessel.UI.Preview
-   │  ├─ Lighting/          IStageLighting, StageLightIntensity（Stageが実装する窓口）   VirtualVessel.UI.Lighting
+   │  ├─ Preview/           StreamPreview, PreviewMath   VirtualVessel.UI.Preview
    │  ├─ Tooltips/          TooltipService, TooltipOptions, TooltipPlacement   VirtualVessel.UI.Tooltips
-   │  ├─ Dialogs/           DialogService, ConfirmDialog          VirtualVessel.UI.Dialogs
+│  ├─ Dialogs/           DialogService, ConfirmDialog, IFileDialog, WindowsFileDialog, WindowsFileExplorer, WindowsSystemSettings   VirtualVessel.UI.Dialogs
    │  ├─ Notifications/     NotificationService, Notice, WaitingCount, NotificationOptions, NotificationPolicy   VirtualVessel.UI.Notifications
    │  ├─ Theme/             ThemeService, FontService, FontSet, ThemeAssets, ThemeSettings
    │  ├─ Localization/      ILocalizer, Localizer, StringTemplate, StringTable, LocaleInfo, CommonStrings
    │  ├─ Credits/           CreditCatalog, CreditEntry, ICreditFiles, CreditFiles, CreditText（setup.md 8章）   VirtualVessel.UI.Credits
-   │  ├─ VoiceLab/          IVoiceLab、VoiceLabScreenと各段階、VoiceLabView（screens/voice-lab.md）   VirtualVessel.UI.VoiceLab
+   │  ├─ VoiceLab/          VoiceLabScreenと各段階、VoiceLabView（screens/voice-lab.md）   VirtualVessel.UI.VoiceLab
    │  ├─ Screens/           AppShell, ScreenHost, ScreenDefinition, IScreen, ScreenNavigation, ScreenStrings, PlaceholderScreen, ScreenServices, AppSettingsCard, CreditsCard, FaceTuningCard, DiagnosticsScreen, TrackingRecordingsCard, SkeletonCard, SkeletonView, SkeletonProjection, FaceCover, DiagnosticsFormat, ComponentGalleryScreen   VirtualVessel.UI.Screens
+│  ├─ Shortcuts/         IGlobalShortcuts、WindowsGlobalShortcuts、KeyChord、ShortcutButton、SoundEffectShortcuts（BGM・SE詳細設計8.3）
+│  ├─ StageEditing/      IStageViewPreferences、StageViewPanel（Stage詳細設計）
+│  ├─ Voice/             VoiceToneKnobs（声の仕上げのつまみ。診断画面とVoice Labで共通）
    │  └─ Settings/          UiSettings, UiSettingsResolver, UiSettingsService, UiSettingsPeek, SaveDebounce, SystemMotionPreference, DeveloperModeService   VirtualVessel.UI.Settings
    ├─ Styles/               components.uss（各部品のUSSを読み込む）、Components/各部品のUSS
    ├─ Theme/                design-tokens.json, ThemeAssets.asset, Generated/*.uss
    ├─ Fonts/                FontSet（NotoSans.asset）
    ├─ Strings/              ja.json, en.json
-   ├─ Uxml/                 画面のUXML
    ├─ Editor/               ThemeGenerator, ThemeStyleSheetGenerator, ThemeColor, DesignTokens, UiAssetsUpdater, UiScreenshotCapture   VirtualVessel.UI.Editor
    ├─ UiAssets.asset, PanelSettings.asset, RuntimeTheme.tss
    └─ Tests/
@@ -1239,6 +1240,6 @@ Assets/ThirdParty/
 
 | 項目 | 対応予定 |
 |---|---|
-| `FrameLayout`をStageがどう保存し、配信映像へ反映するか | Stageの詳細設計 |
+| `FrameLayout`をStageがどう保存し、配信映像へ反映するか | 決定：[Stage詳細設計](stage.md)（`stage-settings.json`、Stream Screen） |
 | 回転（`MediaFrame`の回転操作） | 必要になった時点で検討する |
 | 各画面の仕様（`docs/<lang>/ui/screens/`） | 各画面の設計時 |

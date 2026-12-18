@@ -11,11 +11,11 @@
 Virtual Vessel Studio is a Windows application for VTuber streaming, setup, and content creation. It brings 3D avatars, tracking, video capture, and stages together in one app, with no separate tools to set up.
 
 > [!NOTE]
-> **v0.4.0 is an early preview.** You can move a 3D avatar with a webcam, mix captured videos and audio, and stream to YouTube or record. You can also make a voice of your own in Voice Lab and change your voice in real time while streaming. From v0.4.0, you can also register a 3D avatar's unitypackage and an MMD model, and dress the avatar in separately sold outfits. You can also show only the avatar on the desktop, and adjust the lighting (see [Known limitations](#known-limitations)).
+> **v0.4.1 is an early preview.** You can move a 3D avatar with a webcam, mix captured videos and audio, and stream to YouTube or record. You can also make a voice of your own in Voice Lab and change your voice in real time while streaming. From v0.4.0, you can also register a 3D avatar's unitypackage and an MMD model, and dress the avatar in separately sold outfits. You can also show only the avatar on the desktop, and adjust the lighting (see [Known limitations](#known-limitations)).
 
 ## Contents
 
-- [What you can do in v0.4.0](#what-you-can-do-in-v040)
+- [What you can do in v0.4.1](#what-you-can-do-in-v041)
 - [Requirements](#requirements)
 - [Install](#install)
 - [Sample avatar: Otoha-chan](#sample-avatar-otoha-chan)
@@ -27,14 +27,15 @@ Virtual Vessel Studio is a Windows application for VTuber streaming, setup, and 
 - [For developers](#for-developers)
 - [License](#license)
 
-## What you can do in v0.4.0
+## What you can do in v0.4.1
 
 - **Sample avatar:** Otoha-chan (音葉ちゃん) comes with the app, so you can try it without a model of your own.
 - **Avatar:** register a VRM model, a 3D avatar's unitypackage, or an MMD model, as the file it is distributed in, and check the terms of use its author set. The sample avatar is registered with one button, without choosing a file.
 - **Outfits:** add a separately sold outfit's unitypackage and dress the avatar in it. Several, such as accessories, can be worn at once.
 - **Avatar adjustments:** tune how hair, clothes, and other parts sway, as a whole and part by part. Change each material's look (shadows, outlines, and so on), and hide parts.
+- **Movement while standing** (from v0.4.1): breathing, shifting weight, and the hips following the upper body make a standing avatar look alive. You can set how much for each avatar.
 - **Desktop mascot:** show only the avatar on the desktop, in a window without a background. Streaming and recording go on meanwhile; you can resize it and keep it in front.
-- **Tracking with a webcam:** the face (expressions, eyes, and mouth), the upper body, arms, hands, and fingers move the avatar. You can tune the face, how far the fingers bend, and how fast or steady the movement is.
+- **Tracking with a webcam:** your face (expressions, eyes, and mouth), upper body, arms, hands, and fingers move the avatar. You can adjust how readily expressions show, how far the fingers bend, and how fast and steady the motion is. From v0.4.1, folding your arms, putting your hands on your hips, and two-handed hearts, where the hands meet the body or each other, follow you more closely, and the fingers' small shaking is held down while you keep still.
 - **Video capture:**
   - a game screen through a capture board;
   - a game running on this PC, from its window, with only that game's sound (from v0.3.0);
@@ -55,7 +56,7 @@ Virtual Vessel Studio is a Windows application for VTuber streaming, setup, and 
 - **Recording:** record the stream video and audio to a file, while streaming or on its own.
 - **Notices:** the app tells you when streaming or recording starts or fails, about problems with video capture or tracking, when the recording drive runs low on space, and more. You choose how much it tells you (everything, warnings and errors, or errors only).
 - **Help in the settings:** every item has a help hint (ⓘ), and the contents at the top of a page take you to each card.
-- **Japanese and English UI**, dark and light themes, and a UI scale setting.
+- **Japanese and English screens**, dark and light themes, and a UI size setting (from v0.4.1 the UI can grow with the window automatically).
 
 ## Requirements
 
@@ -77,7 +78,7 @@ Virtual Vessel Studio is a Windows application for VTuber streaming, setup, and 
 2. (Optional) Check the download against `SHA256SUMS.txt` on the same page:
 
    ```powershell
-   Get-FileHash .\VirtualVesselStudio-v0.4.0-win-x64.zip -Algorithm SHA256
+   Get-FileHash .\VirtualVesselStudio-v0.4.1-win-x64.zip -Algorithm SHA256
    ```
 
 3. Extract the ZIP to a folder you can write to, such as `Documents\VirtualVesselStudio`. Keep all files together.
@@ -210,6 +211,7 @@ Depending on your YouTube settings, a stream may be public at once.
 ## Tips for tracking
 
 - Sit so that your face and upper body, including both elbows and hands, are in the camera image.
+- To fold your arms or put your hands on your hips, place the camera so that it sees down to your waist. When your hands or hips are out of view, the arms' position is a guess, and the avatar's hands may sink into its body or land somewhere else.
 - Use even, bright lighting, and avoid a strong light behind you.
 - Close other apps that use the same webcam.
 - If the avatar shakes, lower **Movement speed**, or try **Body movement: 2D**.

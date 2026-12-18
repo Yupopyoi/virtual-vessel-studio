@@ -1,5 +1,7 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
+using UMT;
 using UnityEngine;
 using VirtualVessel.Avatar.SpringBones;
 using Object = UnityEngine.Object;
@@ -33,11 +35,15 @@ namespace VirtualVessel.Avatar.Mmd
             _renderers = renderers ?? Array.Empty<Renderer>();
             Info = info ?? throw new ArgumentNullException(nameof(info));
             _created = created ?? new List<Object>();
+            foreach (MMDBoneTransform ik in TurningRig(root.GetComponentsInChildren<MMDBoneTransform>(true), RigBones(rig)))
+            {
+                ik.ikEnabled = false;
+            }
 
             // Measured in the T pose, before anything poses it (avatar detailed design 7.6).
             _rig.ResetPose();
             _rig.Apply();
-            BodyShape = AvatarBodyMeasure.Measure(root.transform, rig.BoneTransform, rig.BoneTransform);
+            BodyShape = AvatarBodyMeasure.Measure(root.transform, rig.BoneTransform, rig.BoneTransform, sways: _springs.Moves);
         }
 
         public Transform Root => _root != null ? _root.transform : null;
@@ -107,6 +113,42 @@ namespace VirtualVessel.Avatar.Mmd
             }
 
             _created.Clear();
+        }
+
+        /// <summary>
+        /// The IK of <paramref name="bones"/> that turns a bone the rig poses. The rig already places those bones
+        /// (legs too, avatar detailed design 7.9), and a leg's IK solved again from them flipped between two
+        /// solutions frame by frame: it skips the solve when the foot is within 0.35 mm of its IK bone and otherwise
+        /// bends the knee, so a still foot went up and down by 1.5 mm every frame (夏色まつり's model, the user's
+        /// report, 2026-12-18). Pure.
+        /// </summary>
+        public static IReadOnlyList<MMDBoneTransform> TurningRig(IEnumerable<MMDBoneTransform> bones, ISet<Transform> rigBones)
+        {
+            var result = new List<MMDBoneTransform>();
+            foreach (MMDBoneTransform bone in bones)
+            {
+                if (bone != null && bone.ik?.links != null && bone.ik.links.Any(l => l?.bone != null && rigBones.Contains(l.bone.transform)))
+                {
+                    result.Add(bone);
+                }
+            }
+
+            return result;
+        }
+
+        private static HashSet<Transform> RigBones(HumanoidRig rig)
+        {
+            var result = new HashSet<Transform>();
+            for (int i = 0; i < AvatarBones.Count; i++)
+            {
+                Transform bone = rig.BoneTransform((AvatarBone)i);
+                if (bone != null)
+                {
+                    result.Add(bone);
+                }
+            }
+
+            return result;
         }
 
         internal static void Destroy(Object o)

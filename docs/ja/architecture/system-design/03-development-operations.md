@@ -113,12 +113,14 @@ flowchart LR
 
 Repositoryは、機能責務およびRuntime / External Serviceの境界が分かりやすい構成とする。
 
-概念例を以下に示す。
+現在の構成を以下に示す。
 
 ```text
 virtual-vessel-studio/
 ├─ CLAUDE.md
-├─ README.md
+├─ README.md、README.ja.md
+├─ LICENSE、NOTICE、TRADEMARKS.md
+├─ sbom/
 │
 ├─ docs/
 │  ├─ ja/
@@ -138,6 +140,7 @@ virtual-vessel-studio/
 ├─ unity/
 │  └─ VirtualVesselStudio/
 │     ├─ Assets/
+│     │  ├─ ThirdParty/
 │     │  └─ VirtualVessel/
 │     │     ├─ Core/
 │     │     ├─ Application/
@@ -158,22 +161,22 @@ virtual-vessel-studio/
 │     └─ ProjectSettings/
 │
 ├─ native/
+│  ├─ audio/、capture/、encode/、stream/、mascot/、model/
+│  └─ common/
 │
 ├─ services/
-│  ├─ voxcpm/
-│  ├─ voice-analysis/
-│  └─ adapters/
+│  └─ voice-lab/
 │
 ├─ tests/
-│  ├─ unit/
-│  ├─ integration/
-│  ├─ system/
-│  └─ performance/
+│  ├─ samples/
+│  └─ performance/     （未実装）
 │
 └─ tools/
+   ├─ ci/、deps/、release/
+   └─ audio/、native/、ui/、unity/、voice/
 ```
 
-実際のUnity Project構造等については実装時に調整する。
+Unity Projectの各Moduleは、原則として`Runtime/`と`Tests/`（`EditMode/`、`PlayMode/`、`Performance/`）を持つ。各Moduleの中の構成は、それぞれの詳細設計で決める。
 
 重要なのは、Directory自体ではなく、責務の境界がRepository構造から把握できることである。
 
@@ -205,9 +208,9 @@ Unity Projectのルートは`unity/VirtualVesselStudio/`とする。
 
 ### tests
 
-Unit、Integration、System Testを目的別に管理する。
+Unity上で実行するテストは各Moduleの`Tests/`に置く。`tests/`には、1つのComponentに属さないものを置く。現在は、テストと試用のための見本のモデル（`tests/samples/`）である。
 
-RVC Latency、Capture性能、長時間運用等の製品の性能計測について、Unity上で実行する性能テスト本体は各Moduleの`Tests/Performance/`へ配置し、`tests/performance/`にはHardware CI用の実行Script、比較用の基準値、結果の履歴を置く。
+RVC Latency、Capture性能、長時間運用等の製品の性能計測について、Unity上で実行する性能テスト本体は各Moduleの`Tests/Performance/`へ配置し、`tests/performance/`にはHardware CI用の実行Script、比較用の基準値、結果の履歴を置く（未実装）。
 
 過去のBenchmark / Prototype実装はRepository外の参照用Snapshotとし、本Repositoryへコピーしない。
 

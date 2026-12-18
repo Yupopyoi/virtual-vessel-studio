@@ -5,6 +5,7 @@ using NUnit.Framework;
 using UnityEngine;
 using UnityEngine.TestTools;
 using UnityEngine.UIElements;
+using VirtualVessel.Core.Errors;
 using VirtualVessel.Core.State;
 using VirtualVessel.UI.Binding;
 using VirtualVessel.UI.Commands;

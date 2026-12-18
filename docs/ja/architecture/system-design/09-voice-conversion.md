@@ -182,18 +182,18 @@ classDiagram
 
     class IVoiceConverter {
         <<interface>>
-        Process()
-        LoadModel()
-        Enable()
-        Disable()
+        BlockSamples
+        AlgorithmDelaySamples
+        Semitones
+        Start(input)
+        Advance(output, wait)
+        Prime()
     }
 
-    class RvcVoiceConverter
-    class PassThroughVoiceConverter
+    class RvcStream
     class FutureVoiceConverter
 
-    IVoiceConverter <|.. RvcVoiceConverter
-    IVoiceConverter <|.. PassThroughVoiceConverter
+    IVoiceConverter <|.. RvcStream
     IVoiceConverter <|.. FutureVoiceConverter
 ```
 
@@ -507,43 +507,16 @@ Setup段階でRuntime利用可否を確認しておき、Runtimeでは検証済�
 
 音声変換機能は、Audio I/O、音声変換、後処理、モデル管理等を責務単位で分離する。
 
-概念的には以下の構成を想定する。
+責務は次の単位で分ける：
 
-```text
-Voice/
-├─ Core/
-│  ├─ AudioFrame
-│  ├─ VoiceState
-│  └─ VoiceModelProfile
-│
-├─ Input/
-│  ├─ IAudioInput
-│  └─ MicrophoneInput
-│
-├─ Conversion/
-│  ├─ IVoiceConverter
-│  ├─ RvcVoiceConverter
-│  └─ PassThroughVoiceConverter
-│
-├─ Processing/
-│  ├─ PitchProcessor
-│  ├─ GainProcessor
-│  └─ AudioProcessorPipeline
-│
-├─ Model/
-│  ├─ VoiceModelManager
-│  └─ VoiceModelLoader
-│
-├─ Output/
-│  ├─ MonitorOutput
-│  └─ StreamOutput
-│
-├─ Runtime/
-│  └─ VoiceRuntime
-│
-└─ Setup/
-   └─ VoiceSetupController
-```
+- Audio I/Oは、Audio Moduleの処理の段の受け渡し口（`IAudioStage`）を通す。Voiceは機器を開かない
+- 変換の方式の窓口（`IVoiceConverter`）と、RVCの実装（Rvc）
+- ブロックの受け渡し、声の差し替え、高さの自動合わせ、失敗時の扱い（`VoiceService`）
+- 変換した声の仕上げ（声色のFilter、Limiter）
+- 登録した声の一覧と読み込み（Models）
+- 登録前の声の試し（`VoiceTrialService`）
+
+実際のClassとFolderは、[Voice詳細設計](../../detailed-design/voice.md)16章を参照する。名前と構成はそちらに置き、ここでは責務の分け方だけを決める。
 
 ### 採用理由
 
@@ -558,5 +531,3 @@ Voice/
 - 性能計測
 
 をそれぞれ独立して行いやすくする。
-
-なお、ここで示すクラス名やディレクトリ構造は責務分割の考え方を示すものであり、実装時に詳細を調整する。

@@ -23,7 +23,7 @@ namespace VirtualVessel.UI.Tests
             Assert.That(value.Theme, Is.EqualTo(ThemeSettings.Default));
             Assert.That(value.ReducedMotionMode, Is.EqualTo(ReducedMotionMode.System));
             Assert.That(value.FontSet, Is.EqualTo("NotoSans"));
-            Assert.That(value.UiScale, Is.EqualTo(1f));
+            Assert.That(value.UiScale, Is.EqualTo(UiPanelScale.Auto), "A new file follows the window (#35).");
             Assert.That(value.DeveloperMode, Is.False);
             Assert.That(value.LastScreen, Is.EqualTo("live"));
         }
@@ -89,7 +89,7 @@ namespace VirtualVessel.UI.Tests
 
         [TestCase(double.NaN)]
         [TestCase(double.PositiveInfinity)]
-        [TestCase(0.0)]
+        [TestCase(0.5)]
         [TestCase(-1.25)]
         public void Resolve_BrokenScale_IsOne(double scale)
         {

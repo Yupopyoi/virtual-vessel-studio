@@ -13,10 +13,9 @@ using VirtualVessel.Avatar;
 using VirtualVessel.Core.Geometry;
 using VirtualVessel.Core.State;
 using VirtualVessel.Core.Time;
+using VirtualVessel.Stage;
 using VirtualVessel.UI.Controls;
 using VirtualVessel.UI.Dialogs;
-using VirtualVessel.UI.Frames;
-using VirtualVessel.UI.Lighting;
 using VirtualVessel.UI.Screens;
 using Object = UnityEngine.Object;
 
@@ -396,10 +395,10 @@ namespace VirtualVessel.UI.Tests
             yield return new WaitForSeconds(0.4f);
             Assert.That(card.View.IsOpen, Is.True);
             Assert.That(_stageView.Opens, Is.EqualTo(1));
-            Assert.That(_stageView.Selected, Is.EqualTo(StageEditing.StageViewItems.Light(0)));
+            Assert.That(_stageView.Selected, Is.EqualTo(Stage.StageViewItems.Light(0)));
 
             Submit(card.AddButton);
-            Assert.That(_stageView.Selected, Is.EqualTo(StageEditing.StageViewItems.Light(1)), "The new light is chosen in the view too.");
+            Assert.That(_stageView.Selected, Is.EqualTo(Stage.StageViewItems.Light(1)), "The new light is chosen in the view too.");
 
             // Which way a drag turns the view, kept with the UI settings.
             Assert.That(card.InvertXToggle, Is.Not.Null);
@@ -443,8 +442,8 @@ namespace VirtualVessel.UI.Tests
             yield return new WaitForSeconds(0.4f);
             var dark = new Color(0.1f, 0.05f, 0.2f);
             _stageView.SetMarkers(
-                new StageEditing.StageViewMarker("light:0", "1", new Vector2(0.5f, 0.5f), true, dark),
-                new StageEditing.StageViewMarker("light:1", "2", new Vector2(0.3f, 0.5f), true, Color.white));
+                new Stage.StageViewMarker("light:0", "1", new Vector2(0.5f, 0.5f), true, dark),
+                new Stage.StageViewMarker("light:1", "2", new Vector2(0.3f, 0.5f), true, Color.white));
             yield return null;
 
             foreach (Label marker in card.View.MarkerLabels)
@@ -465,9 +464,9 @@ namespace VirtualVessel.UI.Tests
         {
             var markers = new[]
             {
-                new StageEditing.StageViewMarker("light:0", "1", new Vector2(0.5f, 0.5f), true, Color.white),
-                new StageEditing.StageViewMarker("light:1", "2", new Vector2(0.55f, 0.5f), true, Color.white),
-                new StageEditing.StageViewMarker("light:2", "3", new Vector2(0.2f, 0.2f), false, Color.white),
+                new Stage.StageViewMarker("light:0", "1", new Vector2(0.5f, 0.5f), true, Color.white),
+                new Stage.StageViewMarker("light:1", "2", new Vector2(0.55f, 0.5f), true, Color.white),
+                new Stage.StageViewMarker("light:2", "3", new Vector2(0.2f, 0.2f), false, Color.white),
             };
             var size = new Vector2(400f, 200f);
             Assert.That(StageEditing.StageViewPanel.Pick(markers, new Vector2(204f, 100f), size), Is.EqualTo("light:0"));
@@ -594,18 +593,22 @@ namespace VirtualVessel.UI.Tests
             Assert.That(owner.Advanced.resolvedStyle.display, Is.EqualTo(DisplayStyle.Flex), "the group shows once the avatar offers something");
             Assert.That(owner.Advanced.Expanded, Is.False, "closed at first (user's decision, 2026-12-01)");
             Assert.That(AvatarCard.OffersAny(null), Is.False);
-            Assert.That(AvatarCard.OffersAny(new AvatarAdjustments(false, new SwayTuning(), null, null, null)), Is.False, "nothing to tune: no group");
+            Assert.That(AvatarCard.OffersAny(new AvatarAdjustments(false, new SwayTuning(), null, null, null)), Is.True, "every avatar's body motion can be tuned");
             Assert.That(view.Softness.value, Is.EqualTo(30f));
+            Assert.That(view.Breathing.value, Is.EqualTo(100f), "the default amount");
+            Assert.That(view.Follow.value, Is.EqualTo(100f));
             Assert.That(view.ExpressionChoices[AvatarExpression.Happy].value, Is.EqualTo("Smile"));
             Assert.That(view.ExpressionChoices[AvatarExpression.Sad].value, Is.EqualTo(string.Empty), "none");
 
             view.Weight.value = 50f;
+            view.Shift.value = 50f;
             view.ExpressionChoices[AvatarExpression.Sad].value = "Upset";
             view.ExpressionChoices[AvatarExpression.Happy].value = string.Empty;
 
             Assert.That(_avatars.SwaysSet.Last().Softness, Is.EqualTo(0.3f).Within(1e-5f));
             Assert.That(_avatars.SwaysSet.Last().Weight, Is.EqualTo(0.5f).Within(1e-5f));
             Assert.That(_avatars.ClipsSet, Is.EqualTo(new[] { (AvatarExpression.Sad, "Upset"), (AvatarExpression.Happy, (string)null) }));
+            Assert.That(_avatars.IdlesSet, Is.EqualTo(new[] { new IdleTuning { Shift = 0.5f } }), "only the moved slider changes");
 
             // A VRM avatar has sway but no clips: the expression section goes.
             _avatars.AdjustmentsValue.Value = new AvatarAdjustments(true, new SwayTuning(), null, null, null);
@@ -1020,10 +1023,10 @@ namespace VirtualVessel.UI.Tests
             }
         }
 
-        internal sealed class FakeStageView : StageEditing.IStageView
+        internal sealed class FakeStageView : Stage.IStageView
         {
             private readonly ObservableValue<Texture> _image = new ObservableValue<Texture>(null);
-            private readonly ObservableValue<IReadOnlyList<StageEditing.StageViewMarker>> _markers = new ObservableValue<IReadOnlyList<StageEditing.StageViewMarker>>(Array.Empty<StageEditing.StageViewMarker>());
+            private readonly ObservableValue<IReadOnlyList<Stage.StageViewMarker>> _markers = new ObservableValue<IReadOnlyList<Stage.StageViewMarker>>(Array.Empty<Stage.StageViewMarker>());
 
             public int Opens { get; private set; }
 
@@ -1031,9 +1034,9 @@ namespace VirtualVessel.UI.Tests
 
             public IReadOnlyObservable<Texture> Image => _image;
 
-            public IReadOnlyObservable<IReadOnlyList<StageEditing.StageViewMarker>> Markers => _markers;
+            public IReadOnlyObservable<IReadOnlyList<Stage.StageViewMarker>> Markers => _markers;
 
-            public void SetMarkers(params StageEditing.StageViewMarker[] markers)
+            public void SetMarkers(params Stage.StageViewMarker[] markers)
             {
                 _markers.Value = markers;
             }
@@ -1124,6 +1127,8 @@ namespace VirtualVessel.UI.Tests
 
             public List<string> Imported { get; } = new List<string>();
 
+            public AvatarShake Shake { get; set; } = AvatarShake.None;
+
             public List<string> Removed { get; } = new List<string>();
 
             public IReadOnlyObservable<IReadOnlyList<AvatarEntry>> Avatars => _avatars;
@@ -1171,6 +1176,13 @@ namespace VirtualVessel.UI.Tests
             public void SetSway(SwayTuning tuning)
             {
                 SwaysSet.Add(tuning);
+            }
+
+            public List<IdleTuning> IdlesSet { get; } = new List<IdleTuning>();
+
+            public void SetIdle(IdleTuning tuning)
+            {
+                IdlesSet.Add(tuning);
             }
 
             public void SetExpressionClip(AvatarExpression expression, string clip)

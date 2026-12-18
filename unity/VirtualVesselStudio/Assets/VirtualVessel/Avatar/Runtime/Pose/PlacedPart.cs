@@ -65,7 +65,25 @@ namespace VirtualVessel.Avatar
             float grow = Round ? radius : radius * TorsoContactShare;
             Vector3 a = ToUnit(from, grow);
             Vector3 along = ToUnit(to, grow) - a;
-            return Round ? HitsSphere(a, along) : HitsCylinder(a, along);
+            return Round ? HitsSphere(a, along) : HitsCylinder(a, along, out Vector2 nearest) && Reached(nearest);
+        }
+
+        /// <summary>
+        /// Whether a capsule reaches into this cylinder from any side, by half its thickness as a part of the
+        /// torso is, and where across the cylinder, in a space where it is the unit circle with +Z as +Y, it
+        /// comes nearest the axis. Not for the head. Pure.
+        /// </summary>
+        public bool HitsAnySide(Vector3 from, Vector3 to, float radius, out Vector2 nearest)
+        {
+            nearest = default;
+            if (!Exists || Round)
+            {
+                return false;
+            }
+
+            float grow = radius * TorsoContactShare;
+            Vector3 a = ToUnit(from, grow);
+            return HitsCylinder(a, ToUnit(to, grow) - a, out nearest);
         }
 
         private static bool HitsSphere(Vector3 a, Vector3 along)
@@ -75,8 +93,10 @@ namespace VirtualVessel.Avatar
             return (a + (along * t)).sqrMagnitude < 1f;
         }
 
-        private static bool HitsCylinder(Vector3 a, Vector3 along)
+        /// <summary>Whether the segment reaches inside the unit cylinder, and its point nearest the axis, across it.</summary>
+        private static bool HitsCylinder(Vector3 a, Vector3 along, out Vector2 nearest)
         {
+            nearest = default;
             // The part of the segment within the cylinder's height, then its nearest point to the axis.
             float start = 0f;
             float end = 1f;
@@ -103,11 +123,14 @@ namespace VirtualVessel.Avatar
             var flatAlong = new Vector2(along.x, along.z);
             float lengthSquared = flatAlong.sqrMagnitude;
             float t = lengthSquared > 1e-12f ? Mathf.Clamp(-Vector2.Dot(flatA, flatAlong) / lengthSquared, start, end) : start;
-            Vector2 nearest = flatA + (flatAlong * t);
+            nearest = flatA + (flatAlong * t);
+            return nearest.sqrMagnitude < 1f;
+        }
 
-            // Inside, and through the middle or across the front (+Z), not at the sides or the back.
-            return nearest.sqrMagnitude < 1f
-                && (nearest.sqrMagnitude < TorsoCoreShare * TorsoCoreShare || nearest.y > Mathf.Abs(nearest.x));
+        /// <summary>A part of the torso is reached through the middle or across the front (+Z), not at the sides or the back.</summary>
+        private static bool Reached(Vector2 nearest)
+        {
+            return nearest.sqrMagnitude < TorsoCoreShare * TorsoCoreShare || nearest.y > Mathf.Abs(nearest.x);
         }
 
         private Vector3 ToUnit(Vector3 point, float grow)

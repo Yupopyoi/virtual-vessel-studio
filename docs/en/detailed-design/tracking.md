@@ -109,6 +109,7 @@ flowchart LR
 | `IObservationCorrection` | Interface | One correction of observations, with the traits it applies to (`Requires`) (8.4) |
 | `ObservationCorrections` | Class | Picks from the corrections (`Catalog`) those that suit the provider's traits, and applies them to a copy of each observation (8.4) |
 | `CameraAxisArmStraightening` | Class | Straightens arms that point at the camera (D in 8.4; the computation is a pure function) |
+| `PalmAcrossFromImage` | Class | Takes the line across a palm pointing toward or away from the camera from the image (8.4; the computation is a pure function) |
 | `ITrackingSource` | Interface | What other modules use: the latest smoothed `TrackingFrame` and the status (5.1) |
 | `TrackingService` | Class (`IApplicationService`) | Creates and starts the provider; per-frame processing, settings, metrics |
 | `TrackingSettings` | Class | Saved settings (chapter 10) |
@@ -300,6 +301,7 @@ Common to each part:
 | Positions | Person space. Combines the finger shape relative to the wrist (the 3D points of the Hand Landmarker) with the wrist position (Pose wrist) |
 | Palm orientation | A rotation from the wrist and the bases of the index and little fingers |
 | Image positions | The 21 points' positions in the image (0–1). Shown over the camera image on the setup screen and used to decide left and right |
+| Touching each other | `HandPose.Touching`: how much two hands touch, 1 with the nearest of their thumb, index, and middle fingertips within a palm (wrist to the middle finger's base) of each other across and up, 0 from 1.5 palms, eased between. Across and up only, as depth is the poorly seen part. Tracking's correction of the hands' depth (8.4) and Avatar's thumbs use the same measure from the data, so Avatar does not depend on Tracking's processing |
 | Deciding left and right | MediaPipe's handedness depends on image orientation and can flicker between frames. The product assigns a detected hand to **whichever Pose wrist is nearer** (two hands take the pairing with the smaller total distance, so they never land on the same side). Handedness is used only when the body is not seen; it assumes a mirrored image, so on an unmirrored camera "Right" is the person's left hand. Hands away from the body are not left out: hands and body come from separate inferences, often of different image frames, so a moving hand looks a frame's movement away from the body's wrist. Leaving such hands out made moving hands flicker (tried in step 2 and undone, 2026-10-19) |
 
 ### 6.5 What Moves (BodyRange)
@@ -330,7 +332,7 @@ Common to each part:
 
 1. `Start()`: starts the Capture `camera` source. The tracking camera is used only for tracking, so it starts and stops together with tracking.
 2. When camera images arrive, the provider loads models (without blocking the main thread, chapter 9) and starts inference. `Running`.
-3. `Stop()`: stops inference, discards pending readbacks without waiting, and releases buffers and models.
+3. `Stop()`: stops inference, discards pending readbacks without waiting, and releases buffers and models. A buffer with a readback still pending is released when that readback ends (the GPU writes into it until then). Buffers MediaPipe still holds are not released; this is recorded in the developer log.
 
 ### 7.3 Status of Each Part
 
@@ -393,7 +395,8 @@ The causes of jitter are separated and each is suppressed with a low-lag method.
 With a single camera, depth is less certain than image position, and least certain for limbs pointing at the camera.
 
 - **Straightening arms that point at the camera** (`CameraAxisArmStraightening`): only when both the upper arm and the forearm point toward the camera, the elbow moves toward the line from the shoulder to the wrist. It starts when how far both point toward the camera (the smaller cosine to its axis) reaches 0.5, and the arm is fully straight at 0.8, blended in between. The shoulder and wrist stay. Nothing is corrected while the shoulder, elbow, or wrist is unseen. An arm that really bends toward the camera is shown straight too; that direction is a single camera's weakest (the user's decision).
-- **Giving the hand the forearm's depth** (`HandDepthFromForearm`): the hand keeps its bend from the forearm as seen from the front, and leans toward or away from the camera as the forearm does, the back of the hand at right angles to that. Below 0.1 of its length seen from the front, its bend there is not used; from 0.3, fully. Nothing is corrected when the elbow, wrist, or hand is not seen.
+- **Giving the hand the forearm's depth** (`HandDepthFromForearm`): the hand keeps its bend from the forearm as seen from the front, and leans toward or away from the camera as the forearm does, the back of the hand at right angles to that. Below 0.1 of its length seen from the front, its bend there is not used; from 0.3, fully. Nothing is corrected when the elbow, wrist, or hand is not seen. When the two hands' fingertips (the nearest of the thumbs, index, and middle fingers) touch, within a palm of each other as seen from the front, the hands take their own depth, leaning toward or away from the camera so that their fingertips (as far from the wrist as the index fingertip) come to the same depth, the mean of where each hand's own lean takes them, at most 0.9 (the sine of the lean); not from 1.5 palms, eased between. A single camera leaves the sign of a hand's lean in doubt: in a heart held turned, the body put one wrist 7–10 cm nearer the camera and the hands leaned the other way, and leaning both alike kept their fingertips as far apart in depth as the wrists (2026-12-16).
+- **Taking the line across the palm from the image** (`PalmAcrossFromImage`): when the fingers (wrist to the middle finger's base) point toward or away from the camera, the line across the palm (from the little finger's base to the index finger's) lies in the image, where it is seen clearly, while the hand's own depth guess fails. From 0.6 of the fingers along the camera's axis (the cosine), fully from 0.85, eased between, the palm turns about its fingers so that line lies as the image shows it, its depth set at right angles to the fingers. The image's width over its height is taken as 16:9 (`HandPose.ImageAspect`, which Avatar also reads hand shapes from the image with), as the observation does not carry the image's size (on the user's recordings a hand's shape fitted 1.7 at the median); a 4:3 image tilts a line at 45° in the image by 8°. On the user's recording of wrists turned down (2026-12-16) the line across the palm was guessed within 20° of the fingers and the palm's turn about them swung up to 90° in a frame; with the image the hands held still, the backs up.
 - Finger angles (the angle between neighboring bones) are primary for fingers: they depend neither on hand size nor on distance, and depth errors affect them less (Avatar detailed design 7.5).
 
 #### How Observations Are Corrected (Extensibility)
@@ -401,7 +404,7 @@ With a single camera, depth is less certain than image position, and least certa
 Corrections are common Tracking Processing, not per input method (system design 8.10, 8.11).
 
 - **A provider states what kind of observation it makes (`ObservationTraits`)** and holds no corrections. MediaPipe is `MonocularDepth`. An input with sensors on the body, such as mocopi, is `None` and gets no camera corrections.
-- **Each correction is an `IObservationCorrection`**, with the traits it applies to (`Requires`). For now: `CameraAxisArmStraightening`, then `HandDepthFromForearm`.
+- **Each correction is an `IObservationCorrection`**, with the traits it applies to (`Requires`). For now: `CameraAxisArmStraightening`, `PalmAcrossFromImage`, then `HandDepthFromForearm` (which keeps the palm's back, so the line across the palm is taken first).
 - **`ObservationCorrections` picks from the `Catalog` those that suit the active provider's traits.** `TrackingService` corrects a copy of the observation and passes it to smoothing; it picks again when the provider changes (a replay starts or ends).
 - **Recordings (chapter 12) keep the observation before correction**, and a replay picks the same corrections from the recorded traits, so corrections can change and be compared without filming again.
 - A new correction implements `IObservationCorrection` and joins the `Catalog`.
@@ -682,7 +685,7 @@ Assets/VirtualVessel/Tracking/
 │  ├─ TrackingStatusRules.cs  The state and problem shown to the user
 │  ├─ TrackingOptions.cs      TrackingOptions (what the user chose)
 │  ├─ TrackingSettings.cs     TrackingSettings, PoseModel
-│  ├─ Processing/             OneEuroFilter (with PositionFilter, RotationFilter), SmoothingProfile, OutlierGate, TrackingProcessor, TrackingStateMachine, EventRate, ObservationCorrections (with IObservationCorrection), CameraAxisArmStraightening, HandDepthFromForearm, BodyFlattening
+│  ├─ Processing/             OneEuroFilter (with PositionFilter, RotationFilter), SmoothingProfile, OutlierGate, TrackingProcessor, TrackingStateMachine, EventRate, ObservationCorrections (with IObservationCorrection), CameraAxisArmStraightening, PalmAcrossFromImage, HandDepthFromForearm, BodyFlattening
 │  ├─ Threading/FrameSlot.cs
 │  ├─ Recording/              ITrackingRecordings, TrackingRecordings, TrackingRecorder, TrackingRecordingFile, TrackingRecordingFormat (step 5), TrackingReplayProvider, TrackingMetrics, SyntheticMotion
 │  └─ MediaPipe/MediaPipeConversion.cs   MediaPipe points to the common form (pure functions; no plugin types, so it lives here and is tested without the plugin)

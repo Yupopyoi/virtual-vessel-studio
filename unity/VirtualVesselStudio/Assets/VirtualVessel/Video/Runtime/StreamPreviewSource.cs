@@ -1,6 +1,5 @@
 using UnityEngine;
 using VirtualVessel.Core.State;
-using VirtualVessel.UI.Preview;
 
 namespace VirtualVessel.Video
 {

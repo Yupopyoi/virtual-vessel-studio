@@ -10,7 +10,12 @@ namespace VirtualVessel.Avatar
     /// arm below the elbow sinks into the torso, so folded arms come forward as a whole; then the forearm
     /// about the elbow, when the forearm or the hand still reaches either, so a forearm over the head
     /// bends up. Of the turns away from the part's center, up, down, and to either side, the smallest
-    /// wins. Pure: only the caller's buffer is written, and nothing is allocated (CLAUDE.md 23).
+    /// wins. Last, forearms crossing each other, as in folded arms, are kept apart: the arm in front comes
+    /// further forward, first as a whole about its shoulder, then its forearm about its elbow, until it
+    /// passes in front of the other. Between the two, the forearm and hand are kept out of the hips and
+    /// what hangs from them, a skirt, from every side: a hand that would sink into the front or back comes
+    /// forward or back, and one at the side, as an arm hanging down beside a skirt wider than the person,
+    /// goes out sideways. Pure: only the caller's buffer is written, and nothing is allocated (CLAUDE.md 23).
     /// </summary>
     /// <remarks>
     /// The upper arm itself is not kept out of the torso: it starts at the torso's edge, where the two
@@ -29,6 +34,26 @@ namespace VirtualVessel.Avatar
         // is turned to. Without it, a hand behind the head at about the head's depth flipped between front and
         // back, and the arm jumped up to 90° in a frame on the recordings (2026-10-24).
         private const float SideMarginMeters = 0.05f;
+
+        // The share of a forearm, from the elbow, tested against the other arm: hands clasped together bring the
+        // wrists side by side, which is no crossing.
+        private const float ForearmShare = 0.75f;
+
+        // The gap kept between crossing forearms. The added turn eases in (ClearanceMotion), so it trails a
+        // moving arm by a couple of degrees; cleared to just touching, the arms still met on 119 of 840 frames
+        // of folded arms on the user's recording (2026-12-08), by 2.3° on average; with the gap, on 37. Arms
+        // start crossing without it, so wrists side by side start nothing, and keep it while they cross.
+        private const float CrossMarginMeters = 0.015f;
+
+        // How clearly, in the hips' unit space, a hand must be at another side of them before the arm is moved
+        // the other way: around the corner between the front and a side both ways take it out.
+        private const float WayMargin = 0.2f;
+
+        // How near pointing down a forearm must be to go out sideways from the hips: one across the front,
+        // as in folded arms low on the belly, would only swing about in front of them. Wider once going
+        // sideways, so a forearm about the limit does not switch ways and jump.
+        private const float HangingDegrees = 45f;
+        private const float StillHangingDegrees = 60f;
 
         // Halvings of the turn: 60° / 2^12 is about 0.015°.
         private const int Halvings = 12;
@@ -53,10 +78,14 @@ namespace VirtualVessel.Avatar
                 return previous;
             }
 
-            PlacedBody body = Place(shape, into, neck, head, out Chain top);
+            PlacedBody body = Place(shape, into, neck, head, out PoseChain top);
             (int leftUpper, int leftFore) = ClearArm(shape, body, top, ArmSide.Left, previous.LeftUpper, previous.LeftFore, frontOnly, into);
             (int rightUpper, int rightFore) = ClearArm(shape, body, top, ArmSide.Right, previous.RightUpper, previous.RightFore, frontOnly, into);
-            return new ClearanceSides(leftUpper, leftFore, rightUpper, rightFore);
+            PlacedBody hips = PlaceHips(shape);
+            int leftHips = ClearHips(shape, hips, top, ArmSide.Left, previous.LeftHips, frontOnly, into);
+            int rightHips = ClearHips(shape, hips, top, ArmSide.Right, previous.RightHips, frontOnly, into);
+            int crossing = ClearCrossing(shape, top, previous.Crossing, into);
+            return new ClearanceSides(leftUpper, leftFore, rightUpper, rightFore, crossing, leftHips, rightHips);
         }
 
         /// <summary>As the other, with no side remembered.</summary>
@@ -76,8 +105,47 @@ namespace VirtualVessel.Avatar
                 return false;
             }
 
-            PlacedBody body = Place(shape, pose, neck, head, out Chain top);
+            PlacedBody body = Place(shape, pose, neck, head, out PoseChain top);
             return Touches(shape, body, top, ArmSide.Left, pose) || Touches(shape, body, top, ArmSide.Right, pose);
+        }
+
+        /// <summary>
+        /// Whether either forearm or hand of <paramref name="pose"/> reaches into the hips or what hangs from
+        /// them, from any side, where <see cref="Apply"/> would move it; false without a shape. Pure.
+        /// </summary>
+        public static bool TouchesHips(AvatarBodyShape shape, BodyTarget pose, Quaternion neck, Quaternion head)
+        {
+            if (shape == null)
+            {
+                return false;
+            }
+
+            Place(shape, pose, neck, head, out PoseChain top);
+            PlacedBody hips = PlaceHips(shape);
+            return TouchesHips(shape, hips, top, ArmSide.Left, pose) || TouchesHips(shape, hips, top, ArmSide.Right, pose);
+        }
+
+        private static bool TouchesHips(AvatarBodyShape shape, PlacedBody hips, PoseChain top, ArmSide side, BodyTarget pose)
+        {
+            Limb arm = Reach(shape, top, side, pose);
+            return new HipsTest(hips, arm.Shoulder, arm.UpperArm, arm.Forearm, arm.Hand, shape.Arm(side.IsLeft)).Hits(Quaternion.identity, out _);
+        }
+
+        /// <summary>
+        /// Whether the forearms of <paramref name="pose"/> pass through each other where <see cref="Apply"/>
+        /// would move one; false without a shape. Pure.
+        /// </summary>
+        public static bool Crosses(AvatarBodyShape shape, BodyTarget pose, Quaternion neck, Quaternion head)
+        {
+            if (shape == null)
+            {
+                return false;
+            }
+
+            Place(shape, pose, neck, head, out PoseChain top);
+            Limb left = Reach(shape, top, ArmSide.Left, pose);
+            Limb right = Reach(shape, top, ArmSide.Right, pose);
+            return Crosses(left.Shoulder + left.UpperArm, left.Forearm, left.Hand, shape.Arm(true), right.Shoulder + right.UpperArm, right.Forearm, right.Hand, shape.Arm(false), 0f);
         }
 
         /// <summary>
@@ -85,9 +153,9 @@ namespace VirtualVessel.Avatar
         /// hang from: forward along the chain from the hips, which do not move, each bone where its parent's
         /// rotation carries the rest offset between them.
         /// </summary>
-        private static PlacedBody Place(AvatarBodyShape shape, BodyTarget pose, Quaternion neck, Quaternion head, out Chain top)
+        private static PlacedBody Place(AvatarBodyShape shape, BodyTarget pose, Quaternion neck, Quaternion head, out PoseChain top)
         {
-            var chain = new Chain(shape.Rest(AvatarBone.Hips));
+            var chain = new PoseChain(shape.Rest(AvatarBone.Hips));
             chain = chain.Then(shape, AvatarBone.Spine, pose[UpperBodyBone.Spine]);
             PlacedPart spine = PlaceTorso(shape, 0, chain);
             chain = chain.Then(shape, AvatarBone.Chest, pose[UpperBodyBone.Chest]);
@@ -102,7 +170,27 @@ namespace VirtualVessel.Avatar
             return new PlacedBody(placedHead, spine, chest, upperChest);
         }
 
-        private static PlacedPart PlaceTorso(AvatarBodyShape shape, int index, Chain at)
+        /// <summary>
+        /// The bands of the hips, the thighs, and the skirt, from the top. On the hips where they rest: the hips
+        /// turn and shift only a little while standing (7.9).
+        /// </summary>
+        private static PlacedBody PlaceHips(AvatarBodyShape shape)
+        {
+            if (!shape.Has(AvatarBone.Hips))
+            {
+                return default;
+            }
+
+            Vector3 at = shape.Rest(AvatarBone.Hips);
+            return new PlacedBody(PlaceBand(shape, 0, at), PlaceBand(shape, 1, at), PlaceBand(shape, 2, at), PlaceBand(shape, 3, at));
+        }
+
+        private static PlacedPart PlaceBand(AvatarBodyShape shape, int band, Vector3 hips)
+        {
+            return shape.Hips(band) is PartShape part ? PlacedPart.Cylinder(hips + part.Center, Quaternion.identity, part.Radii) : default;
+        }
+
+        private static PlacedPart PlaceTorso(AvatarBodyShape shape, int index, PoseChain at)
         {
             // Only on the bone it was measured on; a missing bone's chain stops at its parent.
             AvatarBone bone = AvatarBodyShape.TorsoBones[index];
@@ -111,7 +199,7 @@ namespace VirtualVessel.Avatar
                 : default;
         }
 
-        private static (int UpperSide, int ForeSide) ClearArm(AvatarBodyShape shape, PlacedBody body, Chain top, ArmSide side, int upperSide, int foreSide, bool frontOnly, BodyTarget into)
+        private static (int UpperSide, int ForeSide) ClearArm(AvatarBodyShape shape, PlacedBody body, PoseChain top, ArmSide side, int upperSide, int foreSide, bool frontOnly, BodyTarget into)
         {
             ArmShape thickness = shape.Arm(side.IsLeft);
             Limb arm = Reach(shape, top, side, into);
@@ -129,7 +217,234 @@ namespace VirtualVessel.Avatar
             return (upperSide, foreSide);
         }
 
-        private static bool Touches(AvatarBodyShape shape, PlacedBody body, Chain top, ArmSide side, BodyTarget pose)
+        /// <summary>
+        /// Keeps an arm's forearm and hand out of the hips, thighs, and skirt: first the forearm about the elbow,
+        /// as a hand set on the hip moves from the elbow, which swung the arm half as far as turning it whole
+        /// on the user's recording (2026-12-08); then, if still needed, the whole arm about the shoulder, the
+        /// forearm carried unturned. Each is turned the least that clears toward the way out: forward or back
+        /// when the arm reaches in across the front or the back, and out to that side when it reaches in at
+        /// the side. Unlike the torso's sides, which a sleeve may lie against, a
+        /// hand beside a skirt shows sunk in it, and only going out sideways takes it out. The way is kept
+        /// from <paramref name="previous"/> (1 front, -1 back, 2 sideways, 0 none) until the arm is clearly at
+        /// another side. Returns the way taken, or 0 when the arm is clear.
+        /// </summary>
+        private static int ClearHips(AvatarBodyShape shape, PlacedBody hips, PoseChain top, ArmSide side, int previous, bool frontOnly, BodyTarget into)
+        {
+            ArmShape thickness = shape.Arm(side.IsLeft);
+            Limb arm = Reach(shape, top, side, into);
+            var whole = new HipsTest(hips, arm.Shoulder, arm.UpperArm, arm.Forearm, arm.Hand, thickness);
+            if (!whole.Nearest(out Vector2 nearest))
+            {
+                return 0;
+            }
+
+            bool hanging = Vector3.Angle(arm.Forearm, Vector3.down) < (previous == 2 ? StillHangingDegrees : HangingDegrees);
+            int way = Way(nearest, previous, hanging, frontOnly);
+            Vector3 toward = way == 2 ? new Vector3(nearest.x >= 0f ? 1f : -1f, 0f, 0f) : new Vector3(0f, 0f, way);
+            Vector3 elbow = arm.Shoulder + arm.UpperArm;
+            var forearm = new HipsTest(hips, elbow, Vector3.zero, arm.Forearm, arm.Hand, thickness);
+            Quaternion foreTurn = TurnToward(forearm, toward);
+            into[side.LowerArm] = foreTurn * into[side.LowerArm];
+            into[side.Hand] = foreTurn * into[side.Hand];
+
+            var turned = new HipsTest(hips, arm.Shoulder, arm.UpperArm, foreTurn * arm.Forearm, foreTurn * arm.Hand, thickness);
+            Quaternion turn = TurnToward(turned, toward);
+            into[side.UpperArm] = turn * into[side.UpperArm];
+            return way;
+        }
+
+        /// <summary>
+        /// The way out of the hips for a limb nearest their axis at <paramref name="nearest"/> (unit space, +Y
+        /// the front): 1 forward, -1 back, 2 sideways, only for a <paramref name="hanging"/> forearm;
+        /// <paramref name="previous"/> is kept until another side is clearly nearer. Pure.
+        /// </summary>
+        internal static int Way(Vector2 nearest, int previous, bool hanging, bool frontOnly)
+        {
+            float front = nearest.y - Mathf.Abs(nearest.x);
+            float back = -nearest.y - Mathf.Abs(nearest.x);
+            int way;
+            if (previous == 1 && front > -WayMargin)
+            {
+                way = 1;
+            }
+            else if (previous == -1 && back > -WayMargin)
+            {
+                way = -1;
+            }
+            else if (previous == 2 && front < WayMargin && back < WayMargin)
+            {
+                way = 2;
+            }
+            else
+            {
+                way = front >= 0f ? 1 : back >= 0f ? -1 : 2;
+            }
+
+            if (way == 2 && !hanging)
+            {
+                way = previous == 1 || previous == -1 ? previous : nearest.y >= 0f ? 1 : -1;
+            }
+
+            return frontOnly && way == -1 ? 1 : way;
+        }
+
+        /// <summary>
+        /// The least turn about the test's pivot that clears, in the plane of the limb and
+        /// <paramref name="toward"/>, never past <see cref="MaxTurnDegrees"/> or nearer
+        /// <paramref name="toward"/> than <see cref="AxisMarginDegrees"/>; the most when none clears.
+        /// </summary>
+        private static Quaternion TurnToward<T>(T test, Vector3 toward)
+            where T : struct, ITurnTest
+        {
+            Vector3 limb = test.Direction;
+            Vector3 plane = Vector3.ProjectOnPlane(toward, limb);
+            if (limb.sqrMagnitude < 1e-12f || plane.sqrMagnitude < 1e-6f || !test.Hits(Quaternion.identity, out _))
+            {
+                return Quaternion.identity;
+            }
+
+            Vector3 axis = Vector3.Cross(limb, plane).normalized;
+            float limit = Mathf.Min(MaxTurnDegrees, Vector3.Angle(limb, toward) - AxisMarginDegrees);
+            if (limit <= 0f)
+            {
+                return Quaternion.identity;
+            }
+
+            float angle = Clearing(test, axis, limit);
+            return Quaternion.AngleAxis(float.IsPositiveInfinity(angle) ? limit : angle, axis);
+        }
+
+        /// <summary>
+        /// Keeps the forearms from passing through each other: when the forearms cross, or a hand crosses the
+        /// other's forearm, the arm in front where they meet comes forward until it is clear (<see cref="Turn{T}"/>,
+        /// forward only): its forearm about the elbow, or, when that alone does not clear, its upper arm about
+        /// the shoulder, carrying the forearm unturned, then the forearm for what is left. On the camera's
+        /// image both arms point where they did. The hands are not tested against each other, nor against the
+        /// end of the other forearm by the wrist: hands clasped together do meet. The hand of the arm behind
+        /// does not move the arm in front: in folded arms it is tucked under it. The arm in front is
+        /// kept from <paramref name="previous"/> (1 left, -1 right, 0 none) until the other is clearly ahead.
+        /// Returns the arm in front, or 0 when the arms do not meet.
+        /// </summary>
+        private static int ClearCrossing(AvatarBodyShape shape, PoseChain top, int previous, BodyTarget into)
+        {
+            Limb left = Reach(shape, top, ArmSide.Left, into);
+            Limb right = Reach(shape, top, ArmSide.Right, into);
+            ArmShape leftThickness = shape.Arm(true);
+            ArmShape rightThickness = shape.Arm(false);
+            Vector3 leftElbow = left.Shoulder + left.UpperArm;
+            Vector3 rightElbow = right.Shoulder + right.UpperArm;
+            // The gap counts only once the arms have met: touching alone, as wrists side by side, starts nothing.
+            float margin = previous != 0 ? CrossMarginMeters : 0f;
+            if (!Crosses(leftElbow, left.Forearm, left.Hand, leftThickness, rightElbow, right.Forearm, right.Hand, rightThickness, margin))
+            {
+                return 0;
+            }
+
+            // Which is in front where the two arms, elbow to fingertip, come closest.
+            (Vector3 onLeft, Vector3 onRight) = Closest(leftElbow, leftElbow + left.Forearm + left.Hand, rightElbow, rightElbow + right.Forearm + right.Hand);
+            float ahead = onLeft.z - onRight.z;
+            int front = previous != 0 && ahead * previous > -SideMarginMeters ? previous : (ahead >= 0f ? 1 : -1);
+
+            ArmSide side = front > 0 ? ArmSide.Left : ArmSide.Right;
+            Limb moving = front > 0 ? left : right;
+            Limb other = front > 0 ? right : left;
+            ArmShape movingThickness = front > 0 ? leftThickness : rightThickness;
+            ArmShape otherThickness = front > 0 ? rightThickness : leftThickness;
+            Vector3 otherElbow = other.Shoulder + other.UpperArm;
+
+            // The upper arm first, about the shoulder, carrying the forearm unturned, as a person's folded
+            // arm in front comes forward from the shoulder with its forearm still across; then the forearm,
+            // about the elbow, for what is left. Turning the forearm in depth keeps where it points on the
+            // camera's image but shortens it there, so a forearm turned first drew its wrist back across to
+            // its own side: on the user's recording of folded arms (2026-12-13) by two thirds of the
+            // shoulder width, the folded arms looking like hands laid over each other.
+            var whole = new CrossTest(moving.Shoulder, moving.UpperArm, moving.Forearm, moving.Hand, movingThickness, otherElbow, other.Forearm, other.Hand, otherThickness);
+            Quaternion turn = Turn(whole, 1, frontOnly: true, out _);
+            var forearm = new CrossTest(moving.Shoulder + (turn * moving.UpperArm), Vector3.zero, moving.Forearm, moving.Hand, movingThickness, otherElbow, other.Forearm, other.Hand, otherThickness);
+            Quaternion foreTurn = Turn(forearm, 1, frontOnly: true, out _);
+
+            into[side.UpperArm] = turn * into[side.UpperArm];
+            into[side.LowerArm] = foreTurn * into[side.LowerArm];
+            into[side.Hand] = foreTurn * into[side.Hand];
+            return front;
+        }
+
+        /// <summary>
+        /// Whether the forearms come within <paramref name="margin"/> of each other, or one arm's hand of the
+        /// other's forearm, each forearm short of its wrist: two hands meeting, or wrists side by side, do not
+        /// count (hands clasped together), while folded arms cross well before the wrists.
+        /// </summary>
+        private static bool Crosses(Vector3 elbow, Vector3 forearm, Vector3 hand, ArmShape thickness, Vector3 otherElbow, Vector3 otherForearm, Vector3 otherHand, ArmShape otherThickness, float margin, bool otherHandTucked = false)
+        {
+            Vector3 wrist = elbow + forearm;
+            Vector3 otherWrist = otherElbow + otherForearm;
+            Vector3 shortWrist = elbow + (forearm * ForearmShare);
+            Vector3 otherShortWrist = otherElbow + (otherForearm * ForearmShare);
+            return Meet(elbow, shortWrist, thickness.LowerRadius + margin, otherElbow, otherShortWrist, otherThickness.LowerRadius)
+                || Meet(wrist, wrist + hand, thickness.HandRadius + margin, otherElbow, otherShortWrist, otherThickness.LowerRadius)
+                || (!otherHandTucked && Meet(elbow, shortWrist, thickness.LowerRadius + margin, otherWrist, otherWrist + otherHand, otherThickness.HandRadius));
+        }
+
+        /// <summary>Whether two capsules, each a segment and a radius, overlap. Pure.</summary>
+        internal static bool Meet(Vector3 a0, Vector3 a1, float aRadius, Vector3 b0, Vector3 b1, float bRadius)
+        {
+            (Vector3 onA, Vector3 onB) = Closest(a0, a1, b0, b1);
+            float reach = aRadius + bRadius;
+            return (onA - onB).sqrMagnitude < reach * reach;
+        }
+
+        /// <summary>The closest points between the segments a0-a1 and b0-b1. Pure.</summary>
+        internal static (Vector3 OnA, Vector3 OnB) Closest(Vector3 a0, Vector3 a1, Vector3 b0, Vector3 b1)
+        {
+            Vector3 d1 = a1 - a0;
+            Vector3 d2 = b1 - b0;
+            Vector3 r = a0 - b0;
+            float a = Vector3.Dot(d1, d1);
+            float e = Vector3.Dot(d2, d2);
+            float f = Vector3.Dot(d2, r);
+            float s;
+            float t;
+            if (a < 1e-12f && e < 1e-12f)
+            {
+                return (a0, b0);
+            }
+
+            if (a < 1e-12f)
+            {
+                s = 0f;
+                t = Mathf.Clamp01(f / e);
+            }
+            else
+            {
+                float c = Vector3.Dot(d1, r);
+                if (e < 1e-12f)
+                {
+                    t = 0f;
+                    s = Mathf.Clamp01(-c / a);
+                }
+                else
+                {
+                    float b = Vector3.Dot(d1, d2);
+                    float denominator = (a * e) - (b * b);
+                    s = denominator > 1e-12f ? Mathf.Clamp01(((b * f) - (c * e)) / denominator) : 0f;
+                    t = ((b * s) + f) / e;
+                    if (t < 0f)
+                    {
+                        t = 0f;
+                        s = Mathf.Clamp01(-c / a);
+                    }
+                    else if (t > 1f)
+                    {
+                        t = 1f;
+                        s = Mathf.Clamp01((b - c) / a);
+                    }
+                }
+            }
+
+            return (a0 + (d1 * s), b0 + (d2 * t));
+        }
+
+        private static bool Touches(AvatarBodyShape shape, PlacedBody body, PoseChain top, ArmSide side, BodyTarget pose)
         {
             ArmShape thickness = shape.Arm(side.IsLeft);
             Limb arm = Reach(shape, top, side, pose);
@@ -138,11 +453,11 @@ namespace VirtualVessel.Avatar
         }
 
         /// <summary>Where an arm starts and the vectors along its upper arm, forearm, and hand.</summary>
-        private static Limb Reach(AvatarBodyShape shape, Chain top, ArmSide side, BodyTarget pose)
+        private static Limb Reach(AvatarBodyShape shape, PoseChain top, ArmSide side, BodyTarget pose)
         {
             Quaternion upper = pose[side.UpperArm];
             Quaternion lower = pose[side.LowerArm];
-            Chain shoulder = top.Then(shape, side.ShoulderBone, pose[side.Shoulder]);
+            PoseChain shoulder = top.Then(shape, side.ShoulderBone, pose[side.Shoulder]);
             Vector3 forearmRest = shape.Rest(side.HandBone) - shape.Rest(side.LowerArmBone);
 
             return new Limb(
@@ -248,12 +563,15 @@ namespace VirtualVessel.Avatar
         /// </summary>
         public readonly struct ClearanceSides
         {
-            public ClearanceSides(int leftUpper, int leftFore, int rightUpper, int rightFore)
+            public ClearanceSides(int leftUpper, int leftFore, int rightUpper, int rightFore, int crossing = 0, int leftHips = 0, int rightHips = 0)
             {
+                LeftHips = leftHips;
+                RightHips = rightHips;
                 LeftUpper = leftUpper;
                 LeftFore = leftFore;
                 RightUpper = rightUpper;
                 RightFore = rightFore;
+                Crossing = crossing;
             }
 
             public int LeftUpper { get; }
@@ -263,6 +581,14 @@ namespace VirtualVessel.Avatar
             public int RightUpper { get; }
 
             public int RightFore { get; }
+
+            /// <summary>Which forearm passes in front where the arms cross: 1 left, -1 right, 0 they do not meet.</summary>
+            public int Crossing { get; }
+
+            /// <summary>The way each arm was moved out of the hips: 1 forward, -1 back, 2 sideways, 0 not at all.</summary>
+            public int LeftHips { get; }
+
+            public int RightHips { get; }
         }
 
         /// <summary>A limb turned about a pivot, and whether it then reaches into a part of the body.</summary>
@@ -387,22 +713,139 @@ namespace VirtualVessel.Avatar
             }
         }
 
-        /// <summary>The head and the torso's parts this frame.</summary>
+        /// <summary>
+        /// An arm's forearm and hand against the hips and skirt from every side: turned about the shoulder, the
+        /// upper arm carries them without turning them; with no upper arm, they turn about the elbow, and a
+        /// band the elbow is in is left out, as no turn about it would help.
+        /// </summary>
+        private readonly struct HipsTest : ITurnTest
+        {
+            private readonly PlacedBody _hips;
+            private readonly Vector3 _upperArm;
+            private readonly Vector3 _forearm;
+            private readonly Vector3 _hand;
+            private readonly ArmShape _thickness;
+            private readonly int _parts;
+
+            public HipsTest(PlacedBody hips, Vector3 pivot, Vector3 upperArm, Vector3 forearm, Vector3 hand, ArmShape thickness)
+            {
+                _hips = hips;
+                Pivot = pivot;
+                _upperArm = upperArm;
+                _forearm = forearm;
+                _hand = hand;
+                _thickness = thickness;
+                _parts = 0;
+                bool aboutElbow = upperArm.sqrMagnitude <= 0f;
+                for (int i = 0; i < PlacedBody.Count; i++)
+                {
+                    PlacedPart part = hips[i];
+                    if (part.Exists && !(aboutElbow && part.HitsAnySide(pivot, pivot, thickness.LowerRadius, out _)))
+                    {
+                        _parts |= 1 << i;
+                    }
+                }
+            }
+
+            public Vector3 Pivot { get; }
+
+            public Vector3 Direction => _upperArm.sqrMagnitude > 0f ? _upperArm : _forearm;
+
+            public bool Hits(Quaternion turn, out Vector3 center)
+            {
+                return Reaches(turn, out center, out _);
+            }
+
+            /// <summary>Whether the limb reaches in as it is, and where across the first band it comes nearest the axis.</summary>
+            public bool Nearest(out Vector2 nearest)
+            {
+                return Reaches(Quaternion.identity, out _, out nearest);
+            }
+
+            private bool Reaches(Quaternion turn, out Vector3 center, out Vector2 nearest)
+            {
+                bool whole = _upperArm.sqrMagnitude > 0f;
+                Vector3 elbow = Pivot + (turn * _upperArm);
+                Vector3 wrist = elbow + (whole ? _forearm : turn * _forearm);
+                Vector3 tip = wrist + (whole ? _hand : turn * _hand);
+                for (int i = 0; i < PlacedBody.Count; i++)
+                {
+                    PlacedPart part = _hips[i];
+                    if ((_parts & (1 << i)) != 0
+                        && (part.HitsAnySide(elbow, wrist, _thickness.LowerRadius, out nearest) || part.HitsAnySide(wrist, tip, _thickness.HandRadius, out nearest)))
+                    {
+                        center = part.Center;
+                        return true;
+                    }
+                }
+
+                center = default;
+                nearest = default;
+                return false;
+            }
+        }
+
+        /// <summary>
+        /// One arm against the other's forearm and hand (not hand against hand): turned about the shoulder, the
+        /// upper arm carries the forearm and hand without turning them; with no upper arm, the forearm and hand
+        /// turn about the elbow.
+        /// </summary>
+        private readonly struct CrossTest : ITurnTest
+        {
+            private readonly Vector3 _upperArm;
+            private readonly Vector3 _forearm;
+            private readonly Vector3 _hand;
+            private readonly ArmShape _thickness;
+            private readonly Vector3 _otherElbow;
+            private readonly Vector3 _otherForearm;
+            private readonly Vector3 _otherHand;
+            private readonly ArmShape _otherThickness;
+
+            public CrossTest(Vector3 pivot, Vector3 upperArm, Vector3 forearm, Vector3 hand, ArmShape thickness, Vector3 otherElbow, Vector3 otherForearm, Vector3 otherHand, ArmShape otherThickness)
+            {
+                Pivot = pivot;
+                _upperArm = upperArm;
+                _forearm = forearm;
+                _hand = hand;
+                _thickness = thickness;
+                _otherElbow = otherElbow;
+                _otherForearm = otherForearm;
+                _otherHand = otherHand;
+                _otherThickness = otherThickness;
+            }
+
+            public Vector3 Pivot { get; }
+
+            public Vector3 Direction => _upperArm.sqrMagnitude > 0f ? _upperArm : _forearm;
+
+            public bool Hits(Quaternion turn, out Vector3 center)
+            {
+                center = _otherElbow + (_otherForearm * 0.5f);
+                return _upperArm.sqrMagnitude > 0f
+                    ? Crosses(Pivot + (turn * _upperArm), _forearm, _hand, _thickness, _otherElbow, _otherForearm, _otherHand, _otherThickness, CrossMarginMeters, otherHandTucked: true)
+                    : Crosses(Pivot, turn * _forearm, turn * _hand, _thickness, _otherElbow, _otherForearm, _otherHand, _otherThickness, CrossMarginMeters, otherHandTucked: true);
+            }
+        }
+
+        /// <summary>
+        /// Up to four parts of the body this frame: the head and the torso's parts (spine, chest, upper chest),
+        /// or the bands of the hips. A part the model lacks is the default.
+        /// </summary>
         private readonly struct PlacedBody
         {
             public const int Count = 4;
 
-            private readonly PlacedPart _head;
-            private readonly PlacedPart _spine;
-            private readonly PlacedPart _chest;
-            private readonly PlacedPart _upperChest;
+            private readonly PlacedPart _first;
+            private readonly PlacedPart _second;
+            private readonly PlacedPart _third;
+            private readonly PlacedPart _fourth;
 
-            public PlacedBody(PlacedPart head, PlacedPart spine, PlacedPart chest, PlacedPart upperChest)
+            public PlacedBody(PlacedPart first, PlacedPart second, PlacedPart third, PlacedPart fourth)
             {
-                _head = head;
-                _spine = spine;
-                _chest = chest;
-                _upperChest = upperChest;
+                _first = first;
+                _second = second;
+                _third = third;
+                _fourth = fourth;
             }
 
             public PlacedPart this[int index]
@@ -411,10 +854,10 @@ namespace VirtualVessel.Avatar
                 {
                     switch (index)
                     {
-                        case 0: return _head;
-                        case 1: return _spine;
-                        case 2: return _chest;
-                        default: return _upperChest;
+                        case 0: return _first;
+                        case 1: return _second;
+                        case 2: return _third;
+                        default: return _fourth;
                     }
                 }
             }
@@ -437,40 +880,6 @@ namespace VirtualVessel.Avatar
             public Vector3 Forearm { get; }
 
             public Vector3 Hand { get; }
-        }
-
-        /// <summary>Where the chain has reached: a bone's position, its rest position, and its rotation.</summary>
-        private readonly struct Chain
-        {
-            private readonly Vector3 _rest;
-
-            public Chain(Vector3 hips)
-                : this(hips, hips, Quaternion.identity)
-            {
-            }
-
-            private Chain(Vector3 at, Vector3 rest, Quaternion rotation)
-            {
-                At = at;
-                _rest = rest;
-                Rotation = rotation;
-            }
-
-            public Vector3 At { get; }
-
-            public Quaternion Rotation { get; }
-
-            /// <summary>The next bone on <paramref name="rotation"/>; the same place when the model lacks it.</summary>
-            public Chain Then(AvatarBodyShape shape, AvatarBone bone, Quaternion rotation)
-            {
-                if (!shape.Has(bone))
-                {
-                    return this;
-                }
-
-                Vector3 rest = shape.Rest(bone);
-                return new Chain(At + (Rotation * (rest - _rest)), rest, rotation);
-            }
         }
     }
 }

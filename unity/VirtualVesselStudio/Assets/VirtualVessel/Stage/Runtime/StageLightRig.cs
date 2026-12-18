@@ -2,7 +2,6 @@ using System;
 using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.Rendering;
-using VirtualVessel.UI.Lighting;
 
 namespace VirtualVessel.Stage
 {
@@ -103,7 +102,11 @@ namespace VirtualVessel.Stage
         {
             foreach (Light light in _lights)
             {
-                Destroy(light.gameObject);
+                // Leaving Play Mode destroys the scene's objects before the services are disposed.
+                if (light != null)
+                {
+                    Destroy(light.gameObject);
+                }
             }
 
             _lights.Clear();

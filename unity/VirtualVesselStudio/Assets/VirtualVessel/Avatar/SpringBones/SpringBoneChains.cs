@@ -26,6 +26,7 @@ namespace VirtualVessel.Avatar.SpringBones
         // Each moving joint with the values the format gave, which the user's tuning starts from, and the
         // part its chain belongs to.
         private readonly (Transform Joint, BlittableJointMutable Values, string Part)[] _joints;
+        private readonly HashSet<Transform> _moving;
         private SwayTuning _tuning = new SwayTuning();
         private bool _tuningPending;
 
@@ -42,6 +43,7 @@ namespace VirtualVessel.Avatar.SpringBones
                 .SelectMany(s => s.joints.Take(s.joints.Length - 1).Select(j => (j.Transform, j.Joint, SwayParts.KeyOf(PartName(s)))))
                 .ToArray();
             Parts = SwayParts.Of(springs.Where(s => s.joints.Length > 1).Select(PartName));
+            _moving = new HashSet<Transform>(_joints.Select(j => j.Joint));
             if (springs.Length > 0)
             {
                 _buffer = new FastSpringBoneBuffer(root, springs);
@@ -56,6 +58,12 @@ namespace VirtualVessel.Avatar.SpringBones
         public string Summary { get; }
 
         public bool HasSway => _joints.Length > 0;
+
+        /// <summary>Whether <paramref name="bone"/> is a joint the sway moves (avatar detailed design 7.6).</summary>
+        public bool Moves(Transform bone)
+        {
+            return bone != null && _moving.Contains(bone);
+        }
 
         public IReadOnlyList<string> Parts { get; }
 

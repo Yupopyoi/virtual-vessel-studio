@@ -337,6 +337,10 @@ namespace VirtualVessel.UI.Tests
             card.Scale.value = "2";
             Assert.That(_root.Settings.Current.UiScale, Is.EqualTo(2f), "The last step is 200%.");
             Assert.That(_root.Panel.scale, Is.EqualTo(UiPanelScale.PanelScale(2f, Screen.dpi, Screen.width, Screen.height)).Within(1e-5f), "The UI size, on the display scale fitted to the window.");
+
+            card.Scale.value = AppSettingsCard.AutoScaleId;
+            Assert.That(_root.Settings.Current.UiScale, Is.EqualTo(UiPanelScale.Auto), "Automatic is a choice of its own.");
+            Assert.That(_root.Panel.scale, Is.EqualTo(UiPanelScale.PanelScale(UiPanelScale.Auto, Screen.dpi, Screen.width, Screen.height)).Within(1e-5f));
         }
 
         [UnityTest]

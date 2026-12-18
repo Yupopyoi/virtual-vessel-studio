@@ -1086,43 +1086,15 @@ Applicationが異常終了した場合、外部Serviceだけが残る可能性�
 
 ## 4.36 内部責務分割
 
-概念的には以下の構成を想定する。
+責務は次の単位で分ける：
 
-```text
-ExternalServices/
-├─ Core/
-│  ├─ ServiceDescriptor
-│  ├─ ServiceState
-│  ├─ ServiceInstance
-│  └─ ServiceId
-│
-├─ Management/
-│  ├─ ExternalServiceManager
-│  ├─ ServiceRegistry
-│  ├─ ServiceLifecycleManager
-│  └─ ServiceRequestCoordinator
-│
-├─ Process/
-│  ├─ ExternalProcessRunner
-│  ├─ ProcessOwnership
-│  └─ ProcessResult
-│
-├─ Network/
-│  ├─ PortChecker
-│  └─ ServiceIdentityChecker
-│
-├─ Health/
-│  ├─ HealthChecker
-│  └─ ServiceHealth
-│
-├─ Adapters/
-│  ├─ VoxCpmServiceAdapter
-│  ├─ VoiceAnalysisServiceAdapter
-│  └─ FutureServiceAdapter
-│
-└─ Diagnostics/
-   └─ ExternalServiceDiagnostics
-```
+- 1回で終わるProcessの実行と、Processの木の管理（Job Object）
+- 引数の引用、許可された場所、終わり方の分類など、副作用のない判定
+- 常駐Serviceのライフサイクル（起動、既に動いているかの確認、Health Check、停止）。未実装
+- Portの相手が本物かの確認。未実装
+- 何をどう起動するかの指定。各機能のAdapter（Voice Labのスクリプトの呼び出し等）が持つ
+
+実際のClassとFolderは、[External Services詳細設計](../../detailed-design/external-services.md)16章を参照する。名前と構成はそちらに置き、ここでは責務の分け方だけを決める。
 
 なお、外部OSSのSource、venv、Version、Update等については13章のExternal Component管理機能へ分離する。
 

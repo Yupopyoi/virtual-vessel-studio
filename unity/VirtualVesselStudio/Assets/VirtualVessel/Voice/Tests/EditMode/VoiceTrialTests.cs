@@ -26,7 +26,7 @@ namespace VirtualVessel.Voice.Tests
                 string converted = Path.Combine(folder, "trial-x.wav");
                 File.WriteAllBytes(converted, WavFile.Write(samples, 48000));
                 var trial = new VoiceTrialService(new IdleLoop(), null, null, folder);
-                var tone = new UI.Voice.VoiceTone(0f, 0f, 6f, 0f);
+                var tone = new VoiceTone(0f, 0f, 6f, 0f);
 
                 // Off the main thread: the trial resumes on the context it started on, which a blocking wait here would hold.
                 string finished = System.Threading.Tasks.Task.Run(() => trial.FinishAsync(converted, tone, System.Threading.CancellationToken.None)).GetAwaiter().GetResult();

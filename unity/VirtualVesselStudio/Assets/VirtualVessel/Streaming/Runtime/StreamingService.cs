@@ -7,7 +7,6 @@ using VirtualVessel.Core.Time;
 using VirtualVessel.Diagnostics.Logging;
 using VirtualVessel.Diagnostics.Performance;
 using VirtualVessel.ProjectData.Credentials;
-using VirtualVessel.UI.Streaming;
 using VirtualVessel.Video;
 using VirtualVessel.Video.Recording;
 

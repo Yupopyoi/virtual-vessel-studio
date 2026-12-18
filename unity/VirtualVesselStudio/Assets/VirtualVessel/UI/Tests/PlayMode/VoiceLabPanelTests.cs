@@ -11,13 +11,14 @@ using UnityEngine.TestTools;
 using UnityEngine.UIElements;
 using VirtualVessel.Audio;
 using VirtualVessel.Core.Time;
+using VirtualVessel.Streaming;
 using VirtualVessel.UI.Controls;
 using VirtualVessel.UI.Screens;
-using VirtualVessel.UI.Recording;
-using VirtualVessel.UI.Streaming;
-using VirtualVessel.UI.Voice;
 using VirtualVessel.UI.VoiceLab;
 using Object = UnityEngine.Object;
+using VirtualVessel.Video.Recording;
+using VirtualVessel.Voice;
+using VirtualVessel.VoiceLab;
 
 namespace VirtualVessel.UI.Tests
 {
@@ -544,7 +545,7 @@ namespace VirtualVessel.UI.Tests
             var library = new FakeLibrary();
             library.Voices.Add(new VoiceLabVoiceRecord("voice-1", "Fuwari", "run-1", DateTimeOffset.UtcNow, 285, null));
             var trial = new FakeTrial();
-            _lab.KeptTones["voices/voice-1"] = new UI.Voice.VoiceTone(0f, 0f, 2f, 0f);
+            _lab.KeptTones["voices/voice-1"] = new VirtualVessel.Voice.VoiceTone(0f, 0f, 2f, 0f);
             yield return Build(new ScreenServices { VoiceLab = _lab, AudioPreview = _preview, VoiceLabLibrary = library, VoiceTrial = trial });
             VoiceLabScreen screen = Screen();
             screen.ShowTab(VoiceLabScreen.MadeTab);

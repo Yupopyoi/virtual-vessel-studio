@@ -81,7 +81,7 @@ flowchart TB
 | Contents of UI-specific settings (`ui-settings.json`) | UI |
 | Reading and writing settings files (schema version, atomic write, keeping unknown fields) | ProjectData |
 | Placement editing math (move, resize, snap, crop) | Core (`FrameEditMath`, no Unity dependency) |
-| Storing placement data (`FrameLayout`) and applying it to the stream video | Stage (when implemented). The UI requests changes through commands |
+| Storing placement data (`FrameLayout`) and applying it to the stream video | Stage (`StageService`, `stage-settings.json`). The UI requests changes through commands |
 | State and operations of each function | Each module. The UI only displays state and calls commands |
 
 ---
@@ -517,7 +517,7 @@ The delay and the position numbers are current defaults and may change. The numb
 | Language | Dropdown | The string tables' `displayName` (日本語, English) |
 | Palette | Dropdown | The palette names in `ThemeAssets` |
 | Background | Segmented | Dark, Light |
-| UI size | Dropdown (five or more choices) | 100%, 110%, 125%, 150%, 175%, 200% |
+| UI size | Dropdown (five or more choices) | Automatic, 100%, 110%, 125%, 150%, 175%, 200% |
 | Reduce motion | Dropdown (a long choice) | Match Windows settings, On (reduce motion), Off. "On" alone did not say what is on, so the brackets add it (user decision, 2026-11-22). The Help Hint says motion stops when Animation effects is off in Windows |
 | Developer Mode | Toggle | Shows the Diagnostics screen |
 
@@ -664,7 +664,7 @@ New notices go on the side nearest the corner: at the bottom for the bottom corn
 
 - PanelSettings use `ConstantPhysicalSize` (reference 96 DPI), so they follow the Windows display scale (125%, 150%, and so on). The `uiScale` setting is then applied through `scale`.
 - In a window too small for the display scale, the display scale is taken down until the window holds 1280 × 720 of layout, but not below 100% (`UiPanelScale`, a pure function; 2026-10-24). The user's `uiScale` still applies in full, because it is chosen to read more easily. On a 4K monitor at 225%, a Full HD window held only 853 × 480 of layout, and the setup screen's columns were squeezed until their text stood one character a line (the user's screenshot). Now that window is drawn at 150%, with 1280 × 720 of layout. `UiRoot` checks the window size every frame and logs only when the limit starts or stops applying. A panel drawn into a texture at a constant pixel size, as for the screenshots (7.10), fits the texture at 96 DPI, so the screenshots are unchanged.
-- This decides the smaller side of #35. Scaling the UI up with a large window is still open there.
+- "Automatic" (`uiScale` of 0, the default of a new settings file) makes the UI larger with a large window (#35, the user's decision, 2026-12-12). A 1920×1080 window is 100%, and a larger window is drawn larger by the same ratio (the smaller of the width and height ratios). It is not multiplied with the Windows display scale (fitted to the window as above); the larger of the two is used, so the Windows scale is never applied twice. For example, a 4K window is drawn at 200% at both 100% and 150% Windows scale, and at 225% stays at 225%. A Full HD window follows the display scale. A user who chose a size (a numeric `uiScale`) is unaffected.
 
 **"system" for reduced motion**
 
@@ -740,7 +740,7 @@ A development tool that writes the real UI's screens to PNG for the visual revie
   "language": "ja",
   "palette": "lavender",
   "background": "dark",
-  "uiScale": 1.0,
+  "uiScale": 0,
   "reducedMotion": "system",
   "fontSet": "NotoSans",
   "developerMode": false,
@@ -757,7 +757,7 @@ A development tool that writes the real UI's screens to PNG for the visual revie
 | `language` | `ja` if the OS language is Japanese, otherwise `en` | Only languages with a string table |
 | `palette` | `lavender` | |
 | `background` | `dark` | |
-| `uiScale` | `1.0` | 1.0, 1.1, 1.25, 1.5, 1.75, 2.0. 175% and 200% are for high-resolution monitors used without raising the Windows scale |
+| `uiScale` | `0` | 0 (automatic, 7.9), 1.0, 1.1, 1.25, 1.5, 1.75, 2.0. 0 was added in schema version 1 without a step: an older version of the application reads it as an unknown value and uses 1.0. A file that saved the former default of 1.0 stays at 1.0 |
 | `reducedMotion` | `system` | `system`, `on`, `off` |
 | `fontSet` | `NotoSans` | |
 | `developerMode` | `false` | |
@@ -955,7 +955,7 @@ This allows the results of operations to be checked thoroughly with EditMode tes
 
 **Boundary with Stage**
 
-The UI and Stage are connected through `IFrameSource` (UI module), which Stage implements for each video.
+The UI and Stage are connected through `IFrameSource` (Stage module), which Stage implements for each video; the UI references Stage to use it (system design 2.5).
 
 ```csharp
 public interface IFrameSource
@@ -1177,24 +1177,25 @@ Assets/VirtualVessel/
    │  ├─ UiRoot.cs, UiAssets.cs, UiApplicationService.cs, StartupProblemView.cs
    │  ├─ Controls/          shared components (including PopupMenu), UiServices, KeyedText, FocusRing, ReducedMotion, Ui   VirtualVessel.UI.Controls
    │  ├─ Icons/             IconName, IconLibrary, IconGeometry   VirtualVessel.UI.Icons
-   │  ├─ Frames/            IFrameSource, FrameCanvas, MediaFrame, FrameCanvasMath, FrameCommands, FrameHistory, LayerList, CursorService   VirtualVessel.UI.Frames
+   │  ├─ Frames/            FrameCanvas, MediaFrame, FrameCanvasMath, FrameCommands, FrameHistory, LayerList, CursorService   VirtualVessel.UI.Frames
    │  ├─ Binding/, Commands/ (IUiCommand, CommandRunner, DangerCommand)
-   │  ├─ Preview/           StreamPreview, IStreamPreviewSource, PreviewMath   VirtualVessel.UI.Preview
-   │  ├─ Lighting/          IStageLighting, StageLightIntensity (the contract Stage implements)   VirtualVessel.UI.Lighting
+   │  ├─ Preview/           StreamPreview, PreviewMath   VirtualVessel.UI.Preview
    │  ├─ Tooltips/          TooltipService, TooltipOptions, TooltipPlacement   VirtualVessel.UI.Tooltips
-   │  ├─ Dialogs/           DialogService, ConfirmDialog          VirtualVessel.UI.Dialogs
+│  ├─ Dialogs/           DialogService, ConfirmDialog, IFileDialog, WindowsFileDialog, WindowsFileExplorer, WindowsSystemSettings   VirtualVessel.UI.Dialogs
    │  ├─ Notifications/     NotificationService, Notice, WaitingCount, NotificationOptions, NotificationPolicy   VirtualVessel.UI.Notifications
    │  ├─ Theme/             ThemeService, FontService, FontSet, ThemeAssets, ThemeSettings
    │  ├─ Localization/      ILocalizer, Localizer, StringTemplate, StringTable, LocaleInfo, CommonStrings
    │  ├─ Credits/           CreditCatalog, CreditEntry, ICreditFiles, CreditFiles, CreditText (setup.md chapter 8)   VirtualVessel.UI.Credits
-   │  ├─ VoiceLab/          IVoiceLab, VoiceLabScreen and its steps, VoiceLabView (screens/voice-lab.md)   VirtualVessel.UI.VoiceLab
+   │  ├─ VoiceLab/          VoiceLabScreen and its steps, VoiceLabView (screens/voice-lab.md)   VirtualVessel.UI.VoiceLab
    │  ├─ Screens/           AppShell, ScreenHost, ScreenDefinition, IScreen, ScreenNavigation, ScreenStrings, PlaceholderScreen, ScreenServices, AppSettingsCard, CreditsCard, FaceTuningCard, DiagnosticsScreen, TrackingRecordingsCard, SkeletonCard, SkeletonView, SkeletonProjection, FaceCover, DiagnosticsFormat, ComponentGalleryScreen   VirtualVessel.UI.Screens
+│  ├─ Shortcuts/         IGlobalShortcuts, WindowsGlobalShortcuts, KeyChord, ShortcutButton, SoundEffectShortcuts (BGM and SE detailed design 8.3)
+│  ├─ StageEditing/      IStageViewPreferences, StageViewPanel (Stage detailed design)
+│  ├─ Voice/             VoiceToneKnobs (the voice finish knobs, shared by the Diagnostics screen and Voice Lab)
    │  └─ Settings/          UiSettings, UiSettingsResolver, UiSettingsService, UiSettingsPeek, SaveDebounce, SystemMotionPreference, DeveloperModeService   VirtualVessel.UI.Settings
    ├─ Styles/               components.uss (imports the USS of each part), Components/ USS of each part
    ├─ Theme/                design-tokens.json, ThemeAssets.asset, Generated/*.uss
    ├─ Fonts/                FontSet (NotoSans.asset)
    ├─ Strings/              ja.json, en.json
-   ├─ Uxml/                 screen UXML
    ├─ Editor/               ThemeGenerator, ThemeStyleSheetGenerator, ThemeColor, DesignTokens, UiAssetsUpdater, UiScreenshotCapture   VirtualVessel.UI.Editor
    ├─ UiAssets.asset, PanelSettings.asset, RuntimeTheme.tss
    └─ Tests/
@@ -1239,6 +1240,6 @@ Each step is one branch and includes its tests (CLAUDE.md 29.2).
 
 | Item | Planned handling |
 |---|---|
-| How Stage stores `FrameLayout` and applies it to the stream video | Stage detailed design |
+| How Stage stores `FrameLayout` and applies it to the stream video | Decided: [Stage detailed design](stage.md) (`stage-settings.json`, Stream Screen) |
 | Rotation (rotating a `MediaFrame`) | Consider when needed |
 | Specifications of each screen (`docs/<lang>/ui/screens/`) | When each screen is designed |

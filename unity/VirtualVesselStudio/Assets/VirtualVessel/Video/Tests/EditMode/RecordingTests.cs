@@ -5,7 +5,6 @@ using System.Threading;
 using NUnit.Framework;
 using VirtualVessel.Core.Lifecycle;
 using VirtualVessel.Core.Time;
-using VirtualVessel.UI.Recording;
 using VirtualVessel.Video.Recording;
 
 namespace VirtualVessel.Video.Tests

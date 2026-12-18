@@ -15,7 +15,7 @@ Out of scope: making voices ([Voice Lab detailed design](voice-lab.md)), a virtu
 | Microphone capture, the mix, the monitor, the stream bus | Audio |
 | Moving audio through a processing stage (`IAudioStage`) | Audio |
 | Passing blocks, conversion on and off, what to do on failure | Voice (`VoiceService`) |
-| The conversion (DSP, running the models) | Voice (`RvcVoiceConverter`) |
+| The conversion (DSP, running the models) | Voice (`IVoiceConverter`; RVC is `RvcStream`) |
 | Records of registered voices (add, list, rename, delete) | Voice (`IVoiceModelRepository`) |
 | Checking and loading registered voices | Voice (`VoiceModelLibrary`) |
 | Saving the chosen voice, pitch, and failure behavior | ProjectData (Voice Profile) |
@@ -25,8 +25,8 @@ Out of scope: making voices ([Voice Lab detailed design](voice-lab.md)), a virtu
 ## 3. Module Boundaries
 
 - `VirtualVessel.Voice` uses only `IAudioStage` from `VirtualVessel.Audio`. It does not call the native audio plugin.
-- The UI sees only `IVoiceConversion`, an interface placed in UI. Types from RVC, the models, and Inference Engine do not reach the UI.
-- Inference Engine's types stay inside `RvcVoiceConverter` (system design 9.12). Everything above sees only `IVoiceConverter` (system design 9.6).
+- The UI sees only `IVoiceConversion`, an interface Voice owns (system design 2.5). Types from RVC, the models, and Inference Engine do not reach the UI.
+- Inference Engine's types stay inside the RVC implementation (`RvcStream` and `VoiceLoader`, which makes it) (system design 9.12). Everything above (`VoiceService`, `VoiceWarmup`, `VoiceTrialService`) sees only `IVoiceConverter` (system design 9.6).
 - Registered voices work even if Voice Lab is broken (system design 13.23). Voice references neither VoiceLab nor ExternalServices.
 - Voice owns registered voices. VoiceLab hands a voice it made over through `IVoiceModelRepository.Add`, and renames and deletes through it too. References go one way, from VoiceLab to Voice (user's decision, 2026-11-08).
 
@@ -34,19 +34,20 @@ Out of scope: making voices ([Voice Lab detailed design](voice-lab.md)), a virtu
 
 | Class | Kind | Role |
 |---|---|---|
-| `IVoiceConversion` | Interface (UI) | State, chosen voice, pitch, on and off |
+| `IVoiceConversion` | Interface | State, chosen voice, pitch, on and off |
 | `VoiceService` | Class | Application Service: moves blocks along each frame and decides which voice runs |
-| `VoiceLoader` | Class | Loads a voice's models on the thread pool and makes its `RvcStream` on the main thread; reuses HuBERT and RMVPE (8.2) |
+| `VoiceLoader` | Class | Loads a voice's models on the thread pool and makes its conversion engine (`RvcStream`) on the main thread, handed over as an `IVoiceConverter`; reuses HuBERT and RMVPE (8.2) |
 | `VoiceWarmup` | Class | Primes and warms the next voice, and says when it can take over (8.2) |
 | `VoiceTrialService` | Class | Converts a recording with a given voice into a file to hear (`IVoiceTrial`; 8.5) |
-| `IVoiceConverter` | Interface | Abstraction of the conversion method (system design 9.6) |
-| `RvcVoiceConverter` | Class | The RVC v2 implementation; the prototype's `RvcStream` |
+| `IVoiceConverter` | Interface | Abstraction of the conversion engine (system design 9.6); issuing and collecting a block are separate (5) |
+| `RvcStream` | Class | The RVC v2 implementation (system design 9.6's `RvcVoiceConverter`) |
+| `VoiceConverters` | Static class | Uses every engine shares (converting one block and waiting, for warm-up) |
 | `RvcDsp` | Static class | Resampling, mel, F0, crossfade; no side effects |
 | `IVoiceModelRepository` | Interface | Records of registered voices: add (copies the files), get, list, rename, delete. CRUD follows system design 6.31 |
 | `VoiceModelStore` | Class | Its first implementation: a `model.json` per voice |
 | `VoiceModelLibrary` | Class | Checks and loads `VoiceModels` |
-| `VoiceModelManifest` | Class | The content of `voice.json` |
-| `VoiceActivation` | Class | Reads the activation state |
+| `VoiceModelRecord` | Class | The content of `model.json` |
+| `VoiceModelFiles` | Struct | The files one voice loads, and the median pitch from its `voice.json` |
 
 ## 5. Public API
 
@@ -55,38 +56,55 @@ Out of scope: making voices ([Voice Lab detailed design](voice-lab.md)), a virtu
 ```csharp
 public interface IVoiceConverter : IDisposable
 {
-    int BlockSamples { get; }                // 48 kHz, mono
-    TimeSpan AlgorithmDelay { get; }         // Delay apart from the block and the work
+    int BlockSamples { get; }                    // VoiceAudio.SampleRate (48 kHz), mono
+    int AlgorithmDelaySamples { get; }           // Delay apart from the block and the work
+    float Semitones { get; set; }                // From the next block
     bool IsBusy { get; }
-    void Start(ReadOnlySpan<float> input);   // Sends a block to the GPU. Main thread
-    bool Advance(Span<float> output);        // Moves along; true once output is ready. Never waits
-    void Reset();                            // Forgets the state at the join
-    VoiceTimings Timings { get; }            // Stage times of system design 9.10
+    bool CanStart { get; }
+    double IssueMs { get; }                      // Main-thread time of the last block, without waits
+    IReadOnlyList<string> TimingParts { get; }   // Names of the parts CopyTimings reports; per engine
+    void Start(ReadOnlySpan<float> input);       // Starts a block's work. Main thread
+    bool Advance(Span<float> output, bool wait); // Moves along; true once output is ready. wait only for warm-up and benchmarks
+    IEnumerator Prime();                         // Prepares a little each frame beside the voice converting (8.2)
+    void CopySettledPitch(Span<float> target);   // The input's pitch per 10 ms, for the automatic pitch match (8.4)
+    void CopyTimings(Span<double> milliseconds); // Time per part, into the caller's buffer
+    void Abandon();                              // Forgets a block on its way
 }
 
 public interface IVoiceConversion
 {
     IReadOnlyObservable<VoiceConversionState> State { get; }
     CrudResult<IReadOnlyList<VoiceConversionVoice>> ListVoices();  // ID, name, median pitch, usable
+    VoiceTone Tone { get; }                  // The finish on the converted voice (8.6)
+    CrudResult SetTone(VoiceTone tone);      // Applied at once and saved in the Voice Profile
     string VoiceId { get; }                  // The chosen voice; the prototype's is the empty string
     void SelectVoice(string voiceId);        // While converting, loads behind and takes over (8.2)
     void BeginTrial(string folder);          // Tries a voice not yet registered on the microphone; saves nothing (8.5)
     void EndTrial();                         // Puts the saved voice and pitch back
     string InUseVoiceId { get; }             // The voice for the stream as saved; a trial does not change it
     bool IsSwitching { get; }                // While the chosen voice gets ready
+    bool MutesMicrophone { get; }            // Whether a stopped conversion silences the microphone instead of passing the real voice (12)
     float Semitones { get; set; }            // The user's adjustment, added to the automatic shift when on
     bool AutoPitch { get; set; }             // Automatic pitch matching (8.4); on by default
     float AutoSemitones { get; }             // The automatic shift
     float UserPitchHz { get; }               // The user's measured median pitch; 0 until measured
     float VoicePitchHz { get; }              // The voice's median pitch; 0 when unknown
     void RemeasurePitch();                   // Measure again
+    bool GpuAvailable { get; }               // Whether a GPU usable for conversion is present
+    float LoadProgress { get; }              // How far the voice has loaded (0 to 1)
+    VoiceConversionStats Stats { get; }      // Block length, work time, count, dropped (Diagnostics screen)
     void SetEnabled(bool enabled);
+    Task<bool> PlayFileAsync(string path);   // Diagnostics screen: an audio file in place of the microphone
+    IReadOnlyList<string> FileExtensions { get; }
+    string FileName { get; }
+    (float Position, float Length) FileTime { get; }
+    void StopFile();
 }
 ```
 
 - The list reads the disk, so it is read when a screen opens (system design 6.31). Voices that cannot be used (6.1) are listed too, marked as not selectable.
 - With no voice chosen, the first usable voice in the list is used. The prototype's voice, when present, comes first.
-- Pitch and what to do on failure are added with the Voice Profile (6.2).
+- Pitch and what to do on failure are saved in the Voice Profile (6.2).
 
 ## 6. Data Model
 
@@ -152,20 +170,22 @@ The window is fixed at 1 s and the overlap at joins at 50 ms; neither is a setti
 
 ```mermaid
 stateDiagram-v2
-    [*] --> NotActivated
-    NotActivated --> Off : a voice is registered
+    [*] --> Unavailable
+    Unavailable --> Off : a voice is registered
     Off --> Loading : turned on
     Loading --> Running
     Loading --> Failed
     Running --> NoMicrophone : the microphone stopped
     NoMicrophone --> Running : it came back
     Running --> Failed : exception
+    Running --> PlayingFile : an audio file plays (Diagnostics screen)
+    PlayingFile --> Running : stopped, or it ended
     Running --> Off : turned off
     Failed --> Loading : retry
 ```
 
 - While off, no per-frame work is registered, so people who do not use it pay nothing.
-- A registered voice works without the Voice Lab environment. `NotActivated` means no voices, and nothing prepared to make one.
+- A registered voice works without the Voice Lab environment. `Unavailable` means no usable voice, or no microphone source.
 
 ## 8. Important Sequences
 
@@ -219,7 +239,7 @@ shift     = (when automatic is on) semitones + the user's adjustment
 
 ### 8.5 Trying with a recording
 
-Voice Lab's STEP 4 tries a voice just made with a recording (Voice Lab detailed design 8.3.4; user's decision, 2026-11-08). `IVoiceTrial`, an interface placed in UI, is implemented by `VoiceTrialService`.
+Voice Lab's STEP 4 tries a voice just made with a recording (Voice Lab detailed design 8.3.4; user's decision, 2026-11-08). `IVoiceTrial`, an interface Voice owns, is implemented by `VoiceTrialService`.
 
 ```text
 A voice's folder (a run's output just made, or a registered voice) and a recording
@@ -334,15 +354,17 @@ Assets/VirtualVessel/Voice/
 ├─ Runtime/
 │  ├─ VoiceService.cs, .Loading.cs (loading and switching voices), .Stream.cs (the real-time path)
 │  ├─ VoiceLoader.cs, VoiceWarmup.cs
-│  ├─ Conversion/   IVoiceConverter, RvcVoiceConverter, RvcDsp
-│  └─ Models/       IVoiceModelRepository, VoiceModelStore, VoiceModelLibrary, VoiceModelManifest
+│  ├─ IVoiceConversion.cs, IVoiceTrial.cs, VoiceTone.cs   The screen's interfaces and their types
+│  ├─ IVoiceConverter.cs   IVoiceConverter, VoiceAudio, VoiceConverters
+│  ├─ Rvc/          RvcStream, RvcDsp, SpeechAnchor
+│  └─ Models/       IVoiceModelRepository, VoiceModelStore, VoiceModelLibrary, VoiceModelRecord
 ├─ Editor/          VoiceModelImport (developers make the template)
 └─ Tests/
    ├─ EditMode/
    └─ Performance/  Runs in PlayMode
 ```
 
-The `VirtualVessel.Voice` asmdef references `VirtualVessel.Audio`, `VirtualVessel.Core`, `VirtualVessel.Diagnostics`, `VirtualVessel.ProjectData`, `VirtualVessel.UI`, and `Unity.InferenceEngine`.
+The `VirtualVessel.Voice` asmdef references `VirtualVessel.Audio`, `VirtualVessel.Core`, `VirtualVessel.Diagnostics`, `VirtualVessel.ProjectData`, and `Unity.InferenceEngine`. Not the UI.
 
 ## 17. Stages and Open Issues
 

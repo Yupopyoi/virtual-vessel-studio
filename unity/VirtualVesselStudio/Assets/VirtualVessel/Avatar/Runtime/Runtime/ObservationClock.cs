@@ -32,6 +32,10 @@ namespace VirtualVessel.Avatar
         private double _lastFrame = double.NaN;
         private double _interval = MotionTiming.MinInterval;
 
+        // The times of the latest observations, oldest first once full, for the average interval.
+        private readonly double[] _recent = new double[MotionTiming.IntervalSpan + 1];
+        private int _recentCount;
+
         /// <summary>When the newest observation was taken; NaN before the first.</summary>
         public double ObservedAt { get; private set; } = double.NaN;
 
@@ -53,7 +57,8 @@ namespace VirtualVessel.Avatar
 
         /// <summary>
         /// Takes an observation taken at <paramref name="timestamp"/>, arriving <paramref name="now"/>; the move
-        /// toward it takes the time since the one before (<see cref="MotionTiming.Interval"/>).
+        /// toward it takes the average time between the latest ones (<see cref="MotionTiming.Interval"/>);
+        /// a <paramref name="fresh"/> one starts the count again.
         /// </summary>
         /// <remarks>
         /// The move starts from what the last frame showed, so it is timed from that frame: timed from this
@@ -62,7 +67,19 @@ namespace VirtualVessel.Avatar
         /// </remarks>
         public void Arrive(bool fresh, double timestamp, double now)
         {
-            _interval = MotionTiming.Interval(fresh, timestamp, ObservedAt);
+            if (fresh)
+            {
+                _recentCount = 0;
+            }
+
+            if (_recentCount == _recent.Length)
+            {
+                Array.Copy(_recent, 1, _recent, 0, _recent.Length - 1);
+                _recentCount--;
+            }
+
+            _recent[_recentCount++] = timestamp;
+            _interval = MotionTiming.Interval(fresh, timestamp, _recent[0], _recentCount - 1);
             ObservedAt = timestamp;
             _arrivedAt = fresh || double.IsNaN(_lastFrame) ? now : _lastFrame;
         }

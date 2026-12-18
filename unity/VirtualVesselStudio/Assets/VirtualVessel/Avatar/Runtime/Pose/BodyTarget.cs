@@ -23,15 +23,17 @@ namespace VirtualVessel.Avatar
     /// What an observation saw of one arm, per the avatar's own side (avatar detailed design 7.2): the
     /// upper arm (shoulder and elbow), the forearm (the wrist too, so it points where it is seen), and
     /// whether the wrist is inside the camera image, seen or hidden there (behind the head, for example).
-    /// A forearm whose wrist is out of the image goes back to straight.
+    /// A forearm whose wrist is out of the image goes back to straight. And whether the elbow or wrist is
+    /// below the image, where an arm lowered out of it goes.
     /// </summary>
     public readonly struct ArmView : IEquatable<ArmView>
     {
-        public ArmView(bool seen, bool forearmSeen, bool wristInView)
+        public ArmView(bool seen, bool forearmSeen, bool wristInView, bool belowImage = false)
         {
             Seen = seen;
             ForearmSeen = forearmSeen;
             WristInView = wristInView;
+            BelowImage = belowImage;
         }
 
         public bool Seen { get; }
@@ -40,9 +42,11 @@ namespace VirtualVessel.Avatar
 
         public bool WristInView { get; }
 
+        public bool BelowImage { get; }
+
         public bool Equals(ArmView other)
         {
-            return Seen == other.Seen && ForearmSeen == other.ForearmSeen && WristInView == other.WristInView;
+            return Seen == other.Seen && ForearmSeen == other.ForearmSeen && WristInView == other.WristInView && BelowImage == other.BelowImage;
         }
 
         public override bool Equals(object obj)
@@ -52,12 +56,12 @@ namespace VirtualVessel.Avatar
 
         public override int GetHashCode()
         {
-            return (Seen ? 1 : 0) | (ForearmSeen ? 2 : 0) | (WristInView ? 4 : 0);
+            return (Seen ? 1 : 0) | (ForearmSeen ? 2 : 0) | (WristInView ? 4 : 0) | (BelowImage ? 8 : 0);
         }
 
         public override string ToString()
         {
-            return $"arm {Seen}, forearm {ForearmSeen}, wrist in view {WristInView}";
+            return $"arm {Seen}, forearm {ForearmSeen}, wrist in view {WristInView}, below the image {BelowImage}";
         }
     }
 

@@ -1,7 +1,9 @@
 using System;
 using System.Collections.Generic;
+using System.Globalization;
 using System.Linq;
 using UnityEngine.UIElements;
+using VirtualVessel.Avatar;
 using VirtualVessel.Capture;
 using VirtualVessel.Diagnostics.Performance;
 using VirtualVessel.Tracking;
@@ -31,6 +33,7 @@ namespace VirtualVessel.UI.Screens
 
         private readonly ITrackingSource _tracking;
         private readonly ICaptureDeviceSource _camera;
+        private readonly IAvatarService _avatars;
         private readonly KeyedText _problemText;
         private readonly Label _problem;
         private readonly Label _noVideo;
@@ -38,10 +41,12 @@ namespace VirtualVessel.UI.Screens
         private readonly Label _load;
         private ILocalizer _localizer;
 
-        public TrackingCard(ITrackingSource tracking, ICaptureDeviceSource camera)
+        /// <param name="avatars">The avatars, for how much the one on the stream shakes; null shows "—".</param>
+        public TrackingCard(ITrackingSource tracking, ICaptureDeviceSource camera, IAvatarService avatars = null)
         {
             _tracking = tracking ?? throw new ArgumentNullException(nameof(tracking));
             _camera = camera ?? throw new ArgumentNullException(nameof(camera));
+            _avatars = avatars;
             AddToClassList(UssClass);
             AddToClassList(CaptureSourceCard.UssClass);
             Card card = Ui.Card(TrackingStrings.Title);
@@ -166,6 +171,16 @@ namespace VirtualVessel.UI.Screens
             return ($"{load.FramesPerSecond:0}", $"{trackedPerSecond:0}", $"{load.CpuPercent:0}%", gpu);
         }
 
+        /// <summary>
+        /// How much the avatar shook, its most shaking part, such as "0.4 mm", or "—" when not measured
+        /// (avatar detailed design 11). Numbers and units only, the same in every language. Pure.
+        /// </summary>
+        public static string ShakeText(AvatarShake shake)
+        {
+            float largest = shake.Largest;
+            return float.IsNaN(largest) ? "—" : string.Format(CultureInfo.InvariantCulture, "{0:0.0} mm", largest);
+        }
+
         /// <summary>The parts tracked for the switches of the face, the body, and both hands. Pure.</summary>
         public static TrackingRegions RegionsOf(bool face, bool body, bool hands)
         {
@@ -222,7 +237,8 @@ namespace VirtualVessel.UI.Screens
         private void ShowLoad(AppLoad load)
         {
             (string fps, string rate, string cpu, string gpu) = LoadValues(load, _tracking.ObservationsPerSecond);
-            _load.text = _localizer?.Get(TrackingStrings.Load, ("fps", fps), ("rate", rate), ("cpu", cpu), ("gpu", gpu)) ?? $"{fps} fps · {rate} · CPU {cpu} · GPU {gpu}";
+            string shake = ShakeText(_avatars?.Shake ?? AvatarShake.None);
+            _load.text = _localizer?.Get(TrackingStrings.Load, ("fps", fps), ("rate", rate), ("cpu", cpu), ("gpu", gpu), ("shake", shake)) ?? $"{fps} fps · {rate} · CPU {cpu} · GPU {gpu} · {shake}";
         }
 
         /// <summary>The smoothing level a slider value stands for: the nearest whole level, kept within the levels. Pure.</summary>

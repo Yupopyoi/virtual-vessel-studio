@@ -12,6 +12,100 @@ namespace VirtualVessel.Avatar.Tests
         private static readonly Quaternion s_palmDown = Quaternion.LookRotation(Vector3.right, Vector3.up);
 
         [Test]
+        public void TouchingHands_LeanSoTheirFingertipsMeetInDepth_WhereTheArmsPutTheWrists()
+        {
+            // Half of a heart each, the fingers up and in, leaned alike; the left wrist placed 0.06 m nearer the camera.
+            Quaternion left = Quaternion.FromToRotation(PoseRetargeting.RestDirection(true), new Vector3(0.5f, 0.85f, 0.1f).normalized);
+            Quaternion right = Quaternion.FromToRotation(PoseRetargeting.RestDirection(false), new Vector3(-0.5f, 0.85f, 0.1f).normalized);
+            var leftWrist = new Vector3(-0.09f, 1.1f, 0.26f);
+            var rightWrist = new Vector3(0.09f, 1.1f, 0.2f);
+            const float reach = 0.12f;
+
+            (Quaternion l, Quaternion r) = HandRetargeting.FingertipsMeet(left, right, leftWrist, rightWrist, reach, 1f);
+            Vector3 lf = l * PoseRetargeting.RestDirection(true);
+            Vector3 rf = r * PoseRetargeting.RestDirection(false);
+            Assert.That(leftWrist.z + (reach * lf.z), Is.EqualTo(rightWrist.z + (reach * rf.z)).Within(1e-4f), "The fingertips at one depth.");
+            Assert.That(lf.z, Is.LessThan(0f), "The nearer hand leans back.");
+            Assert.That(rf.z, Is.GreaterThan(0.1f), "The farther one forward.");
+            Assert.That(Vector2.Angle(new Vector2(lf.x, lf.y), new Vector2(0.5f, 0.85f)), Is.LessThan(0.1f), "Across and up kept.");
+            Assert.That(Quaternion.Angle(l, left), Is.EqualTo(Vector3.Angle(left * PoseRetargeting.RestDirection(true), lf)).Within(0.1f), "Turned only to lean.");
+
+            (Quaternion half, _) = HandRetargeting.FingertipsMeet(left, right, leftWrist, rightWrist, reach, 0.5f);
+            Assert.That(Quaternion.Angle(half, left), Is.EqualTo(Quaternion.Angle(l, left) * 0.5f).Within(0.1f), "As far as the weight.");
+            Assert.That(HandRetargeting.FingertipsMeet(left, right, leftWrist, rightWrist, reach, 0f).Left, Is.EqualTo(left), "Not touching.");
+
+            // Wrists far apart in depth: the lean is held to the limit.
+            (l, _) = HandRetargeting.FingertipsMeet(left, right, leftWrist + new Vector3(0f, 0f, 0.5f), rightWrist, reach, 1f);
+            Assert.That((l * PoseRetargeting.RestDirection(true)).z, Is.EqualTo(-HandRetargeting.MaxMeetingLean).Within(1e-4f));
+        }
+
+        [Test]
+        public void TouchingFingertips_AreBroughtTogether_EachWristMovingHalfTheWay_AtMostSoFar()
+        {
+            var leftTip = new Vector3(-0.02f, 1.2f, 0.3f);
+            var rightTip = new Vector3(0.02f, 1.21f, 0.33f);
+            Vector3 by = HandRetargeting.TipsTogether(leftTip, rightTip, 0.1f, 1f);
+            Assert.That(Vector3.Distance(leftTip + by, rightTip - by), Is.LessThan(1e-6f), "They meet.");
+
+            Vector3 half = HandRetargeting.TipsTogether(leftTip, rightTip, 0.1f, 0.5f);
+            Assert.That(Vector3.Distance(half, by * 0.5f), Is.LessThan(1e-6f), "As far as the weight.");
+            Assert.That(HandRetargeting.TipsTogether(leftTip, rightTip, 0.01f, 1f).magnitude, Is.EqualTo(0.01f).Within(1e-6f), "At most so far.");
+            Assert.That(HandRetargeting.TipsTogether(leftTip, rightTip, 0.1f, 0f), Is.EqualTo(Vector3.zero), "Not meeting.");
+        }
+
+        [Test]
+        public void AHandTurnsForItsThumb_TheWayThePersonsIs_AtMostSoFar()
+        {
+            // The model's thumb tip straight below its index tip; the person's down and to the right.
+            Vector2 apart = new Vector2(0f, -0.05f);
+            float turn = HandRetargeting.ThumbTurn(apart, new Vector2(0.2f, -0.5f), 45f);
+            Assert.That(turn, Is.EqualTo(Vector2.SignedAngle(Vector2.down, new Vector2(0.2f, -0.5f))).Within(0.01f));
+            Assert.That(turn, Is.GreaterThan(0f), "Counterclockwise as the camera sees it.");
+            Assert.That(HandRetargeting.ThumbTurn(apart, new Vector2(0.5f, -0.2f), 25f), Is.EqualTo(25f), "At most so far.");
+            Assert.That(HandRetargeting.ThumbTurn(apart, new Vector2(0.1f, 0f), 25f), Is.EqualTo(0f), "The person's too near to tell.");
+        }
+
+        [Test]
+        public void AHeldTurn_StaysWhileTheTargetShakes_AndFollowsItFurther()
+        {
+            Assert.That(HandRetargeting.Held(float.NaN, 12f, 4f), Is.EqualTo(12f), "Nothing held: the target.");
+            Assert.That(HandRetargeting.Held(12f, 15f, 4f), Is.EqualTo(12f), "A shake within the band.");
+            Assert.That(HandRetargeting.Held(12f, 9f, 4f), Is.EqualTo(12f), "Either way.");
+            Assert.That(HandRetargeting.Held(12f, 20f, 4f), Is.EqualTo(16f), "Dragged along, the band behind.");
+            Assert.That(HandRetargeting.Held(12f, 2f, 4f), Is.EqualTo(6f), "Back the other way.");
+        }
+
+        [Test]
+        public void AHandsTurnForItsThumb_IsHeld_AndChangesAtALimitedRate()
+        {
+            float band = HandRetargeting.ThumbTurnHoldDegrees;
+            float rate = HandRetargeting.ThumbTurnPerSecond;
+            Assert.That(HandRetargeting.HeldTurn(float.NaN, 20f, 0.1f), Is.EqualTo(20f), "Nothing held: the target.");
+            Assert.That(HandRetargeting.HeldTurn(10f, 10f + (band * 0.5f), 0.1f), Is.EqualTo(10f), "A shake within the band.");
+            Assert.That(HandRetargeting.HeldTurn(0f, -25f, 0.1f), Is.EqualTo(-rate * 0.1f).Within(1e-4f), "A swing goes at the rate.");
+            Assert.That(HandRetargeting.HeldTurn(0f, 25f, 10f), Is.EqualTo(25f - band).Within(1e-4f), "In time it reaches the band behind.");
+        }
+
+        [Test]
+        public void AHandBentPastWhatAWristCan_IsHeldAtTheLimit()
+        {
+            // The forearm hanging, the palm read pointing up: bent 180° as read.
+            var body = new BodyTarget();
+            body[UpperBodyBone.LeftLowerArm] = Quaternion.FromToRotation(PoseRetargeting.RestDirection(true), Vector3.down);
+            Quaternion up = Quaternion.LookRotation(new Vector3(0.1f, 1f, 0.2f), Vector3.back);
+            HandRetargeting.Apply(ArmSide.Left, up, 1f, body);
+            Vector3 forearm = body[UpperBodyBone.LeftLowerArm] * PoseRetargeting.RestDirection(true);
+            Vector3 fingers = body[UpperBodyBone.LeftHand] * PoseRetargeting.RestDirection(true);
+            Assert.That(Vector3.Angle(forearm, fingers), Is.EqualTo(HandRetargeting.MaxWristBendDegrees).Within(0.5f));
+
+            // Within the limit, as read.
+            Quaternion hand = Quaternion.FromToRotation(Vector3.right, new Vector3(1f, 1f, 0f));
+            Assert.That(HandRetargeting.WithinBend(hand, Vector3.right, Vector3.right, HandRetargeting.MaxWristBendDegrees), Is.EqualTo(hand));
+            Quaternion far = Quaternion.FromToRotation(Vector3.right, new Vector3(-1f, 0.2f, 0f));
+            Assert.That(Vector3.Angle(Vector3.right, HandRetargeting.WithinBend(far, Vector3.right, Vector3.right, 100f) * Vector3.right), Is.EqualTo(100f).Within(0.1f));
+        }
+
+        [Test]
         public void APalmDown_IsTheReferencePose()
         {
             var arm = new BodyTarget();
@@ -66,6 +160,24 @@ namespace VirtualVessel.Avatar.Tests
             Assert.That(HandRetargeting.Split(360f - HandRetargeting.WrapDegrees - 0.01f).Forearm, Is.EqualTo(HandRetargeting.Split(-HandRetargeting.WrapDegrees + 0.01f).Forearm).Within(0.1f), "No jump at the wrap.");
             Assert.That(HandRetargeting.Split(60f), Is.EqualTo((60f, 0f)), "Within the reach, all on the forearm.");
             Assert.That(HandRetargeting.Split(150f), Is.EqualTo((90f, 60f)), "Past it, left out.");
+        }
+
+        [Test]
+        public void BendingTheWristUpOrDown_DoesNotChangeTheTwist()
+        {
+            // The right forearm along +X; the palm turned up 60°, then the wrist bent about the line across
+            // the palm (the palm's own X) up to 100° either way: only the twist turns the palm about the forearm.
+            Quaternion lower = Quaternion.identity;
+            Quaternion twisted = Quaternion.AngleAxis(-60f, Vector3.right) * s_palmDown;
+            foreach (float bend in new[] { -100f, -60f, 0f, 60f, 100f })
+            {
+                Quaternion bent = twisted * Quaternion.AngleAxis(bend, Vector3.right);
+                Assert.That(HandRetargeting.Twist(false, lower, bent), Is.EqualTo(60f).Within(0.1f), $"Bent {bend}°.");
+            }
+
+            // Turned sideways until the line across the palm lies along the forearm, there is no twist to read.
+            Quaternion sideways = s_palmDown * Quaternion.AngleAxis(90f, Vector3.up);
+            Assert.That(HandRetargeting.Twist(false, lower, sideways), Is.EqualTo(0f).Within(0.1f));
         }
 
         [Test]
@@ -127,6 +239,31 @@ namespace VirtualVessel.Avatar.Tests
             AssertSame(motion.RightPalm, s_palmDown, "Starts from the palm seen again.");
             motion.Update(frame, mirror: false, now: 3.4);
             Assert.That(motion.RightPresence, Is.EqualTo(1f), "Back in 0.2 s.");
+        }
+
+        [Test]
+        public void ALostHand_IsCarriedByItsForearm_AndASeenOneIsNot()
+        {
+            var frame = new TrackingFrame();
+            var motion = new HandMotion();
+            var body = new BodyTarget();
+            Quaternion palmUp = Quaternion.LookRotation(Vector3.right, Vector3.down);
+            Hand(frame.RightHand, palmUp, 1.0);
+            motion.Update(frame, mirror: false, now: 1.0);
+            motion.FollowForearms(body);
+            motion.Update(frame, mirror: false, now: 1.3);
+            body[UpperBodyBone.RightLowerArm] = Quaternion.AngleAxis(30f, Vector3.forward);
+            motion.FollowForearms(body);
+            AssertSame(motion.RightPalm, palmUp, "Seen: as tracked.");
+
+            frame.RightHand.Status = TrackingStatus.Lost;
+            Quaternion swing = Quaternion.AngleAxis(-70f, Vector3.forward);
+            motion.Update(frame, mirror: false, now: 1.35);
+            body[UpperBodyBone.RightLowerArm] = swing * body[UpperBodyBone.RightLowerArm];
+            motion.FollowForearms(body);
+            AssertSame(motion.RightPalm, swing * palmUp, "Lost: turned with the forearm.");
+            motion.Update(frame, mirror: false, now: 1.4);
+            AssertSame(motion.RightPalm, swing * palmUp, "And held there.");
         }
 
         [Test]

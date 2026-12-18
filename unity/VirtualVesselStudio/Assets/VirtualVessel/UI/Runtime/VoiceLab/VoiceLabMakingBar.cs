@@ -1,6 +1,7 @@
 using System;
 using UnityEngine.UIElements;
 using VirtualVessel.UI.Controls;
+using VirtualVessel.VoiceLab;
 
 namespace VirtualVessel.UI.VoiceLab
 {

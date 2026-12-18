@@ -34,6 +34,29 @@ namespace VirtualVessel.UI.Tests
         }
 
         [Test]
+        public void TheAutomaticSize_GrowsWithTheWindowFrom1080p_WithoutMultiplyingTheDisplayScale()
+        {
+            float auto = UiPanelScale.Auto;
+            Assert.That(UiPanelScale.Drawn(auto, 96f, 3840, 2160), Is.EqualTo(2f).Within(1e-4f), "4K at 100%: as Full HD.");
+            Assert.That(UiPanelScale.Drawn(auto, 144f, 3840, 2160), Is.EqualTo(2f).Within(1e-4f), "4K at 150%: the window's 200% is larger.");
+            Assert.That(UiPanelScale.Drawn(auto, 216f, 3840, 2160), Is.EqualTo(2.25f).Within(1e-4f), "4K at 225%: Windows' scale is larger, and not doubled.");
+            Assert.That(UiPanelScale.Drawn(auto, 96f, 1920, 1080), Is.EqualTo(1f), "Full HD at 100%.");
+            Assert.That(UiPanelScale.Drawn(auto, 144f, 1920, 1080), Is.EqualTo(1.5f).Within(1e-4f), "Full HD at 150%: the display scale.");
+            Assert.That(UiPanelScale.Drawn(auto, 96f, 5120, 1440), Is.EqualTo(1440f / 1080f).Within(1e-4f), "A wide window grows by its height.");
+            Assert.That(UiPanelScale.Drawn(auto, 216f, 1920, 1080), Is.EqualTo(1.5f).Within(1e-4f), "A small window still keeps the least layout.");
+            Assert.That(UiPanelScale.Drawn(auto, 144f, 0, 0), Is.EqualTo(1.5f).Within(1e-4f), "No window size yet: the display scale.");
+        }
+
+        [Test]
+        public void TheRequestedSize_IsWhatTheWindowMayLimit()
+        {
+            Assert.That(UiPanelScale.Requested(UiPanelScale.Auto, 216f), Is.EqualTo(2.25f).Within(1e-4f));
+            Assert.That(UiPanelScale.Requested(1.5f, 144f), Is.EqualTo(2.25f).Within(1e-4f));
+            Assert.That(UiPanelScale.IsAuto(0f), Is.True);
+            Assert.That(UiPanelScale.IsAuto(1f), Is.False);
+        }
+
+        [Test]
         public void ThePanelScale_IsTheDrawnSize_OverTheDisplayScaleThePanelAlreadyApplies()
         {
             Assert.That(UiPanelScale.PanelScale(1f, 216f, 1920, 1080), Is.EqualTo(1.5f / 2.25f).Within(1e-4f));

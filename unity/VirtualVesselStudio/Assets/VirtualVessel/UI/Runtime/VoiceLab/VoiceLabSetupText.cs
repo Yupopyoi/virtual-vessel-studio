@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Globalization;
 using VirtualVessel.UI.Controls;
 using VirtualVessel.UI.Localization;
+using VirtualVessel.VoiceLab;
 
 namespace VirtualVessel.UI.VoiceLab
 {

@@ -3,9 +3,10 @@ using System.Threading.Tasks;
 using UnityEngine.UIElements;
 using VirtualVessel.ProjectData.Records;
 using VirtualVessel.UI.Controls;
-using VirtualVessel.UI.Voice;
 using VirtualVessel.UI.Localization;
 using VirtualVessel.UI.Binding;
+using VirtualVessel.Voice;
+using VirtualVessel.VoiceLab;
 
 namespace VirtualVessel.UI.VoiceLab
 {

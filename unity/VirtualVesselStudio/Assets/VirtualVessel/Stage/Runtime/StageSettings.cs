@@ -2,7 +2,6 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using VirtualVessel.Core.Geometry;
-using VirtualVessel.UI.Lighting;
 
 namespace VirtualVessel.Stage
 {

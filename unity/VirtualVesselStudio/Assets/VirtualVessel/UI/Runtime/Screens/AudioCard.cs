@@ -4,7 +4,6 @@ using System.Linq;
 using UnityEngine.UIElements;
 using VirtualVessel.Audio;
 using VirtualVessel.UI.Binding;
-using VirtualVessel.UI.Commands;
 using VirtualVessel.UI.Controls;
 using VirtualVessel.UI.Dialogs;
 using VirtualVessel.UI.Icons;

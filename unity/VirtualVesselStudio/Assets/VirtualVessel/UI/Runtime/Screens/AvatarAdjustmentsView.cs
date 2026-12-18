@@ -9,8 +9,9 @@ namespace VirtualVessel.UI.Screens
 {
     /// <summary>
     /// The parts of the avatar card for the avatar on the stream that the user can change
-    /// (<see cref="IAvatarService.Adjustments"/>; setup.md 5): the sway of its hair and clothes, and which
-    /// clip each expression shows. Each section shows only when the avatar offers it.
+    /// (<see cref="IAvatarService.Adjustments"/>; setup.md 5): how much it moves while standing still, the
+    /// sway of its hair and clothes, and which clip each expression shows. Each section but the first shows
+    /// only when the avatar offers it.
     /// </summary>
     public sealed class AvatarAdjustmentsView : VisualElement
     {
@@ -30,6 +31,7 @@ namespace VirtualVessel.UI.Screens
         };
 
         private readonly IAvatarService _avatars;
+        private readonly VisualElement _motion;
         private readonly VisualElement _sway;
         private readonly VisualElement _swayPart;
         private SwayTuning _shownSway = new SwayTuning();
@@ -41,6 +43,13 @@ namespace VirtualVessel.UI.Screens
         {
             _avatars = avatars ?? throw new ArgumentNullException(nameof(avatars));
             AddToClassList(UssClass);
+
+            // Every avatar moves while standing still, so this section shows for each one.
+            _motion = Section(AvatarStrings.Motion, AvatarStrings.MotionHelp);
+            Breathing = MotionSlider(AvatarStrings.MotionBreathing, AvatarStrings.MotionBreathingHelp);
+            Shift = MotionSlider(AvatarStrings.MotionShift, AvatarStrings.MotionShiftHelp);
+            Follow = MotionSlider(AvatarStrings.MotionFollow, AvatarStrings.MotionFollowHelp);
+            Add(_motion);
 
             _sway = Section(AvatarStrings.Sway, AvatarStrings.SwayHelp);
             Softness = Slider(AvatarStrings.SwaySoftness, AvatarStrings.SwaySoftnessHelp, value => SetSway(value, Weight.value));
@@ -75,6 +84,15 @@ namespace VirtualVessel.UI.Screens
             Add(Look);
             Show(null);
         }
+
+        /// <summary>How much the avatar breathes, in percent.</summary>
+        public ValueSlider Breathing { get; }
+
+        /// <summary>How much the avatar shifts its weight between the feet, in percent.</summary>
+        public ValueSlider Shift { get; }
+
+        /// <summary>How much the hips follow the torso, in percent.</summary>
+        public ValueSlider Follow { get; }
 
         public ValueSlider Softness { get; }
 
@@ -114,6 +132,14 @@ namespace VirtualVessel.UI.Screens
         public void Show(AvatarAdjustments adjustments)
         {
             Look?.Show(adjustments);
+            _motion.style.display = adjustments != null ? DisplayStyle.Flex : DisplayStyle.None;
+            if (adjustments != null)
+            {
+                Breathing.SetValueWithoutNotify(adjustments.Idle.Breathing * PercentPerUnit);
+                Shift.SetValueWithoutNotify(adjustments.Idle.Shift * PercentPerUnit);
+                Follow.SetValueWithoutNotify(adjustments.Idle.Follow * PercentPerUnit);
+            }
+
             bool sway = adjustments != null && adjustments.HasSway;
             _sway.style.display = sway ? DisplayStyle.Flex : DisplayStyle.None;
             if (sway)
@@ -176,6 +202,26 @@ namespace VirtualVessel.UI.Screens
             PartSoftness.SetValueWithoutNotify(own.Softness * PercentPerUnit);
             PartWeight.SetValueWithoutNotify(own.Weight * PercentPerUnit);
             PartReset.SetEnabled(!own.IsNeutral);
+        }
+
+        private ValueSlider MotionSlider(string labelKey, string helpKey)
+        {
+            ValueSlider slider = Ui.Slider(labelKey, 0f, IdlePose.MaxAmount * PercentPerUnit, "%");
+            slider.HelpKey = helpKey;
+            slider.Step = 10f;
+            slider.RegisterValueChangedCallback(_ => SetIdle());
+            _motion.Add(slider);
+            return slider;
+        }
+
+        private void SetIdle()
+        {
+            _avatars.SetIdle(new IdleTuning
+            {
+                Breathing = Breathing.value / PercentPerUnit,
+                Shift = Shift.value / PercentPerUnit,
+                Follow = Follow.value / PercentPerUnit,
+            });
         }
 
         private void SetSway(float softness, float weight)

@@ -277,27 +277,15 @@ For external components that use Python, the **developer execution environment**
 
 Developers can run and test each component directly from source using native Python + `venv`.
 
-As a rule, environments are separated per external component and per version.
-
-Conceptually, the structure is as follows.
+Environments are separated per external component when their dependencies are incompatible. Currently RVC training and VoxCPM2 generation both run in one environment ([Voice Lab detailed design](../../detailed-design/voice-lab.md) 8.5, decision of 2026-11-03).
 
 ```text
-Development/
-├─ RVC/
-│  └─ <Version>/
-│     ├─ source/
-│     └─ .venv/
-│
-├─ VoxCPM2/
-│  └─ <Version>/
-│     ├─ source/
-│     └─ .venv/
-│
-└─ VoiceAnalysis/
-   └─ <Version>/
-      ├─ source/
-      └─ .venv/
+services/voice-lab/
+├─ pyproject.toml, uv.lock
+└─ train.py, export_voice.py, generate.py, timbre.py
 ```
+
+The environment is built from `uv.lock` (13.7).
 
 Dependencies are managed by explicit definitions such as `pyproject.toml`, requirements files, and lock files, and do not depend on an unpinned global environment.
 
@@ -646,21 +634,20 @@ Therefore, SQLite is limited to management information.
 
 A dedicated management directory is created for each training run.
 
-Conceptual example:
-
 ```text
 TrainingRuns/
 └─ <RunId>/
     ├─ run.json
-    ├─ logs/
-    ├─ checkpoints/
-    ├─ output/
-    │  ├─ model.pth
-    │  └─ model.index
-    └─ diagnostics/
+    ├─ requests/, logs/
+    ├─ speech/, speech-edited/
+    ├─ train/voice.pth
+    └─ output/
+       ├─ voice.sentis
+       ├─ voice.spk
+       └─ voice.json
 ```
 
-If this differs from RVC's own output directory, the required artifacts are collected or copied into the system-managed area after training ends.
+If this differs from RVC's own output directory, the required artifacts are collected or copied into the system-managed area after training ends. The artifacts in `output/` are exported in a form streaming can use (such as `.sentis`). The contents of each folder are decided in the [Voice Lab detailed design](../../detailed-design/voice-lab.md).
 
 ### Rationale
 
@@ -969,49 +956,16 @@ General users are presented with information needed for recovery, and OSS develo
 
 ## 13.25 Internal Division of Responsibilities
 
-Conceptually, the following structure is assumed.
+Responsibilities are divided into:
 
-```text
-VoiceLab/
-├─ Core/
-│  ├─ TrainingRun
-│  ├─ TrainingState
-│  └─ DatasetProfile
-│
-├─ External/
-│  ├─ ExternalComponentManager
-│  ├─ ExternalComponentManifest
-│  └─ PythonEnvironmentManager
-│
-├─ Dataset/
-│  └─ DatasetManager
-│
-├─ Training/
-│  ├─ TrainingManager
-│  └─ RvcAdapter
-│
-├─ Generation/
-│  └─ VoxCpmAdapter
-│
-├─ Analysis/
-│  └─ VoiceAnalysisAdapter
-│
-├─ Evaluation/
-│  └─ VoiceModelEvaluator
-│
-├─ History/
-│  ├─ TrainingHistoryRepository
-│  └─ SQLiteTrainingHistoryDatabase
-│
-├─ ModelRegistration/
-│  └─ RuntimeModelRegistrar
-│
-├─ Services/
-│  └─ VoiceLabServiceManager
-│
-└─ Setup/
-   └─ VoiceLabSetupController
-```
+- Activation: terms, the PC check, fetching and building the training environment, updates (Activation)
+- Talking to the Python scripts, and where the training environment is (Scripts)
+- The voice design flow: candidates, timbre, training audio, building (Design)
+- Training run records (Training)
+- Registering a made voice with Voice (Registration)
+- Importing training audio (Dataset), analysis, evaluation, and the SQLite training history. Not implemented
+
+The actual classes and folders are in chapter 16 of the [Voice Lab detailed design](../../detailed-design/voice-lab.md). Names and structure live there; this section decides only how responsibilities are divided.
 
 ### Rationale
 

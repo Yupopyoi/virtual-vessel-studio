@@ -1,3 +1,4 @@
+using System;
 using UnityEngine;
 using VirtualVessel.Tracking;
 
@@ -56,8 +57,26 @@ namespace VirtualVessel.Avatar
         /// <param name="now">Seconds on the clock of the hands' timestamps.</param>
         public void Update(TrackingFrame frame, bool mirror, double now)
         {
-            _left.Update(frame == null ? null : HandRetargeting.PersonHand(frame, ArmSide.Left, mirror), mirror, now, Tuning);
-            _right.Update(frame == null ? null : HandRetargeting.PersonHand(frame, ArmSide.Right, mirror), mirror, now, Tuning);
+            float touching = frame == null ? 0f : HandPose.Touching(frame.LeftHand, frame.RightHand);
+            _left.Update(frame == null ? null : HandRetargeting.PersonHand(frame, ArmSide.Left, mirror), mirror, now, Tuning, touching);
+            _right.Update(frame == null ? null : HandRetargeting.PersonHand(frame, ArmSide.Right, mirror), mirror, now, Tuning, touching);
+        }
+
+        /// <summary>
+        /// Carries each hand not seen this frame along with its forearm's turn since the last frame, so a
+        /// lost hand keeps its bend at the wrist instead of its direction in the root's space. Called once a
+        /// frame after <see cref="Update"/>, with the body's forearms before the hands twist them.
+        /// </summary>
+        /// <remarks>
+        /// Held in the root's space, a hand lost in a fast swing (on the user's recording of 2026-12-09
+        /// the hands were found on 18% and 4% of the frames of fast swings) stayed pointing where it was
+        /// last seen while the forearm swung on, bending the wrist far over and twisting the forearm toward
+        /// the stale palm.
+        /// </remarks>
+        public void FollowForearms(BodyTarget body)
+        {
+            _left.Follow(body[ArmSide.Left.LowerArm]);
+            _right.Follow(body[ArmSide.Right.LowerArm]);
         }
 
         private sealed class Side
@@ -67,10 +86,16 @@ namespace VirtualVessel.Avatar
             private readonly ObservationClock _clock = new ObservationClock();
             private readonly ArmSide _side;
             private readonly FingerPose _measured = new FingerPose();
+            private readonly FingerPose _steadied = new FingerPose();
+            private readonly FingerPose _fingerSpeeds = new FingerPose();
+            private double _measuredAt;
             private readonly FingerPose _fromFingers = new FingerPose();
             private readonly FingerPose _toFingers = new FingerPose();
             private readonly FingerPose _towardFingers = new FingerPose();
             private readonly FingerPose _presentFingers = new FingerPose();
+            private Quaternion _forearm;
+            private bool _hasForearm;
+            private bool _seen;
 
             public Side(ArmSide side)
             {
@@ -84,10 +109,11 @@ namespace VirtualVessel.Avatar
 
             public float Presence { get; private set; }
 
-            public void Update(HandPose hand, bool mirror, double now, FingerTuning tuning)
+            public void Update(HandPose hand, bool mirror, double now, FingerTuning tuning, float touching)
             {
                 float elapsed = _clock.Tick(now);
                 bool usable = HandRetargeting.TryPalm(hand, mirror, out Quaternion palm);
+                _seen = usable;
                 if (usable && _clock.IsNew(hand.Timestamp))
                 {
                     // Starting from nothing shown, there is no earlier palm to move from.
@@ -96,13 +122,25 @@ namespace VirtualVessel.Avatar
                     _to = palm;
 
                     // The person's hand on the avatar's side is the other one in a mirror; its thumb is on its own side.
-                    if (!FingerRetargeting.TryMeasure(hand, _side.IsLeft != mirror, _measured, tuning, mirror))
+                    if (!FingerRetargeting.TryMeasure(hand, _side.IsLeft != mirror, _measured, tuning, mirror, touching))
                     {
                         _measured.CopyFrom(_toFingers);
                     }
 
-                    _fromFingers.CopyFrom(fresh ? _measured : _towardFingers);
-                    _toFingers.CopyFrom(_measured);
+                    // Steadied over the observations' own times, so the steadying does not depend on the frame rate.
+                    if (fresh)
+                    {
+                        _steadied.CopyFrom(_measured);
+                        Array.Clear(_fingerSpeeds.Values, 0, _fingerSpeeds.Values.Length);
+                    }
+                    else
+                    {
+                        FingerSmoothing.Step(_steadied, _measured, (float)(hand.Timestamp - _measuredAt), _fingerSpeeds);
+                    }
+
+                    _measuredAt = hand.Timestamp;
+                    _fromFingers.CopyFrom(fresh ? _steadied : _towardFingers);
+                    _toFingers.CopyFrom(_steadied);
                     _clock.Arrive(fresh, hand.Timestamp, now);
                 }
 
@@ -114,6 +152,19 @@ namespace VirtualVessel.Avatar
                 Presence = MotionTiming.NextPresence(Presence, usable, lostFor, elapsed);
                 FingerPose.Lerp(FingerPose.Relaxed, _towardFingers, Presence, _presentFingers);
                 FingerPose.MoveTowards(Fingers, _presentFingers, MaxFingerDegreesPerSecond * elapsed, Fingers);
+            }
+
+            public void Follow(Quaternion forearm)
+            {
+                if (_hasForearm && !_seen)
+                {
+                    Shown = HandRetargeting.Carried(Shown, _forearm, forearm);
+                    _from = HandRetargeting.Carried(_from, _forearm, forearm);
+                    _to = HandRetargeting.Carried(_to, _forearm, forearm);
+                }
+
+                _forearm = forearm;
+                _hasForearm = true;
             }
         }
     }

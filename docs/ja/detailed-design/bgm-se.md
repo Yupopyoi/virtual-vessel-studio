@@ -45,7 +45,7 @@
 | `AudioClipKind` | Enum | `Bgm`、`SoundEffect` |
 | `BuiltInAudioClips` | Class（Service） | 同梱のBGMとSEを、初めての起動時にライブラリへ登録する（6.3） |
 | `AudioClipRecord` | Record | 1つの登録：ID、種類、名前（同梱のものは言語ごとの名前も）、`Settings`（`AudioClipSettings`：利用者が変える音量とループ）、`File`（`AudioClipFile`：登録したときから変わらない、ライブラリーの中のファイル、元のファイル名、長さ、登録の日時） |
-| `IBgmPlayer` | Interface | BGMの再生、停止、今の状態 |
+| `IBgmPlayer` | Interface | BGMの再生、停止、今の状態（`BgmStatus`：`BgmPlayState`と曲のID） |
 | `IBgmSequence` | Interface | 次に流す曲を決める。最初の版は`SingleTrack`（1曲、ループするかしないか） |
 | `ISoundEffectPlayer` | Interface | SEを鳴らす、全部止める |
 | `AudioSourceRole.Music`、`SoundEffect` | Enumの値 | ミキサーの行になる音の元（Audio詳細設計4章で予定していたもの） |
@@ -75,7 +75,7 @@ public interface IAudioClipLibrary
 
 public interface IBgmPlayer
 {
-    IReadOnlyObservable<BgmState> State { get; } // 曲のID、Idle / Starting / Playing / Stopping / Failed、問題
+    IReadOnlyObservable<BgmStatus> Status { get; } // 曲のIDと、Idle / Starting / Playing / Stopping / Failed
     void Play(IBgmSequence sequence);            // 流しているものとフェードで入れ替わる
     void Stop();                                 // フェードで止まる
     float? Progress { get; }                     // 0から1。流していないときはnull
@@ -84,7 +84,7 @@ public interface IBgmPlayer
 public interface IBgmSequence
 {
     // 今の曲が終わったとき（ループしない曲）、または初めに、次に流す曲。nullで終わる。
-    BgmCue Next(BgmCue finished);
+    BgmCue? Next(BgmCue? finished);
 }
 
 public interface ISoundEffectPlayer
@@ -346,7 +346,7 @@ UI/Runtime/Screens/      BGMとSEのCard（設定画面）、ライブ画面の�
 4. ライブ画面：BGMの選択、再生、停止、音量。SEのボタン（`live.md`）。完了。
 5. 同梱のBGMとSE（6.3）。完了（2026-11-17）。
 6. SEのショートカット（8.3）。完了（2026-11-21）。
-7. ダッキング（8.4）と曲の切り替えのクロスフェード（8.5）。ライブ画面で再生中に曲を切り替えられるようにする。
+7. ダッキング（8.4）と曲の切り替えのクロスフェード（8.5）。ライブ画面で再生中に曲を切り替えられるようにする。完了（2026-11-23）。
 
 本物のプラグインでの結合テスト（`AudioPlayersIntegrationTests`）が、WAVの登録、BGMの最後までの再生、再生中の削除の拒否、SEの読み込みと再生を確かめる。
 

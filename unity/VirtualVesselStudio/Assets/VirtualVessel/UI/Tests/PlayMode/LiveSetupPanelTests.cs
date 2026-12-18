@@ -11,14 +11,15 @@ using VirtualVessel.Capture;
 using VirtualVessel.Core.State;
 using VirtualVessel.Core.Time;
 using VirtualVessel.Diagnostics.Performance;
+using VirtualVessel.Stage;
 using VirtualVessel.Tracking;
 using VirtualVessel.Tracking.Recording;
 using VirtualVessel.UI.Controls;
 using VirtualVessel.UI.Credits;
-using VirtualVessel.UI.Frames;
 using VirtualVessel.UI.Preview;
 using VirtualVessel.UI.Screens;
 using Object = UnityEngine.Object;
+using VirtualVessel.Video;
 
 namespace VirtualVessel.UI.Tests
 {
@@ -356,6 +357,8 @@ namespace VirtualVessel.UI.Tests
         {
             Assert.That(TrackingCard.LoadValues(new AppLoad(59.6, 12.4, 31.2), 29.8), Is.EqualTo(("60", "30", "12%", "31%")));
             Assert.That(TrackingCard.LoadValues(new AppLoad(60, 5, double.NaN), 0).Gpu, Is.EqualTo("—"));
+            Assert.That(TrackingCard.ShakeText(new VirtualVessel.Avatar.AvatarShake(0.42f, 0.1f, float.NaN, 1.26f, 0f)), Is.EqualTo("1.3 mm"), "The most shaking part.");
+            Assert.That(TrackingCard.ShakeText(VirtualVessel.Avatar.AvatarShake.None), Is.EqualTo("—"), "Not measured.");
         }
 
         [Test]

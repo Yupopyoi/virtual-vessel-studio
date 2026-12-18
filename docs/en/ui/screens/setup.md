@@ -59,7 +59,7 @@ Shows `ITrackingSource` (Tracking) and the tracking camera (Capture's `camera`) 
 | State | Status Indicator | The state and, if there is a problem, its explanation (4.1) |
 | Video | An image (256×144, fit to 16:9) with points and bones over it | The camera image with the tracked body points and bones and hand points and fingers drawn over it. Points in `Primary` and bones in `Accent Line`, each with an `On Accent` outline so they show on bright and dark images alike. Redrawn about every 33 ms. Never on the stream |
 | Detected | Description (Text 2) | A mark and a word per part: "Face ✓   Body ✓   Left hand –   Right hand ✓". ✓ tracked, – lost, × disabled; never color alone. Hidden while stopped |
-| Load | Description (monospace, Text 2) | Every second: "App 60 fps · Tracking 30/s · CPU 12% · GPU 8%". CPU is this application's share of all cores; GPU is the share of a frame the GPU spent on this application's work (Unity's FrameTimingManager; "—" where unknown). System-wide GPU usage cannot be read from Unity and is not shown |
+| Load | Description (monospace, Text 2) | Every second: "App 60 fps · Tracking 30/s · CPU 12% · GPU 8% · Avatar shake 0.4 mm". CPU is this application's share of all cores; GPU is the share of a frame the GPU spent on this application's work (Unity's FrameTimingManager; "—" where unknown). System-wide GPU usage cannot be read from Unity and is not shown. The shake is the avatar's most shaking part over the last second ("—" without an avatar; avatar detailed design 11), to check how much the avatar shakes while the user holds still; each part is on the diagnostics screen |
 | Track | Toggle | On starts tracking (opening the camera), off stops it. Whether it was on is saved and restored at the next start |
 | Mirror | Toggle | On by default. Flips the camera image and points left to right, like a mirror. The avatar follows the same setting (Tracking detailed design chapter 10) |
 | What moves | Segmented (Upper body, Full body (soon)) | The upper body. Full body cannot be chosen yet; it is shown in the disabled color so users know it is coming (Tracking detailed design 6.5, `components.md` 3.18). Japanese: 上半身, 全身（準備中） |
@@ -98,6 +98,7 @@ Shows `IAvatarService` (Avatar) directly (Avatar detailed design 5.1, 6.2, 6.4).
 | Avatar to use | Dropdown | "None" first, then the registered avatars' names. One that cannot be loaded is "Avatar that cannot be loaded". Choosing loads and swaps at once |
 | Format | Description (Text 2) | "VRM 1.0". VRM 0.x is "VRM 0.x (converted to 1.0 when loaded)". An avatar registered from a unitypackage is "unitypackage". An MMD model (zip) is "PMX 2.0" and so on. "—" when none |
 | Outfits | Row "Outfits" (Help Hint) with Button "Add outfit", and a row per outfit | Only for avatars registered from a unitypackage (5.3) |
+| Body motion | Heading "Body motion" (Help Hint), Sliders "Breathing", "Weight shift", and "Hips follow" (0% to 200% in steps of 10, 100% by default; each with a Help Hint) | Shown for every avatar. Sets the amount of each small movement of standing still (Avatar detailed design 7.9; user's decision, 2026-12-08). At 0% that movement stops. Takes effect at once and is saved in the avatar's avatar-profile.json. First in "Advanced settings" |
 | Sway | Heading "Sway" (Help Hint), Sliders "Softness" and "Weight" (-100 to +100 in steps of 10; the middle keeps the author's values) | Shown only when the avatar in use has secondary motion (VRM and unitypackage alike). Takes effect at once and is saved in the avatar's avatar-profile.json (VRChat avatar import detailed design 6.11). Softness: further right sways more easily and longer, further left is stiffer and settles sooner. Weight: further right hangs down more (user's decision, 2026-11-29). Below them, when the avatar has two parts or more: Select "Part" (Help Hint; the parts by their bones' names, not translated), Sliders "Softness" and "Weight" for that part (added to the whole), and Button "Reset part" (enabled only when the part has a change). One part at a time keeps the card short on models with many parts (user's decision, 2026-12-06) |
 | Expressions | Heading "Expressions" (Help Hint), a Dropdown per row: "Joy", "Anger", "Sadness", "Surprise" | Shown only for an avatar registered from a unitypackage that has animations moving face shapes. The choices are "None" first, then the animations' names (as their authors wrote them; not translated). At first, the one guessed from the names. Takes effect at once and is saved in the avatar's avatar-profile.json |
 | Look | Heading "Look" (Help Hint), Dropdowns "Material" and "Shader", Sliders "Shadow strength", "Outline width", and "Rim light" (0 to 100% in steps of 5), Button "Back to automatic" | Shown only for an avatar registered from a unitypackage. Material names are the author's (not translated). The shaders are Toon (lilToon), Realistic (Lit), Light shading (Simple Lit), and No shading (Unlit); the image and color carry over to each. The three sliders show only for Toon. "Back to automatic" works only when that material was changed. Takes effect at once and is saved in the avatar's avatar-profile.json (VRChat avatar import detailed design 7). Changing colors comes in a later version |
@@ -105,7 +106,7 @@ Shows `IAvatarService` (Avatar) directly (Avatar detailed design 5.1, 6.2, 6.4).
 | Unregister | Button (Danger) "Unregister" | Unregisters the avatar in use, after a Danger confirmation dialog ("The copy of the model in this app is deleted. Your original file is kept."). Under the body, the dialog shows the avatar's thumbnail (when it has one) and its name in one row (user's report, 2026-11-29) |
 | Terms of use (set by the model's author) | Rows of name and value (values in Text 2) | Model name, authors, who may use it as an avatar, commercial use, excessive violence, excessive sexual content, political or religious use, antisocial or hateful content, credit, redistribution, modification, (VRM 0.x only) the license name, the license URL, and other terms' URLs. Conditions the file does not state say "Not stated". Only `https` URLs get an "Open" button beside them, which opens the browser only when pressed |
 
-Sway, Expressions, Look, and Shown parts sit in a collapsible Card "Advanced settings" inside the avatar Card, closed at first; with none of them to show, the whole group does not show (user's decision, 2026-12-01).
+Body motion, Sway, Expressions, Look, and Shown parts sit in a collapsible Card "Advanced settings" inside the avatar Card, closed at first (user's decision, 2026-12-01). Every avatar has body motion, so "Advanced settings" always shows while an avatar is in use, and does not show without one (2026-12-08).
 
 - During an operation (picking a file, registering, unregistering, loading) the buttons are disabled; one operation runs at a time.
 - A failed registration (not VRM, too large, missing bones, cannot load, already registered, cannot save) shows the explanation of 5.1 in a failure notice (`components.md` Notice).
@@ -528,7 +529,7 @@ Under the BGM Card's list and "Add a file…", past a dividing rule, are the set
 
 - The live screen's BGM row has ducking's on and off too (`live.md` chapter 2), showing the same value.
 
-The Japanese text is provisional until the user proofreads it.
+The user proofread the Japanese text (2026-11-23).
 
 | Key | 日本語 | English |
 |---|---|---|
@@ -537,9 +538,9 @@ The Japanese text is provisional until the user proofreads it.
 | `setup.bgm.ducking.now` | 下げています | Lowering |
 | `setup.bgm.ducking.not-now` | 下げていません | Not lowering |
 | `setup.bgm.duck-depth` | 下げる量 | How far to lower |
-| `setup.bgm.duck-depth.help` | 話している間に、BGMの音量をどれだけ下げるかです。 | How much the BGM is lowered while you talk. |
+| `setup.bgm.duck-depth.help` | 話している間に、下げるBGMの音量です。 | How much the BGM is lowered while you talk. |
 | `setup.bgm.duck-threshold` | 反応する声の大きさ | Voice level to react to |
-| `setup.bgm.duck-threshold.help` | この大きさより大きな声で、BGMを下げます。話してもBGMが下がらない場合は値を下げ、物音で下がる場合は値を上げてください。 | A voice louder than this lowers the BGM. If talking does not lower it, lower this value; if noises lower it, raise this value. |
+| `setup.bgm.duck-threshold.help` | この大きさより大きな声を検出すると、BGMの音量を下げます。話してもBGMの音量が下がらない場合は値を下げ、物音で下がる場合は値を上げてください。 | When a voice louder than this is detected, the BGM volume is lowered. If talking does not lower the BGM volume, lower this value; if noises lower it, raise this value. |
 | `setup.bgm.ducking-only` | 「話している間に自動でBGMの音量を下げる」がオンのときに使います。 | Used when Automatically lower the BGM volume while I talk is on. |
 | `setup.bgm.crossfade` | 曲の切り替え | Switching tracks |
 | `setup.bgm.crossfade.help` | 再生中に別の曲を再生したとき、前の曲を下げながら次の曲を上げる長さです。0秒にすると、前の曲を止めてから次の曲を始めます。 | How long the previous track fades out while the next fades in when you play another track during playback. At 0 seconds, the previous track stops before the next starts. |
