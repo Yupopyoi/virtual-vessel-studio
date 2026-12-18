@@ -189,6 +189,7 @@ namespace VirtualVessel.Avatar
                 return false;
             }
 
+            (float Base, float Middle)? littleSeen = null;
             for (Finger finger = Finger.Index; finger <= Finger.Little; finger++)
             {
                 int first = (int)HandJoint.IndexMcp + (((int)finger - 1) * 4);
@@ -196,7 +197,14 @@ namespace VirtualVessel.Avatar
                 Vector3 proximal = hand.Positions[first + 1] - knuckle;
                 Vector3 middle = hand.Positions[first + 2] - hand.Positions[first + 1];
                 (float bend, float spread) = Base(knuckle - wrist, proximal, back, thumbward);
-                (float baseBend, float middleBend) = Arc(Shown(bend, OpenBend, baseGain, MaxBaseBend), Mathf.Min(ShownMiddle(finger, Vector3.Angle(proximal, middle)) * tuning.Bend, MaxMiddleBend));
+                float middleRead = Vector3.Angle(proximal, middle);
+                if (finger == Finger.Little && touching > 0f)
+                {
+                    float seenRead = Mathf.Max(middleRead, Mathf.Lerp(middleRead, SeenBend(hand.ImagePositions, HandPose.ImageAspect, first, first + 1, first + 2), touching));
+                    littleSeen = Arc(Shown(bend, OpenBend, baseGain, MaxBaseBend), Mathf.Min(ShownMiddle(finger, seenRead) * tuning.Bend, MaxMiddleBend));
+                }
+
+                (float baseBend, float middleBend) = Arc(Shown(bend, OpenBend, baseGain, MaxBaseBend), Mathf.Min(ShownMiddle(finger, middleRead) * tuning.Bend, MaxMiddleBend));
                 into.SetBend(finger, 0, baseBend);
                 into.SetBend(finger, 1, middleBend);
                 Vector3 end = hand.Positions[first + 3] - hand.Positions[first + 2];
@@ -206,6 +214,22 @@ namespace VirtualVessel.Avatar
             }
 
             FollowSeenFingers(HiddenFingers(hand), into);
+
+            // After the others follow the fingers seen, so only the little finger itself bends further, and
+            // no further than the ring finger beside it.
+            if (littleSeen is (float seenLittleBase, float seenLittleMiddle))
+            {
+                float shown = into.Bend(Finger.Little, 0) + into.Bend(Finger.Little, 1);
+                float ring = into.Bend(Finger.Ring, 0) + into.Bend(Finger.Ring, 1);
+                float total = Mathf.Max(shown, Mathf.Min(seenLittleBase + seenLittleMiddle, ring));
+                if (total > shown)
+                {
+                    (float littleBend, float littleMiddle) = Arc(total, 0f);
+                    into.SetBend(Finger.Little, 0, littleBend);
+                    into.SetBend(Finger.Little, 1, littleMiddle);
+                    into.SetBend(Finger.Little, 2, Mathf.Max(into.Bend(Finger.Little, 2), Mathf.Min(littleMiddle * EndShare, MaxEndBend)));
+                }
+            }
 
             Vector3 thumbBase = hand[HandJoint.ThumbMcp] - hand[HandJoint.ThumbCmc];
             Vector3 thumbMiddle = hand[HandJoint.ThumbIp] - hand[HandJoint.ThumbMcp];
@@ -583,16 +607,30 @@ namespace VirtualVessel.Avatar
         /// </summary>
         public static (float Middle, float End) SeenThumbBends(IReadOnlyList<Vector2> image, float aspect)
         {
-            Vector2 Seen(HandJoint joint)
-            {
-                Vector2 p = image[(int)joint];
-                return new Vector2(p.x * aspect, p.y);
-            }
+            int cmc = (int)HandJoint.ThumbCmc;
+            return (SeenBend(image, aspect, cmc, cmc + 1, cmc + 2), SeenBend(image, aspect, cmc + 1, cmc + 2, cmc + 3));
+        }
 
-            Vector2 thumbBase = Seen(HandJoint.ThumbMcp) - Seen(HandJoint.ThumbCmc);
-            Vector2 thumbMiddle = Seen(HandJoint.ThumbIp) - Seen(HandJoint.ThumbMcp);
-            Vector2 thumbEnd = Seen(HandJoint.ThumbTip) - Seen(HandJoint.ThumbIp);
-            return (Vector2.Angle(thumbBase, thumbMiddle), Vector2.Angle(thumbMiddle, thumbEnd));
+        /// <summary>
+        /// The bend at joint <paramref name="at"/> between the bones from <paramref name="from"/> and to
+        /// <paramref name="to"/>, in degrees, as the camera sees it (<paramref name="image"/>, shares of the
+        /// image's width and height, <paramref name="aspect"/> its width over its height). While the hands
+        /// touch each other the little finger's middle joint reads at least this (weighed by how far they
+        /// touch): in the hearts of recording "1218" (2026-12-18) one hand's little finger read 19–26° there
+        /// in depth, its end joint 40–72°, while it bent 38–59° in the image, and it showed 7–20° where the
+        /// ring and middle fingers showed 25–30°; the user found the little finger not bending enough. The
+        /// other fingers read alike in depth and in the image there. They follow the little finger where it
+        /// is seen and they are not (<see cref="FollowSeenFingers"/>), so it bends further only after that:
+        /// before it did, the index and middle fingers of the still heart on "1215" curled 30–40° more. It bends
+        /// no further than the ring finger: the image read it up to 60° past the ring finger there. Pure.
+        /// </summary>
+        public static float SeenBend(IReadOnlyList<Vector2> image, float aspect, int from, int at, int to)
+        {
+            Vector2 a = image[from];
+            Vector2 b = image[at];
+            Vector2 c = image[to];
+            var scale = new Vector2(aspect, 1f);
+            return Vector2.Angle(Vector2.Scale(b - a, scale), Vector2.Scale(c - b, scale));
         }
 
         /// <summary>The bend shown for a bend read: past <paramref name="open"/>, scaled by <paramref name="gain"/>, from 0 to <paramref name="max"/>. Pure.</summary>
