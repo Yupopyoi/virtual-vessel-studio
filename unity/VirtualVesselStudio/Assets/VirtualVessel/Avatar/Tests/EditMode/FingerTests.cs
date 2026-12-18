@@ -10,6 +10,35 @@ namespace VirtualVessel.Avatar.Tests
         private const float Tolerance = 1.5f;
 
         [Test]
+        public void TheThumbsBendInTheImage_ShowsWhileTheHandsTouch()
+        {
+            // A straight thumb in depth, bent 30° at its middle and 45° at its end joint in the image (16:9).
+            HandPose hand = Hand(bends: 0f, middleBends: 0f, endBends: 0f, spread: 0f, thumbOpen: 45f, thumbBends: 0f);
+            Vector2 Image(float x, float y) => new Vector2(x / HandPose.ImageAspect, y);
+            Vector2 cmc = new Vector2(0.4f, 0.5f);
+            Vector2 mcp = cmc + new Vector2(0.03f, 0f);
+            Vector2 ip = mcp + (Vector2)(Quaternion.Euler(0f, 0f, -30f) * new Vector2(0.03f, 0f));
+            Vector2 tip = ip + (Vector2)(Quaternion.Euler(0f, 0f, -75f) * new Vector2(0.02f, 0f));
+            hand.ImagePositions[(int)HandJoint.ThumbCmc] = Image(cmc.x, cmc.y);
+            hand.ImagePositions[(int)HandJoint.ThumbMcp] = Image(mcp.x, mcp.y);
+            hand.ImagePositions[(int)HandJoint.ThumbIp] = Image(ip.x, ip.y);
+            hand.ImagePositions[(int)HandJoint.ThumbTip] = Image(tip.x, tip.y);
+
+            (float middle, float end) = FingerRetargeting.SeenThumbBends(hand.ImagePositions, HandPose.ImageAspect);
+            Assert.That(middle, Is.EqualTo(30f).Within(0.1f));
+            Assert.That(end, Is.EqualTo(45f).Within(0.1f));
+
+            var apart = new FingerPose();
+            var touching = new FingerPose();
+            FingerRetargeting.TryMeasure(hand, left: false, apart);
+            FingerRetargeting.TryMeasure(hand, left: false, touching, touching: 1f);
+            Assert.That(apart.Bend(Finger.Thumb, 1), Is.EqualTo(0f).Within(Tolerance));
+            Assert.That(apart.Bend(Finger.Thumb, 2), Is.EqualTo(0f).Within(Tolerance));
+            Assert.That(touching.Bend(Finger.Thumb, 1), Is.EqualTo(30f).Within(Tolerance));
+            Assert.That(touching.Bend(Finger.Thumb, 2), Is.EqualTo(45f).Within(Tolerance));
+        }
+
+        [Test]
         public void AnOpenHand_IsStraight()
         {
             HandPose hand = Hand(bends: 0f, middleBends: 0f, endBends: 0f, spread: 0f, thumbOpen: 45f, thumbBends: 0f);

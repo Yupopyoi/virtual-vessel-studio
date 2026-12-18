@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using UnityEngine;
 using VirtualVessel.Tracking;
 
@@ -210,9 +211,11 @@ namespace VirtualVessel.Avatar
             Vector3 thumbMiddle = hand[HandJoint.ThumbIp] - hand[HandJoint.ThumbMcp];
             Vector3 thumbEnd = hand[HandJoint.ThumbTip] - hand[HandJoint.ThumbIp];
             float tuck = Tuck(hand[HandJoint.ThumbTip] - indexBase, thumbward) * OnTheFingers(hand);
+            (float seenMiddle, float seenEnd) = SeenThumbBends(hand.ImagePositions, HandPose.ImageAspect);
+            float seenShare = touching * tuning.Thumb;
             into.SetBend(Finger.Thumb, 0, MaxThumbFold * tuck);
-            into.SetBend(Finger.Thumb, 1, Mathf.Max(Shown(Vector3.Angle(thumbBase, thumbMiddle), ThumbOpenBend, thumbGain, MaxThumbBend), ThumbTuckBend * tuck));
-            into.SetBend(Finger.Thumb, 2, Mathf.Max(Shown(Vector3.Angle(thumbMiddle, thumbEnd), ThumbOpenBend, thumbGain, MaxThumbEndBend), ThumbTuckEndBend * tuck));
+            into.SetBend(Finger.Thumb, 1, Mathf.Max(Shown(Vector3.Angle(thumbBase, thumbMiddle), ThumbOpenBend, thumbGain, MaxThumbBend), ThumbTuckBend * tuck, Mathf.Min(seenMiddle * seenShare, MaxThumbBend)));
+            into.SetBend(Finger.Thumb, 2, Mathf.Max(Shown(Vector3.Angle(thumbMiddle, thumbEnd), ThumbOpenBend, thumbGain, MaxThumbEndBend), ThumbTuckEndBend * tuck, Mathf.Min(seenEnd * seenShare, MaxThumbEndBend)));
             into.SetSpread(Finger.Thumb, 0f);
             into.ThumbDirection = ThumbDirection(hand[HandJoint.ThumbTip] - hand[HandJoint.ThumbCmc], mirror, touching);
             into.ThumbAim = (1f - tuck) * 100f;
@@ -567,6 +570,29 @@ namespace VirtualVessel.Avatar
             Vector3 at = wrist + (body[side.Hand] * (shape.Rest(first) - shape.Rest(side.HandBone)));
             float length = Vector3.Distance(shape.Rest(first), shape.Rest(last)) * 4f / 3f;
             return (at, length);
+        }
+
+        /// <summary>
+        /// The thumb's bends at its middle and end joints as the camera sees them, in degrees: the angles
+        /// between its bones in the image (<paramref name="image"/>, shares of the image's width and height,
+        /// <paramref name="aspect"/> its width over its height). With the hands touching each other the thumbs
+        /// are shown at least this bent: in a two-handed heart the thumbs lie across the camera's view, and
+        /// tracking read them nearly straight in depth (6–14° and 12–28°) while they bent 25–40° and 12–42°
+        /// in the image, their tips turning down to the heart's point (recording "1218", 2026-12-18), so the
+        /// thumbs showed straight and the user found the hearts hard to see. Pure.
+        /// </summary>
+        public static (float Middle, float End) SeenThumbBends(IReadOnlyList<Vector2> image, float aspect)
+        {
+            Vector2 Seen(HandJoint joint)
+            {
+                Vector2 p = image[(int)joint];
+                return new Vector2(p.x * aspect, p.y);
+            }
+
+            Vector2 thumbBase = Seen(HandJoint.ThumbMcp) - Seen(HandJoint.ThumbCmc);
+            Vector2 thumbMiddle = Seen(HandJoint.ThumbIp) - Seen(HandJoint.ThumbMcp);
+            Vector2 thumbEnd = Seen(HandJoint.ThumbTip) - Seen(HandJoint.ThumbIp);
+            return (Vector2.Angle(thumbBase, thumbMiddle), Vector2.Angle(thumbMiddle, thumbEnd));
         }
 
         /// <summary>The bend shown for a bend read: past <paramref name="open"/>, scaled by <paramref name="gain"/>, from 0 to <paramref name="max"/>. Pure.</summary>
