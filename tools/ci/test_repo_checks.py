@@ -241,3 +241,26 @@ class LicenseFileTests(unittest.TestCase):
             "components": [ { "bom-ref": "a", "components": [ { "bom-ref": "b", "properties": [
                 { "name": "virtual-vessel-studio:license-file", "value": "licenses/b.txt" }, { "name": "other", "value": "x" } ] } ] } ] }"""
         self.assertEqual(repo_checks.sbom_license_files(sbom), {"app": ["LICENSE"], "b": ["licenses/b.txt"]})
+
+
+class ModuleReferenceTests(unittest.TestCase):
+    def test_references_are_gathered_by_module(self):
+        asmdefs = {
+            "a.asmdef": '﻿{ "name": "VirtualVessel.Avatar.Vrm", "references": ["VirtualVessel.Avatar", "VirtualVessel.Core", "UniVRM"] }',
+            "b.asmdef": '{ "name": "VirtualVessel.Avatar", "references": ["VirtualVessel.Tracking"] }',
+            "c.asmdef": '{ "name": "Other", "references": ["VirtualVessel.UI"] }',
+        }
+        self.assertEqual(repo_checks.module_references(asmdefs), ({"Avatar": {"Core", "Tracking"}}, []))
+
+    def test_lower_layers_and_listed_pairs_pass(self):
+        references = {"UI": {"Stage", "Core"}, "Stage": {"Video", "Capture"}, "Video": {"Diagnostics"}}
+        self.assertEqual(repo_checks.check_module_references(references), [])
+
+    def test_a_higher_layer_or_an_unlisted_pair_fails(self):
+        references = {"Stage": {"UI", "Audio"}, "Capture": {"Tracking"}, "Gadget": set()}
+        self.assertEqual(repo_checks.check_module_references(references), [
+            "Module Capture must not reference Tracking (system design 2.5)",
+            "Module Gadget has no layer in system design 2.5",
+            "Module Stage must not reference Audio (system design 2.5)",
+            "Module Stage must not reference UI (system design 2.5)",
+        ])

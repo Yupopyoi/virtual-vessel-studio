@@ -4,6 +4,7 @@ using UnityEngine.UIElements;
 using VirtualVessel.UI.Controls;
 using VirtualVessel.UI.Localization;
 using VirtualVessel.UI.Binding;
+using VirtualVessel.VoiceLab;
 
 namespace VirtualVessel.UI.VoiceLab
 {
@@ -149,7 +150,7 @@ namespace VirtualVessel.UI.VoiceLab
             if (!ReferenceEquals(_heldFor, _draft.Candidate))
             {
                 // Held timbres belong to one base.
-                _held.Clear();
+                _held.ClearHeld();
                 _heldFor = _draft.Candidate;
             }
 

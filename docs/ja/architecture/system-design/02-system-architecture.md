@@ -56,7 +56,6 @@ flowchart TB
     Tracking --> Avatar
     Voice --> Audio
     Capture --> Stage
-    Capture --> Audio
     Audio --> Streaming
     Avatar --> Video
     Stage --> Video
@@ -268,7 +267,7 @@ Capture Moduleであれば、
 - GameCapture Adapter
 - SubScreenCapture Adapter
 - Capture State
-- Capture Texture / Audioの受け渡し
+- Capture Textureの受け渡し
 
 等を管理する。
 
@@ -302,11 +301,9 @@ Module間連携では、用途に応じて以下を使い分ける。
 - Interface
 - Data Contract
 - Command
-- Event
-- Service
-- Runtime State
+- Runtime State（現在状態と、その変化の通知）
 
-Module内部の具体Classを直接参照することを基本とはしない。
+Module内部の具体Classを直接参照することを基本とはしない。具体Classを知るのは、組み立てを行うApplication Moduleだけとする（本節「組み立て」）。
 
 ---
 
@@ -317,13 +314,14 @@ Module内部の具体Classを直接参照することを基本とはしない。
 例：
 
 ```text
-IAvatarLoader
+IAvatarService
+ITrackingSource
 ITrackingProvider
-IVoiceConverter
+ICaptureSources
 IVideoCaptureSource
-IAudioCaptureSource
-IVideoEncoder
-IStreamPublisher
+IAudioService
+IStreamOutput
+IStreamingService
 ```
 
 ### Data Contract
@@ -334,44 +332,93 @@ Module間でデータを受け渡す際に使用する。
 
 ```text
 TrackingFrame
-AvatarPose
+TrackingOptions
 ExpressionSignal
 CaptureSourceInfo
-CaptureFrameInfo
-FinalStreamAudio
+CrudResult
 ```
 
 ### Command
 
-利用者操作や外部入力からRuntimeへ操作要求を渡す。
+利用者操作をRuntimeへ渡す。
 
-例：
-
-```text
-SwitchAvatarCommand
-SwitchCameraCommand
-PlaySeCommand
-ToggleMuteCommand
-```
-
-### Event
-
-状態変化等を複数のModuleへ通知する必要がある場合に使用する。
-
-例：
-
-```text
-ProjectChanged
-AvatarChanged
-StageChanged
-StreamingStateChanged
-```
+UIは操作を`IUiCommand`として包み、その中で各ModuleのInterfaceのメソッドを呼ぶ。実行と失敗の報告（利用者向けの文と開発者向けのLog）は、UIの`CommandRunner`がまとめて行う。Moduleの側には、操作ごとのCommand Classを作らない。
 
 ### Runtime State
 
-現在状態をUIやDiagnosticsへ公開する際に使用する。
+現在状態と、その変化を、UI、Diagnostics、他Moduleへ公開する。
+
+Coreの`IReadOnlyObservable<T>`で公開し、受け手は値を読むか、変化を購読する。状態変化を知らせるためだけのEvent Classは作らない。
 
 UIがModule内部変数を直接参照しない構成とする。
+
+---
+
+### Interfaceの持ち主
+
+1. Interfaceは、その機能を提供する（実装する）Moduleが持つ。使う側は、そのModuleを参照する。UIも使う側の1つとして扱う。
+2. UIが持つInterfaceは、UI自身が実装するもの、または画面の仕組みに属するもの（文言、ダイアログ、通知、Command、ショートカット）に限る。UIが使うためだけに、機能のInterfaceをUIへ置かない。
+3. Interfaceと一緒に受け渡す型（状態、問題、設定の値、例外）は、そのInterfaceと同じModuleに置く。
+4. 利用者向けの文言Keyを持つ失敗（`UserFacingException`）は、どのModuleからも投げられるよう、Coreに置く。
+5. 下の層のModuleが、上の層の機能を必要とする場合に限り、下の層がInterfaceを持ち、上の層が実装する。
+
+### 依存の向き
+
+Module間の参照はUnityのAssembly Definitionで制限し、循環を作らない。上の層が下の層を参照し、逆向きの参照はしない。
+
+```text
+Application        すべてのModuleを参照し、組み立てる
+  ↓
+UI                 機能Moduleを参照する
+  ↓
+機能Module         Capture、Audio、Tracking、Avatar、Voice、Video、Stage、Streaming、VoiceLab
+  ↓
+ExternalServices、ProjectData
+  ↓
+Diagnostics        Log、性能の計測
+  ↓
+Core
+```
+
+機能Module同士では、以下の参照だけを許す。
+
+| 参照する側 | 参照される側 | 用途 |
+|---|---|---|
+| Tracking | Capture | カメラ映像 |
+| Avatar | Tracking | 観測 |
+| Voice | Audio | 変換した声の出力 |
+| Stage | Capture、Video | 取り込んだ映像、配信画面の層 |
+| Streaming | Video | 配信する映像 |
+| VoiceLab | Voice | 作った声の登録 |
+
+これ以外の参照を足すときは、先に本節を更新する。この向きは、リポジトリの検査（`tools/ci/repo_checks.py`）がAssembly Definitionを読んで確かめる。
+
+### Module別の主なInterface
+
+| Module | 持つ主なInterface | 主な使う側 |
+|---|---|---|
+| Core | `IApplicationService`、`IFrameLoop`、`IReadOnlyObservable<T>`、`IMonotonicClock`、`ISystemClock`、`IMainThreadDispatcher` | すべてのModule |
+| Diagnostics | `ILog`、`ILogProvider`、`IPerformanceMetrics` | すべてのModule |
+| ProjectData | `IDataRoot`、`ICredentialStore`、`CrudResult` | Application、Streaming、各Module |
+| ExternalServices | `IExternalProcessRunner` | VoiceLab |
+| Capture | `ICaptureSources`、`IVideoCaptureSource`、`ICaptureDeviceSource` | Tracking、Stage、UI |
+| Audio | `IAudioService`、`IAudioStage`、`IBgmPlayer`、`ISoundEffectPlayer`、`IAudioClipLibrary`、`IAudioPreview` | Voice、UI |
+| Tracking | `ITrackingSource`、`ITrackingProvider`、`ITrackingRecordings` | Avatar、UI |
+| Avatar | `IAvatarService`、`IAvatarLoader` | UI、Application |
+| Voice | `IVoiceConversion`、`IVoiceTrial`、`IVoiceModelRepository` | UI、VoiceLab |
+| Video | `IStreamOutput`、`IStreamScreenLayer`、`IAvatarCamera`、`IFrameSink`、`IStreamFrameReader`、`IStreamPreviewSource`、`IRecordingService`、`IDesktopMascot` | Stage、Streaming、UI |
+| Stage | `IFrameSource`、`IStageLighting`、`IStageView`、`IAvatarSpawnPoints` | UI |
+| Streaming | `IStreamingService` | UI |
+| VoiceLab | `IVoiceLab`、`IVoiceLabLibrary`、`IVoiceLabSetup` | UI |
+| UI | `ILocalizer`、`IUiCommand`、`IDialogService`、`IFileDialog`、`INotificationService`、`IGlobalShortcuts` | UIの内部、Application |
+
+各Interfaceの細かい約束（引数の意味、呼んでよいThread、返した値を持ち続けてよいか）は、各Moduleの詳細設計と、Source Code上のInterfaceの説明に書く。
+
+### 組み立て
+
+具体Classを生成し、Interfaceとして各Moduleへ渡すのは、Application Moduleの`ApplicationComposition`だけとする。生成の順番と依存を1か所で確認できるよう、自動探索（Reflection）は使わない。
+
+各Serviceは`IApplicationService`を実装する。Hostが起動順に初期化し、逆の順番で終了する。
 
 ---
 
@@ -394,7 +441,7 @@ Button
   ↓
 Command
   ↓
-Avatar Module
+Avatar ModuleのInterface
   ↓
 内部実装
 ```
@@ -406,6 +453,8 @@ Avatar Module
 UI、External Device、Automation等、異なる入力手段から同じ処理を再利用可能にするためである。
 
 また、具体Classへの依存を減らすことで、内部実装変更の影響を限定する。
+
+Interfaceを機能の持ち主に置き、依存の向きを揃えることで、機能Moduleは画面なしで使える（ショートカット、デスクトップマスコット、自動化、テスト）。新しいInterfaceの置き場所にも迷わない。
 
 ---
 
@@ -478,14 +527,14 @@ Capture Board / DXGI Desktop Duplication
       ↓
 Capture Adapter
       ↓
-IVideoCaptureSource / IAudioCaptureSource
+IVideoCaptureSource
       ↓
-Capture Texture / Capture Audio
+Capture Texture
       ↓
-Stage / Audio Module
+Stage Module
 ```
 
-GameCaptureは映像と音声を提供可能なCapture Sourceとして扱い、SubScreenCaptureは初期実装では映像のみを提供する。
+Capture Sourceは映像だけを提供する。ゲームの音（Capture Boardの音声入力、このPCのゲームの音）はCaptureを通さず、Audio Moduleが機器やプログラムから直接取る（12.16）。どの映像とどの音が同じゲームかは、Setup画面が対応づける。
 
 Capture Sourceは映像取得のみを担当し、取得映像をStage上のどこへ表示するかはStage Module、最終映像をどのように配信・録画するかはVideo / Streaming Moduleの責務とする。
 

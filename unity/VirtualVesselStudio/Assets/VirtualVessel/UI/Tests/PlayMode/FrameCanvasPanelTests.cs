@@ -6,8 +6,10 @@ using NUnit.Framework;
 using UnityEngine;
 using UnityEngine.TestTools;
 using UnityEngine.UIElements;
+using VirtualVessel.Core.Errors;
 using VirtualVessel.Core.Geometry;
 using VirtualVessel.Core.State;
+using VirtualVessel.Stage;
 using VirtualVessel.UI.Controls;
 using VirtualVessel.UI.Frames;
 using VirtualVessel.UI.Localization;
@@ -863,7 +865,7 @@ namespace VirtualVessel.UI.Tests
                 Commits.Add(layout);
                 if (Reject)
                 {
-                    throw new Commands.UserFacingException("stage.rejected");
+                    throw new Core.Errors.UserFacingException("stage.rejected");
                 }
 
                 _layout.Value = layout;

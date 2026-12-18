@@ -386,29 +386,15 @@ Separating user-facing messages from developer diagnostic information achieves b
 
 ## 11.13 Internal Division of Responsibilities
 
-Conceptually, the following structure is assumed.
+Responsibilities are divided into:
 
-```text
-Stage/
-├─ Core/
-│  ├─ StageProfile
-│  └─ StageState
-│
-├─ Loading/
-│  └─ StageLoader
-│
-├─ Camera/
-│  └─ CameraPoint
-│
-├─ Avatar/
-│  └─ AvatarSpawnPoint
-│
-├─ Runtime/
-│  └─ StageManager
-│
-└─ Setup/
-   └─ StageSetupController
-```
+- Screens that place captured video in the stream picture (Stream Screens, saving their placement)
+- The avatar's frame and where it stands
+- Lights and ambient light
+- The stage view (a view for looking around the stage; never on the stream)
+- Loading stage scenes (3D stages) and camera points. Not implemented (decided with the 3D stage design)
+
+The actual classes and folders are in chapter 16 of the [stage detailed design](../../detailed-design/stage.md). Names and structure live there; this section decides only how responsibilities are divided.
 
 ### Rationale
 

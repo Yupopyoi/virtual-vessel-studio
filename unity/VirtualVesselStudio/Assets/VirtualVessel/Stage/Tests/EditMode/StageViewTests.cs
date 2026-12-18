@@ -5,8 +5,6 @@ using System.Threading;
 using NUnit.Framework;
 using UnityEngine;
 using VirtualVessel.Core.Time;
-using VirtualVessel.UI.Lighting;
-using VirtualVessel.UI.StageEditing;
 using VirtualVessel.Video;
 
 namespace VirtualVessel.Stage.Tests
@@ -38,16 +36,6 @@ namespace VirtualVessel.Stage.Tests
             Assert.That(StageViewMath.Zoom(pose, 1f).Distance, Is.EqualTo(3.6f).Within(1e-4f), "10% closer a step.");
             Assert.That(StageViewMath.Zoom(pose, 100f).Distance, Is.EqualTo(StageViewMath.MinDistance));
             Assert.That(StageViewMath.Zoom(pose, -100f).Distance, Is.EqualTo(StageViewMath.MaxDistance));
-        }
-
-        [Test]
-        public void TheStage_TurnsWithThePointer()
-        {
-            // Left and right as in Unity's Scene View; up and down the other way, the user's choice (2026-11-22).
-            Assert.That(StageViewPanel.OrbitFor(new Vector2(10f, 0f)).x, Is.LessThan(0f), "Dragging right moves the viewpoint left.");
-            Assert.That(StageViewPanel.OrbitFor(new Vector2(0f, 10f)).y, Is.GreaterThan(0f), "Dragging down raises the viewpoint.");
-            Assert.That(StageViewPanel.OrbitFor(new Vector2(10f, 10f), invertX: true, invertY: false), Is.EqualTo(new Vector2(4f, 3f)), "Each direction can be reversed.");
-            Assert.That(StageViewPanel.OrbitFor(new Vector2(10f, 10f), invertX: false, invertY: true), Is.EqualTo(new Vector2(-4f, -3f)));
         }
 
         [Test]

@@ -4,11 +4,12 @@ using UnityEngine.UIElements;
 using VirtualVessel.Audio;
 using VirtualVessel.Diagnostics.Logging;
 using VirtualVessel.ProjectData.Records;
+using VirtualVessel.Streaming;
 using VirtualVessel.UI.Controls;
 using VirtualVessel.UI.Screens;
 using VirtualVessel.UI.Binding;
-using VirtualVessel.UI.Recording;
-using VirtualVessel.UI.Streaming;
+using VirtualVessel.Video.Recording;
+using VirtualVessel.VoiceLab;
 
 namespace VirtualVessel.UI.VoiceLab
 {

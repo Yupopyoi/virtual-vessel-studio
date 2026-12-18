@@ -149,7 +149,7 @@ Registered BGM and SE are, as a rule, copied into the system-managed area rather
 Conceptual example:
 
 ```text
-Data/
+DataRoot/
 └─ Audio/
     ├─ BGM/
     │  └─ <AudioId>/
@@ -366,54 +366,35 @@ Normal users are shown actionable information, and internal information needed t
 
 ## 12.15 Internal Division of Responsibilities
 
-Conceptually, the following structure is assumed.
+Responsibilities are divided into:
 
-```text
-Audio/
-├─ Core/
-│  ├─ AudioProfile
-│  └─ AudioState
-│
-├─ BGM/
-│  └─ BgmPlayer
-│
-├─ SE/
-│  └─ SePlayer
-│
-├─ Mixer/
-│  ├─ AudioBus
-│  └─ AudioMixerController
-│
-├─ Routing/
-│  └─ AudioRouter
-│
-├─ Runtime/
-│  └─ AudioRuntime
-│
-└─ Setup/
-   └─ AudioSetupController
-```
+- Device capture, the mix, the buses, and monitor playback (the native engine)
+- Operating and saving sources, devices, and volumes (`AudioService`)
+- Registering and listing BGM and SE files (Clips)
+- Playing BGM and SE (Playback)
+- The bridge for stages that run in Unity (voice conversion)
+
+The actual classes and folders are in chapter 16 of the [audio detailed design](../../detailed-design/audio.md), chapter 16 of the [BGM and SE detailed design](../../detailed-design/bgm-se.md). Names and structure live there; this section decides only how responsibilities are divided.
 
 ### Rationale
 
 Separating BGM playback, SE playback, mixing, routing, etc. by responsibility limits the impact of adding audio functions in the future.
 
-The class names and directory structure shown in this chapter illustrate the approach to dividing responsibilities, and details are adjusted during implementation.
-
 ---
 
 ## 12.16 Game / Capture Audio
 
-Game audio provided by GameCapture is not sent directly from the capture plugin to streaming but is input to the Audio module.
+The Audio module takes the game's audio directly as an audio source (Game Audio), without going through the Capture module. Capture handles only video (10.20).
+
+- A capture board's audio appears as a Windows audio input device, so the Audio module opens that device.
+- The setup screen's game screen card pairs a video with the sound of the same game: the same card that chooses the video device chooses the audio device.
 
 Conceptually:
 
 ```text
-Capture Board
+Capture board audio input / the sound of a game on this PC
      ↓
-GameCapture Source
-     ↓
-Game / Capture Audio Bus
+Game Audio (an audio source of the Audio module)
      ↓
 Audio Mixer
      ├─ Monitor Output

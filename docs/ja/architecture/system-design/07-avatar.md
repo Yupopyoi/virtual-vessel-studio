@@ -1166,56 +1166,18 @@ NullReferenceException at VrmAvatarLoader.cs:183
 
 3Dアバター制御機能は、単一の巨大なControllerへ処理を集約せず、責務単位で分割する。
 
-概念的には以下の構成を想定する。
+責務は次の単位で分ける：
 
-```text
-Avatar/
-├─ Core/
-│  ├─ AvatarProfile
-│  ├─ AvatarRuntime
-│  ├─ AvatarState
-│  └─ AvatarBone
-│
-├─ Loading/
-│  ├─ IAvatarLoader
-│  ├─ VrmAvatarLoader
-│  ├─ FbxAvatarLoader
-│  └─ VrchatAvatarLoader
-│
-├─ Appearance/
-│  ├─ AppearanceDescription
-│  └─ AppearanceSettings
-│
-├─ Skeleton/
-│  ├─ SkeletonMapping
-│  └─ ExtensionBone
-│
-├─ Pose/
-│  ├─ AvatarPose
-│  ├─ PoseRetargeting
-│  └─ PoseController
-│
-├─ Expression/
-│  ├─ FaceTrackingFrame
-│  ├─ ExpressionSignal
-│  ├─ ExpressionMapping
-│  └─ ExpressionController
-│
-├─ Extension/
-│  ├─ ExtensionElement
-│  ├─ ExtensionMotionProfile
-│  ├─ ExtensionMotionMapping
-│  ├─ ExtensionMotionSignal
-│  ├─ SecondaryMotionProcessor
-│  └─ ExtensionMotionController
-│
-├─ Runtime/
-│  ├─ AvatarController
-│  └─ AvatarManager
-│
-└─ Setup/
-   └─ AvatarSetupController
-```
+- 形式に依存しない契約：Model、骨格、表情、顔の形、利用の設定（Core）
+- 形式ごとの読み込みと登録（Loading。VRM、VRChat向け、MMDは別のAssembly）
+- 観測から骨の回転へ：上半身、頭、手、指、腕のめり込みを避ける処理（Pose）
+- 表情、視線、Expression Signal（Expression）
+- 観測の間の補間、見失ったときの扱い、毎Frameの適用の順番（AvatarController等）
+- 衣装（Outfits）
+- 見た目と揺れものの利用者の変更
+- Extension Motion。未実装（7.8）
+
+実際のClassとFolderは、[Avatar詳細設計](../../detailed-design/avatar.md)16章を参照する。名前と構成はそちらに置き、ここでは責務の分け方だけを決める。
 
 ### 採用理由
 
@@ -1241,8 +1203,6 @@ Avatar/
 - 新しいExtension Motion方式を追加しやすくする
 
 ことを目的とする。
-
-なお、ここで示すディレクトリ構造やクラス名は責務分割の考え方を示すものであり、実装時に詳細を調整する。
 
 ---
 

@@ -158,8 +158,10 @@ namespace VirtualVessel.Audio
             IReadOnlyList<AudioDevice> outputs = _engine.ListOutputs();
             _devices.Set(devices);
             _outputs.Set(outputs);
-            AudioSettings prepared = AudioSettings.Prepared(_settings, devices, _newId, outputs);
-            if (prepared.Sources.Count != _settings.Sources?.Count || _settings.Monitor == null)
+            AudioSettings added = AudioSettings.Prepared(_settings, devices, _newId, outputs);
+            AudioSettings prepared = AudioSettings.FollowDevices(added, devices, outputs);
+            LogFollowed(added, prepared);
+            if (prepared.Sources.Count != _settings.Sources?.Count || _settings.Monitor == null || !AudioSettings.SameDevices(added, prepared))
             {
                 _saves?.Changed(prepared.Clone());
             }
@@ -250,6 +252,50 @@ namespace VirtualVessel.Audio
             {
                 _devices.Set(_engine.ListInputs());
                 _outputs.Set(_engine.ListOutputs());
+                FollowDevices();
+            }
+        }
+
+        /// <summary>Moves the sources and the monitor to devices found again under a new ID, and records the names seen.</summary>
+        private void FollowDevices()
+        {
+            AudioSettings followed = AudioSettings.FollowDevices(_settings, _devices.Value, _outputs.Value);
+            LogFollowed(_settings, followed);
+            foreach (Source source in _sources)
+            {
+                string id = followed.Sources.Find(s => s?.Id == source.Id)?.DeviceId;
+                if (id != null && id != source.Options.Value.DeviceId)
+                {
+                    source.SetOptions(source.Options.Value.WithDevice(id));
+                }
+            }
+
+            if (followed.Monitor?.DeviceId != null && followed.Monitor.DeviceId != _monitor.Options.Value.DeviceId)
+            {
+                _monitor.SetOptions(_monitor.Options.Value.WithDevice(followed.Monitor.DeviceId));
+            }
+
+            AudioSettings named = AudioSettings.WithDeviceNames(_settings, _devices.Value, _outputs.Value);
+            if (!AudioSettings.SameDevices(_settings, named))
+            {
+                _settings = named;
+                _saves?.Changed(_settings.Clone());
+            }
+        }
+
+        private void LogFollowed(AudioSettings before, AudioSettings after)
+        {
+            for (int i = 0; i < before.Sources.Count && i < after.Sources.Count; i++)
+            {
+                if (before.Sources[i] != null && before.Sources[i].DeviceId != after.Sources[i].DeviceId)
+                {
+                    _log?.Information($"Audio source {before.Sources[i].Role}: {after.Sources[i].DeviceName} has a new ID in Windows; it is used again.");
+                }
+            }
+
+            if (before.Monitor != null && before.Monitor.DeviceId != after.Monitor.DeviceId)
+            {
+                _log?.Information($"Audio monitor: {after.Monitor.DeviceName} has a new ID in Windows; it is used again.");
             }
         }
 
@@ -294,7 +340,7 @@ namespace VirtualVessel.Audio
                 }
             }
 
-            return "a device not connected now";
+            return "the chosen device (not connected now)";
         }
 
         /// <summary>Once per frame: states and levels every tenth of a second, and saves when due.</summary>
@@ -338,7 +384,7 @@ namespace VirtualVessel.Audio
                     _log?.Information($"Audio monitor running on {device}.");
                     break;
                 case AudioSourceState.Unavailable:
-                    _log?.Warning($"Audio monitor: {device} is not connected; it opens again when it is back.");
+                    _log?.Warning($"Audio monitor: waiting for {device} to be connected; it opens when it is back.");
                     break;
                 case AudioSourceState.Error:
                     _log?.Warning($"Audio monitor: {device} cannot be opened ({status.Problem}, HRESULT 0x{status.LastError:X8}).");
@@ -348,14 +394,15 @@ namespace VirtualVessel.Audio
 
         private void LogState(Source source, AudioEngineStatus status)
         {
-            string device = DeviceName(source.Options.Value.DeviceId, _devices.Value);
+            // Players have no device; naming one would read as "no device" in the log.
+            string device = AudioSettings.IsPlayer(source.Role) ? "its player" : DeviceName(source.Options.Value.DeviceId, _devices.Value);
             switch (status.State)
             {
                 case AudioSourceState.Running:
                     _log?.Information($"Audio source {source.Role} running on {device}.");
                     break;
                 case AudioSourceState.Unavailable:
-                    _log?.Warning($"Audio source {source.Role}: {device} is not connected; it opens again when it is back.");
+                    _log?.Warning($"Audio source {source.Role}: waiting for {device} to be connected; it opens when it is back.");
                     break;
                 case AudioSourceState.Error:
                     _log?.Warning($"Audio source {source.Role}: {device} cannot be opened ({status.Problem}, HRESULT 0x{status.LastError:X8}).");
@@ -403,7 +450,7 @@ namespace VirtualVessel.Audio
                 _log?.Information($"Audio source {source.Role}: noise removal {(options.Denoise ? "on" : "off")}.");
             }
 
-            _settings = WithSource(_settings, source.Id, options);
+            _settings = AudioSettings.WithDeviceNames(WithSource(_settings, source.Id, options), _devices.Value, _outputs.Value);
             _saves?.Changed(_settings.Clone());
         }
 
@@ -417,7 +464,8 @@ namespace VirtualVessel.Audio
 
             _engine?.SetMonitorGain(options.GainDb, options.Muted);
             _settings = _settings.Clone();
-            _settings.Monitor = AudioMonitorSettings.Of(options);
+            _settings.Monitor = _settings.Monitor?.With(options) ?? AudioMonitorSettings.Of(options);
+            _settings = AudioSettings.WithDeviceNames(_settings, _devices.Value, _outputs.Value);
             _saves?.Changed(_settings.Clone());
         }
 

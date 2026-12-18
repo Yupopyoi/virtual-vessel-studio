@@ -7,7 +7,7 @@ using VirtualVessel.Tracking;
 using VirtualVessel.Tracking.Recording;
 using VirtualVessel.UI.Controls;
 using VirtualVessel.UI.Dialogs;
-using VirtualVessel.UI.Voice;
+using VirtualVessel.Voice;
 
 namespace VirtualVessel.UI.Screens
 {

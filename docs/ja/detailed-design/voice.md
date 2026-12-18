@@ -15,7 +15,7 @@ Voice Moduleは、マイクの声を登録済みの声へリアルタイムに�
 | マイクの取り込み、混ぜ合わせ、モニター、配信用のバス | Audio |
 | 処理の段の出し入れ（`IAudioStage`） | Audio |
 | ブロックの受け渡し、変換のオンとオフ、失敗時の扱い | Voice（`VoiceService`） |
-| 変換の処理（DSP、モデルの実行） | Voice（`RvcVoiceConverter`） |
+| 変換の処理（DSP、モデルの実行） | Voice（`IVoiceConverter`。RVCは`RvcStream`） |
 | 登録済みの声の記録（追加、一覧、名前の変更、削除） | Voice（`IVoiceModelRepository`） |
 | 登録済みの声の検証、読み込み | Voice（`VoiceModelLibrary`） |
 | 声の選択、音の高さ、失敗時の扱いの保存 | ProjectData（Voice Profile） |
@@ -25,8 +25,8 @@ Voice Moduleは、マイクの声を登録済みの声へリアルタイムに�
 ## 3. Moduleの境界
 
 - `VirtualVessel.Voice`は`VirtualVessel.Audio`の`IAudioStage`だけを使う。ネイティブの音声プラグインを直接呼ばない。
-- UIは`IVoiceConversion`（UIに置くInterface）だけを見る。RVC、モデル、Inference Engineの型はUIへ出さない。
-- Inference Engineの型は`RvcVoiceConverter`の中に閉じる（方式設計9.12）。上位は`IVoiceConverter`だけを見る（方式設計9.6）。
+- UIは`IVoiceConversion`（Voiceが持つInterface。方式設計2.5）だけを見る。RVC、モデル、Inference Engineの型はUIへ出さない。
+- Inference Engineの型は、RVCの実装（`RvcStream`と、それを作る`VoiceLoader`）の中に閉じる（方式設計9.12）。上位（`VoiceService`、`VoiceWarmup`、`VoiceTrialService`）は`IVoiceConverter`だけを見る（方式設計9.6）。
 - Voice Labが壊れていても、登録済みの声は動く（方式設計13.23）。VoiceはVoiceLabもExternalServicesも参照しない。
 - 登録済みの声はVoiceが持つ。VoiceLabは作った声を`IVoiceModelRepository.Add`で渡し、名前の変更と削除もこれを通す。参照はVoiceLabからVoiceへの一方向である（利用者の決定、2026-11-08）。
 
@@ -34,19 +34,20 @@ Voice Moduleは、マイクの声を登録済みの声へリアルタイムに�
 
 | Class | 種類 | 役割 |
 |---|---|---|
-| `IVoiceConversion` | Interface（UI） | 状態、選んだ声、音の高さ、オンとオフ |
+| `IVoiceConversion` | Interface | 状態、選んだ声、音の高さ、オンとオフ |
 | `VoiceService` | Class | Application Service：フレームごとにブロックを進め、どの声を使うかを決める |
-| `VoiceLoader` | Class | 声のモデルをThread Poolで読み、`RvcStream`をメインスレッドで作る。HuBERTとRMVPEは使い回す（8.2） |
+| `VoiceLoader` | Class | 声のモデルをThread Poolで読み、変換エンジン（`RvcStream`）をメインスレッドで作って`IVoiceConverter`として渡す。HuBERTとRMVPEは使い回す（8.2） |
 | `VoiceWarmup` | Class | 次の声の下ごしらえと準備運転。差し替えてよいかを決める（8.2） |
 | `VoiceTrialService` | Class | 録音を指定の声で変換し、聞くためのファイルにする（`IVoiceTrial`。8.5） |
-| `IVoiceConverter` | Interface | 変換方式の抽象（方式設計9.6） |
-| `RvcVoiceConverter` | Class | RVC v2の実装。試作の`RvcStream` |
+| `IVoiceConverter` | Interface | 変換エンジンの抽象（方式設計9.6）。ブロックの発行と回収を分ける（5章） |
+| `RvcStream` | Class | RVC v2の実装（方式設計9.6の`RvcVoiceConverter`にあたる） |
+| `VoiceConverters` | Static Class | どのエンジンにも共通の使い方（準備運転で1ブロックを待って変換する） |
 | `RvcDsp` | Static Class | リサンプル、メル、F0、クロスフェード。副作用なし |
 | `IVoiceModelRepository` | Interface | 登録済みの声の記録：追加（ファイルを写す）、取得、一覧、名前の変更、削除。CRUDは方式設計6.31に従う |
 | `VoiceModelStore` | Class | その最初の実装。声ごとの`model.json` |
 | `VoiceModelLibrary` | Class | `VoiceModels`の検証、読み込み |
-| `VoiceModelManifest` | Class | `voice.json`の内容 |
-| `VoiceActivation` | Class | アクティベーションの状態を読む |
+| `VoiceModelRecord` | Class | `model.json`の内容 |
+| `VoiceModelFiles` | Struct | 1つの声が読み込むファイルと、`voice.json`の高さの中央値 |
 
 ## 5. 公開API
 
@@ -55,38 +56,55 @@ Voice Moduleは、マイクの声を登録済みの声へリアルタイムに�
 ```csharp
 public interface IVoiceConverter : IDisposable
 {
-    int BlockSamples { get; }                // 48 kHz、モノラル
-    TimeSpan AlgorithmDelay { get; }         // ブロックと処理の時間を除く遅れ
+    int BlockSamples { get; }                    // VoiceAudio.SampleRate（48 kHz）、モノラル
+    int AlgorithmDelaySamples { get; }           // ブロックと処理の時間を除く遅れ
+    float Semitones { get; set; }                // 次のブロックから
     bool IsBusy { get; }
-    void Start(ReadOnlySpan<float> input);   // ブロックをGPUへ送る。メインスレッド
-    bool Advance(Span<float> output);        // 進める。出力ができたらtrue。待たない
-    void Reset();                            // つなぎ目の状態を捨てる
-    VoiceTimings Timings { get; }            // 方式設計9.10の段階ごとの時間
+    bool CanStart { get; }
+    double IssueMs { get; }                      // 直前のブロックでメインスレッドが使った時間（待ちを除く）
+    IReadOnlyList<string> TimingParts { get; }   // CopyTimingsが返す段の名前。エンジンごとに決まる
+    void Start(ReadOnlySpan<float> input);       // ブロックの仕事を始める。メインスレッド
+    bool Advance(Span<float> output, bool wait); // 進める。出力ができたらtrue。waitは準備運転とベンチマークだけ
+    IEnumerator Prime();                         // 変換中の声の横で、フレームごとに少しずつ下ごしらえする（8.2）
+    void CopySettledPitch(Span<float> target);   // 入力の高さ（10 msごと）。高さの自動合わせ（8.4）が使う
+    void CopyTimings(Span<double> milliseconds); // 段ごとの時間。呼び出し側のバッファーに書く
+    void Abandon();                              // 途中のブロックを捨てる
 }
 
 public interface IVoiceConversion
 {
     IReadOnlyObservable<VoiceConversionState> State { get; }
     CrudResult<IReadOnlyList<VoiceConversionVoice>> ListVoices();  // ID、名前、高さの中央値、使えるか
+    VoiceTone Tone { get; }                  // 変換した声の仕上げ（8.6）
+    CrudResult SetTone(VoiceTone tone);      // すぐに効き、Voice Profileに保存する
     string VoiceId { get; }                  // 選んだ声。試作の声は空文字
     void SelectVoice(string voiceId);        // 変換中なら裏で読み込んで差し替える（8.2）
     void BeginTrial(string folder);          // 登録前の声をマイクで試す。保存しない（8.5）
     void EndTrial();                         // 保存した声と高さに戻す
     string InUseVoiceId { get; }             // 配信で使う声（保存した値）。試しでは変わらない
     bool IsSwitching { get; }                // 選んだ声を準備している間
+    bool MutesMicrophone { get; }            // 変換が止まったとき、地声を流さずマイクを消すか（12章）
     float Semitones { get; set; }            // 利用者の調整。自動がオンなら自動の量に足す
     bool AutoPitch { get; set; }             // 高さの自動合わせ（8.4）。既定はオン
     float AutoSemitones { get; }             // 自動の量
     float UserPitchHz { get; }               // 測った利用者の高さの中央値。測るまでは0
     float VoicePitchHz { get; }              // 声の高さの中央値。分からないときは0
     void RemeasurePitch();                   // 測り直す
+    bool GpuAvailable { get; }               // 声の変換に使えるGPUがあるか
+    float LoadProgress { get; }              // 声の読み込みの進み（0〜1）
+    VoiceConversionStats Stats { get; }      // ブロックの長さ、処理の時間、数、落ちた数（診断画面）
     void SetEnabled(bool enabled);
+    Task<bool> PlayFileAsync(string path);   // 診断画面：マイクの代わりに音声ファイルを流す
+    IReadOnlyList<string> FileExtensions { get; }
+    string FileName { get; }
+    (float Position, float Length) FileTime { get; }
+    void StopFile();
 }
 ```
 
 - 一覧はディスクを読むので、画面を開いたときに読む（方式設計6.31）。使えない声（6.1）も一覧に出し、選べないことを示す。
 - 声を選んでいないときは、一覧の最初の使える声を使う。試作の声があれば、それが最初である。
-- 音の高さと失敗時の扱いは、Voice Profile（6.2）と一緒に足す。
+- 音の高さと失敗時の扱いは、Voice Profile（6.2）に保存する。
 
 ## 6. Data Model
 
@@ -152,20 +170,22 @@ GPUの負担はPCによって違うので、次はProjectでなくPCごとに持
 
 ```mermaid
 stateDiagram-v2
-    [*] --> NotActivated
-    NotActivated --> Off : 声が登録された
+    [*] --> Unavailable
+    Unavailable --> Off : 声が登録された
     Off --> Loading : オンにする
     Loading --> Running
     Loading --> Failed
     Running --> NoMicrophone : マイクが止まった
     NoMicrophone --> Running : 戻った
     Running --> Failed : 例外
+    Running --> PlayingFile : 音声ファイルを流す（診断画面）
+    PlayingFile --> Running : 止める、終わった
     Running --> Off : オフにする
     Failed --> Loading : もう一度
 ```
 
 - オフの間は毎フレームの処理を登録しない。使わない人に負荷をかけない。
-- 登録された声があれば、Voice Labの環境が無くても使える。`NotActivated`は「声がなく、作る準備もしていない」状態である。
+- 登録された声があれば、Voice Labの環境が無くても使える。`Unavailable`は、使える声がないか、マイクの音の元がない状態である。
 
 ## 8. 主な流れ
 
@@ -219,7 +239,7 @@ stateDiagram-v2
 
 ### 8.5 録音で試す
 
-Voice LabのSTEP 4で、作った声を録音で試す（Voice Lab詳細設計8.3.4、利用者の決定、2026-11-08）。`IVoiceTrial`（UIに置くInterface）を`VoiceTrialService`が実装する。
+Voice LabのSTEP 4で、作った声を録音で試す（Voice Lab詳細設計8.3.4、利用者の決定、2026-11-08）。`IVoiceTrial`（Voiceが持つInterface）を`VoiceTrialService`が実装する。
 
 ```text
 声のフォルダー（作ったばかりのRunの出力、または登録した声）と録音
@@ -334,15 +354,17 @@ Assets/VirtualVessel/Voice/
 ├─ Runtime/
 │  ├─ VoiceService.cs、.Loading.cs（声の読み込みと切り替え）、.Stream.cs（リアルタイムの経路）
 │  ├─ VoiceLoader.cs、VoiceWarmup.cs
-│  ├─ Conversion/   IVoiceConverter、RvcVoiceConverter、RvcDsp
-│  └─ Models/       IVoiceModelRepository、VoiceModelStore、VoiceModelLibrary、VoiceModelManifest
+│  ├─ IVoiceConversion.cs、IVoiceTrial.cs、VoiceTone.cs   画面との窓口と、その型
+│  ├─ IVoiceConverter.cs   IVoiceConverter、VoiceAudio、VoiceConverters
+│  ├─ Rvc/          RvcStream、RvcDsp、SpeechAnchor
+│  └─ Models/       IVoiceModelRepository、VoiceModelStore、VoiceModelLibrary、VoiceModelRecord
 ├─ Editor/          VoiceModelImport（開発者がひな形を作る）
 └─ Tests/
    ├─ EditMode/
    └─ Performance/  PlayModeで動く
 ```
 
-`VirtualVessel.Voice`のasmdefは`VirtualVessel.Audio`、`VirtualVessel.Core`、`VirtualVessel.Diagnostics`、`VirtualVessel.ProjectData`、`VirtualVessel.UI`、`Unity.InferenceEngine`を参照する。
+`VirtualVessel.Voice`のasmdefは`VirtualVessel.Audio`、`VirtualVessel.Core`、`VirtualVessel.Diagnostics`、`VirtualVessel.ProjectData`、`Unity.InferenceEngine`を参照する。UIは参照しない。
 
 ## 17. 段階と未解決
 

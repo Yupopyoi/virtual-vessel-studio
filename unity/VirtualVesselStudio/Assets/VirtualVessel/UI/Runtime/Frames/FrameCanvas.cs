@@ -5,6 +5,7 @@ using System.Threading.Tasks;
 using UnityEngine;
 using UnityEngine.UIElements;
 using VirtualVessel.Core.Geometry;
+using VirtualVessel.Stage;
 using VirtualVessel.UI.Commands;
 using VirtualVessel.UI.Controls;
 

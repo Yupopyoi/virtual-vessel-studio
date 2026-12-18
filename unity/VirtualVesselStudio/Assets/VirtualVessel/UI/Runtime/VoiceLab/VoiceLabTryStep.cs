@@ -14,6 +14,8 @@ using VirtualVessel.UI.Screens;
 using VirtualVessel.UI.Voice;
 using VirtualVessel.UI.Binding;
 using VirtualVessel.UI.Localization;
+using VirtualVessel.Voice;
+using VirtualVessel.VoiceLab;
 
 namespace VirtualVessel.UI.VoiceLab
 {

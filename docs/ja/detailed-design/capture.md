@@ -16,7 +16,7 @@
 
 - 取得した映像をどこへ表示するか（Stage Module、方式設計10.23、11.14）
 - 最終映像の生成とプレビュー（Video Module、方式設計10.5、10.6）
-- GameCaptureの音声（Audio Moduleと合わせて設計する。方式設計12.16）
+- GameCaptureの音声（Audio Moduleが音声の元として直接取る。Captureは映像だけを扱う。方式設計12.16、Audio詳細設計）
 - Capture Setup画面とLive画面の操作（各画面の仕様と合わせて設計する。方式設計14.41）
 - 設定の保存先（ProjectのCapture Profile、Project Data詳細設計）
 
@@ -69,7 +69,7 @@ flowchart LR
 | 機器（Capture Board、モニター）の一覧と選択 | Capture。選択の操作はUI（Setup画面、後続） |
 | 取得した映像の表示位置と配置データ | Stage（後続） |
 | 最終映像の生成 | Video（後続） |
-| GameCaptureの音声のMixとRouting | Audio（後続） |
+| ゲームの音声の取得、MixとRouting | Audio（方式設計12.16） |
 | Sourceの生成と起動・終了の順序 | Application（Composition） |
 
 ---
@@ -352,7 +352,7 @@ public sealed class CaptureSettings
 ```
 
 - 値は、ProjectのCapture Profileとして、Data Rootの`Profiles/Capture/<ProfileId>.json`に保存する。形式は`capture-settings.json`のままである（Project Data詳細設計6章）。起動時に`ConfigFileStore`（ProjectData）で読み、`CaptureService`の生成時に渡す。壊れていたら退避して既定に戻す。段階7の後のリファクタリングまでは設定のFolderの`capture-settings.json`にあり、最初のProjectがその写しを取った（Project Data詳細設計8章）。
-- `CaptureService`は、各Sourceの選んだ機器、反転、カーソル、開始していたか（`Stopped`以外）を毎Frame比べ（`CaptureSettingsSnapshot`、純粋関数）、変わったら最後の変化から0.5秒後に保存する。終了時は、止める前の値で未保存の分を保存する。
+- `CaptureService`は、各Sourceの選んだ機器、反転、カーソル、開始していたか（`Stopped`以外）を毎Frame比べ（`CaptureChoices`、純粋関数）、変わったら最後の変化から0.5秒後に保存する。終了時は、止める前の値で未保存の分を保存する。
 - 開始していたSourceは、次の起動で自動で開始する。GameCaptureは機器が選ばれているときだけ開く（6.3）。
 - サブモニターのカーソルは`IPointerOption`（SubScreenCaptureSourceが実装）で切り替える。取り込み中に変えると、Native側のSessionを開き直す。
 - 希望の解像度とFrame Rateは、機器が対応しなければ近い値になる。実際の値は`Info`で分かる。
@@ -473,7 +473,7 @@ tools/native/build-capture.ps1  ビルド、テスト、Unityへのコピー
 | 項目 | 対応予定 |
 |---|---|
 | Native DLLの扱い | 決定：C++のソースをGitで管理し、DLLはGitに入れない。手元では`tools/native/build-capture.ps1`でビルドし、CIの`Native plugins`がビルドとテストを行う（開発運用方針18.1.1）。配布物への組み込みはmain Buildで扱う |
-| GameCaptureの音声（Libraryの選択：NAudio、UnityのMicrophone、Native WASAPI） | Audio Moduleの設計時。NAudioを使う場合は依存の追加として承認を得る |
+| GameCaptureの音声（Libraryの選択：NAudio、UnityのMicrophone、Native WASAPI） | 決定：Audio Moduleが、ネイティブのWASAPIで機器を直接開く（Audio詳細設計）。Captureは映像だけを扱う（方式設計12.16） |
 | Capture設定の保存先 | 完了（2026-10-27）：ProjectのCapture Profile、`Profiles/Capture/<ProfileId>.json`。形式は`capture-settings.json`のまま（Project Data詳細設計6章） |
 | 翻訳したモニターの表示名（番号、主モニターの印） | Setup画面の仕様の作成時。`CaptureDevice`に必要な情報を加える |
 | 縦置きモニターの向きの補正 | 必要になった時点で |

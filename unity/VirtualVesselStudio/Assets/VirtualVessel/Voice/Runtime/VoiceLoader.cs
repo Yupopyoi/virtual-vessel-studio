@@ -90,7 +90,7 @@ namespace VirtualVessel.Voice
         /// The loaded voice's stream, once <see cref="IsDone"/>; the next load can then begin. Main thread. Throws what
         /// the load threw.
         /// </summary>
-        public RvcStream Finish(float semitones, out string voiceId)
+        public IVoiceConverter Finish(float semitones, out string voiceId)
         {
             Task<Loaded> loading = _loading ?? throw new InvalidOperationException("Nothing is loading.");
             voiceId = LoadingVoice;

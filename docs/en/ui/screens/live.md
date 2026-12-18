@@ -124,7 +124,7 @@ Pressing Go live or Record while Voice Lab is making a voice shows, in place of 
 | `live.players.stop` | 停止 | Stop |
 | `live.players.switch` | 切り替え | Switch |
 | `live.players.ducking` | 話している間に自動でBGMの音量を下げる | Automatically lower the BGM volume while I talk |
-| `live.players.ducking.help` | 話している間だけBGMを下げます。下げる量などは、設定画面の「音声」で変更します。 | Lowers the BGM only while you talk. Change how far on the Audio page of Settings. |
+| `live.players.ducking.help` | 話している間だけBGMの音量を下げます。下げる音量などは、設定画面の「音声」で変更してください。 | Lowers the BGM volume only while you talk. Change how far on the Audio page of Settings. |
 | `live.players.volume` | BGMの音量です。配信と録画、自分に聞こえる音のすべてに効きます。 | The BGM volume, for the stream, recordings, and what you hear. |
 | `live.players.effects-volume` | 効果音の音量です。配信と録画、自分に聞こえる音のすべてに効きます。 | The sound effects volume, for the stream, recordings, and what you hear. |
 | `live.players.stop-effects` | 効果音を停止 | Stop sound effects |

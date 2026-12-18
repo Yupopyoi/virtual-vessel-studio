@@ -1,8 +1,8 @@
 using NUnit.Framework;
+using VirtualVessel.Streaming;
 using VirtualVessel.UI.Dialogs;
-using VirtualVessel.UI.Recording;
 using VirtualVessel.UI.Screens;
-using VirtualVessel.UI.Streaming;
+using VirtualVessel.Video.Recording;
 
 namespace VirtualVessel.UI.Tests
 {

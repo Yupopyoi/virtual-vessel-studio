@@ -52,11 +52,11 @@ Modules by responsibility: Application, Project / Data, Avatar, Tracking, Voice,
 
 # 5. Cross-module Data
 
-Pass project-owned representations across module boundaries, not external-library types, and keep them independent of model format, tracking library, voice engine, capture backend, and streaming provider. Examples: MediaPipe → Tracking Provider → `TrackingFrame` → Avatar; VRM/FBX → skeleton mapping → common avatar representation; RVC → `IVoiceConverter` → converted audio; capture backend → capture adapter → `IVideoCaptureSource` / `IAudioCaptureSource`.
+Pass project-owned representations across module boundaries, not external-library types, and keep them independent of model format, tracking library, voice engine, capture backend, and streaming provider. Examples: MediaPipe → Tracking Provider → `TrackingFrame` → Avatar; VRM/FBX → skeleton mapping → common avatar representation; RVC → `IVoiceConverter` → converted audio; capture backend → capture adapter → `IVideoCaptureSource`.
 
 # 6. Capture Architecture
 
-Capture acquires video and audio (GameCapture may provide both; SubScreenCapture may start video-only). Stage decides where captured video is shown, Video produces the final output, then Streaming / Recording. Capture audio goes through the Audio module; never connect a capture implementation directly to the encoder. Keep backend details such as DXGI Desktop Duplication behind the capture abstraction.
+Capture acquires video only. The game's sound (a capture board's audio input, a program's sound) is an audio source of the Audio module, which takes it directly; the setup screen pairs it with the video (system design 12.16). Stage decides where captured video is shown, Video produces the final output, then Streaming / Recording. Never connect a capture implementation directly to the encoder. Keep backend details such as DXGI Desktop Duplication behind the capture abstraction.
 
 # 7. Stage and Camera Architecture
 

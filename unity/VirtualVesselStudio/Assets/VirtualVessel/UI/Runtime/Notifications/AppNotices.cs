@@ -4,11 +4,12 @@ using UnityEngine.UIElements;
 using VirtualVessel.Audio;
 using VirtualVessel.Avatar;
 using VirtualVessel.Capture;
+using VirtualVessel.Streaming;
 using VirtualVessel.Tracking;
-using VirtualVessel.UI.Recording;
 using VirtualVessel.UI.Screens;
-using VirtualVessel.UI.Streaming;
 using VirtualVessel.UI.VoiceLab;
+using VirtualVessel.Video.Recording;
+using VirtualVessel.VoiceLab;
 
 namespace VirtualVessel.UI.Notifications
 {

@@ -1138,56 +1138,18 @@ Separating the user-facing display from internal logs also makes it less likely 
 
 The 3D avatar control function does not consolidate processing into a single giant controller but is divided by responsibility.
 
-Conceptually, the following structure is assumed.
+Responsibilities are divided into:
 
-```text
-Avatar/
-├─ Core/
-│  ├─ AvatarProfile
-│  ├─ AvatarRuntime
-│  ├─ AvatarState
-│  └─ AvatarBone
-│
-├─ Loading/
-│  ├─ IAvatarLoader
-│  ├─ VrmAvatarLoader
-│  ├─ FbxAvatarLoader
-│  └─ VrchatAvatarLoader
-│
-├─ Appearance/
-│  ├─ AppearanceDescription
-│  └─ AppearanceSettings
-│
-├─ Skeleton/
-│  ├─ SkeletonMapping
-│  └─ ExtensionBone
-│
-├─ Pose/
-│  ├─ AvatarPose
-│  ├─ PoseRetargeting
-│  └─ PoseController
-│
-├─ Expression/
-│  ├─ FaceTrackingFrame
-│  ├─ ExpressionSignal
-│  ├─ ExpressionMapping
-│  └─ ExpressionController
-│
-├─ Extension/
-│  ├─ ExtensionElement
-│  ├─ ExtensionMotionProfile
-│  ├─ ExtensionMotionMapping
-│  ├─ ExtensionMotionSignal
-│  ├─ SecondaryMotionProcessor
-│  └─ ExtensionMotionController
-│
-├─ Runtime/
-│  ├─ AvatarController
-│  └─ AvatarManager
-│
-└─ Setup/
-   └─ AvatarSetupController
-```
+- Format-independent contracts: the model, rig, expressions, face shapes, and usage settings (Core)
+- Loading and registering per format (Loading; VRM, VRChat, and MMD in their own assemblies)
+- From observations to bone rotations: upper body, head, hands, fingers, and keeping arms out of the body (Pose)
+- Expressions, gaze, and Expression Signals (Expression)
+- Filling in between observations, what to do when tracking is lost, and the order of each frame's work (AvatarController and others)
+- Outfits (Outfits)
+- The user's changes to the look and the secondary motion
+- Extension Motion. Not implemented (7.8)
+
+The actual classes and folders are in chapter 16 of the [avatar detailed design](../../detailed-design/avatar.md). Names and structure live there; this section decides only how responsibilities are divided.
 
 ### Rationale
 
@@ -1211,8 +1173,6 @@ Separating by responsibility aims to:
 - make it easier to add new model formats
 - make it easier to add new extension bones
 - make it easier to add new extension motion approaches
-
-The directory structure and class names shown here illustrate the approach to dividing responsibilities, and details are adjusted during implementation.
 
 ---
 

@@ -1,11 +1,11 @@
 using System.Collections.Generic;
 using System.Linq;
 using NUnit.Framework;
+using VirtualVessel.Streaming;
 using VirtualVessel.Tracking;
 using VirtualVessel.UI.Notifications;
-using VirtualVessel.UI.Recording;
 using VirtualVessel.UI.Screens;
-using VirtualVessel.UI.Streaming;
+using VirtualVessel.Video.Recording;
 
 namespace VirtualVessel.UI.Tests
 {

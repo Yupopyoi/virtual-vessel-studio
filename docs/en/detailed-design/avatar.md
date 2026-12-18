@@ -348,6 +348,7 @@ public interface IAvatarService
     IReadOnlyObservable<string> CurrentAvatarId { get; }                // The avatar in use, or null
     IReadOnlyObservable<AvatarState> State { get; }                     // None, Loading, Ready, Error
     IReadOnlyObservable<AvatarProblem> Problem { get; }                 // Problem shown to the user (chapter 11)
+    IReadOnlyObservable<float?> Height { get; }                         // The stream avatar's height (m, 6.5), which Stage frames it with
 
     IReadOnlyList<string> Extensions { get; }                           // Extensions that can be registered (for the file-picking screen)
 
@@ -363,6 +364,20 @@ public interface IAvatarService
     void SetSway(SwayTuning tuning);                                           // Saved in that avatar's profile
     void SetIdle(IdleTuning tuning);                                           // The amounts of standing still (7.9); likewise
     void SetExpressionClip(AvatarExpression expression, string clip);          // The same (VRChat avatars)
+    void SetMaterialLook(string key, MaterialLookOverride change);            // Changes a material's look; null for the author's (VRChat avatar import detailed design 6.11)
+    void SetMeshShown(string path, bool shown);                               // Shows or hides a mesh, saved in that avatar's profile
+
+    // Outfits (avatar outfits detailed design 5)
+    IReadOnlyObservable<IReadOnlyList<AvatarOutfitView>> Outfits { get; }
+    IReadOnlyObservable<bool> CanWearOutfits { get; }                         // VRM avatars cannot
+    Task<OutfitImportResult> AddOutfitAsync(string avatarId, string path, Func<IReadOnlyList<OutfitCandidate>, Task<OutfitCandidate>> choose,
+        Func<OutfitInfo, Task<bool>> confirm, CancellationToken cancellationToken);
+    Task<CrudResult> RemoveOutfitAsync(string avatarId, string outfitId, CancellationToken cancellationToken);
+    Task<CrudResult> WearOutfitAsync(string avatarId, string outfitId, bool worn, CancellationToken cancellationToken);
+    Task<CrudResult> SetOutfitShapeAsync(string avatarId, string outfitId, string shape, bool on, CancellationToken cancellationToken);
+
+    IReadOnlyObservable<FingerTuning> FingerTuning { get; }                    // How strongly the fingers bend (7.5); the user's
+    void SetFingerTuning(FingerTuning tuning);
     FaceTarget Face { get; }                                                   // The face this frame; null without an avatar
     BodyTarget Body { get; }                                                   // The upper body this frame, for the skeleton comparison on the Diagnostics screen; null without an avatar
 }
@@ -412,8 +427,9 @@ public interface IAvatarModel : IDisposable
     Transform Root { get; }            // Faces +Z in the reference pose
     IAvatarRig Rig { get; }
     IAvatarExpressions Expressions { get; }
-    AvatarModelInfo Info { get; }      // Name, format, original version, whether converted, terms, thumbnail
+    IAvatarFaceShapes FaceShapes { get; } // The model's own blend shapes, by name (7.4)
     AvatarBodyShape BodyShape { get; } // The body measured at load (7.6); null when it could not be measured
+    AvatarModelInfo Info { get; }      // Name, format, original version, whether converted, terms, thumbnail
     void SetVisible(bool visible);
     void Apply();                      // Applies the values set this frame and moves secondary motion (SpringBone)
 }
@@ -848,6 +864,7 @@ public sealed class AvatarSettings
 {
     public string CurrentAvatarId { get; set; }   // No avatar is shown when null
     public FaceTuning Face { get; set; }          // Face tuning (7.4): sensitivity per part and whether winks are allowed; the user's
+    public FingerTuning Fingers { get; set; }     // How strongly the fingers bend (7.5); the user's too; older files read the defaults
 }
 ```
 
@@ -860,7 +877,7 @@ public sealed class AvatarSettings
 
 ## 11. Logging and Diagnostics
 
-- Registration, loading, swapping, and failures are logged at Information with the avatar id, format, version, and loading time. Missing bones and expressions are logged at Warning (system design 7.13). Full file paths are not logged (they contain the user name); only file names are.
+- Registration, loading, swapping, and failures are logged at Information with the avatar id, format, version, and loading time. Finger bones and expressions the model lacks are logged at Information, since they describe the model and are not a fault (system design 7.13). Full file paths are not logged (they contain the user name); only file names are.
 - Performance metrics:
 
 | Metric | Kind | Content |
@@ -974,21 +991,27 @@ Assets/VirtualVessel/Avatar/
 ├─ Runtime/                                   VirtualVessel.Avatar
 │  ├─ IAvatarService.cs     IAvatarService, AvatarState, AvatarPlacement
 │  ├─ AvatarService.cs      AvatarService
+│  ├─ StreamedAvatarProfile.cs
 │  ├─ Core/                 IAvatarModel, IAvatarRig, IAvatarExpressions, AvatarBone, AvatarExpression,
 │  │                        AvatarProfile, AvatarSettings, AvatarEntry, AvatarLicense, AvatarModelInfo,
-│  │                        BlendShapeFaceShapes, RigBones, AvatarBodyMeasure (shared by VRM and VRChat; AvatarBodyMeasure measures the body right after loading, 7.6)
-│  ├─ Loading/              IAvatarLoader, AvatarProblem, AvatarFileCheck, AvatarImporter, AvatarStore
+│  │                        BlendShapeFaceShapes, RigBones, AvatarBodyMeasure (shared by VRM and VRChat; AvatarBodyMeasure measures the body right after loading, 7.6),
+│  │                        AvatarAppearance, SwayTuning, SwayParts (the user's changes to the look and secondary motion)
+│  ├─ Loading/              IAvatarLoader, AvatarProblem, AvatarFileCheck, AvatarImporter, AvatarImportReport, AvatarLoaders, AvatarStore,
+│  │                        Humanoid/HumanoidRig (the humanoid rig the formats other than VRM share)
+│  ├─ Outfits/              Outfits (avatar outfits detailed design)
 │  ├─ Pose/                 AvatarRestPose, HeadPose, PoseRetargeting, BodyTarget, ArmSide, AvatarBodyShape, ArmClearance, ArmPlacement, ArmContact, PoseChain, PlacedPart, HandRetargeting,
-│  │                        FingerPose, FingerRetargeting
+│  │                        FingerPose, FingerRetargeting, FingerTuning, FingerSmoothing
 │  ├─ Expression/           ExpressionCurve, ExpressionMapping, FaceFeatures, ExpressionController, ExpressionSignal, FaceTarget, FaceTuning, FacePart, FacePartProfile
 │  └─ Runtime/              AvatarController, FaceMotion, BodyMotion, HandMotion, ClearanceMotion, AddedTurnMotion, SteadyMotion, MotionTiming,
-│                           ObservationClock, FrameClock
+│                           ObservationClock, FrameClock, ShakeMeter
 ├─ Vrm/                                       VirtualVessel.Avatar.Vrm (the only assembly that references UniVRM's VRM loading; SpringBones/, Vrchat/, and Mmd/ use only its SpringBone jobs)
 │  ├─ VrmAvatarLoader.cs
 │  ├─ VrmAvatarModel.cs     IAvatarModel; turns UniVRM's own update off and runs it in Apply
 │  ├─ VrmAvatarRig.cs       IAvatarRig on the control rig
 │  ├─ VrmAvatarExpressions.cs
 │  └─ VrmLicense.cs         VRM meta to AvatarLicense (pure functions)
+├─ SpringBones/, Vrchat/, UnityAssets/, Fbx/   VRChat avatar import detailed design 16
+├─ Mmd/                                       MMD avatar import detailed design
 └─ Tests/
    ├─ EditMode/
    └─ PlayMode/

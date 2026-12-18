@@ -124,22 +124,20 @@ TrackingFrame conceptually has the following information:
 - face tracking
 - timestamp
 - tracking confidence
-- tracking source
 - tracking status
 
-Body, hand, and face can each be held as independent data structures.
-
-Conceptual example:
+Body, hand, and face are held as independent data structures, each part with its own status, confidence, and timestamp.
 
 ```text
 TrackingFrame
-├─ Timestamp
-├─ Body
+├─ Sequence, Time
+├─ Body        (status, confidence, timestamp, joint positions)
 ├─ LeftHand
 ├─ RightHand
-├─ Face
-└─ Status
+└─ Face        (head rotation and position, expression values, gaze)
 ```
+
+Which provider a frame came from is not held in TrackingFrame; it is part of the provider's state. The contents of each part are decided in the [Tracking detailed design](../../detailed-design/tracking.md).
 
 ### Rationale
 
@@ -466,36 +464,16 @@ are provided.
 
 The tracking function separates input, normalization, smoothing, state management, etc. by responsibility.
 
-Conceptually, the following structure is assumed.
+Responsibilities are divided into:
 
-```text
-Tracking/
-├─ Core/
-│  ├─ TrackingFrame
-│  ├─ BodyTrackingData
-│  ├─ HandTrackingData
-│  ├─ FaceTrackingData
-│  └─ TrackingStatus
-│
-├─ Providers/
-│  ├─ ITrackingProvider
-│  ├─ MediaPipeTrackingProvider
-│  └─ MocopiTrackingProvider
-│
-├─ Processing/
-│  ├─ CoordinateNormalizer
-│  ├─ TrackingFilter
-│  └─ ConfidenceProcessor
-│
-├─ Calibration/
-│  └─ TrackingCalibration
-│
-├─ Runtime/
-│  └─ TrackingManager
-│
-└─ Setup/
-   └─ TrackingSetupController
-```
+- Acquisition per provider and mapping to the project's form (`TrackingFrame`; MediaPipe in its own assembly)
+- Correcting observations, rejecting outliers, smoothing, and deciding the state (Processing)
+- Recording and replay (Recording), for diagnostics and tuning
+- Handing data between threads (Threading)
+- The state shown on screen, the settings, and the service (TrackingService)
+- Calibration. Not implemented
+
+The actual classes and folders are in chapter 16 of the [tracking detailed design](../../detailed-design/tracking.md). Names and structure live there; this section decides only how responsibilities are divided.
 
 ### Rationale
 
@@ -509,5 +487,3 @@ Separating by responsibility makes it easier to independently
 - add debugging functions
 
 and so on.
-
-The class names and directory structure shown here illustrate the approach to dividing responsibilities, and details are adjusted during implementation.

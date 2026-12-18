@@ -3,7 +3,6 @@ using System.Collections.Generic;
 using System.IO;
 using VirtualVessel.ProjectData.Config;
 using VirtualVessel.ProjectData.Records;
-using VirtualVessel.UI.Voice;
 
 namespace VirtualVessel.Voice.Models
 {

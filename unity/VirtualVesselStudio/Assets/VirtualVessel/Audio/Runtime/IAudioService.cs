@@ -56,7 +56,10 @@ namespace VirtualVessel.Audio
             IsDefault = isDefault;
         }
 
-        /// <summary>The endpoint ID, stable across restarts; what the profile saves.</summary>
+        /// <summary>
+        /// The endpoint ID, stable across restarts; what the profile saves. Windows can still give a device a
+        /// new one, as after a driver update, so the profile also saves the name (audio detailed design 10).
+        /// </summary>
         public string Id { get; }
 
         public string Name { get; }

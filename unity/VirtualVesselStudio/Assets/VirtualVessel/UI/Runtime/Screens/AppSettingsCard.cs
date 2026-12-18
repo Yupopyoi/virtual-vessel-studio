@@ -21,6 +21,9 @@ namespace VirtualVessel.UI.Screens
     /// </remarks>
     public sealed class AppSettingsCard : VisualElement
     {
+        /// <summary>The choice id of the automatic UI size.</summary>
+        public const string AutoScaleId = "auto";
+
         private static readonly string[] s_scaleKeys = { ScreenStrings.Scale100, ScreenStrings.Scale110, ScreenStrings.Scale125, ScreenStrings.Scale150, ScreenStrings.Scale175, ScreenStrings.Scale200 };
 
         private readonly UiSettingsService _settings;
@@ -50,10 +53,11 @@ namespace VirtualVessel.UI.Screens
             Background.RegisterValueChangedCallback(evt => _settings.SetBackground(evt.newValue == 1 ? ThemeBackground.Light : ThemeBackground.Dark));
             card.Add(Ui.ControlRow(ScreenStrings.Background, Background, helpKey: ScreenStrings.BackgroundHelp));
 
-            // Six steps, and a long "Match Windows settings": dropdowns, as components.md 3.18 asks for
-            // five or more choices or long labels.
+            // Automatic and six steps, and a long "Match Windows settings": dropdowns, as components.md 3.18
+            // asks for five or more choices or long labels.
             Scale = Ui.Select(null);
-            Scale.SetChoices(s_scaleKeys.Select((key, index) => SelectChoice.FromKey(ScaleId(UiSettingsResolver.UiScales[index]), key)));
+            Scale.SetChoices(new[] { SelectChoice.FromKey(ScaleId(UiPanelScale.Auto), ScreenStrings.ScaleAuto) }
+                .Concat(s_scaleKeys.Select((key, index) => SelectChoice.FromKey(ScaleId(UiSettingsResolver.UiScales[index]), key))));
             Scale.RegisterValueChangedCallback(evt => _settings.SetUiScale(ParseScaleId(evt.newValue)));
             card.Add(Ui.ControlRow(ScreenStrings.Scale, Scale, helpKey: ScreenStrings.ScaleHelp));
 
@@ -104,16 +108,21 @@ namespace VirtualVessel.UI.Screens
 
         public SwitchToggle Developer { get; }
 
-        /// <summary>The choice id of a scale step, such as "1.25". Pure.</summary>
+        /// <summary>The choice id of a scale step, such as "1.25", or "auto". Pure.</summary>
         public static string ScaleId(float scale)
         {
-            return scale.ToString("0.##", CultureInfo.InvariantCulture);
+            return UiPanelScale.IsAuto(scale) ? AutoScaleId : scale.ToString("0.##", CultureInfo.InvariantCulture);
         }
 
         /// <summary>The scale step of a choice id; 1 for anything else. Pure.</summary>
         public static float ParseScaleId(string id)
         {
-            return double.TryParse(id, NumberStyles.Float, CultureInfo.InvariantCulture, out double value)
+            if (id == AutoScaleId)
+            {
+                return UiPanelScale.Auto;
+            }
+
+            return double.TryParse(id, NumberStyles.Float, CultureInfo.InvariantCulture, out double value) && value > 0
                 ? UiSettingsResolver.FindScale(value) ?? 1f
                 : 1f;
         }

@@ -6,6 +6,7 @@ using VirtualVessel.UI.Controls;
 using VirtualVessel.UI.Icons;
 using VirtualVessel.UI.Localization;
 using VirtualVessel.UI.Binding;
+using VirtualVessel.VoiceLab;
 
 namespace VirtualVessel.UI.VoiceLab
 {
@@ -73,7 +74,7 @@ namespace VirtualVessel.UI.VoiceLab
             return true;
         }
 
-        public void Clear()
+        public void ClearHeld()
         {
             _held.Clear();
             _next = 1;
