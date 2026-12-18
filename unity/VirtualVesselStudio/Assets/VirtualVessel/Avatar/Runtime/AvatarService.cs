@@ -624,7 +624,8 @@ namespace VirtualVessel.Avatar
 
             if (missing.Count > 0)
             {
-                _log?.Warning($"Avatar {avatarId} lacks {string.Join(", ", missing)}; those parts do not move.");
+                // What the model has, not a fault: many models have no blink or finger bones.
+                _log?.Information($"Avatar {avatarId} lacks {string.Join(", ", missing)}; those parts do not move.");
             }
         }
 

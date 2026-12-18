@@ -528,7 +528,7 @@ BGMのCardの一覧と「ファイルを追加…」の下に、区切りの線�
 
 - ライブ画面のBGMの行にも、ダッキングのオン／オフを置く（`live.md` 2章）。同じ値を表示する。
 
-文言は仮で、利用者の校正を待つ。
+文言は利用者が校正した（2026-11-23）。
 
 | Key | 日本語 | English |
 |---|---|---|
@@ -537,9 +537,9 @@ BGMのCardの一覧と「ファイルを追加…」の下に、区切りの線�
 | `setup.bgm.ducking.now` | 下げています | Lowering |
 | `setup.bgm.ducking.not-now` | 下げていません | Not lowering |
 | `setup.bgm.duck-depth` | 下げる量 | How far to lower |
-| `setup.bgm.duck-depth.help` | 話している間に、BGMの音量をどれだけ下げるかです。 | How much the BGM is lowered while you talk. |
+| `setup.bgm.duck-depth.help` | 話している間に、下げるBGMの音量です。 | How much the BGM is lowered while you talk. |
 | `setup.bgm.duck-threshold` | 反応する声の大きさ | Voice level to react to |
-| `setup.bgm.duck-threshold.help` | この大きさより大きな声で、BGMを下げます。話してもBGMが下がらない場合は値を下げ、物音で下がる場合は値を上げてください。 | A voice louder than this lowers the BGM. If talking does not lower it, lower this value; if noises lower it, raise this value. |
+| `setup.bgm.duck-threshold.help` | この大きさより大きな声を検出すると、BGMの音量を下げます。話してもBGMの音量が下がらない場合は値を下げ、物音で下がる場合は値を上げてください。 | When a voice louder than this is detected, the BGM volume is lowered. If talking does not lower the BGM volume, lower this value; if noises lower it, raise this value. |
 | `setup.bgm.ducking-only` | 「話している間に自動でBGMの音量を下げる」がオンのときに使います。 | Used when Automatically lower the BGM volume while I talk is on. |
 | `setup.bgm.crossfade` | 曲の切り替え | Switching tracks |
 | `setup.bgm.crossfade.help` | 再生中に別の曲を再生したとき、前の曲を下げながら次の曲を上げる長さです。0秒にすると、前の曲を止めてから次の曲を始めます。 | How long the previous track fades out while the next fades in when you play another track during playback. At 0 seconds, the previous track stops before the next starts. |

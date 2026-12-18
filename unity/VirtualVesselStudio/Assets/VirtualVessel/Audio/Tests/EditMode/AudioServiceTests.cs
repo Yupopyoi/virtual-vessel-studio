@@ -281,7 +281,7 @@ namespace VirtualVessel.Audio.Tests
             var devices = new[] { new AudioDevice("{0.0.1}.{abc}", "Microphone (USB)", true) };
 
             Assert.That(AudioService.DeviceName("{0.0.1}.{abc}", devices), Is.EqualTo("Microphone (USB)"));
-            Assert.That(AudioService.DeviceName("{gone}", devices), Is.EqualTo("a device not connected now"));
+            Assert.That(AudioService.DeviceName("{gone}", devices), Is.EqualTo("the chosen device (not connected now)"));
             Assert.That(AudioService.DeviceName(null, devices), Is.EqualTo("no device"));
         }
 
