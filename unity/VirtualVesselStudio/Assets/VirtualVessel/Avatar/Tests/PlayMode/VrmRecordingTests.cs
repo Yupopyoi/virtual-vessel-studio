@@ -173,7 +173,7 @@ namespace VirtualVessel.Avatar.Tests
                     var fingerBefore = new[] { new FingerPose(), new FingerPose() };
                     var fingerSteps = new List<float>();
                     var fingerShakes = new List<float>();
-                    var fingerStepBefore = new float[2 * FingerPose.FingerCount * (FingerPose.JointCount + 1)];
+                    var fingerStepBefore = new float[2 * new FingerPose().Values.Length];
                     int shown = 0;
                     foreach (double now in replay.Frames())
                     {

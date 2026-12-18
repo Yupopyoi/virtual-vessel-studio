@@ -144,7 +144,7 @@ namespace VirtualVessel.UI.Screens
                 page.Add(new DesktopMascotCard(services.Mascot, avatars));
             }
             ICaptureDeviceSource camera = services.Captures?.Find(CaptureService.TrackingCameraId) as ICaptureDeviceSource;
-            AddOr(page, services.Tracking != null && camera != null, () => new TrackingCard(services.Tracking, camera), TrackingStrings.Unavailable);
+            AddOr(page, services.Tracking != null && camera != null, () => new TrackingCard(services.Tracking, camera, avatars), TrackingStrings.Unavailable);
             if (avatars != null)
             {
                 page.Add(new FaceTuningCard(avatars, services.StreamPreview, services.AvatarFrame));

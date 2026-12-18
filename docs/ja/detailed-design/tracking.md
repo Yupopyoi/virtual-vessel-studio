@@ -109,6 +109,7 @@ flowchart LR
 | `IObservationCorrection` | Interface | 観測の補正の部品。効かせる性質（`Requires`）を持つ（8.4） |
 | `ObservationCorrections` | Class | 補正の一覧（`Catalog`）から、Providerの性質に合うものを選び、観測の写しに適用する（8.4） |
 | `CameraAxisArmStraightening` | Class | カメラの方を向いた腕を伸ばす補正（8.4のD。計算は純粋関数） |
+| `PalmAcrossFromImage` | Class | カメラの方（または奥）を向いた手のひらの横の線を、画像から取る補正（8.4。計算は純粋関数） |
 | `ITrackingSource` | Interface | 他のModuleが使う窓口。平滑化した最新の`TrackingFrame`、状態（5.1） |
 | `TrackingService` | Class（`IApplicationService`） | Providerの生成と起動、毎Frameの処理、設定、計測 |
 | `TrackingSettings` | Class | 保存する設定（10章） |
@@ -299,6 +300,7 @@ TrackingFrame
 | 位置 | 本人の空間。手首を基準にした指の形（Hand Landmarkerの3Dの点）と、手首の位置（Poseの手首）を合わせる |
 | 手のひらの向き | 手首、人差し指と小指の付け根の3点から求めた回転 |
 | 画像上の位置 | 21点の画像上の位置（0〜1）。セットアップ画面で点を重ねて表示し、左右の割り当てにも使う |
+| 両手の触れ合い | `HandPose.Touching`：2つの手がどれだけ触れているか。親指・人差し指・中指の先のうち最も近いものが、横と縦で手のひら（手首から中指の付け根）1つ分以内で1、1.5つ分から0、その間はなだらかに。奥行きは見えにくいので横と縦だけを使う。Trackingの手の奥行きの補正（8.4）とAvatarの親指が、データの同じ判定を使い、AvatarはTrackingの処理に依存しない |
 | 左右の決め方 | MediaPipeの左右の判定（Handedness）は、画像の向きで変わり、Frameごとに揺れることがある。製品では、検出した手を**Poseの左右の手首に近い方**へ割り当てる（2つの手は、合計の距離が近い組み合わせにし、同じ側に重ならない）。体が見えないときだけ判定を使う。判定は鏡写しの画像を前提とするため、鏡写しでないカメラでは「Right」が本人の左手になる。体から離れた手を除くことはしない。手と体は別々の推論で、違う映像のFrameのことが多く、動いている手は体の手首から1Frame分離れて見えるため。除くと、動かした手がちらついた（段階2で試して戻した、2026-10-19） |
 
 ### 6.5 動かす範囲（BodyRange）
@@ -392,7 +394,8 @@ TrackingFrame
 1台のカメラでは、奥行きは画像の上の位置より不確かで、カメラの方を向いた手足で最も不確かになる。
 
 - **カメラの方を向いた腕をまっすぐにする**（`CameraAxisArmStraightening`）：上腕と前腕の両方がカメラの方を向いているときだけ、肘を、肩から手首への線へ近づける。両方がカメラの方を向く度合い（カメラの軸との余弦の小さい方）が0.5で動かし始め、0.8で完全にまっすぐにし、その間はなめらかにつなぐ。肩と手首は動かさない。肩、肘、手首のどれかが見えていない間は補正しない。カメラの方へ本当に曲げた腕もまっすぐに見せる。その向きは1台のカメラが最も苦手とするためである（利用者の決定）。
-- **手に前腕の奥行きを与える**（`HandDepthFromForearm`）：手は、正面から見た前腕からの曲がりを保ち、カメラへの傾きは前腕に合わせる。手の甲はそれに直角に保つ。正面から見た手の長さが0.1未満では、その曲がりを使わず、0.3からは完全に使う。肘、手首、手のどれかが見えていないときは補正しない。
+- **手に前腕の奥行きを与える**（`HandDepthFromForearm`）：手は、正面から見た前腕からの曲がりを保ち、カメラへの傾きは前腕に合わせる。手の甲はそれに直角に保つ。正面から見た手の長さが0.1未満では、その曲がりを使わず、0.3からは完全に使う。肘、手首、手のどれかが見えていないときは補正しない。両手の指先（親指、人差し指、中指の近いもの）が正面から見て手のひら1つ分以内で触れ合うときは、手は自分の奥行きを使い、指先（手首から人差し指の先までの長さの所）が同じ奥行きに来るよう、カメラへ傾ける。その奥行きは、それぞれの手の自分の傾きで届く所の平均とし、傾きは最大0.9（傾きの正弦）とする。1.5つ分から先は使わず、その間はなめらかに移る。1台のカメラでは手の傾きの向き（手前か奥か）が定まらない。斜めに向けたハートでは、体は片方の手首を7〜10cmカメラ寄りとし、手はその逆へ傾いていた。両手の傾きを同じにそろえると、指先は手首と同じだけ奥行きで離れたままだった（2026-12-16）。
+- **手のひらの横の線を画像から取る**（`PalmAcrossFromImage`）：指（手首から中指の付け根）がカメラの方か奥を向くと、手のひらの横の線（小指の付け根から人差し指の付け根）は画像の面にあってはっきり見え、手自身の奥行きの推定は崩れる。指がカメラの軸に沿う度合い（余弦）が0.6から、0.85で完全に、その間はなめらかに、手のひらを指の周りに回し、その線を画像のとおりの向きにする。線の奥行きは指に直角となるよう決める。画像の横と縦の比は16:9とする（`HandPose.ImageAspect`。アバターも画像から手の形を読むときに使う）。観測は画像の大きさを持たないためである（利用者の記録では、手の形の当てはめは中央値1.7だった）。4:3の画像では、画像で45°の線が8°傾く。手首を下に返した利用者の記録（2026-12-16）では、手のひらの横の線が指から20°以内と推定され、指の周りの向きが1フレームで最大90°振れた。画像を使うと、両手とも手の甲を上にして静かに保たれた。
 - 指では、関節の角度（隣り合う骨の間の角度）を主とする。手の大きさにもカメラからの距離にもよらず、奥行きの誤差の影響も位置より小さい（Avatar詳細設計7.5）。
 
 #### 観測の補正の仕方（拡張性）
@@ -400,7 +403,7 @@ TrackingFrame
 補正は、入力方法ごとではなく、Trackingの共通の処理とする（方式設計8.10、8.11）。
 
 - **Providerは、どんな観測をするか（`ObservationTraits`）を示し**、補正は持たない。MediaPipeは`MonocularDepth`である。体に付けたSensorで観測する入力（mocopi等）は`None`で、カメラの補正は受けない。
-- **補正はそれぞれ`IObservationCorrection`とし**、当てはまる性質（`Requires`）を持つ。今は`CameraAxisArmStraightening`、続けて`HandDepthFromForearm`。
+- **補正はそれぞれ`IObservationCorrection`とし**、当てはまる性質（`Requires`）を持つ。今は`CameraAxisArmStraightening`、`PalmAcrossFromImage`、続けて`HandDepthFromForearm`（手の甲を保つので、手のひらの横の線を先に取る）。
 - **`ObservationCorrections`は、補正の一覧（`Catalog`）から、使っているProviderの性質に合うものを選ぶ。** `TrackingService`は観測の写しを補正し、平滑化へ渡す。Providerが替わると（再生の開始と終了）選び直す。
 - **記録（12章）は補正の前の観測を残す。** 再生では、記録した性質から同じ補正を選び直すため、撮り直さずに補正を変えて比べられる。
 - 新しい補正は、`IObservationCorrection`を実装して`Catalog`に加える。
@@ -681,7 +684,7 @@ Assets/VirtualVessel/Tracking/
 │  ├─ TrackingStatusRules.cs  利用者へ示す状態と問題
 │  ├─ TrackingOptions.cs      TrackingOptions（利用者が選んだこと）
 │  ├─ TrackingSettings.cs     TrackingSettings, PoseModel
-│  ├─ Processing/             OneEuroFilter（PositionFilter、RotationFilterを含む）, SmoothingProfile, OutlierGate, TrackingProcessor, TrackingStateMachine, EventRate, ObservationCorrections（IObservationCorrectionを含む）, CameraAxisArmStraightening, HandDepthFromForearm, BodyFlattening
+│  ├─ Processing/             OneEuroFilter（PositionFilter、RotationFilterを含む）, SmoothingProfile, OutlierGate, TrackingProcessor, TrackingStateMachine, EventRate, ObservationCorrections（IObservationCorrectionを含む）, CameraAxisArmStraightening, PalmAcrossFromImage, HandDepthFromForearm, BodyFlattening
 │  ├─ Threading/FrameSlot.cs
 │  ├─ Recording/              ITrackingRecordings, TrackingRecordings, TrackingRecorder, TrackingRecordingFile, TrackingRecordingFormat（段階5）, TrackingReplayProvider, TrackingMetrics, SyntheticMotion
 │  └─ MediaPipe/MediaPipeConversion.cs   MediaPipeの点から共通の形への変換（純粋関数。Pluginの型を使わないため本体に置き、Pluginなしでもテストできる）

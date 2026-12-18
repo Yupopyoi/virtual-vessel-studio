@@ -56,10 +56,19 @@ namespace VirtualVessel.Avatar
             into.RightArm = View(WriteArm(body, mirror, ArmSide.Right, torso, into.TorsoSeen, armDownDegrees, into), body, mirror, ArmSide.Right);
         }
 
-        /// <summary>What was seen of one arm: as written, and its wrist in the image when the arm was seen.</summary>
+        /// <summary>
+        /// What was seen of one arm: as written, its wrist in the image when the arm was seen, and its elbow or
+        /// wrist below the image.
+        /// </summary>
         private static ArmView View((bool Arm, bool Forearm) written, BodyPose body, bool mirror, ArmSide side)
         {
-            return new ArmView(written.Arm, written.Forearm, written.Arm && InImage(body, side.WristJoint, mirror));
+            bool below = body != null && (Below(body, side.ElbowJoint, mirror) || Below(body, side.WristJoint, mirror));
+            return new ArmView(written.Arm, written.Forearm, written.Arm && InImage(body, side.WristJoint, mirror), below);
+        }
+
+        private static bool Below(BodyPose body, BodyJoint joint, bool mirror)
+        {
+            return body.ImagePositions[(int)(mirror ? Opposite(joint) : joint)].y > 1f;
         }
 
         /// <summary>

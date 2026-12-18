@@ -16,6 +16,9 @@ namespace VirtualVessel.Avatar
         private static readonly AvatarBone[] s_measured =
         {
             AvatarBone.Head,
+            AvatarBone.Hips,
+            AvatarBone.LeftUpperLeg,
+            AvatarBone.RightUpperLeg,
             AvatarBone.Spine,
             AvatarBone.Chest,
             AvatarBone.UpperChest,
@@ -31,7 +34,14 @@ namespace VirtualVessel.Avatar
         /// <param name="restBone">Each standard bone in the reference pose (VRM: UniVRM's control rig), or null.</param>
         /// <param name="modelBone">Each standard bone of the model's own skeleton, which its meshes are skinned to, or null.</param>
         /// <param name="counts">Whether a renderer's mesh is part of the body; every one when null.</param>
-        public static AvatarBodyShape Measure(Transform root, Func<AvatarBone, Transform> restBone, Func<AvatarBone, Transform> modelBone, Func<Renderer, bool> counts = null)
+        /// <param name="sways">
+        /// Whether a bone is moved by the model's sway (spring bones); none when null. What hangs from such a
+        /// bone is left out of the torso and the hips, though not the head or arms: a cape or a swaying skirt
+        /// is cloth the sway moves, which hangs outside the arms or gives way, not a body the arms must keep
+        /// out of. A cape skinned to the chest made one model's chest 79 cm wide, reaching 61 cm below its
+        /// bone, and its hips 44 cm, so hanging arms were swung out (the user's screen recording, 2026-12-09).
+        /// </param>
+        public static AvatarBodyShape Measure(Transform root, Func<AvatarBone, Transform> restBone, Func<AvatarBone, Transform> modelBone, Func<Renderer, bool> counts = null, Func<Transform, bool> sways = null)
         {
             if (root == null || restBone == null || modelBone == null)
             {
@@ -73,7 +83,7 @@ namespace VirtualVessel.Avatar
             {
                 if (counts == null || counts(renderer))
                 {
-                    AddSkinned(renderer, groups, toRoot, points);
+                    AddSkinned(renderer, groups, sways, toRoot, points);
                 }
             }
 
@@ -81,7 +91,7 @@ namespace VirtualVessel.Avatar
             {
                 Renderer renderer = filter.GetComponent<Renderer>();
                 bool counted = counts == null || (renderer != null && counts(renderer));
-                if (counted && filter.sharedMesh != null && Group(filter.transform, groups) is AvatarBone bone && points.ContainsKey(bone))
+                if (counted && filter.sharedMesh != null && Group(filter.transform, groups, sways) is AvatarBone bone && points.ContainsKey(bone))
                 {
                     Matrix4x4 toRootSpace = toRoot * filter.transform.localToWorldMatrix;
                     foreach (Vector3 vertex in filter.sharedMesh.vertices)
@@ -100,7 +110,7 @@ namespace VirtualVessel.Avatar
             return AvatarBodyShape.Measure(rest, has, found);
         }
 
-        private static void AddSkinned(SkinnedMeshRenderer renderer, Dictionary<Transform, AvatarBone> groups, Matrix4x4 toRoot, Dictionary<AvatarBone, List<Vector3>> points)
+        private static void AddSkinned(SkinnedMeshRenderer renderer, Dictionary<Transform, AvatarBone> groups, Func<Transform, bool> sways, Matrix4x4 toRoot, Dictionary<AvatarBone, List<Vector3>> points)
         {
             Mesh mesh = renderer.sharedMesh;
             Transform[] bones = renderer.bones;
@@ -116,7 +126,7 @@ namespace VirtualVessel.Avatar
             bool any = false;
             for (int i = 0; i < bones.Length && i < bindposes.Length; i++)
             {
-                boneGroups[i] = bones[i] != null && Group(bones[i], groups) is AvatarBone group && points.ContainsKey(group) ? group : (AvatarBone?)null;
+                boneGroups[i] = bones[i] != null && Group(bones[i], groups, sways) is AvatarBone group && points.ContainsKey(group) ? group : (AvatarBone?)null;
                 if (boneGroups[i] != null)
                 {
                     toRootSpace[i] = toRoot * bones[i].localToWorldMatrix * bindposes[i];
@@ -178,17 +188,30 @@ namespace VirtualVessel.Avatar
         }
 
         /// <summary>The group of the nearest humanoid bone <paramref name="transform"/> is or hangs from; null for none.</summary>
-        private static AvatarBone? Group(Transform transform, Dictionary<Transform, AvatarBone> groups)
+        /// <summary>
+        /// The group of the first humanoid bone <paramref name="transform"/> is or hangs from; null for none, or
+        /// for a part of the torso or hips reached through a bone that <paramref name="sways"/>.
+        /// </summary>
+        private static AvatarBone? Group(Transform transform, Dictionary<Transform, AvatarBone> groups, Func<Transform, bool> sways)
         {
+            bool swaying = false;
             for (Transform current = transform; current != null; current = current.parent)
             {
                 if (groups.TryGetValue(current, out AvatarBone bone))
                 {
-                    return bone;
+                    return swaying && OfTorsoOrHips(bone) ? (AvatarBone?)null : bone;
                 }
+
+                swaying |= sways != null && sways(current);
             }
 
             return null;
+        }
+
+        private static bool OfTorsoOrHips(AvatarBone bone)
+        {
+            return bone == AvatarBone.Hips || bone == AvatarBone.Spine || bone == AvatarBone.Chest || bone == AvatarBone.UpperChest
+                || bone == AvatarBone.LeftUpperLeg || bone == AvatarBone.RightUpperLeg;
         }
     }
 }

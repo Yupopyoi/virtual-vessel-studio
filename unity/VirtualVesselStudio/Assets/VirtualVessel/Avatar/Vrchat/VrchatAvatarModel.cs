@@ -70,7 +70,7 @@ namespace VirtualVessel.Avatar.Vrchat
             // Before anything poses or hides it: the loader hands it over in the T pose, as the prefab shows it.
             // Only what the prefab shows counts; an outfit it hides would make the body look wider than it is.
             BodyShape = AvatarBodyMeasure.Measure(
-                objects.Root.transform, rig.BoneTransform, rig.BoneTransform, renderer => renderer.enabled && renderer.gameObject.activeInHierarchy);
+                objects.Root.transform, rig.BoneTransform, rig.BoneTransform, renderer => renderer.enabled && renderer.gameObject.activeInHierarchy, motion.Springs.Moves);
         }
 
         public Transform Root => _objects.Root != null ? _objects.Root.transform : null;

@@ -9,7 +9,7 @@ namespace VirtualVessel.Avatar.Vrm
     /// identity rotation in the reference pose, which UniVRM maps onto the model's own bone axes
     /// (avatar detailed design 5.2).
     /// </summary>
-    internal sealed class VrmAvatarRig : IAvatarRig
+    internal sealed class VrmAvatarRig : IAvatarRig, IAvatarBoneTransforms
     {
         private readonly Transform _root;
         private readonly Transform[] _bones = new Transform[AvatarBones.Count];
@@ -39,6 +39,12 @@ namespace VirtualVessel.Avatar.Vrm
         public bool Has(AvatarBone bone)
         {
             return _bones[(int)bone] != null;
+        }
+
+        /// <summary>The control rig's bone, which the model's own bones follow when applied.</summary>
+        public Transform BoneTransform(AvatarBone bone)
+        {
+            return _bones[(int)bone];
         }
 
         public float BoneLength(AvatarBone bone)

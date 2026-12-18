@@ -29,9 +29,14 @@ namespace VirtualVessel.Avatar
         /// <summary>A loosely closed hand, the rest when no hand is seen. Not to be written.</summary>
         public static readonly FingerPose Relaxed = CreateRelaxed();
 
+        /// <summary>How many of <see cref="Values"/> are the fingers' angles, in degrees: the bends and spreads first.</summary>
+        public const int AngleCount = FingerCount * Stride;
+
         // After the fingers: where the thumb points, x, y, z, then how far it follows that.
-        private const int ThumbAt = FingerCount * Stride;
-        private const int AimAt = ThumbAt + 3;
+        private const int ThumbAt = AngleCount;
+
+        /// <summary>Where in <see cref="Values"/> <see cref="ThumbAim"/> is, the last.</summary>
+        public const int AimAt = ThumbAt + 3;
 
         public float[] Values { get; } = new float[AimAt + 1];
 

@@ -210,6 +210,7 @@ Depending on your YouTube settings, a stream may be public at once.
 ## Tips for tracking
 
 - Sit so that your face and upper body, including both elbows and hands, are in the camera image.
+- To fold your arms or put your hands on your hips, place the camera so that it sees down to your waist. When your hands or hips are out of view, the arms' position is a guess, and the avatar's hands may sink into its body or land somewhere else.
 - Use even, bright lighting, and avoid a strong light behind you.
 - Close other apps that use the same webcam.
 - If the avatar shakes, lower **Movement speed**, or try **Body movement: 2D**.
