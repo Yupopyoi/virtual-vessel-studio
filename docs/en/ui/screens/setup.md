@@ -159,7 +159,7 @@ The screen of the separately sold outfits detailed design (`avatar-outfits.md`).
 
 The screen for the motions the automatic motion plays (Avatar detailed design 6.9, 7.12). Motions belong to the whole app rather than to an avatar, but choosing "Automatic" is a setting of how the avatar moves, so the section sits below the outfits. The text is a draft awaiting the user's proofreading.
 
-- "Add motion" opens a file dialog offering VMD and zip only ("Choose a motion file", file type "Motions (VMD, zip)").
+- "Add motion" opens a file dialog offering VMD, VRMA, and zip only ("Choose a motion file", file type "Motions (VMD, VRMA, zip)").
 - A confirmation ("Add the motions?") comes before adding. The body is "Adds {count} motions." with a reminder to check the author's terms of use, because motion files do not state their conditions of use. When some files cannot be read, their count follows (such as camera-only or face-only motions). When the zip has files that look like terms of use (such as a readme), their names are listed. The action button is "Add".
 - While the file is read, a Chip (Idle "Reading the motions") shows under the title row (for the same reason as the outfits).
 - With no motions, "No motions yet. With Automatic, the avatar stands still until one is added." shows.

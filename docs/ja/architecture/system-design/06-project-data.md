@@ -348,7 +348,7 @@ DataRoot/
 │
 ├─ Motions/
 │  └─ motion-<Id>/
-│     ├─ motion.vmd
+│     ├─ motion.vmd（VRMアニメーションはmotion.vrma）
 │     └─ motion-profile.json
 │
 ├─ VoiceLab/
