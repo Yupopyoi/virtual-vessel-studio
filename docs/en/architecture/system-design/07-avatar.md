@@ -317,7 +317,7 @@ Models handed out for MMD (MikuMikuDance) are loaded inside the application only
   - Look: as in MMD, the toon (the image that sets the shadow color) decides the shadow. Materials without a toon get no shadow (MMD's white toon). Materials with the model's own toon take the color of the toon's shadow side.
   - IK stays on. Some models move parts such as sleeves with IK bones.
 - Swaying parts (rigid bodies and joints) are mapped to VRM secondary motion (SpringBone) values and run by the same mechanism as VRM and unitypackage avatars, with the user's sway tuning (user's decision, 2026-12-06). Unity MMD Tools' physics (Bullet) is not used.
-- Not read (first version): motions (VMD), defaults of a model's own morphs (such as hiding cheek lines), material morphs, and sphere maps (gloss images).
+- Not read (first version): defaults of a model's own morphs (such as hiding cheek lines), material morphs, and sphere maps (gloss images). Motions (VMD) are read apart from models, by the automatic motion (7.16).
 - The zip is treated as untrusted input. Extraction refuses paths that leave the folder and has size limits.
 - A PMX file states no conditions of use. At registration, the list of what can be read and the names of files that look like terms (readme and so on) are shown, with a reminder to check the author's terms (as for a unitypackage). Whether the model may be used is the user's judgment.
 
@@ -1191,3 +1191,22 @@ The avatar's appearance (for each material, which shader draws it and its main v
 Shaders differ per author, and some cannot be reproduced exactly in this system's URP (Poiyomi is made for the Built-in Render Pipeline). Trying to settle the appearance during import would make import complex, and users could not fix it when it does not match.
 
 Separating appearance and allowing later changes keeps import to reading only, and lets users adjust the look themselves when reproduction falls short. The same mechanism also serves VRM and FBX avatars.
+
+---
+
+## 7.16 The Automatic Motion
+
+Without tracking, the avatar moves by motions the user imported (user's decision, 2026-12-19; mainly for the desktop mascot).
+
+- What moves the avatar is an app-wide setting: "Tracking" or "Automatic". While Automatic, the camera and tracking stop. Avatar and Tracking do not know each other; the app's composition connects them.
+- Motions are MMD motions (VMD) first. The user adds a VMD file or a zip with VMD files, which is copied into the Data Root's `Motions/`. Motions are shared by every avatar. Motion files do not state their conditions of use, so before adding the user is told to check the author's terms, with the names of readme files and the like in the zip.
+- A reader per format turns a motion into a format-independent form (each bone's rotation, the hips' place, the ankles' targets, and the face's shapes over time). VMD is parsed by Unity MMD Tools, whose types stay inside the reader (3.5). The A pose of MMD's usual models is turned into this system's reference T pose, and the motion is then applied by the same mechanism to avatars of every format (VRM, unitypackage, MMD).
+- Places are scaled to the avatar's height, and movement plays as it is. The legs bend their knees to reach the motion's ankle targets. Of the face, only names whose meaning is known become the avatar's expressions, through the same shapes as a tracked face.
+- A random motion among those in use plays to its end and blends smoothly into the next. With none imported, the avatar stands still.
+- Motion files are treated as untrusted input: sizes and counts have limits, and counts are checked against the file's length before parsing.
+
+### Rationale
+
+Moving the upper body by a made-up observation and drawing full-body poses by hand were both tried; both looked mechanical, and crafting them further showed little promise (user's check). Imported motions made by people give natural full-body movement, as many as there are makers. MMD motions are widely distributed and can be read by Unity MMD Tools, already used for MMD models, so no new external component is added.
+
+Turning motions into a format-independent form before applying them avoids building every combination of avatar format and motion format, as for tracking. Another format later (such as Unity animations) needs only one more reader.

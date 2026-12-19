@@ -378,6 +378,9 @@ public interface IAvatarService
 
     IReadOnlyObservable<FingerTuning> FingerTuning { get; }                    // 指の曲がりの強さ（7.5）。利用者のもの
     void SetFingerTuning(FingerTuning tuning);
+    IReadOnlyObservable<AvatarMotion> Motion { get; }                          // 動かし方（7.12）：トラッキングかおまかせ。アプリ全体で1つ
+    void SetMotion(AvatarMotion motion);                                       // すぐに反映して保存する。カメラの開始と停止は呼ぶ側（AvatarMotionLink）
+    IMotionLibrary Motions { get; }                                            // おまかせで流すモーション（6.9）。なければnull
     FaceTarget Face { get; }                                                   // このFrameの顔。アバターがなければnull
     BodyTarget Body { get; }                                                   // このFrameの上半身。診断画面の骨格の見比べ用。アバターがなければnull
 }
@@ -529,6 +532,23 @@ VRMには、作者がアバターの使い方の条件を書く（アバター�
 - Profileの`formatVersion`は元の版（`0.x`）とし、変換したことを`converted`で示す。
 - ライセンス（6.4）は、変換する前の0.xのメタ情報から、0.xの項目を1.0の項目へ対応させて表示する（`VrmLicense`）。UniVRMの変換はライセンスのURLをVRM 1.0のライセンスに置き換えるため、その結果は使わない。0.xに項目のない条件（政治・宗教、再配布、改変等）は「記載なし」とし、0.xのライセンス名（`CC_BY`等）とその他の許可のURLは、元の値のまま表示する。商用利用の「可」は、UniVRMの変換と同じく「個人なら営利も可」とする。
 - 0.xと1.0では、骨の基準の向きや表情の名前が違うが、変換の後は1.0として同じに扱う。違いが残る場合（視線の範囲等）は、Testで確かめる。
+
+### 6.9 モーションの保存（MotionLibrary）
+
+おまかせの動き（7.12）で流すモーションは、利用者が追加し、すべてのアバターで共通に使う。
+
+```text
+DataRoot/Motions/motion-<Id>/
+├─ motion.vmd              モーションのファイル（zipの中のものは、その1つを取り出したもの）
+└─ motion-profile.json     名前、使うか、元のファイルの名前、zipの名前、規約らしいファイルの名前、追加した日時（版1）
+```
+
+- `IMotionLibrary`（`List`、`Get`、`AddAsync`、`Update`、`Delete`）は、方式設計6.31のとおり`CrudResult`で失敗を返し、扱いは呼ぶ側が決める。変更は`Changed`で知らせる（どのThreadからでも）。
+- 追加：`.vmd`、またはVMDの入った`.zip`を選ぶ。形式（`IMotionFormat`、VMDは`VmdMotionFormat`）がファイルを開き、読めるモーションを選ぶ。カメラだけ、表情だけのVMDなど、標準のMMDの骨を1つも動かさないものは読めないものとして除く。読めるものがなければ`Invalid`。1つのファイルから登録するのは50個まで。
+- 写す前に、追加するモーションの数、除いたファイルの数、zipの中の規約らしいファイル（readme等）の名前を、呼ぶ側の`confirm`で利用者に見せる。モーションのファイルには利用条件が書かれていないため、作者の規約を確認するよう伝える（PMX、unitypackageと同じ）。断ったら何も写さない（`MotionAdded.Declined`）。
+- zipの中身は、ディスクに展開せず、VMDのファイルだけをメモリに読む。名前はMMDのモデルのzipと同じく、UTF-8かShift_JISとして読む（`MmdPackage.DecodeName`）。1つのVMDは64MBまで、1つのzipから読むのは合わせて256MBまでで、宣言された大きさを信じずに読みながら数える。
+- それぞれのモーションは、半分書いたものが一覧に出ないよう、隣の`.part`フォルダーへ書いてから名前を変える。IDの形をしたフォルダーだけを扱う。Profileの知らない項目は、書き換えても残す（CLAUDE.md 25章）。読めないProfileのモーションは一覧に出さない（消さない）。
+- 一覧は追加した順。ライブラリは、名前の変更（60文字まで）、使う・使わない、削除を受け付ける（画面にあるのは、使う・使わないと削除）。削除はアプリ内のコピーを消し、元のファイルは残る。流しているモーションも消せる（流すときにファイル全体を読み込み済みのため）。
 
 ---
 
@@ -806,6 +826,31 @@ VRMには、作者がアバターの使い方の条件を書く（アバター�
 - 記録とサンプルのMMDモデルで計測した（7.10の計測用のプローブ。[decisions/avatar-motion.md](../decisions/avatar-motion.md)）。表示の手首がトラッキングより2cmを超えて多く動いたFrameは、「1213」で39 / 102（左 / 右）から0 / 3、「1209」で7 / 20から0 / 1、「1208」で18 / 19から12 / 9になった。見えない手の1Frameの最大の回転は68°から18°になった。腕を出すのが少し遅れるため、腕組みでは前腕どうしが近づく（「1208」で前腕の軸どうしが2cm以内のFrameが64から278。主に、もう一方の腕の下へ入れた手で、描画では前と同じに見えた）。
 - 毎Frameの確保はない。1つの追従につき6つの回転と速度を持つ。
 
+### 7.12 おまかせの動き（AutoMotion）
+
+トラッキングを使わずに、利用者が追加したモーションでアバターを動かす（利用者の決定、2026-12-19。主にデスクトップマスコットのため）。動かし方は、アプリ全体の設定で「トラッキング」と「おまかせ」から選ぶ（`AvatarSettings.Motion`、10章）。
+
+- 経緯：最初は、作った観測をトラッキングの代わりに渡して上半身を動かし、次に、全身のポーズを手で描いたクリップを流した。どちらも機械的に見え、この先の改善も見込めないと判断された（利用者の確認、2026-12-19）。手描きの動きと、立っている間の動きの足し込みはやめ、取り込んだモーションだけで動かす。何も取り込んでいないときは、トラッキングがないときと同じく止まったまま。
+- モーションは、形式によらない形（`HumanMotion`）に、読み込むときに1秒30Frameで焼き込む。1つのポーズ（`HumanPose`）は、全体の位置と向き（MMDの「全ての親」）、腰の位置のずれ、骨ごとの回転（基準の姿勢（T姿勢、7.1）から、モーションの根の空間で）、左右の足首の目標の位置と足の向き、脚が目標へ届かせるか、顔の形（トラッキングの顔と同じ`FaceShape`）。流すときは、隣り合う2つのポーズを混ぜるだけである。
+- VMDの読み込み（`VmdMotionReader`、`Avatar.Mmd`）：
+  - ファイルの解析はUnity MMD Toolsの`VMDReader`で行い、その型はこのクラスの中に留める（CLAUDE.md 3.5）。読ませる前に、各部分の個数がファイルの大きさに収まるかを確かめる（`SafeLength`）。骨と表情のキーが収まらないファイルは断り、その後の任意の部分（カメラ、照明、影、表示とIK）が収まらなければ、そこから先を切って渡す。細工した個数で大きな配列を作らせないためである。
+  - `VMDReader`はScriptableObjectを作るため、解析はMain Threadで行い、すぐに破棄する。焼き込みは純粋関数で、Worker Threadで行う（`IMotionFormat.Parse`）。
+  - MMDの空間からUnityの空間へは、Unity MMD Toolsのモデルの読み込みと同じに変える：位置は(−x, y, −z)×0.08 m、回転は(−x, y, −z, w)。モデルは+Zを向き、MMDの「左」はアバターの左になる。
+  - 骨の名前は、Unity MMD Toolsに入っている自前のShift_JISの変換で文字にし、全角の英数字を半角に直してから、決まった名前の表（`MmdBoneNames`）と比べる。「腕捩」「手捩」「肩P」「腰」「グルーブ」等の補助の骨も、親子をたどるために読む。知らない骨は使わない。
+  - キーの間は、MMDと同じく、後ろのキーの補間曲線（3次のBezier。xについて16回の二分で解く）で、位置の軸ごとと回転とを補間する。表情は線形。焼き込みでは、骨ごとに前のFrameで見つけたキーの位置から探す。
+  - 骨の回転は、MMDの標準の親子（センター→グルーブ→腰→上半身…、上半身3→肩P→肩→腕→腕捩→ひじ→手捩→手首→指、腰→下半身→足→ひざ→足首、足IK親→足IK）をたどって、根の空間の回転にする。標準のMMDのモデルは腕を斜めに下ろした姿勢（A姿勢）を基準にしているので、腕、手、指は、その角度（37°）だけ下ろした回転を後ろから掛けて、T姿勢からの回転に直す（描画の道具で、37°上げた腕が水平になることを確かめた）。
+  - 腰の位置のずれは、センター、グルーブ、腰の位置を親の回転とともに足したもの。足首の目標は「足IK親」と「足ＩＫ」の位置で、足の向きは足ＩＫの回転。表示とIKのキーで足IKを切った区間は、脚を骨の回転のとおりにする。
+  - 表情：まばたき、ウィンク（左目）、ウィンク右、笑い（目を閉じた笑顔）、なごみ、じと目、びっくり、あ・い・う・え・お、にやり、にっこり、口角上げ、にこり、怒り、困る、をトラッキングの顔の形へ対応させる（`MmdMorphNames`）。知らない名前は使わない。1つも対応しないモーションは「顔なし」とする。
+  - 長さは20分まで。それより長いものは断る。
+- 再生（`MotionPlayer`）：
+  - モーションの骨を、`AvatarController`が設定した上に設定する。骨の回転は、全体の向き×ポーズの回転。アバターにない骨は飛ばす。
+  - 位置は、アバターの身長とモーションの身長（標準のMMDのモデル、1.6 m）の比で伸び縮みさせる。腰は「全体の位置＋全体の向き×（基準の腰＋ずれ）」。移動はそのまま動かす（利用者の決定、2026-12-19）。デスクトップマスコットの窓から出ることがある。
+  - 脚が目標へ届かせる区間は、足首を目標へ置くよう、足の向きの前へ膝を曲げる（`LegReach`）。届かない目標へは、脚を伸ばしてその向きへ向ける。足の向きは足ＩＫの回転にする。
+  - 顔は、トラッキングした顔として書き（`MotionFace`）、`AvatarController`がトラッキングのときと同じにモデルの表情にするので、どの種類の顔のモデルでも出る。顔なしのモーションは、少し笑い（笑顔の35%）、3.6秒の区切りに1回、区切りごとに違う時刻に0.18秒のまばたきをする。
+- 順番（`MotionShuffle`）：使うモーションの中からランダムに選び、最後まで流して次へ移る。ほかにあれば同じものを続けない。次のモーションは、流している間に読み込む（ファイルの読み込みと焼き込みはWorker Thread）。前のモーションの最後のポーズから、0.5秒でなめらかに次へ混ぜる。次がまだ読めていなければ、最後のポーズで待つ。読めなかったモーションは、Logに書いて、その後は選ばない。1つしかなければ、読み込み済みのものをもう一度流す。一覧が変わったら（使わないにした、消した）、次に選ぶものから反映する。「おまかせ」に切り替えるたびに、選び直して始める。
+- `AutoMotion`が、ライブラリ、形式、順番をまとめ、`AvatarService`の毎Frameで、ポーズを取り、顔で`AvatarController`を動かし、`MotionPlayer`で骨を設定する。一覧は`Changed`を受けてからMain Threadで読み直す。毎Frameのメモリの確保はない（モーションを読み込むときを除く）。
+- 「おまかせ」の間は、カメラとトラッキングを止める（利用者の決定）。AvatarとTrackingは互いを知らず、アプリの組み立て（`AvatarMotionLink`）が、おまかせになったらトラッキングを止め、トラッキングに戻ったら始める。「トラッキングする」をオンにすると、トラッキングに戻る（操作の対称性）。
+
 ---
 
 ## 8. State / Lifecycle
@@ -865,6 +910,7 @@ public sealed class AvatarSettings
     public string CurrentAvatarId { get; set; }   // なければ、アバターを出さない
     public FaceTuning Face { get; set; }          // 表情の調整（7.4）：部位ごとの感度とウインクを許すか。利用者のもの
     public FingerTuning Fingers { get; set; }     // 指の曲がりの強さ（7.5）。同じく利用者のもの。ない古いファイルは既定の値
+    public AvatarMotion Motion { get; set; }      // 動かし方（7.12）：トラッキングかおまかせ。ない古いファイルはトラッキング
 }
 ```
 
@@ -914,6 +960,7 @@ public sealed class AvatarSettings
 - 登録したモデルは、利用者のData Rootの中だけに置き、外へ送らない。
 - モデルのライセンス（6.4）を利用者に見せる。条件の判断は利用者が行う。
 - ライセンスのURLは、`https`のURLだけを、利用者の操作で開く。
+- モーションのファイル（VMD、zip）も信頼できない入力である（6.9、7.12）。大きさ、個数、長さに上限を持ち、個数はファイルの大きさと照らしてから解析させる。zipは展開せず、VMDだけを、読みながら大きさを数えて読む。モーションは利用者のData Rootの中だけに置き、外へ送らない。
 
 ---
 
@@ -943,6 +990,8 @@ public sealed class AvatarSettings
 
 腕どうしと腰の当たり、手の置き場所のTest（2026-12-08）：`ArmClearanceTests`（EditMode。交差した前腕は片方がもう片方の前を通り、カメラからは同じに見える、前側の腕は肩から前へ出て前腕は横を向いたまま、後ろの手は前の腕の下に入る、組んだ手は離さない、広いスカートへ垂れる手は肘で横へ出し奥行きでは回さない、スカートの前に入る手は前へ出す、出す向きは別の面がはっきり近くなるまで保つ、腰と太ももは隙間なく積んだ帯で測りスカートとともに広がる）、`ArmPlacementTests`（EditMode。組んだ腕の手をアバターの体の同じ割合の所へ置く、組んだ前腕は胸の前に置き、前の腕はさらに前で、前の腕は少しの差では入れ替わらない、近い両手はアバターの手のひらで人と同じ数だけ離れ、前腕で同じ数だけ前に出て、前へは戻らない、体から離れた腕・トラッキングされていない腕・真っすぐ垂らした腕はそのまま、近さは15cmから5cmへなめらかに効く、届かせる計算は骨の長さを保ちヒントの側へ曲げる、手首を動かすと腕は肘の曲がる向きを保ってそこへ伸び手は向きを保つ、手のひらは手から中指の付け根まで）、`ArmContactTests`（EditMode。胸の前を横切る前腕は腕組み、肘を横に出し手首が腰にあれば腰に手、垂らした腕と前へ伸ばした腕はどちらでもない、見えない手は腕組みで腕を握り、腰に当てた手は見えていても手のひらを体へ向けて指を伸ばす。指の向きはトラッキングを保つが上は向けない。腕組みの見えている手はトラッキングした向きと指を保つ）、`VrmLoaderTests.Body_KeepsTheArmsOutOfTheHeadAndTorso`（3体のモデルの腰の帯を記録に出す）。
 
+おまかせの動きのTest（2026-12-19）：`VmdMotionTests`（EditMode。Testの中で書いた小さなVMDを読み、MMDの空間からUnityの空間とメートルへ、A姿勢の腕がT姿勢へ、足ＩＫ、表情の線形の補間、IKを切ったキー。VMDでないファイル、個数を偽った骨のキーを断り、任意の部分の偽りはそこから先を除く。全角の名前、補間曲線、後ろのキーの曲線、親の回転が子に伝わる、知らない表情だけなら顔なし、長すぎるものを断る、標準の骨を動かさないファイルを除く、zipからVMDと規約らしいファイルの名前）、`MotionPlayerTests`（EditMode。根の向きで骨が回る、腰が根とともに動き身長で伸び縮みする、届かせる脚は足首を目標に置き膝が前へ曲がる、届かせない脚は骨の回転、届かない目標へ伸ばす、顔の形、顔なしのほほえみとまばたき）、`MotionLibraryTests`（EditMode。zipの読めるものを登録し除いた数と規約のファイルを返す、写す前に尋ね断れば何も残らない、読めないファイルとほかの形式を断る、名前・使うか・削除、知らない項目を残す。順番：使うものを順に流し前の最後のポーズから混ぜる、何も使わなければ流さず一覧を毎Frame読まない、読めないものを除く、同じものを続けない）、`AvatarCardPanelTests`（UIのPlayMode。ライブラリがなければ隠す、一覧とスイッチ、追加の前に規約とreadmeの名前を見せる）、`RenderProbeOptionsTests`（VMDを渡すとおまかせの動きとして描く）。
+
 段階5で作ったTest：`AvatarBodyTests`（EditMode。腕を横、下、前へ、肘を前や上へ曲げる、鏡写し、胴の傾きと上限、肩の上がり方、見えない腕、見失った腕を保ってから下ろす（2026-12-09から最後の形による：下に垂らした腕、横に出た腕、組んだ腕）、手首が隠れても前腕の曲がりを保つ、Trackingがないときの基準の姿勢、`AvatarController`と首）、`AvatarRecordingTests`（EditMode、Explicit。開発者の記録で）、`VrmLoaderTests.Body_PointsTheModelsOwnArms_AndAppliesWithinItsBudget`（実際のモデルで、腕と前腕の骨が観測の向きを向くこと、適用の時間）。
 
 段階4で作ったTest：`AvatarFaceTests`（EditMode。応答の曲線、部位ごとの決まりの適用と部位ごとの値（閉じた笑顔で目は閉じない、いとえ、眉）、Expression Signal（感情、目、口、左右、中立、部位ごとと顔全体で同じ値）、両目とウインク、口の配分と閉じた口、感情、視線、調整、頭の鏡写しと上限、補間と見失ったとき、まばたきの置き換え、`AvatarController`）、`AvatarServiceTests`（Trackingからの頭の向き、鏡写しの設定、調整の反映と保存）、`VrmLookTests`（視線の割合から角度）、`VrmLoaderTests.Face_TurnsTheHead_MovesTheFace_AndAppliesWithinItsBudget`（実際のモデルで頭、表情、視線、適用の時間）。UIは`AvatarCardPanelTests`（表情の調整のCard）、`LiveSetupPanelTests`（動きの速さ）。
@@ -965,6 +1014,8 @@ pwsh tools/unity/render-probe.ps1 -Recording 20261025-122051.vvtrack -Times "8,1
   - `fingers.csv`：表示した指の角度
 - ExplicitのPlayMode Test `AvatarRenderProbe`として、写したProjectで動く。そのためEditorは開いたままでよい。出力は`build/render-probe/`（Gitに入れない）。画像に写るのはアバターだけで、本人は写らない。
 - 角度によっては袖で手が隠れる。握りこぶしの指は、手のひらの側から最もよく見える。
+- 1回の実行で最初に描く1枚は、髪や服の揺れものと材質が乱れて描かれることがある（2026-12-19）。確かめたい時刻の前に、捨てる時刻を1つ足す。
+- `-Recording`にVMDのファイル（`.vmd`のフルパス）を渡すと、記録の代わりにそのモーションを、おまかせの動き（7.12）と同じに時刻0から流し、配信カメラ（`-stream`）に加えて、全身を正面（`-full`）と横（`-side`）から描く。モーションのファイルは利用者のもので、Gitに入れない。
 - オプションの読み方は`RenderProbeOptionsTests`で確かめる。
 
 ---
@@ -1001,6 +1052,7 @@ Assets/VirtualVessel/Avatar/
 │  ├─ Outfits/              衣装（アバターの衣装詳細設計）
 │  ├─ Pose/                 AvatarRestPose, HeadPose, PoseRetargeting, BodyTarget, ArmSide, AvatarBodyShape, ArmClearance, ArmPlacement, ArmContact, PoseChain, PlacedPart, HandRetargeting,
 │  │                        FingerPose, FingerRetargeting, FingerTuning, FingerSmoothing
+│  ├─ Motion/               HumanPose, HumanMotion, MotionPlayer, MotionFace, IMotionFormat, MotionLibrary, MotionShuffle, AutoMotion（おまかせの動き、6.9、7.12）
 │  ├─ Expression/           ExpressionCurve, ExpressionMapping, FaceFeatures, ExpressionController, ExpressionSignal, FaceTarget, FaceTuning, FacePart, FacePartProfile
 │  └─ Runtime/              AvatarController, FaceMotion, BodyMotion, HandMotion, ClearanceMotion, AddedTurnMotion, SteadyMotion, MotionTiming,
 │                           ObservationClock, FrameClock, ShakeMeter
@@ -1011,13 +1063,13 @@ Assets/VirtualVessel/Avatar/
 │  ├─ VrmAvatarExpressions.cs
 │  └─ VrmLicense.cs         VRMのメタ情報からAvatarLicenseへ（純粋関数）
 ├─ SpringBones/, Vrchat/, UnityAssets/, Fbx/   VRChat向けアバターの読み込み詳細設計16章
-├─ Mmd/                                       MMDのアバターの読み込み詳細設計
+├─ Mmd/                                       MMDのアバターの読み込み詳細設計。VmdMotionReader、VmdMotionFormat（VMDの読み込み、7.12）もここ
 └─ Tests/
    ├─ EditMode/
    └─ PlayMode/
 ```
 
-- 参照：Core、Diagnostics、ProjectData、Tracking（段階4から）。VRMのAssemblyは、Avatarと、UniVRM（`UniGLTF`、`UniGLTF.Utils`、`UniHumanoid`、`VRM10`、`VrmLib`）を参照する。Composition Root（Application）が`VrmAvatarLoader`、`VrchatAvatarLoader`（`avatar-vrchat-import.md`）、`MmdAvatarLoader`（`avatar-mmd-import.md`）を作り、`AvatarLoaders`にまとめて`AvatarService`へ渡す。
+- 参照：Core、Diagnostics、ProjectData、Tracking（段階4から）。VRMのAssemblyは、Avatarと、UniVRM（`UniGLTF`、`UniGLTF.Utils`、`UniHumanoid`、`VRM10`、`VrmLib`）を参照する。Composition Root（Application）が`VrmAvatarLoader`、`VrchatAvatarLoader`（`avatar-vrchat-import.md`）、`MmdAvatarLoader`（`avatar-mmd-import.md`）を作り、`AvatarLoaders`にまとめて`AvatarService`へ渡す。同じく、`VmdMotionFormat`と`MotionLibrary`（`DataRoot/Motions`）から`AutoMotion`を作って渡す。
 - UniVRMは、UPMのGitのURLで、版のTagを固定して導入した（v0.131.4。`https://github.com/vrm-c/UniVRM.git?path=/Packages/UniGLTF#v0.131.4`と`...?path=/Packages/VRM10#v0.131.4`）。`packages-lock.json`がCommit（`efd20f6`）を固定する。Unity 6.6で動くことを確かめた。ライセンスはMIT。SBOMに`com.vrmc.gltf`、`com.vrmc.vrm`と、依存する`com.unity.mathematics`を記録した。リポジトリのCheckは、GitのPackageの版をTagから読み、Tagのないものを誤りとする。
 - 実行時に読み込むモデルのMaterialは、UniVRMがShaderを名前で探す。そのため、MToon 1.0（URP）、UniUnlit、URP Litを、Graphics Settingsの常に含めるShaderに入れた。配布物のライセンスには、UniVRMの`LICENSE.txt`（`tools/release/licenses`）とUniGLTFの`LICENSE.md`を入れる。
 

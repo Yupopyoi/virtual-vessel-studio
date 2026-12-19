@@ -98,6 +98,7 @@ Shows `IAvatarService` (Avatar) directly (Avatar detailed design 5.1, 6.2, 6.4).
 | Avatar to use | Dropdown | "None" first, then the registered avatars' names. One that cannot be loaded is "Avatar that cannot be loaded". Choosing loads and swaps at once |
 | Format | Description (Text 2) | "VRM 1.0". VRM 0.x is "VRM 0.x (converted to 1.0 when loaded)". An avatar registered from a unitypackage is "unitypackage". An MMD model (zip) is "PMX 2.0" and so on. "—" when none |
 | Outfits | Row "Outfits" (Help Hint) with Button "Add outfit", and a row per outfit | Only for avatars registered from a unitypackage (5.3) |
+| Motions | Row "Motions" (Help Hint) with Button "Add motion", and a row per motion | For every avatar. Motions are shared by the whole app (5.4) |
 | Body motion | Heading "Body motion" (Help Hint), Sliders "Breathing", "Weight shift", and "Hips follow" (0% to 200% in steps of 10, 100% by default; each with a Help Hint) | Shown for every avatar. Sets the amount of each small movement of standing still (Avatar detailed design 7.9; user's decision, 2026-12-08). At 0% that movement stops. Takes effect at once and is saved in the avatar's avatar-profile.json. First in "Advanced settings" |
 | Sway | Heading "Sway" (Help Hint), Sliders "Softness" and "Weight" (-100 to +100 in steps of 10; the middle keeps the author's values) | Shown only when the avatar in use has secondary motion (VRM and unitypackage alike). Takes effect at once and is saved in the avatar's avatar-profile.json (VRChat avatar import detailed design 6.11). Softness: further right sways more easily and longer, further left is stiffer and settles sooner. Weight: further right hangs down more (user's decision, 2026-11-29). Below them, when the avatar has two parts or more: Select "Part" (Help Hint; the parts by their bones' names, not translated), Sliders "Softness" and "Weight" for that part (added to the whole), and Button "Reset part" (enabled only when the part has a change). One part at a time keeps the card short on models with many parts (user's decision, 2026-12-06) |
 | Expressions | Heading "Expressions" (Help Hint), a Dropdown per row: "Joy", "Anger", "Sadness", "Surprise" | Shown only for an avatar registered from a unitypackage that has animations moving face shapes. The choices are "None" first, then the animations' names (as their authors wrote them; not translated). At first, the one guessed from the names. Takes effect at once and is saved in the avatar's avatar-profile.json |
@@ -153,6 +154,18 @@ The screen of the separately sold outfits detailed design (`avatar-outfits.md`).
 - When an outfit changes body shapes, a line per shape follows its row: "Hide body (shape name)" or "Fit body shape (shape name)" with a Switch. Shape names are the author's.
 - Deleting asks first with a Danger confirmation ("The copy of "{name}" in this app is deleted. Your original file is kept").
 - Wearing, taking off, and switching shapes reload the avatar, so every control of the section is disabled meanwhile. Failures show as failure notices.
+
+### 5.4 Motion Section
+
+The screen for the motions the automatic motion plays (Avatar detailed design 6.9, 7.12). Motions belong to the whole app rather than to an avatar, but choosing "Automatic" is a setting of how the avatar moves, so the section sits below the outfits. The text is a draft awaiting the user's proofreading.
+
+- "Add motion" opens a file dialog offering VMD and zip only ("Choose a motion file", file type "Motions (VMD, zip)").
+- A confirmation ("Add the motions?") comes before adding. The body is "Adds {count} motions." with a reminder to check the author's terms of use, because motion files do not state their conditions of use. When some files cannot be read, their count follows (such as camera-only or face-only motions). When the zip has files that look like terms of use (such as a readme), their names are listed. The action button is "Add".
+- While the file is read, a Chip (Idle "Reading the motions") shows under the title row (for the same reason as the outfits).
+- With no motions, "No motions yet. With Automatic, the avatar stands still until one is added." shows.
+- A row per motion: its name, Switch "Use" (Help Hint), and Button (Danger) "Remove". The motions in use play in random order. The library can rename a motion, but the screen does not offer it.
+- Removing asks first with a Danger confirmation ("Removes the app's copy of "{name}". The original file stays.").
+- While adding or removing, every control of the section is disabled. Unreadable files and storage failures show as failure notices.
 
 ## 6. Capture State Display
 

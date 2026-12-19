@@ -338,6 +338,11 @@ DataRoot/
 │  ├─ BGM/
 │  └─ SE/
 │
+├─ Motions/
+│  └─ motion-<Id>/
+│     ├─ motion.vmd
+│     └─ motion-profile.json
+│
 ├─ VoiceLab/
 │  ├─ Samples/
 │  ├─ Designs/
@@ -347,7 +352,7 @@ DataRoot/
 └─ Logs/
 ```
 
-The contents of each folder are decided in its detailed design (Project Data, Avatar, Voice, BGM/SE, Voice Lab, Logging). Datasets, the SQLite database (6.5), and importing stages are not implemented.
+The contents of each folder are decided in its detailed design (Project Data, Avatar (including Motions), Voice, BGM/SE, Voice Lab, Logging). Datasets, the SQLite database (6.5), and importing stages are not implemented.
 
 External OSS such as RVC and VoxCPM2 is managed separately as the external management area defined in Chapter 13.
 

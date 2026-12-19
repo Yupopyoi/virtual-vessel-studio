@@ -378,6 +378,9 @@ public interface IAvatarService
 
     IReadOnlyObservable<FingerTuning> FingerTuning { get; }                    // How strongly the fingers bend (7.5); the user's
     void SetFingerTuning(FingerTuning tuning);
+    IReadOnlyObservable<AvatarMotion> Motion { get; }                          // What moves the avatar (7.12): tracking or the automatic motion; one for the whole app
+    void SetMotion(AvatarMotion motion);                                       // Applies at once and is saved; starting and stopping the camera is the caller's (AvatarMotionLink)
+    IMotionLibrary Motions { get; }                                            // The motions the automatic motion plays (6.9); null when there are none
     FaceTarget Face { get; }                                                   // The face this frame; null without an avatar
     BodyTarget Body { get; }                                                   // The upper body this frame, for the skeleton comparison on the Diagnostics screen; null without an avatar
 }
@@ -529,6 +532,23 @@ In VRM, the author writes the conditions for using the avatar (who may use it as
 - The profile's `formatVersion` is the original version (`0.x`), and `converted` shows that it was converted.
 - The license (6.4) is shown from the 0.x meta before conversion, mapping the 0.x fields to the 1.0 fields (`VrmLicense`). UniVRM's conversion replaces the license URL with the VRM 1.0 license, so its result is not used. Conditions 0.x has no field for (political or religious use, redistribution, modification, and so on) are "not stated"; the 0.x license name (such as `CC_BY`) and the other-permission URL are shown with their original values. Commercial use "allowed" maps to "personal profit allowed", as UniVRM's conversion does.
 - Bone reference orientations and expression names differ between 0.x and 1.0, but after conversion the model is handled as 1.0. Remaining differences (such as the gaze range) are checked by tests.
+
+### 6.9 Storing Motions (MotionLibrary)
+
+The motions the automatic motion (7.12) plays are added by the user and shared by every avatar.
+
+```text
+DataRoot/Motions/motion-<Id>/
+├─ motion.vmd              the motion file (one taken out of a zip, for a zip)
+└─ motion-profile.json     name, whether it is used, the original file name, the zip's name, the names of terms-like files, when it was added (version 1)
+```
+
+- `IMotionLibrary` (`List`, `Get`, `AddAsync`, `Update`, `Delete`) returns failures as `CrudResult`, as system design 6.31 says, and leaves handling them to the caller. Changes are told through `Changed` (on any thread).
+- Adding: the user chooses a `.vmd` or a `.zip` with VMD files. The format (`IMotionFormat`; `VmdMotionFormat` for VMD) opens the file and picks the motions that can be read. A VMD that moves none of MMD's usual bones, such as a camera-only or face-only one, is left out as unreadable. With none readable, `Invalid`. One file registers at most 50 motions.
+- Before copying, the caller's `confirm` shows the user how many motions would be added, how many files are left out, and the names of terms-like files (readme and so on) in the zip. Motion files do not state their conditions of use, so the user is told to check the author's terms (as for PMX and unitypackage files). Declining copies nothing (`MotionAdded.Declined`).
+- A zip is not extracted to disk; only its VMD files are read into memory. Names are read as UTF-8 or Shift_JIS, as for MMD model zips (`MmdPackage.DecodeName`). One VMD is read up to 64 MB and one zip up to 256 MB in all, counted while reading rather than trusting the stated sizes.
+- Each motion is written into a `.part` folder beside its own and then renamed, so a half-written one is never listed. Only folders shaped like IDs are handled. Unknown profile fields survive a change (CLAUDE.md 25). A motion whose profile cannot be read is not listed (and not deleted).
+- The list is in the order added. The library takes renaming (up to 60 characters), using or not, and deleting (the screen offers using or not, and deleting). Deleting removes the app's copy; the original file stays. A playing motion can be deleted, as its file was read whole before it played.
 
 ---
 
@@ -806,6 +826,31 @@ Keeping the arms out of the body (7.6) and placing a hand near it (7.10) add a t
 - Measured on the recordings with the sample MMD model (the probe of 7.10; [decisions/avatar-motion.md](../decisions/avatar-motion.md)): frames where the shown wrist moved more than 2 cm beyond the tracked one went from 39 / 102 (left / right) to 0 / 3 on "1213", from 7 / 20 to 0 / 1 on "1209", and from 18 / 19 to 12 / 9 on "1208"; the largest turn of an unseen hand in a frame from 68° to 18°. The arms take a little longer to be pushed out, so in folds the forearms come closer (forearms within 2 cm of each other's axis on "1208": 64 → 278 frames, mostly a hand tucked under the other arm, which looked as before in renders).
 - Nothing is allocated per frame: six turns and velocities per follower.
 
+### 7.12 The Automatic Motion (AutoMotion)
+
+Without tracking, the avatar moves by motions the user added (user's decision, 2026-12-19; mainly for the desktop mascot). What moves the avatar is an app-wide setting: "Tracking" or "Automatic" (`AvatarSettings.Motion`, chapter 10).
+
+- History: first a made-up observation was passed in place of tracking to move the upper body, then full-body clips drawn pose by pose were played. Both looked mechanical, with little prospect of improving (user's check, 2026-12-19). The hand-drawn motion and the standing movement added on top were dropped; only imported motions move the avatar. With none imported it stands still, as without tracking.
+- A motion is baked once, when it is read, into a format-independent form (`HumanMotion`) at 30 frames a second. A pose (`HumanPose`) holds the whole body's place and facing (MMD's "全ての親"), the hips' offset, each bone's rotation (from the reference pose (T pose, 7.1), in the motion root's space), each ankle's target and foot rotation, whether each leg reaches for its target, and the face's shapes (the same `FaceShape`s as a tracked face). Playing only blends two neighboring poses.
+- Reading VMD (`VmdMotionReader`, `Avatar.Mmd`):
+  - The file is parsed by Unity MMD Tools' `VMDReader`, whose types stay in this class (CLAUDE.md 3.5). Before that, every section's count is checked against the file's length (`SafeLength`): a file whose bone or morph keys do not fit is refused, and an optional section after them (camera, light, shadow, show/IK) that does not fit is cut off with all after it, so a forged count cannot make it allocate a large array.
+  - `VMDReader` makes a ScriptableObject, so parsing runs on the main thread and the object is destroyed at once. Baking is a pure function and runs on a worker thread (`IMotionFormat.Parse`).
+  - MMD's space becomes Unity's as Unity MMD Tools reads models: places (−x, y, −z) × 0.08 m, rotations (−x, y, −z, w). The model faces +Z, and MMD's "left" is the avatar's left.
+  - Bone names are decoded by the Shift_JIS decoder inside Unity MMD Tools, full-width letters and digits made half-width, and compared with a table of exact names (`MmdBoneNames`). Helper bones such as "腕捩", "手捩", "肩P", "腰", and "グルーブ" are read to follow the hierarchy. Unknown bones are not used.
+  - Between keys, places per axis and rotations follow the later key's curve, as in MMD (a cubic Bezier, solved for x by 16 halvings). Morphs are linear. Baking looks for each bone's next key from where the previous frame found it.
+  - Rotations are turned into the root's space down MMD's usual hierarchy (センター → グルーブ → 腰 → 上半身 …, 上半身3 → 肩P → 肩 → 腕 → 腕捩 → ひじ → 手捩 → 手首 → fingers, 腰 → 下半身 → 足 → ひざ → 足首, 足IK親 → 足IK). MMD's usual models stand with their arms down at an angle (an A pose), so the arms, hands, and fingers get that angle (37°) of lowering applied after their rotation, giving rotations from the T pose (the render probe showed an arm raised by 37° level).
+  - The hips' offset adds the places of センター, グルーブ, and 腰 with their parents' rotations. An ankle's target is the place of "足IK親" and "足ＩＫ"; the foot takes 足ＩＫ's rotation. Where a show/IK key turns a leg IK off, that leg takes its bones' rotations.
+  - Face: まばたき, ウィンク (left eye), ウィンク右, 笑い (a smile with the eyes closed), なごみ, じと目, びっくり, あ・い・う・え・お, にやり, にっこり, 口角上げ, にこり, 怒り, and 困る map to tracked face shapes (`MmdMorphNames`). Unknown names are not used. A motion with none of them has no face.
+  - Motions up to 20 minutes are read; longer ones are refused.
+- Playing (`MotionPlayer`):
+  - The motion's bones are set over what `AvatarController` set: the whole body's facing times the pose's rotation. Bones the avatar lacks are skipped.
+  - Places are scaled by the avatar's height over the motion's (MMD's usual model, 1.6 m). The hips go to "the body's place + its facing × (the rest hips + the offset)". Movement plays as it is (user's decision, 2026-12-19) and may leave the desktop mascot's window.
+  - Where a leg reaches, the ankle is put on its target with the knee bent toward the foot's front (`LegReach`); a target out of reach is reached toward with the leg straight. The foot takes 足ＩＫ's rotation.
+  - The face is written as a tracked face (`MotionFace`), which `AvatarController` turns into the model's expressions as for tracking, so every kind of face model shows it. A motion without a face smiles a little (35% of a smile) and blinks for 0.18 s once in each span of 3.6 s, at a time of its own in each span.
+- Order (`MotionShuffle`): a random motion among those in use plays to its end, then the next; not the same twice in a row when there are others. The next one is read while one plays (reading the file and baking on worker threads). It blends from the last pose of the previous one over 0.5 s; if the next is not ready, the last pose is held. A motion that cannot be read is logged and not chosen again. With only one, the motion already read plays again. A change to the list (a motion turned off or deleted) applies from the next choice. Switching to Automatic starts over with a new choice.
+- `AutoMotion` puts the library, the format, and the order together; each frame of `AvatarService` it takes the pose, drives `AvatarController` with the face, and sets the bones through `MotionPlayer`. The list is read again on the main thread after `Changed`. Nothing is allocated per frame, apart from reading a motion.
+- While Automatic, the camera and tracking stop (user's decision). Avatar and Tracking do not know each other; the app's composition (`AvatarMotionLink`) stops tracking when Automatic is chosen and starts it when Tracking comes back. Turning "Track" on goes back to tracking (operation symmetry).
+
 ---
 
 ## 8. State / Lifecycle
@@ -865,6 +910,7 @@ public sealed class AvatarSettings
     public string CurrentAvatarId { get; set; }   // No avatar is shown when null
     public FaceTuning Face { get; set; }          // Face tuning (7.4): sensitivity per part and whether winks are allowed; the user's
     public FingerTuning Fingers { get; set; }     // How strongly the fingers bend (7.5); the user's too; older files read the defaults
+    public AvatarMotion Motion { get; set; }      // What moves the avatar (7.12): tracking or the automatic motion; older files read tracking
 }
 ```
 
@@ -914,6 +960,7 @@ public sealed class AvatarSettings
 - Registered models stay only in the user's Data Root and are not sent anywhere.
 - The model license (6.4) is shown to the user. The user judges the conditions.
 - Only `https` license URLs are opened, and only by the user's action.
+- Motion files (VMD, zip) are untrusted input too (6.9, 7.12). Sizes, counts, and lengths have limits, and counts are checked against the file's length before parsing. A zip is not extracted; only its VMD files are read, counting their sizes while reading. Motions stay only in the user's Data Root and are not sent anywhere.
 
 ---
 
@@ -943,6 +990,8 @@ Tests for keeping the arms out of the head and torso (2026-10-24): `ArmClearance
 
 Tests for the arms against each other and the hips, and placing the hands (2026-12-08): `ArmClearanceTests` (EditMode: crossed forearms pass one in front of the other, looking the same from the camera; the arm in front comes forward at the shoulder with its forearm still across; the hand behind tucks under the arm in front; clasped hands are not pushed apart; a hand hanging into a wide skirt goes out sideways at the elbow, not in depth; a hand sinking into the front of the skirt comes forward; the way out is kept until another side is clearly nearer; the hips and thighs are measured in bands that stack, widening with the skirt), `ArmPlacementTests` (EditMode: folded arms put the hand at the same shares of the avatar's body; folded forearms lie in front of the chest, the one in front further, and it stays in front over a small difference; hands close together are as many of the avatar's palms apart and forearms forward as the person's, never moved back; an arm away from the body, not tracked, or hanging straight stays as it is; the nearness eases in from 15 to 5 cm; the reach keeps the bones' lengths and bends toward the hint; moving the wrists reaches the arms there with the elbows bent as they were and the hands keeping their turn; the palm is from the hand to the middle finger's base), `ArmContactTests` (EditMode: a forearm across the chest is folded, an elbow out with the wrist at the waist is on the hips, an arm hanging or reaching out is neither; a folded unseen hand holds the arm; a hand on the hips, seen or not, turns its palm to the body with the fingers straight, keeping the tracked fingers' direction but not up; a folded seen hand keeps its tracking and fingers), `VrmLoaderTests.Body_KeepsTheArmsOutOfTheHeadAndTorso` (logs the hips' bands of the three models).
 
+Tests of the automatic motion (2026-12-19): `VmdMotionTests` (EditMode: small VMD files written in the test are read from MMD's space into Unity's and meters, an A-pose arm into the T pose, the leg IK, linear morphs, an IK turned off by a key; files that are not VMD and forged bone counts are refused, and a forged optional section is cut off with all after it; full-width names, curves, the later key's curve, a parent's turn carrying its children, a motion with only unknown morphs having no face, motions too long refused, files moving none of the usual bones left out, and a zip giving its VMD files and the names of its terms-like files), `MotionPlayerTests` (EditMode: bones turn with the root, the hips move with the root and scale with the height, reaching legs put the ankles on their targets with the knees forward, legs that do not reach take their bones, a target out of reach is reached toward, the face shapes, and the smile and blinks without a face), `MotionLibraryTests` (EditMode: a zip registers what can be read and returns what it left out and its terms files, the user is asked before copying and declining keeps nothing, unreadable files and other formats are refused, renaming, using, deleting, unknown fields kept; order: motions in use play in turn blending from the last pose, nothing plays when none is in use and the list is not read every frame, unreadable ones are left out, not the same one twice), `AvatarCardPanelTests` (UI PlayMode: hidden without a library, the list with switches, the terms and readme names shown before adding), `RenderProbeOptionsTests` (a VMD is drawn as the automatic motion).
+
 Tests made in step 5: `AvatarBodyTests` (EditMode: arms sideways, down, and forward, the elbow bent forward or up, mirroring, the torso's tilt and limit, how shoulders rise, unseen arms, a lost arm holding and then hanging (by its last shape since 2026-12-09: hanging down, out to the side, folded), a hidden wrist keeping the forearm's bend, the rest pose without tracking, `AvatarController` and the neck), `AvatarRecordingTests` (EditMode, Explicit, on the developer's recordings), `VrmLoaderTests.Body_PointsTheModelsOwnArms_AndAppliesWithinItsBudget` (on real models, the arm and forearm bones point as observed, and the application time).
 
 Tests made in step 4: `AvatarFaceTests` (EditMode: response curves, fitting a part convention and the part values (a closed smile that keeps the eyes open, i and e, brows), the Expression Signal (feelings, eyes, mouth, sides, neutral, the same values part by part and whole-face), both eyes and winks, the mouth's shares and a closed mouth, feelings, gaze, tuning, mirroring and limiting the head, interpolation and a lost face, substituting blinks, `AvatarController`), `AvatarServiceTests` (the head turn from tracking, the mirroring option, applying and saving tuning), `VrmLookTests` (from a share of the eye range to angles), `VrmLoaderTests.Face_TurnsTheHead_MovesTheFace_AndAppliesWithinItsBudget` (head, expressions, gaze, and application time on real models). UI: `AvatarCardPanelTests` (the face tuning Card) and `LiveSetupPanelTests` (movement speed).
@@ -965,6 +1014,8 @@ pwsh tools/unity/render-probe.ps1 -Recording 20261025-122051.vvtrack -Times "8,1
   - `fingers.csv`: the finger angles shown.
 - It runs as the explicit PlayMode test `AvatarRenderProbe` in a mirrored copy, so the Editor can stay open. The output goes to `build/render-probe/` (not in Git). The images show the avatar, never the person.
 - A sleeve can hide a hand from some angles; the palm's side shows a fist's fingers best.
+- The first picture of a run can show the sway of hair and clothes and the materials garbled (2026-12-19); add a throwaway time before the times to check.
+- Given a VMD file (the full path of a `.vmd`) as `-Recording`, it plays that motion instead, from time 0 as the automatic motion (7.12) does, and draws the whole body from the front (`-full`) and the side (`-side`) as well as from the stream camera (`-stream`). Motion files are the user's and stay out of Git.
 - `RenderProbeOptionsTests` checks how the options are read.
 
 ---
@@ -1001,6 +1052,7 @@ Assets/VirtualVessel/Avatar/
 │  ├─ Outfits/              Outfits (avatar outfits detailed design)
 │  ├─ Pose/                 AvatarRestPose, HeadPose, PoseRetargeting, BodyTarget, ArmSide, AvatarBodyShape, ArmClearance, ArmPlacement, ArmContact, PoseChain, PlacedPart, HandRetargeting,
 │  │                        FingerPose, FingerRetargeting, FingerTuning, FingerSmoothing
+│  ├─ Motion/               HumanPose, HumanMotion, MotionPlayer, MotionFace, IMotionFormat, MotionLibrary, MotionShuffle, AutoMotion (the automatic motion, 6.9, 7.12)
 │  ├─ Expression/           ExpressionCurve, ExpressionMapping, FaceFeatures, ExpressionController, ExpressionSignal, FaceTarget, FaceTuning, FacePart, FacePartProfile
 │  └─ Runtime/              AvatarController, FaceMotion, BodyMotion, HandMotion, ClearanceMotion, AddedTurnMotion, SteadyMotion, MotionTiming,
 │                           ObservationClock, FrameClock, ShakeMeter
@@ -1011,13 +1063,13 @@ Assets/VirtualVessel/Avatar/
 │  ├─ VrmAvatarExpressions.cs
 │  └─ VrmLicense.cs         VRM meta to AvatarLicense (pure functions)
 ├─ SpringBones/, Vrchat/, UnityAssets/, Fbx/   VRChat avatar import detailed design 16
-├─ Mmd/                                       MMD avatar import detailed design
+├─ Mmd/                                       MMD avatar import detailed design; also VmdMotionReader and VmdMotionFormat (reading VMD, 7.12)
 └─ Tests/
    ├─ EditMode/
    └─ PlayMode/
 ```
 
-- References: Core, Diagnostics, ProjectData, Tracking (from step 4). The VRM assembly references Avatar and UniVRM (`UniGLTF`, `UniGLTF.Utils`, `UniHumanoid`, `VRM10`, `VrmLib`). The composition root (Application) creates `VrmAvatarLoader`, `VrchatAvatarLoader` (`avatar-vrchat-import.md`), and `MmdAvatarLoader` (`avatar-mmd-import.md`) and passes them to `AvatarService` as `AvatarLoaders`.
+- References: Core, Diagnostics, ProjectData, Tracking (from step 4). The VRM assembly references Avatar and UniVRM (`UniGLTF`, `UniGLTF.Utils`, `UniHumanoid`, `VRM10`, `VrmLib`). The composition root (Application) creates `VrmAvatarLoader`, `VrchatAvatarLoader` (`avatar-vrchat-import.md`), and `MmdAvatarLoader` (`avatar-mmd-import.md`) and passes them to `AvatarService` as `AvatarLoaders`. It also makes `AutoMotion` from `VmdMotionFormat` and `MotionLibrary` (`DataRoot/Motions`) and passes it in.
 - UniVRM was added by UPM Git URL with a pinned version tag (v0.131.4: `https://github.com/vrm-c/UniVRM.git?path=/Packages/UniGLTF#v0.131.4` and `...?path=/Packages/VRM10#v0.131.4`). `packages-lock.json` pins the commit (`efd20f6`). It was confirmed to run on Unity 6.6. The license is MIT. The SBOM records `com.vrmc.gltf`, `com.vrmc.vrm`, and the `com.unity.mathematics` they depend on. The repository checks read a Git package's version from its tag and fail for one without a tag.
 - UniVRM finds the shaders of run-time loaded models' materials by name, so MToon 1.0 (URP), UniUnlit, and URP Lit are in the Graphics Settings' always-included shaders. The release package's licenses include UniVRM's `LICENSE.txt` (`tools/release/licenses`) and UniGLTF's `LICENSE.md`.
 
