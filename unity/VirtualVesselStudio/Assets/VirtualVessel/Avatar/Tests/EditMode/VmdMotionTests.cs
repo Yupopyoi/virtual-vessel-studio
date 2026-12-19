@@ -1,6 +1,9 @@
 using System;
 using System.Collections.Generic;
 using System.IO;
+using System.IO.Compression;
+using System.Linq;
+using System.Threading;
 using System.Text;
 using NUnit.Framework;
 using UnityEngine;
@@ -54,10 +57,10 @@ namespace VirtualVessel.Avatar.Tests
         [Test]
         public void FileThatIsNotAMotion_IsRefused()
         {
-            Assert.Throws<VmdFormatException>(() => VmdMotionReader.SafeLength(new byte[10]));
+            Assert.Throws<MotionFormatException>(() => VmdMotionReader.SafeLength(new byte[10]));
             byte[] other = new VmdWriter().Bytes();
             other[0] = (byte)'X';
-            Assert.Throws<VmdFormatException>(() => VmdMotionReader.SafeLength(other));
+            Assert.Throws<MotionFormatException>(() => VmdMotionReader.SafeLength(other));
         }
 
         [Test]
@@ -70,7 +73,7 @@ namespace VirtualVessel.Avatar.Tests
             // The bone count right after the header claims far more keys than the file holds.
             BitConverter.GetBytes(int.MaxValue).CopyTo(bytes, 50);
 
-            Assert.Throws<VmdFormatException>(() => VmdMotionReader.Read(bytes));
+            Assert.Throws<MotionFormatException>(() => VmdMotionReader.Read(bytes));
         }
 
         [Test]
@@ -87,6 +90,51 @@ namespace VirtualVessel.Avatar.Tests
 
             Assert.That(length, Is.EqualTo(50 + 4 + 111 + 4), "Up to the end of the morph keys.");
             Assert.That(motion.Frame(0).LeftReaches, Is.True, "The show/IK keys after the bad section are left out.");
+        }
+
+        [Test]
+        public void FileThatMovesNoKnownBone_IsNotABodysMotion()
+        {
+            var face = new VmdWriter();
+            face.Morph(s_blink, 0, 1f);
+            var body = new VmdWriter();
+            body.Bone(s_leftArm, 0, Vector3.zero, Quaternion.identity);
+
+            Assert.That(VmdMotionReader.Check(face.Bytes()), Is.Not.Null, "A face's motion alone.");
+            Assert.That(VmdMotionReader.Check(new VmdWriter().Bytes()), Is.Not.Null, "A camera's motion has no bone keys.");
+            Assert.That(VmdMotionReader.Check(body.Bytes()), Is.Null);
+            Assert.That(VmdMotionReader.Check(new byte[] { 1, 2, 3 }), Is.Not.Null);
+        }
+
+        [Test]
+        public void Zip_GivesItsMotions_AndTheNamesOfItsTerms()
+        {
+            string folder = Path.Combine(Path.GetTempPath(), "vv-vmd-" + Guid.NewGuid().ToString("N"));
+            Directory.CreateDirectory(folder);
+            try
+            {
+                var body = new VmdWriter();
+                body.Bone(s_leftArm, 0, Vector3.zero, Quaternion.identity);
+                string zipPath = Path.Combine(folder, "dance.zip");
+                using (ZipArchive zip = ZipFile.Open(zipPath, ZipArchiveMode.Create))
+                {
+                    Put(zip, "dance/motion.vmd", body.Bytes());
+                    Put(zip, "dance/camera.vmd", new VmdWriter().Bytes());
+                    Put(zip, "dance/readme.txt", new byte[] { 0x41 });
+                    Put(zip, "dance/stage.pmx", new byte[] { 0x41 });
+                }
+
+                MotionSource source = new VmdMotionFormat().Open(zipPath, CancellationToken.None);
+
+                Assert.That(source.Motions.Select(m => m.Name), Is.EquivalentTo(new[] { "motion.vmd", "camera.vmd" }));
+                Assert.That(source.TermsFiles, Is.EqualTo(new[] { "readme.txt" }));
+                Assert.That(source.Motions.First(m => m.Name == "motion.vmd").Bytes, Is.EqualTo(body.Bytes()));
+                Assert.Throws<MotionFormatException>(() => new VmdMotionFormat().Open(Path.Combine(folder, "song.mp3"), CancellationToken.None));
+            }
+            finally
+            {
+                Directory.Delete(folder, true);
+            }
         }
 
         [Test]
@@ -157,7 +205,15 @@ namespace VirtualVessel.Avatar.Tests
         {
             var keys = new List<VmdBoneKey> { Key(MmdBone.Center, VmdConversion.MaxFrames, Vector3.zero, VmdCurve.Linear) };
 
-            Assert.Throws<VmdFormatException>(() => VmdConversion.Convert(keys, null, null));
+            Assert.Throws<MotionFormatException>(() => VmdConversion.Convert(keys, null, null));
+        }
+
+        private static void Put(ZipArchive zip, string name, byte[] bytes)
+        {
+            using (Stream stream = zip.CreateEntry(name).Open())
+            {
+                stream.Write(bytes, 0, bytes.Length);
+            }
         }
 
         private static VmdBoneKey Key(MmdBone bone, int frame, Vector3 position, VmdCurve curve, Quaternion? rotation = null)

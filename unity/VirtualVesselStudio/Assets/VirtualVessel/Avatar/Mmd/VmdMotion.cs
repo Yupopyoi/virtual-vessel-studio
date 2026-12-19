@@ -199,15 +199,6 @@ namespace VirtualVessel.Avatar.Mmd
         public bool Right { get; }
     }
 
-    /// <summary>A file that is not a motion this reader can read, with why, for the user and the log.</summary>
-    public sealed class VmdFormatException : Exception
-    {
-        public VmdFormatException(string message)
-            : base(message)
-        {
-        }
-    }
-
     /// <summary>
     /// Reads an MMD motion (VMD) into a <see cref="HumanMotion"/> (avatar detailed design 7.12). The file is
     /// parsed by Unity MMD Tools (<see cref="VMDReader"/>), whose types stay in this class (CLAUDE.md 3.5),
@@ -219,6 +210,7 @@ namespace VirtualVessel.Avatar.Mmd
         public const int MaxBytes = 64 * 1024 * 1024;
 
         private const int SignatureBytes = 30;
+        private const int BoneNameBytes = 15;
         private const int BoneKeyBytes = 111;
         private const int MorphKeyBytes = 23;
         private const int CameraKeyBytes = 61;
@@ -227,8 +219,18 @@ namespace VirtualVessel.Avatar.Mmd
         private const int ShowIkKeyBytes = 9;
         private const int IkToggleBytes = 21;
 
-        /// <summary>Reads <paramref name="bytes"/>, a VMD file; throws <see cref="VmdFormatException"/> for one that is not.</summary>
+        /// <summary>Reads <paramref name="bytes"/>, a VMD file, on the main thread; throws <see cref="MotionFormatException"/> for one that is not.</summary>
         public static HumanMotion Read(byte[] bytes)
+        {
+            return Parse(bytes)();
+        }
+
+        /// <summary>
+        /// Parses <paramref name="bytes"/> on the main thread, as the reader makes a Unity object, and returns the
+        /// conversion into poses, which runs on any thread. Throws <see cref="MotionFormatException"/> for bytes
+        /// that are not a VMD file.
+        /// </summary>
+        public static Func<HumanMotion> Parse(byte[] bytes)
         {
             int length = SafeLength(bytes);
             VMDAnimation animation;
@@ -238,12 +240,15 @@ namespace VirtualVessel.Avatar.Mmd
             }
             catch (Exception e) when (e is InvalidDataException || e is EndOfStreamException || e is ArgumentException)
             {
-                throw new VmdFormatException($"Not a readable VMD file: {e.Message}");
+                throw new MotionFormatException($"Not a readable VMD file: {e.Message}");
             }
 
             try
             {
-                return VmdConversion.Convert(Bones(animation), Morphs(animation), Iks(animation));
+                List<VmdBoneKey> bones = Bones(animation);
+                List<VmdMorphKey> morphs = Morphs(animation);
+                List<VmdIkKey> iks = Iks(animation);
+                return () => VmdConversion.Convert(bones, morphs, iks);
             }
             finally
             {
@@ -260,21 +265,53 @@ namespace VirtualVessel.Avatar.Mmd
         }
 
         /// <summary>
+        /// Null when <paramref name="bytes"/> are a VMD file whose sections fit in it and that moves at least one
+        /// of the bones this reader knows, or why not; a camera's or a face's motion alone is not a body's. Pure.
+        /// </summary>
+        public static string Check(byte[] bytes)
+        {
+            try
+            {
+                SafeLength(bytes);
+            }
+            catch (MotionFormatException exception)
+            {
+                return exception.Message;
+            }
+
+            int at = BoneSectionStart(bytes);
+            long count = BitConverter.ToUInt32(bytes, at);
+            at += 4;
+            byte[] name = new byte[BoneNameBytes];
+            for (long i = 0; i < count; i++, at += BoneKeyBytes)
+            {
+                Array.Copy(bytes, at, name, 0, BoneNameBytes);
+                int end = Array.IndexOf(name, (byte)0);
+                if (MmdBoneNames.TryParse(ShiftJisDecoder.GetString(name, 0, end < 0 ? BoneNameBytes : end), out _))
+                {
+                    return null;
+                }
+            }
+
+            return "The file moves none of the bones of an MMD model's usual skeleton.";
+        }
+
+        /// <summary>
         /// How many bytes from the start of <paramref name="bytes"/> hold whole sections whose counts fit in the
         /// file, so the reader never makes arrays a forged count asks for. The bone and morph keys must fit; an
         /// optional section after them that does not fit is left out with all after it. Throws
-        /// <see cref="VmdFormatException"/> for a file that is not a VMD file. Pure.
+        /// <see cref="MotionFormatException"/> for a file that is not a VMD file. Pure.
         /// </summary>
         internal static int SafeLength(byte[] bytes)
         {
             if (bytes == null || bytes.Length < SignatureBytes + 10 + 8)
             {
-                throw new VmdFormatException("The file is too short to be a VMD file.");
+                throw new MotionFormatException("The file is too short to be a VMD file.");
             }
 
             if (bytes.Length > MaxBytes)
             {
-                throw new VmdFormatException($"The file is larger than {MaxBytes} bytes.");
+                throw new MotionFormatException($"The file is larger than {MaxBytes} bytes.");
             }
 
             string signature = Encoding.ASCII.GetString(bytes, 0, 25);
@@ -289,11 +326,11 @@ namespace VirtualVessel.Avatar.Mmd
             }
             else
             {
-                throw new VmdFormatException("The file does not start as a VMD file.");
+                throw new MotionFormatException("The file does not start as a VMD file.");
             }
 
-            at = Section(bytes, at, BoneKeyBytes) ?? throw new VmdFormatException("The file says it has more bone keys than it holds.");
-            at = Section(bytes, at, MorphKeyBytes) ?? throw new VmdFormatException("The file says it has more morph keys than it holds.");
+            at = Section(bytes, at, BoneKeyBytes) ?? throw new MotionFormatException("The file says it has more bone keys than it holds.");
+            at = Section(bytes, at, MorphKeyBytes) ?? throw new MotionFormatException("The file says it has more morph keys than it holds.");
             foreach (int size in new[] { CameraKeyBytes, LightKeyBytes, ShadowKeyBytes })
             {
                 if (at + 4 > bytes.Length)
@@ -311,6 +348,12 @@ namespace VirtualVessel.Avatar.Mmd
             }
 
             return (int)(ShowIkSection(bytes, at) ?? at);
+        }
+
+        // Where the bone keys' count is, after the header; for a file SafeLength took.
+        private static int BoneSectionStart(byte[] bytes)
+        {
+            return Encoding.ASCII.GetString(bytes, 0, 25) == "Vocaloid Motion Data 0002" ? SignatureBytes + 20 : SignatureBytes + 10;
         }
 
         // The end of a section of fixed-size keys at at, or null when its count does not fit in the file.
@@ -560,7 +603,7 @@ namespace VirtualVessel.Avatar.Mmd
 
             if (last >= MaxFrames)
             {
-                throw new VmdFormatException($"The motion is longer than {MaxFrames / 30 / 60} minutes.");
+                throw new MotionFormatException($"The motion is longer than {MaxFrames / 30 / 60} minutes.");
             }
 
             foreach (List<VmdBoneKey> track in tracks)
@@ -578,11 +621,20 @@ namespace VirtualVessel.Avatar.Mmd
             var positions = new Vector3[boneCount];
             var locals = new Quaternion[boneCount];
             var turns = new Quaternion[boneCount];
+
+            // Frames go forward, so each track's next key is found from where the frame before found it.
+            var cursors = new int[boneCount];
+            var morphCursors = new Dictionary<string, int>();
+            foreach (string name in morphs.Keys)
+            {
+                morphCursors[name] = 0;
+            }
+
             for (int frame = 0; frame <= last; frame++)
             {
                 for (int i = 0; i < boneCount; i++)
                 {
-                    (positions[i], locals[i]) = tracks[i] == null ? (Vector3.zero, Quaternion.identity) : At(tracks[i], frame);
+                    (positions[i], locals[i]) = tracks[i] == null ? (Vector3.zero, Quaternion.identity) : At(tracks[i], frame, ref cursors[i]);
                 }
 
                 Turns(locals, turns);
@@ -591,7 +643,9 @@ namespace VirtualVessel.Avatar.Mmd
                 (pose.LeftReaches, pose.RightReaches) = Ik(iks, frame);
                 foreach (KeyValuePair<string, List<VmdMorphKey>> morph in morphs)
                 {
-                    float weight = Mathf.Clamp01(At(morph.Value, frame));
+                    int cursor = morphCursors[morph.Key];
+                    float weight = Mathf.Clamp01(At(morph.Value, frame, ref cursor));
+                    morphCursors[morph.Key] = cursor;
                     foreach ((FaceShape shape, float share) in MmdMorphNames.Shapes(morph.Key))
                     {
                         pose.Face[(int)shape] = Mathf.Max(pose.Face[(int)shape], weight * share);
@@ -607,12 +661,23 @@ namespace VirtualVessel.Avatar.Mmd
         /// <summary>The place and rotation of a bone's track at <paramref name="frame"/>, as MMD interpolates its keys.</summary>
         public static (Vector3 Position, Quaternion Rotation) At(List<VmdBoneKey> track, int frame)
         {
-            int next = 0;
+            int cursor = 0;
+            return At(track, frame, ref cursor);
+        }
+
+        /// <summary>
+        /// As <see cref="At(List{VmdBoneKey}, int)"/>, looking for the next key from <paramref name="cursor"/>
+        /// and leaving it there, for frames that go forward.
+        /// </summary>
+        public static (Vector3 Position, Quaternion Rotation) At(List<VmdBoneKey> track, int frame, ref int cursor)
+        {
+            int next = cursor;
             while (next < track.Count && track[next].Frame < frame)
             {
                 next++;
             }
 
+            cursor = next;
             if (next >= track.Count)
             {
                 VmdBoneKey end = track[track.Count - 1];
@@ -634,14 +699,15 @@ namespace VirtualVessel.Avatar.Mmd
             return (position, Quaternion.Slerp(from.Rotation, to.Rotation, to.Turn.Evaluate(t)));
         }
 
-        private static float At(List<VmdMorphKey> track, int frame)
+        private static float At(List<VmdMorphKey> track, int frame, ref int cursor)
         {
-            int next = 0;
+            int next = cursor;
             while (next < track.Count && track[next].Frame < frame)
             {
                 next++;
             }
 
+            cursor = next;
             if (next >= track.Count)
             {
                 return track[track.Count - 1].Weight;

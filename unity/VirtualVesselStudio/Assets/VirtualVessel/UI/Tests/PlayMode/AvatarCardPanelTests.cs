@@ -1169,6 +1169,8 @@ namespace VirtualVessel.UI.Tests
 
             public IReadOnlyObservable<AvatarMotion> Motion => MotionValue;
 
+            public IMotionLibrary Motions => null;
+
             public void SetMotion(AvatarMotion motion)
             {
                 MotionValue.Value = motion;

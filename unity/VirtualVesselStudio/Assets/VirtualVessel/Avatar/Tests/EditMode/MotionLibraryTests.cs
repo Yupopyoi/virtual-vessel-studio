@@ -1,0 +1,271 @@
+using System;
+using System.Collections.Generic;
+using System.IO;
+using System.Linq;
+using System.Threading;
+using System.Threading.Tasks;
+using NUnit.Framework;
+using UnityEngine;
+using VirtualVessel.Core.Time;
+using VirtualVessel.ProjectData.Records;
+
+namespace VirtualVessel.Avatar.Tests
+{
+    /// <summary>The motions the user adds, and playing them in turn (avatar detailed design 7.12).</summary>
+    public sealed class MotionLibraryTests
+    {
+        private string _root;
+        private int _ids;
+
+        [SetUp]
+        public void SetUp()
+        {
+            _root = Path.Combine(Path.GetTempPath(), "vv-motions-" + Guid.NewGuid().ToString("N"));
+            Directory.CreateDirectory(_root);
+        }
+
+        [TearDown]
+        public void TearDown()
+        {
+            if (Directory.Exists(_root))
+            {
+                Directory.Delete(_root, true);
+            }
+        }
+
+        [Test]
+        public void Archive_RegistersEachReadableMotion_AndSaysWhatItLeftOut()
+        {
+            var format = new FakeFormat();
+            string pack = Source("dance.pack");
+            format.Sources[pack] = new MotionSource(
+                new[] { new MotionFile("body.fake", new byte[] { 1, 2 }), new MotionFile("camera.fake", new byte[] { 0 }), new MotionFile("wave.fake", new byte[] { 1 }) },
+                new[] { "readme.txt" });
+            MotionLibrary library = Library(format);
+            int changed = 0;
+            library.Changed += () => changed++;
+
+            CrudResult<MotionAdded> added = library.AddAsync(pack, CancellationToken.None).Result;
+
+            Assert.That(added.Ok, Is.True, added.ToString());
+            Assert.That(added.Value.Records.Select(r => r.Name), Is.EqualTo(new[] { "body", "wave" }));
+            Assert.That(added.Value.Skipped, Is.EqualTo(1));
+            Assert.That(added.Value.TermsFiles, Is.EqualTo(new[] { "readme.txt" }));
+            Assert.That(changed, Is.EqualTo(1));
+            IReadOnlyList<MotionRecord> listed = library.List().Value;
+            Assert.That(listed.Count, Is.EqualTo(2));
+            Assert.That(listed.All(r => r.Enabled), Is.True, "A new motion plays.");
+            Assert.That(listed[0].SourceName, Is.EqualTo("dance.pack"));
+            Assert.That(listed[0].TermsFiles, Is.EqualTo(new[] { "readme.txt" }));
+            Assert.That(File.ReadAllBytes(listed[0].Path), Is.EqualTo(new byte[] { 1, 2 }), "The motion's own bytes are kept.");
+        }
+
+        [Test]
+        public void FileWithoutAReadableMotion_IsRefused_AndNothingIsKept()
+        {
+            var format = new FakeFormat();
+            string pack = Source("camera.pack");
+            format.Sources[pack] = new MotionSource(new[] { new MotionFile("camera.fake", new byte[] { 0 }) }, null);
+            MotionLibrary library = Library(format);
+
+            CrudResult<MotionAdded> added = library.AddAsync(pack, CancellationToken.None).Result;
+
+            Assert.That(added.Error, Is.EqualTo(CrudError.Invalid));
+            Assert.That(library.List().Value, Is.Empty);
+        }
+
+        [Test]
+        public void FileTheFormatDoesNotTake_IsRefused()
+        {
+            MotionLibrary library = Library(new FakeFormat());
+
+            CrudResult<MotionAdded> added = library.AddAsync(Source("song.mp3"), CancellationToken.None).Result;
+
+            Assert.That(added.Error, Is.EqualTo(CrudError.Invalid));
+        }
+
+        [Test]
+        public void Motion_IsRenamedTurnedOffAndDeleted()
+        {
+            var format = new FakeFormat();
+            string pack = Source("one.pack");
+            format.Sources[pack] = new MotionSource(new[] { new MotionFile("one.fake", new byte[] { 1 }) }, null);
+            MotionLibrary library = Library(format);
+            string id = library.AddAsync(pack, CancellationToken.None).Result.Value.Records[0].Id;
+
+            CrudResult<MotionRecord> renamed = library.Update(id, new MotionChange(name: "  Jump  "));
+            CrudResult<MotionRecord> off = library.Update(id, new MotionChange(enabled: false));
+            CrudResult<MotionRecord> empty = library.Update(id, new MotionChange(name: " "));
+
+            Assert.That(renamed.Value.Name, Is.EqualTo("Jump"));
+            Assert.That(off.Value.Enabled, Is.False);
+            Assert.That(off.Value.Name, Is.EqualTo("Jump"), "Other values are left as they are.");
+            Assert.That(empty.Error, Is.EqualTo(CrudError.Invalid));
+            Assert.That(library.Delete(id).Ok, Is.True);
+            Assert.That(library.Get(id).Error, Is.EqualTo(CrudError.NotFound));
+            Assert.That(library.Delete(id).Ok, Is.True, "Deleting what is gone succeeds.");
+            Assert.That(library.Delete("../escape").Error, Is.EqualTo(CrudError.Invalid));
+        }
+
+        [Test]
+        public void UnknownFieldsInAProfile_AreKept_WhenItIsChanged()
+        {
+            var format = new FakeFormat();
+            string pack = Source("one.pack");
+            format.Sources[pack] = new MotionSource(new[] { new MotionFile("one.fake", new byte[] { 1 }) }, null);
+            MotionLibrary library = Library(format);
+            MotionRecord record = library.AddAsync(pack, CancellationToken.None).Result.Value.Records[0];
+            string profile = Path.Combine(Path.GetDirectoryName(record.Path), MotionLibrary.ProfileFile);
+            File.WriteAllText(profile, File.ReadAllText(profile).Replace("\"name\"", "\"future\": 7, \"name\""));
+
+            library.Update(record.Id, new MotionChange(enabled: false));
+
+            Assert.That(File.ReadAllText(profile), Does.Contain("future"));
+        }
+
+        [Test]
+        public void Shuffle_PlaysEnabledMotionsInTurn_BlendingFromOneToTheNext()
+        {
+            var records = new List<MotionRecord> { Record("a", true), Record("b", true), Record("off", false) };
+            var loaded = new List<string>();
+            var shuffle = new MotionShuffle(
+                () => records,
+                r =>
+                {
+                    loaded.Add(r.Id);
+                    return Task.FromResult(Still(r.Id == "a" ? 10f : 40f, 1f));
+                },
+                () => 0.0);
+            var pose = new HumanPose();
+
+            Assert.That(shuffle.Sample(0.0, pose), Is.True);
+            Assert.That(shuffle.CurrentId, Is.EqualTo("a"));
+            Assert.That(pose.Hips.y, Is.EqualTo(10f));
+            Assert.That(shuffle.Sample(0.5, pose), Is.True);
+            Assert.That(loaded, Is.EqualTo(new[] { "a", "b" }), "The next one is read while one plays.");
+
+            shuffle.Sample(1.0, pose);
+            Assert.That(shuffle.CurrentId, Is.EqualTo("b"), "Not the same one twice in a row.");
+            Assert.That(pose.Hips.y, Is.EqualTo(10f).Within(1e-4f), "The blend starts from where the last one ended.");
+            shuffle.Sample(1.0 + (MotionShuffle.BlendSeconds / 2), pose);
+            Assert.That(pose.Hips.y, Is.EqualTo(25f).Within(0.5f));
+            shuffle.Sample(1.0 + MotionShuffle.BlendSeconds, pose);
+            Assert.That(pose.Hips.y, Is.EqualTo(40f));
+            Assert.That(loaded.Contains("off"), Is.False);
+        }
+
+        [Test]
+        public void Shuffle_WithNothingEnabled_PlaysNothing_UntilTheListChanges()
+        {
+            var records = new List<MotionRecord> { Record("a", false) };
+            int lists = 0;
+            var shuffle = new MotionShuffle(
+                () =>
+                {
+                    lists++;
+                    return records;
+                },
+                r => Task.FromResult(Still(1f, 1f)),
+                () => 0.0);
+            var pose = new HumanPose();
+
+            Assert.That(shuffle.Sample(0.0, pose), Is.False);
+            Assert.That(shuffle.Sample(0.1, pose), Is.False);
+            Assert.That(lists, Is.EqualTo(1), "The list is not read every frame.");
+
+            records[0] = Record("a", true);
+            shuffle.ListChanged();
+
+            Assert.That(shuffle.Sample(0.2, pose), Is.True);
+        }
+
+        [Test]
+        public void Shuffle_LeavesOutAMotionThatCannotBeRead()
+        {
+            var records = new List<MotionRecord> { Record("bad", true), Record("good", true) };
+            var failed = new List<string>();
+            var shuffle = new MotionShuffle(
+                () => records,
+                r => r.Id == "bad" ? Task.FromException<HumanMotion>(new MotionFormatException("broken")) : Task.FromResult(Still(2f, 1f)),
+                () => 0.0,
+                (id, e) => failed.Add(id));
+            var pose = new HumanPose();
+
+            shuffle.Sample(0.0, pose);
+            bool playing = shuffle.Sample(0.1, pose);
+
+            Assert.That(failed, Is.EqualTo(new[] { "bad" }));
+            Assert.That(playing, Is.True);
+            Assert.That(shuffle.CurrentId, Is.EqualTo("good"));
+        }
+
+        [Test]
+        public void ChooseNext_SkipsTheLastOne_UnlessItIsTheOnlyOne()
+        {
+            var both = new[] { Record("a", true), Record("b", true) };
+            var unreadable = new HashSet<string>();
+
+            Assert.That(MotionShuffle.ChooseNext(both, "a", unreadable, 0.0).Id, Is.EqualTo("b"));
+            Assert.That(MotionShuffle.ChooseNext(new[] { Record("a", true) }, "a", unreadable, 0.9).Id, Is.EqualTo("a"));
+            Assert.That(MotionShuffle.ChooseNext(both, null, unreadable, 0.99).Id, Is.EqualTo("b"));
+            Assert.That(MotionShuffle.ChooseNext(new[] { Record("a", false) }, null, unreadable, 0.0), Is.Null);
+        }
+
+        private MotionLibrary Library(IMotionFormat format)
+        {
+            return new MotionLibrary(Path.Combine(_root, "Motions"), format, ".fake", new FixedClock(), () => (++_ids).ToString("D4"));
+        }
+
+        private string Source(string name)
+        {
+            string path = Path.Combine(_root, name);
+            File.WriteAllBytes(path, new byte[] { 9 });
+            return path;
+        }
+
+        private static MotionRecord Record(string id, bool enabled)
+        {
+            return new MotionRecord(id, id, enabled, id + ".vmd", id + ".zip", null, DateTimeOffset.UnixEpoch, id);
+        }
+
+        // A motion of seconds length whose hips stay at height.
+        private static HumanMotion Still(float height, float seconds)
+        {
+            int count = (int)(seconds * HumanMotion.FramesPerSecond) + 1;
+            var frames = new HumanPose[count];
+            for (int i = 0; i < count; i++)
+            {
+                frames[i] = new HumanPose { Hips = new Vector3(0f, height, 0f) };
+            }
+
+            return new HumanMotion(frames, Array.Empty<AvatarBone>(), 1.6f, false);
+        }
+
+        private sealed class FakeFormat : IMotionFormat
+        {
+            public Dictionary<string, MotionSource> Sources { get; } = new Dictionary<string, MotionSource>();
+
+            public IReadOnlyList<string> FileExtensions { get; } = new[] { ".pack" };
+
+            public MotionSource Open(string path, CancellationToken cancellationToken)
+            {
+                return Sources.TryGetValue(path, out MotionSource source) ? source : throw new MotionFormatException("Not a pack.");
+            }
+
+            public string Check(byte[] bytes)
+            {
+                return bytes.Length > 0 && bytes[0] == 1 ? null : "Not a body's motion.";
+            }
+
+            public Func<HumanMotion> Parse(byte[] bytes)
+            {
+                return () => Still(1f, 1f);
+            }
+        }
+
+        private sealed class FixedClock : ISystemClock
+        {
+            public DateTimeOffset UtcNow { get; } = new DateTimeOffset(2026, 12, 19, 0, 0, 0, TimeSpan.Zero);
+        }
+    }
+}

@@ -106,6 +106,14 @@ namespace VirtualVessel.Application.Startup
 
             // UniVRM stays behind VrmAvatarLoader, and the VRChat and FBX reading behind VrchatAvatarLoader; the rest
             // of Avatar sees only IAvatarLoader (avatar detailed design 3, VRChat avatar import detailed design 3).
+            // Unity MMD Tools' motion reading stays behind VmdMotionFormat, seen as IMotionFormat (7.12).
+            var motionFormat = new VmdMotionFormat();
+            var motions = new MotionLibrary(
+                context.DataRoot.GetDirectory(DataRootDirectory.Motions),
+                motionFormat,
+                VmdMotionFormat.MotionExtension,
+                context.SystemClock,
+                () => Guid.NewGuid().ToString("N").Substring(0, 12));
             return new AvatarService(
                 new AvatarLoaders(new VrmAvatarLoader(), new VrchatAvatarLoader(), new MmdAvatarLoader()),
                 new AvatarStore(context.DataRoot.GetDirectory(DataRootDirectory.Avatars), context.SystemClock),
@@ -117,7 +125,8 @@ namespace VirtualVessel.Application.Startup
                 context.SystemClock,
                 metrics,
                 log,
-                tracking);
+                tracking,
+                new AutoMotion(motions, motionFormat, new System.Random().NextDouble, log));
         }
 
         /// <summary>
