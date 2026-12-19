@@ -67,15 +67,39 @@ namespace VirtualVessel.Avatar
         public string Path { get; }
     }
 
+    /// <summary>What a file the user chose would register, shown for them to confirm before it is copied.</summary>
+    public sealed class MotionPreview
+    {
+        public MotionPreview(int count, int skipped, IReadOnlyList<string> termsFiles)
+        {
+            Count = count;
+            Skipped = skipped;
+            TermsFiles = termsFiles ?? Array.Empty<string>();
+        }
+
+        /// <summary>How many motions would be registered.</summary>
+        public int Count { get; }
+
+        /// <summary>How many motion files could not be read and would be left out.</summary>
+        public int Skipped { get; }
+
+        /// <summary>Names of files beside the motions that look like their terms, for the user to read.</summary>
+        public IReadOnlyList<string> TermsFiles { get; }
+    }
+
     /// <summary>What adding a file registered, and what it left out.</summary>
     public sealed class MotionAdded
     {
-        public MotionAdded(IReadOnlyList<MotionRecord> records, IReadOnlyList<string> termsFiles, int skipped)
+        public MotionAdded(IReadOnlyList<MotionRecord> records, IReadOnlyList<string> termsFiles, int skipped, bool declined = false)
         {
             Records = records;
             TermsFiles = termsFiles;
             Skipped = skipped;
+            Declined = declined;
         }
+
+        /// <summary>Whether the user declined when asked to confirm; then nothing was registered.</summary>
+        public bool Declined { get; }
 
         public IReadOnlyList<MotionRecord> Records { get; }
 
@@ -120,9 +144,11 @@ namespace VirtualVessel.Avatar
 
         /// <summary>
         /// Registers every motion in the file (a motion, or an archive of motions), each as its own registration
-        /// named after its file. Invalid when none can be read, StorageFailed when they could not be copied.
+        /// named after its file, once <paramref name="confirm"/> agrees; null registers without asking. Invalid when
+        /// none can be read, StorageFailed when they could not be copied. <paramref name="confirm"/> runs on the
+        /// caller's context.
         /// </summary>
-        Task<CrudResult<MotionAdded>> AddAsync(string sourcePath, CancellationToken cancellationToken);
+        Task<CrudResult<MotionAdded>> AddAsync(string sourcePath, Func<MotionPreview, Task<bool>> confirm, CancellationToken cancellationToken);
 
         /// <summary>Invalid for an empty or too long name; NotFound without the registration.</summary>
         CrudResult<MotionRecord> Update(string id, MotionChange change);
@@ -203,9 +229,22 @@ namespace VirtualVessel.Avatar
             return read.Ok && read.Value == null ? CrudResult<MotionRecord>.Fail(CrudError.NotFound, $"There is no motion {id}.") : read;
         }
 
-        public async Task<CrudResult<MotionAdded>> AddAsync(string sourcePath, CancellationToken cancellationToken)
+        public async Task<CrudResult<MotionAdded>> AddAsync(string sourcePath, Func<MotionPreview, Task<bool>> confirm, CancellationToken cancellationToken)
         {
-            CrudResult<MotionAdded> added = await Task.Run(() => Add(sourcePath, cancellationToken), cancellationToken).ConfigureAwait(false);
+            // Back on the caller's context after reading, so the confirmation can be shown there.
+            (CrudResult failure, MotionSource source, List<MotionFile> readable) = await Task.Run(() => Open(sourcePath, cancellationToken), cancellationToken);
+            if (!failure.Ok)
+            {
+                return CrudResult<MotionAdded>.From(failure);
+            }
+
+            int skipped = source.Motions.Count - readable.Count;
+            if (confirm != null && !await confirm(new MotionPreview(readable.Count, skipped, source.TermsFiles)))
+            {
+                return CrudResult<MotionAdded>.Success(new MotionAdded(Array.Empty<MotionRecord>(), source.TermsFiles, skipped, declined: true));
+            }
+
+            CrudResult<MotionAdded> added = await Task.Run(() => Write(Path.GetFileName(sourcePath), source.TermsFiles, readable, skipped, cancellationToken), cancellationToken).ConfigureAwait(false);
             if (added.Ok)
             {
                 Changed?.Invoke();
@@ -325,7 +364,8 @@ namespace VirtualVessel.Avatar
                 filePath);
         }
 
-        private CrudResult<MotionAdded> Add(string sourcePath, CancellationToken cancellationToken)
+        // The motions in the file that can be read, or why there are none.
+        private (CrudResult Failure, MotionSource Source, List<MotionFile> Readable) Open(string sourcePath, CancellationToken cancellationToken)
         {
             MotionSource source;
             try
@@ -334,11 +374,11 @@ namespace VirtualVessel.Avatar
             }
             catch (MotionFormatException exception)
             {
-                return CrudResult<MotionAdded>.Fail(CrudError.Invalid, exception.Message);
+                return (CrudResult.Fail(CrudError.Invalid, exception.Message), null, null);
             }
             catch (Exception exception) when (CrudResult.IsStorage(exception))
             {
-                return CrudResult<MotionAdded>.Fail(CrudError.Invalid, $"The file could not be read: {exception.Message}");
+                return (CrudResult.Fail(CrudError.Invalid, $"The file could not be read: {exception.Message}"), null, null);
             }
 
             var readable = new List<MotionFile>();
@@ -350,13 +390,16 @@ namespace VirtualVessel.Avatar
                 }
             }
 
-            int skipped = source.Motions.Count - readable.Count;
             if (readable.Count == 0)
             {
-                return CrudResult<MotionAdded>.Fail(CrudError.Invalid, $"The file holds no motion that can be read ({skipped} skipped).");
+                return (CrudResult.Fail(CrudError.Invalid, $"The file holds no motion that can be read ({source.Motions.Count} skipped)."), source, readable);
             }
 
-            string sourceName = Path.GetFileName(sourcePath);
+            return (CrudResult.Success, source, readable);
+        }
+
+        private CrudResult<MotionAdded> Write(string sourceName, IReadOnlyList<string> termsFiles, List<MotionFile> readable, int skipped, CancellationToken cancellationToken)
+        {
             DateTimeOffset now = _clock.UtcNow;
             return CrudResult<MotionAdded>.Run(() =>
             {
@@ -370,15 +413,15 @@ namespace VirtualVessel.Avatar
                         Name = NameFor(motion.Name),
                         OriginalName = motion.Name,
                         SourceName = sourceName,
-                        TermsFiles = source.TermsFiles.ToList(),
+                        TermsFiles = termsFiles.ToList(),
                         AddedAtUtc = now.UtcDateTime.ToString("O", CultureInfo.InvariantCulture),
                     };
-                    Write(id, motion.Bytes);
+                    WriteFile(id, motion.Bytes);
                     Store(id).Save(profile);
                     records.Add(Load(id));
                 }
 
-                return new MotionAdded(records, source.TermsFiles, skipped);
+                return new MotionAdded(records, termsFiles, skipped);
             }, $"Adding motions from {sourceName}");
         }
 
@@ -387,7 +430,7 @@ namespace VirtualVessel.Avatar
             return Path.Combine(_root, id);
         }
 
-        private void Write(string id, byte[] bytes)
+        private void WriteFile(string id, byte[] bytes)
         {
             // Written into a folder beside the target and then moved, so a half-written file is never listed.
             string folder = FolderOf(id);

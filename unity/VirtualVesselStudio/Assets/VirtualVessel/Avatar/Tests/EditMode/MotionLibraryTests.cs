@@ -34,7 +34,7 @@ namespace VirtualVessel.Avatar.Tests
         }
 
         [Test]
-        public void Archive_RegistersEachReadableMotion_AndSaysWhatItLeftOut()
+        public async Task Archive_RegistersEachReadableMotion_AndSaysWhatItLeftOut()
         {
             var format = new FakeFormat();
             string pack = Source("dance.pack");
@@ -45,7 +45,7 @@ namespace VirtualVessel.Avatar.Tests
             int changed = 0;
             library.Changed += () => changed++;
 
-            CrudResult<MotionAdded> added = library.AddAsync(pack, CancellationToken.None).Result;
+            CrudResult<MotionAdded> added = await library.AddAsync(pack, null, CancellationToken.None);
 
             Assert.That(added.Ok, Is.True, added.ToString());
             Assert.That(added.Value.Records.Select(r => r.Name), Is.EqualTo(new[] { "body", "wave" }));
@@ -61,37 +61,62 @@ namespace VirtualVessel.Avatar.Tests
         }
 
         [Test]
-        public void FileWithoutAReadableMotion_IsRefused_AndNothingIsKept()
+        public async Task UserIsAskedFirst_WithWhatWouldBeAdded_AndDecliningKeepsNothing()
+        {
+            var format = new FakeFormat();
+            string pack = Source("dance.pack");
+            format.Sources[pack] = new MotionSource(
+                new[] { new MotionFile("body.fake", new byte[] { 1 }), new MotionFile("camera.fake", new byte[] { 0 }) },
+                new[] { "readme.txt" });
+            MotionLibrary library = Library(format);
+            MotionPreview asked = null;
+
+            CrudResult<MotionAdded> added = await library.AddAsync(pack, p =>
+            {
+                asked = p;
+                return Task.FromResult(false);
+            }, CancellationToken.None);
+
+            Assert.That(asked.Count, Is.EqualTo(1));
+            Assert.That(asked.Skipped, Is.EqualTo(1));
+            Assert.That(asked.TermsFiles, Is.EqualTo(new[] { "readme.txt" }));
+            Assert.That(added.Ok, Is.True);
+            Assert.That(added.Value.Declined, Is.True);
+            Assert.That(library.List().Value, Is.Empty);
+        }
+
+        [Test]
+        public async Task FileWithoutAReadableMotion_IsRefused_AndNothingIsKept()
         {
             var format = new FakeFormat();
             string pack = Source("camera.pack");
             format.Sources[pack] = new MotionSource(new[] { new MotionFile("camera.fake", new byte[] { 0 }) }, null);
             MotionLibrary library = Library(format);
 
-            CrudResult<MotionAdded> added = library.AddAsync(pack, CancellationToken.None).Result;
+            CrudResult<MotionAdded> added = await library.AddAsync(pack, null, CancellationToken.None);
 
             Assert.That(added.Error, Is.EqualTo(CrudError.Invalid));
             Assert.That(library.List().Value, Is.Empty);
         }
 
         [Test]
-        public void FileTheFormatDoesNotTake_IsRefused()
+        public async Task FileTheFormatDoesNotTake_IsRefused()
         {
             MotionLibrary library = Library(new FakeFormat());
 
-            CrudResult<MotionAdded> added = library.AddAsync(Source("song.mp3"), CancellationToken.None).Result;
+            CrudResult<MotionAdded> added = await library.AddAsync(Source("song.mp3"), null, CancellationToken.None);
 
             Assert.That(added.Error, Is.EqualTo(CrudError.Invalid));
         }
 
         [Test]
-        public void Motion_IsRenamedTurnedOffAndDeleted()
+        public async Task Motion_IsRenamedTurnedOffAndDeleted()
         {
             var format = new FakeFormat();
             string pack = Source("one.pack");
             format.Sources[pack] = new MotionSource(new[] { new MotionFile("one.fake", new byte[] { 1 }) }, null);
             MotionLibrary library = Library(format);
-            string id = library.AddAsync(pack, CancellationToken.None).Result.Value.Records[0].Id;
+            string id = (await library.AddAsync(pack, null, CancellationToken.None)).Value.Records[0].Id;
 
             CrudResult<MotionRecord> renamed = library.Update(id, new MotionChange(name: "  Jump  "));
             CrudResult<MotionRecord> off = library.Update(id, new MotionChange(enabled: false));
@@ -108,13 +133,13 @@ namespace VirtualVessel.Avatar.Tests
         }
 
         [Test]
-        public void UnknownFieldsInAProfile_AreKept_WhenItIsChanged()
+        public async Task UnknownFieldsInAProfile_AreKept_WhenItIsChanged()
         {
             var format = new FakeFormat();
             string pack = Source("one.pack");
             format.Sources[pack] = new MotionSource(new[] { new MotionFile("one.fake", new byte[] { 1 }) }, null);
             MotionLibrary library = Library(format);
-            MotionRecord record = library.AddAsync(pack, CancellationToken.None).Result.Value.Records[0];
+            MotionRecord record = (await library.AddAsync(pack, null, CancellationToken.None)).Value.Records[0];
             string profile = Path.Combine(Path.GetDirectoryName(record.Path), MotionLibrary.ProfileFile);
             File.WriteAllText(profile, File.ReadAllText(profile).Replace("\"name\"", "\"future\": 7, \"name\""));
 
