@@ -94,6 +94,9 @@ namespace VirtualVessel.UI.Screens
         /// <summary>The problem's explanation as shown, for tests.</summary>
         public string ProblemKey => _problemText.Key;
 
+        /// <summary>What moves the avatar (avatar detailed design 7.12): tracking (0) or the automatic motion (1); absent without the avatars.</summary>
+        public Segmented Motion { get; private set; }
+
         public SwitchToggle Track { get; private set; }
 
         /// <summary>Shows the camera image as in a mirror; the avatar follows the same setting.</summary>
@@ -212,6 +215,7 @@ namespace VirtualVessel.UI.Screens
                 _camera.Texture.Subscribe(ShowVideo),
                 _camera.State.Subscribe(_ => Devices.SetValueWithoutNotify(_camera.SelectedDeviceId ?? string.Empty)),
                 _tracking.Options.Subscribe(ShowOptions),
+                _avatars?.Motion.Subscribe(_ => Show()) ?? new DisposeAction(() => { }),
                 new DisposeAction(redraw.Pause),
                 new DisposeAction(load.Pause),
                 sampler,
@@ -281,6 +285,7 @@ namespace VirtualVessel.UI.Screens
             Status.TextKey = stateKey;
             _problemText.Key = problemKey;
             Track.SetValueWithoutNotify(_tracking.State.Value != TrackingState.Stopped);
+            Motion?.SetValueWithoutNotify(_avatars.Motion.Value == AvatarMotion.Auto ? 1 : 0);
             ShowOptions(_tracking.Options.Value);
             Devices.SetValueWithoutNotify(_camera.SelectedDeviceId ?? string.Empty);
         }
@@ -294,10 +299,23 @@ namespace VirtualVessel.UI.Screens
         // The tracking's options, each a setting row that sets the tracking's options as it changes.
         private void AddOptions(Card card)
         {
+            if (_avatars != null)
+            {
+                // The camera stops for the automatic motion and starts again for tracking (AvatarMotionLink).
+                Motion = Ui.Segmented(TrackingStrings.MotionTracking, TrackingStrings.MotionAuto);
+                Motion.RegisterValueChangedCallback(evt => _avatars.SetMotion(evt.newValue == 1 ? AvatarMotion.Auto : AvatarMotion.Tracking));
+                card.Add(Row(TrackingStrings.Motion, Motion, TrackingStrings.MotionHelp));
+            }
+
             Track = new SwitchToggle();
             Track.RegisterValueChangedCallback(evt =>
             {
-                if (evt.newValue)
+                if (evt.newValue && _avatars?.Motion.Value == AvatarMotion.Auto)
+                {
+                    // Turning tracking on goes back to tracking, which starts it (operation symmetry).
+                    _avatars.SetMotion(AvatarMotion.Tracking);
+                }
+                else if (evt.newValue)
                 {
                     _tracking.Start();
                 }

@@ -363,6 +363,7 @@ namespace VirtualVessel.Application.Startup
                 {
                     built.Avatar = CreateAvatar(context, built.Project.Value, built.Video, built.Stage, built.Tracking, built.Metrics, built.Log("Avatar", "Avatars"));
                     built.Avatar.Height.Subscribe(height => built.AvatarHeight.Value = height);
+                    AvatarMotionLink.Link(built.Avatar, built.Tracking);
                     return built.Avatar;
                 },
                 new[] { LoggingService.ServiceName, VideoService.ServiceName, StageService.ServiceName });

@@ -144,6 +144,15 @@ namespace VirtualVessel.Avatar
         void SetFingerTuning(FingerTuning tuning);
 
         /// <summary>
+        /// What moves the avatar (avatar detailed design 7.12): tracking, or the automatic motion. The user's,
+        /// for the whole application; starting and stopping the camera is the caller's.
+        /// </summary>
+        IReadOnlyObservable<AvatarMotion> Motion { get; }
+
+        /// <summary>Applies at once and is saved.</summary>
+        void SetMotion(AvatarMotion motion);
+
+        /// <summary>
         /// What the avatar's face shows this frame, for showing the result of tuning; null without an
         /// avatar. Rewritten every frame, so read it within the frame and do not keep it.
         /// </summary>

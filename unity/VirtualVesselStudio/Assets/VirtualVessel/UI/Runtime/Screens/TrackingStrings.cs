@@ -8,6 +8,10 @@ namespace VirtualVessel.UI.Screens
     {
         public const string Title = "setup.tracking.title";
         public const string Unavailable = "setup.tracking.unavailable";
+        public const string Motion = "setup.tracking.motion";
+        public const string MotionHelp = "setup.tracking.motion.help";
+        public const string MotionTracking = "setup.tracking.motion.tracking";
+        public const string MotionAuto = "setup.tracking.motion.auto";
         public const string Track = "setup.tracking.track";
         public const string TrackHelp = "setup.tracking.track.help";
         public const string Mirror = "setup.tracking.mirror";

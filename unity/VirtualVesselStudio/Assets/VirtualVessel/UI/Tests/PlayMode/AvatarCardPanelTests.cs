@@ -1165,6 +1165,15 @@ namespace VirtualVessel.UI.Tests
                 _fingerTuning.Value = tuning;
             }
 
+            public ObservableValue<AvatarMotion> MotionValue { get; } = new ObservableValue<AvatarMotion>(AvatarMotion.Tracking);
+
+            public IReadOnlyObservable<AvatarMotion> Motion => MotionValue;
+
+            public void SetMotion(AvatarMotion motion)
+            {
+                MotionValue.Value = motion;
+            }
+
             public ObservableValue<AvatarAdjustments> AdjustmentsValue { get; } = new ObservableValue<AvatarAdjustments>(null);
 
             public IReadOnlyObservable<AvatarAdjustments> Adjustments => AdjustmentsValue;
