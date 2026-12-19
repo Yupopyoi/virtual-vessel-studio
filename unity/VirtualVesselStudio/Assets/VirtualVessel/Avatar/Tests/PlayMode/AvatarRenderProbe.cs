@@ -45,8 +45,11 @@ namespace VirtualVessel.Avatar.Tests
 
         public string Output { get; private set; }
 
-        /// <summary>Whether the recording is an MMD motion (VMD) to play as the automatic motion, rather than tracking.</summary>
-        public bool IsMotion => Recording != null && string.Equals(Path.GetExtension(Recording), ".vmd", StringComparison.OrdinalIgnoreCase);
+        /// <summary>Whether the recording is a motion (VMD or VRMA) to play as the automatic motion, rather than tracking.</summary>
+        public bool IsMotion => Recording != null && Motions.MotionExtensions.Contains(Path.GetExtension(Recording).ToLowerInvariant());
+
+        /// <summary>The motion formats the app reads, as the application composes them.</summary>
+        public static MotionFiles Motions { get; } = new MotionFiles(new IMotionFormat[] { new Mmd.VmdMotionFormat(), new Vrm.VrmaMotionFormat() });
 
         /// <summary>
         /// The options from <paramref name="variable"/>: the recording (a file in
@@ -205,11 +208,11 @@ namespace VirtualVessel.Avatar.Tests
             }
         }
 
-        // Plays an MMD motion as the automatic motion does, from its start at the app's frame rate so the face
+        // Plays a motion as the automatic motion does, from its start at the app's frame rate so the face
         // follows as it does in the app, and draws the moments asked for.
         private static IEnumerator DrawMotion(RenderProbeOptions options)
         {
-            HumanMotion motion = Mmd.VmdMotionReader.Read(File.ReadAllBytes(options.Recording));
+            HumanMotion motion = RenderProbeOptions.Motions.Parse(File.ReadAllBytes(options.Recording))();
             var load = new SampleLoad();
             yield return VrmSamples.Load(options.Sample, load);
             var light = new GameObject("Render probe light");

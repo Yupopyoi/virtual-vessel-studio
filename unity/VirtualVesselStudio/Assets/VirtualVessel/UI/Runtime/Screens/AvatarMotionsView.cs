@@ -40,8 +40,8 @@ namespace VirtualVessel.UI.Screens
     }
 
     /// <summary>
-    /// The motions the automatic motion plays, on the avatar Card (setup.md 5.3): adding MMD motions (VMD files,
-    /// or a zip of them) after a reminder to check their terms, turning each on or off, and removing it. The
+    /// The motions the automatic motion plays, on the avatar Card (setup.md 5.4): adding motions (VMD or VRMA
+    /// files, or a zip of them) after a reminder to check their terms, turning each on or off, and removing it. The
     /// motions are the user's for every avatar.
     /// </summary>
     public sealed class AvatarMotionsView : VisualElement

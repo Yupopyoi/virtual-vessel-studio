@@ -105,7 +105,7 @@ namespace VirtualVessel.Avatar
         /// <summary>Sets every bone <paramref name="motion"/> moves to <paramref name="pose"/>, over what the controller set.</summary>
         public void Apply(HumanMotion motion, HumanPose pose)
         {
-            float scale = _height / motion.Height;
+            float scale = Scale(motion, _height, _restHips.y);
             Quaternion root = pose.RootRotation;
             Vector3 rootAt = pose.RootPosition * scale;
             for (int i = 0; i < motion.Bones.Count; i++)
@@ -134,6 +134,15 @@ namespace VirtualVessel.Avatar
             {
                 Reach(_rightLeg.Value, false, hips, hipsTurn, Place(rootAt, root, _rightLeg.Value.Ankle, pose.RightAnkle, scale), root * pose.RightFoot);
             }
+        }
+
+        /// <summary>
+        /// How much the motion's places grow for this avatar: by the hips when the motion knows its own and the
+        /// avatar has them, otherwise by the height. Pure.
+        /// </summary>
+        public static float Scale(HumanMotion motion, float avatarHeight, float avatarHips)
+        {
+            return motion.HipsHeight > 0f && avatarHips > 0f ? avatarHips / motion.HipsHeight : avatarHeight / motion.Height;
         }
 
         /// <summary>

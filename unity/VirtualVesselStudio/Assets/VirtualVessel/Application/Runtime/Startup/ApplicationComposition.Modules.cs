@@ -106,10 +106,10 @@ namespace VirtualVessel.Application.Startup
 
             // UniVRM stays behind VrmAvatarLoader, and the VRChat and FBX reading behind VrchatAvatarLoader; the rest
             // of Avatar sees only IAvatarLoader (avatar detailed design 3, VRChat avatar import detailed design 3).
-            // Unity MMD Tools' motion reading stays behind VmdMotionFormat, seen as IMotionFormat (7.12). Zips
-            // of motions name their files and readmes as MMD's packages do.
+            // Unity MMD Tools' and UniVRM's motion reading stay behind VmdMotionFormat and VrmaMotionFormat, seen
+            // as IMotionFormat (7.12). Zips of motions name their files and readmes as MMD's packages do.
             var motionFiles = new MotionFiles(
-                new IMotionFormat[] { new VmdMotionFormat() },
+                new IMotionFormat[] { new VmdMotionFormat(), new VrmaMotionFormat() },
                 VmdMotionFormat.DecodeZipName,
                 VmdMotionFormat.TermsFiles);
             var motions = new MotionLibrary(

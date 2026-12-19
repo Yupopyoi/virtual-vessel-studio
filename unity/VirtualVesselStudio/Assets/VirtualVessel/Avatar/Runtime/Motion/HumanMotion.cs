@@ -112,7 +112,8 @@ namespace VirtualVessel.Avatar
         /// <param name="bones">The bones the motion moves; the others keep what the avatar does without it.</param>
         /// <param name="height">How tall a body the motion's places are for, meters.</param>
         /// <param name="hasFace">Whether the motion moves the face.</param>
-        public HumanMotion(HumanPose[] frames, IReadOnlyList<AvatarBone> bones, float height, bool hasFace)
+        /// <param name="hipsHeight">How high the motion's hips stand at rest, meters; 0 when the motion does not say.</param>
+        public HumanMotion(HumanPose[] frames, IReadOnlyList<AvatarBone> bones, float height, bool hasFace, float hipsHeight = 0f)
         {
             if (frames == null || frames.Length == 0)
             {
@@ -123,6 +124,7 @@ namespace VirtualVessel.Avatar
             Bones = bones ?? Array.Empty<AvatarBone>();
             Height = height > 0f ? height : AvatarBodyShape.TypicalHeight;
             HasFace = hasFace;
+            HipsHeight = hipsHeight > 0f && float.IsFinite(hipsHeight) ? hipsHeight : 0f;
         }
 
         public IReadOnlyList<AvatarBone> Bones { get; }
@@ -130,6 +132,12 @@ namespace VirtualVessel.Avatar
         public float Height { get; }
 
         public bool HasFace { get; }
+
+        /// <summary>
+        /// How high the motion's hips stand at rest, meters; 0 when unknown. When known, places scale by the hips
+        /// rather than the height, so the feet stay on the floor for an avatar of other proportions.
+        /// </summary>
+        public float HipsHeight { get; }
 
         public int FrameCount => _frames.Length;
 

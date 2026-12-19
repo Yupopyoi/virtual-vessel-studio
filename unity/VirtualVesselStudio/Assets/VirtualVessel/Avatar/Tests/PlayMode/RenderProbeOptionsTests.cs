@@ -13,8 +13,10 @@ namespace VirtualVessel.Avatar.Tests
         {
             RenderProbeOptions motion = RenderProbeOptions.From(name => name == RenderProbeOptions.RecordingVariable ? "C:\\motions\\Dance.VMD" : null, "recordings", "out");
             RenderProbeOptions tracking = RenderProbeOptions.From(name => name == RenderProbeOptions.RecordingVariable ? "a.vvtrack" : null, "recordings", "out");
+            RenderProbeOptions animation = RenderProbeOptions.From(name => name == RenderProbeOptions.RecordingVariable ? "C:\\motions\\Wave.vrma" : null, "recordings", "out");
 
             Assert.That(motion.IsMotion, Is.True);
+            Assert.That(animation.IsMotion, Is.True);
             Assert.That(tracking.IsMotion, Is.False);
         }
 
