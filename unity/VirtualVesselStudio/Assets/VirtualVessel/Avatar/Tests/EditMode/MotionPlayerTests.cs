@@ -1,0 +1,215 @@
+using System.Collections.Generic;
+using NUnit.Framework;
+using UnityEngine;
+using VirtualVessel.Tracking;
+
+namespace VirtualVessel.Avatar.Tests
+{
+    /// <summary>Putting a motion's poses on an avatar (avatar detailed design 7.12).</summary>
+    public sealed class MotionPlayerTests
+    {
+        private static readonly AvatarBone[] s_bones =
+        {
+            AvatarBone.Hips, AvatarBone.Spine, AvatarBone.Head,
+            AvatarBone.LeftUpperLeg, AvatarBone.LeftLowerLeg, AvatarBone.LeftFoot,
+            AvatarBone.RightUpperLeg, AvatarBone.RightLowerLeg, AvatarBone.RightFoot,
+        };
+
+        [Test]
+        public void Bones_TurnWithTheMotionsRoot()
+        {
+            var model = new PoseModel(Standing());
+            var pose = new HumanPose { RootRotation = Quaternion.AngleAxis(90f, Vector3.up), LeftReaches = false, RightReaches = false };
+            pose.Rotations[(int)AvatarBone.Head] = Quaternion.AngleAxis(20f, Vector3.right);
+
+            new MotionPlayer(model).Apply(Motion(pose), pose);
+
+            Assert.That(Quaternion.Angle(model.Rotations[AvatarBone.Head], pose.RootRotation * pose.Rotations[(int)AvatarBone.Head]), Is.LessThan(0.01f));
+            Assert.That(Quaternion.Angle(model.Rotations[AvatarBone.Spine], pose.RootRotation), Is.LessThan(0.01f));
+        }
+
+        [Test]
+        public void Hips_MoveWithTheRoot_ScaledToTheAvatarsHeight()
+        {
+            AvatarBodyShape shape = Standing();
+            var model = new PoseModel(shape);
+            var pose = new HumanPose { RootPosition = new Vector3(1f, 0f, 0f), Hips = new Vector3(0f, -0.1f, 0f) };
+            HumanMotion motion = Motion(pose);
+            float scale = AvatarBodyShape.HeightOf(shape) / motion.Height;
+
+            new MotionPlayer(model).Apply(motion, pose);
+
+            Vector3 expected = new Vector3(scale, 0f, 0f) + shape.Rest(AvatarBone.Hips) + new Vector3(0f, -0.1f * scale, 0f);
+            Assert.That(Vector3.Distance(model.RootPosition.Value, expected), Is.LessThan(1e-5f));
+        }
+
+        [Test]
+        public void LegsThatReach_KeepTheAnklesWhereTheMotionPutsThem_KneesForward()
+        {
+            AvatarBodyShape shape = Standing();
+            var model = new PoseModel(shape);
+            var pose = new HumanPose { Hips = new Vector3(0f, -0.12f, 0f) };
+            HumanMotion motion = Motion(pose);
+
+            new MotionPlayer(model).Apply(motion, pose);
+
+            LegRest leg = LegRest.Of(shape, left: true).Value;
+            Vector3 hips = model.RootPosition.Value;
+            Vector3 hip = LegReach.Hip(leg, shape.Rest(AvatarBone.Hips), hips, Quaternion.identity);
+            Vector3 knee = hip + (model.Rotations[AvatarBone.LeftUpperLeg] * (leg.Knee - leg.Hip));
+            Vector3 ankle = knee + (model.Rotations[AvatarBone.LeftLowerLeg] * (leg.Ankle - leg.Knee));
+            Assert.That(Vector3.Distance(ankle, leg.Ankle), Is.LessThan(0.002f), "The foot stays on the floor.");
+            Assert.That(knee.z, Is.GreaterThan(0.02f), "The knee bends forward.");
+        }
+
+        [Test]
+        public void LegsThatDoNotReach_TakeTheMotionsBones()
+        {
+            var model = new PoseModel(Standing());
+            var pose = new HumanPose { Hips = new Vector3(0f, -0.12f, 0f), LeftReaches = false };
+            Quaternion kick = Quaternion.AngleAxis(-40f, Vector3.right);
+            pose.Rotations[(int)AvatarBone.LeftUpperLeg] = kick;
+
+            new MotionPlayer(model).Apply(Motion(pose), pose);
+
+            Assert.That(Quaternion.Angle(model.Rotations[AvatarBone.LeftUpperLeg], kick), Is.LessThan(0.01f));
+            Assert.That(Quaternion.Angle(model.Rotations[AvatarBone.RightUpperLeg], Quaternion.identity), Is.GreaterThan(1f), "The other leg still reaches.");
+        }
+
+        [Test]
+        public void AnkleOutOfReach_IsReachedToward()
+        {
+            LegRest leg = LegRest.Of(Standing(), left: true).Value;
+            Vector3 far = leg.Ankle + (Vector3.down * 0.5f);
+
+            LegTurn turn = MotionPlayer.LegTo(leg, leg.Hip, far, Quaternion.identity);
+
+            Vector3 knee = leg.Hip + (turn.Upper * (leg.Knee - leg.Hip));
+            Assert.That(Quaternion.Angle(turn.Upper, Quaternion.identity), Is.LessThan(4f), "Nearly straight down toward it.");
+            Assert.That(float.IsNaN(knee.x), Is.False);
+        }
+
+        [Test]
+        public void FaceOfTheMotion_IsShownAsATrackedFace()
+        {
+            var pose = new HumanPose();
+            pose.Face[(int)FaceShape.JawOpen] = 0.7f;
+            var face = new FacePose();
+
+            MotionFace.Write(pose, true, 1.0, face);
+
+            Assert.That(face[FaceShape.JawOpen], Is.EqualTo(0.7f));
+            Assert.That(face[FaceShape.MouthSmileLeft], Is.EqualTo(0f));
+            Assert.That(face.Status, Is.EqualTo(TrackingStatus.Tracked));
+        }
+
+        [Test]
+        public void MotionWithoutAFace_SmilesALittle_AndBlinksNowAndThen()
+        {
+            var pose = new HumanPose();
+            var face = new FacePose();
+            int closed = 0;
+            int samples = 0;
+            for (double t = 0; t < 36.0; t += 1.0 / 60.0)
+            {
+                MotionFace.Write(pose, false, t, face);
+                Assert.That(face[FaceShape.MouthSmileLeft], Is.EqualTo(MotionFace.Smile));
+                closed += face[FaceShape.EyeBlinkLeft] > 0.5f ? 1 : 0;
+                samples++;
+            }
+
+            Assert.That(closed, Is.GreaterThan(0));
+            Assert.That(closed / (float)samples, Is.LessThan(0.1f), "Open most of the time.");
+        }
+
+        private static HumanMotion Motion(HumanPose pose)
+        {
+            return new HumanMotion(new[] { pose }, s_bones, 1.6f, false);
+        }
+
+        /// <summary>A body standing in the reference pose, with straight legs under the hips.</summary>
+        private static AvatarBodyShape Standing()
+        {
+            var rest = new Vector3[AvatarBones.Count];
+            var has = new bool[AvatarBones.Count];
+            void Put(AvatarBone bone, Vector3 position)
+            {
+                rest[(int)bone] = position;
+                has[(int)bone] = true;
+            }
+
+            Put(AvatarBone.Hips, new Vector3(0f, 0.9f, 0f));
+            Put(AvatarBone.Spine, new Vector3(0f, 1.0f, 0f));
+            Put(AvatarBone.Head, new Vector3(0f, 1.45f, 0f));
+            Put(AvatarBone.LeftUpperLeg, new Vector3(-0.09f, 0.85f, 0f));
+            Put(AvatarBone.LeftLowerLeg, new Vector3(-0.09f, 0.47f, 0f));
+            Put(AvatarBone.LeftFoot, new Vector3(-0.09f, 0.08f, 0f));
+            Put(AvatarBone.RightUpperLeg, new Vector3(0.09f, 0.85f, 0f));
+            Put(AvatarBone.RightLowerLeg, new Vector3(0.09f, 0.47f, 0f));
+            Put(AvatarBone.RightFoot, new Vector3(0.09f, 0.08f, 0f));
+            return new AvatarBodyShape(rest, has, new PartShape(new Vector3(0f, 0.1f, 0f), new Vector3(0.1f, 0.12f, 0.1f)), default, default);
+        }
+
+        private sealed class PoseModel : IAvatarModel, IAvatarRig
+        {
+            public PoseModel(AvatarBodyShape shape)
+            {
+                BodyShape = shape;
+            }
+
+            public Dictionary<AvatarBone, Quaternion> Rotations { get; } = new Dictionary<AvatarBone, Quaternion>();
+
+            public Vector3? RootPosition { get; private set; }
+
+            public Transform Root => null;
+
+            public IAvatarRig Rig => this;
+
+            public IAvatarExpressions Expressions => null;
+
+            public IAvatarFaceShapes FaceShapes => null;
+
+            public AvatarBodyShape BodyShape { get; }
+
+            public AvatarModelInfo Info => null;
+
+            public bool Has(AvatarBone bone)
+            {
+                return true;
+            }
+
+            public float BoneLength(AvatarBone bone)
+            {
+                return 0f;
+            }
+
+            public void SetRotation(AvatarBone bone, Quaternion rotation)
+            {
+                Rotations[bone] = rotation;
+            }
+
+            public void SetRootPosition(Vector3 position)
+            {
+                RootPosition = position;
+            }
+
+            public void ResetPose()
+            {
+                Rotations.Clear();
+                RootPosition = null;
+            }
+
+            public void SetVisible(bool visible)
+            {
+            }
+
+            public void Apply()
+            {
+            }
+
+            public void Dispose()
+            {
+            }
+        }
+    }
+}
