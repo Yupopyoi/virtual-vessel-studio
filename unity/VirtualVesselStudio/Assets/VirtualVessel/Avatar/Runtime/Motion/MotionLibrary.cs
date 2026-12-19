@@ -159,7 +159,7 @@ namespace VirtualVessel.Avatar
 
     /// <summary>
     /// The registered motions as Motions/motion-&lt;id&gt;/ folders in the Data Root, each with a copy of the motion
-    /// file and its motion-profile.json. The files are read by an <see cref="IMotionFormat"/>.
+    /// file and its motion-profile.json. The files are read by <see cref="MotionFiles"/>.
     /// </summary>
     public sealed class MotionLibrary : IMotionLibrary
     {
@@ -173,26 +173,23 @@ namespace VirtualVessel.Avatar
         private const string Prefix = "motion-";
 
         private readonly string _root;
-        private readonly IMotionFormat _format;
-        private readonly string _extension;
+        private readonly MotionFiles _files;
         private readonly ISystemClock _clock;
         private readonly Func<string> _newId;
 
         /// <param name="folder">The Data Root's Motions folder.</param>
-        /// <param name="extension">The extension the motion files are kept with, with its dot.</param>
         /// <param name="newId">A new ID's unique part.</param>
-        public MotionLibrary(string folder, IMotionFormat format, string extension, ISystemClock clock, Func<string> newId)
+        public MotionLibrary(string folder, MotionFiles files, ISystemClock clock, Func<string> newId)
         {
             _root = folder ?? throw new ArgumentNullException(nameof(folder));
-            _format = format ?? throw new ArgumentNullException(nameof(format));
-            _extension = extension ?? throw new ArgumentNullException(nameof(extension));
+            _files = files ?? throw new ArgumentNullException(nameof(files));
             _clock = clock ?? throw new ArgumentNullException(nameof(clock));
             _newId = newId ?? throw new ArgumentNullException(nameof(newId));
         }
 
         public event Action Changed;
 
-        public IReadOnlyList<string> FileExtensions => _format.FileExtensions;
+        public IReadOnlyList<string> FileExtensions => _files.FileExtensions;
 
         public CrudResult<IReadOnlyList<MotionRecord>> List()
         {
@@ -370,7 +367,7 @@ namespace VirtualVessel.Avatar
             MotionSource source;
             try
             {
-                source = _format.Open(sourcePath, cancellationToken);
+                source = _files.Open(sourcePath, cancellationToken);
             }
             catch (MotionFormatException exception)
             {
@@ -384,7 +381,7 @@ namespace VirtualVessel.Avatar
             var readable = new List<MotionFile>();
             foreach (MotionFile motion in source.Motions)
             {
-                if (readable.Count < MaxPerSource && _format.Check(motion.Bytes) == null)
+                if (readable.Count < MaxPerSource && _files.Check(motion.Bytes) == null)
                 {
                     readable.Add(motion);
                 }
@@ -441,7 +438,7 @@ namespace VirtualVessel.Avatar
             }
 
             Directory.CreateDirectory(staging);
-            File.WriteAllBytes(Path.Combine(staging, MotionFileName + _extension), bytes);
+            File.WriteAllBytes(Path.Combine(staging, MotionFileName + _files.ExtensionFor(bytes)), bytes);
             Directory.Move(staging, folder);
         }
 
@@ -449,8 +446,8 @@ namespace VirtualVessel.Avatar
         private MotionRecord Load(string id)
         {
             string folder = FolderOf(id);
-            string file = Path.Combine(folder, MotionFileName + _extension);
-            if (!File.Exists(Path.Combine(folder, ProfileFile)) || !File.Exists(file))
+            string file = _files.MotionExtensions.Select(e => Path.Combine(folder, MotionFileName + e)).FirstOrDefault(File.Exists);
+            if (!File.Exists(Path.Combine(folder, ProfileFile)) || file == null)
             {
                 return null;
             }

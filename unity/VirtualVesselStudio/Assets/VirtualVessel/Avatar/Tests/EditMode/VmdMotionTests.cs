@@ -124,12 +124,15 @@ namespace VirtualVessel.Avatar.Tests
                     Put(zip, "dance/stage.pmx", new byte[] { 0x41 });
                 }
 
-                MotionSource source = new VmdMotionFormat().Open(zipPath, CancellationToken.None);
+                var files = new MotionFiles(new IMotionFormat[] { new VmdMotionFormat() }, VmdMotionFormat.DecodeZipName, VmdMotionFormat.TermsFiles);
+                MotionSource source = files.Open(zipPath, CancellationToken.None);
 
                 Assert.That(source.Motions.Select(m => m.Name), Is.EquivalentTo(new[] { "motion.vmd", "camera.vmd" }));
                 Assert.That(source.TermsFiles, Is.EqualTo(new[] { "readme.txt" }));
                 Assert.That(source.Motions.First(m => m.Name == "motion.vmd").Bytes, Is.EqualTo(body.Bytes()));
-                Assert.Throws<MotionFormatException>(() => new VmdMotionFormat().Open(Path.Combine(folder, "song.mp3"), CancellationToken.None));
+                Assert.Throws<MotionFormatException>(() => files.Open(Path.Combine(folder, "song.mp3"), CancellationToken.None));
+                Assert.That(files.ExtensionFor(body.Bytes()), Is.EqualTo(".vmd"));
+                Assert.That(files.ExtensionFor(new byte[] { 1, 2, 3 }), Is.Null);
             }
             finally
             {

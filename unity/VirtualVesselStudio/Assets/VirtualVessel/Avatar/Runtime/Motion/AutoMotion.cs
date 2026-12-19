@@ -17,7 +17,7 @@ namespace VirtualVessel.Avatar
     public sealed class AutoMotion : IDisposable
     {
         private readonly IMotionLibrary _library;
-        private readonly IMotionFormat _format;
+        private readonly MotionFiles _files;
         private readonly ILog _log;
         private readonly MotionShuffle _shuffle;
         private readonly HumanPose _pose = new HumanPose();
@@ -25,10 +25,10 @@ namespace VirtualVessel.Avatar
         private IReadOnlyList<MotionRecord> _records = Array.Empty<MotionRecord>();
         private volatile bool _changed = true;
 
-        public AutoMotion(IMotionLibrary library, IMotionFormat format, Func<double> random, ILog log)
+        public AutoMotion(IMotionLibrary library, MotionFiles files, Func<double> random, ILog log)
         {
             _library = library ?? throw new ArgumentNullException(nameof(library));
-            _format = format ?? throw new ArgumentNullException(nameof(format));
+            _files = files ?? throw new ArgumentNullException(nameof(files));
             _log = log;
             _shuffle = new MotionShuffle(() => _records, Load, random ?? throw new ArgumentNullException(nameof(random)), OnUnreadable);
             _library.Changed += OnChanged;
@@ -97,7 +97,7 @@ namespace VirtualVessel.Avatar
         private async Task<HumanMotion> Load(MotionRecord record)
         {
             byte[] bytes = await Task.Run(() => File.ReadAllBytes(record.Path));
-            Func<HumanMotion> bake = _format.Parse(bytes);
+            Func<HumanMotion> bake = _files.Parse(bytes);
             return await Task.Run(bake);
         }
     }

@@ -1,6 +1,5 @@
 using System;
 using System.Collections.Generic;
-using System.Threading;
 
 namespace VirtualVessel.Avatar
 {
@@ -43,21 +42,19 @@ namespace VirtualVessel.Avatar
     }
 
     /// <summary>
-    /// A motion file format (avatar detailed design 7.12): MMD's VMD first. The reading library stays behind it,
-    /// so the rest of Avatar sees only <see cref="HumanMotion"/> (CLAUDE.md 3.5).
+    /// One motion file format (avatar detailed design 7.12): MMD's VMD and VRM animations. The reading library
+    /// stays behind it, so the rest of Avatar sees only <see cref="HumanMotion"/> (CLAUDE.md 3.5).
+    /// <see cref="MotionFiles"/> finds the files of every format, alone or in an archive.
     /// </summary>
     public interface IMotionFormat
     {
-        /// <summary>The extensions offered in a file dialog, with their dots: the motion files and archives of them.</summary>
+        /// <summary>The extensions of this format's files, with their dots; the first is the one they are kept with.</summary>
         IReadOnlyList<string> FileExtensions { get; }
 
-        /// <summary>
-        /// The motion files in <paramref name="path"/>: the file itself, or those in an archive. Any thread. Throws
-        /// <see cref="MotionFormatException"/> for a file it does not take, and IO exceptions when it cannot be read.
-        /// </summary>
-        MotionSource Open(string path, CancellationToken cancellationToken);
+        /// <summary>The largest file read, bytes.</summary>
+        long MaxBytes { get; }
 
-        /// <summary>Null when <paramref name="bytes"/> look like a motion that can be read, or why not. Any thread.</summary>
+        /// <summary>Null when <paramref name="bytes"/> look like a motion of this format that can be read, or why not. Any thread.</summary>
         string Check(byte[] bytes);
 
         /// <summary>

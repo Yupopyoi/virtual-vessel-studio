@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.IO;
+using System.IO.Compression;
 using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
@@ -36,12 +37,8 @@ namespace VirtualVessel.Avatar.Tests
         [Test]
         public async Task Archive_RegistersEachReadableMotion_AndSaysWhatItLeftOut()
         {
-            var format = new FakeFormat();
-            string pack = Source("dance.pack");
-            format.Sources[pack] = new MotionSource(
-                new[] { new MotionFile("body.fake", new byte[] { 1, 2 }), new MotionFile("camera.fake", new byte[] { 0 }), new MotionFile("wave.fake", new byte[] { 1 }) },
-                new[] { "readme.txt" });
-            MotionLibrary library = Library(format);
+            string pack = Zip("dance.zip", ("body.fake", new byte[] { 1, 2 }), ("camera.fake", new byte[] { 0 }), ("wave.fake", new byte[] { 1 }), ("readme.txt", new byte[] { 0x41 }));
+            MotionLibrary library = Library();
             int changed = 0;
             library.Changed += () => changed++;
 
@@ -55,7 +52,7 @@ namespace VirtualVessel.Avatar.Tests
             IReadOnlyList<MotionRecord> listed = library.List().Value;
             Assert.That(listed.Count, Is.EqualTo(2));
             Assert.That(listed.All(r => r.Enabled), Is.True, "A new motion plays.");
-            Assert.That(listed[0].SourceName, Is.EqualTo("dance.pack"));
+            Assert.That(listed[0].SourceName, Is.EqualTo("dance.zip"));
             Assert.That(listed[0].TermsFiles, Is.EqualTo(new[] { "readme.txt" }));
             Assert.That(File.ReadAllBytes(listed[0].Path), Is.EqualTo(new byte[] { 1, 2 }), "The motion's own bytes are kept.");
         }
@@ -63,12 +60,8 @@ namespace VirtualVessel.Avatar.Tests
         [Test]
         public async Task UserIsAskedFirst_WithWhatWouldBeAdded_AndDecliningKeepsNothing()
         {
-            var format = new FakeFormat();
-            string pack = Source("dance.pack");
-            format.Sources[pack] = new MotionSource(
-                new[] { new MotionFile("body.fake", new byte[] { 1 }), new MotionFile("camera.fake", new byte[] { 0 }) },
-                new[] { "readme.txt" });
-            MotionLibrary library = Library(format);
+            string pack = Zip("dance.zip", ("body.fake", new byte[] { 1 }), ("camera.fake", new byte[] { 0 }), ("readme.txt", new byte[] { 0x41 }));
+            MotionLibrary library = Library();
             MotionPreview asked = null;
 
             CrudResult<MotionAdded> added = await library.AddAsync(pack, p =>
@@ -88,10 +81,8 @@ namespace VirtualVessel.Avatar.Tests
         [Test]
         public async Task FileWithoutAReadableMotion_IsRefused_AndNothingIsKept()
         {
-            var format = new FakeFormat();
-            string pack = Source("camera.pack");
-            format.Sources[pack] = new MotionSource(new[] { new MotionFile("camera.fake", new byte[] { 0 }) }, null);
-            MotionLibrary library = Library(format);
+            string pack = Source("camera.fake", new byte[] { 0 });
+            MotionLibrary library = Library();
 
             CrudResult<MotionAdded> added = await library.AddAsync(pack, null, CancellationToken.None);
 
@@ -102,9 +93,9 @@ namespace VirtualVessel.Avatar.Tests
         [Test]
         public async Task FileTheFormatDoesNotTake_IsRefused()
         {
-            MotionLibrary library = Library(new FakeFormat());
+            MotionLibrary library = Library();
 
-            CrudResult<MotionAdded> added = await library.AddAsync(Source("song.mp3"), null, CancellationToken.None);
+            CrudResult<MotionAdded> added = await library.AddAsync(Source("song.mp3", new byte[] { 1 }), null, CancellationToken.None);
 
             Assert.That(added.Error, Is.EqualTo(CrudError.Invalid));
         }
@@ -112,10 +103,8 @@ namespace VirtualVessel.Avatar.Tests
         [Test]
         public async Task Motion_IsRenamedTurnedOffAndDeleted()
         {
-            var format = new FakeFormat();
-            string pack = Source("one.pack");
-            format.Sources[pack] = new MotionSource(new[] { new MotionFile("one.fake", new byte[] { 1 }) }, null);
-            MotionLibrary library = Library(format);
+            string pack = Source("one.fake", new byte[] { 1 });
+            MotionLibrary library = Library();
             string id = (await library.AddAsync(pack, null, CancellationToken.None)).Value.Records[0].Id;
 
             CrudResult<MotionRecord> renamed = library.Update(id, new MotionChange(name: "  Jump  "));
@@ -135,10 +124,8 @@ namespace VirtualVessel.Avatar.Tests
         [Test]
         public async Task UnknownFieldsInAProfile_AreKept_WhenItIsChanged()
         {
-            var format = new FakeFormat();
-            string pack = Source("one.pack");
-            format.Sources[pack] = new MotionSource(new[] { new MotionFile("one.fake", new byte[] { 1 }) }, null);
-            MotionLibrary library = Library(format);
+            string pack = Source("one.fake", new byte[] { 1 });
+            MotionLibrary library = Library();
             MotionRecord record = (await library.AddAsync(pack, null, CancellationToken.None)).Value.Records[0];
             string profile = Path.Combine(Path.GetDirectoryName(record.Path), MotionLibrary.ProfileFile);
             File.WriteAllText(profile, File.ReadAllText(profile).Replace("\"name\"", "\"future\": 7, \"name\""));
@@ -236,15 +223,33 @@ namespace VirtualVessel.Avatar.Tests
             Assert.That(MotionShuffle.ChooseNext(new[] { Record("a", false) }, null, unreadable, 0.0), Is.Null);
         }
 
-        private MotionLibrary Library(IMotionFormat format)
+        private MotionLibrary Library()
         {
-            return new MotionLibrary(Path.Combine(_root, "Motions"), format, ".fake", new FixedClock(), () => (++_ids).ToString("D4"));
+            var files = new MotionFiles(new IMotionFormat[] { new FakeFormat() }, null, paths => paths.Where(n => n.EndsWith("readme.txt", StringComparison.Ordinal)).Select(Path.GetFileName).ToList());
+            return new MotionLibrary(Path.Combine(_root, "Motions"), files, new FixedClock(), () => (++_ids).ToString("D4"));
         }
 
-        private string Source(string name)
+        private string Source(string name, byte[] bytes)
         {
             string path = Path.Combine(_root, name);
-            File.WriteAllBytes(path, new byte[] { 9 });
+            File.WriteAllBytes(path, bytes);
+            return path;
+        }
+
+        private string Zip(string name, params (string Name, byte[] Bytes)[] files)
+        {
+            string path = Path.Combine(_root, name);
+            using (ZipArchive zip = ZipFile.Open(path, ZipArchiveMode.Create))
+            {
+                foreach ((string file, byte[] bytes) in files)
+                {
+                    using (Stream stream = zip.CreateEntry("pack/" + file).Open())
+                    {
+                        stream.Write(bytes, 0, bytes.Length);
+                    }
+                }
+            }
+
             return path;
         }
 
@@ -268,14 +273,9 @@ namespace VirtualVessel.Avatar.Tests
 
         private sealed class FakeFormat : IMotionFormat
         {
-            public Dictionary<string, MotionSource> Sources { get; } = new Dictionary<string, MotionSource>();
+            public IReadOnlyList<string> FileExtensions { get; } = new[] { ".fake" };
 
-            public IReadOnlyList<string> FileExtensions { get; } = new[] { ".pack" };
-
-            public MotionSource Open(string path, CancellationToken cancellationToken)
-            {
-                return Sources.TryGetValue(path, out MotionSource source) ? source : throw new MotionFormatException("Not a pack.");
-            }
+            public long MaxBytes => 1024;
 
             public string Check(byte[] bytes)
             {
