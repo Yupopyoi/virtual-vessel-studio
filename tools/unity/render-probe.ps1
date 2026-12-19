@@ -15,8 +15,18 @@ recording as the app runs it and writes, for each moment:
 Recordings are in the Data Root's Cache/TrackingRecordings (tracking detailed design 12). The images
 show the avatar, never the person.
 
+Given an MMD motion (a .vmd file) instead, it plays it as the automatic motion does (avatar detailed
+design 7.12) and writes, for each moment:
+
+  <seconds>-stream.png               the avatar from the stream camera
+  <seconds>-full.png                 the whole body from the front
+  <seconds>-side.png                 the whole body from the avatar's left
+
+Motion files are the user's and are never committed.
+
 .PARAMETER Recording
-A recording file name in Cache/TrackingRecordings, such as 20261025-122051.vvtrack, or a full path.
+A recording file name in Cache/TrackingRecordings, such as 20261025-122051.vvtrack, or a full path; or
+the full path of a .vmd file.
 
 .PARAMETER Times
 Seconds from the recording's start, such as "8,16.5". Every two seconds when left out.
@@ -35,6 +45,9 @@ The folder for the images; build/render-probe/<recording> by default.
 
 .EXAMPLE
 pwsh tools/unity/render-probe.ps1 -Recording 20261025-122051.vvtrack -Times "8,16.5,19.5"
+
+.EXAMPLE
+pwsh tools/unity/render-probe.ps1 -Recording D:\motions\dance.vmd -Times "1,4,9"
 #>
 param(
     [Parameter(Mandatory = $true)] [string] $Recording,

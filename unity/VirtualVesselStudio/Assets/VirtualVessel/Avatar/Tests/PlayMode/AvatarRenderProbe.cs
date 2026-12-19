@@ -45,6 +45,9 @@ namespace VirtualVessel.Avatar.Tests
 
         public string Output { get; private set; }
 
+        /// <summary>Whether the recording is an MMD motion (VMD) to play as the automatic motion, rather than tracking.</summary>
+        public bool IsMotion => Recording != null && string.Equals(Path.GetExtension(Recording), ".vmd", StringComparison.OrdinalIgnoreCase);
+
         /// <summary>
         /// The options from <paramref name="variable"/>: the recording (a file in
         /// <paramref name="recordingsFolder"/> or a full path), the times (comma-separated seconds), the
@@ -91,7 +94,9 @@ namespace VirtualVessel.Avatar.Tests
     /// The render probe (avatar detailed design 14.1): replays a developer's tracking recording on a sample
     /// model as the app runs it, and at chosen times draws the avatar from the stream camera and each hand up
     /// close, from the front and from the palm's side, and writes the finger angles. For checking motion,
-    /// such as a fist's thumb, without the user recording a screen video each time.
+    /// such as a fist's thumb, without the user recording a screen video each time. Given an MMD motion (VMD)
+    /// instead, it plays it as the automatic motion does (7.12) and draws the whole body from the front and
+    /// the side as well as from the stream camera.
     /// </summary>
     /// <remarks>Run it with tools/unity/render-probe.ps1. Explicit: it needs the developer's recordings.</remarks>
     [Explicit("Draws a developer's recording; run with tools/unity/render-probe.ps1.")]
@@ -108,6 +113,11 @@ namespace VirtualVessel.Avatar.Tests
         // How far the close cameras are from the hand, in meters.
         private const float CloseDistance = 0.25f;
 
+        // Cameras far enough to hold the whole body, and a motion that moves it a little, from the front and
+        // from the avatar's left.
+        private static readonly Vector3 s_fullCamera = new Vector3(0f, 0.9f, -4.6f);
+        private static readonly Vector3 s_sideCamera = new Vector3(-4.6f, 0.9f, 0f);
+
         [UnityTest]
         public IEnumerator Draw()
         {
@@ -119,6 +129,12 @@ namespace VirtualVessel.Avatar.Tests
             }
 
             Directory.CreateDirectory(options.Output);
+            if (options.IsMotion)
+            {
+                yield return DrawMotion(options);
+                yield break;
+            }
+
             var load = new SampleLoad();
             yield return VrmSamples.Load(options.Sample, load);
             var light = new GameObject("Render probe light");
@@ -178,6 +194,72 @@ namespace VirtualVessel.Avatar.Tests
 
                     File.WriteAllText(Path.Combine(options.Output, "fingers.csv"), values.ToString());
                     Debug.Log($"[RenderProbe] {times.Count} moments of {Path.GetFileName(options.Recording)} on {options.Sample} in {options.Output}");
+                }
+            }
+            finally
+            {
+                target.Release();
+                Object.Destroy(target);
+                Object.Destroy(cameraObject);
+                Object.Destroy(light);
+            }
+        }
+
+        // Plays an MMD motion as the automatic motion does, from its start at the app's frame rate so the face
+        // follows as it does in the app, and draws the moments asked for.
+        private static IEnumerator DrawMotion(RenderProbeOptions options)
+        {
+            HumanMotion motion = Mmd.VmdMotionReader.Read(File.ReadAllBytes(options.Recording));
+            var load = new SampleLoad();
+            yield return VrmSamples.Load(options.Sample, load);
+            var light = new GameObject("Render probe light");
+            var cameraObject = new GameObject("Render probe camera");
+            var target = new RenderTexture(Width, Height, 24);
+            try
+            {
+                using (IAvatarModel model = load.Model)
+                {
+                    foreach (Renderer renderer in model.Root.GetComponentsInChildren<Renderer>(true))
+                    {
+                        renderer.enabled = true;
+                    }
+
+                    model.Root.rotation = Quaternion.Euler(0f, 180f, 0f);
+                    light.transform.rotation = Quaternion.Euler(35f, 15f, 0f);
+                    light.AddComponent<Light>().type = LightType.Directional;
+                    Camera camera = cameraObject.AddComponent<Camera>();
+                    camera.clearFlags = CameraClearFlags.SolidColor;
+                    camera.backgroundColor = new Color(0.15f, 0.12f, 0.25f);
+                    camera.targetTexture = target;
+
+                    var controller = new AvatarController(model, ExpressionMapping.Default);
+                    var player = new MotionPlayer(model);
+                    var pose = new HumanPose();
+                    var frame = new TrackingFrame();
+                    IReadOnlyList<double> times = options.TimesFor(motion.Seconds);
+                    double step = 1.0 / 60.0;
+                    double now = 0;
+                    foreach (double at in times)
+                    {
+                        for (; now <= at; now += step)
+                        {
+                            motion.Sample((float)now, pose);
+                            MotionFace.Write(pose, motion.HasFace, now, frame.Face);
+                            frame.Time = now;
+                            frame.Sequence++;
+                            controller.Update(frame, false, now);
+                            player.Apply(motion, pose);
+                        }
+
+                        model.Apply();
+                        yield return null;
+                        string stamp = at.ToString("000.0", CultureInfo.InvariantCulture);
+                        Shoot(camera, target, s_streamCamera, s_streamCamera + Vector3.forward, Vector3.up, StreamFieldOfView, Path.Combine(options.Output, $"{stamp}-stream.png"));
+                        Shoot(camera, target, s_fullCamera, s_fullCamera + Vector3.forward, Vector3.up, StreamFieldOfView, Path.Combine(options.Output, $"{stamp}-full.png"));
+                        Shoot(camera, target, s_sideCamera, s_sideCamera + Vector3.right, Vector3.up, StreamFieldOfView, Path.Combine(options.Output, $"{stamp}-side.png"));
+                    }
+
+                    Debug.Log($"[RenderProbe] {times.Count} moments of {Path.GetFileName(options.Recording)} ({motion.Seconds:0.0} s, face {motion.HasFace}) on {options.Sample} in {options.Output}");
                 }
             }
             finally
