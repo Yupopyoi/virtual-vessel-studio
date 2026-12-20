@@ -1,0 +1,69 @@
+<#
+.SYNOPSIS
+Bakes a part of a tracking recording into a motion of the app's own: the rotations as JSON, then a .vrma.
+
+.DESCRIPTION
+Runs the developer tool RecordingMotionBake (avatar detailed design 7.12), an explicit PlayMode test, in a
+mirrored copy of the working tree, so the Editor can stay open. It replays the recording as the app runs it on
+the sample model and writes the rotations the avatar takes, 30 a second, from -From to -To seconds; then
+tools/motion/bake_vrma.py turns them into a VRM animation. Only the user's own recordings, with their consent,
+become motions of the app.
+
+.PARAMETER Recording
+A recording file name in Cache/TrackingRecordings, such as 20261220-054359.vvtrack, or a full path.
+
+.PARAMETER From
+.PARAMETER To
+Seconds from the recording's start.
+
+.PARAMETER Output
+The .vrma to write; the JSON is written beside it.
+
+.PARAMETER ReturnSeconds
+How long the motion eases back to its first pose at its end; 0 for not at all.
+
+.EXAMPLE
+pwsh tools/unity/bake-motion.ps1 -Recording 20261220-054359.vvtrack -From 1.2 -To 4.6 -Output build/motion/wave.vrma -ReturnSeconds 0.8
+#>
+param(
+    [Parameter(Mandatory = $true)] [string] $Recording,
+    [Parameter(Mandatory = $true)] [double] $From,
+    [Parameter(Mandatory = $true)] [double] $To,
+    [Parameter(Mandatory = $true)] [string] $Output,
+    [double] $ReturnSeconds = 0
+)
+
+$ErrorActionPreference = 'Stop'
+$repository = (Resolve-Path (Join-Path $PSScriptRoot '..\..')).Path
+if (-not [IO.Path]::IsPathRooted($Recording))
+{
+    $Recording = Join-Path $env:LOCALAPPDATA ('VirtualVesselStudio\Data\Cache\TrackingRecordings\' + $Recording)
+}
+
+$folder = Split-Path -Parent ([IO.Path]::GetFullPath($Output))
+New-Item -ItemType Directory -Force $folder | Out-Null
+$json = [IO.Path]::ChangeExtension([IO.Path]::GetFullPath($Output), '.json')
+$variables = @{
+    VV_BAKE_RECORDING = $Recording
+    VV_BAKE_FROM = $From.ToString([Globalization.CultureInfo]::InvariantCulture)
+    VV_BAKE_TO = $To.ToString([Globalization.CultureInfo]::InvariantCulture)
+    VV_BAKE_OUT = $json
+}
+
+foreach ($name in $variables.Keys) { Set-Item "env:$name" $variables[$name] }
+try
+{
+    & (Join-Path $PSScriptRoot 'run-tests.ps1') -Copy -Platform PlayMode -Filter 'VirtualVessel.Avatar.Tests.RecordingMotionBake' -Output (Join-Path $folder 'run')
+}
+finally
+{
+    foreach ($name in $variables.Keys) { Remove-Item "env:$name" -ErrorAction SilentlyContinue }
+}
+
+if (-not (Test-Path $json))
+{
+    throw "The bake wrote nothing; see $(Join-Path $folder 'run')."
+}
+
+& python -I (Join-Path $repository 'tools\motion\bake_vrma.py') $json ([IO.Path]::GetFullPath($Output)) --return-seconds $ReturnSeconds.ToString([Globalization.CultureInfo]::InvariantCulture)
+if ($LASTEXITCODE -ne 0) { throw "bake_vrma.py failed." }
