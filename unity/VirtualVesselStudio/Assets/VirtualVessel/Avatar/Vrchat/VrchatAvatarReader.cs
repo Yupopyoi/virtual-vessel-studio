@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using VirtualVessel.Avatar.Fbx;
 using VirtualVessel.Avatar.UnityAssets;
 
 namespace VirtualVessel.Avatar.Vrchat
@@ -68,6 +69,88 @@ namespace VirtualVessel.Avatar.Vrchat
                 materials.Counts,
                 VrchatFaceSetup.Read(resolver, descriptor.Key, body, face.Mouth));
             return (description, BuildReport(face, eyes, components, materials));
+        }
+
+        /// <summary>
+        /// Reads the avatar of a prefab without the avatar descriptor that shows a model set up as a Unity Humanoid
+        /// (<see cref="ModelPrefab"/>). The mouth and blink are guessed from the names of the BlendShapes of
+        /// <paramref name="scene"/>, the model's file as read; null reads it here, and a file that cannot be read
+        /// gives no face. Null when the prefab carries a descriptor (<see cref="Read"/> reads it) or shows no
+        /// humanoid model.
+        /// </summary>
+        public static (VrchatAvatarDescription Description, AvatarImportReport Report) ReadModelPrefab(
+            PrefabResolver resolver,
+            IReadOnlyDictionary<string, UnityAsset> assets,
+            string prefabGuid,
+            long maxTextBytes,
+            FbxScene scene = null)
+        {
+            if (resolver == null)
+            {
+                throw new ArgumentNullException(nameof(resolver));
+            }
+
+            if (assets == null)
+            {
+                throw new ArgumentNullException(nameof(assets));
+            }
+
+            List<KeyValuePair<string, UnityYamlDocument>> documents = resolver.DocumentsWithSources(prefabGuid).ToList();
+            if (documents.Any(d => VrchatComponents.Classify(d.Value, assets) == VrchatComponent.AvatarDescriptor))
+            {
+                return (null, null);
+            }
+
+            string modelGuid = ModelPrefab.ModelOf(resolver, documents).ModelGuid;
+            ModelImporterSettings model = resolver.Model(modelGuid);
+            if (model == null || !assets.TryGetValue(modelGuid, out UnityAsset modelAsset))
+            {
+                return (null, null);
+            }
+
+            FbxScene shown = scene ?? TryReadScene(modelAsset, model);
+            FaceGuess guess = FaceShapeGuess.Guess(shown != null ? ModelPrefab.ShapesOf(shown) : Array.Empty<MeshShapes>());
+            string mouthMeshPath = guess.MouthPath != null ? string.Join("/", guess.MouthPath) : null;
+            IReadOnlyList<int> blink = guess.Blinks.Count > 0 ? new[] { guess.Blinks[0].Shape } : Array.Empty<int>();
+            var face = new FaceReading(
+                VrchatDescriptor.ReadHumanoid(model),
+                new MouthReading(guess.MouthShapes, null),
+                mouthMeshPath,
+                blink,
+                VrchatDescriptor.CountExpressionClips(assets, maxTextBytes));
+            HumanoidReading humanoid = face.Humanoid;
+            string eyes = humanoid.Bones.ContainsKey(AvatarBone.LeftEye) && humanoid.Bones.ContainsKey(AvatarBone.RightEye) ? "humanoid" : null;
+            ComponentReading components = VrchatComponents.Read(resolver, assets, documents);
+            MaterialReading materials = VrchatMaterials.Read(assets, documents, model, maxTextBytes);
+            var description = new VrchatAvatarDescription(
+                prefabGuid,
+                modelGuid,
+                humanoid.Bones,
+                guess.MouthShapes,
+                mouthMeshPath,
+                blink,
+                components.PhysBones,
+                materials.Counts,
+                ModelPrefab.FaceOf(guess));
+            return (description, BuildReport(face, eyes, components, materials));
+        }
+
+        /// <summary>The model's file as the loader reads it, or null when it cannot be read.</summary>
+        public static FbxScene TryReadScene(UnityAsset modelAsset, ModelImporterSettings model)
+        {
+            if (modelAsset?.BodyFile == null || model == null)
+            {
+                return null;
+            }
+
+            try
+            {
+                return FbxReader.Read(modelAsset.BodyFile, new FbxReadOptions(model.Meshes.GlobalScale, model.Meshes.UseFileScale));
+            }
+            catch (FbxReadException)
+            {
+                return null;
+            }
         }
 
         /// <summary>What the descriptor and the Humanoid mapping gave.</summary>

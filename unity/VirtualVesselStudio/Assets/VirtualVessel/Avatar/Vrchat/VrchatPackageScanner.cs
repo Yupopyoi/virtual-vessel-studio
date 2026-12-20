@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
+using VirtualVessel.Avatar.Fbx;
 using VirtualVessel.Avatar.UnityAssets;
 
 namespace VirtualVessel.Avatar.Vrchat
@@ -34,7 +35,8 @@ namespace VirtualVessel.Avatar.Vrchat
 
             var resolver = new PrefabResolver(assets, UnityYamlLimits.Default, MaxTextBytes);
             var candidates = new List<AvatarCandidate>();
-            foreach (UnityAsset asset in assets.Values.Where(a => a.Extension == ".prefab" && a.BodyFile != null))
+            List<UnityAsset> prefabs = assets.Values.Where(a => a.Extension == ".prefab" && a.BodyFile != null).ToList();
+            foreach (UnityAsset asset in prefabs)
             {
                 (VrchatAvatarDescription description, AvatarImportReport report) = VrchatAvatarReader.Read(resolver, assets, asset.Guid, MaxTextBytes);
                 if (description == null)
@@ -47,9 +49,51 @@ namespace VirtualVessel.Avatar.Vrchat
                 candidates.Add(new AvatarCandidate(asset.Guid, name, asset.PathName, lightweight, report));
             }
 
-            return candidates
-                .OrderBy(c => c.LightweightVariant)
-                .ThenBy(c => c.SourcePath, StringComparer.Ordinal)
+            if (candidates.Count > 0)
+            {
+                return candidates
+                    .OrderBy(c => c.LightweightVariant)
+                    .ThenBy(c => c.SourcePath, StringComparer.Ordinal)
+                    .ToList();
+            }
+
+            // A package without avatar settings: the prefabs that show a humanoid model, such as Unity-chan's
+            // (detailed design 6.2). Only then, so that the clothes and props of an avatar's package, which are
+            // often humanoid models too, are never offered as avatars. The fuller prefab comes first, then the one
+            // nearer the package's top.
+            var models = new List<(AvatarCandidate Candidate, int Renderers)>();
+            var scenes = new Dictionary<string, FbxScene>(StringComparer.Ordinal);
+            foreach (UnityAsset asset in prefabs)
+            {
+                var documents = resolver.DocumentsWithSources(asset.Guid).ToList();
+                string modelGuid = ModelPrefab.ModelOf(resolver, documents).ModelGuid;
+                if (modelGuid == null)
+                {
+                    continue;
+                }
+
+                if (!scenes.TryGetValue(modelGuid, out FbxScene scene))
+                {
+                    scene = VrchatAvatarReader.TryReadScene(assets.TryGetValue(modelGuid, out UnityAsset model) ? model : null, resolver.Model(modelGuid));
+                    scenes.Add(modelGuid, scene);
+                }
+
+                (VrchatAvatarDescription description, AvatarImportReport report) = VrchatAvatarReader.ReadModelPrefab(resolver, assets, asset.Guid, MaxTextBytes, scene);
+                if (description == null)
+                {
+                    continue;
+                }
+
+                string name = System.IO.Path.GetFileNameWithoutExtension(asset.PathName ?? asset.Guid);
+                models.Add((new AvatarCandidate(asset.Guid, name, asset.PathName, IsLightweightVariant(asset.PathName), report), ModelPrefab.RendererCount(documents)));
+            }
+
+            return models
+                .OrderBy(m => m.Candidate.LightweightVariant)
+                .ThenByDescending(m => m.Renderers)
+                .ThenBy(m => (m.Candidate.SourcePath ?? string.Empty).Count(c => c == '/'))
+                .ThenBy(m => m.Candidate.SourcePath, StringComparer.Ordinal)
+                .Select(m => m.Candidate)
                 .ToList();
         }
 

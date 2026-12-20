@@ -86,10 +86,7 @@ namespace VirtualVessel.Avatar.Vrchat
             var changes = new List<ModelModification>();
             if (unpacked != null)
             {
-                IReadOnlyDictionary<long, UnityYamlDocument> prefab = resolver.Prefab(unpacked);
-                Dictionary<long, long> aliases = UnpackedPrefab.Aliases(prefab, new HashSet<string>(paths.Paths, StringComparer.Ordinal));
-                resolver.Alias(unpacked, modelGuid, aliases);
-                changes.AddRange(UnpackedPrefab.Modifications(prefab, aliases));
+                changes.AddRange(ModelPrefab.Unpack(resolver, unpacked, modelGuid, paths));
             }
 
             changes.AddRange(PrefabModifications.Collect(resolver, prefabGuid, modelGuid));
