@@ -19,18 +19,22 @@ Seconds from the recording's start.
 .PARAMETER Output
 The .vrma to write; the JSON is written beside it.
 
+.PARAMETER ArmForward
+How many degrees the upper arms lean further toward the front while raised; 0 for none.
+
 .PARAMETER ReturnSeconds
 How long the motion eases back to its first pose at its end; 0 for not at all.
 
 .EXAMPLE
-pwsh tools/unity/bake-motion.ps1 -Recording 20261220-054359.vvtrack -From 1.2 -To 4.6 -Output build/motion/wave.vrma -ReturnSeconds 0.8
+pwsh tools/unity/bake-motion.ps1 -Recording 20261220-054359.vvtrack -From 1.2 -To 4.6 -Output build/motion/wave.vrma -ReturnSeconds 0.8 -ArmForward 30
 #>
 param(
     [Parameter(Mandatory = $true)] [string] $Recording,
     [Parameter(Mandatory = $true)] [double] $From,
     [Parameter(Mandatory = $true)] [double] $To,
     [Parameter(Mandatory = $true)] [string] $Output,
-    [double] $ReturnSeconds = 0
+    [double] $ReturnSeconds = 0,
+    [double] $ArmForward = 0
 )
 
 $ErrorActionPreference = 'Stop'
@@ -65,5 +69,5 @@ if (-not (Test-Path $json))
     throw "The bake wrote nothing; see $(Join-Path $folder 'run')."
 }
 
-& python -I (Join-Path $repository 'tools\motion\bake_vrma.py') $json ([IO.Path]::GetFullPath($Output)) --return-seconds $ReturnSeconds.ToString([Globalization.CultureInfo]::InvariantCulture)
+& python -I (Join-Path $repository 'tools\motion\bake_vrma.py') $json ([IO.Path]::GetFullPath($Output)) --return-seconds $ReturnSeconds.ToString([Globalization.CultureInfo]::InvariantCulture) --arm-forward $ArmForward.ToString([Globalization.CultureInfo]::InvariantCulture)
 if ($LASTEXITCODE -ne 0) { throw "bake_vrma.py failed." }

@@ -1,12 +1,14 @@
 """Makes a VRM animation (.vrma) of the app's own from rotations baked from a tracking recording.
 
-python -I tools/motion/bake_vrma.py <baked.json> <motion.vrma> [--return-seconds 0.8]
+python -I tools/motion/bake_vrma.py <baked.json> <motion.vrma> [--return-seconds 0.8] [--arm-forward 30]
 
 The JSON comes from tools/unity/bake-motion.ps1 (avatar detailed design 7.12): per VRM humanoid bone, its place at
 rest and a rotation per frame from the reference pose in the avatar root's space, in Unity's axes. The upper body is
 kept; the legs are left out, as the camera did not see them, so they stand still under the hips during the motion.
 With --return-seconds the motion ends by easing back to its first pose, so a movement cut from a longer recording
-ends where it began. Uses only the standard library.
+ends where it began. With --arm-forward the upper arms lean that many degrees further toward the front while they are
+raised, the forearms and hands keeping their directions, so the hands come out in front of the body. Uses only the
+standard library.
 """
 import argparse
 import json
@@ -63,6 +65,69 @@ def slerp(a, b, t):
     return tuple(((math.sin((1 - t) * theta) * x) + (math.sin(t * theta) * y)) / s for x, y in zip(a, b))
 
 
+def rotate(q, v):
+    x, y, z, w = q
+    vx, vy, vz = v
+    tx, ty, tz = 2 * (y * vz - z * vy), 2 * (z * vx - x * vz), 2 * (x * vy - y * vx)
+    return (vx + w * tx + (y * tz - z * ty), vy + w * ty + (z * tx - x * tz), vz + w * tz + (x * ty - y * tx))
+
+
+def angle_between(u, v):
+    dot = sum(a * b for a, b in zip(u, v)) / ((math.sqrt(sum(a * a for a in u)) * math.sqrt(sum(b * b for b in v))) or 1.0)
+    return math.degrees(math.acos(max(-1.0, min(1.0, dot))))
+
+
+def from_to(u, v):
+    """The shortest rotation taking direction u to direction v."""
+    cross = (u[1] * v[2] - u[2] * v[1], u[2] * v[0] - u[0] * v[2], u[0] * v[1] - u[1] * v[0])
+    dot = sum(a * b for a, b in zip(u, v))
+    return normalized((cross[0], cross[1], cross[2], 1.0 + dot))
+
+
+def smoothstep(edge0, edge1, x):
+    t = max(0.0, min(1.0, (x - edge0) / (edge1 - edge0)))
+    return t * t * (3 - (2 * t))
+
+
+# The reference pose's arms point sideways: the avatar's left to -X, its right to +X; its front is +Z (Unity's axes).
+ARM_REST = {'leftUpperArm': (-1.0, 0.0, 0.0), 'rightUpperArm': (1.0, 0.0, 0.0)}
+FRONT = (0.0, 0.0, 1.0)
+
+# How far an upper arm must have moved from where it starts before it leans forward fully, degrees.
+RAISED_FROM = 10.0
+RAISED_FULLY = 50.0
+
+
+def arm_forward(rotations, rest, degrees):
+    """
+    An upper arm's rotations, each leaned toward the front by up to the given degrees, as far as the arm is raised
+    from its first frame, so an arm hanging at rest stays where it is.
+    """
+    if degrees <= 0 or not rotations:
+        return rotations
+    start = rotate(rotations[0], rest)
+    leaned = []
+    for q in rotations:
+        direction = rotate(q, rest)
+        share = smoothstep(RAISED_FROM, RAISED_FULLY, angle_between(start, direction))
+        toward = min(degrees * share, angle_between(direction, FRONT))
+        if toward <= 1e-3:
+            leaned.append(q)
+            continue
+        whole = angle_between(direction, FRONT)
+        target = slerp_direction(direction, FRONT, toward / whole)
+        leaned.append(normalized(multiply(from_to(direction, target), q)))
+    return leaned
+
+
+def slerp_direction(u, v, t):
+    theta = math.radians(angle_between(u, v))
+    if theta < 1e-6:
+        return u
+    s = math.sin(theta)
+    return tuple(((math.sin((1 - t) * theta) * a) + (math.sin(t * theta) * b)) / s for a, b in zip(u, v))
+
+
 def to_gltf_rotation(q):
     """Unity (left-handed, the avatar facing +Z) to glTF: the reverse of the app's reader, a reflection through X."""
     return (q[0], -q[1], -q[2], q[3])
@@ -93,7 +158,7 @@ def present_parent(name, bones):
     return parent
 
 
-def build(baked, return_seconds):
+def build(baked, return_seconds, forward_degrees=0.0):
     bones = {name: bone for name, bone in baked['bones'].items() if name not in LEFT_OUT}
     if 'hips' not in bones:
         raise SystemExit('The bake has no hips.')
@@ -107,6 +172,8 @@ def build(baked, return_seconds):
         # The hips hold still: their recorded turn came from the tracking idle, whose movement of the hips is not baked.
         if name == 'hips':
             rotations = [(0.0, 0.0, 0.0, 1.0)] * len(rotations)
+        if name in ARM_REST:
+            rotations = arm_forward(rotations, ARM_REST[name], forward_degrees)
         world[name] = [to_gltf_rotation(q) for q in with_return(rotations, return_seconds)]
         frames = len(world[name])
 
@@ -181,12 +248,13 @@ def main():
     parser.add_argument('baked')
     parser.add_argument('output')
     parser.add_argument('--return-seconds', type=float, default=0.0)
+    parser.add_argument('--arm-forward', type=float, default=0.0)
     args = parser.parse_args()
     with open(args.baked, encoding='utf-8') as f:
         baked = json.load(f)
     if abs(float(baked.get('framesPerSecond', FRAMES_PER_SECOND)) - FRAMES_PER_SECOND) > 1e-6:
         raise SystemExit('The bake must be 30 frames a second.')
-    data = build(baked, args.return_seconds)
+    data = build(baked, args.return_seconds, args.arm_forward)
     with open(args.output, 'wb') as f:
         f.write(data)
     print(f'{args.output}: {len(data)} bytes')
