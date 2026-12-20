@@ -11,7 +11,8 @@ ends where it began. With --arm-forward the upper arms lean that many degrees fu
 raised, the forearms and hands keeping their directions, so the hands come out in front of the body. With --pieces the
 motion is made of stretches of the bake (seconds from its start), one after another, each repeated as many times as
 written after an x; where a stretch does not go on from the one before, the movement going on from there fades into
-it, so a lull can be skipped and a good stretch repeated. A frame where the hands stop a moment amid a fast movement
+it, so a lull can be skipped. A repeated stretch is bent a little at a time so its end leads straight back into its
+start, leaving no join between the repeats. A frame where the hands stop a moment amid a fast movement
 (one pose taken twice) is put halfway between its neighbours. With --speed the movement plays that many times as
 fast (the return keeps its length). With --straight-fingers every finger keeps the hand's turn, so each one stays
 straight as in the reference pose. Uses only the standard library.
@@ -173,21 +174,40 @@ def joined(before, going_on, after):
     return before + after
 
 
+def closed_loop(rotations, start, end):
+    """The frames from start to end, bent a little at a time so the last one leads straight back into the first.
+
+    Where the recording goes on from the end is not quite where the stretch began; that gap is spread evenly over the
+    whole stretch, so a repeated stretch has no join to blend: blending a gap at one place bent the swing there.
+    """
+    stretch = rotations[start:end]
+    if not stretch:
+        return []
+    follow = rotations[end] if end < len(rotations) else stretch[-1]
+    gap = multiply(stretch[0], inverse(follow))
+    none = (0.0, 0.0, 0.0, 1.0)
+    return [normalized(multiply(slerp(none, gap, k / len(stretch)), q)) for k, q in enumerate(stretch)]
+
+
 def pieces(rotations, spans):
-    """The stretches one after another; one going on from where the last ended follows without blending."""
+    """The stretches one after another; one going on from where the last ended follows without blending.
+
+    A repeated stretch is closed into a loop, so it goes on from its own end like a stretch that follows.
+    """
     result = []
     last_end = None
     for start_seconds, end_seconds, times in spans:
         start = max(0, min(len(rotations), int(round(start_seconds * FRAMES_PER_SECOND))))
         end = max(start, min(len(rotations), int(round(end_seconds * FRAMES_PER_SECOND))))
+        stretch = closed_loop(rotations, start, end) if times > 1 else rotations[start:end]
         for _ in range(times):
-            stretch = rotations[start:end]
             if start == last_end:
                 result = result + stretch
             else:
                 going_on = rotations[last_end:] if last_end is not None else []
                 result = joined(result, going_on, stretch)
-            last_end = end
+            # A loop's last frame leads into its start, so what goes on from it is the stretch again.
+            last_end = start if times > 1 else end
     return result
 
 

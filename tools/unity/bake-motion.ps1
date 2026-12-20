@@ -25,7 +25,7 @@ How many degrees the upper arms lean further toward the front while raised; 0 fo
 .PARAMETER Pieces
 The stretches the motion is made of, in seconds from -From, one after another, such as "0:0.8,1.7:2.07,2.07:3.23x4";
 "x4" repeats a stretch four times. Where a stretch does not go on from the one before, the movement going on from
-there fades into it.
+there fades into it. A repeated stretch is bent a little at a time so its end leads straight back into its start.
 
 .PARAMETER Speed
 How many times as fast the movement plays; 1 as recorded. The return keeps its length.

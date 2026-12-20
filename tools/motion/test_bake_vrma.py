@@ -46,12 +46,24 @@ class PiecesTests(unittest.TestCase):
         self.assertEqual(rotations, result)
 
     def test_a_repeated_stretch_comes_that_many_times(self):
-        rotations = [turn_about_z(i * 3) for i in range(60)]
+        rotations = [turn_about_z(i * 3) for i in range(70)]
         result = bake_vrma.pieces(rotations, bake_vrma.parse_pieces('1:2x3'))
         self.assertEqual(90, len(result))
-        self.assertEqual(rotations[30:60], result[:30])
-        self.assertEqual(rotations[36:60], result[36:60])
-        self.assertEqual(rotations[36:60], result[66:90])
+        self.assertEqual(result[:30], result[30:60])
+        self.assertEqual(result[:30], result[60:90])
+
+    def test_a_repeated_stretch_leads_from_its_end_straight_into_its_start(self):
+        # Swings back and forth whose end is 12 degrees off their start, as a recording's are.
+        rotations = [turn_about_z((40 * math.sin(i * 2 * math.pi / 30)) + (i * 0.4)) for i in range(70)]
+        result = bake_vrma.pieces(rotations, bake_vrma.parse_pieces('0:1x3'))
+        inside = max(angle(result[i], result[i + 1]) for i in range(29))
+        self.assertLessEqual(angle(result[29], result[30]), inside + 0.5)
+
+    def test_a_loop_changes_the_stretch_by_no_more_than_its_gap(self):
+        rotations = [turn_about_z(i) for i in range(40)]
+        looped = bake_vrma.closed_loop(rotations, 0, 30)
+        self.assertAlmostEqual(0.0, angle(looped[0], rotations[0]), places=6)
+        self.assertTrue(all(angle(looped[k], rotations[k]) <= 30.0 + 1e-6 for k in range(30)))
 
     def test_the_stretches_are_read_with_their_repeats(self):
         self.assertEqual([(0.0, 0.8, 1), (2.07, 3.23, 4)], bake_vrma.parse_pieces('0:0.8, 2.07:3.23x4'))
