@@ -6,6 +6,7 @@
         "VirtualVessel.Avatar",
         "VirtualVessel.Avatar.Vrm",
         "VirtualVessel.Avatar.Mmd",
+        "VirtualVessel.Avatar.Vrchat",
         "VirtualVessel.Core",
         "VirtualVessel.Diagnostics",
         "VirtualVessel.ProjectData",
