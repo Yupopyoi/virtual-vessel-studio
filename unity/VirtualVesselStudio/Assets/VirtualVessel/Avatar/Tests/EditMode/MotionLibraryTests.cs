@@ -58,6 +58,22 @@ namespace VirtualVessel.Avatar.Tests
         }
 
         [Test]
+        public async Task Package_IsOpenedByItsReader_AndItsMotionsAreKeptLikeAnArchive()
+        {
+            string pack = Source("motions.pack", new byte[] { 9 });
+            var files = new MotionFiles(new IMotionFormat[] { new FakeFormat() }, null, null, new IMotionPackage[] { new FakePackage() });
+            var library = new MotionLibrary(Path.Combine(_root, "Motions"), files, new FixedClock(), () => (++_ids).ToString("D4"));
+
+            CrudResult<MotionAdded> added = await library.AddAsync(pack, null, CancellationToken.None);
+
+            Assert.That(files.FileExtensions, Does.Contain(".pack"));
+            Assert.That(added.Ok, Is.True, added.ToString());
+            Assert.That(added.Value.Records.Select(r => r.Name), Is.EqualTo(new[] { "Wait" }));
+            Assert.That(added.Value.Skipped, Is.EqualTo(1));
+            Assert.That(added.Value.TermsFiles, Is.EqualTo(new[] { "License.txt" }));
+        }
+
+        [Test]
         public async Task UserIsAskedFirst_WithWhatWouldBeAdded_AndDecliningKeepsNothing()
         {
             string pack = Zip("dance.zip", ("body.fake", new byte[] { 1 }), ("camera.fake", new byte[] { 0 }), ("readme.txt", new byte[] { 0x41 }));
@@ -322,6 +338,16 @@ namespace VirtualVessel.Avatar.Tests
             public Func<HumanMotion> Parse(byte[] bytes)
             {
                 return () => Still(1f, 1f);
+            }
+        }
+
+        private sealed class FakePackage : IMotionPackage
+        {
+            public IReadOnlyList<string> FileExtensions { get; } = new[] { ".PACK" };
+
+            public MotionSource Open(string path, CancellationToken cancellationToken)
+            {
+                return new MotionSource(new[] { new MotionFile("Wait.fake", new byte[] { 1 }), new MotionFile("Broken.fake", new byte[] { 0 }) }, new[] { "License.txt" });
             }
         }
 

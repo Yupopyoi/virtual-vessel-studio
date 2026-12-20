@@ -22,6 +22,7 @@ namespace VirtualVessel.Avatar
         public const long MaxZipBytes = 256L * 1024 * 1024;
 
         private readonly IReadOnlyList<IMotionFormat> _formats;
+        private readonly IReadOnlyList<IMotionPackage> _packages;
         private readonly Func<string, string> _decodeName;
         private readonly Func<IReadOnlyList<string>, IReadOnlyList<string>> _termsFiles;
 
@@ -31,7 +32,12 @@ namespace VirtualVessel.Avatar
         /// without saying so. Null keeps them as read.
         /// </param>
         /// <param name="termsFiles">The names of the files that look like terms of use among a zip's paths; null finds none.</param>
-        public MotionFiles(IReadOnlyList<IMotionFormat> formats, Func<string, string> decodeName = null, Func<IReadOnlyList<string>, IReadOnlyList<string>> termsFiles = null)
+        /// <param name="packages">The packages whose motions are converted when opened; null for none.</param>
+        public MotionFiles(
+            IReadOnlyList<IMotionFormat> formats,
+            Func<string, string> decodeName = null,
+            Func<IReadOnlyList<string>, IReadOnlyList<string>> termsFiles = null,
+            IReadOnlyList<IMotionPackage> packages = null)
         {
             if (formats == null || formats.Count == 0)
             {
@@ -39,20 +45,25 @@ namespace VirtualVessel.Avatar
             }
 
             _formats = formats;
+            _packages = packages ?? Array.Empty<IMotionPackage>();
             _decodeName = decodeName ?? (name => name);
             _termsFiles = termsFiles ?? (_ => Array.Empty<string>());
             MotionExtensions = formats.SelectMany(f => f.FileExtensions).Select(e => e.ToLowerInvariant()).Distinct().ToArray();
-            FileExtensions = MotionExtensions.Concat(new[] { ZipExtension }).ToArray();
+            FileExtensions = MotionExtensions.Concat(new[] { ZipExtension })
+                .Concat(_packages.SelectMany(p => p.FileExtensions).Select(e => e.ToLowerInvariant()))
+                .Distinct()
+                .ToArray();
         }
 
-        /// <summary>The extensions offered in a file dialog, with their dots: the motion files and zips of them.</summary>
+        /// <summary>The extensions offered in a file dialog, with their dots: the motion files, zips of them, and packages.</summary>
         public IReadOnlyList<string> FileExtensions { get; }
 
         /// <summary>The extensions of the motion files themselves, with their dots.</summary>
         public IReadOnlyList<string> MotionExtensions { get; }
 
         /// <summary>
-        /// The motion files in <paramref name="path"/>: the file itself, or those in a zip. Any thread. Throws
+        /// The motion files in <paramref name="path"/>: the file itself, those in a zip, or those converted from a
+        /// package. Any thread. Throws
         /// <see cref="MotionFormatException"/> for a file it does not take, and IO exceptions when it cannot be read.
         /// </summary>
         public MotionSource Open(string path, CancellationToken cancellationToken)
@@ -61,6 +72,12 @@ namespace VirtualVessel.Avatar
             if (extension == ZipExtension)
             {
                 return OpenZip(path, cancellationToken);
+            }
+
+            IMotionPackage package = _packages.FirstOrDefault(p => p.FileExtensions.Any(e => string.Equals(e, extension, StringComparison.OrdinalIgnoreCase)));
+            if (package != null)
+            {
+                return package.Open(path, cancellationToken);
             }
 
             IMotionFormat format = FormatOf(extension) ?? throw new MotionFormatException($"'{extension}' is not a motion file.");

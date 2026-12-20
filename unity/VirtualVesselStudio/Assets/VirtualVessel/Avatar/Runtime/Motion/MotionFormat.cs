@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Threading;
 
 namespace VirtualVessel.Avatar
 {
@@ -63,5 +64,23 @@ namespace VirtualVessel.Avatar
         /// <see cref="MotionFormatException"/> for bytes it cannot read.
         /// </summary>
         Func<HumanMotion> Parse(byte[] bytes);
+    }
+
+    /// <summary>
+    /// A kind of package whose motions are converted when it is opened (avatar detailed design 7.12): such as a
+    /// unitypackage, whose humanoid FBX takes become VRM animations. What it returns is kept and read like any
+    /// motion file of a <see cref="IMotionFormat"/>; the package itself is not kept.
+    /// </summary>
+    public interface IMotionPackage
+    {
+        /// <summary>The extensions of such packages, with their dots.</summary>
+        IReadOnlyList<string> FileExtensions { get; }
+
+        /// <summary>
+        /// The motions converted from the package at <paramref name="path"/>, with the names of the files in it
+        /// that look like terms of use. Any thread. Throws <see cref="MotionFormatException"/> for a package it
+        /// does not take, and IO exceptions when it cannot be read.
+        /// </summary>
+        MotionSource Open(string path, CancellationToken cancellationToken);
     }
 }
