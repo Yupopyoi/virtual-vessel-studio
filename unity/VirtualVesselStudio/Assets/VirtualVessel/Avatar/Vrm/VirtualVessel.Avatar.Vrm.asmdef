@@ -4,6 +4,7 @@
     "references": [
         "VirtualVessel.Avatar",
         "VirtualVessel.Tracking",
+        "VirtualVessel.Avatar.SpringBones",
         "UniGLTF",
         "UniGLTF.Utils",
         "UniHumanoid",
