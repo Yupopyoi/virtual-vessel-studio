@@ -89,6 +89,27 @@ namespace VirtualVessel.Avatar.Vrchat
             return HasFloatStartingWith(material, "_Poi") ? ShaderFamily.Poiyomi : ShaderFamily.Unknown;
         }
 
+        /// <summary>
+        /// The families whose materials an import report counts under <paramref name="topic"/>: drawn almost as
+        /// made, close, approximately, or not known (detailed design 6.7). Avatars and outfits report alike. Pure.
+        /// </summary>
+        public static ShaderFamily[] Reported(AvatarImportTopic topic)
+        {
+            switch (topic)
+            {
+                case AvatarImportTopic.MaterialsAsMade:
+                    return new[] { ShaderFamily.LilToon, ShaderFamily.MToon };
+                case AvatarImportTopic.MaterialsClose:
+                    return new[] { ShaderFamily.VrchatStandard, ShaderFamily.UnityStandard };
+                case AvatarImportTopic.MaterialsApproximate:
+                    return new[] { ShaderFamily.Poiyomi };
+                case AvatarImportTopic.MaterialsUnknown:
+                    return new[] { ShaderFamily.Unknown };
+                default:
+                    return Array.Empty<ShaderFamily>();
+            }
+        }
+
         /// <summary>The name in the first "Shader \"...\"" line of shader source, or null. Pure.</summary>
         public static string DeclaredName(string shaderSource)
         {

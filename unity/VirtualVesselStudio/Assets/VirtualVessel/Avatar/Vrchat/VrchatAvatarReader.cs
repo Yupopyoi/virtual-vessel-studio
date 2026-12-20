@@ -147,10 +147,10 @@ namespace VirtualVessel.Avatar.Vrchat
             AddCount(unreadable, AvatarImportTopic.Contacts, components.Contacts, string.Empty);
             AddCount(unreadable, AvatarImportTopic.OtherToolComponents, components.OtherToolComponents, "scripts " + string.Join(", ", components.OtherToolScripts));
 
-            AddFamilies(readable, AvatarImportTopic.MaterialsAsMade, materials, ShaderFamily.LilToon, ShaderFamily.MToon);
-            AddFamilies(readable, AvatarImportTopic.MaterialsClose, materials, ShaderFamily.VrchatStandard, ShaderFamily.UnityStandard);
-            AddFamilies(readable, AvatarImportTopic.MaterialsApproximate, materials, ShaderFamily.Poiyomi);
-            AddFamilies(unreadable, AvatarImportTopic.MaterialsUnknown, materials, ShaderFamily.Unknown);
+            AddFamilies(readable, AvatarImportTopic.MaterialsAsMade, materials);
+            AddFamilies(readable, AvatarImportTopic.MaterialsClose, materials);
+            AddFamilies(readable, AvatarImportTopic.MaterialsApproximate, materials);
+            AddFamilies(unreadable, AvatarImportTopic.MaterialsUnknown, materials);
             AddCount(unreadable, AvatarImportTopic.UnreadableTextures, materials.UnreadableTextures.Count, string.Join(", ", materials.UnreadableTextures));
 
             var missing = new List<string>();
@@ -172,10 +172,10 @@ namespace VirtualVessel.Avatar.Vrchat
             }
         }
 
-        private static void AddFamilies(List<AvatarImportFinding> findings, AvatarImportTopic topic, MaterialReading materials, params ShaderFamily[] members)
+        private static void AddFamilies(List<AvatarImportFinding> findings, AvatarImportTopic topic, MaterialReading materials)
         {
             var names = new List<string>();
-            foreach (ShaderFamily member in members)
+            foreach (ShaderFamily member in ShaderFamilies.Reported(topic))
             {
                 if (materials.NamesByFamily.TryGetValue(member, out IReadOnlyList<string> list))
                 {
