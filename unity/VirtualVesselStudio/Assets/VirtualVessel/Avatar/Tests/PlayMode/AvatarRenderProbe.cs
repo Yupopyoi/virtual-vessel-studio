@@ -235,7 +235,7 @@ namespace VirtualVessel.Avatar.Tests
                     camera.backgroundColor = new Color(0.15f, 0.12f, 0.25f);
                     camera.targetTexture = target;
 
-                    var controller = new AvatarController(model, ExpressionMapping.Default);
+                    var controller = new AvatarController(model, ExpressionMapping.Motion);
                     var player = new MotionPlayer(model);
                     var pose = new HumanPose();
                     var frame = new TrackingFrame();

@@ -424,7 +424,7 @@ namespace VirtualVessel.Avatar
             Place(model, _placement());
             // The controller first: if it throws, the model on the stream and its controller are still the old pair,
             // and the caller disposes only the new model.
-            var controller = new AvatarController(model, _mapping) { FingerTuning = _fingerTuning.Value };
+            var controller = new AvatarController(model, MappingFor(_motion.Value, _mapping)) { FingerTuning = _fingerTuning.Value };
             IAvatarModel old = _model;
             _model = model;
             _controller = controller;
@@ -519,7 +519,7 @@ namespace VirtualVessel.Avatar
             _mapping = ExpressionMapping.For(next);
             if (_controller != null)
             {
-                _controller.Mapping = _mapping;
+                _controller.Mapping = MappingFor(_motion.Value, _mapping);
             }
 
             _settings = _settings.Clone();
@@ -597,6 +597,12 @@ namespace VirtualVessel.Avatar
             _saves?.Changed(_settings.Clone());
         }
 
+        // The automatic motion's face is made up, so it has a mapping of its own (ExpressionMapping.Motion).
+        internal static ExpressionMapping MappingFor(AvatarMotion motion, ExpressionMapping tracking)
+        {
+            return motion == AvatarMotion.Auto ? ExpressionMapping.Motion : tracking;
+        }
+
         public void SetMotion(AvatarMotion motion)
         {
             AvatarMotion next = motion == AvatarMotion.Auto ? AvatarMotion.Auto : AvatarMotion.Tracking;
@@ -611,6 +617,11 @@ namespace VirtualVessel.Avatar
             }
 
             _motion.Value = next;
+            if (_controller != null)
+            {
+                _controller.Mapping = MappingFor(next, _mapping);
+            }
+
             _log?.Information($"Avatar motion set to {next}.");
             _settings = _settings.Clone();
             _settings.Motion = next;

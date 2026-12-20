@@ -131,6 +131,26 @@ namespace VirtualVessel.Avatar.Tests
         }
 
         [Test]
+        public void TheMotionsFullSmile_ClosesAWholeFaceSmileFully_WhereTrackingStopsShort()
+        {
+            var face = new FacePose();
+            face[FaceShape.MouthSmileLeft] = 1f;
+            face[FaceShape.MouthSmileRight] = 1f;
+            face[FaceShape.CheekSquintLeft] = 1f;
+            face[FaceShape.CheekSquintRight] = 1f;
+            var motion = new FaceTarget();
+            var tracking = new FaceTarget();
+            ExpressionMapping.Motion.Evaluate(face, false, motion);
+            ExpressionMapping.Default.Evaluate(face, false, tracking);
+
+            // A whole-face smile held part way closes the eyes part way, which looked half-lidded (2026-12-20).
+            Assert.That(motion[AvatarExpression.Happy], Is.EqualTo(1f));
+            Assert.That(tracking[AvatarExpression.Happy], Is.LessThan(1f));
+            Assert.That(AvatarService.MappingFor(AvatarMotion.Auto, ExpressionMapping.Default), Is.SameAs(ExpressionMapping.Motion));
+            Assert.That(AvatarService.MappingFor(AvatarMotion.Tracking, ExpressionMapping.Default), Is.SameAs(ExpressionMapping.Default));
+        }
+
+        [Test]
         public void Eyes_LookBackTowardTheViewer_AsTheHeadTurns_UntilItTurnsFarAway()
         {
             (float yaw, float pitch) = MotionFace.Gaze(Quaternion.AngleAxis(20f, Vector3.up));
