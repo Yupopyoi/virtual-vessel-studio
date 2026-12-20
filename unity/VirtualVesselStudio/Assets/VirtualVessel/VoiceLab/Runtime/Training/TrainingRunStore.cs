@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.IO;
 using VirtualVessel.Core.Time;
 using VirtualVessel.ProjectData.Config;
+using VirtualVessel.ProjectData.DataRoot;
 using VirtualVessel.ProjectData.Records;
 
 namespace VirtualVessel.VoiceLab.Training
@@ -30,7 +31,7 @@ namespace VirtualVessel.VoiceLab.Training
 
         public string FolderOf(string runId)
         {
-            if (!IsPlainName(runId))
+            if (!FileNames.IsPlainName(runId))
             {
                 throw new ArgumentException($"'{runId}' is not a run ID.", nameof(runId));
             }
@@ -58,7 +59,7 @@ namespace VirtualVessel.VoiceLab.Training
 
         public CrudResult<TrainingRun> Save(TrainingRun run)
         {
-            if (!IsPlainName(run?.RunId))
+            if (!FileNames.IsPlainName(run?.RunId))
             {
                 return CrudResult<TrainingRun>.Fail(CrudError.Invalid, $"'{run?.RunId}' is not a run ID.");
             }
@@ -80,7 +81,7 @@ namespace VirtualVessel.VoiceLab.Training
 
         public CrudResult<TrainingRun> Get(string runId)
         {
-            if (!IsPlainName(runId))
+            if (!FileNames.IsPlainName(runId))
             {
                 return CrudResult<TrainingRun>.Fail(CrudError.Invalid, $"'{runId}' is not a run ID.");
             }
@@ -103,7 +104,7 @@ namespace VirtualVessel.VoiceLab.Training
                 foreach (string folder in Directory.GetDirectories(_root))
                 {
                     string runId = Path.GetFileName(folder);
-                    TrainingRun run = IsPlainName(runId) ? Load(runId) : null;
+                    TrainingRun run = FileNames.IsPlainName(runId) ? Load(runId) : null;
                     if (run != null)
                     {
                         runs.Add(run);
@@ -117,7 +118,7 @@ namespace VirtualVessel.VoiceLab.Training
 
         public CrudResult Delete(string runId)
         {
-            if (!IsPlainName(runId))
+            if (!FileNames.IsPlainName(runId))
             {
                 return CrudResult.Fail(CrudError.Invalid, $"'{runId}' is not a run ID.");
             }
@@ -129,12 +130,6 @@ namespace VirtualVessel.VoiceLab.Training
                     Directory.Delete(FolderOf(runId), true);
                 }
             }, $"Deleting run {runId}");
-        }
-
-        /// <summary>A folder name with no path in it, so a run ID never reaches outside the runs' folder. Pure.</summary>
-        public static bool IsPlainName(string name)
-        {
-            return !string.IsNullOrEmpty(name) && name.IndexOfAny(Path.GetInvalidFileNameChars()) < 0 && name != "." && name != "..";
         }
 
         // The run, or null when there is none or its file could not be used.
