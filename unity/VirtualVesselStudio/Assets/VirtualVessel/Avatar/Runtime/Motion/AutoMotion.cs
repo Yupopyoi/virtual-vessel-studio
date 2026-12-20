@@ -23,6 +23,11 @@ namespace VirtualVessel.Avatar
         private readonly HumanPose _pose = new HumanPose();
         private readonly TrackingFrame _frame = new TrackingFrame();
         private IReadOnlyList<MotionRecord> _records = Array.Empty<MotionRecord>();
+
+        // The scale of a motion on the avatar shown, made again only when the avatar changes, so nothing is
+        // allocated per frame.
+        private MotionPlayer _scalePlayer;
+        private Func<HumanMotion, float> _scaleOf;
         private volatile bool _changed = true;
 
         public AutoMotion(IMotionLibrary library, MotionFiles files, Func<double> random, ILog log)
@@ -77,7 +82,13 @@ namespace VirtualVessel.Avatar
                 _shuffle.ListChanged();
             }
 
-            if (!_shuffle.Sample(seconds, _pose))
+            if (player != _scalePlayer)
+            {
+                _scalePlayer = player;
+                _scaleOf = player == null ? null : player.ScaleOf;
+            }
+
+            if (!_shuffle.Sample(seconds, _pose, _scaleOf))
             {
                 controller.Update(null, false, seconds);
                 return;

@@ -198,10 +198,16 @@ namespace VirtualVessel.Avatar
             _rightLeg = _hasHips ? LegRest.Of(shape, left: false) : null;
         }
 
+        /// <summary>How much <paramref name="motion"/>'s places grow on this avatar (<see cref="Scale"/>).</summary>
+        public float ScaleOf(HumanMotion motion)
+        {
+            return Scale(motion, _height, _restHips.y);
+        }
+
         /// <summary>Sets every bone <paramref name="motion"/> moves to <paramref name="pose"/>, over what the controller set.</summary>
         public void Apply(HumanMotion motion, HumanPose pose)
         {
-            float scale = Scale(motion, _height, _restHips.y);
+            float scale = ScaleOf(motion);
             Quaternion root = pose.RootRotation;
             Vector3 rootAt = pose.RootPosition * scale;
             for (int i = 0; i < motion.Bones.Count; i++)

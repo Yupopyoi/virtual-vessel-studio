@@ -265,6 +265,53 @@ namespace VirtualVessel.Avatar.Tests
         }
 
         [Test]
+        public void Shuffle_StartsAMotionWhereTheBodyStands_AndTheIdleEasesBackAcrossTheFloor()
+        {
+            // The motion is made standing 5 cm to the side and walks 20 cm while it plays.
+            var records = new List<MotionRecord> { Record("a", true) };
+            var shuffle = new MotionShuffle(
+                () => records,
+                r => Task.FromResult(Moving(new Vector3(0.05f, 1f, 0f), new Vector3(0.25f, 1f, 0f), 1f)),
+                () => 0.0,
+                idle: start => Moving(new Vector3(0f, 1f, 0f), new Vector3(0f, 1f, 0f), 6f));
+            var pose = new HumanPose();
+            var places = new List<float>();
+            for (int frame = 0; frame <= 30 * 13; frame++)
+            {
+                shuffle.Sample(frame / 30.0, pose);
+                places.Add(MotionShuffle.FloorPlace(pose, 1f).x);
+            }
+
+            float largestStep = places.Zip(places.Skip(1), (a, b) => Mathf.Abs(b - a)).Max();
+            Assert.That(places[(6 * 30) + 1], Is.EqualTo(0f).Within(0.01f), "The motion starts where the idle stood.");
+            Assert.That(places[7 * 30], Is.EqualTo(0.2f).Within(0.001f), "It moves as it was made.");
+            Assert.That(places[7 * 30] - places[(7 * 30) + 15], Is.LessThan(0.001f), "The idle stands where the motion ended at first.");
+            Assert.That(places[13 * 30], Is.EqualTo(0f).Within(0.001f), "Then it eases back to where it stands.");
+            Assert.That(largestStep, Is.LessThan(2f * 0.2f / 30f), "Nothing moves faster than twice the motion's own walk from one frame to the next.");
+        }
+
+        [Test]
+        public void Shuffle_BlendsMotionsOfOtherScales_InTheAvatarsMeters()
+        {
+            var records = new List<MotionRecord> { Record("a", true) };
+            HumanMotion idle = Moving(new Vector3(0.1f, 1f, 0f), new Vector3(0.1f, 1f, 0f), 2f);
+            HumanMotion motion = Moving(new Vector3(0f, 0.5f, 0f), new Vector3(0f, 0.5f, 0f), 2f);
+            var shuffle = new MotionShuffle(() => records, r => Task.FromResult(motion), () => 0.0, idle: start => idle);
+            Func<HumanMotion, float> scaleOf = m => m == motion ? 2f : 1f;
+            var pose = new HumanPose();
+
+            shuffle.Sample(0.0, pose, scaleOf);
+            shuffle.Sample(1.0, pose, scaleOf);
+            shuffle.Sample(2.0, pose, scaleOf);
+
+            Assert.That(shuffle.Idling, Is.False);
+            Assert.That(MotionShuffle.FloorPlace(pose, 2f).x, Is.EqualTo(0.1f).Within(1e-4f), "Where the idle stood, in meters.");
+            Assert.That(pose.Hips.y * 2f, Is.EqualTo(1f).Within(1e-4f), "The hips as high as they were, in meters.");
+            shuffle.Sample(2.0 + MotionShuffle.BlendSeconds, pose, scaleOf);
+            Assert.That(pose.Hips.y, Is.EqualTo(0.5f).Within(1e-4f));
+        }
+
+        [Test]
         public void ChooseNext_SkipsTheLastOne_UnlessItIsTheOnlyOne()
         {
             var both = new[] { Record("a", true), Record("b", true) };
@@ -309,6 +356,19 @@ namespace VirtualVessel.Avatar.Tests
         private static MotionRecord Record(string id, bool enabled)
         {
             return new MotionRecord(id, id, enabled, id + ".vmd", id + ".zip", null, DateTimeOffset.UnixEpoch, id);
+        }
+
+        // A motion of seconds length whose hips move steadily from one offset to another.
+        private static HumanMotion Moving(Vector3 from, Vector3 to, float seconds)
+        {
+            int count = Mathf.RoundToInt(seconds * HumanMotion.FramesPerSecond) + 1;
+            var frames = new HumanPose[count];
+            for (int i = 0; i < count; i++)
+            {
+                frames[i] = new HumanPose { Hips = Vector3.Lerp(from, to, i / (float)(count - 1)) };
+            }
+
+            return new HumanMotion(frames, new[] { AvatarBone.Hips }, 1.6f, false);
         }
 
         // A motion of seconds length whose hips stay at height.

@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Threading.Tasks;
+using UnityEngine;
 
 namespace VirtualVessel.Avatar
 {
@@ -9,12 +10,21 @@ namespace VirtualVessel.Avatar
     /// to its end, then the next, blended from the last pose over <see cref="BlendSeconds"/>. The next motion is
     /// read while one plays; while none is ready the last pose is held. With an idle, the idle plays first, between
     /// motions, and for as long as no motion is ready, so the avatar waits as a person does rather than standing still.
+    /// A motion starts where the body stands: it is shifted across the floor by the difference between where the
+    /// last pose stood and where the motion begins, and the idle eases that shift away (see <see cref="ReturnSeconds"/>).
     /// </summary>
     /// <remarks>Main thread only; allocates nothing per frame apart from starting a read.</remarks>
     public sealed class MotionShuffle
     {
         /// <summary>How long one motion blends into the next, seconds.</summary>
-        public const float BlendSeconds = 0.5f;
+        public const float BlendSeconds = 0.8f;
+
+        /// <summary>
+        /// How long the idle takes, after its blend, to walk the body back across the floor to where the idle stands,
+        /// seconds. Motions are made standing anywhere (Unity-chan's stand 4 to 6 cm from their rest), and some end
+        /// elsewhere; moving there within the blend looked like a lurch (user's check, 2026-12-20).
+        /// </summary>
+        public const float ReturnSeconds = 3f;
 
         private readonly Func<IReadOnlyList<MotionRecord>> _list;
         private readonly Func<MotionRecord, Task<HumanMotion>> _load;
@@ -25,6 +35,11 @@ namespace VirtualVessel.Avatar
         private readonly HumanPose _from = new HumanPose();
         private readonly HumanPose _to = new HumanPose();
         private HumanMotion _current;
+
+        // The scale of the motion that plays, and the shift across the floor it is played with, in the avatar's
+        // meters (horizontal only).
+        private float _scale = 1f;
+        private Vector3 _shift;
         private bool _idling;
         private string _currentId;
         private double _startedAt;
@@ -62,6 +77,7 @@ namespace VirtualVessel.Avatar
         /// <summary>Starts over with a motion chosen anew, as when the automatic motion is turned on.</summary>
         public void Restart()
         {
+            _shift = Vector3.zero;
             _current = null;
             _currentId = null;
             _idling = false;
@@ -80,6 +96,16 @@ namespace VirtualVessel.Avatar
         /// when the avatar is left as it is without one.
         /// </summary>
         public bool Sample(double seconds, HumanPose into)
+        {
+            return Sample(seconds, into, null);
+        }
+
+        /// <summary>
+        /// As <see cref="Sample(double, HumanPose)"/>, for an avatar on which <paramref name="scaleOf"/> gives how much
+        /// a motion's places grow (<see cref="MotionPlayer.ScaleOf"/>); null for 1. Poses of motions of other
+        /// scales are blended and shifted in the avatar's meters. The pose is the motion's, in its own scale.
+        /// </summary>
+        public bool Sample(double seconds, HumanPose into, Func<HumanMotion, float> scaleOf)
         {
             if (_listChanged)
             {
@@ -102,13 +128,13 @@ namespace VirtualVessel.Avatar
                 // A motion follows the idle, and the idle follows a motion, so motions never run back to back.
                 if (ready && (_idle == null || _idling))
                 {
-                    Switch(seconds);
+                    Switch(seconds, scaleOf);
                 }
 
                 bool stillEnded = _current == null || seconds - _startedAt >= _current.Seconds;
                 if (stillEnded && _idle != null)
                 {
-                    Begin(_idle(seconds), null, true, seconds);
+                    Begin(_idle(seconds), null, true, seconds, scaleOf);
                 }
             }
 
@@ -119,6 +145,7 @@ namespace VirtualVessel.Avatar
 
             float at = (float)(seconds - _startedAt);
             _current.Sample(at, into);
+            into.RootPosition += ShiftAt(_shift, _idling, at) / _scale;
             if (_blending)
             {
                 float t = at / BlendSeconds;
@@ -165,10 +192,48 @@ namespace VirtualVessel.Avatar
             return choices[index];
         }
 
+        /// <summary>
+        /// The shift across the floor a motion is played with, <paramref name="at"/> seconds after it began: a
+        /// motion keeps all of it, so it moves as it was made from where the body stood, and the idle eases it away
+        /// after its blend. Pure.
+        /// </summary>
+        public static Vector3 ShiftAt(Vector3 shift, bool idling, float at)
+        {
+            return idling ? shift * (1f - Smooth(Mathf.Clamp01((at - BlendSeconds) / ReturnSeconds))) : shift;
+        }
+
+        /// <summary>
+        /// Where <paramref name="pose"/> puts the hips across the floor, in the avatar's meters for a motion of
+        /// <paramref name="scale"/>; the avatar's own rest is the same for every motion and left out. Pure.
+        /// </summary>
+        public static Vector3 FloorPlace(HumanPose pose, float scale)
+        {
+            Vector3 place = (pose.RootPosition + (pose.RootRotation * pose.Hips)) * scale;
+            return new Vector3(place.x, 0f, place.z);
+        }
+
+        /// <summary>
+        /// Writes the places of <paramref name="pose"/> grown by <paramref name="factor"/> back into it, as a pose of
+        /// a motion of one scale is put in another's. Pure apart from writing the caller's buffer.
+        /// </summary>
+        public static void ScalePlaces(HumanPose pose, float factor)
+        {
+            pose.RootPosition *= factor;
+            pose.Hips *= factor;
+            pose.LeftAnkle *= factor;
+            pose.RightAnkle *= factor;
+        }
+
         // Eases in and out, so the blend neither starts nor stops with a jolt.
         private static float Smooth(float t)
         {
             return t * t * (3f - (2f * t));
+        }
+
+        private static float ScaleOf(Func<HumanMotion, float> scaleOf, HumanMotion motion)
+        {
+            float scale = scaleOf?.Invoke(motion) ?? 1f;
+            return scale > 0f && !float.IsNaN(scale) && !float.IsInfinity(scale) ? scale : 1f;
         }
 
         private bool IsStillEnabled(string id)
@@ -214,7 +279,7 @@ namespace VirtualVessel.Avatar
             }
         }
 
-        private void Switch(double seconds)
+        private void Switch(double seconds, Func<HumanMotion, float> scaleOf)
         {
             HumanMotion next = _next.Status == TaskStatus.RanToCompletion ? _next.Result : null;
             string nextId = _nextId;
@@ -226,17 +291,31 @@ namespace VirtualVessel.Avatar
                 return;
             }
 
-            Begin(next, nextId, false, seconds);
+            Begin(next, nextId, false, seconds, scaleOf);
         }
 
-        private void Begin(HumanMotion next, string id, bool idling, double seconds)
+        private void Begin(HumanMotion next, string id, bool idling, double seconds, Func<HumanMotion, float> scaleOf)
         {
+            float scale = ScaleOf(scaleOf, next);
             if (_current != null)
             {
+                // The last pose as it was shown, then put in the next motion's scale; the next motion is shifted
+                // so that it begins where that pose stood.
                 _current.Sample(_current.Seconds, _from);
+                Vector3 shown = ShiftAt(_shift, _idling, _current.Seconds);
+                Vector3 stood = FloorPlace(_from, _scale) + shown;
+                next.Sample(0f, _to);
+                _shift = stood - FloorPlace(_to, scale);
+                ScalePlaces(_from, _scale / scale);
+                _from.RootPosition += shown / scale;
                 _blending = true;
             }
+            else
+            {
+                _shift = Vector3.zero;
+            }
 
+            _scale = scale;
             _current = next;
             _currentId = id;
             _idling = idling;
