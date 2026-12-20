@@ -11,13 +11,14 @@ This document covers the following.
 - Human bone mapping, mouth shapes, blinks, gaze, expression candidates, and secondary motion (PhysBone → SpringBone)
 - The appearance description and appearance settings (lilToon, MToon, and ones close to the VRChat standard shaders; Poiyomi approximated)
 - Showing and hiding outfits that are included from the start (choosing which meshes are shown)
+- Packages without avatar settings whose prefab shows a humanoid model, such as Unity-chan's (6.2, 6.8)
 
 The following are out of scope and handled in later designs.
 
 - Changing into separately sold outfits (Modular Avatar and similar)
 - VRChat menu gimmicks, Contacts, and reproducing the Animator
 - Automatic bone mapping for standalone FBX avatars without a unitypackage (the FBX loading part is built here)
-- Images other than PNG and JPEG, such as PSD and TGA
+- PSD images
 
 Related system design: 7.2 to 7.4, 7.11 to 7.15, and 6.9 to 6.11 Data Root
 
@@ -96,6 +97,9 @@ flowchart LR
 | `ModelImporterSettings` | [4] | Class | An FBX `.meta`: `humanDescription` (bone mapping), `globalScale`, `useFileScale`, `bakeAxisConversion`, `externalObjects` (material remaps), and so on |
 | `PrefabResolver` | [4] | Class | Opens a prefab, resolves nested prefabs (`PrefabInstance`, `m_Modifications`, `stripped`), and builds the object tree |
 | `VrchatAvatarReader` | [2] | Static class | Finds the VRChat avatar descriptor in a prefab and combines the three readers below into `VrchatAvatarDescription` and the report (`AvatarImportReport`). Building the report (`BuildReport`) is a pure function |
+| `ModelPrefab`, `FaceShapeGuess` | [2] | Static classes | A prefab without the descriptor that shows a humanoid model (6.2): its model, the values of a prefab saved unpacked (through `UnpackedPrefab`, shared with outfits), and the face guessed from BlendShape names (6.8). Pure apart from reading the package's files |
+| `ModelScenePaths` | [2] | Class | The paths of a model's nodes below its root and the file IDs Unity gives them; shared by avatars and outfits built from a model. Pure |
+| `TgaImage` | [3] | Static class | Decodes TGA images (6.10). Pure |
 | `VrchatDescriptor` | [2] | Static class | Reads the descriptor and the Humanoid mapping: bones (without the jaw), mouth, blinks, eyes, number of expression candidates |
 | `VrchatComponents` | [2] | Static class | Reads components: PhysBones, colliders, constraints, contacts, other tools' components |
 | `VrchatMaterials` | [3] | Static class | Collects the materials the avatar uses (model remaps and references in its prefabs) and gives their shader families and unreadable textures |
@@ -222,7 +226,8 @@ DataRoot/Avatars/<AvatarId>/
 2. Check: size limit (default 2 GB) and the gzip signature (`1F 8B`) at the start.
 3. Copy into a temporary folder and check duplicates by SHA-256 (as now).
 4. Read the contents (`UnityPackageReader`, on another thread). Find prefabs with a VRChat avatar descriptor.
-   - If none: stop with "This file contains no VRChat avatar".
+   - If none: look instead for prefabs that show a model set up as a Unity Humanoid without the descriptor (`ModelPrefab`; user's decision, 2026-12-20, so that Unity-chan and other humanoid models distributed as unitypackages can be avatars). The model is the one a prefab instance shows, or, for a prefab saved unpacked as older Unity versions did (Unity-chan's), the model its skinned renderers draw (`UnpackedPrefab.FindModel`, shared with outfits). A prefab that draws the model's meshes only rigidly (Unity-chan's `BoxUnityChan`) is no avatar. Only when the package has no descriptor, so the clothes and props in an avatar's package, often humanoid models too, are never offered. The fuller prefab (more renderers) comes first, then the one nearer the package's top.
+   - If neither: stop with "This file contains no VRChat avatar".
    - If several: let the user choose (`choose`). Many works include both a PC version and a Quest substitute (`fallback` and so on). Names containing Quest, fallback, or mobile are listed last.
 5. Assemble the chosen avatar to check it (8.2). The required bones (`avatar.md` 8.2) must be present. Create the list of what can and cannot be read (`AvatarImportReport`).
 6. The confirmation dialog shows the name, what cannot be read, and the terms notice (6.13).
@@ -233,6 +238,7 @@ DataRoot/Avatars/<AvatarId>/
 - The mapping to `AvatarBone` is built from `humanDescription.human` (`boneName` → `humanName`) in the FBX `.meta`. `humanName` uses Unity Humanoid names, in the same order as `AvatarBone`.
 - `humanDescription.skeleton` (each bone's reference position and rotation) is the reference pose, as when Unity creates an `Avatar`.
 - Normalization: `SetRotation` is received in a space where every bone's rotation is identity in the reference pose, and per-bone axis differences are absorbed inside the loader (`avatar.md` 5.2; for VRM, UniVRM's Control Rig does this).
+- Older `.meta` files (Unity-chan's) leave the skeleton's `parentName` empty; the parents then come from the FBX's own tree (`VrchatReferencePose.Rotations`' `parentOf`), and the rotations still from the skeleton.
 - The jaw (`Jaw`) is not used, because authors commonly assign a front-hair bone or similar by mistake (decision record).
 - If required bones are missing or there is no `humanDescription` (a Generic model), the avatar is not registered (chapter 12).
 
@@ -297,9 +303,11 @@ Mesh       :  "Type:Mesh-><mesh name>" + collision number
 | Poiyomi | Locked shaders (a `.shader` in the package whose name starts with `Poiyomi`), or properties starting with `_Poi` | Color, texture, shadow color, rim, outline, and cull approximated in lilToon. Not identical |
 | Unity standard | Built-in shaders (`0000000000000000f000000000000000`, fileId 46, and so on) | Color and texture only, lilToon with weak shadow |
 | MToon | MToon GUIDs or properties | Stays MToon (as for VRM) |
+| Unity-chan Toon Shader | A `_utsVersion` property, or both `_BaseColor_Step` and `_ShadeColor_Step` (UTS2 before 2.0.7) | Approximated in lilToon (`UnityChanToonLook`): main color and image, the first and second shades as lilToon's two shadows at the same steps and feathers (both step on the half-Lambert term), the shade over the main image where `_Use_BaseAs1st` says so, the outline (width in millimeters → lilToon's centimeters), cull and cutout. Rim light, high color, and the angel ring are left out. The shader itself is a separate distribution and not in Unity-chan's package; bundling a UTS-compatible shader is a later proposal (user's decision, 2026-12-20) |
 | Unknown | None of the above | Use `_MainTex` and `_Color` if present, lilToon with weak shadow; otherwise gray. Listed among what cannot be read |
 
 - Shader GUIDs are values determined by the `.meta` files in each shader's distribution, held as constants like `VrchatScripts`.
+- The report groups families by how closely they are drawn (`ShaderFamilies.Reported`, shared by avatars and outfits): as made (lilToon, MToon), close (VRChat standard, Unity standard), approximated (Poiyomi, Unity-chan Toon Shader), unknown.
 
 ### 6.8 Mouth, blinks, gaze, and expressions
 
@@ -309,6 +317,7 @@ Mesh       :  "Type:Mesh-><mesh name>" + collision number
 - Expressions: expression `.anim` files (BlendShape curves of a SkinnedMeshRenderer) are listed as candidates. The values at the first key form one expression. Assignment to `Happy` and so on is guessed from names (smile, angry, upset, sad, cry, surprise, omg, relax, 笑, 怒, 悲, 泣, 驚, and so on; names ending in `_off` are left out). With several candidates for an expression, they are tried by the order of the matched word, then the shorter name, and the first that moves at least one shape of this model is used (so clips for another avatar of the same package are skipped). Letting the user change the assignment comes with the setup screen.
 - Mixing: each shape's value moves from the value the prefab gives toward each expression's target by that expression's weight, within 0 to 100 (`VrchatAvatarExpressions.Mix`). Clips often write the prefab's value for shapes they do not change, so they are mixed as differences from the prefab's values. The mouth and blink targets are 100.
 - Finding: the mouth and blink meshes and the eye bones are found in the built model by the model file IDs the descriptor refers to (6.4). A clip's `path` is from the avatar's root; when the model sits under it, the leading model name is dropped.
+- Without the descriptor (6.2), the mouth and blink are guessed from the names of the model's BlendShapes (`FaceShapeGuess`; user's decision, 2026-12-20). Names are compared after the last dot (FBX exporters put the shape group before it, `blendShape1.MTH_A`), without case, and without the prefixes makers put before a vowel (`vrc.v_`, `MTH_`, `mouth_`, `口_`, and so on). The mouth is the mesh with the most vowel shapes (at least two: a/aa/あ, i/ih/い, u/ou/う, e/ee/え, o/oh/お). The blink is the best-ranked name (`blink`, `まばたき`, `目閉じ` first, then an eye shape named closed such as `eye_close` or Unity-chan's `EYE_DEF_C`; one-eye, wink, and half shapes never), and that same name closes every mesh that has it, so eyelashes kept as their own mesh close with the eyes. Eyes move by the Humanoid eye bones. Expression clips are found by name as above (Unity-chan's `smile1@unitychan`, `angry1@unitychan`). The user corrects the guess in the face settings.
 - If the face shape names match the current per-part mapping (`FacePartProfile`, `avatar.md` 7.4), parts are moved individually as for VRM.
 
 ### 6.9 The appearance description (MaterialLook)
@@ -341,7 +350,7 @@ public sealed class MaterialLook
 - `AvatarShaderCatalog` (ScriptableObject) references the shaders the application includes. Referenced shaders are included in builds (`Shader.Find` alone can lose them).
 - Only the lilToon variants used with URP are included (opaque, cutout, transparent, with outline). Unused features such as glitter are turned off in lilToon's settings to keep builds small.
 - lilToon's pre-build optimization (turning off the features no material in the build scenes uses) is stopped by `LILTOON_DISABLE_OPTIMIZATION` (the Standalone scripting define symbols). Avatars are loaded at runtime, so with the optimization outlines, MatCaps, and the rest would be gone from the player. Features are reduced, when needed, in `lilToonSetting.json`.
-- Images are loaded according to their `.meta` settings (sRGB, wrap, filter, maximum size). Only PNG and JPEG are read.
+- Images are loaded according to their `.meta` settings (sRGB, wrap, filter, maximum size). PNG and JPEG are read by Unity; TGA (older packages such as Unity-chan's) by `TgaImage` on the loading thread: true color and grayscale, plain or run-length encoded, 8, 24, or 32 bits, at most 4096 pixels a side, every read checked against the file's length. PSD is listed among what cannot be read. `VrchatLook.IsReadableImage` is the one list the loader and the report share.
 - Implementation (2026-11-29, `VrchatMaterialLooks`, `VrchatLook`, `AvatarShaderCatalog`):
   - A lilToon material's variant (plain, Cutout, transparent, each with or without an outline; Lite and the one- and two-pass transparent variants map to the nearest) comes from its shader GUID (lilToon 2.4.1's `.shader.meta` values, kept as constants), and every saved value (numbers, colors, images with their tiling) and its drawing order (`m_CustomRenderQueue`) are carried over as they are. Values the shader lacks are skipped. A lilToon material of an unknown GUID takes its saved `_TransparentMode`, without an outline (every material keeps outline values, so they do not tell).
   - Other shaders carry over only the main image and color, `_Cutoff`, `_Cull`, and emission (when it has an image and a color). The render mode (opaque, Cutout, transparent) comes from the material's `RenderType` tag, else its drawing order (Cutout from 2450, transparent from 3000), else Poiyomi's and Unity Standard's `_Mode`. The order alone misleads (Saji's lashes are transparent, but the author put them at 2001). The author's order is kept. VRChat's Toon Lit has no shadow; Poiyomi gets a shadow strength of 0.6, Unity's Standard and unknown shaders 0.3.
@@ -516,6 +525,8 @@ The limits are revisited by measuring the five checked avatars and popular paid 
 | `PrefabResolverTests` | EditMode | Resolving nested prefabs and overrides |
 | `VrchatSpringBonesTests`, `VrchatMaterialLookTests`, `VrchatConstraintsTests`, `VrchatFaceTests` | EditMode | Value mappings (pure functions) |
 | `VrchatAvatarReaderTests`, `VrchatAvatarLoaderTests`, `VrchatReferencePoseTests`, `PrefabModificationsTests` | EditMode | Reading and assembling with the project's own assets |
+| `HumanoidPackageAvatarTests` | EditMode | A package without the descriptor: an unpacked humanoid prefab of the test rig is offered and loads with its own materials and the blink found by name; a prefab of rigid boxes is no avatar; a package with a descriptor offers only that avatar. The name guess on Unity-chan's names and on common names |
+| `TgaImageTests` | EditMode | True color, run-length encoded from the top, grayscale; truncated, color-mapped, and too large images refused |
 | `FbxSceneLoaderTests`, `FbxReaderTests` | EditMode | Self-made FBX files (`tests/samples/fbx`) are read by this loader and by Unity's import (copied into a temporary folder and read with `AssetDatabase`), and the tree and its order, transforms, renderer kinds, mesh names, submeshes, materials, bones, bind poses, and BlendShapes match (within tolerances). The pure functions for renaming and sorting |
 | `vv_model_tests` | Native | FBX files of the same scene in two coordinate systems come out the same in Unity's space. Corrupted FBX files (cut short, overwritten) do not crash and return failure |
 | (not implemented) `VrchatAvatarFixtureTests` | PlayMode (Explicit) | With avatars on the developer's PC (outside the repository; the five in the decision record), registration through display works. The report of what was and was not read is recorded. For now the FBX comparison below and manual checks in the app stand in for it |
