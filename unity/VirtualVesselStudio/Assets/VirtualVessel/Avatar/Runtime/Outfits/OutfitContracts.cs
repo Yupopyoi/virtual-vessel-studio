@@ -200,23 +200,12 @@ namespace VirtualVessel.Avatar
             {
                 if (t != root)
                 {
-                    paths.Add(PathOf(t, root));
+                    paths.Add(TransformPaths.PathUnder(t, root));
                 }
             }
 
             Transform hips = model.Rig.Has(AvatarBone.Hips) && model.Rig is IAvatarBoneTransforms bones ? bones.BoneTransform(AvatarBone.Hips) : null;
-            return new OutfitTarget(paths, hips != null ? PathOf(hips, root) : null);
-        }
-
-        private static string PathOf(Transform t, Transform root)
-        {
-            var names = new List<string>();
-            for (Transform p = t; p != null && p != root; p = p.parent)
-            {
-                names.Insert(0, p.name);
-            }
-
-            return string.Join("/", names);
+            return new OutfitTarget(paths, hips != null ? TransformPaths.PathUnder(hips, root) : null);
         }
     }
 

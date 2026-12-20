@@ -37,7 +37,7 @@ namespace VirtualVessel.Avatar.Vrchat
                 SkeletonNode node = skeleton[i];
                 string parentName = string.IsNullOrEmpty(node.ParentName) && parentOf != null ? parentOf(node.Name) : node.ParentName;
                 parents[i - 1] = index.TryGetValue(parentName ?? string.Empty, out int parent) ? parent : -1;
-                local[i - 1] = Normalized(new Quaternion(node.RotationX, node.RotationY, node.RotationZ, node.RotationW));
+                local[i - 1] = QuaternionMath.Normalized(new Quaternion(node.RotationX, node.RotationY, node.RotationZ, node.RotationW));
                 if (!index.ContainsKey(node.Name))
                 {
                     index.Add(node.Name, i - 1);
@@ -54,13 +54,6 @@ namespace VirtualVessel.Avatar.Vrchat
             }
 
             return result;
-        }
-
-        /// <summary>A unit quaternion from one read as text, identity for a zero one. Pure.</summary>
-        internal static Quaternion Normalized(Quaternion q)
-        {
-            float length = Mathf.Sqrt(q.x * q.x + q.y * q.y + q.z * q.z + q.w * q.w);
-            return length > 1e-6f ? new Quaternion(q.x / length, q.y / length, q.z / length, q.w / length) : Quaternion.identity;
         }
     }
 }

@@ -350,8 +350,8 @@ namespace VirtualVessel.Avatar.Vrchat
             {
                 Avatar = new OutfitAvatar(root, bone => rig.Has(bone) ? rig.BoneTransform(bone) : null, created),
                 Target = new OutfitTarget(
-                    root.GetComponentsInChildren<Transform>(true).Where(t => t != root).Select(t => PathUnder(t, root)).ToList(),
-                    hips != null ? PathUnder(hips, root) : null),
+                    root.GetComponentsInChildren<Transform>(true).Where(t => t != root).Select(t => TransformPaths.PathUnder(t, root)).ToList(),
+                    hips != null ? TransformPaths.PathUnder(hips, root) : null),
                 FindShader = findShader,
             };
             foreach (PreparedOutfit outfit in prepared.Outfits)
@@ -392,17 +392,6 @@ namespace VirtualVessel.Avatar.Vrchat
                     into.Add(pair.Key, pair.Value);
                 }
             }
-        }
-
-        private static string PathUnder(Transform t, Transform root)
-        {
-            var names = new List<string>();
-            for (Transform p = t; p != null && p != root; p = p.parent)
-            {
-                names.Insert(0, p.name);
-            }
-
-            return string.Join("/", names);
         }
 
         private static HumanoidRig CreateRig(FbxSceneObjects objects, Prepared prepared)

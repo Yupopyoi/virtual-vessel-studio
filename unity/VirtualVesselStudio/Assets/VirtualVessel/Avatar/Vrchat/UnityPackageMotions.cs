@@ -230,7 +230,7 @@ namespace VirtualVessel.Avatar.Vrchat
             {
                 if (byName.TryGetValue(nodes[i].Name, out SkeletonNode s))
                 {
-                    rotations[i] = VrchatReferencePose.Normalized(new Quaternion(s.RotationX, s.RotationY, s.RotationZ, s.RotationW));
+                    rotations[i] = QuaternionMath.Normalized(new Quaternion(s.RotationX, s.RotationY, s.RotationZ, s.RotationW));
                     positions[i] = new Vector3(s.PositionX, s.PositionY, s.PositionZ);
                 }
                 else
