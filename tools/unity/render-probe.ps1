@@ -26,7 +26,7 @@ Motion files are the user's and are never committed.
 
 .PARAMETER Recording
 A recording file name in Cache/TrackingRecordings, such as 20261025-122051.vvtrack, or a full path; or
-the full path of a .vmd or .vrma file.
+the full path of a .vmd or .vrma file; or "idle" for the app's own standing idle.
 
 .PARAMETER Times
 Seconds from the recording's start, such as "8,16.5". Every two seconds when left out.
@@ -48,6 +48,9 @@ pwsh tools/unity/render-probe.ps1 -Recording 20261025-122051.vvtrack -Times "8,1
 
 .EXAMPLE
 pwsh tools/unity/render-probe.ps1 -Recording D:\motions\dance.vmd -Times "1,4,9"
+
+.EXAMPLE
+pwsh tools/unity/render-probe.ps1 -Recording idle -Times "2,6,10"
 #>
 param(
     [Parameter(Mandatory = $true)] [string] $Recording,

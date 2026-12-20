@@ -46,7 +46,13 @@ namespace VirtualVessel.Avatar.Tests
         public string Output { get; private set; }
 
         /// <summary>Whether the recording is a motion (VMD or VRMA) to play as the automatic motion, rather than tracking.</summary>
-        public bool IsMotion => Recording != null && Motions.MotionExtensions.Contains(Path.GetExtension(Recording).ToLowerInvariant());
+        /// <summary>The recording name that draws the app's own standing idle (StandingIdle) instead of a file.</summary>
+        public const string IdleRecording = "idle";
+
+        /// <summary>Whether to draw the app's own standing idle.</summary>
+        public bool IsIdle => Recording != null && string.Equals(Path.GetFileName(Recording), IdleRecording, StringComparison.OrdinalIgnoreCase);
+
+        public bool IsMotion => IsIdle || Recording != null && Motions.MotionExtensions.Contains(Path.GetExtension(Recording).ToLowerInvariant());
 
         /// <summary>The motion formats the app reads, as the application composes them.</summary>
         public static MotionFiles Motions { get; } = new MotionFiles(new IMotionFormat[] { new Mmd.VmdMotionFormat(), new Vrm.VrmaMotionFormat() });
@@ -126,7 +132,7 @@ namespace VirtualVessel.Avatar.Tests
         {
             string recordings = Path.Combine(DataRootResolver.ForCurrentUser().Resolve(null).DataRoot.GetDirectory(DataRootDirectory.Cache), TrackingRecordings.FolderName);
             RenderProbeOptions options = RenderProbeOptions.From(Environment.GetEnvironmentVariable, recordings, Path.Combine(Path.GetTempPath(), "VirtualVesselRender"));
-            if (options.Recording == null || !File.Exists(options.Recording))
+            if (options.Recording == null || (!options.IsIdle && !File.Exists(options.Recording)))
             {
                 Assert.Ignore($"No recording to draw: set {RenderProbeOptions.RecordingVariable} to a file in {recordings} or a full path.");
             }
@@ -212,7 +218,7 @@ namespace VirtualVessel.Avatar.Tests
         // follows as it does in the app, and draws the moments asked for.
         private static IEnumerator DrawMotion(RenderProbeOptions options)
         {
-            HumanMotion motion = RenderProbeOptions.Motions.Parse(File.ReadAllBytes(options.Recording))();
+            HumanMotion motion = options.IsIdle ? StandingIdle.Motion(0.0, 60f) : RenderProbeOptions.Motions.Parse(File.ReadAllBytes(options.Recording))();
             var load = new SampleLoad();
             yield return VrmSamples.Load(options.Sample, load);
             var light = new GameObject("Render probe light");

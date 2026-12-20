@@ -18,6 +18,10 @@ namespace VirtualVessel.Avatar.Tests
             Assert.That(motion.IsMotion, Is.True);
             Assert.That(animation.IsMotion, Is.True);
             Assert.That(tracking.IsMotion, Is.False);
+
+            RenderProbeOptions idle = RenderProbeOptions.From(name => name == RenderProbeOptions.RecordingVariable ? "idle" : null, "recordings", "out");
+            Assert.That(idle.IsIdle && idle.IsMotion, Is.True, "\"idle\" draws the app's own standing idle.");
+            Assert.That(motion.IsIdle, Is.False);
         }
 
         [Test]
