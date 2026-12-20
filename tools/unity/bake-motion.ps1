@@ -22,11 +22,15 @@ The .vrma to write; the JSON is written beside it.
 .PARAMETER ArmForward
 How many degrees the upper arms lean further toward the front while raised; 0 for none.
 
+.PARAMETER Cut
+Two times in seconds from -From, such as "0.8,1.7": the stretch between them is left out, the pose before it blending
+into the movement after it.
+
 .PARAMETER ReturnSeconds
 How long the motion eases back to its first pose at its end; 0 for not at all.
 
 .EXAMPLE
-pwsh tools/unity/bake-motion.ps1 -Recording 20261220-054359.vvtrack -From 1.2 -To 4.6 -Output build/motion/wave.vrma -ReturnSeconds 0.8 -ArmForward 30
+pwsh tools/unity/bake-motion.ps1 -Recording 20261220-054359.vvtrack -From 1.3 -To 7.9 -Cut "0.8,1.7" -Output build/motion/wave.vrma -ReturnSeconds 0.8 -ArmForward 30
 #>
 param(
     [Parameter(Mandatory = $true)] [string] $Recording,
@@ -34,7 +38,8 @@ param(
     [Parameter(Mandatory = $true)] [double] $To,
     [Parameter(Mandatory = $true)] [string] $Output,
     [double] $ReturnSeconds = 0,
-    [double] $ArmForward = 0
+    [double] $ArmForward = 0,
+    [string] $Cut
 )
 
 $ErrorActionPreference = 'Stop'
@@ -69,5 +74,12 @@ if (-not (Test-Path $json))
     throw "The bake wrote nothing; see $(Join-Path $folder 'run')."
 }
 
-& python -I (Join-Path $repository 'tools\motion\bake_vrma.py') $json ([IO.Path]::GetFullPath($Output)) --return-seconds $ReturnSeconds.ToString([Globalization.CultureInfo]::InvariantCulture) --arm-forward $ArmForward.ToString([Globalization.CultureInfo]::InvariantCulture)
+$cutArguments = @()
+if ($Cut)
+{
+    $times = $Cut.Split(',') | ForEach-Object { $_.Trim() }
+    if ($times.Count -ne 2) { throw '-Cut takes two times, such as "0.8,1.7".' }
+    $cutArguments = @('--cut') + $times
+}
+& python -I (Join-Path $repository 'tools\motion\bake_vrma.py') $json ([IO.Path]::GetFullPath($Output)) --return-seconds $ReturnSeconds.ToString([Globalization.CultureInfo]::InvariantCulture) --arm-forward $ArmForward.ToString([Globalization.CultureInfo]::InvariantCulture) @cutArguments
 if ($LASTEXITCODE -ne 0) { throw "bake_vrma.py failed." }
