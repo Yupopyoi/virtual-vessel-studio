@@ -64,13 +64,7 @@ namespace VirtualVessel.Avatar.Vrchat
                     continue;
                 }
 
-                var path = new List<string>();
-                for (int n = i; n >= 0; n = scene.Nodes[n].Parent)
-                {
-                    path.Insert(0, scene.Nodes[n].Name);
-                }
-
-                result.Add(new MeshShapes(path, scene.Meshes[node.Mesh].BlendShapes.Select(b => b.Name).ToList()));
+                result.Add(new MeshShapes(ModelScenePaths.NamesOf(scene, i), scene.Meshes[node.Mesh].BlendShapes.Select(b => b.Name).ToList()));
             }
 
             return result;

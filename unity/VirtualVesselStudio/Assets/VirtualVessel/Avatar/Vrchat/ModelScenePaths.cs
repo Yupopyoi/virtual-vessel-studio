@@ -29,17 +29,27 @@ namespace VirtualVessel.Avatar.Vrchat
             Add(byFileId, Array.Empty<string>(), string.Empty);
             for (int i = 0; i < paths.Length; i++)
             {
-                var names = new List<string>();
-                for (int n = i; n >= 0 && n < scene.Nodes.Count && names.Count <= scene.Nodes.Count; n = scene.Nodes[n].Parent)
-                {
-                    names.Insert(0, scene.Nodes[n].Name);
-                }
-
+                List<string> names = NamesOf(scene, i);
                 paths[i] = string.Join("/", names);
                 Add(byFileId, names, paths[i]);
             }
 
             return new ModelScenePaths(paths, byFileId);
+        }
+
+        /// <summary>
+        /// The names from below the model's root down to node <paramref name="node"/>. A parent out of range ends the
+        /// path, and a loop of parents stops it at the node count, so a broken file cannot hang the reader. Pure.
+        /// </summary>
+        public static List<string> NamesOf(FbxScene scene, int node)
+        {
+            var names = new List<string>();
+            for (int n = node; n >= 0 && n < scene.Nodes.Count && names.Count <= scene.Nodes.Count; n = scene.Nodes[n].Parent)
+            {
+                names.Insert(0, scene.Nodes[n].Name);
+            }
+
+            return names;
         }
 
         /// <summary>The path of <paramref name="o"/> as read, before the prefab renames anything; null when unknown.</summary>
