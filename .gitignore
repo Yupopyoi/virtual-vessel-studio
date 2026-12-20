@@ -19,12 +19,15 @@
 /build/
 
 # MediaPipeUnityPlugin and its models, put in place by tools/deps/fetch-mediapipe.ps1
-# (tracking detailed design 16.2). Of StreamingAssets, only the built-in BGM and SE are kept here
-# (BGM and SE detailed design 6.3, written by tools/audio/build_builtin_audio.py).
+# (tracking detailed design 16.2). Of StreamingAssets, only the built-in BGM and SE (BGM and SE detailed design
+# 6.3, written by tools/audio/build_builtin_audio.py) and motions (avatar detailed design 7.12, baked by
+# tools/unity/bake-motion.ps1) are kept here.
 /unity/VirtualVesselStudio/Packages/com.github.homuler.mediapipe/
 /unity/VirtualVesselStudio/Assets/StreamingAssets/*
 !/unity/VirtualVesselStudio/Assets/StreamingAssets/Audio/
 !/unity/VirtualVesselStudio/Assets/StreamingAssets/Audio.meta
+!/unity/VirtualVesselStudio/Assets/StreamingAssets/Motions/
+!/unity/VirtualVesselStudio/Assets/StreamingAssets/Motions.meta
 
 # Logs left at the repository root by Unity Hub before the project moved.
 /Logs/
