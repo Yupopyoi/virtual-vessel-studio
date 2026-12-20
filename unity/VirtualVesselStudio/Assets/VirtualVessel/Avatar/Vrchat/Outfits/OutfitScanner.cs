@@ -52,7 +52,7 @@ namespace VirtualVessel.Avatar.Vrchat
                     continue;
                 }
 
-                OutfitScenePaths paths = OutfitScenePaths.Of(source.Scene);
+                ModelScenePaths paths = ModelScenePaths.Of(source.Scene);
                 OutfitPlan plan = ModularAvatarReader.ToPlan(
                     source.ModularAvatar, o => paths.PathOf(o, source.Motion), _ => true, source.Scene.Nodes.Count > 0 ? source.Name : string.Empty);
                 IReadOnlyList<OutfitMerge> merges = Merges(plan, paths.Paths, target);
