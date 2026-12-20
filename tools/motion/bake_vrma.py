@@ -1,6 +1,6 @@
 """Makes a VRM animation (.vrma) of the app's own from rotations baked from a tracking recording.
 
-python -I tools/motion/bake_vrma.py <baked.json> <motion.vrma> [--return-seconds 0.8] [--arm-forward 30] [--pieces 0:0.8,1.7:2.07,2.07:3.23x4]
+python -I tools/motion/bake_vrma.py <baked.json> <motion.vrma> [--return-seconds 0.8] [--arm-forward 30] [--pieces 0:0.8,2.43:2.77,2.77:3.97x4]
     [--speed 1.25] [--straight-fingers]
 
 The JSON comes from tools/unity/bake-motion.ps1 (avatar detailed design 7.12): per VRM humanoid bone, its place at
@@ -10,8 +10,9 @@ With --return-seconds the motion ends by easing back to its first pose, so a mov
 ends where it began. With --arm-forward the upper arms lean that many degrees further toward the front while they are
 raised, the forearms and hands keeping their directions, so the hands come out in front of the body. With --pieces the
 motion is made of stretches of the bake (seconds from its start), one after another, each repeated as many times as
-written after an x; where a stretch does not go on from the one before, the pose before blends into it, so a lull
-can be skipped and a good stretch repeated. With --speed the movement plays that many times as
+written after an x; where a stretch does not go on from the one before, the movement going on from there fades into
+it, so a lull can be skipped and a good stretch repeated. A frame where the hands stop a moment amid a fast movement
+(one pose taken twice) is put halfway between its neighbours. With --speed the movement plays that many times as
 fast (the return keeps its length). With --straight-fingers every finger keeps the hand's turn, so each one stays
 straight as in the reference pose. Uses only the standard library.
 """
@@ -155,16 +156,20 @@ def parse_pieces(text):
     return result
 
 
-def joined(before, after):
-    """The frames of both; the last pose before blends into the first 0.2 s after."""
+def joined(before, going_on, after):
+    """The frames of both; over the first 0.2 s after, the movement going on from before fades into the one after.
+
+    Fading from the movement keeps the hands moving through the join; holding the last pose made them stop a moment.
+    Where the recording has no more frames after before, its last pose is held instead.
+    """
     if not before:
         return list(after)
-    held = before[-1]
     after = list(after)
     count = min(len(after), int(round(JOIN_BLEND_SECONDS * FRAMES_PER_SECOND)))
     for i in range(count):
         t = (i + 1) / (count + 1)
-        after[i] = slerp(held, after[i], t * t * (3 - (2 * t)))
+        source = going_on[i] if i < len(going_on) else before[-1]
+        after[i] = slerp(source, after[i], t * t * (3 - (2 * t)))
     return before + after
 
 
@@ -177,9 +182,48 @@ def pieces(rotations, spans):
         end = max(start, min(len(rotations), int(round(end_seconds * FRAMES_PER_SECOND))))
         for _ in range(times):
             stretch = rotations[start:end]
-            result = result + stretch if start == last_end else joined(result, stretch)
+            if start == last_end:
+                result = result + stretch
+            else:
+                going_on = rotations[last_end:] if last_end is not None else []
+                result = joined(result, going_on, stretch)
             last_end = end
     return result
+
+
+STALL_SHARE = 0.35
+STALL_MOVING_DEGREES = 8.0
+
+
+def angle_of(a, b):
+    """Degrees of the turn between two rotations."""
+    dot = abs(sum(x * y for x, y in zip(a, b)))
+    return math.degrees(2 * math.acos(min(1.0, dot)))
+
+
+def stalls(rotations):
+    """Frames that barely move from the one before while the movement goes on fast before and after.
+
+    The bake samples the recording 30 times a second, and where a camera frame came late one pose is taken twice, so
+    the hands stop a frame and then jump.
+    """
+    result = []
+    for i in range(2, len(rotations) - 1):
+        before = angle_of(rotations[i - 2], rotations[i - 1])
+        step = angle_of(rotations[i - 1], rotations[i])
+        after = angle_of(rotations[i], rotations[i + 1])
+        if after > STALL_MOVING_DEGREES and before > STALL_MOVING_DEGREES and step < STALL_SHARE * min(before, after):
+            result.append(i)
+    return result
+
+
+def without_stalls(rotations, frames):
+    """The frames, each stalled one put halfway between its neighbours."""
+    result = list(rotations)
+    for i in frames:
+        result[i] = slerp(rotations[i - 1], rotations[i + 1], 0.5)
+    return result
+
 
 FINGERS = ('Thumb', 'Index', 'Middle', 'Ring', 'Little')
 
@@ -243,7 +287,11 @@ def build(baked, return_seconds, forward_degrees=0.0, spans=None, speed=1.0, str
         rotations = [normalized(tuple(q)) for q in bones[name]['rotations']]
         if spans:
             rotations = pieces(rotations, spans)
-        timed[name] = faster(rotations, speed)
+        timed[name] = rotations
+    # A stall is found on the hands, which move most, and smoothed in every bone so the body stays together.
+    stalled = sorted({i for hand in ('leftHand', 'rightHand') if hand in timed for i in stalls(timed[hand])})
+    for name in names:
+        timed[name] = faster(without_stalls(timed[name], stalled), speed)
     for name in names:
         rotations = timed[name]
         # Rotations are from the reference pose in the root's space, so a finger turned as its hand is straight.

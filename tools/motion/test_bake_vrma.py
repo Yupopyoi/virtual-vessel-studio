@@ -27,6 +27,12 @@ class PiecesTests(unittest.TestCase):
         self.assertEqual(rotations[:30], result[:30])
         self.assertEqual(rotations[72:], result[36:])
 
+    def test_the_hands_keep_moving_through_a_skip(self):
+        rotations = [turn_about_z(i * 10) for i in range(90)]
+        result = bake_vrma.pieces(rotations, bake_vrma.parse_pieces('0:1,1.5:3'))
+        steps = [angle(result[i], result[i + 1]) for i in range(len(result) - 1)]
+        self.assertGreater(min(steps), 9.0)
+
     def test_the_pose_before_a_skip_blends_into_the_movement_after_it(self):
         rotations = [turn_about_z(0)] * 30 + [turn_about_z(90)] * 60
         result = bake_vrma.pieces(rotations, bake_vrma.parse_pieces('0:0.5,1.5:3'))
@@ -77,6 +83,25 @@ class FingerTests(unittest.TestCase):
     def test_a_bone_that_is_not_a_finger_has_no_hand(self):
         self.assertIsNone(bake_vrma.hand_of_finger('leftHand'))
         self.assertIsNone(bake_vrma.hand_of_finger('rightLowerArm'))
+
+
+class StallTests(unittest.TestCase):
+    def test_a_pose_taken_twice_amid_a_fast_movement_is_a_stall(self):
+        angles = [0, 15, 30, 31, 50, 65, 80]
+        rotations = [turn_about_z(a) for a in angles]
+        self.assertEqual([3], bake_vrma.stalls(rotations))
+
+    def test_slowing_down_to_turn_back_is_not_a_stall(self):
+        angles = [0, 15, 26, 32, 34, 33, 28, 18, 4]
+        rotations = [turn_about_z(a) for a in angles]
+        self.assertEqual([], bake_vrma.stalls(rotations))
+
+    def test_a_stall_goes_halfway_between_its_neighbours(self):
+        angles = [0, 15, 30, 31, 50, 65]
+        rotations = [turn_about_z(a) for a in angles]
+        result = bake_vrma.without_stalls(rotations, [3])
+        self.assertAlmostEqual(40.0, angle(result[3], turn_about_z(0)), places=4)
+        self.assertEqual(rotations[:3] + rotations[4:], result[:3] + result[4:])
 
 
 if __name__ == '__main__':

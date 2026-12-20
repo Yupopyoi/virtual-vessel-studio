@@ -24,7 +24,8 @@ How many degrees the upper arms lean further toward the front while raised; 0 fo
 
 .PARAMETER Pieces
 The stretches the motion is made of, in seconds from -From, one after another, such as "0:0.8,1.7:2.07,2.07:3.23x4";
-"x4" repeats a stretch four times. Where a stretch does not go on from the one before, the pose before blends into it.
+"x4" repeats a stretch four times. Where a stretch does not go on from the one before, the movement going on from
+there fades into it.
 
 .PARAMETER Speed
 How many times as fast the movement plays; 1 as recorded. The return keeps its length.
@@ -36,7 +37,7 @@ Keeps every finger straight, turned as its hand.
 How long the motion eases back to its first pose at its end; 0 for not at all.
 
 .EXAMPLE
-pwsh tools/unity/bake-motion.ps1 -Recording 20261220-054359.vvtrack -From 1.3 -To 7.9 -Pieces "0:0.8,1.7:2.07,2.07:3.23x4" -Output build/motion/wave.vrma -ReturnSeconds 0.8 -ArmForward 30 -Speed 1.25 -StraightFingers
+pwsh tools/unity/bake-motion.ps1 -Recording 20261220-054359.vvtrack -From 1.3 -To 7.9 -Pieces "0:0.8,2.43:2.77,2.77:3.97x4" -Output build/motion/wave.vrma -ReturnSeconds 0.8 -ArmForward 30 -Speed 1.25 -StraightFingers
 #>
 param(
     [Parameter(Mandatory = $true)] [string] $Recording,
