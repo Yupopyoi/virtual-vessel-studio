@@ -7,17 +7,44 @@ namespace VirtualVessel.Avatar
     /// <summary>
     /// The face of a motion (avatar detailed design 7.12) written as tracking would see it on a person, so
     /// <see cref="AvatarController"/> shows it on every kind of face model the way it does a tracked face.
-    /// A motion without a face smiles a little and blinks. Pure, apart from filling the caller's face, which is
-    /// reused every frame (CLAUDE.md 15.1, 23).
+    /// A motion without a face smiles now and then and blinks. Pure, apart from filling the caller's face,
+    /// which is reused every frame (CLAUDE.md 15.1, 23).
     /// </summary>
     public static class MotionFace
     {
-        /// <summary>The smile of a motion without a face, of a full smile.</summary>
-        public const float Smile = 0.35f;
-
-        /// <summary>How long a blink of a motion without a face takes, seconds, and about how often one comes.</summary>
-        public const float BlinkSeconds = 0.18f;
+        /// <summary>
+        /// How long a blink of a motion without a face takes, seconds, and about how often one comes. A blink
+        /// closes quickly, stays shut a moment, and opens more slowly, as a person's does.
+        /// </summary>
+        public const float BlinkSeconds = 0.25f;
         public const float BlinkEvery = 3.6f;
+        private const float BlinkClosing = 0.07f;
+        private const float BlinkShut = 0.03f;
+
+        /// <summary>
+        /// About how often a motion without a face smiles, seconds, how long a smile lasts at least and at most,
+        /// and how long it takes to come and go.
+        /// </summary>
+        public const float SmileEvery = 8f;
+        public const float SmileShortest = 1.5f;
+        public const float SmileLongest = 2.5f;
+        public const float SmileTurn = 0.25f;
+
+        /// <summary>
+        /// The eyes look toward the viewer while the head turns less than the first angle from them, degrees, and
+        /// straight ahead with the head beyond the second; eyes held at the side while the body spins look strained.
+        /// </summary>
+        public const float GazeHoldDegrees = 35f;
+        public const float GazeReleaseDegrees = 60f;
+
+        /// <summary>
+        /// The look angle a whole share of the eye range stands for, degrees: the input range most VRM models map
+        /// onto the eyes' full turn (UniVRM's default), as the face's look is read in shares (avatar detailed design 7.4).
+        /// </summary>
+        public const float GazeRangeDegrees = 90f;
+
+        // How far the tracked face's eye shapes go for a whole share of the look (ExpressionMapping.GazeFullScale).
+        private const float GazeShapeScale = 0.5f;
 
         public static void Write(HumanPose pose, bool hasFace, double seconds, FacePose into)
         {
@@ -27,16 +54,24 @@ namespace VirtualVessel.Avatar
             }
             else
             {
+                // A full smile with raised cheeks, or none: many models close the eyes in their smile, so a
+                // smile held part way left the lids half down, and a blink over it closed them unevenly
+                // (user's remark, 2026-12-20). The smiles are short, as the eyes close in them.
                 Array.Clear(into.Shapes, 0, FacePose.ShapeCount);
-                float blink = Blink(seconds);
+                float smile = SmileAt(seconds);
+                float blink = Blink(seconds) * (1f - smile);
                 into[FaceShape.EyeBlinkLeft] = blink;
                 into[FaceShape.EyeBlinkRight] = blink;
-                into[FaceShape.MouthSmileLeft] = Smile;
-                into[FaceShape.MouthSmileRight] = Smile;
-                into[FaceShape.CheekSquintLeft] = Smile * 0.6f;
-                into[FaceShape.CheekSquintRight] = Smile * 0.6f;
+                into[FaceShape.MouthSmileLeft] = smile;
+                into[FaceShape.MouthSmileRight] = smile;
+                into[FaceShape.CheekSquintLeft] = smile;
+                into[FaceShape.CheekSquintRight] = smile;
             }
 
+            // A person streaming looks at the screen, so tracked eyes meet the viewer; the motion's head does not
+            // know where the viewer is, and eyes fixed in the head looked away or half closed (2026-12-20).
+            (float yaw, float pitch) = Gaze(pose.RootRotation * pose.Rotations[(int)AvatarBone.Head]);
+            WriteGaze(yaw, pitch, into);
             into.HeadRotation = Quaternion.identity;
             into.SupportedShapes = (1UL << FacePose.ShapeCount) - 1UL;
             into.LeftEyeGaze = Vector2.zero;
@@ -46,6 +81,61 @@ namespace VirtualVessel.Avatar
             into.Timestamp = seconds;
         }
 
+        /// <summary>
+        /// Where the eyes look, as shares of the eye range (positive toward the avatar's right and up), for a head
+        /// turned by <paramref name="head"/> from the reference in the avatar's space, which faces the viewer
+        /// along +Z. Pure.
+        /// </summary>
+        public static (float Yaw, float Pitch) Gaze(Quaternion head)
+        {
+            Vector3 toViewer = Quaternion.Inverse(head) * Vector3.forward;
+            float away = Vector3.Angle(Vector3.forward, toViewer);
+            float hold = 1f - Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(GazeHoldDegrees, GazeReleaseDegrees, away));
+            if (hold <= 0f)
+            {
+                return (0f, 0f);
+            }
+
+            float yaw = Mathf.Atan2(toViewer.x, toViewer.z) * Mathf.Rad2Deg;
+            float pitch = Mathf.Atan2(toViewer.y, new Vector2(toViewer.x, toViewer.z).magnitude) * Mathf.Rad2Deg;
+            return (Mathf.Clamp(yaw / GazeRangeDegrees, -1f, 1f) * hold, Mathf.Clamp(pitch / GazeRangeDegrees, -1f, 1f) * hold);
+        }
+
+        // The look as the tracked eye shapes give it: looking in is toward the nose, so the left eye looks in
+        // and the right eye out toward the avatar's right.
+        private static void WriteGaze(float yaw, float pitch, FacePose into)
+        {
+            float across = Mathf.Abs(yaw) * GazeShapeScale;
+            float upDown = Mathf.Abs(pitch) * GazeShapeScale;
+            into[FaceShape.EyeLookInLeft] = yaw > 0f ? across : 0f;
+            into[FaceShape.EyeLookOutRight] = yaw > 0f ? across : 0f;
+            into[FaceShape.EyeLookOutLeft] = yaw < 0f ? across : 0f;
+            into[FaceShape.EyeLookInRight] = yaw < 0f ? across : 0f;
+            into[FaceShape.EyeLookUpLeft] = pitch > 0f ? upDown : 0f;
+            into[FaceShape.EyeLookUpRight] = pitch > 0f ? upDown : 0f;
+            into[FaceShape.EyeLookDownLeft] = pitch < 0f ? upDown : 0f;
+            into[FaceShape.EyeLookDownRight] = pitch < 0f ? upDown : 0f;
+        }
+
+        /// <summary>
+        /// How much a motion without a face smiles at <paramref name="seconds"/>: once in each span of
+        /// <see cref="SmileEvery"/> seconds, starting and lasting differently in each, eased in and out. Pure.
+        /// </summary>
+        public static float SmileAt(double seconds)
+        {
+            double span = Math.Floor(seconds / SmileEvery);
+            float start = 0.3f * Fraction(Math.Sin((span * 78.233) + 1.7) * 43758.5453) * SmileEvery;
+            float length = Mathf.Lerp(SmileShortest, SmileLongest, Fraction(Math.Sin((span * 39.346) + 4.1) * 24634.6345));
+            float into = (float)(seconds - (span * SmileEvery)) - start;
+            if (into <= 0f || into >= length)
+            {
+                return 0f;
+            }
+
+            float edge = Mathf.Min(into, length - into);
+            return Mathf.SmoothStep(0f, 1f, Mathf.Clamp01(edge / SmileTurn));
+        }
+
         /// <summary>How far the eyes are closed at <paramref name="seconds"/>: a quick blink now and then, not evenly spaced.</summary>
         public static float Blink(double seconds)
         {
@@ -53,12 +143,18 @@ namespace VirtualVessel.Avatar
             double span = Math.Floor(seconds / BlinkEvery);
             float at = 0.2f + (0.6f * Fraction(Math.Sin(span * 12.9898) * 43758.5453));
             float into = (float)(seconds - (span * BlinkEvery)) - (at * BlinkEvery);
-            if (into < 0f || into > BlinkSeconds)
+            if (into <= 0f || into >= BlinkSeconds)
             {
                 return 0f;
             }
 
-            return Mathf.Sin(into / BlinkSeconds * Mathf.PI);
+            if (into < BlinkClosing)
+            {
+                return Mathf.SmoothStep(0f, 1f, into / BlinkClosing);
+            }
+
+            float opening = into - BlinkClosing - BlinkShut;
+            return opening <= 0f ? 1f : Mathf.SmoothStep(1f, 0f, opening / (BlinkSeconds - BlinkClosing - BlinkShut));
         }
 
         private static float Fraction(double value)

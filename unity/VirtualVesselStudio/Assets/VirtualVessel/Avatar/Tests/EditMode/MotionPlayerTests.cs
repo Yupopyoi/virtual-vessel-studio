@@ -104,22 +104,52 @@ namespace VirtualVessel.Avatar.Tests
         }
 
         [Test]
-        public void MotionWithoutAFace_SmilesALittle_AndBlinksNowAndThen()
+        public void MotionWithoutAFace_SmilesFullyNowAndThen_AndBlinksNowAndThen()
         {
             var pose = new HumanPose();
             var face = new FacePose();
             int closed = 0;
+            int smiling = 0;
+            int partWay = 0;
             int samples = 0;
-            for (double t = 0; t < 36.0; t += 1.0 / 60.0)
+            for (double t = 0; t < 70.0; t += 1.0 / 60.0)
             {
                 MotionFace.Write(pose, false, t, face);
-                Assert.That(face[FaceShape.MouthSmileLeft], Is.EqualTo(MotionFace.Smile));
+                float smile = face[FaceShape.MouthSmileLeft];
+                Assert.That(face[FaceShape.CheekSquintLeft], Is.EqualTo(smile));
                 closed += face[FaceShape.EyeBlinkLeft] > 0.5f ? 1 : 0;
+                smiling += smile > 0.99f ? 1 : 0;
+                partWay += smile > 0.05f && smile < 0.95f ? 1 : 0;
                 samples++;
             }
 
             Assert.That(closed, Is.GreaterThan(0));
+            Assert.That(MotionFace.Blink(0.0), Is.EqualTo(0f));
             Assert.That(closed / (float)samples, Is.LessThan(0.1f), "Open most of the time.");
+            Assert.That(smiling / (float)samples, Is.InRange(0.1f, 0.35f), "A short smile now and then.");
+            Assert.That(partWay / (float)samples, Is.LessThan(0.1f), "A smile held part way half closes many models' eyes.");
+        }
+
+        [Test]
+        public void Eyes_LookBackTowardTheViewer_AsTheHeadTurns_UntilItTurnsFarAway()
+        {
+            (float yaw, float pitch) = MotionFace.Gaze(Quaternion.AngleAxis(20f, Vector3.up));
+            (float _, float upward) = MotionFace.Gaze(Quaternion.AngleAxis(20f, Vector3.right));
+            (float away, float _) = MotionFace.Gaze(Quaternion.AngleAxis(90f, Vector3.up));
+
+            // Turned 20 degrees toward its right, the head's eyes look back 20 degrees to its left.
+            Assert.That(yaw, Is.EqualTo(-20f / MotionFace.GazeRangeDegrees).Within(1e-3f));
+            Assert.That(pitch, Is.EqualTo(0f).Within(1e-3f));
+            Assert.That(upward, Is.EqualTo(20f / MotionFace.GazeRangeDegrees).Within(1e-3f), "A head bowed 20 degrees looks up.");
+            Assert.That(away, Is.EqualTo(0f), "Turned far away, the eyes look ahead with the head.");
+
+            var pose = new HumanPose();
+            pose.Rotations[(int)AvatarBone.Head] = Quaternion.AngleAxis(20f, Vector3.up);
+            var face = new FacePose();
+            MotionFace.Write(pose, false, 0.0, face);
+            Assert.That(face[FaceShape.EyeLookOutLeft], Is.GreaterThan(0f));
+            Assert.That(face[FaceShape.EyeLookInRight], Is.GreaterThan(0f));
+            Assert.That(face[FaceShape.EyeLookInLeft], Is.EqualTo(0f));
         }
 
         private static HumanMotion Motion(HumanPose pose)
