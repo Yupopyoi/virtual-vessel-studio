@@ -1,6 +1,7 @@
 """Makes a VRM animation (.vrma) of the app's own from rotations baked from a tracking recording.
 
 python -I tools/motion/bake_vrma.py <baked.json> <motion.vrma> [--return-seconds 0.8] [--arm-forward 30] [--cut 0.8 1.7]
+    [--speed 1.25] [--straight-fingers]
 
 The JSON comes from tools/unity/bake-motion.ps1 (avatar detailed design 7.12): per VRM humanoid bone, its place at
 rest and a rotation per frame from the reference pose in the avatar root's space, in Unity's axes. The upper body is
@@ -9,7 +10,9 @@ With --return-seconds the motion ends by easing back to its first pose, so a mov
 ends where it began. With --arm-forward the upper arms lean that many degrees further toward the front while they are
 raised, the forearms and hands keeping their directions, so the hands come out in front of the body. With --cut the
 stretch between two times (seconds from the bake's start) is left out, the pose before it blending into the movement
-after it, so a lull between two parts of a recording can be skipped. Uses only the standard library.
+after it, so a lull between two parts of a recording can be skipped. With --speed the movement plays that many times as
+fast (the return keeps its length). With --straight-fingers every finger keeps the hand's turn, so each one stays
+straight as in the reference pose. Uses only the standard library.
 """
 import argparse
 import json
@@ -156,6 +159,33 @@ def cut(rotations, start_seconds, end_seconds):
     return rotations[:start] + after
 
 
+FINGERS = ('Thumb', 'Index', 'Middle', 'Ring', 'Little')
+
+
+def faster(rotations, speed):
+    """The frames played that many times as fast, each new frame blended between the two around its time."""
+    if speed == 1.0 or len(rotations) < 2:
+        return rotations
+    if speed <= 0:
+        raise ValueError('The speed must be above zero.')
+    last = len(rotations) - 1
+    result = []
+    for i in range(int(math.floor(last / speed)) + 1):
+        at = min(last, i * speed)
+        below = int(math.floor(at))
+        above = min(last, below + 1)
+        result.append(slerp(rotations[below], rotations[above], at - below))
+    return result
+
+
+def hand_of_finger(name):
+    """The hand a finger bone belongs to, or None for a bone that is not a finger."""
+    for finger in FINGERS:
+        if finger in name:
+            return 'leftHand' if name.startswith('left') else 'rightHand'
+    return None
+
+
 def with_return(rotations, seconds):
     """The frames, then easing from the last pose back to the first over the given seconds."""
     count = int(round(seconds * FRAMES_PER_SECOND))
@@ -177,7 +207,7 @@ def present_parent(name, bones):
     return parent
 
 
-def build(baked, return_seconds, forward_degrees=0.0, cut_seconds=None):
+def build(baked, return_seconds, forward_degrees=0.0, cut_seconds=None, speed=1.0, straight_fingers=False):
     bones = {name: bone for name, bone in baked['bones'].items() if name not in LEFT_OUT}
     if 'hips' not in bones:
         raise SystemExit('The bake has no hips.')
@@ -186,10 +216,18 @@ def build(baked, return_seconds, forward_degrees=0.0, cut_seconds=None):
     index = {name: i for i, name in enumerate(names)}
     frames = None
     world = {}
+    timed = {}
     for name in names:
         rotations = [normalized(tuple(q)) for q in bones[name]['rotations']]
         if cut_seconds is not None:
             rotations = cut(rotations, cut_seconds[0], cut_seconds[1])
+        timed[name] = faster(rotations, speed)
+    for name in names:
+        rotations = timed[name]
+        # Rotations are from the reference pose in the root's space, so a finger turned as its hand is straight.
+        hand = hand_of_finger(name)
+        if straight_fingers and hand in timed:
+            rotations = timed[hand]
         # The hips hold still: their recorded turn came from the tracking idle, whose movement of the hips is not baked.
         if name == 'hips':
             rotations = [(0.0, 0.0, 0.0, 1.0)] * len(rotations)
@@ -271,12 +309,14 @@ def main():
     parser.add_argument('--return-seconds', type=float, default=0.0)
     parser.add_argument('--arm-forward', type=float, default=0.0)
     parser.add_argument('--cut', type=float, nargs=2, metavar=('FROM', 'TO'))
+    parser.add_argument('--speed', type=float, default=1.0)
+    parser.add_argument('--straight-fingers', action='store_true')
     args = parser.parse_args()
     with open(args.baked, encoding='utf-8') as f:
         baked = json.load(f)
     if abs(float(baked.get('framesPerSecond', FRAMES_PER_SECOND)) - FRAMES_PER_SECOND) > 1e-6:
         raise SystemExit('The bake must be 30 frames a second.')
-    data = build(baked, args.return_seconds, args.arm_forward, args.cut)
+    data = build(baked, args.return_seconds, args.arm_forward, args.cut, args.speed, args.straight_fingers)
     with open(args.output, 'wb') as f:
         f.write(data)
     print(f'{args.output}: {len(data)} bytes')

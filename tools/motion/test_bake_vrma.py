@@ -40,5 +40,33 @@ class CutTests(unittest.TestCase):
         self.assertEqual(rotations[:15], bake_vrma.cut(rotations, 0.5, 9.0))
 
 
+class FasterTests(unittest.TestCase):
+    def test_a_faster_movement_has_fewer_frames_and_the_same_ends(self):
+        rotations = [turn_about_z(i) for i in range(31)]
+        result = bake_vrma.faster(rotations, 1.25)
+        self.assertEqual(25, len(result))
+        self.assertAlmostEqual(0.0, angle(result[0], rotations[0]), places=6)
+        self.assertAlmostEqual(0.0, angle(result[-1], rotations[-1]), places=6)
+
+    def test_a_new_frame_lies_between_the_two_around_its_time(self):
+        rotations = [turn_about_z(i * 10) for i in range(5)]
+        result = bake_vrma.faster(rotations, 1.5)
+        self.assertAlmostEqual(15.0, angle(result[1], rotations[0]), places=4)
+
+    def test_the_recorded_speed_changes_nothing(self):
+        rotations = [turn_about_z(i) for i in range(10)]
+        self.assertEqual(rotations, bake_vrma.faster(rotations, 1.0))
+
+
+class FingerTests(unittest.TestCase):
+    def test_a_finger_belongs_to_the_hand_of_its_side(self):
+        self.assertEqual('leftHand', bake_vrma.hand_of_finger('leftIndexDistal'))
+        self.assertEqual('rightHand', bake_vrma.hand_of_finger('rightThumbMetacarpal'))
+
+    def test_a_bone_that_is_not_a_finger_has_no_hand(self):
+        self.assertIsNone(bake_vrma.hand_of_finger('leftHand'))
+        self.assertIsNone(bake_vrma.hand_of_finger('rightLowerArm'))
+
+
 if __name__ == '__main__':
     unittest.main()
