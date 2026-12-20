@@ -29,8 +29,6 @@ namespace VirtualVessel.Avatar.Vrchat
     /// </summary>
     public static class VrchatMaterials
     {
-        private static readonly string[] s_readableTextureExtensions = { ".png", ".jpg", ".jpeg" };
-
         public static MaterialReading Read(
             IReadOnlyDictionary<string, UnityAsset> assets,
             IReadOnlyList<KeyValuePair<string, UnityYamlDocument>> documents,
@@ -92,7 +90,7 @@ namespace VirtualVessel.Avatar.Vrchat
                 if (item.Entries.Count > 0 && item.Entries[0].Value["m_Texture"] != null
                     && item.Entries[0].Value["m_Texture"].TryGetObjectRef(out UnityObjectRef texture)
                     && texture.Guid != null && assets.TryGetValue(texture.Guid, out UnityAsset image)
-                    && image.BodyFile != null && !s_readableTextureExtensions.Contains(image.Extension))
+                    && image.BodyFile != null && !VrchatLook.IsReadableImage(image.Extension))
                 {
                     yield return image.PathName;
                 }
