@@ -111,7 +111,7 @@ namespace VirtualVessel.Tracking.Processing
             Array.Copy(raw.ImagePositions, output.ImagePositions, HandPose.JointCount);
             if (state.AcceptPalm(raw.PalmRotation, raw.Timestamp))
             {
-                state.Palm = state.Palm.Next(raw.PalmRotation, raw.Timestamp, profile.Angle);
+                state.Palm = state.Palm.Next(raw.PalmRotation, raw.Timestamp, profile.Palm);
             }
             else
             {

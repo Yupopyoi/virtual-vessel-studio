@@ -30,6 +30,23 @@ namespace VirtualVessel.Tracking.Processing
         /// <summary>For rotations, in degrees.</summary>
         public OneEuroParameters Angle { get; }
 
+        /// <summary>
+        /// For the palm: <see cref="Angle"/>, catching up when it lags far behind (<see cref="RotationFilter"/>). A
+        /// wave turns the palm back and forth, so its signed speed cancels: on the user's recording of a wave
+        /// (2026-12-20, about 2.7 waves a second, the palm turning about 93° as seen from the front) the standard
+        /// level kept 38° of it and lagged 30° on average. Catching up 0.5 Hz a degree from 15° to 60° kept 83°;
+        /// over the user's 10 recordings the lag fell from 20° to 8° on average, and stretches where the palm
+        /// stayed within 10° for half a second moved 5.5° a second instead of 7.0°.
+        /// </summary>
+        public OneEuroParameters Palm => new OneEuroParameters(Angle.MinCutoff, Angle.Beta, Angle.DerivativeCutoff, PalmCatchUp, PalmCatchUpFrom, PalmCatchUpMost);
+
+        /// <summary>Hz per degree of lag, and the lags in degrees it counts from and up to (<see cref="Palm"/>).</summary>
+        public const float PalmCatchUp = 0.5f;
+
+        public const float PalmCatchUpFrom = 15f;
+
+        public const float PalmCatchUpMost = 60f;
+
         /// <summary>For positions, in meters.</summary>
         public OneEuroParameters Position { get; }
 
