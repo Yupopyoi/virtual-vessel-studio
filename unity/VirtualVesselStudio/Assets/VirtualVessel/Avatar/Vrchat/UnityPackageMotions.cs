@@ -80,9 +80,19 @@ namespace VirtualVessel.Avatar.Vrchat
                     }
 
                     ModelImporterSettings settings = HumanoidSettings(asset);
-                    if (settings != null)
+                    if (settings == null)
+                    {
+                        continue;
+                    }
+
+                    try
                     {
                         motions.AddRange(Convert(File.ReadAllBytes(asset.BodyFile), Path.GetFileNameWithoutExtension(asset.PathName), settings, _maxMotions - motions.Count, cancellationToken));
+                    }
+                    catch (FbxReadException exception)
+                    {
+                        // Only a missing or outdated plugin gets here; the add fails with its reason in the log.
+                        throw new MotionFormatException($"The package's animations cannot be read: {exception.Message}");
                     }
                 }
 
