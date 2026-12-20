@@ -13,6 +13,12 @@ namespace VirtualVessel.Avatar.Vrchat
         VrchatStandard,
         UnityStandard,
         Poiyomi,
+
+        /// <summary>
+        /// Unity-chan Toon Shader (UTS2) and its successor Unity Toon Shader, distributed apart from the models
+        /// that use them, such as Unity-chan's.
+        /// </summary>
+        UnityChanToon,
     }
 
     /// <summary>
@@ -86,7 +92,15 @@ namespace VirtualVessel.Avatar.Vrchat
                 return ShaderFamily.MToon;
             }
 
-            return HasFloatStartingWith(material, "_Poi") ? ShaderFamily.Poiyomi : ShaderFamily.Unknown;
+            if (HasFloatStartingWith(material, "_Poi"))
+            {
+                return ShaderFamily.Poiyomi;
+            }
+
+            // Unity-chan Toon Shader writes its version from 2.0.7; older materials have only its steps.
+            return HasFloat(material, "_utsVersion") || (HasFloat(material, "_BaseColor_Step") && HasFloat(material, "_ShadeColor_Step"))
+                ? ShaderFamily.UnityChanToon
+                : ShaderFamily.Unknown;
         }
 
         /// <summary>
@@ -102,7 +116,7 @@ namespace VirtualVessel.Avatar.Vrchat
                 case AvatarImportTopic.MaterialsClose:
                     return new[] { ShaderFamily.VrchatStandard, ShaderFamily.UnityStandard };
                 case AvatarImportTopic.MaterialsApproximate:
-                    return new[] { ShaderFamily.Poiyomi };
+                    return new[] { ShaderFamily.Poiyomi, ShaderFamily.UnityChanToon };
                 case AvatarImportTopic.MaterialsUnknown:
                     return new[] { ShaderFamily.Unknown };
                 default:
