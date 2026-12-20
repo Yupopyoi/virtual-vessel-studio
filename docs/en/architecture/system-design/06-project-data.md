@@ -339,9 +339,10 @@ DataRoot/
 │  └─ SE/
 │
 ├─ Motions/
-│  └─ motion-<Id>/
-│     ├─ motion.vmd (motion.vrma for a VRM animation)
-│     └─ motion-profile.json
+│  ├─ motion-<Id>/
+│  │  ├─ motion.vmd (motion.vrma for a VRM animation)
+│  │  └─ motion-profile.json
+│  └─ built-in-motions.json (the IDs of built-in motions added)
 │
 ├─ VoiceLab/
 │  ├─ Samples/
