@@ -19,25 +19,36 @@ def angle(a, b):
     return math.degrees(2 * math.acos(min(1.0, dot)))
 
 
-class CutTests(unittest.TestCase):
-    def test_the_stretch_between_the_times_is_left_out(self):
+class PiecesTests(unittest.TestCase):
+    def test_the_stretches_follow_one_another(self):
         rotations = [turn_about_z(i) for i in range(90)]
-        result = bake_vrma.cut(rotations, 1.0, 2.0)
-        self.assertEqual(60, len(result))
+        result = bake_vrma.pieces(rotations, bake_vrma.parse_pieces('0:1,2.2:3'))
+        self.assertEqual(54, len(result))
         self.assertEqual(rotations[:30], result[:30])
-        self.assertEqual(rotations[66:], result[36:])
+        self.assertEqual(rotations[72:], result[36:])
 
-    def test_the_pose_before_the_cut_blends_into_the_movement_after_it(self):
+    def test_the_pose_before_a_skip_blends_into_the_movement_after_it(self):
         rotations = [turn_about_z(0)] * 30 + [turn_about_z(90)] * 60
-        result = bake_vrma.cut(rotations, 0.5, 1.5)
+        result = bake_vrma.pieces(rotations, bake_vrma.parse_pieces('0:0.5,1.5:3'))
         steps = [angle(result[i], result[i + 1]) for i in range(len(result) - 1)]
         self.assertLess(max(steps), 20.0)
         self.assertAlmostEqual(0.0, angle(result[-1], turn_about_z(90)), places=6)
 
-    def test_a_cut_reaching_an_end_just_drops_the_frames(self):
-        rotations = [turn_about_z(i) for i in range(30)]
-        self.assertEqual(rotations[15:], bake_vrma.cut(rotations, 0.0, 0.5))
-        self.assertEqual(rotations[:15], bake_vrma.cut(rotations, 0.5, 9.0))
+    def test_a_stretch_going_on_from_the_last_is_not_blended(self):
+        rotations = [turn_about_z(i) for i in range(60)]
+        result = bake_vrma.pieces(rotations, bake_vrma.parse_pieces('0:1,1:2'))
+        self.assertEqual(rotations, result)
+
+    def test_a_repeated_stretch_comes_that_many_times(self):
+        rotations = [turn_about_z(i * 3) for i in range(60)]
+        result = bake_vrma.pieces(rotations, bake_vrma.parse_pieces('1:2x3'))
+        self.assertEqual(90, len(result))
+        self.assertEqual(rotations[30:60], result[:30])
+        self.assertEqual(rotations[36:60], result[36:60])
+        self.assertEqual(rotations[36:60], result[66:90])
+
+    def test_the_stretches_are_read_with_their_repeats(self):
+        self.assertEqual([(0.0, 0.8, 1), (2.07, 3.23, 4)], bake_vrma.parse_pieces('0:0.8, 2.07:3.23x4'))
 
 
 class FasterTests(unittest.TestCase):

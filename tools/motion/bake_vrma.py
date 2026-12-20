@@ -1,6 +1,6 @@
 """Makes a VRM animation (.vrma) of the app's own from rotations baked from a tracking recording.
 
-python -I tools/motion/bake_vrma.py <baked.json> <motion.vrma> [--return-seconds 0.8] [--arm-forward 30] [--cut 0.8 1.7]
+python -I tools/motion/bake_vrma.py <baked.json> <motion.vrma> [--return-seconds 0.8] [--arm-forward 30] [--pieces 0:0.8,1.7:2.07,2.07:3.23x4]
     [--speed 1.25] [--straight-fingers]
 
 The JSON comes from tools/unity/bake-motion.ps1 (avatar detailed design 7.12): per VRM humanoid bone, its place at
@@ -8,9 +8,10 @@ rest and a rotation per frame from the reference pose in the avatar root's space
 kept; the legs are left out, as the camera did not see them, so they stand still under the hips during the motion.
 With --return-seconds the motion ends by easing back to its first pose, so a movement cut from a longer recording
 ends where it began. With --arm-forward the upper arms lean that many degrees further toward the front while they are
-raised, the forearms and hands keeping their directions, so the hands come out in front of the body. With --cut the
-stretch between two times (seconds from the bake's start) is left out, the pose before it blending into the movement
-after it, so a lull between two parts of a recording can be skipped. With --speed the movement plays that many times as
+raised, the forearms and hands keeping their directions, so the hands come out in front of the body. With --pieces the
+motion is made of stretches of the bake (seconds from its start), one after another, each repeated as many times as
+written after an x; where a stretch does not go on from the one before, the pose before blends into it, so a lull
+can be skipped and a good stretch repeated. With --speed the movement plays that many times as
 fast (the return keeps its length). With --straight-fingers every finger keeps the hand's turn, so each one stays
 straight as in the reference pose. Uses only the standard library.
 """
@@ -141,23 +142,44 @@ def to_gltf_position(p):
     return (-p[0], p[1], p[2])
 
 
-CUT_BLEND_SECONDS = 0.2
+JOIN_BLEND_SECONDS = 0.2
 
 
-def cut(rotations, start_seconds, end_seconds):
-    """The frames without those from start to end; the last pose kept blends into the frames after over 0.2 s."""
-    start = max(0, min(len(rotations), int(round(start_seconds * FRAMES_PER_SECOND))))
-    end = max(start, min(len(rotations), int(round(end_seconds * FRAMES_PER_SECOND))))
-    if start == end or start == 0 or end == len(rotations):
-        return rotations[:start] + rotations[end:]
-    held = rotations[start - 1]
-    after = list(rotations[end:])
-    count = min(len(after), int(round(CUT_BLEND_SECONDS * FRAMES_PER_SECOND)))
+def parse_pieces(text):
+    """The stretches of '0:0.8,1.7:2.07,2.07:3.23x4' as (from, to, times) in seconds."""
+    result = []
+    for part in text.split(','):
+        span, _, times = part.strip().partition('x')
+        start, end = span.split(':')
+        result.append((float(start), float(end), int(times) if times else 1))
+    return result
+
+
+def joined(before, after):
+    """The frames of both; the last pose before blends into the first 0.2 s after."""
+    if not before:
+        return list(after)
+    held = before[-1]
+    after = list(after)
+    count = min(len(after), int(round(JOIN_BLEND_SECONDS * FRAMES_PER_SECOND)))
     for i in range(count):
         t = (i + 1) / (count + 1)
         after[i] = slerp(held, after[i], t * t * (3 - (2 * t)))
-    return rotations[:start] + after
+    return before + after
 
+
+def pieces(rotations, spans):
+    """The stretches one after another; one going on from where the last ended follows without blending."""
+    result = []
+    last_end = None
+    for start_seconds, end_seconds, times in spans:
+        start = max(0, min(len(rotations), int(round(start_seconds * FRAMES_PER_SECOND))))
+        end = max(start, min(len(rotations), int(round(end_seconds * FRAMES_PER_SECOND))))
+        for _ in range(times):
+            stretch = rotations[start:end]
+            result = result + stretch if start == last_end else joined(result, stretch)
+            last_end = end
+    return result
 
 FINGERS = ('Thumb', 'Index', 'Middle', 'Ring', 'Little')
 
@@ -207,7 +229,7 @@ def present_parent(name, bones):
     return parent
 
 
-def build(baked, return_seconds, forward_degrees=0.0, cut_seconds=None, speed=1.0, straight_fingers=False):
+def build(baked, return_seconds, forward_degrees=0.0, spans=None, speed=1.0, straight_fingers=False):
     bones = {name: bone for name, bone in baked['bones'].items() if name not in LEFT_OUT}
     if 'hips' not in bones:
         raise SystemExit('The bake has no hips.')
@@ -219,8 +241,8 @@ def build(baked, return_seconds, forward_degrees=0.0, cut_seconds=None, speed=1.
     timed = {}
     for name in names:
         rotations = [normalized(tuple(q)) for q in bones[name]['rotations']]
-        if cut_seconds is not None:
-            rotations = cut(rotations, cut_seconds[0], cut_seconds[1])
+        if spans:
+            rotations = pieces(rotations, spans)
         timed[name] = faster(rotations, speed)
     for name in names:
         rotations = timed[name]
@@ -308,7 +330,7 @@ def main():
     parser.add_argument('output')
     parser.add_argument('--return-seconds', type=float, default=0.0)
     parser.add_argument('--arm-forward', type=float, default=0.0)
-    parser.add_argument('--cut', type=float, nargs=2, metavar=('FROM', 'TO'))
+    parser.add_argument('--pieces', type=parse_pieces)
     parser.add_argument('--speed', type=float, default=1.0)
     parser.add_argument('--straight-fingers', action='store_true')
     args = parser.parse_args()
@@ -316,7 +338,7 @@ def main():
         baked = json.load(f)
     if abs(float(baked.get('framesPerSecond', FRAMES_PER_SECOND)) - FRAMES_PER_SECOND) > 1e-6:
         raise SystemExit('The bake must be 30 frames a second.')
-    data = build(baked, args.return_seconds, args.arm_forward, args.cut, args.speed, args.straight_fingers)
+    data = build(baked, args.return_seconds, args.arm_forward, args.pieces, args.speed, args.straight_fingers)
     with open(args.output, 'wb') as f:
         f.write(data)
     print(f'{args.output}: {len(data)} bytes')

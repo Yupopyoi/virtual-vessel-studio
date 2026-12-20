@@ -22,9 +22,9 @@ The .vrma to write; the JSON is written beside it.
 .PARAMETER ArmForward
 How many degrees the upper arms lean further toward the front while raised; 0 for none.
 
-.PARAMETER Cut
-Two times in seconds from -From, such as "0.8,1.7": the stretch between them is left out, the pose before it blending
-into the movement after it.
+.PARAMETER Pieces
+The stretches the motion is made of, in seconds from -From, one after another, such as "0:0.8,1.7:2.07,2.07:3.23x4";
+"x4" repeats a stretch four times. Where a stretch does not go on from the one before, the pose before blends into it.
 
 .PARAMETER Speed
 How many times as fast the movement plays; 1 as recorded. The return keeps its length.
@@ -36,7 +36,7 @@ Keeps every finger straight, turned as its hand.
 How long the motion eases back to its first pose at its end; 0 for not at all.
 
 .EXAMPLE
-pwsh tools/unity/bake-motion.ps1 -Recording 20261220-054359.vvtrack -From 1.3 -To 7.9 -Cut "0.8,1.7" -Output build/motion/wave.vrma -ReturnSeconds 0.8 -ArmForward 30 -Speed 1.25 -StraightFingers
+pwsh tools/unity/bake-motion.ps1 -Recording 20261220-054359.vvtrack -From 1.3 -To 7.9 -Pieces "0:0.8,1.7:2.07,2.07:3.23x4" -Output build/motion/wave.vrma -ReturnSeconds 0.8 -ArmForward 30 -Speed 1.25 -StraightFingers
 #>
 param(
     [Parameter(Mandatory = $true)] [string] $Recording,
@@ -45,7 +45,7 @@ param(
     [Parameter(Mandatory = $true)] [string] $Output,
     [double] $ReturnSeconds = 0,
     [double] $ArmForward = 0,
-    [string] $Cut,
+    [string] $Pieces,
     [double] $Speed = 1,
     [switch] $StraightFingers
 )
@@ -83,12 +83,7 @@ if (-not (Test-Path $json))
 }
 
 $extraArguments = @()
-if ($Cut)
-{
-    $times = $Cut.Split(',') | ForEach-Object { $_.Trim() }
-    if ($times.Count -ne 2) { throw '-Cut takes two times, such as "0.8,1.7".' }
-    $extraArguments = @('--cut') + $times
-}
+if ($Pieces) { $extraArguments += @('--pieces', $Pieces) }
 if ($StraightFingers) { $extraArguments += '--straight-fingers' }
 & python -I (Join-Path $repository 'tools\motion\bake_vrma.py') $json ([IO.Path]::GetFullPath($Output)) --return-seconds $ReturnSeconds.ToString([Globalization.CultureInfo]::InvariantCulture) --arm-forward $ArmForward.ToString([Globalization.CultureInfo]::InvariantCulture) --speed $Speed.ToString([Globalization.CultureInfo]::InvariantCulture) @extraArguments
 if ($LASTEXITCODE -ne 0) { throw "bake_vrma.py failed." }
