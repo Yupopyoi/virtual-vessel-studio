@@ -212,6 +212,43 @@ namespace VirtualVessel.Avatar.Tests
         }
 
         [Test]
+        public void Shuffle_WithAnIdle_PlaysItFirst_BetweenMotions_AndWhileNoneIsEnabled()
+        {
+            var records = new List<MotionRecord> { Record("a", true), Record("b", true) };
+            var idles = new List<double>();
+            var shuffle = new MotionShuffle(
+                () => records,
+                r => Task.FromResult(Still(r.Id == "a" ? 10f : 40f, 1f)),
+                () => 0.0,
+                idle: start =>
+                {
+                    idles.Add(start);
+                    return Still(-5f, 2f);
+                });
+            var pose = new HumanPose();
+
+            Assert.That(shuffle.Sample(0.0, pose), Is.True);
+            Assert.That(shuffle.Idling, Is.True, "The idle plays first.");
+            Assert.That(shuffle.CurrentId, Is.Null);
+            Assert.That(pose.Hips.y, Is.EqualTo(-5f));
+
+            shuffle.Sample(2.0, pose);
+            Assert.That(shuffle.Idling, Is.False);
+            Assert.That(shuffle.CurrentId, Is.EqualTo("a"), "A motion follows the idle.");
+
+            shuffle.Sample(3.0, pose);
+            Assert.That(shuffle.Idling, Is.True, "The idle follows a motion, not the next motion.");
+            Assert.That(idles, Is.EqualTo(new[] { 0.0, 3.0 }), "Each idle starts at the time it begins, so idles join up.");
+
+            records.Clear();
+            shuffle.ListChanged();
+            shuffle.Sample(5.0, pose);
+            shuffle.Sample(7.0, pose);
+            Assert.That(shuffle.Idling, Is.True, "With nothing enabled the idle goes on.");
+            Assert.That(idles, Is.EqualTo(new[] { 0.0, 3.0, 5.0, 7.0 }));
+        }
+
+        [Test]
         public void ChooseNext_SkipsTheLastOne_UnlessItIsTheOnlyOne()
         {
             var both = new[] { Record("a", true), Record("b", true) };

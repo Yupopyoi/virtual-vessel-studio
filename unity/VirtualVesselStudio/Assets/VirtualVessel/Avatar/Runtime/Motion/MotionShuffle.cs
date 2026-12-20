@@ -7,7 +7,8 @@ namespace VirtualVessel.Avatar
     /// <summary>
     /// Plays the motions the user enabled one after another in random order (avatar detailed design 7.12): each
     /// to its end, then the next, blended from the last pose over <see cref="BlendSeconds"/>. The next motion is
-    /// read while one plays; while none is ready the last pose is held.
+    /// read while one plays; while none is ready the last pose is held. With an idle, the idle plays first, between
+    /// motions, and for as long as no motion is ready, so the avatar waits as a person does rather than standing still.
     /// </summary>
     /// <remarks>Main thread only; allocates nothing per frame apart from starting a read.</remarks>
     public sealed class MotionShuffle
@@ -19,10 +20,12 @@ namespace VirtualVessel.Avatar
         private readonly Func<MotionRecord, Task<HumanMotion>> _load;
         private readonly Func<double> _random;
         private readonly Action<string, Exception> _failed;
+        private readonly Func<double, HumanMotion> _idle;
         private readonly HashSet<string> _unreadable = new HashSet<string>(StringComparer.Ordinal);
         private readonly HumanPose _from = new HumanPose();
         private readonly HumanPose _to = new HumanPose();
         private HumanMotion _current;
+        private bool _idling;
         private string _currentId;
         private double _startedAt;
         private bool _blending;
@@ -37,25 +40,31 @@ namespace VirtualVessel.Avatar
         /// <param name="load">Reads a motion; may finish later.</param>
         /// <param name="random">A number from 0 to below 1.</param>
         /// <param name="failed">Told about a motion that could not be read, which is not tried again.</param>
-        public MotionShuffle(Func<IReadOnlyList<MotionRecord>> list, Func<MotionRecord, Task<HumanMotion>> load, Func<double> random, Action<string, Exception> failed = null)
+        /// <param name="idle">Makes the idle that starts at the time given; null for none.</param>
+        public MotionShuffle(Func<IReadOnlyList<MotionRecord>> list, Func<MotionRecord, Task<HumanMotion>> load, Func<double> random, Action<string, Exception> failed = null, Func<double, HumanMotion> idle = null)
         {
             _list = list ?? throw new ArgumentNullException(nameof(list));
             _load = load ?? throw new ArgumentNullException(nameof(load));
             _random = random ?? throw new ArgumentNullException(nameof(random));
             _failed = failed;
+            _idle = idle;
         }
 
         /// <summary>The motion that plays, or null before one is ready.</summary>
         public HumanMotion Current => _current;
 
-        /// <summary>The registration of the motion that plays.</summary>
+        /// <summary>The registration of the motion that plays; null while the idle plays.</summary>
         public string CurrentId => _currentId;
+
+        /// <summary>Whether the idle plays.</summary>
+        public bool Idling => _idling;
 
         /// <summary>Starts over with a motion chosen anew, as when the automatic motion is turned on.</summary>
         public void Restart()
         {
             _current = null;
             _currentId = null;
+            _idling = false;
             _blending = false;
             _listChanged = true;
         }
@@ -86,9 +95,21 @@ namespace VirtualVessel.Avatar
             }
 
             bool ended = _current == null || seconds - _startedAt >= _current.Seconds;
-            if (ended && _next != null && _next.IsCompleted)
+            if (ended)
             {
-                Switch(seconds);
+                bool ready = _next != null && _next.IsCompleted;
+
+                // A motion follows the idle, and the idle follows a motion, so motions never run back to back.
+                if (ready && (_idle == null || _idling))
+                {
+                    Switch(seconds);
+                }
+
+                bool stillEnded = _current == null || seconds - _startedAt >= _current.Seconds;
+                if (stillEnded && _idle != null)
+                {
+                    Begin(_idle(seconds), null, true, seconds);
+                }
             }
 
             if (_current == null)
@@ -205,6 +226,11 @@ namespace VirtualVessel.Avatar
                 return;
             }
 
+            Begin(next, nextId, false, seconds);
+        }
+
+        private void Begin(HumanMotion next, string id, bool idling, double seconds)
+        {
             if (_current != null)
             {
                 _current.Sample(_current.Seconds, _from);
@@ -212,7 +238,8 @@ namespace VirtualVessel.Avatar
             }
 
             _current = next;
-            _currentId = nextId;
+            _currentId = id;
+            _idling = idling;
             _startedAt = seconds;
         }
     }

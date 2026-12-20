@@ -30,11 +30,24 @@ namespace VirtualVessel.Avatar
             _library = library ?? throw new ArgumentNullException(nameof(library));
             _files = files ?? throw new ArgumentNullException(nameof(files));
             _log = log;
-            _shuffle = new MotionShuffle(() => _records, Load, random ?? throw new ArgumentNullException(nameof(random)), OnUnreadable);
+            Func<double> chance = random ?? throw new ArgumentNullException(nameof(random));
+            _shuffle = new MotionShuffle(() => _records, Load, chance, OnUnreadable, start => StandingIdle.Motion(start, IdleSeconds(chance())));
             _library.Changed += OnChanged;
         }
 
+        /// <summary>How long the idle between two motions lasts, seconds: from the shortest to the longest.</summary>
+        public const float IdleShortest = 8f;
+
+        public const float IdleLongest = 16f;
+
         public IMotionLibrary Library => _library;
+
+        /// <summary>How long one idle lasts for <paramref name="random"/>, from 0 to below 1. Pure.</summary>
+        public static float IdleSeconds(double random)
+        {
+            double share = double.IsNaN(random) ? 0.0 : Math.Max(0.0, Math.Min(1.0, random));
+            return IdleShortest + ((IdleLongest - IdleShortest) * (float)share);
+        }
 
         /// <summary>The registration of the motion that plays; null before one is ready.</summary>
         public string PlayingId => _shuffle.CurrentId;
@@ -47,7 +60,7 @@ namespace VirtualVessel.Avatar
 
         /// <summary>
         /// Shows this frame of the automatic motion through <paramref name="controller"/> and
-        /// <paramref name="player"/>; with no motion ready the avatar stands as without tracking.
+        /// <paramref name="player"/>; the idle plays while no motion does.
         /// </summary>
         public void Update(AvatarController controller, MotionPlayer player, double seconds)
         {

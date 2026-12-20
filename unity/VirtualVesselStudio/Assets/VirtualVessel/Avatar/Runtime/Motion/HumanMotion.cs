@@ -108,6 +108,10 @@ namespace VirtualVessel.Avatar
 
         private readonly HumanPose[] _frames;
 
+        // A motion made as it plays (the app's own idle, StandingIdle) samples this rather than keeping poses.
+        private readonly Action<float, HumanPose> _live;
+        private readonly float _liveSeconds;
+
         /// <param name="frames">The poses, one per 1/<see cref="FramesPerSecond"/> second; at least one.</param>
         /// <param name="bones">The bones the motion moves; the others keep what the avatar does without it.</param>
         /// <param name="height">How tall a body the motion's places are for, meters.</param>
@@ -127,6 +131,23 @@ namespace VirtualVessel.Avatar
             HipsHeight = hipsHeight > 0f && float.IsFinite(hipsHeight) ? hipsHeight : 0f;
         }
 
+        private HumanMotion(Action<float, HumanPose> live, float seconds, IReadOnlyList<AvatarBone> bones, float height)
+        {
+            _live = live ?? throw new ArgumentNullException(nameof(live));
+            _liveSeconds = Mathf.Max(0f, seconds);
+            Bones = bones ?? Array.Empty<AvatarBone>();
+            Height = height > 0f ? height : AvatarBodyShape.TypicalHeight;
+        }
+
+        /// <summary>
+        /// A motion made as it plays by <paramref name="sample"/>, which writes the pose at a time from the start
+        /// into the pose given; it has no face of its own.
+        /// </summary>
+        public static HumanMotion Live(Action<float, HumanPose> sample, float seconds, IReadOnlyList<AvatarBone> bones, float height)
+        {
+            return new HumanMotion(sample, seconds, bones, height);
+        }
+
         public IReadOnlyList<AvatarBone> Bones { get; }
 
         public float Height { get; }
@@ -139,10 +160,11 @@ namespace VirtualVessel.Avatar
         /// </summary>
         public float HipsHeight { get; }
 
-        public int FrameCount => _frames.Length;
+        /// <summary>How many poses the motion keeps; 0 for one made as it plays.</summary>
+        public int FrameCount => _frames?.Length ?? 0;
 
         /// <summary>How long the motion plays, seconds.</summary>
-        public float Seconds => (_frames.Length - 1) / FramesPerSecond;
+        public float Seconds => _live != null ? _liveSeconds : (_frames.Length - 1) / FramesPerSecond;
 
         public HumanPose Frame(int index)
         {
@@ -152,6 +174,12 @@ namespace VirtualVessel.Avatar
         /// <summary>Writes the pose at <paramref name="seconds"/> from the start into <paramref name="into"/>, held at both ends.</summary>
         public void Sample(float seconds, HumanPose into)
         {
+            if (_live != null)
+            {
+                _live(Mathf.Clamp(seconds, 0f, _liveSeconds), into);
+                return;
+            }
+
             float at = Mathf.Clamp(seconds * FramesPerSecond, 0f, _frames.Length - 1);
             int index = Mathf.Min((int)at, _frames.Length - 1);
             int next = Mathf.Min(index + 1, _frames.Length - 1);

@@ -1083,7 +1083,7 @@
         "setup.avatar.motions": "Motions",
         "setup.avatar.motions.help": "The motions Automatic plays. Add MMD motions (VMD files), VRM animations (VRMA files), or a zip with them. The motions in use play in random order. The motions are shared by all avatars.",
         "setup.avatar.motions.add": "Add motion",
-        "setup.avatar.motions.none": "No motions yet. With Automatic, the avatar stands still until one is added.",
+        "setup.avatar.motions.none": "No motions yet. With Automatic, the avatar only idles until one is added.",
         "setup.avatar.motions.use": "Use",
         "setup.avatar.motions.use.help": "When on, Automatic plays this motion.",
         "setup.avatar.motions.remove": "Remove",
