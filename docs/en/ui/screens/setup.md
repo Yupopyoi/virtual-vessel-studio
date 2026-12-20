@@ -162,7 +162,7 @@ The screen for the motions the automatic motion plays (Avatar detailed design 6.
 - "Add motion" opens a file dialog offering VMD, VRMA, and zip only ("Choose a motion file", file type "Motions (VMD, VRMA, zip)").
 - A confirmation ("Add the motions?") comes before adding. The body is "Adds {count} motions." with a reminder to check the author's terms of use, because motion files do not state their conditions of use. When some files cannot be read, their count follows (such as camera-only or face-only motions). When the zip has files that look like terms of use (such as a readme), their names are listed. The action button is "Add".
 - While the file is read, a Chip (Idle "Reading the motions") shows under the title row (for the same reason as the outfits).
-- With no motions, "No motions yet. With Automatic, the avatar stands still until one is added." shows.
+- With no motions, "No motions yet. With Automatic, the avatar only idles until one is added." shows.
 - A row per motion: its name, Switch "Use" (Help Hint), and Button (Danger) "Remove". The motions in use play in random order. The library can rename a motion, but the screen does not offer it.
 - Removing asks first with a Danger confirmation ("Removes the app's copy of "{name}". The original file stays.").
 - While adding or removing, every control of the section is disabled. Unreadable files and storage failures show as failure notices.
