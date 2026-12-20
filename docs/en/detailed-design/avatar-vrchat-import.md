@@ -270,7 +270,8 @@ Mesh       :  "Type:Mesh-><mesh name>" + collision number
   - With `sortHierarchyByName` in the `.meta` (on by default), children are put in name order. The comparison is that of C's `strcasecmp` (character codes with ASCII letters lowered, so `_` comes before letters). Whether digits are compared as numbers cannot be told from the five checked avatars.
 - Meshes: vertices are split where normals, UVs, or colors differ, as Unity does. One submesh per material slot that has triangles, in the order the faces first use the slots (the order of Autodesk's FBX SDK and Unity; one checked avatar has its slots in another order). A mesh is named after the node that uses it (as in Unity). Up to four bone weights per vertex, largest first, normalized (Unity's default). Blend shapes keep their in-between frames, with weights from 0 to 100. A mesh used by several nodes is made once.
 - The node order is the tree from parents down, with siblings in file order: the order Unity numbers objects in (6.4).
-- The native plugin copies everything into its own structures and frees the ufbx scene before returning. Animation, embedded content, and external files are not read (13).
+- The native plugin copies everything into its own structures and frees the ufbx scene before returning. `vv_model_load` reads no animation, embedded content, or external files (13).
+- Animation (API version 2, 2026-12-20; for motions from unitypackages, avatar detailed design 7.12): `vv_model_animation_load_memory` reads an FBX from memory with geometry skipped, with the same axes, units and scales, and keeps the ufbx scene in an opaque `vv_model_animation` until `vv_model_animation_free`. It gives the node tree (as `vv_model_load` does), the frame rate, and the takes (name, start and end in seconds); `vv_model_animation_sample` writes every node's local rotation and position at a time of a take (`ufbx_evaluate_transform`). The managed side is `FbxAnimation` (`IDisposable`; one thread at a time). The DLL's API version went to 2, so an older DLL is refused as missing and must be rebuilt with `tools/native/build-model.ps1`.
 - Names are the FBX node names as they are, as in Unity (they are used to compute IDs).
 - Reading a large FBX happens on another thread, and Unity objects are created on the main thread over several frames (as for VRM).
 
@@ -517,7 +518,8 @@ The limits are revisited by measuring the five checked avatars and popular paid 
 | `VrchatSpringBonesTests`, `VrchatMaterialLookTests`, `VrchatConstraintsTests`, `VrchatFaceTests` | EditMode | Value mappings (pure functions) |
 | `VrchatAvatarReaderTests`, `VrchatAvatarLoaderTests`, `VrchatReferencePoseTests`, `PrefabModificationsTests` | EditMode | Reading and assembling with the project's own assets |
 | `FbxSceneLoaderTests`, `FbxReaderTests` | EditMode | Self-made FBX files (`tests/samples/fbx`) are read by this loader and by Unity's import (copied into a temporary folder and read with `AssetDatabase`), and the tree and its order, transforms, renderer kinds, mesh names, submeshes, materials, bones, bind poses, and BlendShapes match (within tolerances). The pure functions for renaming and sorting |
-| `vv_model_tests` | Native | FBX files of the same scene in two coordinate systems come out the same in Unity's space. Corrupted FBX files (cut short, overwritten) do not crash and return failure |
+| `vv_model_tests` | Native | FBX files of the same scene in two coordinate systems come out the same in Unity's space, and so does their take sampled (the arm's turn, the hips' rise, the frame rate and the take's length). Corrupted FBX files (cut short, overwritten) do not crash and return failure |
+| `FbxAnimationTests` | EditMode | The animation API from managed code: nodes as `FbxReader` names them, the take, sampling, refusals, and use after disposing |
 | (not implemented) `VrchatAvatarFixtureTests` | PlayMode (Explicit) | With avatars on the developer's PC (outside the repository; the five in the decision record), registration through display works. The report of what was and was not read is recorded. For now the FBX comparison below and manual checks in the app stand in for it |
 | `VrchatFbxComparisonTests` | EditMode (Explicit) | Every FBX in the developer's avatar packages (paths in `VV_VRC_PACKAGES`, separated by `;`) is imported by Unity with its `.meta` and compared with this loader on the items above. Matched on five avatars (seven FBX files) on 2026-11-28 (materials are not compared, as they are remapped to the package's materials) |
 
@@ -544,7 +546,7 @@ Assets/VirtualVessel/Avatar/
 ├─ Fbx/                         VirtualVessel.Avatar.Fbx ([5])
 │  └─ Plugins/x86_64/VirtualVessel.Model.Native.dll
 ├─ SpringBones/                 VirtualVessel.Avatar.SpringBones (SpringBoneChains, shared with Mmd/)
-└─ Vrchat/                      VirtualVessel.Avatar.Vrchat ([1][2][3])
+└─ Vrchat/                      VirtualVessel.Avatar.Vrchat ([1][2][3]; also UnityPackageMotions, motions from unitypackages, avatar detailed design 7.12)
 
 Packages/manifest.json          lilToon 2.4.1 (MIT; installed by UPM from Git tag 2.4.1; unmodified)
 ProjectSettings/lilToonSetting.json  lilToon's feature settings

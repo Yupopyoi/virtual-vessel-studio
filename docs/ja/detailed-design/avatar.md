@@ -539,14 +539,15 @@ VRMには、作者がアバターの使い方の条件を書く（アバター�
 
 ```text
 DataRoot/Motions/motion-<Id>/
-├─ motion.vmd / .vrma      モーションのファイル（zipの中のものは、その1つを取り出したもの）。拡張子は中身から決めた形式のもの
+├─ motion.vmd / .vrma      モーションのファイル（zipの中のものは、その1つを取り出したもの。unitypackageのものは、その1つのクリップをVRMアニメーションに直したもの）。拡張子は中身から決めた形式のもの
 └─ motion-profile.json     名前、使うか、元のファイルの名前、zipの名前、規約らしいファイルの名前、追加した日時（版1）
 ```
 
 - `IMotionLibrary`（`List`、`Get`、`AddAsync`、`Update`、`Delete`）は、方式設計6.31のとおり`CrudResult`で失敗を返し、扱いは呼ぶ側が決める。変更は`Changed`で知らせる（どのThreadからでも）。
-- 追加：`.vmd`、`.vrma`、またはそれらの入った`.zip`を選ぶ。`MotionFiles`がファイルを開き、形式（`IMotionFormat`。VMDは`VmdMotionFormat`、VRMアニメーションは`VrmaMotionFormat`）を、名前ではなく中身で見分けて、読めるモーションを選ぶ（2026-12-20にVRMAを追加。zipの読み込みはVMDの形式から`MotionFiles`へ移した）。カメラだけ、表情だけのVMDなど、標準のMMDの骨を1つも動かさないものは読めないものとして除く。読めるものがなければ`Invalid`。1つのファイルから登録するのは50個まで。
+- 追加：`.vmd`、`.vrma`、それらの入った`.zip`、または人型のアニメーションの入った`.unitypackage`を選ぶ（7.12。2026-12-20に追加）。`MotionFiles`がファイルを開き、形式（`IMotionFormat`。VMDは`VmdMotionFormat`、VRMアニメーションは`VrmaMotionFormat`）を、名前ではなく中身で見分けて、読めるモーションを選ぶ（2026-12-20にVRMAを追加。zipの読み込みはVMDの形式から`MotionFiles`へ移した）。カメラだけ、表情だけのVMDなど、標準のMMDの骨を1つも動かさないものは読めないものとして除く。読めるものがなければ`Invalid`。1つのファイルから登録するのは50個まで。
 - 写す前に、追加するモーションの数、除いたファイルの数、zipの中の規約らしいファイル（readme等）の名前を、呼ぶ側の`confirm`で利用者に見せる。モーションのファイルには利用条件が書かれていないため、作者の規約を確認するよう伝える（PMX、unitypackageと同じ）。断ったら何も写さない（`MotionAdded.Declined`）。
 - zipの中身は、ディスクに展開せず、モーションのファイルだけをメモリに読む。名前はMMDのモデルのzipと同じく、UTF-8かShift_JISとして読む（`VmdMotionFormat.DecodeZipName`をComposition Rootが渡す）。1つのVMD、VRMAは64MBまで、1つのzipから読むのは合わせて256MBまでで、宣言された大きさを信じずに読みながら数える。
+- unitypackageは、`IMotionPackage`（`UnityPackageMotions`、`Avatar.Vrchat`）が開く。Composition Rootが`MotionFiles`に渡し、`MotionFiles`は拡張子が合えば先にこれへ任せる。unitypackageの上限（VRChat向けアバターの読み込み詳細設計10章）の中で、Data Rootの`Cache`の中の専用のフォルダーへ展開し、読み終えたら消す。クリップは、VRMアニメーションのファイルとして返り、追加した`.vrma`と同じ確認を通る。規約らしいファイルは、zipと同じくパッケージの中のパスから探す（ライセンスのPDFやreadme）。
 - それぞれのモーションは、半分書いたものが一覧に出ないよう、隣の`.part`フォルダーへ書いてから名前を変える。IDの形をしたフォルダーだけを扱う。Profileの知らない項目は、書き換えても残す（CLAUDE.md 25章）。読めないProfileのモーションは一覧に出さない（消さない）。
 - 一覧は追加した順。ライブラリは、名前の変更（60文字まで）、使う・使わない、削除を受け付ける（画面にあるのは、使う・使わないと削除）。削除はアプリ内のコピーを消し、元のファイルは残る。流しているモーションも消せる（流すときにファイル全体を読み込み済みのため）。
 
@@ -850,6 +851,12 @@ DataRoot/Motions/motion-<Id>/
   - キーの間は、glTFの補間（LINEAR、STEP、CUBICSPLINE）のとおり。回転のLINEARは球面の線形補間。
   - 表情は、プリセット（happy、angry、sad、relaxed、surprised、aa、ih、ou、ee、oh、blink、blinkLeft、blinkRight）の節のglTFでのX位置を重さとして、トラッキングの顔の形へ対応させる（`VrmaConversion.Shapes`）。カスタムの表情と視線は使わない。
   - 長さは20分まで。
+- unitypackageの人型のアニメーションの読み込み（`UnityPackageMotions`、`Avatar.Vrchat`。2026-12-20、利用者の決定。Unityちゃんのものなど）：追加のときに一度だけ直し、VRMアニメーションとして持つ。再生ではFBXを読まない。
+  - 読むのは、`.meta`がUnityのHumanoidとして設定したFBX（`animationType: 3`で骨の対応があるもの）だけで、1つ64MBまで。単体のFBXは受け付けない（利用者の決定）。アニメーションは、モデルのPluginのアニメーションのAPI（VRChat向けアバターの読み込み詳細設計6.5）で、Unityの取り込みと同じく`.meta`の大きさで読む。
+  - クリップは、`.meta`の`clipAnimations`（名前、テイク、ファイルのフレームレートでの最初と最後のフレーム）。ないファイルは、テイクごとに1つのクリップとし、ファイルの名前を付ける。1秒未満のクリップは姿勢（2フレームの姿勢の集まりなど）なので除く（利用者の決定）。20分を超えるものは断る。1つのパッケージから50個まで。
+  - 骨は、`.meta`のHumanoidの対応を、Unityが節に付ける名前で引く。目と顎は顔のものなので除く。基準の姿勢は、`.meta`のskeleton（UnityのAvatarを作ったT姿勢）の節ごとの値を、ファイルの節の木に沿って置いたもの。古いパッケージはskeletonの親の名前を空にしているため。skeletonにない節は、ファイルの休みの姿勢のまま。
+  - フレームごと（クリップの最初のフレームから1秒に30回）に、節を取り出してモデルのRootの空間へ直す。骨の回転は、そこでの回転に基準の回転の逆を掛けたもの、腰の位置はそこでの位置。骨の基準の位置をVRMアニメーションの休みの姿勢（`MotionTracks`）とし、`VrmaMotionWriter`（`IMotionWriter`、`Avatar.Vrm`）がglTFとして書く。節ごとに親からの休みの位置と回転なし、親からの回転、腰の移動を書く。`VrmaMotionReader`で読み戻すと同じ回転になる。
+  - Unityちゃんのパッケージ（v1.4.0）からは21個のモーション（待機、ジャンプ、歩き、勝ちポーズなど）ができる。2フレームの姿勢と0.83秒の走りのクリップは除かれる。描画の確認で、VRMの見本の上でパッケージのとおりに動いた（2026-12-20）。パッケージのライセンスのPDFを規約として見せる。Unityちゃんのライセンスの確認は利用者が行う。
 - 再生（`MotionPlayer`）：
   - モーションの骨を、`AvatarController`が設定した上に設定する。骨の回転は、全体の向き×ポーズの回転。アバターにない骨は飛ばす。
   - 位置は、アバターの身長とモーションの身長（標準のMMDのモデル、1.6 m）の比で伸び縮みさせる。モーションが腰の高さを持つとき（VRMA）は、腰の高さの比にする。体の割合が違うアバターでも足が床に着くためである。腰は「全体の位置＋全体の向き×（基準の腰＋ずれ）」。移動はそのまま動かす（利用者の決定、2026-12-19）。デスクトップマスコットの窓から出ることがある。
@@ -971,7 +978,7 @@ public sealed class AvatarSettings
 - 登録したモデルは、利用者のData Rootの中だけに置き、外へ送らない。
 - モデルのライセンス（6.4）を利用者に見せる。条件の判断は利用者が行う。
 - ライセンスのURLは、`https`のURLだけを、利用者の操作で開く。
-- モーションのファイル（VMD、VRMA、zip）も信頼できない入力である（6.9、7.12）。大きさ、個数、長さに上限を持ち、個数はファイルの大きさと照らしてから解析させる。VRMAのバイナリ部分は範囲を確かめながら自前で読む。zipは展開せず、モーションのファイルだけを、読みながら大きさを数えて読む。モーションは利用者のData Rootの中だけに置き、外へ送らない。
+- モーションのファイル（VMD、VRMA、zip）も信頼できない入力である（6.9、7.12）。大きさ、個数、長さに上限を持ち、個数はファイルの大きさと照らしてから解析させる。VRMAのバイナリ部分は範囲を確かめながら自前で読む。zipは展開せず、モーションのファイルだけを、読みながら大きさを数えて読む。unitypackageは、アバターと同じく展開し（VRChat向けアバターの読み込み詳細設計13章）、読み終えたらフォルダーを消す。中身は人型のFBXとその`.meta`だけを、メモリーの上限を付けたPluginで読み、何も実行しない。モーションは利用者のData Rootの中だけに置き、外へ送らない。
 
 ---
 
@@ -1001,7 +1008,7 @@ public sealed class AvatarSettings
 
 腕どうしと腰の当たり、手の置き場所のTest（2026-12-08）：`ArmClearanceTests`（EditMode。交差した前腕は片方がもう片方の前を通り、カメラからは同じに見える、前側の腕は肩から前へ出て前腕は横を向いたまま、後ろの手は前の腕の下に入る、組んだ手は離さない、広いスカートへ垂れる手は肘で横へ出し奥行きでは回さない、スカートの前に入る手は前へ出す、出す向きは別の面がはっきり近くなるまで保つ、腰と太ももは隙間なく積んだ帯で測りスカートとともに広がる）、`ArmPlacementTests`（EditMode。組んだ腕の手をアバターの体の同じ割合の所へ置く、組んだ前腕は胸の前に置き、前の腕はさらに前で、前の腕は少しの差では入れ替わらない、近い両手はアバターの手のひらで人と同じ数だけ離れ、前腕で同じ数だけ前に出て、前へは戻らない、体から離れた腕・トラッキングされていない腕・真っすぐ垂らした腕はそのまま、近さは15cmから5cmへなめらかに効く、届かせる計算は骨の長さを保ちヒントの側へ曲げる、手首を動かすと腕は肘の曲がる向きを保ってそこへ伸び手は向きを保つ、手のひらは手から中指の付け根まで）、`ArmContactTests`（EditMode。胸の前を横切る前腕は腕組み、肘を横に出し手首が腰にあれば腰に手、垂らした腕と前へ伸ばした腕はどちらでもない、見えない手は腕組みで腕を握り、腰に当てた手は見えていても手のひらを体へ向けて指を伸ばす。指の向きはトラッキングを保つが上は向けない。腕組みの見えている手はトラッキングした向きと指を保つ）、`VrmLoaderTests.Body_KeepsTheArmsOutOfTheHeadAndTorso`（3体のモデルの腰の帯を記録に出す）。
 
-おまかせの動きのTest（2026-12-19）：`VmdMotionTests`（EditMode。Testの中で書いた小さなVMDを読み、MMDの空間からUnityの空間とメートルへ、A姿勢の腕がT姿勢へ、足ＩＫ、表情の線形の補間、IKを切ったキー。VMDでないファイル、個数を偽った骨のキーを断り、任意の部分の偽りはそこから先を除く。全角の名前、補間曲線、後ろのキーの曲線、親の回転が子に伝わる、知らない表情だけなら顔なし、長すぎるものを断る、標準の骨を動かさないファイルを除く、zipからVMDと規約らしいファイルの名前）、`MotionPlayerTests`（EditMode。根の向きで骨が回る、腰が根とともに動き身長で伸び縮みする、届かせる脚は足首を目標に置き膝が前へ曲がる、届かせない脚は骨の回転、届かない目標へ伸ばす、顔の形、顔なしの時々のしっかりした笑顔とまばたき、頭が向きを変えても目が見る人へ戻る）、`MotionLibraryTests`（EditMode。zipの読めるものを登録し除いた数と規約のファイルを返す、写す前に尋ね断れば何も残らない、読めないファイルとほかの形式を断る、名前・使うか・削除、知らない項目を残す。順番：使うものを順に流し前の最後のポーズから混ぜる、何も使わなければ流さず一覧を毎Frame読まない、読めないものを除く、同じものを続けない、立ち待機を最初とモーションの間と何も使わない間に流す）、`BuiltInMotionsTests`（EditMode。付けたモーションがシステムの言語の名前で加わり流せる、1度だけ加え消したものは戻らない、一覧から加えたものとフォルダーの外のファイルを除く、ライブラリがなければ何もしない）、`StandingIdleTests`（EditMode。なめらかに動き続けて立ち待機どうしが継ぎ目なくつながる、重心が左右の足へ移り足は動かず腕は体の前に下がる、頭は時々見回し正面を向く時間も多い、間の長さ）、`AvatarCardPanelTests`（UIのPlayMode。ライブラリがなければ隠す、一覧とスイッチ、追加の前に規約とreadmeの名前を見せる）、`RenderProbeOptionsTests`（VMDを渡すとおまかせの動きとして描く、`idle`で立ち待機を描く）。2026-12-20に`VrmaMotionTests`（EditMode。Testの中で書いた小さなVRMAを読み、glTFで左腕を上げると、アバターの左腕が上を向く、親の回転が子へ伝わり、名前のない骨が親に従う、腰の移動を休みの姿勢から測り腰の高さを持つ、表情の重さ、STEPの補間、VRMAでないファイル、範囲を越えるアクセサー、途中で切れたファイルを断る、`MotionFiles`がVMDとVRMAを中身で見分ける、腰の高さによる伸び縮み、人型の親子）を加えた。
+おまかせの動きのTest（2026-12-19）：`VmdMotionTests`（EditMode。Testの中で書いた小さなVMDを読み、MMDの空間からUnityの空間とメートルへ、A姿勢の腕がT姿勢へ、足ＩＫ、表情の線形の補間、IKを切ったキー。VMDでないファイル、個数を偽った骨のキーを断り、任意の部分の偽りはそこから先を除く。全角の名前、補間曲線、後ろのキーの曲線、親の回転が子に伝わる、知らない表情だけなら顔なし、長すぎるものを断る、標準の骨を動かさないファイルを除く、zipからVMDと規約らしいファイルの名前）、`MotionPlayerTests`（EditMode。根の向きで骨が回る、腰が根とともに動き身長で伸び縮みする、届かせる脚は足首を目標に置き膝が前へ曲がる、届かせない脚は骨の回転、届かない目標へ伸ばす、顔の形、顔なしの時々のしっかりした笑顔とまばたき、頭が向きを変えても目が見る人へ戻る）、`MotionLibraryTests`（EditMode。zipの読めるものを登録し除いた数と規約のファイルを返す、写す前に尋ね断れば何も残らない、読めないファイルとほかの形式を断る、名前・使うか・削除、知らない項目を残す。順番：使うものを順に流し前の最後のポーズから混ぜる、何も使わなければ流さず一覧を毎Frame読まない、読めないものを除く、同じものを続けない、立ち待機を最初とモーションの間と何も使わない間に流す）、`BuiltInMotionsTests`（EditMode。付けたモーションがシステムの言語の名前で加わり流せる、1度だけ加え消したものは戻らない、一覧から加えたものとフォルダーの外のファイルを除く、ライブラリがなければ何もしない）、`StandingIdleTests`（EditMode。なめらかに動き続けて立ち待機どうしが継ぎ目なくつながる、重心が左右の足へ移り足は動かず腕は体の前に下がる、頭は時々見回し正面を向く時間も多い、間の長さ）、`AvatarCardPanelTests`（UIのPlayMode。ライブラリがなければ隠す、一覧とスイッチ、追加の前に規約とreadmeの名前を見せる）、`RenderProbeOptionsTests`（VMDを渡すとおまかせの動きとして描く、`idle`で立ち待機を描く）。2026-12-20に`VrmaMotionTests`（EditMode。Testの中で書いた小さなVRMAを読み、glTFで左腕を上げると、アバターの左腕が上を向く、親の回転が子へ伝わり、名前のない骨が親に従う、腰の移動を休みの姿勢から測り腰の高さを持つ、表情の重さ、STEPの補間、VRMAでないファイル、範囲を越えるアクセサー、途中で切れたファイルを断る、`MotionFiles`がVMDとVRMAを中身で見分ける、腰の高さによる伸び縮み、人型の親子）を加えた。同じく2026-12-20に、`VrmaMotionWriterTests`（EditMode。書いた回転が同じに読み戻せる、腰の移動と高さを保つ、除いた骨がファイルで一番近い祖先から下がる、骨のVRMでの名前）、`UnityPackageMotionsTests`（EditMode。Testの中で、テスト用の骨格のFBXと、skeletonに親の名前のないHumanoidの`.meta`でパッケージを書き、テイクが`.meta`のT姿勢からの回転、腰の上がり、休みの位置になる、1秒未満のクリップを除く、後から始まるクリップ、Humanoidでないモデルからは何もできない、規約のためのパスと、展開したファイルを消すこと、パッケージでないファイルを断る、VRMアニメーションとして読み戻せる、骨の対応とクリップの純粋関数）、`MotionLibraryTests`（パッケージを読み役が開き、zipと同じく持つ）、`FbxAnimationTests`（EditMode。節、フレームレート、テイク、腕と腰の取り出し、FBXでないバイトを断る、破棄の後の取り出し）を加えた。
 
 段階5で作ったTest：`AvatarBodyTests`（EditMode。腕を横、下、前へ、肘を前や上へ曲げる、鏡写し、胴の傾きと上限、肩の上がり方、見えない腕、見失った腕を保ってから下ろす（2026-12-09から最後の形による：下に垂らした腕、横に出た腕、組んだ腕）、手首が隠れても前腕の曲がりを保つ、Trackingがないときの基準の姿勢、`AvatarController`と首）、`AvatarRecordingTests`（EditMode、Explicit。開発者の記録で）、`VrmLoaderTests.Body_PointsTheModelsOwnArms_AndAppliesWithinItsBudget`（実際のモデルで、腕と前腕の骨が観測の向きを向くこと、適用の時間）。
 
@@ -1064,7 +1071,8 @@ Assets/VirtualVessel/Avatar/
 │  ├─ Outfits/              衣装（アバターの衣装詳細設計）
 │  ├─ Pose/                 AvatarRestPose, HeadPose, PoseRetargeting, BodyTarget, ArmSide, AvatarBodyShape, ArmClearance, ArmPlacement, ArmContact, PoseChain, PlacedPart, HandRetargeting,
 │  │                        FingerPose, FingerRetargeting, FingerTuning, FingerSmoothing
-│  ├─ Motion/               HumanPose, HumanMotion, MotionPlayer, MotionFace, IMotionFormat, MotionFiles, MotionLibrary, MotionShuffle, AutoMotion（おまかせの動き、6.9、7.12）
+│  ├─ Motion/               HumanPose, HumanMotion, MotionPlayer, MotionFace, IMotionFormat, IMotionPackage, MotionFiles, MotionLibrary, MotionShuffle, AutoMotion（おまかせの動き、6.9、7.12）、
+│  │                        MotionTracks, IMotionWriter（追加のときに直すモーション）
 │  ├─ Expression/           ExpressionCurve, ExpressionMapping, FaceFeatures, ExpressionController, ExpressionSignal, FaceTarget, FaceTuning, FacePart, FacePartProfile
 │  └─ Runtime/              AvatarController, FaceMotion, BodyMotion, HandMotion, ClearanceMotion, AddedTurnMotion, SteadyMotion, MotionTiming,
 │                           ObservationClock, FrameClock, ShakeMeter
@@ -1074,7 +1082,7 @@ Assets/VirtualVessel/Avatar/
 │  ├─ VrmAvatarRig.cs       Control RigによるIAvatarRig
 │  ├─ VrmAvatarExpressions.cs
 │  ├─ VrmLicense.cs         VRMのメタ情報からAvatarLicenseへ（純粋関数）
-│  └─ VrmaMotion.cs, VrmaMotionFormat.cs  VRMアニメーションの読み込み（7.12）
+│  └─ VrmaMotion.cs, VrmaMotionFormat.cs, VrmaMotionWriter.cs  VRMアニメーションの読み書き（7.12）
 ├─ SpringBones/, Vrchat/, UnityAssets/, Fbx/   VRChat向けアバターの読み込み詳細設計16章
 ├─ Mmd/                                       MMDのアバターの読み込み詳細設計。VmdMotionReader、VmdMotionFormat（VMDの読み込み、7.12）もここ
 └─ Tests/
@@ -1082,7 +1090,7 @@ Assets/VirtualVessel/Avatar/
    └─ PlayMode/
 ```
 
-- 参照：Core、Diagnostics、ProjectData、Tracking（段階4から）。VRMのAssemblyは、Avatarと、UniVRM（`UniGLTF`、`UniGLTF.Utils`、`UniHumanoid`、`VRM10`、`VrmLib`）を参照する。Composition Root（Application）が`VrmAvatarLoader`、`VrchatAvatarLoader`（`avatar-vrchat-import.md`）、`MmdAvatarLoader`（`avatar-mmd-import.md`）を作り、`AvatarLoaders`にまとめて`AvatarService`へ渡す。同じく、`VmdMotionFormat`と`VrmaMotionFormat`をまとめた`MotionFiles`と`MotionLibrary`（`DataRoot/Motions`）から`AutoMotion`を作って渡す。VRMのAssemblyは、表情の形のためにTrackingも参照する（2026-12-20）。
+- 参照：Core、Diagnostics、ProjectData、Tracking（段階4から）。VRMのAssemblyは、Avatarと、UniVRM（`UniGLTF`、`UniGLTF.Utils`、`UniHumanoid`、`VRM10`、`VrmLib`）を参照する。Composition Root（Application）が`VrmAvatarLoader`、`VrchatAvatarLoader`（`avatar-vrchat-import.md`）、`MmdAvatarLoader`（`avatar-mmd-import.md`）を作り、`AvatarLoaders`にまとめて`AvatarService`へ渡す。同じく、`VmdMotionFormat`と`VrmaMotionFormat`、unitypackageのための`UnityPackageMotions`（`VrmaMotionWriter`を持つ）をまとめた`MotionFiles`と`MotionLibrary`（`DataRoot/Motions`）から`AutoMotion`を作って渡す。VRMのAssemblyは、表情の形のためにTrackingも参照する（2026-12-20）。
 - UniVRMは、UPMのGitのURLで、版のTagを固定して導入した（v0.131.4。`https://github.com/vrm-c/UniVRM.git?path=/Packages/UniGLTF#v0.131.4`と`...?path=/Packages/VRM10#v0.131.4`）。`packages-lock.json`がCommit（`efd20f6`）を固定する。Unity 6.6で動くことを確かめた。ライセンスはMIT。SBOMに`com.vrmc.gltf`、`com.vrmc.vrm`と、依存する`com.unity.mathematics`を記録した。リポジトリのCheckは、GitのPackageの版をTagから読み、Tagのないものを誤りとする。
 - 実行時に読み込むモデルのMaterialは、UniVRMがShaderを名前で探す。そのため、MToon 1.0（URP）、UniUnlit、URP Litを、Graphics Settingsの常に含めるShaderに入れた。配布物のライセンスには、UniVRMの`LICENSE.txt`（`tools/release/licenses`）とUniGLTFの`LICENSE.md`を入れる。
 
