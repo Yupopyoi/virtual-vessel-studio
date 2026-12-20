@@ -1090,7 +1090,7 @@
         "setup.avatar.motions.remove.title": "Remove this motion?",
         "setup.avatar.motions.remove.body": "Removes the app's copy of \"{name}\". The original file stays.",
         "setup.avatar.motions.filetitle": "Choose a motion file",
-        "setup.avatar.motions.filter": "Motions (VMD, VRMA, zip)",
+        "setup.avatar.motions.filter": "Motions (VMD, VRMA, zip, unitypackage)",
         "setup.avatar.motions.confirm.title": "Add the motions?",
         "setup.avatar.motions.confirm.body": "Adds {count} motions. Motion files do not state their conditions of use. Be sure to check the author's terms of use.",
         "setup.avatar.motions.confirm.skipped": "{count} files that cannot be read (such as camera-only or face-only motions) are not added.",

@@ -1090,7 +1090,7 @@
         "setup.avatar.motions.remove.title": "このモーションを削除しますか？",
         "setup.avatar.motions.remove.body": "「{name}」のアプリ内へのコピーを削除します。元のファイルは残ります",
         "setup.avatar.motions.filetitle": "モーションのファイルを選択",
-        "setup.avatar.motions.filter": "モーション（VMD、VRMA、zip）",
+        "setup.avatar.motions.filter": "モーション（VMD、VRMA、zip、unitypackage）",
         "setup.avatar.motions.confirm.title": "モーションを追加しますか？",
         "setup.avatar.motions.confirm.body": "モーションを {count} 個追加します。モーションのファイルには利用条件が書かれていません。作者の利用規約を必ず確認してください。",
         "setup.avatar.motions.confirm.skipped": "読み込めないファイル {count} 個（カメラや表情だけのモーション等）は追加しません。",
