@@ -82,7 +82,7 @@ namespace VirtualVessel.Avatar.Vrchat
                     ModelImporterSettings settings = HumanoidSettings(asset);
                     if (settings != null)
                     {
-                        motions.AddRange(Convert(File.ReadAllBytes(asset.BodyFile), settings, _maxMotions - motions.Count, cancellationToken));
+                        motions.AddRange(Convert(File.ReadAllBytes(asset.BodyFile), Path.GetFileNameWithoutExtension(asset.PathName), settings, _maxMotions - motions.Count, cancellationToken));
                     }
                 }
 
@@ -100,7 +100,7 @@ namespace VirtualVessel.Avatar.Vrchat
         /// A file the plugin cannot read gives none. Clips shorter than <see cref="ShortestSeconds"/> or longer
         /// than <see cref="LongestSeconds"/> are left out.
         /// </summary>
-        internal List<MotionFile> Convert(byte[] fbx, ModelImporterSettings settings, int maxCount, CancellationToken cancellationToken)
+        internal List<MotionFile> Convert(byte[] fbx, string fileName, ModelImporterSettings settings, int maxCount, CancellationToken cancellationToken)
         {
             var motions = new List<MotionFile>();
             FbxAnimation animation;
@@ -124,7 +124,7 @@ namespace VirtualVessel.Avatar.Vrchat
 
                 (Quaternion[] referenceRotations, Vector3[] referencePositions) = ReferenceLocals(animation.Nodes, settings.Skeleton);
                 double frameRate = animation.FrameRate > 0 ? animation.FrameRate : HumanMotion.FramesPerSecond;
-                foreach ((ModelClip clip, int take) in ClipsOf(settings.Clips, animation.Takes, frameRate))
+                foreach ((ModelClip clip, int take) in ClipsOf(settings.Clips, animation.Takes, frameRate, fileName))
                 {
                     cancellationToken.ThrowIfCancellationRequested();
                     double start = clip.FirstFrame / frameRate;
@@ -235,16 +235,18 @@ namespace VirtualVessel.Avatar.Vrchat
 
         /// <summary>
         /// The clips to read, each with its take's index: the .meta's clips whose take the file has (a file of
-        /// one take takes any), or, when the .meta keeps Unity's default, a clip per take spanning it. Pure.
+        /// one take takes any), or, when the .meta keeps Unity's default, a clip per take spanning it, named after
+        /// the file, as tools name a take "Take 001". Pure.
         /// </summary>
-        internal static IReadOnlyList<(ModelClip Clip, int Take)> ClipsOf(IReadOnlyList<ModelClip> clips, IReadOnlyList<FbxTake> takes, double frameRate)
+        internal static IReadOnlyList<(ModelClip Clip, int Take)> ClipsOf(IReadOnlyList<ModelClip> clips, IReadOnlyList<FbxTake> takes, double frameRate, string fileName)
         {
             var result = new List<(ModelClip, int)>();
             if (clips.Count == 0)
             {
                 for (int t = 0; t < takes.Count; t++)
                 {
-                    result.Add((new ModelClip(takes[t].Name, takes[t].Name, (float)(takes[t].Begin * frameRate), (float)(takes[t].End * frameRate), false), t));
+                    string name = takes.Count == 1 ? fileName : fileName + " " + takes[t].Name;
+                    result.Add((new ModelClip(name, takes[t].Name, (float)(takes[t].Begin * frameRate), (float)(takes[t].End * frameRate), false), t));
                 }
 
                 return result;

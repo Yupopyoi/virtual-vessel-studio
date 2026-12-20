@@ -129,7 +129,7 @@ namespace VirtualVessel.Avatar.Tests
             var writer = new KeepingWriter();
             MotionSource source = new UnityPackageMotions(writer, Cache).Open(WritePackage(ModelMeta()), CancellationToken.None);
 
-            Assert.That(source.Motions.Select(m => m.Name), Is.EqualTo(new[] { "Take 001.vrma" }));
+            Assert.That(source.Motions.Select(m => m.Name), Is.EqualTo(new[] { "test-rig.vrma" }));
             MotionTracks tracks = writer.Written.Single();
             Assert.That(tracks.FrameCount, Is.EqualTo(31));
 
@@ -165,7 +165,7 @@ namespace VirtualVessel.Avatar.Tests
             UnityPackageMotions motions = new UnityPackageMotions(writer, Cache);
             var settings = ModelImporterSettings.Parse(UnityYaml.ParseSingle(ModelMeta(clips: Clip("Late", 15, 45)), UnityYamlLimits.Default));
 
-            List<MotionFile> files = motions.Convert(File.ReadAllBytes(Fbx), settings, 10, CancellationToken.None);
+            List<MotionFile> files = motions.Convert(File.ReadAllBytes(Fbx), "test-rig", settings, 10, CancellationToken.None);
 
             Assert.That(files, Has.Count.EqualTo(1));
             Assert.That(TurnOf(writer.Written.Single(), 0, AvatarBone.LeftUpperArm), Is.EqualTo(15f).Within(AngleTolerance));
@@ -235,15 +235,15 @@ namespace VirtualVessel.Avatar.Tests
         }
 
         [Test]
-        public void ClipsOf_WithoutClipsGivesAClipPerTake_AndAFileOfOneTakeServesAnyTakeName()
+        public void ClipsOf_WithoutClipsGivesAClipPerTakeNamedAfterTheFile_AndAFileOfOneTakeServesAnyTakeName()
         {
             var takes = new[] { new FbxTake("A", -1.0 / 30.0, 2.0), new FbxTake("B", 0.0, 1.0) };
 
-            IReadOnlyList<(ModelClip Clip, int Take)> perTake = UnityPackageMotions.ClipsOf(Array.Empty<ModelClip>(), takes, 30.0);
+            IReadOnlyList<(ModelClip Clip, int Take)> perTake = UnityPackageMotions.ClipsOf(Array.Empty<ModelClip>(), takes, 30.0, "Dance");
             IReadOnlyList<(ModelClip Clip, int Take)> named = UnityPackageMotions.ClipsOf(
-                new[] { new ModelClip("Wave", "Other", 1f, 60f, true) }, takes.Take(1).ToList(), 30.0);
+                new[] { new ModelClip("Wave", "Other", 1f, 60f, true) }, takes.Take(1).ToList(), 30.0, "Dance");
 
-            Assert.That(perTake.Select(c => (c.Clip.Name, c.Take, c.Clip.FirstFrame, c.Clip.LastFrame)), Is.EqualTo(new[] { ("A", 0, -1f, 60f), ("B", 1, 0f, 30f) }));
+            Assert.That(perTake.Select(c => (c.Clip.Name, c.Take, c.Clip.FirstFrame, c.Clip.LastFrame)), Is.EqualTo(new[] { ("Dance A", 0, -1f, 60f), ("Dance B", 1, 0f, 30f) }));
             Assert.That(named.Select(c => (c.Clip.Name, c.Take)), Is.EqualTo(new[] { ("Wave", 0) }));
         }
     }
