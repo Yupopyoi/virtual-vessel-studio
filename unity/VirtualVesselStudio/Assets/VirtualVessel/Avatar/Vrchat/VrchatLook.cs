@@ -10,10 +10,11 @@ namespace VirtualVessel.Avatar.Vrchat
     /// <summary>An image of the package as the material uses it: its bytes and the import settings of its .meta.</summary>
     public sealed class TextureData
     {
-        public TextureData(string name, byte[] bytes, bool linear, TextureWrapMode wrapU, TextureWrapMode wrapV, FilterMode filter)
+        public TextureData(string name, byte[] bytes, bool linear, TextureWrapMode wrapU, TextureWrapMode wrapV, FilterMode filter, (int Width, int Height, byte[] Rgba)? pixels = null)
         {
             Name = name;
             Bytes = bytes;
+            Pixels = pixels;
             Linear = linear;
             WrapU = wrapU;
             WrapV = wrapV;
@@ -22,8 +23,11 @@ namespace VirtualVessel.Avatar.Vrchat
 
         public string Name { get; }
 
-        /// <summary>PNG or JPEG bytes.</summary>
+        /// <summary>PNG or JPEG bytes; null for an image read here (<see cref="Pixels"/>).</summary>
         public byte[] Bytes { get; }
+
+        /// <summary>The pixels of an image Unity cannot read itself (TGA), bottom row first; null for PNG and JPEG.</summary>
+        public (int Width, int Height, byte[] Rgba)? Pixels { get; }
 
         /// <summary>Not sRGB: a normal map or a mask whose .meta turns sRGB off.</summary>
         public bool Linear { get; }
@@ -136,8 +140,8 @@ namespace VirtualVessel.Avatar.Vrchat
             foreach (KeyValuePair<string, TextureData> pair in prepared.Textures)
             {
                 TextureData data = pair.Value;
-                var texture = new Texture2D(2, 2, TextureFormat.RGBA32, mipChain: true, linear: data.Linear) { name = data.Name };
-                if (ImageConversion.LoadImage(texture, data.Bytes, markNonReadable: true))
+                var texture = new Texture2D(data.Pixels?.Width ?? 2, data.Pixels?.Height ?? 2, TextureFormat.RGBA32, mipChain: true, linear: data.Linear) { name = data.Name };
+                if (Fill(texture, data))
                 {
                     texture.wrapModeU = data.WrapU;
                     texture.wrapModeV = data.WrapV;
@@ -230,6 +234,25 @@ namespace VirtualVessel.Avatar.Vrchat
             }
         }
 
+        /// <summary>The image types read: PNG and JPEG by Unity, TGA here (detailed design 6.10); PSD is not.</summary>
+        public static bool IsReadableImage(string extension)
+        {
+            return extension == ".png" || extension == ".jpg" || extension == ".jpeg" || extension == ".tga";
+        }
+
+        private static bool Fill(Texture2D texture, TextureData data)
+        {
+            if (data.Pixels is (int, int, byte[] rgba))
+            {
+                // Level 0 only; Apply builds the rest of the mip chain.
+                texture.SetPixelData(rgba, 0);
+                texture.Apply(updateMipmaps: true, makeNoLongerReadable: true);
+                return true;
+            }
+
+            return ImageConversion.LoadImage(texture, data.Bytes, markNonReadable: true);
+        }
+
         private static TextureData ReadTexture(IReadOnlyDictionary<string, UnityAsset> assets, string guid)
         {
             if (!assets.TryGetValue(guid, out UnityAsset asset) || asset.BodyFile == null || asset.BodyLength > MaxTextureBytes)
@@ -237,8 +260,8 @@ namespace VirtualVessel.Avatar.Vrchat
                 return null;
             }
 
-            // PNG and JPEG only (detailed design 1); PSD and TGA are reported as unreadable.
-            if (asset.Extension != ".png" && asset.Extension != ".jpg" && asset.Extension != ".jpeg")
+            // PSD is reported as unreadable (detailed design 1).
+            if (!IsReadableImage(asset.Extension))
             {
                 return null;
             }
@@ -254,7 +277,15 @@ namespace VirtualVessel.Avatar.Vrchat
             }
 
             (bool linear, TextureWrapMode wrapU, TextureWrapMode wrapV, FilterMode filter) = ImportSettings(meta);
-            return new TextureData(Path.GetFileNameWithoutExtension(asset.PathName), File.ReadAllBytes(asset.BodyFile), linear, wrapU, wrapV, filter);
+            byte[] bytes = File.ReadAllBytes(asset.BodyFile);
+            if (asset.Extension == ".tga")
+            {
+                // Decoded here, off the main thread; an image that does not decode is left out like a missing one.
+                (int Width, int Height, byte[] Rgba)? pixels = TgaImage.Decode(bytes);
+                return pixels == null ? null : new TextureData(Path.GetFileNameWithoutExtension(asset.PathName), null, linear, wrapU, wrapV, filter, pixels);
+            }
+
+            return new TextureData(Path.GetFileNameWithoutExtension(asset.PathName), bytes, linear, wrapU, wrapV, filter);
         }
 
         private static TextureWrapMode Wrap(long axis, long both)

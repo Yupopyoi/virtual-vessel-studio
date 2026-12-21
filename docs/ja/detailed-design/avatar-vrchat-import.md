@@ -11,13 +11,14 @@
 - 人の骨の対応、口の形、瞬き、視線、表情の候補、揺れもの（PhysBone → SpringBone）
 - 見た目の記述と見た目の設定（lilToon、MToon、VRChatの標準に近いもの。Poiyomiは近似）
 - 最初から入っている衣装の出し入れ（メッシュの表示の選択）
+- アバター設定がなく、人型のモデルを見せるプレハブだけのパッケージ（Unityちゃん等。6.2、6.8）
 
 次は本書の対象外とし、後続の設計で扱う。
 
 - 別売りの衣装の着せ替え（Modular Avatar等）
 - VRChatのメニューのギミック、Contacts、Animatorの再現
 - unitypackageのないFBX単体のアバターの、骨の対応の自動推定（FBXの読み込みの部品は本書で作る）
-- PSD、TGA等、PNGとJPEG以外の画像
+- PSDの画像
 
 関連する方式設計：7.2〜7.4、7.11〜7.15、6.9〜6.11 Data Root
 
@@ -95,6 +96,9 @@ flowchart LR
 | `UnityFileId` | [4] | Static Class | ModelImporterの番号の計算（XXH64、6.4）。`Xxh64`は自前の実装 |
 | `ModelImporterSettings` | [4] | Class | FBXの`.meta`：`humanDescription`（骨の対応）、`globalScale`、`useFileScale`、`bakeAxisConversion`、`externalObjects`（マテリアルの差し替え）等 |
 | `PrefabResolver` | [4] | Class | プレハブを開き、入れ子のプレハブ（`PrefabInstance`、`m_Modifications`、`stripped`）を解いて、Objectの木を作る |
+| `ModelPrefab`、`FaceShapeGuess` | [2] | Static Class | アバター設定がなく、人型のモデルを見せるプレハブ（6.2）：そのモデル、展開して保存したプレハブの値（着せ替えと共通の`UnpackedPrefab`で）、BlendShapeの名前から推測した顔（6.8）。パッケージのファイルを読むほかは純粋 |
+| `ModelScenePaths` | [2] | Class | モデルの根より下の各Nodeのパスと、Unityが付けるFile ID。モデルから組み立てるアバターと着せ替えで共通。純粋 |
+| `TgaImage` | [3] | Static Class | TGAの画像を読む（6.10）。純粋 |
 | `VrchatAvatarReader` | [2] | Static Class | プレハブからVRChatのアバター設定を探し、下の3つの読み取りを組み合わせて`VrchatAvatarDescription`と報告（`AvatarImportReport`）を作る。報告の組み立て（`BuildReport`）は純粋関数 |
 | `VrchatDescriptor` | [2] | Static Class | アバター設定とHumanoidの対応の読み取り：骨（あごを除く）、口、瞬き、目、表情の候補の数 |
 | `VrchatComponents` | [2] | Static Class | 部品の読み取り：PhysBone、コライダー、コンストレイント、Contacts、ほかの道具の部品 |
@@ -222,7 +226,8 @@ DataRoot/Avatars/<AvatarId>/
 2. 確かめる：大きさの上限（既定2GB）、先頭がgzipの印（`1F 8B`）であること。
 3. 一時Folderへコピーし、SHA-256で重複を確かめる（今と同じ）。
 4. 中身を読む（`UnityPackageReader`、別のThread）。VRChatのアバター設定を持つプレハブを探す。
-   - 1つもなければ「VRChat向けのアバターが入っていません」で止める。
+   - 1つもなければ、アバター設定がなく、Unity Humanoidとして設定したモデルを見せるプレハブを代わりに探す（`ModelPrefab`。利用者の決定、2026-12-20。Unityちゃん等、unitypackageで配られる人型のモデルをアバターにできるようにするため）。モデルは、Prefab Instanceが見せるもの、または、古いUnityのように展開して保存したプレハブ（Unityちゃんのもの）では、そのSkinned Mesh Rendererが描くもの（`UnpackedPrefab.FindModel`。着せ替えと共通）。モデルのメッシュを変形させずに描くだけのプレハブ（Unityちゃんの`BoxUnityChan`）は、アバターではない。アバター設定がないパッケージのときだけ探すので、アバターのパッケージの服や小物（これも人型のモデルが多い）を選ばせることはない。Rendererの多いプレハブ、次にパッケージの上の階層に近いものを先に置く。
+   - どちらもなければ「VRChat向けのアバターが入っていません」で止める。
    - 複数あれば、利用者に選ばせる（`choose`）。Questの代わり（`fallback`等）とPCの両方が入っている作品が多い。名前にQuest、fallback、mobileを含むものは、一覧の後ろに置く。
 5. 選んだアバターを実際に組み立てて確かめる（8.2）。必須の骨（`avatar.md` 8.2）がそろっていること。読めるもの・読めないものの一覧（`AvatarImportReport`）を作る。
 6. 確認のダイアログで、名前、読めないもの、規約の注意（6.13）を見せる。
@@ -233,6 +238,7 @@ DataRoot/Avatars/<AvatarId>/
 - FBXの`.meta`の`humanDescription.human`（`boneName` → `humanName`）から、`AvatarBone`への対応を作る。`humanName`はUnity Humanoidの名前で、`AvatarBone`と同じ並びである。
 - `humanDescription.skeleton`（各骨の基準の位置と回転）を、基準の姿勢とする。Unityが`Avatar`を作るときと同じである。
 - 正規化：基準の姿勢でどの骨の回転も単位になる空間で`SetRotation`を受け、骨ごとの軸の違いをLoaderの中で吸収する（`avatar.md` 5.2。VRMではUniVRMのControl Rigがしていること）。
+- 古い`.meta`（Unityちゃんのもの）は、skeletonの`parentName`が空である。このときは親をFBXの木から取り（`VrchatReferencePose.Rotations`の`parentOf`）、回転はskeletonから取る。
 - あご（`Jaw`）は使わない。作者が前髪等を割り当てる誤りがよくあるため（決定記録）。
 - 必須の骨がない、`humanDescription`がない（Genericのモデル）ときは、登録しない（12章）。
 
@@ -297,9 +303,11 @@ Mesh       :  "Type:Mesh-><メッシュの名前>" + 衝突の番号
 | Poiyomi | ロック済みのシェーダー（パッケージの中の`.shader`の名前が`Poiyomi`で始まる）、または`_Poi`で始まるプロパティ | 色、画像、影の色、リム、輪郭線、Cullを、lilToonへ近似する。完全には同じにならない |
 | Unityの標準 | 組み込みのシェーダー（`0000000000000000f000000000000000`、fileId 46等） | 色と画像だけ、影の弱いlilToon |
 | MToon | MToonのGUIDまたはプロパティ | MToonのまま（VRMと同じ） |
+| Unityちゃんトゥーンシェーダー | `_utsVersion`のプロパティ、または`_BaseColor_Step`と`_ShadeColor_Step`の両方（2.0.7より前のUTS2） | lilToonへ近似する（`UnityChanToonLook`）。主な色と画像、1影と2影をlilToonの2つの影として同じ段と幅で（どちらもハーフランバートで段を付ける）、`_Use_BaseAs1st`のときは影を主な画像に重ね、輪郭線（幅はミリメートル → lilToonのセンチメートル）、Cull、切り抜き。リムライト、ハイカラー、天使の輪は写さない。シェーダー自体は別配布で、Unityちゃんのパッケージには入っていない。UTS互換のシェーダーを同梱するのは後の提案とする（利用者の決定、2026-12-20） |
 | 不明 | 上のどれでもない | `_MainTex`と`_Color`があれば使い、影の弱いlilToon。なければ灰色。読めないものの一覧に出す |
 
 - シェーダーのGUIDは、各シェーダーの配布物の`.meta`から決まる値で、`VrchatScripts`と同じく定数として持つ。
+- 報告では、どれだけ近く描けるかで系統をまとめる（`ShaderFamilies.Reported`。アバターと着せ替えで共通）：そのまま（lilToon、MToon）、近い（VRChatの標準、Unityの標準）、近似（Poiyomi、Unityちゃんトゥーンシェーダー）、不明。
 
 ### 6.8 口、瞬き、視線、表情
 
@@ -309,6 +317,7 @@ Mesh       :  "Type:Mesh-><メッシュの名前>" + 衝突の番号
 - 表情：表情の`.anim`（SkinnedMeshRendererのBlendShapeの曲線）を候補として並べる。最初の鍵の値の組を、1つの表情とする。`Happy`等への割り当ては、名前から推す（smile、angry、upset、sad、cry、surprise、omg、relax、笑、怒、悲、泣、驚等。`_off`で終わる名前は外す）。同じ表情の候補が複数あれば、合った語の順、短い名前の順に試し、このモデルの形を1つでも動かす最初のものを使う（同じパッケージのほかのアバター用のクリップを避けるため）。利用者が直すのは、セットアップ画面と一緒に作る。
 - 重ね方：各形の値は、プレハブが与える値から、各表情の目標へ、その表情の重みだけ動かし、0〜100に収める（`VrchatAvatarExpressions.Mix`）。クリップは、変えない形にもプレハブと同じ値を書くことが多いため、プレハブの値からの差で重ねる。口と瞬きの目標は100。
 - 見つける：口と瞬きのメッシュ、目の骨は、アバター設定が指すモデルのFile IDで、組み立てたモデルから探す（6.4）。クリップの`path`は、アバターの根からの経路で、モデルが根の下にあるときは先頭のモデルの名前を外して探す。
+- アバター設定がないとき（6.2）は、口と瞬きを、モデルのBlendShapeの名前から推測する（`FaceShapeGuess`。利用者の決定、2026-12-20）。名前は、最後の点より後ろ（FBXの書き出しは、その前に形のまとまりを付ける。`blendShape1.MTH_A`）を、大文字小文字を区別せず、作者が母音の前に付ける頭（`vrc.v_`、`MTH_`、`mouth_`、`口_`等）を除いて比べる。口は、母音の形がいちばん多いメッシュ（2つ以上。a/aa/あ、i/ih/い、u/ou/う、e/ee/え、o/oh/お）。瞬きは、いちばん順位の高い名前（`blink`、`まばたき`、`目閉じ`が先、次に`eye_close`やUnityちゃんの`EYE_DEF_C`のように閉じると名付けた目の形。片目、ウインク、半目の形は選ばない）で、同じ名前を持つすべてのメッシュを閉じる。別のメッシュのまつ毛も目と一緒に閉じるため。目はHumanoidの目の骨で動かす。表情のClipは上と同じく名前で探す（Unityちゃんの`smile1@unitychan`、`angry1@unitychan`）。推測は、利用者が顔の設定で直す。
 - 顔の形の名前が、今の部位ごとの対応（`FacePartProfile`、`avatar.md` 7.4）に合えば、VRMと同じく部位ごとに動かす。
 
 ### 6.9 見た目の記述（MaterialLook）
@@ -341,7 +350,7 @@ public sealed class MaterialLook
 - `AvatarShaderCatalog`（ScriptableObject）が、アプリが持つシェーダーを参照する。参照しておくと、Buildに含まれる（`Shader.Find`だけでは消えることがあるため）。
 - lilToonは、URPで使う種類だけを入れる（不透明、Cutout、半透明、輪郭線つき）。ラメ等の使わない機能は、lilToonの設定で切ってBuildを小さくする。
 - lilToonのBuildの前の最適化（Buildのシーンのマテリアルが使わない機能を切る）は、`LILTOON_DISABLE_OPTIMIZATION`（StandaloneのScripting Define Symbols）で止める。アバターは実行中に読み込むため、最適化が効くと輪郭線やMatCap等がPlayerから消える。機能を減らすときは、`lilToonSetting.json`で決める。
-- 画像は、`.meta`の設定（sRGB、繰り返し、Filter、最大の大きさ）に合わせて読み込む。PNGとJPEGだけを読む。
+- 画像は、`.meta`の設定（sRGB、繰り返し、Filter、最大の大きさ）に合わせて読み込む。PNGとJPEGはUnityが読み、TGA（Unityちゃん等の古いパッケージ）は`TgaImage`が読み込みのThreadで読む：フルカラーとグレー、そのままと連長圧縮、8、24、32ビット、1辺4096ピクセルまで、どの読み取りもファイルの長さと照らして確かめる。PSDは読めないものの一覧に出す。`VrchatLook.IsReadableImage`が、Loaderと報告で共通の1つの一覧である。
 - 実装（2026-11-29、`VrchatMaterialLooks`、`VrchatLook`、`AvatarShaderCatalog`）：
   - lilToonのマテリアルは、シェーダーのGUID（lilToon 2.4.1の`.shader.meta`の値を定数で持つ）から種類（通常、Cutout、半透明、それぞれの輪郭線つき。Lite、1パスと2パスの半透明は近い種類へ）を決め、保存された値（数、色、画像と繰り返し）と描く順（`m_CustomRenderQueue`）をすべてそのまま写す。シェーダーにない値は飛ばす。知らないGUIDのlilToonは、保存された`_TransparentMode`で決め、輪郭線はなしとする（どのマテリアルも輪郭線の値を持つため、値からは分からない）。
   - ほかのシェーダーは、主な画像と色、`_Cutoff`、`_Cull`、発光（画像と色があるとき）だけを写す。描き方（不透明、Cutout、半透明）は、マテリアルの`RenderType`の印、なければ描く順（2450からCutout、3000から半透明）、なければPoiyomiとUnity標準の`_Mode`で決める。描く順だけでは誤る（Sajiのまつ毛は半透明だが、作者が2001に置いている）。作者の描く順は残す。VRChatのToon Litは影なし、Poiyomiは影の強さ0.6、Unityの標準と不明は0.3。
@@ -516,6 +525,8 @@ public sealed class MaterialLook
 | `PrefabResolverTests` | EditMode | 入れ子のプレハブと上書きの解き方 |
 | `VrchatSpringBonesTests`、`VrchatMaterialLookTests`、`VrchatConstraintsTests`、`VrchatFaceTests` | EditMode | 値の写し方（純粋関数） |
 | `VrchatAvatarReaderTests`、`VrchatAvatarLoaderTests`、`VrchatReferencePoseTests`、`PrefabModificationsTests` | EditMode | 自作の素材での読み取りと組み立て |
+| `HumanoidPackageAvatarTests` | EditMode | アバター設定のないパッケージ：テスト用の骨組みを展開した人型のプレハブが候補に出て、それ自身のMaterialと、名前で見つけた瞬きで読み込める。変形しない箱だけのプレハブはアバターではない。アバター設定のあるパッケージは、そのアバターだけを出す。Unityちゃんの名前とよくある名前での推測 |
+| `TgaImageTests` | EditMode | フルカラー、上からの連長圧縮、グレー。途中で切れた、カラーマップの、大きすぎる画像は断る |
 | `FbxSceneLoaderTests`、`FbxReaderTests` | EditMode | 自作のFBX（`tests/samples/fbx`）を本Loaderと、Unityの読み込み（一時Folderへ写して`AssetDatabase`で読む）の両方で読み、木と並び、Transform、Rendererの種類、メッシュの名前、Submesh、マテリアル、骨、バインドポーズ、BlendShapeが一致する（許容差つき）。名前の付け直しと並べ替えの純粋関数 |
 | `vv_model_tests` | Native | 同じ場面の2つの座標系のFBXが、Unityの空間で同じになる。壊したFBX（途中で切ったもの、書き換えたもの）で落ちず、失敗を返す |
 | （未実装）`VrchatAvatarFixtureTests` | PlayMode（Explicit） | 開発者のPCにあるアバター（Repositoryの外。決定記録の5体）で、登録から表示まで通る。読めたもの・読めないものの報告を記録する。今は下のFBXの比べと、アプリでの手動の確認で代えている |

@@ -258,6 +258,15 @@ namespace VirtualVessel.Avatar.Vrchat
                 speech.Shapes.Add(new ResolvedShape(AvatarExpression.Blink, eyelids, face.BlinkShape, UnityFull));
             }
 
+            foreach ((long mesh, int shape) in face.MoreBlinks)
+            {
+                SkinnedMeshRenderer more = Renderer(objectsById, mesh);
+                if (more != null && shape >= 0 && shape < more.sharedMesh.blendShapeCount)
+                {
+                    speech.Shapes.Add(new ResolvedShape(AvatarExpression.Blink, more, shape, UnityFull));
+                }
+            }
+
             speech.MouthShapes = speech.Shapes.Count(s => s.Expression != AvatarExpression.Blink);
             speech.MouthName = mouth != null ? mouth.name : "none";
             speech.BlinkName = eyelids != null && face.BlinkShape >= 0 ? face.BlinkShape.ToString() : "none";
