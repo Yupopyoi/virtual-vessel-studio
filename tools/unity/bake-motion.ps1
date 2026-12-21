@@ -17,7 +17,7 @@ A recording file name in Cache/TrackingRecordings, such as 20261220-054359.vvtra
 Seconds from the recording's start.
 
 .PARAMETER Output
-The .vrma to write; the JSON is written beside it.
+The .vrma to write, inside the repository; the JSON is written beside it.
 
 .PARAMETER ArmForward
 How many degrees the upper arms lean further toward the front while raised; 0 for none.

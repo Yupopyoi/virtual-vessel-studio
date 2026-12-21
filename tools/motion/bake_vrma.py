@@ -20,6 +20,7 @@ straight as in the reference pose. Uses only the standard library.
 import argparse
 import json
 import math
+import os
 import struct
 
 FRAMES_PER_SECOND = 30.0
@@ -250,7 +251,7 @@ FINGERS = ('Thumb', 'Index', 'Middle', 'Ring', 'Little')
 
 def faster(rotations, speed):
     """The frames played that many times as fast, each new frame blended between the two around its time."""
-    if speed == 1.0 or len(rotations) < 2:
+    if math.isclose(speed, 1.0) or len(rotations) < 2:
         return rotations
     if speed <= 0:
         raise ValueError('The speed must be above zero.')
@@ -392,6 +393,22 @@ def glb(gltf, binary):
             + struct.pack('<II', len(binary), 0x004E4942) + binary)
 
 
+REPOSITORY = os.path.realpath(os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..'))
+
+
+def inside_repository(path, extension):
+    """The full path of a file with that extension inside the repository; the tool writes the app's own motions there,
+    so a path leading elsewhere is refused rather than followed."""
+    full = os.path.realpath(path)
+    try:
+        inside = os.path.commonpath([REPOSITORY, full]) == REPOSITORY
+    except ValueError:
+        inside = False  # on another drive
+    if not inside or os.path.splitext(full)[1].lower() != extension:
+        raise SystemExit(f'Expected a {extension} file inside the repository: {path}')
+    return full
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument('baked')
@@ -402,14 +419,16 @@ def main():
     parser.add_argument('--speed', type=float, default=1.0)
     parser.add_argument('--straight-fingers', action='store_true')
     args = parser.parse_args()
-    with open(args.baked, encoding='utf-8') as f:
+    baked_path = inside_repository(args.baked, '.json')
+    output_path = inside_repository(args.output, '.vrma')
+    with open(baked_path, encoding='utf-8') as f:
         baked = json.load(f)
     if abs(float(baked.get('framesPerSecond', FRAMES_PER_SECOND)) - FRAMES_PER_SECOND) > 1e-6:
         raise SystemExit('The bake must be 30 frames a second.')
     data = build(baked, args.return_seconds, args.arm_forward, args.pieces, args.speed, args.straight_fingers)
-    with open(args.output, 'wb') as f:
+    with open(output_path, 'wb') as f:
         f.write(data)
-    print(f'{args.output}: {len(data)} bytes')
+    print(f'{output_path}: {len(data)} bytes')
 
 
 if __name__ == '__main__':
