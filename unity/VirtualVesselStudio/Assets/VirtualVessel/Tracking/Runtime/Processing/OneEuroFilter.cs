@@ -6,11 +6,14 @@ namespace VirtualVessel.Tracking.Processing
     /// <summary>The two knobs of a One Euro filter, plus the cutoff used to smooth the speed.</summary>
     public readonly struct OneEuroParameters
     {
-        public OneEuroParameters(float minCutoff, float beta, float derivativeCutoff = 1f)
+        public OneEuroParameters(float minCutoff, float beta, float derivativeCutoff = 1f, float catchUp = 0f, float catchUpFrom = 0f, float catchUpMost = 0f)
         {
             MinCutoff = minCutoff;
             Beta = beta;
             DerivativeCutoff = derivativeCutoff;
+            CatchUp = catchUp;
+            CatchUpFrom = catchUpFrom;
+            CatchUpMost = catchUpMost;
         }
 
         /// <summary>Hz. The cutoff while still: lower is smoother and steadier.</summary>
@@ -21,6 +24,16 @@ namespace VirtualVessel.Tracking.Processing
 
         /// <summary>Hz. The cutoff for the speed estimate itself.</summary>
         public float DerivativeCutoff { get; }
+
+        /// <summary>
+        /// Hz per degree the smoothed value lags behind the samples past <see cref="CatchUpFrom"/>, counted up to
+        /// <see cref="CatchUpMost"/>; rotations only (<see cref="RotationFilter"/>), 0 for none.
+        /// </summary>
+        public float CatchUp { get; }
+
+        public float CatchUpFrom { get; }
+
+        public float CatchUpMost { get; }
     }
 
     /// <summary>
@@ -107,17 +120,22 @@ namespace VirtualVessel.Tracking.Processing
     /// <summary>
     /// The One Euro idea for rotations: the speed is the angle between samples, and the step is a
     /// spherical interpolation. Rotations are never averaged as Euler angles, which breaks across ±180°.
+    /// With <see cref="OneEuroParameters.CatchUp"/>, a value that keeps lagging far behind its samples also
+    /// raises the cutoff: a movement back and forth, such as a hand waving, cancels in the signed speed and
+    /// would otherwise be smoothed away, while noise stays within a few degrees of the value.
     /// </summary>
     public readonly struct RotationFilter
     {
         private readonly Vector3 _velocity;
+        private readonly float _lag;
         private readonly double _time;
         private readonly bool _started;
 
-        private RotationFilter(Quaternion value, Vector3 velocity, double time)
+        private RotationFilter(Quaternion value, Vector3 velocity, float lag, double time)
         {
             Value = value;
             _velocity = velocity;
+            _lag = lag;
             _time = time;
             _started = true;
         }
@@ -131,7 +149,7 @@ namespace VirtualVessel.Tracking.Processing
         {
             if (!_started)
             {
-                return new RotationFilter(Quaternion.Normalize(value), Vector3.zero, time);
+                return new RotationFilter(Quaternion.Normalize(value), Vector3.zero, 0f, time);
             }
 
             double elapsed = time - _time;
@@ -150,13 +168,21 @@ namespace VirtualVessel.Tracking.Processing
                 angle -= 360f;
             }
 
+            float derivativeAlpha = OneEuroFilter.Alpha(parameters.DerivativeCutoff, elapsed);
             Vector3 velocity = axis * (float)(angle / elapsed);
-            Vector3 smoothedVelocity = Vector3.Lerp(_velocity, velocity, OneEuroFilter.Alpha(parameters.DerivativeCutoff, elapsed));
-            float cutoff = parameters.MinCutoff + (parameters.Beta * smoothedVelocity.magnitude);
+            Vector3 smoothedVelocity = Vector3.Lerp(_velocity, velocity, derivativeAlpha);
+            float lag = Mathf.Lerp(_lag, Mathf.Abs(angle), derivativeAlpha);
+            float cutoff = parameters.MinCutoff + (parameters.Beta * smoothedVelocity.magnitude) + CatchUpCutoff(lag, parameters);
 
             // Slerp takes the shorter way, so q and -q do not spin the result around.
             Quaternion next = Quaternion.Slerp(Value, value, OneEuroFilter.Alpha(cutoff, elapsed));
-            return new RotationFilter(next, smoothedVelocity, time);
+            return new RotationFilter(next, smoothedVelocity, lag, time);
+        }
+
+        /// <summary>How much a smoothed <paramref name="lag"/> in degrees raises the cutoff, Hz. Pure.</summary>
+        public static float CatchUpCutoff(float lag, in OneEuroParameters parameters)
+        {
+            return parameters.CatchUp * Mathf.Max(0f, Mathf.Min(lag, parameters.CatchUpMost) - parameters.CatchUpFrom);
         }
     }
 
