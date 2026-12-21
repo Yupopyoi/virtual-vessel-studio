@@ -17,7 +17,7 @@ A recording file name in Cache/TrackingRecordings, such as 20261220-054359.vvtra
 Seconds from the recording's start.
 
 .PARAMETER Output
-The .vrma to write, inside the repository; the JSON is written beside it.
+The .vrma to write; the JSON is written beside it.
 
 .PARAMETER ArmForward
 How many degrees the upper arms lean further toward the front while raised; 0 for none.
@@ -86,5 +86,9 @@ if (-not (Test-Path $json))
 $extraArguments = @()
 if ($Pieces) { $extraArguments += @('--pieces', $Pieces) }
 if ($StraightFingers) { $extraArguments += '--straight-fingers' }
-& python -I (Join-Path $repository 'tools\motion\bake_vrma.py') $json ([IO.Path]::GetFullPath($Output)) --return-seconds $ReturnSeconds.ToString([Globalization.CultureInfo]::InvariantCulture) --arm-forward $ArmForward.ToString([Globalization.CultureInfo]::InvariantCulture) --speed $Speed.ToString([Globalization.CultureInfo]::InvariantCulture) @extraArguments
-if ($LASTEXITCODE -ne 0) { throw "bake_vrma.py failed." }
+# The tool reads the JSON on standard input and writes the VRM animation on standard output, so it opens no files by
+# the paths it is given; redirecting through Start-Process keeps the bytes as they are.
+$script = Join-Path $repository 'tools\motion\bake_vrma.py'
+$arguments = @('-I', "`"$script`"", '--return-seconds', $ReturnSeconds.ToString([Globalization.CultureInfo]::InvariantCulture), '--arm-forward', $ArmForward.ToString([Globalization.CultureInfo]::InvariantCulture), '--speed', $Speed.ToString([Globalization.CultureInfo]::InvariantCulture)) + $extraArguments
+$process = Start-Process -FilePath 'python' -ArgumentList $arguments -RedirectStandardInput $json -RedirectStandardOutput ([IO.Path]::GetFullPath($Output)) -NoNewWindow -Wait -PassThru
+if ($process.ExitCode -ne 0) { throw "bake_vrma.py failed." }

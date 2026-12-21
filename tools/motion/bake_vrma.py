@@ -1,9 +1,10 @@
 """Makes a VRM animation (.vrma) of the app's own from rotations baked from a tracking recording.
 
-python -I tools/motion/bake_vrma.py <baked.json> <motion.vrma> [--return-seconds 0.8] [--arm-forward 30] [--pieces 0:0.8,2.43:2.77,2.77:3.97x4]
-    [--speed 1.25] [--straight-fingers]
+python -I tools/motion/bake_vrma.py [--return-seconds 0.8] [--arm-forward 30] [--pieces 0:0.8,2.43:2.77,2.77:3.97x4]
+    [--speed 1.25] [--straight-fingers] < baked.json > motion.vrma
 
-The JSON comes from tools/unity/bake-motion.ps1 (avatar detailed design 7.12): per VRM humanoid bone, its place at
+The JSON is read from standard input and the VRM animation written to standard output, so the tool opens no files
+by the paths it is given. The JSON comes from tools/unity/bake-motion.ps1 (avatar detailed design 7.12): per VRM humanoid bone, its place at
 rest and a rotation per frame from the reference pose in the avatar root's space, in Unity's axes. The upper body is
 kept; the legs are left out, as the camera did not see them, so they stand still under the hips during the motion.
 With --return-seconds the motion ends by easing back to its first pose, so a movement cut from a longer recording
@@ -20,7 +21,7 @@ straight as in the reference pose. Uses only the standard library.
 import argparse
 import json
 import math
-import os
+import sys
 import struct
 
 FRAMES_PER_SECOND = 30.0
@@ -393,42 +394,21 @@ def glb(gltf, binary):
             + struct.pack('<II', len(binary), 0x004E4942) + binary)
 
 
-REPOSITORY = os.path.realpath(os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..'))
-
-
-def inside_repository(path, extension):
-    """The full path of a file with that extension inside the repository; the tool writes the app's own motions there,
-    so a path leading elsewhere is refused rather than followed."""
-    full = os.path.realpath(path)
-    try:
-        inside = os.path.commonpath([REPOSITORY, full]) == REPOSITORY
-    except ValueError:
-        inside = False  # on another drive
-    if not inside or os.path.splitext(full)[1].lower() != extension:
-        raise SystemExit(f'Expected a {extension} file inside the repository: {path}')
-    return full
-
-
 def main():
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
-    parser.add_argument('baked')
-    parser.add_argument('output')
     parser.add_argument('--return-seconds', type=float, default=0.0)
     parser.add_argument('--arm-forward', type=float, default=0.0)
     parser.add_argument('--pieces', type=parse_pieces)
     parser.add_argument('--speed', type=float, default=1.0)
     parser.add_argument('--straight-fingers', action='store_true')
     args = parser.parse_args()
-    baked_path = inside_repository(args.baked, '.json')
-    output_path = inside_repository(args.output, '.vrma')
-    with open(baked_path, encoding='utf-8') as f:
-        baked = json.load(f)
+    baked = json.loads(sys.stdin.buffer.read().decode('utf-8'))
     if abs(float(baked.get('framesPerSecond', FRAMES_PER_SECOND)) - FRAMES_PER_SECOND) > 1e-6:
         raise SystemExit('The bake must be 30 frames a second.')
     data = build(baked, args.return_seconds, args.arm_forward, args.pieces, args.speed, args.straight_fingers)
-    with open(output_path, 'wb') as f:
-        f.write(data)
-    print(f'{output_path}: {len(data)} bytes')
+    sys.stdout.buffer.write(data)
+    sys.stdout.buffer.flush()
+    print(f'{len(data)} bytes', file=sys.stderr)
 
 
 if __name__ == '__main__':
