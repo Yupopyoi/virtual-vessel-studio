@@ -187,7 +187,6 @@ namespace VirtualVessel.Avatar.Mmd
             var parents = model.bones.Take(bones.Length).Select(b => b.parentBoneIndex).ToArray();
             var swaying = bodyOfBone.Select(b => b >= 0).ToArray();
             var springs = new List<FastSpringBoneSpring>();
-            var collidersOf = new Dictionary<int, FastSpringBoneCollider[]>();
             int jointCount = 0;
             foreach (List<int> chain in Chains(parents, swaying))
             {
@@ -206,13 +205,7 @@ namespace VirtualVessel.Avatar.Mmd
                 }
 
                 joints[chain.Count] = new FastSpringBoneJoint { Transform = end, Joint = joints[chain.Count - 1].Joint, DefaultLocalRotation = end.localRotation };
-                int first = bodyOfBone[chain[0]];
-                if (!collidersOf.TryGetValue(first, out FastSpringBoneCollider[] colliders))
-                {
-                    colliders = Colliders(bodies, bodyTransforms, bodies[first]);
-                    collidersOf[first] = colliders;
-                }
-
+                FastSpringBoneCollider[] colliders = Colliders(bodies, bodyTransforms, chain.Select(b => bodyOfBone[b]).ToArray());
                 springs.Add(new FastSpringBoneSpring { center = null, joints = joints, colliders = colliders });
                 jointCount += chain.Count;
             }
@@ -243,18 +236,93 @@ namespace VirtualVessel.Avatar.Mmd
             return null;
         }
 
-        private static FastSpringBoneCollider[] Colliders(PMXRigidBody[] bodies, Transform[] bodyTransforms, PMXRigidBody swaying)
+        private static FastSpringBoneCollider[] Colliders(PMXRigidBody[] bodies, Transform[] bodyTransforms, int[] chain)
         {
             var result = new List<FastSpringBoneCollider>();
-            for (int i = 0; i < bodies.Length && i < bodyTransforms.Length; i++)
+            foreach (int i in ColliderBodies(bodies, chain))
             {
-                if (!Sways(bodies[i]) && bodies[i].relatedBoneIndex >= 0 && bodyTransforms[i] != null && Collide(swaying, bodies[i]))
+                if (i < bodyTransforms.Length && bodyTransforms[i] != null)
                 {
                     result.Add(new FastSpringBoneCollider { Transform = bodyTransforms[i], Collider = ToCollider(bodies[i]) });
                 }
             }
 
             return result.ToArray();
+        }
+
+        /// <summary>
+        /// The rigid bodies a chain of the swaying bodies <paramref name="chain"/> collides with, as Bullet would let
+        /// its first body (<see cref="Collide"/>): those that follow their bones, and those other swaying parts move,
+        /// of another group, so a cape rests on the skirt and long hair on the cape instead of passing through. A
+        /// swaying part's collider moves with its bone, as the springs left it the frame before. Only swaying parts
+        /// near the chain at rest (<see cref="Near"/>) are taken: parts pass through what they lie on, and on a model
+        /// with hundreds of hair bodies taking all of them made the springs about six times slower. Pure.
+        /// </summary>
+        internal static List<int> ColliderBodies(IReadOnlyList<PMXRigidBody> bodies, IReadOnlyList<int> chain)
+        {
+            var result = new List<int>();
+            if (chain.Count == 0)
+            {
+                return result;
+            }
+
+            PMXRigidBody swaying = bodies[chain[0]];
+            for (int i = 0; i < bodies.Count; i++)
+            {
+                PMXRigidBody body = bodies[i];
+                if (body.relatedBoneIndex < 0 || !Collide(swaying, body))
+                {
+                    continue;
+                }
+
+                if (!Sways(body))
+                {
+                    result.Add(i);
+                    continue;
+                }
+
+                if (body.groupIndex == swaying.groupIndex)
+                {
+                    continue;
+                }
+
+                for (int j = 0; j < chain.Count; j++)
+                {
+                    if (Near(bodies[chain[j]], body))
+                    {
+                        result.Add(i);
+                        break;
+                    }
+                }
+            }
+
+            return result;
+        }
+
+        /// <summary>
+        /// Whether two rigid bodies at rest are no farther apart than one and a half times the sum of their reaches
+        /// (the radius of a sphere around each). Pure.
+        /// </summary>
+        internal static bool Near(PMXRigidBody a, PMXRigidBody b)
+        {
+            return math.distance(a.position, b.position) <= NearFactor * (Reach(a) + Reach(b));
+        }
+
+        private const float NearFactor = 1.5f;
+
+        // The radius of a sphere around a rigid body at its position: a box's size is its half extents.
+        private static float Reach(PMXRigidBody body)
+        {
+            float3 size = math.abs(body.size);
+            switch (body.shape)
+            {
+                case PMXRigidBody.Shape.Sphere:
+                    return size.x;
+                case PMXRigidBody.Shape.Capsule:
+                    return size.x + size.y * 0.5f;
+                default:
+                    return math.length(size);
+            }
         }
 
         // Where a chain's last bone points: its first child bone, the bone or offset the model gives as its

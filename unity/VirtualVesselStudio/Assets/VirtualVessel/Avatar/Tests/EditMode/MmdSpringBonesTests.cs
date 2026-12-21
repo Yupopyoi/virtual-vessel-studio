@@ -46,6 +46,34 @@ namespace VirtualVessel.Avatar.Tests
         }
 
         [Test]
+        public void ColliderBodies_AreTheBodyAndOtherGroupsSwayingParts_AsTheMasksAllow()
+        {
+            // As on 角巻わため's model: the cape (group 10) collides with the body and the skirt (group 9), the skirt
+            // not with itself; the cape's weights collide with nothing. The cape passed through the skirt and long
+            // hair through the cape while swaying parts did not collide (the user's remark, 2026-12-22).
+            const int All = 0xFFFF;
+            float3 near = new float3(0f, 0.1f, 0f);
+            float3 far = new float3(1f, 0.1f, 0f);
+            const PMXRigidBody.Shape Ball = PMXRigidBody.Shape.Sphere;
+            float3 size = new float3(0.05f, 0f, 0f);
+            var bodies = new[]
+            {
+                new PMXRigidBody { mode = PMXRigidBody.Mode.Kinetic, groupIndex = 0, collisionGroupMask = unchecked((short)All), relatedBoneIndex = 0 },
+                new PMXRigidBody { mode = PMXRigidBody.Mode.Dynamic, groupIndex = 9, collisionGroupMask = unchecked((short)(All & ~(1 << 9))), relatedBoneIndex = 1, shape = Ball, size = size, position = near },
+                new PMXRigidBody { mode = PMXRigidBody.Mode.Dynamic, groupIndex = 10, collisionGroupMask = unchecked((short)(All & ~(1 << 10))), relatedBoneIndex = 2, shape = Ball, size = size },
+                new PMXRigidBody { mode = PMXRigidBody.Mode.Dynamic, groupIndex = 10, collisionGroupMask = unchecked((short)(All & ~(1 << 10))), relatedBoneIndex = 3, shape = Ball, size = size, position = far },
+                new PMXRigidBody { mode = PMXRigidBody.Mode.Dynamic, groupIndex = 10, collisionGroupMask = 0, relatedBoneIndex = 4, shape = Ball, size = size },
+                new PMXRigidBody { mode = PMXRigidBody.Mode.Dynamic, groupIndex = 9, collisionGroupMask = unchecked((short)(All & ~(1 << 9))), relatedBoneIndex = 5, shape = Ball, size = size, position = far + near },
+            };
+
+            Assert.That(MmdSpringBones.ColliderBodies(bodies, new[] { 2 }), Is.EqualTo(new[] { 0, 1 }), "the body and the skirt near it, not the cape itself, its weight or the skirt far away");
+            Assert.That(MmdSpringBones.ColliderBodies(bodies, new[] { 2, 3 }), Is.EqualTo(new[] { 0, 1, 5 }), "the skirt near any of the chain's bodies");
+            Assert.That(MmdSpringBones.ColliderBodies(bodies, new[] { 1 }), Is.EqualTo(new[] { 0, 2 }), "the body and the cape near it, not the skirt itself");
+            Assert.That(MmdSpringBones.ColliderBodies(bodies, new[] { 4 }), Is.Empty, "a weight collides with nothing");
+            Assert.That(MmdSpringBones.ColliderBodies(bodies, System.Array.Empty<int>()), Is.Empty);
+        }
+
+        [Test]
         public void ToCollider_KeepsTheRigidBodysShape()
         {
             BlittableCollider sphere = MmdSpringBones.ToCollider(new PMXRigidBody { shape = PMXRigidBody.Shape.Sphere, size = new float3(0.1f, 0f, 0f) });
