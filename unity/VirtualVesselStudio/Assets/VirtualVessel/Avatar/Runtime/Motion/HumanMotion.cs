@@ -153,6 +153,7 @@ namespace VirtualVessel.Avatar
         // A motion made as it plays (the app's own idle, StandingIdle) samples this rather than keeping poses.
         private readonly Action<float, HumanPose> _live;
         private readonly float _liveSeconds;
+        private readonly bool[] _moves;
 
         /// <param name="frames">The poses, one per 1/<see cref="FramesPerSecond"/> second; at least one.</param>
         /// <param name="bones">The bones the motion moves; the others keep what the avatar does without it.</param>
@@ -168,6 +169,7 @@ namespace VirtualVessel.Avatar
 
             _frames = frames;
             Bones = bones ?? Array.Empty<AvatarBone>();
+            _moves = MaskOf(Bones);
             Height = height > 0f ? height : AvatarBodyShape.TypicalHeight;
             HasFace = hasFace;
             HipsHeight = hipsHeight > 0f && float.IsFinite(hipsHeight) ? hipsHeight : 0f;
@@ -178,6 +180,7 @@ namespace VirtualVessel.Avatar
             _live = live ?? throw new ArgumentNullException(nameof(live));
             _liveSeconds = Mathf.Max(0f, seconds);
             Bones = bones ?? Array.Empty<AvatarBone>();
+            _moves = MaskOf(Bones);
             Height = height > 0f ? height : AvatarBodyShape.TypicalHeight;
         }
 
@@ -191,6 +194,12 @@ namespace VirtualVessel.Avatar
         }
 
         public IReadOnlyList<AvatarBone> Bones { get; }
+
+        /// <summary>Whether <paramref name="bone"/> is one of the motion's own (<see cref="Bones"/>).</summary>
+        public bool Moves(AvatarBone bone)
+        {
+            return _moves[(int)bone];
+        }
 
         public float Height { get; }
 
@@ -207,6 +216,17 @@ namespace VirtualVessel.Avatar
 
         /// <summary>How long the motion plays, seconds.</summary>
         public float Seconds => _live != null ? _liveSeconds : (_frames.Length - 1) / FramesPerSecond;
+
+        private static bool[] MaskOf(IReadOnlyList<AvatarBone> bones)
+        {
+            var mask = new bool[AvatarBones.Count];
+            foreach (AvatarBone bone in bones)
+            {
+                mask[(int)bone] = true;
+            }
+
+            return mask;
+        }
 
         public HumanPose Frame(int index)
         {

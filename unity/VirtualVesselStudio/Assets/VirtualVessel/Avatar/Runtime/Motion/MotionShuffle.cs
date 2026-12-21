@@ -35,6 +35,8 @@ namespace VirtualVessel.Avatar
         private readonly HumanPose _from = new HumanPose();
         private readonly HumanPose _to = new HumanPose();
         private HumanMotion _current;
+        private HumanMotion _leaving;
+        private float _share = 1f;
 
         // The scale of the motion that plays, and the shift across the floor it is played with, in the avatar's
         // meters (horizontal only).
@@ -68,6 +70,16 @@ namespace VirtualVessel.Avatar
         /// <summary>The motion that plays, or null before one is ready.</summary>
         public HumanMotion Current => _current;
 
+        /// <summary>The motion that plays blends from, while it does; null otherwise.</summary>
+        public HumanMotion Leaving => _blending ? _leaving : null;
+
+        /// <summary>
+        /// How far the blend from <see cref="Leaving"/> has come, eased, from 0 to 1; 1 when none is under way. A
+        /// bone only one of the two motions moves is held at that motion's pose and handed over by this much
+        /// (<see cref="MotionPlayer.Apply(HumanMotion, HumanPose, HumanMotion, float)"/>).
+        /// </summary>
+        public float Share => _blending ? _share : 1f;
+
         /// <summary>The registration of the motion that plays; null while the idle plays.</summary>
         public string CurrentId => _currentId;
 
@@ -82,6 +94,7 @@ namespace VirtualVessel.Avatar
             _currentId = null;
             _idling = false;
             _blending = false;
+            _leaving = null;
             _listChanged = true;
         }
 
@@ -152,11 +165,14 @@ namespace VirtualVessel.Avatar
                 if (t >= 1f)
                 {
                     _blending = false;
+                    _leaving = null;
                 }
                 else
                 {
                     _to.CopyFrom(into);
-                    HumanPose.Lerp(_from, _to, Smooth(t), into);
+                    HoldOwnBones(_leaving, _current, _from, _to);
+                    _share = Smooth(t);
+                    HumanPose.Lerp(_from, _to, _share, into);
                 }
             }
 
@@ -222,6 +238,28 @@ namespace VirtualVessel.Avatar
             pose.Hips *= factor;
             pose.LeftAnkle *= factor;
             pose.RightAnkle *= factor;
+        }
+
+        /// <summary>
+        /// Keeps each bone only one of two motions moves at that motion's pose on both sides of a blend, so blending
+        /// does not turn it toward the other's meaningless rotation; the player hands it over instead. Pure apart
+        /// from writing the caller's poses.
+        /// </summary>
+        public static void HoldOwnBones(HumanMotion from, HumanMotion to, HumanPose fromPose, HumanPose toPose)
+        {
+            for (int i = 0; i < AvatarBones.Count; i++)
+            {
+                bool inFrom = from.Moves((AvatarBone)i);
+                bool inTo = to.Moves((AvatarBone)i);
+                if (inFrom && !inTo)
+                {
+                    toPose.Rotations[i] = fromPose.Rotations[i];
+                }
+                else if (inTo && !inFrom)
+                {
+                    fromPose.Rotations[i] = toPose.Rotations[i];
+                }
+            }
         }
 
         // Eases in and out, so the blend neither starts nor stops with a jolt.
@@ -308,6 +346,8 @@ namespace VirtualVessel.Avatar
                 _shift = stood - FloorPlace(_to, scale);
                 ScalePlaces(_from, _scale / scale);
                 _from.RootPosition += shown / scale;
+                _leaving = _current;
+                _share = 0f;
                 _blending = true;
             }
             else

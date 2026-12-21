@@ -700,6 +700,11 @@ namespace VirtualVessel.Avatar.Tests
                 Rotations[bone] = rotation;
             }
 
+            public bool TryGetRotation(AvatarBone bone, out Quaternion rotation)
+            {
+                return Rotations.TryGetValue(bone, out rotation);
+            }
+
             public void SetRootPosition(Vector3 position)
             {
             }

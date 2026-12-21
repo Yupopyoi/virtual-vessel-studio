@@ -168,6 +168,11 @@ namespace VirtualVessel.Avatar.Tests
                 _model.Rig.SetRotation(bone, rotation);
             }
 
+            public bool TryGetRotation(AvatarBone bone, out Quaternion rotation)
+            {
+                return _model.Rig.TryGetRotation(bone, out rotation);
+            }
+
             public void SetRootPosition(Vector3 position)
             {
                 _model.Rig.SetRootPosition(position);

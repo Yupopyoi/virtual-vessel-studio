@@ -130,6 +130,117 @@ namespace VirtualVessel.Avatar.Tests
         }
 
         [Test]
+        public void BonesTheMotionDoesNotMove_GoAlongWithTheirParent()
+        {
+            // The idle moves the hands but not the fingers; the fingers kept the controller's turn in the root's
+            // space, off the palm the motion turned (2026-12-22).
+            var model = new PoseModel(Standing());
+            Quaternion controllerHand = Quaternion.AngleAxis(-70f, Vector3.forward);
+            Quaternion curl = Quaternion.AngleAxis(30f, Vector3.up);
+            model.Held[AvatarBone.LeftHand] = controllerHand;
+            model.Held[AvatarBone.LeftIndexProximal] = controllerHand * curl;
+            var pose = new HumanPose { LeftReach = 0f, RightReach = 0f };
+            Quaternion motionHand = Quaternion.AngleAxis(-40f, Vector3.forward) * Quaternion.AngleAxis(25f, Vector3.right);
+            pose.Rotations[(int)AvatarBone.LeftHand] = motionHand;
+            var motion = new HumanMotion(new[] { pose }, new[] { AvatarBone.Hips, AvatarBone.LeftHand }, 1.6f, false);
+
+            new MotionPlayer(model).Apply(motion, pose);
+
+            Assert.That(Quaternion.Angle(model.Rotations[AvatarBone.LeftIndexProximal], motionHand * curl), Is.LessThan(0.01f));
+            Assert.That(model.Rotations.ContainsKey(AvatarBone.LeftEye), Is.False, "Bones nobody sets are left to the model.");
+        }
+
+        [Test]
+        public void Blending_BonesOnlyOneMotionMoves_AreHandedOverALittleEachFrame()
+        {
+            // The idle has no fingers and an unpackaged motion does: they jumped between the controller's turn and
+            // the motion's at the switch, both ways (2026-12-22).
+            var model = new PoseModel(Standing());
+            Quaternion controllerFinger = Quaternion.AngleAxis(20f, Vector3.up);
+            Quaternion motionFinger = Quaternion.AngleAxis(-60f, Vector3.up);
+            model.Held[AvatarBone.LeftIndexProximal] = controllerFinger;
+            var pose = new HumanPose { LeftReach = 0f, RightReach = 0f };
+            pose.Rotations[(int)AvatarBone.LeftIndexProximal] = motionFinger;
+            var idle = new HumanMotion(new[] { pose }, new[] { AvatarBone.Hips }, 1.6f, false);
+            var fingers = new HumanMotion(new[] { pose }, new[] { AvatarBone.Hips, AvatarBone.LeftIndexProximal }, 1.6f, false);
+            var player = new MotionPlayer(model);
+            const int Steps = 24;
+
+            foreach ((HumanMotion leaving, HumanMotion next, Quaternion start, Quaternion end) in new[]
+            {
+                (idle, fingers, controllerFinger, motionFinger),
+                (fingers, idle, motionFinger, controllerFinger),
+            })
+            {
+                var turns = new List<Quaternion>();
+                for (int i = 0; i <= Steps; i++)
+                {
+                    model.Rotations.Remove(AvatarBone.LeftIndexProximal);
+                    player.Apply(next, pose, i < Steps ? leaving : null, (float)i / Steps);
+                    turns.Add(model.Rotations.TryGetValue(AvatarBone.LeftIndexProximal, out Quaternion turn) ? turn : model.Held[AvatarBone.LeftIndexProximal]);
+                }
+
+                Assert.That(Quaternion.Angle(turns[0], start), Is.LessThan(0.01f), "starts where it was");
+                Assert.That(Quaternion.Angle(turns[Steps], end), Is.LessThan(0.01f), "ends where the next motion puts it");
+                for (int i = 1; i <= Steps; i++)
+                {
+                    Assert.That(Quaternion.Angle(turns[i - 1], turns[i]), Is.LessThan(80f * 2f / Steps), $"step {i}");
+                }
+            }
+        }
+
+        [Test]
+        public void Parents_AreTheNearestBonesTheModelHas_AndComeFirst()
+        {
+            bool Present(AvatarBone bone) => bone != AvatarBone.UpperChest && bone != AvatarBone.LeftShoulder;
+
+            int[] parents = MotionPlayer.Parents(Present);
+            int[] order = MotionPlayer.ParentsFirst(parents, Present);
+
+            Assert.That(parents[(int)AvatarBone.LeftUpperArm], Is.EqualTo((int)AvatarBone.Chest));
+            Assert.That(parents[(int)AvatarBone.Neck], Is.EqualTo((int)AvatarBone.Chest));
+            Assert.That(parents[(int)AvatarBone.RightLittleIntermediate], Is.EqualTo((int)AvatarBone.RightLittleProximal));
+            Assert.That(parents[(int)AvatarBone.Hips], Is.EqualTo(-1));
+            Assert.That(order, Has.Length.EqualTo(AvatarBones.Count - 2));
+            var placed = new HashSet<int>();
+            foreach (int bone in order)
+            {
+                Assert.That(parents[bone] < 0 || placed.Contains(parents[bone]), Is.True, $"{(AvatarBone)bone} after its parent");
+                placed.Add(bone);
+            }
+        }
+
+        [Test]
+        public void EveryChildCandidate_HasTheBoneAmongItsParentCandidates()
+        {
+            for (int i = 0; i < AvatarBones.Count; i++)
+            {
+                foreach (AvatarBone child in AvatarBones.ChildCandidates((AvatarBone)i))
+                {
+                    Assert.That(AvatarBones.ParentCandidates(child), Does.Contain((AvatarBone)i), $"{child} under {(AvatarBone)i}");
+                }
+            }
+        }
+
+        [Test]
+        public void HoldingOwnBones_KeepsEachOneSidedBoneAtItsMotionsPose()
+        {
+            var from = new HumanPose();
+            var to = new HumanPose();
+            Quaternion fromTurn = Quaternion.AngleAxis(30f, Vector3.up);
+            Quaternion toTurn = Quaternion.AngleAxis(-30f, Vector3.up);
+            from.Rotations[(int)AvatarBone.UpperChest] = fromTurn;
+            to.Rotations[(int)AvatarBone.LeftIndexProximal] = toTurn;
+            var idle = new HumanMotion(new[] { from }, new[] { AvatarBone.Hips, AvatarBone.UpperChest }, 1.6f, false);
+            var fingers = new HumanMotion(new[] { to }, new[] { AvatarBone.Hips, AvatarBone.LeftIndexProximal }, 1.6f, false);
+
+            MotionShuffle.HoldOwnBones(idle, fingers, from, to);
+
+            Assert.That(to.Rotations[(int)AvatarBone.UpperChest], Is.EqualTo(fromTurn));
+            Assert.That(from.Rotations[(int)AvatarBone.LeftIndexProximal], Is.EqualTo(toTurn));
+        }
+
+        [Test]
         public void AnkleOutOfReach_IsReachedToward()
         {
             LegRest leg = LegRest.Of(Standing(), left: true).Value;
@@ -262,6 +373,9 @@ namespace VirtualVessel.Avatar.Tests
 
             public Dictionary<AvatarBone, Quaternion> Rotations { get; } = new Dictionary<AvatarBone, Quaternion>();
 
+            // What the controller set this frame, as the rig tells it to a later step.
+            public Dictionary<AvatarBone, Quaternion> Held { get; } = new Dictionary<AvatarBone, Quaternion>();
+
             public Vector3? RootPosition { get; private set; }
 
             public Transform Root => null;
@@ -289,6 +403,11 @@ namespace VirtualVessel.Avatar.Tests
             public void SetRotation(AvatarBone bone, Quaternion rotation)
             {
                 Rotations[bone] = rotation;
+            }
+
+            public bool TryGetRotation(AvatarBone bone, out Quaternion rotation)
+            {
+                return Held.TryGetValue(bone, out rotation);
             }
 
             public void SetRootPosition(Vector3 position)

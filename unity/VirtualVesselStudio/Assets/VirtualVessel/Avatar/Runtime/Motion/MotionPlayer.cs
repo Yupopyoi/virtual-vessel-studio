@@ -167,7 +167,9 @@ namespace VirtualVessel.Avatar
     /// Puts a pose of a motion (<see cref="HumanPose"/>) on one avatar (avatar detailed design 7.12): the
     /// motion's bones over what <see cref="AvatarController"/> set, the body moved and turned as the motion's
     /// root is, its places scaled to the avatar's height, and the legs reaching for the motion's ankles where
-    /// it says so.
+    /// it says so. A bone the motion does not move keeps the turn the controller gave it from its parent, so
+    /// fingers and an upper chest go along with the hand and chest the motion moves; while motions blend, a
+    /// bone only one of them moves is handed over between the two by the blend's share.
     /// </summary>
     /// <remarks>Main thread only; allocates nothing per frame.</remarks>
     public sealed class MotionPlayer
@@ -181,6 +183,18 @@ namespace VirtualVessel.Avatar
         private readonly Vector3 _restHips;
         private readonly LegRest? _leftLeg;
         private readonly LegRest? _rightLeg;
+
+        // The bones the model has, parents first, and each one's nearest parent the model has (-1 for none).
+        private readonly int[] _order;
+        private readonly int[] _parents;
+
+        // Per bone, for one call of Apply: what the controller set (or what following its parent gives), what
+        // is set now, whether that differs from the controller's, and the legs' reach.
+        private readonly Quaternion[] _held = new Quaternion[AvatarBones.Count];
+        private readonly Quaternion[] _applied = new Quaternion[AvatarBones.Count];
+        private readonly bool[] _moved = new bool[AvatarBones.Count];
+        private readonly Quaternion[] _reached = new Quaternion[AvatarBones.Count];
+        private readonly float[] _reach = new float[AvatarBones.Count];
 
         public MotionPlayer(IAvatarModel model)
         {
@@ -196,6 +210,83 @@ namespace VirtualVessel.Avatar
             _restHips = _hasHips ? shape.Rest(AvatarBone.Hips) : Vector3.zero;
             _leftLeg = _hasHips ? LegRest.Of(shape, left: true) : null;
             _rightLeg = _hasHips ? LegRest.Of(shape, left: false) : null;
+            _parents = Parents(_rig.Has);
+            _order = ParentsFirst(_parents, _rig.Has);
+        }
+
+        /// <summary>Each bone's nearest parent that <paramref name="has"/> says the model has, -1 for none. Pure.</summary>
+        public static int[] Parents(Func<AvatarBone, bool> has)
+        {
+            var parents = new int[AvatarBones.Count];
+            for (int i = 0; i < parents.Length; i++)
+            {
+                parents[i] = -1;
+                foreach (AvatarBone candidate in AvatarBones.ParentCandidates((AvatarBone)i))
+                {
+                    if (has(candidate))
+                    {
+                        parents[i] = (int)candidate;
+                        break;
+                    }
+                }
+            }
+
+            return parents;
+        }
+
+        /// <summary>The bones <paramref name="has"/> says the model has, each after its parent. Pure.</summary>
+        public static int[] ParentsFirst(int[] parents, Func<AvatarBone, bool> has)
+        {
+            var depths = new int[parents.Length];
+            int count = 0;
+            for (int i = 0; i < parents.Length; i++)
+            {
+                for (int parent = parents[i]; parent >= 0; parent = parents[parent])
+                {
+                    depths[i]++;
+                }
+
+                count += has((AvatarBone)i) ? 1 : 0;
+            }
+
+            var order = new int[count];
+            int next = 0;
+            for (int depth = 0; next < count; depth++)
+            {
+                for (int i = 0; i < parents.Length; i++)
+                {
+                    if (depths[i] == depth && has((AvatarBone)i))
+                    {
+                        order[next++] = i;
+                    }
+                }
+            }
+
+            return order;
+        }
+
+        /// <summary>
+        /// How much of a bone's turn comes from the motions rather than from the controller: all of it for a bone
+        /// both move or the only motion moves, the blend's <paramref name="share"/> for one only the motion blended
+        /// into moves, the rest for one only the motion left moves. Pure.
+        /// </summary>
+        public static float MotionShare(bool moved, bool leavingMoved, bool blending, float share)
+        {
+            if (!blending)
+            {
+                return moved ? 1f : 0f;
+            }
+
+            return (moved ? share : 0f) + (leavingMoved ? 1f - share : 0f);
+        }
+
+        /// <summary>
+        /// A bone's turn when its parent turns by <paramref name="parent"/> where the controller turned it by
+        /// <paramref name="heldParent"/>: the controller's <paramref name="held"/> carried along. Pure.
+        /// </summary>
+        public static Quaternion Follow(Quaternion parent, Quaternion heldParent, Quaternion held)
+        {
+            return parent * Quaternion.Inverse(heldParent) * held;
         }
 
         /// <summary>How much <paramref name="motion"/>'s places grow on this avatar (<see cref="Scale"/>).</summary>
@@ -207,34 +298,65 @@ namespace VirtualVessel.Avatar
         /// <summary>Sets every bone <paramref name="motion"/> moves to <paramref name="pose"/>, over what the controller set.</summary>
         public void Apply(HumanMotion motion, HumanPose pose)
         {
+            Apply(motion, pose, null, 1f);
+        }
+
+        /// <summary>
+        /// As <see cref="Apply(HumanMotion, HumanPose)"/>, while <paramref name="motion"/> blends from
+        /// <paramref name="leaving"/> (null for none) by <paramref name="share"/> (<see cref="MotionShuffle.Share"/>).
+        /// </summary>
+        public void Apply(HumanMotion motion, HumanPose pose, HumanMotion leaving, float share)
+        {
             float scale = ScaleOf(motion);
             Quaternion root = pose.RootRotation;
             Vector3 rootAt = pose.RootPosition * scale;
-            for (int i = 0; i < motion.Bones.Count; i++)
+            Array.Clear(_reach, 0, _reach.Length);
+            Vector3 hips = Vector3.zero;
+            if (_hasHips)
             {
-                AvatarBone bone = motion.Bones[i];
-                if (_rig.Has(bone))
+                hips = Place(rootAt, root, _restHips, pose.Hips, scale);
+                _rig.SetRootPosition(hips);
+                Quaternion hipsTurn = root * pose.Rotations[(int)AvatarBone.Hips];
+                if (_leftLeg.HasValue && pose.LeftReach > 0f)
                 {
-                    _rig.SetRotation(bone, root * pose.Rotations[(int)bone]);
+                    Reach(_leftLeg.Value, true, hips, hipsTurn, Place(rootAt, root, _leftLeg.Value.Ankle, pose.LeftAnkle, scale), root * pose.LeftFoot, pose.LeftReach);
+                }
+
+                if (_rightLeg.HasValue && pose.RightReach > 0f)
+                {
+                    Reach(_rightLeg.Value, false, hips, hipsTurn, Place(rootAt, root, _rightLeg.Value.Ankle, pose.RightAnkle, scale), root * pose.RightFoot, pose.RightReach);
                 }
             }
 
-            if (!_hasHips)
+            bool blending = leaving != null;
+            foreach (int i in _order)
             {
-                return;
-            }
+                var bone = (AvatarBone)i;
+                int parent = _parents[i];
+                bool held = _rig.TryGetRotation(bone, out Quaternion heldTurn);
 
-            Vector3 hips = Place(rootAt, root, _restHips, pose.Hips, scale);
-            _rig.SetRootPosition(hips);
-            Quaternion hipsTurn = root * pose.Rotations[(int)AvatarBone.Hips];
-            if (_leftLeg.HasValue && pose.LeftReach > 0f)
-            {
-                Reach(_leftLeg.Value, true, hips, hipsTurn, Place(rootAt, root, _leftLeg.Value.Ankle, pose.LeftAnkle, scale), root * pose.LeftFoot, pose.LeftReach, root, pose);
-            }
+                // A bone the controller left alone hangs from its parent as in the reference pose.
+                _held[i] = held ? heldTurn : parent >= 0 ? _held[parent] : Quaternion.identity;
+                bool parentMoved = parent >= 0 && _moved[parent];
+                Quaternion follow = parentMoved ? Follow(_applied[parent], _held[parent], _held[i]) : _held[i];
+                float fromMotion = MotionShare(motion.Moves(bone), blending && leaving.Moves(bone), blending, share);
+                Quaternion turn = fromMotion <= 0f ? follow
+                    : fromMotion >= 1f ? root * pose.Rotations[i]
+                    : Quaternion.Slerp(follow, root * pose.Rotations[i], fromMotion);
+                if (_reach[i] > 0f)
+                {
+                    turn = Toward(turn, _reached[i], _reach[i]);
+                }
 
-            if (_rightLeg.HasValue && pose.RightReach > 0f)
-            {
-                Reach(_rightLeg.Value, false, hips, hipsTurn, Place(rootAt, root, _rightLeg.Value.Ankle, pose.RightAnkle, scale), root * pose.RightFoot, pose.RightReach, root, pose);
+                _moved[i] = fromMotion > 0f || parentMoved || _reach[i] > 0f;
+                _applied[i] = turn;
+
+                // A bone neither the controller nor the motion sets is left to the model, which keeps it on its
+                // parent (eyes are turned by the model's own look).
+                if (_moved[i] && (held || fromMotion > 0f || _reach[i] > 0f))
+                {
+                    _rig.SetRotation(bone, turn);
+                }
             }
         }
 
@@ -270,17 +392,18 @@ namespace VirtualVessel.Avatar
             return LegReach.Turn(leg, hip, reached, forward);
         }
 
-        // Below full reach (only while motions blend), the leg turns between its bones' rotations and the reach.
-        private void Reach(in LegRest leg, bool left, Vector3 hips, Quaternion hipsTurn, Vector3 ankle, Quaternion foot, float weight, Quaternion root, HumanPose pose)
+        // Notes the leg's reach for Apply's pass over the bones, which turns the leg toward it by the weight; below
+        // full reach (only while motions blend), the leg turns between its bones' rotations and the reach.
+        private void Reach(in LegRest leg, bool left, Vector3 hips, Quaternion hipsTurn, Vector3 ankle, Quaternion foot, float weight)
         {
             Vector3 hip = LegReach.Hip(leg, _restHips, hips, hipsTurn);
             LegTurn turn = LegTo(leg, hip, ankle, foot);
-            AvatarBone upper = left ? AvatarBone.LeftUpperLeg : AvatarBone.RightUpperLeg;
-            AvatarBone lower = left ? AvatarBone.LeftLowerLeg : AvatarBone.RightLowerLeg;
-            AvatarBone footBone = left ? AvatarBone.LeftFoot : AvatarBone.RightFoot;
-            _rig.SetRotation(upper, Toward(root * pose.Rotations[(int)upper], turn.Upper, weight));
-            _rig.SetRotation(lower, Toward(root * pose.Rotations[(int)lower], turn.Lower, weight));
-            _rig.SetRotation(footBone, Toward(root * pose.Rotations[(int)footBone], foot, weight));
+            int upper = (int)(left ? AvatarBone.LeftUpperLeg : AvatarBone.RightUpperLeg);
+            int lower = (int)(left ? AvatarBone.LeftLowerLeg : AvatarBone.RightLowerLeg);
+            int footBone = (int)(left ? AvatarBone.LeftFoot : AvatarBone.RightFoot);
+            (_reached[upper], _reach[upper]) = (turn.Upper, weight);
+            (_reached[lower], _reach[lower]) = (turn.Lower, weight);
+            (_reached[footBone], _reach[footBone]) = (foot, weight);
         }
 
         private static Quaternion Toward(Quaternion turned, Quaternion reached, float weight)
