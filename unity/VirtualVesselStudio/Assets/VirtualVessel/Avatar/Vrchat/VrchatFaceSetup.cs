@@ -134,7 +134,7 @@ namespace VirtualVessel.Avatar.Vrchat
                 return Quaternion.identity;
             }
 
-            return VrchatReferencePose.Normalized(new Quaternion(Float(node, "x"), Float(node, "y"), Float(node, "z"), Float(node, "w")));
+            return QuaternionMath.Normalized(new Quaternion(Float(node, "x"), Float(node, "y"), Float(node, "z"), Float(node, "w")));
         }
 
         private static float Float(YamlNode node, string field)

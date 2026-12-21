@@ -44,7 +44,7 @@ namespace VirtualVessel.Avatar
         public static Quaternion FromTracking(Quaternion tracked, bool mirror)
         {
             Quaternion head = mirror ? Mirror(tracked) : tracked;
-            return Limit(Normalized(head), MaxDegrees);
+            return Limit(QuaternionMath.Normalized(head), MaxDegrees);
         }
 
         /// <summary>
@@ -55,12 +55,6 @@ namespace VirtualVessel.Avatar
         public static Quaternion Neck(Quaternion torsoTop, Quaternion head)
         {
             return Quaternion.Slerp(torsoTop, head, NeckShare);
-        }
-
-        private static Quaternion Normalized(Quaternion q)
-        {
-            float length = Mathf.Sqrt((q.x * q.x) + (q.y * q.y) + (q.z * q.z) + (q.w * q.w));
-            return length > 1e-6f ? new Quaternion(q.x / length, q.y / length, q.z / length, q.w / length) : Quaternion.identity;
         }
     }
 }

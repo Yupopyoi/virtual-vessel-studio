@@ -105,6 +105,7 @@ Clockおよび`MainThreadDispatcher`はUnityEngineに依存しない純粋な.NE
 |---|---|---|
 | `IDataRoot` | Interface | 解決済みData RootのPathと標準Sub Directoryを提供する |
 | `DataRootResolver` | Internal Class | `bootstrap.json`等からData Rootを決定し、作成・書き込み可否を確認する。設定ファイルの置き場所（`ConfigDirectory`）も提供する |
+| `FileNames` | Static Class | IDや名前を、フォルダーの外へ出ずにData Rootの下のファイル名・フォルダー名にできるかを判定する（`IsPlainName`）。受け取ったIDや名前からパスを作る保存先は、どれもこれで確かめる |
 | `ConfigFileStore<T>` | Class | 設定ファイル1つを読み書きする（11.1） |
 | `ConfigDocument` / `ConfigMigration` | Class | 移行処理が設定の項目を名前で操作するための型と、1段分の移行。`ConfigDocument.Parse`は、同梱の読み取り専用データ（UIの文字列表など）の読み込みにも使う |
 | `ConfigLoadResult<T>` | Class | 読み込み結果（状態と、Logに記録すべき注意点） |

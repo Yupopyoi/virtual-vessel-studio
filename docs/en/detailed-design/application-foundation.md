@@ -105,6 +105,7 @@ The clocks and `MainThreadDispatcher` are pure .NET code that does not depend on
 |---|---|---|
 | `IDataRoot` | Interface | Provides the resolved Data Root path and standard subdirectories |
 | `DataRootResolver` | Internal class | Determines the Data Root from `bootstrap.json`, etc., and checks creation and writability. Also provides the settings folder (`ConfigDirectory`) |
+| `FileNames` | Static class | Whether an ID or name can become a file or folder name under the Data Root without reaching outside its folder (`IsPlainName`). Every store that builds a path from an ID or a name it was given checks with it |
 | `ConfigFileStore<T>` | Class | Reads and writes one settings file (11.1) |
 | `ConfigDocument` / `ConfigMigration` | Class | Named access to settings fields for migrations, and one migration step. `ConfigDocument.Parse` also reads bundled read-only data, such as UI string tables |
 | `ConfigLoadResult<T>` | Class | Load result (status and notes for the log) |

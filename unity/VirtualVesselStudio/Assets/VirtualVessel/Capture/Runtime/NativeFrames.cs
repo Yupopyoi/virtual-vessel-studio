@@ -122,7 +122,7 @@ namespace VirtualVessel.Capture
             finally
             {
                 _session = null;
-                DestroyTexture(Texture);
+                CaptureObjects.Destroy(Texture);
                 Texture = null;
             }
         }
@@ -149,7 +149,7 @@ namespace VirtualVessel.Capture
                     name = _textureName,
                     wrapMode = TextureWrapMode.Clamp,
                 };
-                DestroyTexture(previous);
+                CaptureObjects.Destroy(previous);
             }
 
             // The frame is B8G8R8A8, bottom row first like Unity's textures, so the bytes are uploaded as they are.
@@ -176,23 +176,6 @@ namespace VirtualVessel.Capture
             {
                 string error = current.LastError != 0 ? $" (last HRESULT 0x{current.LastError:X8})" : string.Empty;
                 _log?.Information($"Capture source '{_sourceId}': the capture of '{_target}' is {current.State}{error}.");
-            }
-        }
-
-        private static void DestroyTexture(Texture2D texture)
-        {
-            if (texture == null)
-            {
-                return;
-            }
-
-            if (UnityEngine.Application.isPlaying)
-            {
-                UnityEngine.Object.Destroy(texture);
-            }
-            else
-            {
-                UnityEngine.Object.DestroyImmediate(texture);
             }
         }
     }

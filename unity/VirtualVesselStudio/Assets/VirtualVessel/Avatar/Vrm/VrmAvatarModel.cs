@@ -5,6 +5,7 @@ using UniGLTF;
 using UniGLTF.SpringBoneJobs.Blittables;
 using UnityEngine;
 using UniVRM10;
+using VirtualVessel.Avatar.SpringBones;
 
 namespace VirtualVessel.Avatar.Vrm
 {
@@ -110,7 +111,7 @@ namespace VirtualVessel.Avatar.Vrm
                 _swayFrames--;
                 foreach ((VRM10SpringBoneJoint joint, string part) in _joints)
                 {
-                    _instance.Runtime.SpringBone.SetJointLevel(joint.transform, Tuned(joint.Blittable, _sway.For(part)));
+                    _instance.Runtime.SpringBone.SetJointLevel(joint.transform, SpringBoneChains.Tuned(joint.Blittable, _sway.For(part)));
                 }
             }
 
@@ -126,25 +127,6 @@ namespace VirtualVessel.Avatar.Vrm
         {
             _sway = SwayTuning.Normalized(tuning);
             _swayFrames = TuningFrames;
-        }
-
-        /// <summary>
-        /// A joint's values as its VRM file gives them, changed by the user's tuning; the angle limits and
-        /// radius stay. The same as the VRChat avatar's (the math is <see cref="SwayTuning.Apply"/>). Pure.
-        /// </summary>
-        internal static BlittableJointMutable Tuned(BlittableJointMutable joint, SwayTuning tuning)
-        {
-            (float stiffness, float drag, float gravity) = SwayTuning.Apply(joint.stiffnessForce, joint.dragForce, joint.gravityPower, tuning);
-            return new BlittableJointMutable(
-                stiffnessForce: stiffness,
-                gravityPower: gravity,
-                gravityDir: joint.gravityDir,
-                dragForce: drag,
-                radius: joint.radius,
-                angleLimitType: (float)joint.anglelimitType,
-                angleLimit1: joint.anglelimit1,
-                angleLimit2: joint.anglelimit2,
-                angleLimitOffset: joint.anglelimitOffset);
         }
 
         public void Dispose()

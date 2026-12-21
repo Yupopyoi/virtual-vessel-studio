@@ -7,6 +7,7 @@ using System.Threading.Tasks;
 using VirtualVessel.Core.Time;
 using VirtualVessel.Diagnostics.Logging;
 using VirtualVessel.ExternalServices.Process;
+using VirtualVessel.ProjectData.DataRoot;
 using VirtualVessel.ProjectData.Records;
 using VirtualVessel.Voice.Models;
 using VirtualVessel.VoiceLab.Activation;
@@ -168,7 +169,7 @@ namespace VirtualVessel.VoiceLab
 
         public string SampleFile(string language, string name)
         {
-            if (_samplesFolder == null || !IsPlainName(language) || !IsPlainName(name))
+            if (_samplesFolder == null || !FileNames.IsPlainName(language) || !FileNames.IsPlainName(name))
             {
                 return null;
             }
@@ -192,12 +193,6 @@ namespace VirtualVessel.VoiceLab
                 _makingSamples = false;
                 _samplesMaking.Value = default;
             }
-        }
-
-        /// <summary>A file or folder name with no path in it, so a sample is only ever read from the samples folder. Pure.</summary>
-        public static bool IsPlainName(string name)
-        {
-            return !string.IsNullOrEmpty(name) && name.IndexOfAny(Path.GetInvalidFileNameChars()) < 0 && name != "." && name != "..";
         }
 
         public async Task<IReadOnlyList<VoiceLabCandidate>> MakeCandidatesAsync(VoiceLabRequest request, int count, VoiceLabCandidate near, CancellationToken cancellationToken)
