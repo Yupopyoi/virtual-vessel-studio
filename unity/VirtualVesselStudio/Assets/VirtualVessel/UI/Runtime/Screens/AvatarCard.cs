@@ -258,6 +258,10 @@ namespace VirtualVessel.UI.Screens
             Outfits = new AvatarOutfitsView(avatars, files);
             card.Add(Outfits);
 
+            // The motions the automatic motion plays, the same for every avatar (avatar detailed design 7.12).
+            Motions = new AvatarMotionsView(avatars.Motions, files);
+            card.Add(Motions);
+
             // What the user can change on the avatar in use: its sway and its expression clips.
             // The fine tuning sits in a closed group, as most users never need it (user's decision, 2026-12-01).
             Advanced = Ui.Card(AvatarStrings.Advanced, alternate: true, collapsible: true);
@@ -294,6 +298,8 @@ namespace VirtualVessel.UI.Screens
 
         /// <summary>The outfits of the avatar in use.</summary>
         public AvatarOutfitsView Outfits { get; }
+
+        public AvatarMotionsView Motions { get; }
 
         /// <summary>The sway, expression clips, look, and shown parts of the avatar in use.</summary>
         public AvatarAdjustmentsView Adjustments { get; }

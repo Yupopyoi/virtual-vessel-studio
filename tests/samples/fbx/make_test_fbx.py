@@ -12,6 +12,8 @@ The scene:
                        Chest > UpperArm.R (rotated) > LowerArm.R > Hand.R
     Body (a box mesh skinned to Hips, Spine, and Chest, with two materials and blend shapes
           "Smile", which has an in-between shape at 50, and "Blink")
+    A take "Take 001" of one second at 30 frames a second, for the animation reader: UpperArm.L turns about
+    the front axis from its rest (-30 degrees) to 60 degrees, and Hips rises from 100 to 110 cm, both linearly.
 
 Run with: python tests/samples/fbx/make_test_fbx.py
 """
@@ -69,6 +71,15 @@ PROP_GEOMETRIC_TRANSLATION = (0.0, 0.0, 3.0)
 PROP_VERTICES = [(-1.0, 0.0, 0.0), (1.0, 0.0, 0.0), (0.0, 2.0, 0.0)]
 
 TOP = (2, 3, 6, 7)
+
+# The take: per bone, the local translation or rotation (about one axis) at its first and last key.
+TAKE_NAME = "Take 001"
+TAKE_SECONDS = 1.0
+TAKE_ROTATIONS = {"UpperArm.L": (2, -30.0, 60.0)}
+TAKE_TRANSLATIONS = {"Hips": ((0.0, 100.0, 0.0), (0.0, 110.0, 0.0))}
+
+# FBX's time unit: ticks a second.
+KTIME_PER_SECOND = 46186158000
 
 
 class Space:
@@ -327,6 +338,38 @@ def write_scene(space, folder):
         + "\t\t}\n\t}\n")
     connections.append(("OO", prop_geometry, prop))
 
+    # The take: a stack with one layer, and per animated property a curve node with a linear curve per axis.
+    stop = round(TAKE_SECONDS * KTIME_PER_SECOND)
+    stack = next(ids)
+    objects.append(f'\tAnimationStack: {stack}, "AnimStack::{TAKE_NAME}", "" {{\n'
+                   + properties(['"LocalStart", "KTime", "Time", "",0', f'"LocalStop", "KTime", "Time", "",{stop}',
+                                 '"ReferenceStart", "KTime", "Time", "",0', f'"ReferenceStop", "KTime", "Time", "",{stop}'], 2)
+                   + "\t}\n")
+    layer = next(ids)
+    objects.append(f'\tAnimationLayer: {layer}, "AnimLayer::BaseLayer", "" {{\n\t}}\n')
+    connections.append(("OO", layer, stack))
+
+    def animate(bone, prop, short, first, last):
+        node = next(ids)
+        objects.append(f'\tAnimationCurveNode: {node}, "AnimCurveNode::{short}", "" {{\n'
+                       + properties([f'"d|{axis}", "Number", "", "A",{number(first[i])}'
+                                     for i, axis in enumerate("XYZ")], 2) + "\t}\n")
+        connections.append(("OO", node, layer))
+        connections.append(("OP", node, first_ids[bone], prop))
+        for i, axis in enumerate("XYZ"):
+            curve = next(ids)
+            objects.append(f'\tAnimationCurve: {curve}, "AnimCurve::", "" {{\n\t\tDefault: {number(first[i])}\n'
+                           "\t\tKeyVer: 4009\n" + array("KeyTime", [0, stop], 2)
+                           + array("KeyValueFloat", [first[i], last[i]], 2)
+                           + array("KeyAttrFlags", [4], 2) + array("KeyAttrDataFloat", [0, 0, 0, 0], 2)
+                           + array("KeyAttrRefCount", [2], 2) + "\t}\n")
+            connections.append(("OP", curve, node, f"d|{axis}"))
+
+    for bone, (axis, first, last) in TAKE_ROTATIONS.items():
+        animate(bone, "Lcl Rotation", "R", space.rotation((axis, first)), space.rotation((axis, last)))
+    for bone, (first, last) in TAKE_TRANSLATIONS.items():
+        animate(bone, "Lcl Translation", "T", space.point(first), space.point(last))
+
     header = (
         "; FBX 7.4.0 project file\n"
         "; Made by tests/samples/fbx/make_test_fbx.py for the FBX loader tests. Apache License 2.0.\n"
@@ -345,6 +388,8 @@ def write_scene(space, folder):
             '"OriginalUpAxisSign", "int", "Integer", "",1',
             f'"UnitScaleFactor", "double", "Number", "",{number(space.unit_scale_factor)}',
             f'"OriginalUnitScaleFactor", "double", "Number", "",{number(space.unit_scale_factor)}',
+            # 30 frames a second (FBX's eFrames30).
+            '"TimeMode", "enum", "", "",6',
         ], 1)
         + "}\n"
         'Documents:  {\n\tCount: 1\n\tDocument: 1, "", "Scene" {\n\t\tRootNode: 0\n\t}\n}\n'
@@ -361,7 +406,7 @@ def write_scene(space, folder):
     definitions += "}\n"
     body_text = definitions + "Objects:  {\n" + "".join(objects) + "}\n"
     connection_text = "Connections:  {\n" + "".join(
-        f'\tC: "{kind}",{child},{parent}\n' for kind, child, parent in connections) + "}\n"
+        f'\tC: "{c[0]}",{c[1]},{c[2]}' + (f', "{c[3]}"' if len(c) > 3 else "") + "\n" for c in connections) + "}\n"
 
     path = os.path.join(folder, space.name + ".fbx")
     with open(path, "w", encoding="utf-8", newline="\n") as f:

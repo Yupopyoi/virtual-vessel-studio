@@ -110,6 +110,8 @@
 *.blend    binary
 *.vrm      binary
 *.glb      binary
+*.vrma     binary
+*.vmd      binary
 
 *.gltf     text eol=lf
 

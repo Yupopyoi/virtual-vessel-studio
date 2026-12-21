@@ -13,6 +13,7 @@ using VirtualVessel.Avatar;
 using VirtualVessel.Core.Geometry;
 using VirtualVessel.Core.State;
 using VirtualVessel.Core.Time;
+using VirtualVessel.ProjectData.Records;
 using VirtualVessel.Stage;
 using VirtualVessel.UI.Controls;
 using VirtualVessel.UI.Dialogs;
@@ -91,6 +92,69 @@ namespace VirtualVessel.UI.Tests
             Assert.That(_avatars.Imported, Is.EqualTo(new[] { "C:\\models\\a.vrm" }));
             Assert.That(card.Choice.value, Is.EqualTo("a"), "The first avatar is put into use.");
             Assert.That(card.License.Query<Label>(className: AvatarCard.LicenseLineClass).ToList().Select(l => l.text), Does.Contain("Author A"));
+        }
+
+        [UnityTest]
+        public IEnumerator Motions_AreHidden_WithoutALibrary()
+        {
+            AvatarCard card = _root.Content.Q<AvatarCard>();
+            yield return null;
+
+            Assert.That(card.Motions.resolvedStyle.display, Is.EqualTo(DisplayStyle.None));
+        }
+
+        [UnityTest]
+        public IEnumerator Motions_AreListedWithSwitches_AndTurningOneOffIsSaved()
+        {
+            var motions = new FakeMotions();
+            motions.Records.Add(Motion("motion-a", "Dance", true));
+            motions.Records.Add(Motion("motion-b", "Wave", true));
+            _avatars.MotionsValue = motions;
+            Build(sample: null);
+            yield return null;
+            AvatarCard card = _root.Content.Q<AvatarCard>();
+
+            Assert.That(card.Motions.Rows.childCount, Is.EqualTo(2));
+            Assert.That(card.Motions.None.resolvedStyle.display, Is.EqualTo(DisplayStyle.None));
+            card.Motions.UseToggles["motion-b"].value = false;
+            yield return null;
+
+            Assert.That(motions.Records.Single(r => r.Id == "motion-b").Enabled, Is.False);
+        }
+
+        [UnityTest]
+        public IEnumerator AddingMotions_RemindsOfTheTermsWithTheReadmesNames_BeforeAdding()
+        {
+            var motions = new FakeMotions();
+            _avatars.MotionsValue = motions;
+            Build(sample: null);
+            yield return null;
+            AvatarCard card = _root.Content.Q<AvatarCard>();
+            Assert.That(card.Motions.None.resolvedStyle.display, Is.EqualTo(DisplayStyle.Flex));
+            _files.Path = "C:\\motions\\dance.zip";
+            _files.Extensions = new[] { ".vmd", ".zip" };
+
+            Submit(card.Motions.AddButton);
+            yield return null;
+            yield return null;
+
+            ConfirmDialog dialog = _root.Dialogs.Current;
+            Assert.That(dialog, Is.Not.Null, "Asked before adding.");
+            var lines = dialog.Query<Label>().ToList().Select(l => l.text).ToList();
+            Assert.That(lines.Any(l => l.Contains("readme.txt")), Is.True, string.Join(" | ", lines));
+            Assert.That(motions.Records, Is.Empty);
+            Submit(dialog.Confirm);
+            yield return null;
+            yield return null;
+            yield return new WaitForSecondsRealtime(0.3f);
+
+            Assert.That(motions.Records.Count, Is.EqualTo(1));
+            Assert.That(card.Motions.Rows.childCount, Is.EqualTo(1));
+        }
+
+        private static MotionRecord Motion(string id, string name, bool enabled)
+        {
+            return new MotionRecord(id, name, enabled, name + ".vmd", name + ".zip", null, DateTimeOffset.UnixEpoch, id);
         }
 
         [UnityTest]
@@ -1001,6 +1065,61 @@ namespace VirtualVessel.UI.Tests
             }
         }
 
+        private sealed class FakeMotions : IMotionLibrary
+        {
+            public List<MotionRecord> Records { get; } = new List<MotionRecord>();
+
+            public IReadOnlyList<string> FileExtensions { get; } = new[] { ".vmd", ".zip" };
+
+            public event Action Changed;
+
+            public CrudResult<IReadOnlyList<MotionRecord>> List()
+            {
+                return CrudResult<IReadOnlyList<MotionRecord>>.Success(Records.ToList());
+            }
+
+            public CrudResult<MotionRecord> Get(string id)
+            {
+                MotionRecord record = Records.FirstOrDefault(r => r.Id == id);
+                return record == null ? CrudResult<MotionRecord>.Fail(CrudError.NotFound, id) : CrudResult<MotionRecord>.Success(record);
+            }
+
+            public async Task<CrudResult<MotionAdded>> AddAsync(string sourcePath, Func<MotionPreview, Task<bool>> confirm, CancellationToken cancellationToken)
+            {
+                var terms = new[] { "readme.txt" };
+                if (confirm != null && !await confirm(new MotionPreview(1, 1, terms)))
+                {
+                    return CrudResult<MotionAdded>.Success(new MotionAdded(Array.Empty<MotionRecord>(), terms, 1, declined: true));
+                }
+
+                MotionRecord added = Motion("motion-new", "dance", true);
+                Records.Add(added);
+                Changed?.Invoke();
+                return CrudResult<MotionAdded>.Success(new MotionAdded(new[] { added }, terms, 1));
+            }
+
+            public CrudResult<MotionRecord> Update(string id, MotionChange change)
+            {
+                int index = Records.FindIndex(r => r.Id == id);
+                if (index < 0)
+                {
+                    return CrudResult<MotionRecord>.Fail(CrudError.NotFound, id);
+                }
+
+                MotionRecord r = Records[index];
+                Records[index] = new MotionRecord(r.Id, change.Name ?? r.Name, change.Enabled ?? r.Enabled, r.OriginalName, r.SourceName, r.TermsFiles, r.AddedAt, r.Path);
+                Changed?.Invoke();
+                return CrudResult<MotionRecord>.Success(Records[index]);
+            }
+
+            public CrudResult Delete(string id)
+            {
+                Records.RemoveAll(r => r.Id == id);
+                Changed?.Invoke();
+                return CrudResult.Success;
+            }
+        }
+
         private sealed class FakeFiles : IFileDialog
         {
             public string Path { get; set; }
@@ -1008,12 +1127,15 @@ namespace VirtualVessel.UI.Tests
             /// <summary>The file type the dialog is expected to offer.</summary>
             public string Extension { get; set; } = ".vrm";
 
+            /// <summary>The file types, when the dialog offers several in one filter; null for <see cref="Extension"/> alone.</summary>
+            public string[] Extensions { get; set; }
+
             public int Opened { get; private set; }
 
             public Task<string> OpenAsync(FileDialogOptions options)
             {
                 Opened++;
-                Assert.That(options.Filters.Single().Extensions, Is.EqualTo(new[] { Extension }));
+                Assert.That(options.Filters.Single().Extensions, Is.EqualTo(Extensions ?? new[] { Extension }));
                 return Task.FromResult(Path);
             }
 
@@ -1163,6 +1285,19 @@ namespace VirtualVessel.UI.Tests
             public void SetFingerTuning(FingerTuning tuning)
             {
                 _fingerTuning.Value = tuning;
+            }
+
+            public ObservableValue<AvatarMotion> MotionValue { get; } = new ObservableValue<AvatarMotion>(AvatarMotion.Tracking);
+
+            public IReadOnlyObservable<AvatarMotion> Motion => MotionValue;
+
+            public IMotionLibrary Motions => MotionsValue;
+
+            public IMotionLibrary MotionsValue { get; set; }
+
+            public void SetMotion(AvatarMotion motion)
+            {
+                MotionValue.Value = motion;
             }
 
             public ObservableValue<AvatarAdjustments> AdjustmentsValue { get; } = new ObservableValue<AvatarAdjustments>(null);

@@ -363,9 +363,23 @@ namespace VirtualVessel.Application.Startup
                 {
                     built.Avatar = CreateAvatar(context, built.Project.Value, built.Video, built.Stage, built.Tracking, built.Metrics, built.Log("Avatar", "Avatars"));
                     built.Avatar.Height.Subscribe(height => built.AvatarHeight.Value = height);
+                    AvatarMotionLink.Link(built.Avatar, built.Tracking);
                     return built.Avatar;
                 },
                 new[] { LoggingService.ServiceName, VideoService.ServiceName, StageService.ServiceName });
+
+            // The motions that come with the app, added once to the motion library in the system's language.
+            yield return new ApplicationServiceDescriptor(
+                BuiltInMotions.ServiceName,
+                ServiceCriticality.Optional,
+                () => new BuiltInMotions(
+                    built.Avatar?.Motions,
+                    Path.Combine(UnityEngine.Application.streamingAssetsPath, BuiltInMotions.Folder),
+                    context.DataRoot.GetDirectory(DataRootDirectory.Motions),
+                    Localizer.ChooseInitialLocale(UnityEngine.Application.systemLanguage, new[] { "ja", BuiltInMotions.FallbackLanguage }),
+                    context.SystemClock,
+                    built.Log("Avatar", "BuiltInMotions")),
+                new[] { LoggingService.ServiceName, AvatarService.ServiceName });
         }
 
         // The desktop mascot shows the avatar on Video's avatar layer at Stage's spawn point, alone on the desktop

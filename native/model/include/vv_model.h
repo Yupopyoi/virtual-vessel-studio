@@ -20,7 +20,7 @@ extern "C" {
 #endif
 
 // Raised when a structure below changes, so the managed side can refuse a DLL it does not match.
-#define VV_MODEL_API_VERSION 1
+#define VV_MODEL_API_VERSION 2
 
 typedef enum vv_model_status
 {
@@ -132,6 +132,45 @@ VV_MODEL_API int32_t vv_model_node_count(const vv_model* model);
 VV_MODEL_API const vv_model_node* vv_model_nodes(const vv_model* model);
 VV_MODEL_API int32_t vv_model_mesh_count(const vv_model* model);
 VV_MODEL_API const vv_model_mesh* vv_model_meshes(const vv_model* model);
+
+// An animation file (automatic motion, avatar detailed design 7.12): the node tree at rest and its takes,
+// sampled on request. Unlike vv_model, it keeps the reading library's scene until freed, as every sample
+// evaluates it; geometry is not read. One animation is used by one thread at a time.
+typedef struct vv_model_animation vv_model_animation;
+
+typedef struct vv_model_take
+{
+    // UTF-8, as written in the file, such as "Take 001".
+    const char* name;
+
+    // The take's span, seconds on the file's clock.
+    double time_begin;
+    double time_end;
+} vv_model_take;
+
+// Reads an animation file already in memory with the same options as vv_model_load_memory; data is not kept
+// after the call. On failure *out_animation is null and message (if given) holds why.
+VV_MODEL_API vv_model_status vv_model_animation_load_memory(
+    const void* data, uint64_t size, const vv_model_options* options, vv_model_animation** out_animation,
+    char* message, int32_t message_capacity);
+
+VV_MODEL_API void vv_model_animation_free(vv_model_animation* animation);
+
+// The nodes at rest, in the order and form of vv_model_nodes; mesh is always -1.
+VV_MODEL_API int32_t vv_model_animation_node_count(const vv_model_animation* animation);
+VV_MODEL_API const vv_model_node* vv_model_animation_nodes(const vv_model_animation* animation);
+
+// Frames a second of the file's clock, which Unity's clip frame numbers count in; 0 when the file does not say.
+VV_MODEL_API double vv_model_animation_frame_rate(const vv_model_animation* animation);
+
+VV_MODEL_API int32_t vv_model_animation_take_count(const vv_model_animation* animation);
+VV_MODEL_API const vv_model_take* vv_model_animation_takes(const vv_model_animation* animation);
+
+// Writes every node's local transform at time (seconds on the file's clock) in the take, in Unity's space:
+// rotations x, y, z, w (4 per node) and positions (3 per node). node_count must be the animation's.
+VV_MODEL_API vv_model_status vv_model_animation_sample(
+    const vv_model_animation* animation, int32_t take, double time, float* rotations, float* positions,
+    int32_t node_count);
 
 #ifdef __cplusplus
 }

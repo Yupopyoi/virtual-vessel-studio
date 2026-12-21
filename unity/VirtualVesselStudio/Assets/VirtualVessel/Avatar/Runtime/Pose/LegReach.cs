@@ -76,7 +76,13 @@ namespace VirtualVessel.Avatar
         /// </summary>
         public static float Sink(in LegRest rest, Vector3 hip)
         {
-            Vector3 toHip = hip - rest.Ankle;
+            return Sink(rest, hip, rest.Ankle);
+        }
+
+        /// <summary>How far the hips must sink, 0 or more, so the leg still reaches an ankle at <paramref name="ankle"/>.</summary>
+        public static float Sink(in LegRest rest, Vector3 hip, Vector3 ankle)
+        {
+            Vector3 toHip = hip - ankle;
             float across = new Vector2(toHip.x, toHip.z).sqrMagnitude;
             float reach = rest.Reach;
             float height = Mathf.Sqrt(Mathf.Max(0f, (reach * reach) - across));
@@ -89,9 +95,19 @@ namespace VirtualVessel.Avatar
         /// </summary>
         public static LegTurn Turn(in LegRest rest, Vector3 hip, Vector3 forward)
         {
+            return Turn(rest, hip, rest.Ankle, forward);
+        }
+
+        /// <summary>
+        /// The leg's turn that puts its ankle at <paramref name="ankle"/>, with the hip joint at
+        /// <paramref name="hip"/> and the knee bending toward <paramref name="forward"/>; an ankle out of reach
+        /// is reached toward.
+        /// </summary>
+        public static LegTurn Turn(in LegRest rest, Vector3 hip, Vector3 ankle, Vector3 forward)
+        {
             float upperLength = Vector3.Distance(rest.Hip, rest.Knee);
             float lowerLength = Vector3.Distance(rest.Knee, rest.Ankle);
-            Vector3 toAnkle = rest.Ankle - hip;
+            Vector3 toAnkle = ankle - hip;
             float longest = (upperLength + lowerLength) * StraightShare;
             float shortest = Mathf.Abs(upperLength - lowerLength) + 1e-4f;
             float distance = Mathf.Clamp(toAnkle.magnitude, shortest, longest);
@@ -102,10 +118,10 @@ namespace VirtualVessel.Avatar
             float cos = ((upperLength * upperLength) + (distance * distance) - (lowerLength * lowerLength)) / (2f * upperLength * distance);
             float sin = Mathf.Sqrt(Mathf.Max(0f, 1f - (cos * cos)));
             Vector3 knee = hip + (down * (upperLength * cos)) + (bend * (upperLength * sin));
-            Vector3 ankle = hip + (down * distance);
+            Vector3 reached = hip + (down * distance);
             return new LegTurn(
                 Between(rest.Knee - rest.Hip, knee - hip, forward),
-                Between(rest.Ankle - rest.Knee, ankle - knee, forward));
+                Between(rest.Ankle - rest.Knee, reached - knee, forward));
         }
 
         /// <summary>

@@ -3,6 +3,7 @@
     "rootNamespace": "VirtualVessel.Avatar.Vrm",
     "references": [
         "VirtualVessel.Avatar",
+        "VirtualVessel.Tracking",
         "UniGLTF",
         "UniGLTF.Utils",
         "UniHumanoid",

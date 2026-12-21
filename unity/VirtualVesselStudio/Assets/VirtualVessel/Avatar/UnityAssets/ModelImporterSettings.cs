@@ -64,6 +64,33 @@ namespace VirtualVessel.Avatar.UnityAssets
         public float RotationW { get; }
     }
 
+    /// <summary>
+    /// One animation clip Unity cuts from a model's take (the "clipAnimations" of its .meta): its name, the
+    /// take, and the first and last frames, counted at the file's frame rate (avatar detailed design 7.12).
+    /// </summary>
+    public readonly struct ModelClip
+    {
+        public ModelClip(string name, string takeName, float firstFrame, float lastFrame, bool loops)
+        {
+            Name = name;
+            TakeName = takeName;
+            FirstFrame = firstFrame;
+            LastFrame = lastFrame;
+            Loops = loops;
+        }
+
+        public string Name { get; }
+
+        public string TakeName { get; }
+
+        public float FirstFrame { get; }
+
+        public float LastFrame { get; }
+
+        /// <summary>Unity's "Loop Time": the clip is made to play over and over.</summary>
+        public bool Loops { get; }
+    }
+
     /// <summary>How Unity reads a model's FBX file: the "meshes" settings of its .meta (detailed design 6.5).</summary>
     public readonly struct ModelMeshSettings
     {
@@ -102,8 +129,10 @@ namespace VirtualVessel.Avatar.UnityAssets
             IReadOnlyList<SkeletonNode> skeleton,
             ModelMeshSettings meshes,
             IReadOnlyDictionary<string, UnityObjectRef> materialRemaps,
-            bool hasLegacyIdTable)
+            bool hasLegacyIdTable,
+            IReadOnlyList<ModelClip> clips)
         {
+            Clips = clips;
             Guid = guid;
             AnimationType = animationType;
             HumanBones = humanBones;
@@ -121,6 +150,9 @@ namespace VirtualVessel.Avatar.UnityAssets
         public bool IsHumanoid => AnimationType == 3 && HumanBones.Count > 0;
 
         public IReadOnlyList<HumanBoneMapping> HumanBones { get; }
+
+        /// <summary>The clips cut from the takes; empty when the author kept Unity's default, a clip per take.</summary>
+        public IReadOnlyList<ModelClip> Clips { get; }
 
         /// <summary>The reference skeleton: every node of the model, the first being the root.</summary>
         public IReadOnlyList<SkeletonNode> Skeleton { get; }
@@ -191,6 +223,21 @@ namespace VirtualVessel.Avatar.UnityAssets
                 }
             }
 
+            var clips = new List<ModelClip>();
+            foreach (YamlNode item in importer.Path("animations/clipAnimations")?.Items ?? new YamlNode[0])
+            {
+                string name = item["name"]?.AsString();
+                if (!string.IsNullOrEmpty(name))
+                {
+                    clips.Add(new ModelClip(
+                        name,
+                        item["takeName"]?.AsString() ?? string.Empty,
+                        ReadFloat(item["firstFrame"], 0f),
+                        ReadFloat(item["lastFrame"], 0f),
+                        ReadInt(item["loopTime"], 0) != 0));
+                }
+            }
+
             YamlNode legacy = importer["fileIDToRecycleName"];
             bool hasLegacy = legacy != null && legacy.Kind == YamlNodeKind.Map && legacy.Entries.Count > 0;
             return new ModelImporterSettings(
@@ -204,7 +251,8 @@ namespace VirtualVessel.Avatar.UnityAssets
                     ReadInt(importer.Path("meshes/bakeAxisConversion"), 0) != 0,
                     ReadInt(importer.Path("meshes/sortHierarchyByName"), 1) != 0),
                 remaps,
-                hasLegacy);
+                hasLegacy,
+                clips);
         }
 
         /// <summary>

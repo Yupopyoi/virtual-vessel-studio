@@ -276,7 +276,8 @@ Mesh       :  "Type:Mesh-><メッシュの名前>" + 衝突の番号
   - `.meta`の`sortHierarchyByName`（既定は入）のとき、子を名前の順に並べる。比べ方はCの`strcasecmp`と同じ（ASCIIの英字を小文字にして文字の番号で比べる。`_`は英字より前）。数字を数として比べるかは、確かめた5体では分からない。
 - メッシュ：法線、UV、色が違うところで頂点を分ける（Unityと同じ）。三角形のあるマテリアルの枠ごとに1つのSubmeshを、面が最初に使った順に作る（AutodeskのFBX SDKとUnityの順。確かめた1体は枠の番号の順と違っていた）。メッシュの名前は、それを使うノードの名前とする（Unityと同じ）。骨の重みは1頂点に4つまで、大きい順で、合計を1にする（Unityの既定）。BlendShapeは途中の形（In-between）も残し、重みは0〜100とする。複数のノードが使うメッシュは1回だけ作る。
 - ノードの順は、親から子へ、兄弟はファイルの順とする。Unityが番号を付ける順である（6.4）。
-- NativeのPluginは、すべてを自前の構造へ写し、ufbxのSceneを解放してから返す。アニメーション、埋め込みの素材、外部のファイルは読まない（13章）。
+- NativeのPluginは、すべてを自前の構造へ写し、ufbxのSceneを解放してから返す。`vv_model_load`は、アニメーション、埋め込みの素材、外部のファイルを読まない（13章）。
+- アニメーション（APIの版2、2026-12-20。unitypackageからのモーションのため、アバター詳細設計7.12）：`vv_model_animation_load_memory`が、メモリーのFBXを、形状を飛ばし、同じ軸、単位、大きさで読み、ufbxのSceneを不透明な`vv_model_animation`に`vv_model_animation_free`まで持つ。節の木（`vv_model_load`と同じ）、フレームレート、テイク（名前、秒での始まりと終わり）を返し、`vv_model_animation_sample`が、テイクのある時刻のすべての節の親からの回転と位置を書く（`ufbx_evaluate_transform`）。Managedの側は`FbxAnimation`（`IDisposable`。一度に1つのThreadから）。DLLのAPIの版が2になったため、古いDLLは無いものとして断られ、`tools/native/build-model.ps1`で作り直す必要がある。
 - 名前は、Unityと同じくFBXのノードの名前をそのまま使う（番号の計算に使うため）。
 - 大きなFBXの読み込みは別のThreadで行い、UnityのObjectの作成はMain Threadで何Frameかに分ける（VRMと同じ）。
 
@@ -528,7 +529,8 @@ public sealed class MaterialLook
 | `HumanoidPackageAvatarTests` | EditMode | アバター設定のないパッケージ：テスト用の骨組みを展開した人型のプレハブが候補に出て、それ自身のMaterialと、名前で見つけた瞬きで読み込める。変形しない箱だけのプレハブはアバターではない。アバター設定のあるパッケージは、そのアバターだけを出す。Unityちゃんの名前とよくある名前での推測 |
 | `TgaImageTests` | EditMode | フルカラー、上からの連長圧縮、グレー。途中で切れた、カラーマップの、大きすぎる画像は断る |
 | `FbxSceneLoaderTests`、`FbxReaderTests` | EditMode | 自作のFBX（`tests/samples/fbx`）を本Loaderと、Unityの読み込み（一時Folderへ写して`AssetDatabase`で読む）の両方で読み、木と並び、Transform、Rendererの種類、メッシュの名前、Submesh、マテリアル、骨、バインドポーズ、BlendShapeが一致する（許容差つき）。名前の付け直しと並べ替えの純粋関数 |
-| `vv_model_tests` | Native | 同じ場面の2つの座標系のFBXが、Unityの空間で同じになる。壊したFBX（途中で切ったもの、書き換えたもの）で落ちず、失敗を返す |
+| `vv_model_tests` | Native | 同じ場面の2つの座標系のFBXが、Unityの空間で同じになり、そのテイクの取り出しも同じになる（腕の回転、腰の上がり、フレームレート、テイクの長さ）。壊したFBX（途中で切ったもの、書き換えたもの）で落ちず、失敗を返す |
+| `FbxAnimationTests` | EditMode | Managedの側からのアニメーションのAPI：`FbxReader`と同じ節の名前、テイク、取り出し、断ること、破棄の後の使用 |
 | （未実装）`VrchatAvatarFixtureTests` | PlayMode（Explicit） | 開発者のPCにあるアバター（Repositoryの外。決定記録の5体）で、登録から表示まで通る。読めたもの・読めないものの報告を記録する。今は下のFBXの比べと、アプリでの手動の確認で代えている |
 | `VrchatFbxComparisonTests` | EditMode（Explicit） | 開発者のアバターのパッケージ（`VV_VRC_PACKAGES`に`;`区切りで指定）の中のすべてのFBXを、`.meta`ごとUnityに読ませ、本Loaderと上と同じ項目で比べる。2026-11-28に5体（7つのFBX）で一致した（マテリアルは、パッケージのマテリアルへの差し替えがあるため比べない） |
 
@@ -555,7 +557,7 @@ Assets/VirtualVessel/Avatar/
 ├─ Fbx/                         VirtualVessel.Avatar.Fbx（[5]）
 │  └─ Plugins/x86_64/VirtualVessel.Model.Native.dll
 ├─ SpringBones/                 VirtualVessel.Avatar.SpringBones（SpringBoneChains。Mmd/と共通）
-└─ Vrchat/                      VirtualVessel.Avatar.Vrchat（[1][2][3]）
+└─ Vrchat/                      VirtualVessel.Avatar.Vrchat（[1][2][3]。unitypackageからのモーションのUnityPackageMotionsも。アバター詳細設計7.12）
 
 Packages/manifest.json          lilToon 2.4.1（MIT。UPMでGitのTag 2.4.1から入れる。変更しない）
 ProjectSettings/lilToonSetting.json  lilToonの機能の設定

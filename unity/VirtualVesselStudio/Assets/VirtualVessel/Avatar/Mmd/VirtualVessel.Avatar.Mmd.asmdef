@@ -4,9 +4,11 @@
     "references": [
         "VirtualVessel.Avatar",
         "VirtualVessel.Avatar.SpringBones",
+        "VirtualVessel.Tracking",
         "UMT.Runtime",
         "SpringBoneJobs",
-        "Unity.Mathematics"
+        "Unity.Mathematics",
+        "Unity.Collections"
     ],
     "includePlatforms": [],
     "excludePlatforms": [],
