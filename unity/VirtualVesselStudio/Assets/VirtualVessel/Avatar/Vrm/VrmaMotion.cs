@@ -643,7 +643,7 @@ namespace VirtualVessel.Avatar.Vrm
                 }
 
                 World(clip.Parents, localPositions, localRotations, worldPositions, worldRotations);
-                var pose = new HumanPose { LeftReaches = false, RightReaches = false };
+                var pose = new HumanPose { LeftReach = 0f, RightReach = 0f };
                 foreach (KeyValuePair<AvatarBone, int> bone in clip.Bones)
                 {
                     pose.Rotations[(int)bone.Key] = worldRotations[bone.Value] * Quaternion.Inverse(restWorld[bone.Value]);

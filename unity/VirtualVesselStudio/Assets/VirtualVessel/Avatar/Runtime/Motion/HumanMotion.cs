@@ -13,6 +13,9 @@ namespace VirtualVessel.Avatar
     /// </summary>
     public sealed class HumanPose
     {
+        private static readonly AvatarBone[] s_leftLeg = { AvatarBone.LeftUpperLeg, AvatarBone.LeftLowerLeg, AvatarBone.LeftFoot };
+        private static readonly AvatarBone[] s_rightLeg = { AvatarBone.RightUpperLeg, AvatarBone.RightLowerLeg, AvatarBone.RightFoot };
+
         public HumanPose()
         {
             for (int i = 0; i < Rotations.Length; i++)
@@ -43,10 +46,13 @@ namespace VirtualVessel.Avatar
 
         public Quaternion RightFoot { get; set; } = Quaternion.identity;
 
-        /// <summary>Whether each leg reaches for its ankle; otherwise it takes its bones' rotations.</summary>
-        public bool LeftReaches { get; set; } = true;
+        /// <summary>
+        /// How much each leg reaches for its ankle, 0 to 1: 1 reaches, 0 takes its bones' rotations, and between them,
+        /// while one motion blends into another that moves its legs the other way, the leg turns between the two.
+        /// </summary>
+        public float LeftReach { get; set; } = 1f;
 
-        public bool RightReaches { get; set; } = true;
+        public float RightReach { get; set; } = 1f;
 
         /// <summary>The face's shapes, per <see cref="FaceShape"/>, 0 to 1, as tracking reads a face.</summary>
         public float[] Face { get; } = new float[FacePose.ShapeCount];
@@ -61,8 +67,8 @@ namespace VirtualVessel.Avatar
             RightAnkle = other.RightAnkle;
             LeftFoot = other.LeftFoot;
             RightFoot = other.RightFoot;
-            LeftReaches = other.LeftReaches;
-            RightReaches = other.RightReaches;
+            LeftReach = other.LeftReach;
+            RightReach = other.RightReach;
             Array.Copy(other.Face, Face, Face.Length);
         }
 
@@ -83,15 +89,51 @@ namespace VirtualVessel.Avatar
                 into.Rotations[i] = Quaternion.Slerp(from.Rotations[i], to.Rotations[i], t);
             }
 
-            into.LeftAnkle = Vector3.Lerp(from.LeftAnkle, to.LeftAnkle, t);
-            into.RightAnkle = Vector3.Lerp(from.RightAnkle, to.RightAnkle, t);
-            into.LeftFoot = Quaternion.Slerp(from.LeftFoot, to.LeftFoot, t);
-            into.RightFoot = Quaternion.Slerp(from.RightFoot, to.RightFoot, t);
-            into.LeftReaches = t < 0.5f ? from.LeftReaches : to.LeftReaches;
-            into.RightReaches = t < 0.5f ? from.RightReaches : to.RightReaches;
+            Legs(from, to, t, true, into);
+            Legs(from, to, t, false, into);
             for (int i = 0; i < into.Face.Length; i++)
             {
                 into.Face[i] = Mathf.Lerp(from.Face[i], to.Face[i], t);
+            }
+        }
+
+        /// <summary>
+        /// The share of <paramref name="t"/> taken from the motion a value comes to, when each side counts only as much
+        /// as it uses the value (<paramref name="fromUse"/>, <paramref name="toUse"/>, 0 to 1): a side that does not use
+        /// it gives nothing. Plain <paramref name="t"/> when neither does. Pure.
+        /// </summary>
+        public static float Share(float fromUse, float toUse, float t)
+        {
+            float from = fromUse * (1f - t);
+            float to = toUse * t;
+            return from + to > 1e-6f ? to / (from + to) : t;
+        }
+
+        // A leg blends how much it reaches; its ankle and foot only from the motions that reach for them, and its
+        // bones only from the ones that turn them, so a motion whose legs reach never lends its unused bones (the
+        // idle's) and the other never lends its unused ankle.
+        private static void Legs(HumanPose from, HumanPose to, float t, bool left, HumanPose into)
+        {
+            float fromReach = left ? from.LeftReach : from.RightReach;
+            float toReach = left ? to.LeftReach : to.RightReach;
+            float reach = Share(fromReach, toReach, t);
+            float turn = Share(1f - fromReach, 1f - toReach, t);
+            if (left)
+            {
+                into.LeftReach = Mathf.Lerp(fromReach, toReach, t);
+                into.LeftAnkle = Vector3.Lerp(from.LeftAnkle, to.LeftAnkle, reach);
+                into.LeftFoot = Quaternion.Slerp(from.LeftFoot, to.LeftFoot, reach);
+            }
+            else
+            {
+                into.RightReach = Mathf.Lerp(fromReach, toReach, t);
+                into.RightAnkle = Vector3.Lerp(from.RightAnkle, to.RightAnkle, reach);
+                into.RightFoot = Quaternion.Slerp(from.RightFoot, to.RightFoot, reach);
+            }
+
+            foreach (AvatarBone bone in left ? s_leftLeg : s_rightLeg)
+            {
+                into.Rotations[(int)bone] = Quaternion.Slerp(from.Rotations[(int)bone], to.Rotations[(int)bone], turn);
             }
         }
     }

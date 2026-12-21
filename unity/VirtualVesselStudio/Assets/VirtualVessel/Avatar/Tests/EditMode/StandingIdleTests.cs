@@ -45,7 +45,7 @@ namespace VirtualVessel.Avatar.Tests
                 onRight |= pose.Hips.x > 0.02f;
                 Assert.That(pose.LeftAnkle, Is.EqualTo(Vector3.zero));
                 Assert.That(pose.RightAnkle, Is.EqualTo(Vector3.zero));
-                Assert.That(pose.LeftReaches && pose.RightReaches, Is.True);
+                Assert.That(pose.LeftReach == 1f && pose.RightReach == 1f, Is.True);
 
                 // The left arm points to -X in the T pose; hanging, it points mostly down and a little forward.
                 Vector3 left = pose.Rotations[(int)AvatarBone.LeftUpperArm] * Vector3.left;

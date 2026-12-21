@@ -93,7 +93,7 @@ namespace VirtualVessel.Avatar.Tests
             Assert.That(motion.HipsHeight, Is.EqualTo(0.9f).Within(Tolerance));
             // glTF's +X is Unity's -X.
             Assert.That(Vector3.Distance(pose.Hips, new Vector3(-0.1f, -0.4f, 0.2f)), Is.LessThan(Tolerance), $"The hips moved {pose.Hips}.");
-            Assert.That(pose.LeftReaches || pose.RightReaches, Is.False, "The legs take their own rotations.");
+            Assert.That(pose.LeftReach + pose.RightReach, Is.EqualTo(0f), "The legs take their own rotations.");
         }
 
         [Test]

@@ -19,7 +19,7 @@ namespace VirtualVessel.Avatar.Tests
         public void Bones_TurnWithTheMotionsRoot()
         {
             var model = new PoseModel(Standing());
-            var pose = new HumanPose { RootRotation = Quaternion.AngleAxis(90f, Vector3.up), LeftReaches = false, RightReaches = false };
+            var pose = new HumanPose { RootRotation = Quaternion.AngleAxis(90f, Vector3.up), LeftReach = 0f, RightReach = 0f };
             pose.Rotations[(int)AvatarBone.Head] = Quaternion.AngleAxis(20f, Vector3.right);
 
             new MotionPlayer(model).Apply(Motion(pose), pose);
@@ -66,7 +66,7 @@ namespace VirtualVessel.Avatar.Tests
         public void LegsThatDoNotReach_TakeTheMotionsBones()
         {
             var model = new PoseModel(Standing());
-            var pose = new HumanPose { Hips = new Vector3(0f, -0.12f, 0f), LeftReaches = false };
+            var pose = new HumanPose { Hips = new Vector3(0f, -0.12f, 0f), LeftReach = 0f };
             Quaternion kick = Quaternion.AngleAxis(-40f, Vector3.right);
             pose.Rotations[(int)AvatarBone.LeftUpperLeg] = kick;
 
@@ -74,6 +74,59 @@ namespace VirtualVessel.Avatar.Tests
 
             Assert.That(Quaternion.Angle(model.Rotations[AvatarBone.LeftUpperLeg], kick), Is.LessThan(0.01f));
             Assert.That(Quaternion.Angle(model.Rotations[AvatarBone.RightUpperLeg], Quaternion.identity), Is.GreaterThan(1f), "The other leg still reaches.");
+        }
+
+        [Test]
+        public void Blending_AReachingLegIntoTurnedOne_TakesTheAnkleAndTheBonesEachFromItsOwnSide()
+        {
+            // The idle reaches and leaves its leg bones unused; a VRMA motion turns them and has no ankles.
+            var reaching = new HumanPose { LeftAnkle = new Vector3(0f, 0.05f, 0f) };
+            reaching.Rotations[(int)AvatarBone.LeftUpperLeg] = Quaternion.AngleAxis(90f, Vector3.forward);
+            var turned = new HumanPose { LeftReach = 0f };
+            Quaternion kick = Quaternion.AngleAxis(-30f, Vector3.right);
+            turned.Rotations[(int)AvatarBone.LeftUpperLeg] = kick;
+            var into = new HumanPose();
+
+            HumanPose.Lerp(reaching, turned, 0.3f, into);
+
+            Assert.That(into.LeftReach, Is.EqualTo(0.7f).Within(1e-5f));
+            Assert.That(Vector3.Distance(into.LeftAnkle, reaching.LeftAnkle), Is.LessThan(1e-6f), "not drawn toward the motion's unused ankle");
+            Assert.That(Quaternion.Angle(into.Rotations[(int)AvatarBone.LeftUpperLeg], kick), Is.LessThan(0.01f), "not drawn toward the idle's unused bone");
+        }
+
+        [Test]
+        public void Blending_FromReachingLegsToTurnedOnes_MovesTheLegsALittleEachFrame()
+        {
+            // Before, the legs switched from reaching to their bones half way, in one frame (2026-12-21 recording).
+            AvatarBodyShape shape = Standing();
+            var model = new PoseModel(shape);
+            var player = new MotionPlayer(model);
+            var reaching = new HumanPose { Hips = new Vector3(0f, -0.06f, 0f) };
+            var turned = new HumanPose { LeftReach = 0f, RightReach = 0f };
+            turned.Rotations[(int)AvatarBone.LeftUpperLeg] = Quaternion.AngleAxis(-45f, Vector3.right);
+            turned.Rotations[(int)AvatarBone.LeftLowerLeg] = Quaternion.AngleAxis(40f, Vector3.right);
+            HumanMotion motion = Motion(turned);
+            var into = new HumanPose();
+            const int Steps = 24;
+            var upper = new List<Quaternion>();
+            var lower = new List<Quaternion>();
+            for (int i = 0; i <= Steps; i++)
+            {
+                HumanPose.Lerp(reaching, turned, (float)i / Steps, into);
+                player.Apply(motion, into);
+                upper.Add(model.Rotations[AvatarBone.LeftUpperLeg]);
+                lower.Add(model.Rotations[AvatarBone.LeftLowerLeg]);
+            }
+
+            float whole = Quaternion.Angle(upper[0], upper[Steps]) + Quaternion.Angle(lower[0], lower[Steps]);
+            float largest = 0f;
+            for (int i = 1; i <= Steps; i++)
+            {
+                largest = Mathf.Max(largest, Quaternion.Angle(upper[i - 1], upper[i]) + Quaternion.Angle(lower[i - 1], lower[i]));
+            }
+
+            Assert.That(whole, Is.GreaterThan(10f), "the two ends differ");
+            Assert.That(largest, Is.LessThan(whole * 3f / Steps), $"largest step {largest:F2} of {whole:F2} degrees");
         }
 
         [Test]

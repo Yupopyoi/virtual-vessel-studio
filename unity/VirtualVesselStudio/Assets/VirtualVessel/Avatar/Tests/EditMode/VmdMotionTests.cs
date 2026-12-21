@@ -49,9 +49,9 @@ namespace VirtualVessel.Avatar.Tests
             Assert.That(Vector3.Distance(first.LeftAnkle, new Vector3(0f, 0.08f, 0f)), Is.LessThan(1e-5f));
             Assert.That(motion.Frame(15).Face[(int)FaceShape.EyeBlinkLeft], Is.EqualTo(0.5f).Within(1e-4f), "Morphs change linearly.");
             Assert.That(last.Face[(int)FaceShape.EyeBlinkRight], Is.EqualTo(1f).Within(1e-4f));
-            Assert.That(motion.Frame(14).LeftReaches, Is.True);
-            Assert.That(motion.Frame(15).LeftReaches, Is.False, "The leg IK turned off from its key on.");
-            Assert.That(motion.Frame(30).RightReaches, Is.True);
+            Assert.That(motion.Frame(14).LeftReach, Is.EqualTo(1f));
+            Assert.That(motion.Frame(15).LeftReach, Is.EqualTo(0f), "The leg IK turned off from its key on.");
+            Assert.That(motion.Frame(30).RightReach, Is.EqualTo(1f));
         }
 
         [Test]
@@ -89,7 +89,7 @@ namespace VirtualVessel.Avatar.Tests
             HumanMotion motion = VmdMotionReader.Read(bytes);
 
             Assert.That(length, Is.EqualTo(50 + 4 + 111 + 4), "Up to the end of the morph keys.");
-            Assert.That(motion.Frame(0).LeftReaches, Is.True, "The show/IK keys after the bad section are left out.");
+            Assert.That(motion.Frame(0).LeftReach, Is.EqualTo(1f), "The show/IK keys after the bad section are left out.");
         }
 
         [Test]

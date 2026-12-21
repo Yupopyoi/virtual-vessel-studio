@@ -640,7 +640,9 @@ namespace VirtualVessel.Avatar.Mmd
                 Turns(locals, turns);
                 var pose = new HumanPose();
                 Pose(positions, turns, pose);
-                (pose.LeftReaches, pose.RightReaches) = Ik(iks, frame);
+                (bool leftIk, bool rightIk) = Ik(iks, frame);
+                pose.LeftReach = leftIk ? 1f : 0f;
+                pose.RightReach = rightIk ? 1f : 0f;
                 foreach (KeyValuePair<string, List<VmdMorphKey>> morph in morphs)
                 {
                     int cursor = morphCursors[morph.Key];

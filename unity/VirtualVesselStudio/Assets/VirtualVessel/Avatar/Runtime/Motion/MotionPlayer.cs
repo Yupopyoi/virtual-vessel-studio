@@ -227,14 +227,14 @@ namespace VirtualVessel.Avatar
             Vector3 hips = Place(rootAt, root, _restHips, pose.Hips, scale);
             _rig.SetRootPosition(hips);
             Quaternion hipsTurn = root * pose.Rotations[(int)AvatarBone.Hips];
-            if (_leftLeg.HasValue && pose.LeftReaches)
+            if (_leftLeg.HasValue && pose.LeftReach > 0f)
             {
-                Reach(_leftLeg.Value, true, hips, hipsTurn, Place(rootAt, root, _leftLeg.Value.Ankle, pose.LeftAnkle, scale), root * pose.LeftFoot);
+                Reach(_leftLeg.Value, true, hips, hipsTurn, Place(rootAt, root, _leftLeg.Value.Ankle, pose.LeftAnkle, scale), root * pose.LeftFoot, pose.LeftReach, root, pose);
             }
 
-            if (_rightLeg.HasValue && pose.RightReaches)
+            if (_rightLeg.HasValue && pose.RightReach > 0f)
             {
-                Reach(_rightLeg.Value, false, hips, hipsTurn, Place(rootAt, root, _rightLeg.Value.Ankle, pose.RightAnkle, scale), root * pose.RightFoot);
+                Reach(_rightLeg.Value, false, hips, hipsTurn, Place(rootAt, root, _rightLeg.Value.Ankle, pose.RightAnkle, scale), root * pose.RightFoot, pose.RightReach, root, pose);
             }
         }
 
@@ -270,13 +270,22 @@ namespace VirtualVessel.Avatar
             return LegReach.Turn(leg, hip, reached, forward);
         }
 
-        private void Reach(in LegRest leg, bool left, Vector3 hips, Quaternion hipsTurn, Vector3 ankle, Quaternion foot)
+        // Below full reach (only while motions blend), the leg turns between its bones' rotations and the reach.
+        private void Reach(in LegRest leg, bool left, Vector3 hips, Quaternion hipsTurn, Vector3 ankle, Quaternion foot, float weight, Quaternion root, HumanPose pose)
         {
             Vector3 hip = LegReach.Hip(leg, _restHips, hips, hipsTurn);
             LegTurn turn = LegTo(leg, hip, ankle, foot);
-            _rig.SetRotation(left ? AvatarBone.LeftUpperLeg : AvatarBone.RightUpperLeg, turn.Upper);
-            _rig.SetRotation(left ? AvatarBone.LeftLowerLeg : AvatarBone.RightLowerLeg, turn.Lower);
-            _rig.SetRotation(left ? AvatarBone.LeftFoot : AvatarBone.RightFoot, foot);
+            AvatarBone upper = left ? AvatarBone.LeftUpperLeg : AvatarBone.RightUpperLeg;
+            AvatarBone lower = left ? AvatarBone.LeftLowerLeg : AvatarBone.RightLowerLeg;
+            AvatarBone footBone = left ? AvatarBone.LeftFoot : AvatarBone.RightFoot;
+            _rig.SetRotation(upper, Toward(root * pose.Rotations[(int)upper], turn.Upper, weight));
+            _rig.SetRotation(lower, Toward(root * pose.Rotations[(int)lower], turn.Lower, weight));
+            _rig.SetRotation(footBone, Toward(root * pose.Rotations[(int)footBone], foot, weight));
+        }
+
+        private static Quaternion Toward(Quaternion turned, Quaternion reached, float weight)
+        {
+            return weight >= 1f ? reached : Quaternion.Slerp(turned, reached, weight);
         }
     }
 }

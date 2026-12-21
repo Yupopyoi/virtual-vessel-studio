@@ -116,8 +116,8 @@ namespace VirtualVessel.Avatar
             into.RightAnkle = Vector3.zero;
             into.LeftFoot = Quaternion.identity;
             into.RightFoot = Quaternion.identity;
-            into.LeftReaches = true;
-            into.RightReaches = true;
+            into.LeftReach = 1f;
+            into.RightReach = 1f;
             Array.Clear(into.Face, 0, into.Face.Length);
         }
 
