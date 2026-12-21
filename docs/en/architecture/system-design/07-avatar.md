@@ -286,7 +286,7 @@ The loader (one `IAvatarLoader`) is divided into the following layers.
 ```text
 [1] VRChat avatar loader (IAvatarLoader)  ... knows only the order in which [2]-[5] are combined
 [2] VRChat interpretation    ... turns the VRChat avatar descriptor, PhysBones, and constraints into this system's form
-[3] Shader interpretation    ... one per shader (lilToon, Poiyomi, VRChat standard); produces the appearance description (7.15)
+[3] Shader interpretation    ... one per shader (lilToon, Poiyomi, VRChat standard, Unity-chan Toon Shader); produces the appearance description (7.15)
 [4] Unity asset reading      ... unitypackage extraction, Unity text-format settings, the IDs settings use to point at bones
 [5] FBX loading              ... shape and skeleton; shared with FBX avatars
 ```
@@ -294,6 +294,7 @@ The loader (one `IAvatarLoader`) is divided into the following layers.
 - Only [2] knows the names and meanings of VRChat components. [4] knows neither VRChat nor shaders. A new shader is added to [3]; another platform that distributes unitypackages is added to [1] and [2].
 - What is read: shape and skeleton, the human bone mapping (Humanoid), mouth shapes and blinks, expression candidates, secondary motion, material values, and textures.
 - Secondary motion (PhysBone) values are mapped to VRM secondary motion (SpringBone) values and run by the same mechanism as VRM.
+- A unitypackage without avatar settings (Unity-chan's and others whose prefabs only show a Humanoid model) is read by the same loader. Such prefabs are looked for only when the package has no avatar settings. The mouth and blinks are guessed from the shapes' names, and the user corrects them in the face settings (user's decision, 2026-12-20).
 - Not read (first version): VRChat menu gimmicks and Contacts. Scripts and DLLs inside the package are neither read nor executed.
 - Separately sold outfits (the user's decision, 2026-12-03): outfits dressed with Modular Avatar, and outfits whose bone names match the avatar, are put on a registered avatar. Modular Avatar's settings are read as values (only [2] knows their meaning), turned into the system's own description of how to dress, and then assembled. Modular Avatar's code is neither used nor executed. Menus, animations, and conditional reactions are not read. Details are in the detailed design `avatar-outfits.md`.
 - A unitypackage is treated as untrusted input. Extraction refuses paths that leave the folder and oversized content, and has size limits.

@@ -121,6 +121,11 @@ namespace VirtualVessel.Avatar.Vrchat
                 return look;
             }
 
+            if (family == ShaderFamily.UnityChanToon)
+            {
+                return UnityChanToonLook(look, floats, colors, textures, queue);
+            }
+
             // Other shaders: the main texture and color, and the render mode and culling where they say them.
             foreach (string name in s_mainTextures)
             {
@@ -176,6 +181,63 @@ namespace VirtualVessel.Avatar.Vrchat
             }
 
             return look;
+        }
+
+        /// <summary>
+        /// The look of a Unity-chan Toon Shader material in lilToon (detailed design 6.7): its main texture and
+        /// color; its first and second shades as lilToon's two shadows, at the same steps and feathers (both
+        /// shaders step on the half-Lambert term); the shades over the main texture where it says so; its outline,
+        /// whose width (in millimeters) becomes lilToon's (in centimeters); its culling and cutout. Rim light,
+        /// high color, and the angel ring are left out. Writes into <paramref name="look"/> and returns it.
+        /// </summary>
+        internal static MaterialLook UnityChanToonLook(
+            MaterialLook look, IReadOnlyDictionary<string, float> floats, IReadOnlyDictionary<string, Color> colors, IReadOnlyDictionary<string, TextureSlot> textures, int queue)
+        {
+            if (textures.TryGetValue("_MainTex", out TextureSlot main) && main.Guid != null)
+            {
+                look.Textures["_MainTex"] = main;
+            }
+
+            look.Colors["_Color"] = colors.TryGetValue("_BaseColor", out Color baseColor) ? baseColor : colors.TryGetValue("_Color", out Color color) ? color : Color.white;
+            float clipping = Value(floats, "_ClippingMode", 0f);
+            int renderMode = clipping >= 2f ? 2 : clipping >= 1f ? 1 : 0;
+            float outline = Value(floats, "_Outline_Width", 0f);
+            look.Shader = ShaderFor(renderMode, outline > 0f);
+            look.RenderQueue = queue;
+            look.Floats["_TransparentMode"] = renderMode;
+            look.Floats["_Cull"] = Value(floats, "_CullMode", 2f);
+            if (renderMode == 1)
+            {
+                look.Floats["_Cutoff"] = Value(floats, "_Clipping_Level", 0.5f);
+            }
+
+            look.Floats["_UseShadow"] = 1f;
+            look.Floats["_ShadowStrength"] = 1f;
+            look.Floats["_ShadowBorder"] = Value(floats, "_BaseColor_Step", 0.5f);
+            look.Floats["_ShadowBlur"] = Value(floats, "_BaseShade_Feather", 0.1f);
+            look.Floats["_ShadowMainStrength"] = Value(floats, "_Use_BaseAs1st", 1f) > 0f ? 1f : 0f;
+            look.Colors["_ShadowColor"] = Opaque(colors.TryGetValue("_1st_ShadeColor", out Color first) ? first : Color.white);
+            look.Floats["_Shadow2ndBorder"] = Value(floats, "_ShadeColor_Step", 0f);
+            look.Floats["_Shadow2ndBlur"] = Value(floats, "_1st2nd_Shades_Feather", 0.1f);
+            look.Colors["_Shadow2ndColor"] = Opaque(colors.TryGetValue("_2nd_ShadeColor", out Color second) ? second : first);
+            if (outline > 0f)
+            {
+                look.Floats["_OutlineWidth"] = outline * 0.1f;
+                look.Colors["_OutlineColor"] = Opaque(colors.TryGetValue("_Outline_Color", out Color outlineColor) ? outlineColor : Color.black);
+            }
+
+            return look;
+        }
+
+        private static float Value(IReadOnlyDictionary<string, float> floats, string name, float otherwise)
+        {
+            return floats.TryGetValue(name, out float value) ? value : otherwise;
+        }
+
+        // lilToon reads the shadow and outline colors' alpha as their strength.
+        private static Color Opaque(Color color)
+        {
+            return new Color(color.r, color.g, color.b, 1f);
         }
 
         /// <summary>The lilToon shader for a render mode (0 opaque, 1 cutout, 2 transparent), with or without an outline. Pure.</summary>

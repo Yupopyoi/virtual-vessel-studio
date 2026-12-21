@@ -186,7 +186,8 @@ namespace VirtualVessel.Avatar.Tests
                         yield return null;
                         string stamp = at.ToString("000.0", CultureInfo.InvariantCulture);
                         Shoot(camera, target, s_streamCamera, s_streamCamera + Vector3.forward, Vector3.up, StreamFieldOfView, Path.Combine(options.Output, $"{stamp}-stream.png"));
-                        foreach (bool left in new[] { false, true })
+                        // Hand views need the bones of an Animator, which only VRM avatars have.
+                        foreach (bool left in animator == null ? new bool[0] : new[] { false, true })
                         {
                             string side = left ? "left" : "right";
                             HandViews(animator, left, out Vector3 centre, out Vector3 palm, out Vector3 along);

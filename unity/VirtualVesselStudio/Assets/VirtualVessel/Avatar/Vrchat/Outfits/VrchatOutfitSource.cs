@@ -73,7 +73,7 @@ namespace VirtualVessel.Avatar.Vrchat
                 return null;
             }
 
-            (string modelGuid, string unpacked) = FindModel(resolver, documents);
+            (string modelGuid, string unpacked) = UnpackedPrefab.FindModel(documents, guid => resolver.Model(guid) != null);
             ModelImporterSettings model = resolver.Model(modelGuid);
             if (modelGuid == null || model == null || !assets.TryGetValue(modelGuid, out UnityAsset modelAsset) || modelAsset.BodyFile == null)
             {
@@ -81,15 +81,12 @@ namespace VirtualVessel.Avatar.Vrchat
             }
 
             FbxScene scene = readScene(modelGuid);
-            OutfitScenePaths paths = OutfitScenePaths.Of(scene);
+            ModelScenePaths paths = ModelScenePaths.Of(scene);
             resolver.KnowModelObjects(modelGuid, paths.ByFileId.Keys);
             var changes = new List<ModelModification>();
             if (unpacked != null)
             {
-                IReadOnlyDictionary<long, UnityYamlDocument> prefab = resolver.Prefab(unpacked);
-                Dictionary<long, long> aliases = UnpackedPrefab.Aliases(prefab, new HashSet<string>(paths.Paths, StringComparer.Ordinal));
-                resolver.Alias(unpacked, modelGuid, aliases);
-                changes.AddRange(UnpackedPrefab.Modifications(prefab, aliases));
+                changes.AddRange(ModelPrefab.Unpack(resolver, unpacked, modelGuid, paths));
             }
 
             changes.AddRange(PrefabModifications.Collect(resolver, prefabGuid, modelGuid));
@@ -97,99 +94,6 @@ namespace VirtualVessel.Avatar.Vrchat
             ModularAvatarReading modularAvatar = ModularAvatarReader.Read(resolver, assets, documents, modelGuid, motion);
             string name = System.IO.Path.GetFileNameWithoutExtension(assets.TryGetValue(prefabGuid, out UnityAsset asset) ? asset.PathName : prefabGuid);
             return new VrchatOutfitSource(prefabGuid, name, modelGuid, model, scene, changes, motion, modularAvatar, documents);
-        }
-
-        /// <summary>
-        /// The model the outfit is built from: the first model instance of the prefab and its sources, or, for a
-        /// prefab unpacked from its model, the model its renderers take meshes from (with that prefab's GUID).
-        /// </summary>
-        private static (string ModelGuid, string UnpackedPrefab) FindModel(PrefabResolver resolver, IReadOnlyList<KeyValuePair<string, UnityYamlDocument>> documents)
-        {
-            foreach (KeyValuePair<string, UnityYamlDocument> document in documents)
-            {
-                if (document.Value.ClassId == 1001 && document.Value.Body["m_SourcePrefab"] != null
-                    && document.Value.Body["m_SourcePrefab"].TryGetObjectRef(out UnityObjectRef source)
-                    && resolver.Model(source.Guid) != null)
-                {
-                    return (source.Guid, null);
-                }
-            }
-
-            string model = UnpackedPrefab.MeshModel(documents.Select(d => d.Value), guid => resolver.Model(guid) != null);
-            if (model == null)
-            {
-                return (null, null);
-            }
-
-            // The prefab whose own renderers use the model is the one unpacked from it.
-            string unpacked = documents
-                .Where(d => (d.Value.ClassId == 137 || d.Value.ClassId == 33) && !d.Value.Stripped
-                    && d.Value.Body["m_Mesh"] != null && d.Value.Body["m_Mesh"].TryGetObjectRef(out UnityObjectRef mesh) && mesh.Guid == model)
-                .Select(d => d.Key)
-                .FirstOrDefault();
-            return (model, unpacked);
-        }
-    }
-
-    /// <summary>The paths of a model's nodes below its root ("Armature/Hips"), and the file IDs Unity gives them. Pure.</summary>
-    public sealed class OutfitScenePaths
-    {
-        private OutfitScenePaths(IReadOnlyList<string> paths, IReadOnlyDictionary<long, string> byFileId)
-        {
-            Paths = paths;
-            ByFileId = byFileId;
-        }
-
-        public IReadOnlyList<string> Paths { get; }
-
-        /// <summary>The path of each GameObject, Transform, and renderer by its file ID.</summary>
-        public IReadOnlyDictionary<long, string> ByFileId { get; }
-
-        public static OutfitScenePaths Of(FbxScene scene)
-        {
-            var paths = new string[scene.Nodes.Count];
-            var byFileId = new Dictionary<long, string>();
-            Add(byFileId, Array.Empty<string>(), string.Empty);
-            for (int i = 0; i < paths.Length; i++)
-            {
-                var names = new List<string>();
-                for (int n = i; n >= 0 && n < scene.Nodes.Count && names.Count <= scene.Nodes.Count; n = scene.Nodes[n].Parent)
-                {
-                    names.Insert(0, scene.Nodes[n].Name);
-                }
-
-                paths[i] = string.Join("/", names);
-                Add(byFileId, names, paths[i]);
-            }
-
-            return new OutfitScenePaths(paths, byFileId);
-        }
-
-        /// <summary>The path of <paramref name="o"/> as read, before the prefab renames anything; null when unknown.</summary>
-        public string PathOf(SpringObject o, VrchatMotionSetup motion)
-        {
-            if (o.Added >= 0)
-            {
-                if (o.Added >= motion.Added.Count)
-                {
-                    return null;
-                }
-
-                AddedObject added = motion.Added[o.Added];
-                string parent = added.Parent.Added == o.Added ? null : PathOf(added.Parent, motion);
-                return parent == null ? null : parent.Length == 0 ? added.Name : parent + "/" + added.Name;
-            }
-
-            return o.ModelFileId != 0 && ByFileId.TryGetValue(o.ModelFileId, out string path) ? path : null;
-        }
-
-        private static void Add(Dictionary<long, string> byFileId, IReadOnlyList<string> names, string path)
-        {
-            byFileId[UnityFileId.FromKey(UnityFileId.GameObjectKey(names))] = path;
-            foreach (string type in new[] { "Transform", "SkinnedMeshRenderer", "MeshRenderer", "MeshFilter" })
-            {
-                byFileId[UnityFileId.FromKey(UnityFileId.ComponentKey(names, type))] = path;
-            }
         }
     }
 }

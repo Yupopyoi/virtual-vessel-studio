@@ -181,10 +181,28 @@ namespace VirtualVessel.Avatar.Vrchat
             if (id == null)
             {
                 AvatarCandidate first = VrchatPackageScanner.FindCandidates(package.Assets).FirstOrDefault();
-                id = first?.Id ?? throw new AvatarLoadException(AvatarProblem.NoAvatar, "The package has no VRChat avatar.");
+                id = first?.Id ?? throw new AvatarLoadException(AvatarProblem.NoAvatar, "The package has no avatar.");
             }
 
+            // A prefab without the avatar descriptor shows a humanoid model (ModelPrefab); its file is read once,
+            // for the face guess and the avatar.
+            FbxScene scene = null;
+            string unpacked = null;
             (VrchatAvatarDescription description, AvatarImportReport report) = VrchatAvatarReader.Read(resolver, package.Assets, id, VrchatPackageScanner.MaxTextBytes);
+            bool modelPrefab = description == null;
+            if (modelPrefab)
+            {
+                string shownModel;
+                (shownModel, unpacked) = ModelPrefab.ModelOf(resolver, resolver.DocumentsWithSources(id).ToList());
+                ModelImporterSettings shownSettings = resolver.Model(shownModel);
+                if (shownSettings != null && package.Assets.TryGetValue(shownModel, out UnityAsset shownAsset) && shownAsset.BodyFile != null)
+                {
+                    scene = ReadScene(shownAsset, shownSettings);
+                }
+
+                (description, report) = VrchatAvatarReader.ReadModelPrefab(resolver, package.Assets, id, VrchatPackageScanner.MaxTextBytes, scene);
+            }
+
             if (description == null || description.ModelGuid == null || !package.Assets.TryGetValue(description.ModelGuid, out UnityAsset modelAsset) || modelAsset.BodyFile == null)
             {
                 throw new AvatarLoadException(AvatarProblem.NoAvatar, "The avatar's prefab or model is not in the package.");
@@ -202,19 +220,16 @@ namespace VirtualVessel.Avatar.Vrchat
                 throw new AvatarLoadException(AvatarProblem.MissingBones, $"The model lacks the required bones {string.Join(", ", missing)}.");
             }
 
-            FbxScene scene;
-            try
+            scene = scene ?? ReadScene(modelAsset, model);
+            cancellationToken.ThrowIfCancellationRequested();
+            var changes = new List<ModelModification>(PrefabModifications.Collect(resolver, id, description.ModelGuid));
+            if (unpacked != null)
             {
-                scene = FbxReader.Read(modelAsset.BodyFile, new FbxReadOptions(model.Meshes.GlobalScale, model.Meshes.UseFileScale));
-            }
-            catch (FbxReadException exception)
-            {
-                throw new AvatarLoadException(
-                    exception.Problem == FbxReadProblem.TooLarge ? AvatarProblem.TooLarge : AvatarProblem.LoadFailed, "The avatar's FBX could not be read.", exception);
+                // A prefab saved unpacked keeps its materials and the rest on its own objects rather than as changes
+                // to the model's (outfits detailed design 6.4).
+                changes.AddRange(ModelPrefab.Unpack(resolver, unpacked, description.ModelGuid, ModelScenePaths.Of(scene)));
             }
 
-            cancellationToken.ThrowIfCancellationRequested();
-            IReadOnlyList<ModelModification> changes = PrefabModifications.Collect(resolver, id, description.ModelGuid);
             var references = new List<UnityObjectRef>(model.MaterialRemaps.Values);
             references.AddRange(changes.Where(c => VrchatModelOverrides.Parse(c.PropertyPath, out _) == ModelProperty.Material).Select(c => c.ObjectReference));
             return new Prepared
@@ -230,6 +245,19 @@ namespace VirtualVessel.Avatar.Vrchat
                 Clips = VrchatExpressionClips.Read(package.Assets, UnityYamlLimits.Default, VrchatPackageScanner.MaxTextBytes),
                 Motion = VrchatMotionSetup.Read(resolver, package.Assets, resolver.DocumentsWithSources(id).ToList(), description.ModelGuid),
             };
+        }
+
+        private static FbxScene ReadScene(UnityAsset modelAsset, ModelImporterSettings model)
+        {
+            try
+            {
+                return FbxReader.Read(modelAsset.BodyFile, new FbxReadOptions(model.Meshes.GlobalScale, model.Meshes.UseFileScale));
+            }
+            catch (FbxReadException exception)
+            {
+                throw new AvatarLoadException(
+                    exception.Problem == FbxReadProblem.TooLarge ? AvatarProblem.TooLarge : AvatarProblem.LoadFailed, "The avatar's FBX could not be read.", exception);
+            }
         }
 
         private static IAvatarModel Build(Prepared prepared)
@@ -405,7 +433,9 @@ namespace VirtualVessel.Avatar.Vrchat
                 throw new AvatarLoadException(AvatarProblem.MissingBones, $"The model's FBX lacks the mapped bones {string.Join(", ", missing)}.");
             }
 
-            return new HumanoidRig(objects.Root.transform, bones, VrchatReferencePose.Rotations(prepared.Model.Skeleton, prepared.Description.HumanBones));
+            // Older .meta files leave the skeleton's parents unnamed; the file's own tree names them.
+            Func<string, string> parentOf = name => byName.TryGetValue(name, out Transform t) && t.parent != null && t.parent != objects.Root.transform ? t.parent.name : null;
+            return new HumanoidRig(objects.Root.transform, bones, VrchatReferencePose.Rotations(prepared.Model.Skeleton, prepared.Description.HumanBones, parentOf));
         }
 
         /// <summary>

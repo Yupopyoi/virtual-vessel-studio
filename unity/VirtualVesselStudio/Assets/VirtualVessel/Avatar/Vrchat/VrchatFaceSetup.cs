@@ -1,3 +1,4 @@
+using System;
 using System.Collections.Generic;
 using UnityEngine;
 using VirtualVessel.Avatar.UnityAssets;
@@ -48,7 +49,8 @@ namespace VirtualVessel.Avatar.Vrchat
             long leftEye,
             long rightEye,
             EyeLook leftLook,
-            EyeLook rightLook)
+            EyeLook rightLook,
+            IReadOnlyList<(long Mesh, int Shape)> moreBlinks = null)
         {
             MouthMesh = mouthMesh;
             MouthShapes = mouthShapes;
@@ -58,6 +60,7 @@ namespace VirtualVessel.Avatar.Vrchat
             RightEye = rightEye;
             LeftLook = leftLook;
             RightLook = rightLook;
+            MoreBlinks = moreBlinks ?? Array.Empty<(long Mesh, int Shape)>();
         }
 
         /// <summary>The file ID of the mouth's SkinnedMeshRenderer in the model, or 0.</summary>
@@ -80,6 +83,12 @@ namespace VirtualVessel.Avatar.Vrchat
         public EyeLook LeftLook { get; }
 
         public EyeLook RightLook { get; }
+
+        /// <summary>
+        /// Other meshes that close with the blink, by file ID, with their shape: a model's eyelashes when the face
+        /// is guessed from names (<see cref="FaceShapeGuess"/>); none for a descriptor, which names one mesh.
+        /// </summary>
+        public IReadOnlyList<(long Mesh, int Shape)> MoreBlinks { get; }
 
         /// <summary>No mouth, blink, or eyes: what a descriptor without face settings gives.</summary>
         public static VrchatFaceSetup None { get; } = new VrchatFaceSetup(
