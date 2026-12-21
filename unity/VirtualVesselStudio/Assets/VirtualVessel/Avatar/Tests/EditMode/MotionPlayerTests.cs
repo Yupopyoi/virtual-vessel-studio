@@ -176,7 +176,7 @@ namespace VirtualVessel.Avatar.Tests
                 for (int i = 0; i <= Steps; i++)
                 {
                     model.Rotations.Remove(AvatarBone.LeftIndexProximal);
-                    player.Apply(next, pose, i < Steps ? leaving : null, (float)i / Steps);
+                    player.Apply(next, pose, i < Steps ? leaving : null, (float)i / Steps, double.NaN);
                     turns.Add(model.Rotations.TryGetValue(AvatarBone.LeftIndexProximal, out Quaternion turn) ? turn : model.Held[AvatarBone.LeftIndexProximal]);
                 }
 
@@ -187,6 +187,45 @@ namespace VirtualVessel.Avatar.Tests
                     Assert.That(Quaternion.Angle(turns[i - 1], turns[i]), Is.LessThan(80f * 2f / Steps), $"step {i}");
                 }
             }
+        }
+
+        [Test]
+        public void ArmsThroughTheHead_AreKeptOut_AsTheBodyTurns_WithTheFingersAlong()
+        {
+            // Motions are made on other bodies; on a model with a big head or a full chest their arms went through
+            // it (the user's remark, 2026-12-22).
+            AvatarBodyShape shape = ArmClearanceTests.Shape(ArmClearanceTests.s_headRadii);
+            var model = new PoseModel(shape);
+            BodyTarget across = ArmClearanceTests.Pose(new Vector3(0.5f, 0.866f, 0f), new Vector3(-1f, 0f, 0.15f));
+            Quaternion curl = Quaternion.AngleAxis(30f, Vector3.forward);
+            model.Held[AvatarBone.RightHand] = Quaternion.identity;
+            model.Held[AvatarBone.RightIndexProximal] = curl;
+            var pose = new HumanPose { RootRotation = Quaternion.AngleAxis(90f, Vector3.up), LeftReach = 0f, RightReach = 0f };
+            var bones = new List<AvatarBone> { AvatarBone.Hips };
+            for (int i = 0; i < BodyTarget.BoneCount; i++)
+            {
+                AvatarBone bone = BodyTarget.ToAvatarBone((UpperBodyBone)i);
+                pose.Rotations[(int)bone] = across.Rotations[i];
+                bones.Add(bone);
+            }
+
+            var motion = new HumanMotion(new[] { pose }, bones, 1.6f, false);
+            Assert.That(ArmClearance.Touches(shape, across, Quaternion.identity, Quaternion.identity), Is.True, "Through the head as made.");
+
+            new MotionPlayer(model).Apply(motion, pose);
+
+            Quaternion toHips = Quaternion.Inverse(pose.RootRotation);
+            var shown = new BodyTarget();
+            for (int i = 0; i < BodyTarget.BoneCount; i++)
+            {
+                AvatarBone bone = BodyTarget.ToAvatarBone((UpperBodyBone)i);
+                shown.Rotations[i] = toHips * (model.Rotations.TryGetValue(bone, out Quaternion turn) ? turn : pose.RootRotation);
+            }
+
+            Assert.That(ArmClearance.Touches(shape, shown, Quaternion.identity, Quaternion.identity), Is.False, "Out of the head.");
+            Assert.That(Quaternion.Angle(shown[UpperBodyBone.RightLowerArm], across[UpperBodyBone.RightLowerArm]), Is.InRange(1f, ArmClearance.MaxTurnDegrees));
+            Quaternion hand = model.Rotations[AvatarBone.RightHand];
+            Assert.That(Quaternion.Angle(model.Rotations[AvatarBone.RightIndexProximal], hand * curl), Is.LessThan(0.05f), "The fingers go along with the hand.");
         }
 
         [Test]

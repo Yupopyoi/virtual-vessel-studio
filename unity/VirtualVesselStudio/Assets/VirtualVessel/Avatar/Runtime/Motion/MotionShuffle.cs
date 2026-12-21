@@ -76,7 +76,7 @@ namespace VirtualVessel.Avatar
         /// <summary>
         /// How far the blend from <see cref="Leaving"/> has come, eased, from 0 to 1; 1 when none is under way. A
         /// bone only one of the two motions moves is held at that motion's pose and handed over by this much
-        /// (<see cref="MotionPlayer.Apply(HumanMotion, HumanPose, HumanMotion, float)"/>).
+        /// (<see cref="MotionPlayer.Apply(HumanMotion, HumanPose, HumanMotion, float, double)"/>).
         /// </summary>
         public float Share => _blending ? _share : 1f;
 

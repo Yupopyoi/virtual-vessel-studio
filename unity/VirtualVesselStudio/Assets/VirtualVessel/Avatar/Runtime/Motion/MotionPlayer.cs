@@ -320,6 +320,18 @@ namespace VirtualVessel.Avatar
         private readonly Quaternion[] _reached = new Quaternion[AvatarBones.Count];
         private readonly float[] _reach = new float[AvatarBones.Count];
 
+        // Whether a bone is set this frame, and its turn before the arms were kept out of the body.
+        private readonly bool[] _sets = new bool[AvatarBones.Count];
+        private readonly Quaternion[] _unkept = new Quaternion[AvatarBones.Count];
+
+        // Keeping the arms out of the head and torso, in the hips' space: the clearance knows the body at rest
+        // about the hips, while a motion bends and turns the whole body.
+        private readonly AvatarBodyShape _shape;
+        private readonly ClearanceMotion _clearance;
+        private readonly BodyTarget _upper = new BodyTarget();
+        private readonly BodyTarget _kept = new BodyTarget();
+        private ArmClearance.ClearanceSides _sides;
+
         public MotionPlayer(IAvatarModel model)
         {
             if (model == null)
@@ -329,6 +341,8 @@ namespace VirtualVessel.Avatar
 
             _rig = model.Rig;
             AvatarBodyShape shape = model.BodyShape;
+            _shape = shape;
+            _clearance = new ClearanceMotion(shape);
             _height = AvatarBodyShape.HeightOf(shape);
             _hasHips = shape != null && shape.Has(AvatarBone.Hips);
             _restHips = _hasHips ? shape.Rest(AvatarBone.Hips) : Vector3.zero;
@@ -422,14 +436,16 @@ namespace VirtualVessel.Avatar
         /// <summary>Sets every bone <paramref name="motion"/> moves to <paramref name="pose"/>, over what the controller set.</summary>
         public void Apply(HumanMotion motion, HumanPose pose)
         {
-            Apply(motion, pose, null, 1f);
+            Apply(motion, pose, null, 1f, double.NaN);
         }
 
         /// <summary>
         /// As <see cref="Apply(HumanMotion, HumanPose)"/>, while <paramref name="motion"/> blends from
-        /// <paramref name="leaving"/> (null for none) by <paramref name="share"/> (<see cref="MotionShuffle.Share"/>).
+        /// <paramref name="leaving"/> (null for none) by <paramref name="share"/> (<see cref="MotionShuffle.Share"/>), at
+        /// <paramref name="now"/> seconds: the turn that keeps the arms out of the body is followed over time, as for
+        /// tracking (<see cref="ClearanceMotion"/>); NaN applies it at once.
         /// </summary>
-        public void Apply(HumanMotion motion, HumanPose pose, HumanMotion leaving, float share)
+        public void Apply(HumanMotion motion, HumanPose pose, HumanMotion leaving, float share, double now)
         {
             float scale = ScaleOf(motion);
             Quaternion root = pose.RootRotation;
@@ -477,11 +493,93 @@ namespace VirtualVessel.Avatar
 
                 // A bone neither the controller nor the motion sets is left to the model, which keeps it on its
                 // parent (eyes are turned by the model's own look).
-                if (_moved[i] && (held || fromMotion > 0f || _reach[i] > 0f))
+                _sets[i] = _moved[i] && (held || fromMotion > 0f || _reach[i] > 0f);
+            }
+
+            KeepArmsOut(now);
+            foreach (int i in _order)
+            {
+                if (_sets[i])
                 {
-                    _rig.SetRotation(bone, turn);
+                    _rig.SetRotation((AvatarBone)i, _applied[i]);
                 }
             }
+        }
+
+        // Motions are made on bodies other than the avatar's, so their arms pass through a fuller chest, a big head,
+        // or a wide skirt (the user's remark, 2026-12-22). The arms are turned out of them as tracked arms are
+        // (ArmClearance, avatar detailed design 7.6), and what hangs from a turned bone, the fingers, goes along.
+        private void KeepArmsOut(double now)
+        {
+            if (_shape == null || !_hasHips)
+            {
+                return;
+            }
+
+            Quaternion hips = _applied[(int)AvatarBone.Hips];
+            Quaternion toHips = Quaternion.Inverse(hips);
+            for (int i = 0; i < BodyTarget.BoneCount; i++)
+            {
+                _upper.Rotations[i] = toHips * TurnOf(BodyTarget.ToAvatarBone((UpperBodyBone)i));
+            }
+
+            Quaternion neck = toHips * TurnOf(AvatarBone.Neck);
+            Quaternion head = toHips * TurnOf(AvatarBone.Head);
+            if (double.IsNaN(now))
+            {
+                _sides = ArmClearance.Apply(_shape, _upper, neck, head, _sides, false, _kept);
+            }
+            else
+            {
+                _clearance.Update(_upper, neck, head, false, now);
+                _kept.CopyFrom(_clearance.Current);
+            }
+
+            Array.Copy(_applied, _unkept, _applied.Length);
+            foreach (UpperBodyBone limb in ArmSide.LimbBones)
+            {
+                int bone = (int)BodyTarget.ToAvatarBone(limb);
+                if (_rig.Has((AvatarBone)bone))
+                {
+                    _applied[bone] = hips * _kept[limb];
+                    _sets[bone] = true;
+                }
+            }
+
+            // The bones below a turned limb keep their turn from it.
+            foreach (int i in _order)
+            {
+                int parent = _parents[i];
+                if (parent >= 0 && !IsLimb(i) && _applied[parent] != _unkept[parent])
+                {
+                    _applied[i] = Follow(_applied[parent], _unkept[parent], _unkept[i]);
+                }
+            }
+        }
+
+        // A bone's turn this frame, or its nearest parent's when the model lacks it.
+        private Quaternion TurnOf(AvatarBone bone)
+        {
+            int i = (int)bone;
+            while (i >= 0 && !_rig.Has((AvatarBone)i))
+            {
+                i = _parents[i];
+            }
+
+            return i >= 0 ? _applied[i] : Quaternion.identity;
+        }
+
+        private static bool IsLimb(int bone)
+        {
+            foreach (UpperBodyBone limb in ArmSide.LimbBones)
+            {
+                if ((int)BodyTarget.ToAvatarBone(limb) == bone)
+                {
+                    return true;
+                }
+            }
+
+            return false;
         }
 
         /// <summary>

@@ -258,7 +258,7 @@ namespace VirtualVessel.Avatar.Tests
                             frame.Time = now;
                             frame.Sequence++;
                             controller.Update(frame, false, now);
-                            player.Apply(motion, pose);
+                            player.Apply(motion, pose, null, 1f, now);
 
                             // A frame each step, so swaying parts (spring bones) move with the body as in the app.
                             model.Apply();

@@ -16,7 +16,7 @@ namespace VirtualVessel.Avatar.Tests
         // An avatar with a big head for its arms, as anime models have: the head reaches 0.13 m to each side
         // of its center, the upper arm starts 0.1 m from the middle.
         private static readonly Vector3 s_headCenter = new Vector3(0f, 0.12f, 0f);
-        private static readonly Vector3 s_headRadii = new Vector3(0.13f, 0.15f, 0.13f);
+        internal static readonly Vector3 s_headRadii = new Vector3(0.13f, 0.15f, 0.13f);
 
         // The torso's parts on Spine, Chest, and UpperChest: 0.11-0.13 m to each side, 0.08-0.09 m to the front.
         private static readonly PartShape?[] s_torso =
@@ -568,7 +568,7 @@ namespace VirtualVessel.Avatar.Tests
             return ArmClearance.Meet(leftElbow, leftWrist, 0.04f, rightElbow, rightWrist, 0.04f);
         }
 
-        private static BodyTarget Pose(Vector3 upper, Vector3 fore)
+        internal static BodyTarget Pose(Vector3 upper, Vector3 fore)
         {
             var pose = new BodyTarget();
             pose[UpperBodyBone.RightUpperArm] = Quaternion.FromToRotation(Vector3.right, upper.normalized);
@@ -577,7 +577,7 @@ namespace VirtualVessel.Avatar.Tests
             return pose;
         }
 
-        private static AvatarBodyShape Shape(Vector3 headRadii, PartShape?[] hips = null)
+        internal static AvatarBodyShape Shape(Vector3 headRadii, PartShape?[] hips = null)
         {
             (Vector3[] rest, bool[] has) = Skeleton();
             var arm = new ArmShape(0.045f, 0.04f, 0.15f, 0.03f);
