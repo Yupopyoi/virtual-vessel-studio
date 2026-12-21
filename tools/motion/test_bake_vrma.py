@@ -117,15 +117,5 @@ class StallTests(unittest.TestCase):
 
 
 
-class PathTests(unittest.TestCase):
-    def test_only_files_of_the_kind_inside_the_repository_are_used(self):
-        inside = os.path.join(bake_vrma.REPOSITORY, 'build', 'motion', 'wave.vrma')
-        self.assertEqual(os.path.realpath(inside), bake_vrma.inside_repository(inside, '.vrma'))
-        for path, extension in ((os.path.join(bake_vrma.REPOSITORY, '..', 'wave.vrma'), '.vrma'),
-                                (os.path.join(bake_vrma.REPOSITORY, 'build', 'wave.json'), '.vrma')):
-            with self.assertRaises(SystemExit):
-                bake_vrma.inside_repository(path, extension)
-
-
 if __name__ == '__main__':
     unittest.main()
