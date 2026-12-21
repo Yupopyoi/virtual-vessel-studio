@@ -7,9 +7,32 @@ namespace VirtualVessel.Avatar
     /// <summary>
     /// The face of a motion (avatar detailed design 7.12) written as tracking would see it on a person, so
     /// <see cref="AvatarController"/> shows it on every kind of face model the way it does a tracked face.
-    /// A motion without a face smiles now and then and blinks. Pure, apart from filling the caller's face,
+    /// A motion without a face keeps a soft smile and shows a little moment now and then (<see cref="FaceBeat"/>),
+    /// and blinks. Pure, apart from filling the caller's face,
     /// which is reused every frame (CLAUDE.md 15.1, 23).
     /// </summary>
+    /// <summary>The little moments the made-up face of a motion without one shows now and then.</summary>
+    public enum FaceBeat
+    {
+        /// <summary>Only the soft smile kept between moments.</summary>
+        Calm,
+
+        /// <summary>A full smile with raised cheeks.</summary>
+        Beam,
+
+        /// <summary>One eye closed with a smile.</summary>
+        Wink,
+
+        /// <summary>Brows up a little and a small round mouth.</summary>
+        Curious,
+
+        /// <summary>Pursed lips.</summary>
+        Pout,
+
+        /// <summary>An open smile with the eyes open.</summary>
+        Delight,
+    }
+
     public static class MotionFace
     {
         /// <summary>
@@ -22,13 +45,18 @@ namespace VirtualVessel.Avatar
         private const float BlinkShut = 0.03f;
 
         /// <summary>
-        /// About how often a motion without a face smiles, seconds, how long a smile lasts at least and at most,
-        /// and how long it takes to come and go.
+        /// About how often a motion without a face shows a moment (<see cref="FaceBeat"/>), seconds, and how long
+        /// one takes to come and go.
         /// </summary>
-        public const float SmileEvery = 8f;
-        public const float SmileShortest = 1.5f;
-        public const float SmileLongest = 2.5f;
-        public const float SmileTurn = 0.25f;
+        public const float BeatEvery = 6f;
+        public const float BeatTurn = 0.25f;
+
+        // The soft smile kept between moments: the corners raised with the mouth closed. Without raised cheeks it
+        // does not become a whole-face smile (ExpressionMapping.Motion), which closes many models' eyes.
+        private const float CalmSmile = 0.35f;
+
+        // How the moments are chosen: their shares, in FaceBeat order, adding to 1.
+        private static readonly float[] s_beatShares = { 0.25f, 0.2f, 0.15f, 0.15f, 0.1f, 0.15f };
 
         /// <summary>
         /// The eyes look toward the viewer while the head turns less than the first angle from them, degrees, and
@@ -54,18 +82,15 @@ namespace VirtualVessel.Avatar
             }
             else
             {
-                // A full smile with raised cheeks, or none: many models close the eyes in their smile, so a
-                // smile held part way left the lids half down, and a blink over it closed them unevenly
-                // (user's remark, 2026-12-20). The smiles are short, as the eyes close in them.
-                Array.Clear(into.Shapes, 0, FacePose.ShapeCount);
-                float smile = SmileAt(seconds);
-                float blink = Blink(seconds) * (1f - smile);
-                into[FaceShape.EyeBlinkLeft] = blink;
-                into[FaceShape.EyeBlinkRight] = blink;
-                into[FaceShape.MouthSmileLeft] = smile;
-                into[FaceShape.MouthSmileRight] = smile;
-                into[FaceShape.CheekSquintLeft] = smile;
-                into[FaceShape.CheekSquintRight] = smile;
+                // Smiling all the time, or smiling fully now and then, looked plain (user's remark, 2026-12-21:
+                // the face can be cuter, without holding to the smile preset). A whole-face smile still comes
+                // only in full, with raised cheeks: many models close the eyes in it, so one held part way left
+                // the lids half down (2026-12-20).
+                (FaceBeat beat, float weight, bool leftEye) = BeatAt(seconds);
+                WriteBeat(beat, weight, leftEye, into);
+                float blink = Blink(seconds) * (1f - (ClosesEyes(beat) ? weight : 0f));
+                into[FaceShape.EyeBlinkLeft] = Mathf.Max(into[FaceShape.EyeBlinkLeft], blink);
+                into[FaceShape.EyeBlinkRight] = Mathf.Max(into[FaceShape.EyeBlinkRight], blink);
             }
 
             // A person streaming looks at the screen, so tracked eyes meet the viewer; the motion's head does not
@@ -118,22 +143,121 @@ namespace VirtualVessel.Avatar
         }
 
         /// <summary>
-        /// How much a motion without a face smiles at <paramref name="seconds"/>: once in each span of
-        /// <see cref="SmileEvery"/> seconds, starting and lasting differently in each, eased in and out. Pure.
+        /// The moment a motion without a face shows at <paramref name="seconds"/>, how far it has come (eased in
+        /// and out), and for a wink, whether it is the avatar's left eye: one moment in each span of
+        /// <see cref="BeatEvery"/> seconds, chosen, placed, and lasting differently in each. Pure.
         /// </summary>
-        public static float SmileAt(double seconds)
+        public static (FaceBeat Beat, float Weight, bool LeftEye) BeatAt(double seconds)
         {
-            double span = Math.Floor(seconds / SmileEvery);
-            float start = 0.3f * Fraction(Math.Sin((span * 78.233) + 1.7) * 43758.5453) * SmileEvery;
-            float length = Mathf.Lerp(SmileShortest, SmileLongest, Fraction(Math.Sin((span * 39.346) + 4.1) * 24634.6345));
-            float into = (float)(seconds - (span * SmileEvery)) - start;
-            if (into <= 0f || into >= length)
+            double span = Math.Floor(seconds / BeatEvery);
+            FaceBeat beat = Choose(Fraction(Math.Sin((span * 91.137) + 2.3) * 51734.2917));
+            (float shortest, float longest) = LengthOf(beat);
+            float length = Mathf.Lerp(shortest, longest, Fraction(Math.Sin((span * 39.346) + 4.1) * 24634.6345));
+            float start = Fraction(Math.Sin((span * 78.233) + 1.7) * 43758.5453) * (BeatEvery - length - 0.5f);
+            bool leftEye = Fraction(Math.Sin((span * 17.531) + 0.9) * 31871.1373) < 0.5f;
+            float into = (float)(seconds - (span * BeatEvery)) - start;
+            if (beat == FaceBeat.Calm || into <= 0f || into >= length)
             {
-                return 0f;
+                return (FaceBeat.Calm, 0f, leftEye);
             }
 
             float edge = Mathf.Min(into, length - into);
-            return Mathf.SmoothStep(0f, 1f, Mathf.Clamp01(edge / SmileTurn));
+            float turn = beat == FaceBeat.Wink ? 0.12f : BeatTurn;
+            return (beat, Mathf.SmoothStep(0f, 1f, Mathf.Clamp01(edge / turn)), leftEye);
+        }
+
+        /// <summary>The moment a number from 0 to below 1 picks, by the moments' shares. Pure.</summary>
+        public static FaceBeat Choose(float random)
+        {
+            float sum = 0f;
+            for (int i = 0; i < s_beatShares.Length; i++)
+            {
+                sum += s_beatShares[i];
+                if (random < sum)
+                {
+                    return (FaceBeat)i;
+                }
+            }
+
+            return FaceBeat.Calm;
+        }
+
+        /// <summary>
+        /// Writes the face of <paramref name="beat"/> shown by <paramref name="weight"/> over the soft smile kept
+        /// between moments, the gaze and blinks left at 0. Pure apart from filling the caller's face.
+        /// </summary>
+        public static void WriteBeat(FaceBeat beat, float weight, bool leftEye, FacePose into)
+        {
+            Array.Clear(into.Shapes, 0, FacePose.ShapeCount);
+            float calm = 1f - weight;
+            float smile = CalmSmile * calm;
+            float jaw = 0f;
+            switch (beat)
+            {
+                case FaceBeat.Beam:
+                    // Smiling with the whole face: the cheeks raised, the eyes closing in many models' smile. The
+                    // mouth opens a little, so it shows on faces moved part by part, which have no smiling eyes.
+                    smile += weight;
+                    jaw += 0.22f * weight;
+                    into[FaceShape.CheekSquintLeft] = weight;
+                    into[FaceShape.CheekSquintRight] = weight;
+                    break;
+                case FaceBeat.Wink:
+                    smile += 0.8f * weight;
+                    jaw += 0.08f * weight;
+                    into[leftEye ? FaceShape.EyeBlinkLeft : FaceShape.EyeBlinkRight] = weight;
+                    break;
+                case FaceBeat.Curious:
+                    // Brows up a little and a small round mouth, as in "oh?".
+                    into[FaceShape.BrowInnerUp] = 0.2f * weight;
+                    into[FaceShape.BrowOuterUpLeft] = 0.2f * weight;
+                    into[FaceShape.BrowOuterUpRight] = 0.2f * weight;
+                    into[FaceShape.EyeWideLeft] = 0.08f * weight;
+                    into[FaceShape.EyeWideRight] = 0.08f * weight;
+                    into[FaceShape.MouthFunnel] = 0.6f * weight;
+                    jaw += 0.2f * weight;
+                    break;
+                case FaceBeat.Pout:
+                    into[FaceShape.MouthPucker] = 0.9f * weight;
+                    jaw += 0.1f * weight;
+                    break;
+                case FaceBeat.Delight:
+                    // An open smile with the eyes open, as in "wow".
+                    smile += 0.9f * weight;
+                    jaw += 0.35f * weight;
+                    into[FaceShape.BrowInnerUp] = 0.15f * weight;
+                    break;
+            }
+
+            into[FaceShape.MouthSmileLeft] = smile;
+            into[FaceShape.MouthSmileRight] = smile;
+            into[FaceShape.JawOpen] = jaw;
+        }
+
+        /// <summary>Whether <paramref name="beat"/> closes an eye, so a blink does not come over it. Pure.</summary>
+        public static bool ClosesEyes(FaceBeat beat)
+        {
+            return beat == FaceBeat.Beam || beat == FaceBeat.Wink;
+        }
+
+        // How long each moment lasts, at least and at most, seconds; a wink is quick.
+        private static (float Shortest, float Longest) LengthOf(FaceBeat beat)
+        {
+            switch (beat)
+            {
+                case FaceBeat.Beam:
+                    return (1.5f, 2.5f);
+                case FaceBeat.Wink:
+                    return (0.7f, 1.0f);
+                case FaceBeat.Curious:
+                    return (1.4f, 2.2f);
+                case FaceBeat.Pout:
+                    return (1.2f, 1.8f);
+                case FaceBeat.Delight:
+                    return (1.2f, 2.0f);
+                default:
+                    return (1f, 1f);
+            }
         }
 
         /// <summary>How far the eyes are closed at <paramref name="seconds"/>: a quick blink now and then, not evenly spaced.</summary>

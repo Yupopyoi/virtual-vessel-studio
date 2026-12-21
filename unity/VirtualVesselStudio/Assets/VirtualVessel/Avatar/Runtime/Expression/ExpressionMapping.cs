@@ -26,11 +26,12 @@ namespace VirtualVessel.Avatar
         /// The mapping for the automatic motion's made-up face: the user's tuning is for their own face and does not
         /// apply, and a smile goes all the way. Tracking stops short of a full smile so a real face held part way
         /// stays natural, but a whole-face smile that closes the eyes, held short of full, looked half-lidded
-        /// (user's remark, 2026-12-20).
+        /// (user's remark, 2026-12-20). The whole-face smile comes from raised cheeks alone, never from the mouth's
+        /// corners (a lower end of 1 is never passed), so a soft smile of the mouth stays a smile of the mouth.
         /// </summary>
         public static readonly ExpressionMapping Motion = new ExpressionMapping
         {
-            Happy = new ExpressionCurve(0.15f, 0.6f),
+            Happy = new ExpressionCurve(1f, 2f),
             CheekSquint = new ExpressionCurve(0.15f, 0.5f),
         };
 

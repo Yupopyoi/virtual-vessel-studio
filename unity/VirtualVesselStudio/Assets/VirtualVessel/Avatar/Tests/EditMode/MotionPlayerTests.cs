@@ -268,38 +268,97 @@ namespace VirtualVessel.Avatar.Tests
         }
 
         [Test]
-        public void MotionWithoutAFace_SmilesFullyNowAndThen_AndBlinksNowAndThen()
+        public void MotionWithoutAFace_ShowsEveryMomentNowAndThen_AndBlinks()
         {
             var pose = new HumanPose();
             var face = new FacePose();
+            var seen = new HashSet<FaceBeat>();
+            int calm = 0;
             int closed = 0;
-            int smiling = 0;
-            int partWay = 0;
             int samples = 0;
-            for (double t = 0; t < 70.0; t += 1.0 / 60.0)
+            for (double t = 0; t < 600.0; t += 1.0 / 30.0)
             {
+                (FaceBeat beat, float weight, bool _) = MotionFace.BeatAt(t);
+                seen.Add(beat);
+                calm += beat == FaceBeat.Calm || weight < 0.05f ? 1 : 0;
                 MotionFace.Write(pose, false, t, face);
-                float smile = face[FaceShape.MouthSmileLeft];
-                Assert.That(face[FaceShape.CheekSquintLeft], Is.EqualTo(smile));
-                closed += face[FaceShape.EyeBlinkLeft] > 0.5f ? 1 : 0;
-                smiling += smile > 0.99f ? 1 : 0;
-                partWay += smile > 0.05f && smile < 0.95f ? 1 : 0;
+                closed += face[FaceShape.EyeBlinkLeft] > 0.5f && face[FaceShape.EyeBlinkRight] > 0.5f && face[FaceShape.CheekSquintLeft] < 0.05f ? 1 : 0;
                 samples++;
             }
 
-            Assert.That(closed, Is.GreaterThan(0));
-            Assert.That(MotionFace.Blink(0.0), Is.EqualTo(0f));
+            Assert.That(seen, Is.EquivalentTo(System.Enum.GetValues(typeof(FaceBeat))));
+            Assert.That(calm / (float)samples, Is.InRange(0.6f, 0.9f), "Mostly the soft smile, with a moment now and then.");
+            Assert.That(closed, Is.GreaterThan(0), "It blinks.");
             Assert.That(closed / (float)samples, Is.LessThan(0.1f), "Open most of the time.");
-            Assert.That(smiling / (float)samples, Is.InRange(0.1f, 0.35f), "A short smile now and then.");
-            Assert.That(partWay / (float)samples, Is.LessThan(0.1f), "A smile held part way half closes many models' eyes.");
+            Assert.That(MotionFace.Blink(0.0), Is.EqualTo(0f));
         }
 
         [Test]
-        public void TheMotionsFullSmile_ClosesAWholeFaceSmileFully_WhereTrackingStopsShort()
+        public void MotionWithoutAFace_ChangesALittleEachFrame()
+        {
+            var pose = new HumanPose();
+            var face = new FacePose();
+            var last = new float[FacePose.ShapeCount];
+            MotionFace.Write(pose, false, 0.0, face);
+            System.Array.Copy(face.Shapes, last, last.Length);
+            float largest = 0f;
+            for (double t = 1.0 / 60.0; t < 300.0; t += 1.0 / 60.0)
+            {
+                MotionFace.Write(pose, false, t, face);
+                for (int i = 0; i < last.Length; i++)
+                {
+                    // Blinks are quick on purpose.
+                    if ((FaceShape)i != FaceShape.EyeBlinkLeft && (FaceShape)i != FaceShape.EyeBlinkRight)
+                    {
+                        largest = Mathf.Max(largest, Mathf.Abs(face.Shapes[i] - last[i]));
+                    }
+                }
+
+                System.Array.Copy(face.Shapes, last, last.Length);
+            }
+
+            Assert.That(largest, Is.LessThan(0.25f));
+        }
+
+        [Test]
+        public void Moments_LookAsMeant()
+        {
+            var face = new FacePose();
+            var target = new FaceTarget();
+
+            MotionFace.WriteBeat(FaceBeat.Calm, 0f, true, face);
+            ExpressionMapping.Motion.Evaluate(face, false, target);
+            Assert.That(target[FacePart.MouthSmile], Is.GreaterThan(0.2f), "A soft smile of the mouth.");
+            Assert.That(target[AvatarExpression.Happy], Is.EqualTo(0f), "Not a whole-face smile, which closes many models' eyes.");
+
+            MotionFace.WriteBeat(FaceBeat.Wink, 1f, true, face);
+            ExpressionMapping.Motion.Evaluate(face, false, target);
+            Assert.That(target[AvatarExpression.BlinkLeft], Is.EqualTo(1f).Within(1e-4f));
+            Assert.That(target[AvatarExpression.BlinkRight], Is.EqualTo(0f).Within(1e-4f));
+
+            MotionFace.WriteBeat(FaceBeat.Curious, 1f, true, face);
+            ExpressionMapping.Motion.Evaluate(face, false, target);
+            Assert.That(target[AvatarExpression.Oh], Is.GreaterThan(0.1f));
+            Assert.That(target[AvatarExpression.Surprised], Is.InRange(0.1f, 0.4f), "Curious, not startled.");
+
+            MotionFace.WriteBeat(FaceBeat.Pout, 1f, true, face);
+            ExpressionMapping.Motion.Evaluate(face, false, target);
+            Assert.That(target[AvatarExpression.Ou], Is.GreaterThan(0.5f));
+
+            MotionFace.WriteBeat(FaceBeat.Delight, 1f, true, face);
+            ExpressionMapping.Motion.Evaluate(face, false, target);
+            Assert.That(target[AvatarExpression.Aa], Is.GreaterThan(0.3f));
+            Assert.That(target[AvatarExpression.Happy], Is.EqualTo(0f), "The eyes stay open.");
+        }
+
+        [Test]
+        public void TheMotionsWholeFaceSmile_ComesFromTheCheeksInFull_WhereTrackingStopsShort()
         {
             var face = new FacePose();
             face[FaceShape.MouthSmileLeft] = 1f;
             face[FaceShape.MouthSmileRight] = 1f;
+            var mouthOnly = new FaceTarget();
+            ExpressionMapping.Motion.Evaluate(face, false, mouthOnly);
             face[FaceShape.CheekSquintLeft] = 1f;
             face[FaceShape.CheekSquintRight] = 1f;
             var motion = new FaceTarget();
@@ -308,6 +367,7 @@ namespace VirtualVessel.Avatar.Tests
             ExpressionMapping.Default.Evaluate(face, false, tracking);
 
             // A whole-face smile held part way closes the eyes part way, which looked half-lidded (2026-12-20).
+            Assert.That(mouthOnly[AvatarExpression.Happy], Is.EqualTo(0f));
             Assert.That(motion[AvatarExpression.Happy], Is.EqualTo(1f));
             Assert.That(tracking[AvatarExpression.Happy], Is.LessThan(1f));
             Assert.That(AvatarService.MappingFor(AvatarMotion.Auto, ExpressionMapping.Default), Is.SameAs(ExpressionMapping.Motion));
