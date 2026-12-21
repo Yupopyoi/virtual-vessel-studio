@@ -259,10 +259,12 @@ namespace VirtualVessel.Avatar.Tests
                             frame.Sequence++;
                             controller.Update(frame, false, now);
                             player.Apply(motion, pose);
+
+                            // A frame each step, so swaying parts (spring bones) move with the body as in the app.
+                            model.Apply();
+                            yield return null;
                         }
 
-                        model.Apply();
-                        yield return null;
                         string stamp = at.ToString("000.0", CultureInfo.InvariantCulture);
                         Shoot(camera, target, s_streamCamera, s_streamCamera + Vector3.forward, Vector3.up, StreamFieldOfView, Path.Combine(options.Output, $"{stamp}-stream.png"));
                         Shoot(camera, target, s_fullCamera, s_fullCamera + Vector3.forward, Vector3.up, StreamFieldOfView, Path.Combine(options.Output, $"{stamp}-full.png"));
