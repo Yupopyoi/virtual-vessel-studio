@@ -1,8 +1,10 @@
 using System.Collections.Generic;
+using System.Linq;
 using NUnit.Framework;
 using UMT;
 using UniGLTF.SpringBoneJobs.Blittables;
 using Unity.Mathematics;
+using UnityEngine;
 using VirtualVessel.Avatar.Mmd;
 
 namespace VirtualVessel.Avatar.Tests
@@ -43,6 +45,26 @@ namespace VirtualVessel.Avatar.Tests
             Assert.That(MmdSpringBones.Collide(braid, head), Is.True);
             Assert.That(MmdSpringBones.Collide(braid, coat), Is.False, "the braid's mask leaves out group 8");
             Assert.That(MmdSpringBones.Collide(braid, shy), Is.False, "the other's mask leaves out group 9");
+        }
+
+        [Test]
+        public void Panel_IsABoxMuchWiderThanItsSphere_WithPointsAcrossItInsideIt()
+        {
+            // 兎田ぺこら's lowest front hem panel, which covers both thighs, and the narrower one above it.
+            var lowest = new PMXRigidBody { shape = PMXRigidBody.Shape.Box, size = new float3(1.392f, 0.65f, 0.511f) };
+            var above = new PMXRigidBody { shape = PMXRigidBody.Shape.Box, size = new float3(0.743f, 0.65f, 0.418f) };
+            var ball = new PMXRigidBody { shape = PMXRigidBody.Shape.Sphere, size = new float3(2f, 0f, 0f) };
+
+            (Vector3[] Points, float Radius)? panel = MmdSpringBones.Panel(lowest);
+
+            Assert.That(panel.HasValue, Is.True);
+            Assert.That(panel.Value.Radius, Is.EqualTo(0.511f).Within(1e-5f), "its half thickness");
+            Assert.That(panel.Value.Points, Has.Length.EqualTo(12));
+            Assert.That(panel.Value.Points.Max(p => p.x), Is.EqualTo(1.392f - 0.511f).Within(1e-4f), "the spheres reach its sides from inside");
+            Assert.That(panel.Value.Points.Min(p => p.x), Is.EqualTo(-(1.392f - 0.511f)).Within(1e-4f));
+            Assert.That(panel.Value.Points.All(p => Mathf.Abs(p.y) <= 0.65f - 0.511f + 1e-4f && p.z == 0f), Is.True, "within its height, in the middle of its thickness");
+            Assert.That(MmdSpringBones.Panel(above), Is.Null, "about as wide as its sphere");
+            Assert.That(MmdSpringBones.Panel(ball), Is.Null);
         }
 
         [Test]

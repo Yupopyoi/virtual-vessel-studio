@@ -23,6 +23,12 @@ namespace VirtualVessel.Avatar.Mmd
         // A joint that lets its part turn this far holds it only by its spring.
         private const float FreeTurnDegrees = 120f;
 
+        // A box at least this many times as wide as its joint's sphere is a panel: 兎田ぺこら's lowest hem panels,
+        // each across a thigh or both, are 2.1 times as wide, the ones above them about as wide. 角巻わため's skirt
+        // panels, 1.6 times as wide, are left out: eight chains around her legs keep the legs out already, and
+        // caught between a thigh and the hand hanging beside it they shook.
+        private const float PanelWidth = 2f;
+
         /// <summary>Whether physics moves <paramref name="body"/> rather than its bone. Pure.</summary>
         internal static bool Sways(PMXRigidBody body)
         {
@@ -97,6 +103,44 @@ namespace VirtualVessel.Avatar.Mmd
             }
 
             return new BlittableCollider(offset: -half, radius: radius, tailOrNormal: half, colliderType: BlittableColliderType.Capsule);
+        }
+
+        /// <summary>
+        /// Points across a swaying box much wider than its joint's sphere (<see cref="Radius"/>), as a coat's hem
+        /// panel (<see cref="SpringPanelSource"/>), in the rigid body's own space, and the radius of a sphere around
+        /// each: the box's half thickness. Four across its width at its middle and at both ends of its height, kept
+        /// inside the box by the radius; none for a narrower box or another shape. Pure.
+        /// </summary>
+        internal static (Vector3[] Points, float Radius)? Panel(PMXRigidBody body)
+        {
+            float3 size = math.abs(body.size);
+            if (body.shape != PMXRigidBody.Shape.Box || math.cmax(size) < PanelWidth * Radius(body))
+            {
+                return null;
+            }
+
+            int wide = size.x >= size.y && size.x >= size.z ? 0 : (size.y >= size.z ? 1 : 2);
+            int thin = (wide + 1) % 3;
+            int tall = (wide + 2) % 3;
+            if (size[tall] < size[thin])
+            {
+                (thin, tall) = (tall, thin);
+            }
+
+            float radius = size[thin];
+            var points = new List<Vector3>();
+            foreach (float across in new[] { -1f, -0.5f, 0.5f, 1f })
+            {
+                foreach (float along in new[] { -1f, 0f, 1f })
+                {
+                    float3 point = float3.zero;
+                    point[wide] = across * math.max(0f, size[wide] - radius);
+                    point[tall] = along * math.max(0f, size[tall] - radius);
+                    points.Add(point);
+                }
+            }
+
+            return (points.ToArray(), radius);
         }
 
         /// <summary>Whether Bullet would let two rigid bodies collide: each one's mask holds the other's group. Pure.</summary>
@@ -187,6 +231,7 @@ namespace VirtualVessel.Avatar.Mmd
             var parents = model.bones.Take(bones.Length).Select(b => b.parentBoneIndex).ToArray();
             var swaying = bodyOfBone.Select(b => b >= 0).ToArray();
             var springs = new List<FastSpringBoneSpring>();
+            var panels = new List<SpringPanelSource>();
             int jointCount = 0;
             foreach (List<int> chain in Chains(parents, swaying))
             {
@@ -202,6 +247,10 @@ namespace VirtualVessel.Avatar.Mmd
                     int body = bodyOfBone[chain[i]];
                     Transform bone = bones[chain[i]];
                     joints[i] = new FastSpringBoneJoint { Transform = bone, Joint = ToJoint(bodies[body], JointOf(model, body)), DefaultLocalRotation = bone.localRotation };
+                    if (Panel(bodies[body]) is (Vector3[] points, float radius) && body < bodyTransforms.Length && bodyTransforms[body] != null)
+                    {
+                        panels.Add(new SpringPanelSource(bone, bodyTransforms[body], points, radius));
+                    }
                 }
 
                 joints[chain.Count] = new FastSpringBoneJoint { Transform = end, Joint = joints[chain.Count - 1].Joint, DefaultLocalRotation = end.localRotation };
@@ -210,8 +259,8 @@ namespace VirtualVessel.Avatar.Mmd
                 jointCount += chain.Count;
             }
 
-            string summary = $"{bodies.Count(Sways)} swaying rigid bodies, {springs.Count} chains of {jointCount} joints";
-            return new SpringBoneChains(springs.ToArray(), root, summary);
+            string summary = $"{bodies.Count(Sways)} swaying rigid bodies, {springs.Count} chains of {jointCount} joints, {panels.Count} wide panels";
+            return new SpringBoneChains(springs.ToArray(), root, summary, panels);
         }
 
         private static PMXJoint? JointOf(PMXModel model, int body)
