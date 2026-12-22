@@ -97,6 +97,37 @@ namespace VirtualVessel.Avatar.Tests
         }
 
         [Test]
+        public void ColliderBodies_LeavesOutTheBodiesMarked()
+        {
+            // The body, a hand and a skirt that would collide with both, as on 角巻わため's model, where the side of
+            // the coat went over the hand hanging into it and back while she idled (2026-12-23).
+            const int All = 0xFFFF;
+            var bodies = new[]
+            {
+                new PMXRigidBody { mode = PMXRigidBody.Mode.Kinetic, groupIndex = 0, collisionGroupMask = unchecked((short)All), relatedBoneIndex = 0 },
+                new PMXRigidBody { mode = PMXRigidBody.Mode.Kinetic, groupIndex = 0, collisionGroupMask = unchecked((short)All), relatedBoneIndex = 1 },
+                new PMXRigidBody { mode = PMXRigidBody.Mode.Dynamic, groupIndex = 9, collisionGroupMask = unchecked((short)(All & ~(1 << 9))), relatedBoneIndex = 2 },
+            };
+
+            Assert.That(MmdSpringBones.ColliderBodies(bodies, new[] { 2 }), Is.EqualTo(new[] { 0, 1 }));
+            Assert.That(MmdSpringBones.ColliderBodies(bodies, new[] { 2 }, new[] { false, true, false }), Is.EqualTo(new[] { 0 }), "not the hand");
+            Assert.That(MmdSpringBones.ColliderBodies(bodies, new[] { 2 }, new[] { false }), Is.EqualTo(new[] { 0, 1 }), "a body past the marks is kept");
+        }
+
+        [Test]
+        public void Below_MarksTheTopsAndTheBonesHangingFromThem()
+        {
+            // 0 the root; 1 the upper body under it; 2 the head under that; 3 hair under the head; 4 the lower body
+            // under the root; 5 a skirt under that; 6 a bone with no parent.
+            int[] parents = { -1, 0, 1, 2, 0, 4, -1 };
+
+            Assert.That(MmdSpringBones.Below(parents, new[] { 2 }), Is.EqualTo(new[] { false, false, true, true, false, false, false }));
+            Assert.That(MmdSpringBones.Below(parents, new[] { 3, 4 }), Is.EqualTo(new[] { false, false, false, true, true, true, false }));
+            Assert.That(MmdSpringBones.Below(parents, System.Array.Empty<int>()), Is.All.False);
+            Assert.That(MmdSpringBones.Below(new[] { 1, 0, 0 }, new[] { 5 }), Is.All.False, "parents going round in a ring end");
+        }
+
+        [Test]
         public void ToCollider_KeepsTheRigidBodysShape()
         {
             BlittableCollider sphere = MmdSpringBones.ToCollider(new PMXRigidBody { shape = PMXRigidBody.Shape.Sphere, size = new float3(0.1f, 0f, 0f) });

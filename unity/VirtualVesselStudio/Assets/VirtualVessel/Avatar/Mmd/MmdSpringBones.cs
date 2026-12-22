@@ -205,12 +205,36 @@ namespace VirtualVessel.Avatar.Mmd
             return chains;
         }
 
+        /// <summary>Which bones are one of <paramref name="tops"/> or hang below one, by each bone's parent index. Pure.</summary>
+        /// <param name="parents">Each bone's parent index, -1 for none.</param>
+        internal static bool[] Below(IReadOnlyList<int> parents, IEnumerable<int> tops)
+        {
+            var top = new HashSet<int>(tops);
+            var result = new bool[parents.Count];
+            for (int i = 0; i < parents.Count; i++)
+            {
+                // Counted, so that a model whose parents go round in a ring cannot hang this.
+                for (int bone = i, steps = 0; bone >= 0 && bone < parents.Count && steps <= parents.Count; bone = parents[bone], steps++)
+                {
+                    if (top.Contains(bone))
+                    {
+                        result[i] = true;
+                        break;
+                    }
+                }
+            }
+
+            return result;
+        }
+
         /// <summary>
         /// Builds the chains of a model read by Unity MMD Tools. <paramref name="created"/> receives the
         /// objects made for chain ends, destroyed with the model.
         /// </summary>
         /// <param name="bodyTransforms">The objects Unity MMD Tools made for the rigid bodies, by index; they follow their bones.</param>
-        internal static SpringBoneChains Build(PMXModel model, Transform[] bones, Transform[] bodyTransforms, Transform root, List<Object> created)
+        /// <param name="head">The head's bone: the parts hanging from it are pushed by the forearms and hands too (<see cref="ColliderBodies"/>).</param>
+        /// <param name="forearms">The forearms' bones; the rigid bodies on them and below them are the forearms and hands.</param>
+        internal static SpringBoneChains Build(PMXModel model, Transform[] bones, Transform[] bodyTransforms, Transform root, List<Object> created, Transform head = null, IReadOnlyList<Transform> forearms = null)
         {
             PMXRigidBody[] bodies = model.rigidBodies ?? Array.Empty<PMXRigidBody>();
             var bodyOfBone = new int[bones.Length];
@@ -230,6 +254,9 @@ namespace VirtualVessel.Avatar.Mmd
 
             var parents = model.bones.Take(bones.Length).Select(b => b.parentBoneIndex).ToArray();
             var swaying = bodyOfBone.Select(b => b >= 0).ToArray();
+            bool[] fromHead = Below(parents, IndicesOf(bones, new[] { head }));
+            bool[] onForearms = Below(parents, IndicesOf(bones, forearms ?? Array.Empty<Transform>()));
+            bool[] hands = bodies.Select(b => b.relatedBoneIndex >= 0 && b.relatedBoneIndex < onForearms.Length && onForearms[b.relatedBoneIndex]).ToArray();
             var springs = new List<FastSpringBoneSpring>();
             var panels = new List<SpringPanelSource>();
             int jointCount = 0;
@@ -254,7 +281,7 @@ namespace VirtualVessel.Avatar.Mmd
                 }
 
                 joints[chain.Count] = new FastSpringBoneJoint { Transform = end, Joint = joints[chain.Count - 1].Joint, DefaultLocalRotation = end.localRotation };
-                FastSpringBoneCollider[] colliders = Colliders(bodies, bodyTransforms, chain.Select(b => bodyOfBone[b]).ToArray());
+                FastSpringBoneCollider[] colliders = Colliders(bodies, bodyTransforms, chain.Select(b => bodyOfBone[b]).ToArray(), fromHead[chain[0]] ? null : hands);
                 springs.Add(new FastSpringBoneSpring { center = null, joints = joints, colliders = colliders });
                 jointCount += chain.Count;
             }
@@ -285,10 +312,15 @@ namespace VirtualVessel.Avatar.Mmd
             return null;
         }
 
-        private static FastSpringBoneCollider[] Colliders(PMXRigidBody[] bodies, Transform[] bodyTransforms, int[] chain)
+        private static int[] IndicesOf(Transform[] bones, IEnumerable<Transform> wanted)
+        {
+            return wanted.Where(t => t != null).Select(t => Array.IndexOf(bones, t)).Where(i => i >= 0).ToArray();
+        }
+
+        private static FastSpringBoneCollider[] Colliders(PMXRigidBody[] bodies, Transform[] bodyTransforms, int[] chain, IReadOnlyList<bool> leftOut)
         {
             var result = new List<FastSpringBoneCollider>();
-            foreach (int i in ColliderBodies(bodies, chain))
+            foreach (int i in ColliderBodies(bodies, chain, leftOut))
             {
                 if (i < bodyTransforms.Length && bodyTransforms[i] != null)
                 {
@@ -302,17 +334,23 @@ namespace VirtualVessel.Avatar.Mmd
         /// <summary>
         /// The rigid bodies a chain of the swaying bodies <paramref name="chain"/> collides with: those that follow
         /// their bones and any of its bodies would collide with in Bullet (<see cref="Collide"/>), as a coat's hem
-        /// whose first body collides with nothing and the rest with the legs. Swaying parts are left out: their
-        /// colliders sit where the springs left their bones the frame before, so a cape and a skirt pushed each
-        /// other back and forth and shook while the body stood still. Pure.
+        /// whose first body collides with nothing and the rest with the legs, but not those <paramref name="leftOut"/>
+        /// marks. Swaying parts are left out: their colliders sit where the springs left their bones the frame
+        /// before, so a cape and a skirt pushed each other back and forth and shook while the body stood still.
+        /// The forearms and hands are left out of the parts that do not hang from the head (<see cref="Build"/>):
+        /// the jobs push a joint out of a collider the shortest way, and the side of 角巻わため's coat, beside the hand
+        /// hanging into it, went over from behind the hand to in front of it and back as the hand moved a little,
+        /// its hem at up to 1.3 m/s while she idled (2026-12-23). VRoid sets its models up alike: the hair
+        /// collides with the arms and hands, the skirt only with the thighs. Pure.
         /// </summary>
-        internal static List<int> ColliderBodies(IReadOnlyList<PMXRigidBody> bodies, IReadOnlyList<int> chain)
+        /// <param name="leftOut">Rigid bodies the chain does not collide with, by index; null for none.</param>
+        internal static List<int> ColliderBodies(IReadOnlyList<PMXRigidBody> bodies, IReadOnlyList<int> chain, IReadOnlyList<bool> leftOut = null)
         {
             var result = new List<int>();
             for (int i = 0; i < bodies.Count; i++)
             {
                 PMXRigidBody body = bodies[i];
-                if (body.relatedBoneIndex < 0)
+                if (body.relatedBoneIndex < 0 || (leftOut != null && i < leftOut.Count && leftOut[i]))
                 {
                     continue;
                 }
