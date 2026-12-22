@@ -457,15 +457,8 @@ namespace VirtualVessel.Avatar
                 hips = Place(rootAt, root, _restHips, pose.Hips, scale);
                 _rig.SetRootPosition(hips);
                 Quaternion hipsTurn = root * pose.Rotations[(int)AvatarBone.Hips];
-                if (_leftLeg.HasValue && pose.LeftReach > 0f)
-                {
-                    Reach(_leftLeg.Value, true, hips, hipsTurn, Place(rootAt, root, _leftLeg.Value.Ankle, pose.LeftAnkle, scale), root * pose.LeftFoot, pose.LeftReach);
-                }
-
-                if (_rightLeg.HasValue && pose.RightReach > 0f)
-                {
-                    Reach(_rightLeg.Value, false, hips, hipsTurn, Place(rootAt, root, _rightLeg.Value.Ankle, pose.RightAnkle, scale), root * pose.RightFoot, pose.RightReach);
-                }
+                Reach(true, hips, hipsTurn, root, rootAt, scale, pose);
+                Reach(false, hips, hipsTurn, root, rootAt, scale, pose);
             }
 
             bool blending = leaving != null;
@@ -614,15 +607,52 @@ namespace VirtualVessel.Avatar
             return LegReach.Turn(leg, hip, reached, forward);
         }
 
-        // Notes the leg's reach for Apply's pass over the bones, which turns the leg toward it by the weight; below
-        // full reach (only while motions blend), the leg turns between its bones' rotations and the reach.
-        private void Reach(in LegRest leg, bool left, Vector3 hips, Quaternion hipsTurn, Vector3 ankle, Quaternion foot, float weight)
+        /// <summary>
+        /// Where a leg reaching by <paramref name="reach"/> reaches for, and how its foot turns: the reaching
+        /// motion's <paramref name="ankle"/> and <paramref name="foot"/> at a full reach; below it, while a motion
+        /// that reaches for its ankles blends with one that turns the leg's bones, that share of the way from where
+        /// the <paramref name="turned"/> bones, from the hip joint at <paramref name="hip"/>, put the ankle, and from
+        /// the <paramref name="turnedFoot"/>. Reaching for the idle's ankles alone while a motion took the hips most
+        /// of a metre away, sliding or bowing, swung the leg round its hip until it flipped over (USAGI in two of
+        /// the registered motions, 72° in a frame, 2026-12-23). Pure.
+        /// </summary>
+        public static (Vector3 Ankle, Quaternion Foot) ReachTarget(in LegRest leg, Vector3 hip, LegTurn turned, Quaternion turnedFoot, Vector3 ankle, Quaternion foot, float reach)
         {
-            Vector3 hip = LegReach.Hip(leg, _restHips, hips, hipsTurn);
-            LegTurn turn = LegTo(leg, hip, ankle, foot);
+            if (reach >= 1f)
+            {
+                return (ankle, foot);
+            }
+
+            Vector3 turnedAnkle = hip + (turned.Upper * (leg.Knee - leg.Hip)) + (turned.Lower * (leg.Ankle - leg.Knee));
+            return (Vector3.Lerp(turnedAnkle, ankle, reach), Quaternion.Slerp(turnedFoot, foot, reach));
+        }
+
+        // Notes a leg's reach for Apply's pass over the bones, which turns the leg toward it by the pose's reach;
+        // below a full reach (only while motions blend), the leg turns between its bones' rotations and the reach,
+        // which goes over to where those bones put the ankle (ReachTarget).
+        private void Reach(bool left, Vector3 hips, Quaternion hipsTurn, Quaternion root, Vector3 rootAt, float scale, HumanPose pose)
+        {
+            LegRest? rest = left ? _leftLeg : _rightLeg;
+            float weight = left ? pose.LeftReach : pose.RightReach;
+            if (!rest.HasValue || weight <= 0f)
+            {
+                return;
+            }
+
+            LegRest leg = rest.Value;
             int upper = (int)(left ? AvatarBone.LeftUpperLeg : AvatarBone.RightUpperLeg);
             int lower = (int)(left ? AvatarBone.LeftLowerLeg : AvatarBone.RightLowerLeg);
             int footBone = (int)(left ? AvatarBone.LeftFoot : AvatarBone.RightFoot);
+            Vector3 hip = LegReach.Hip(leg, _restHips, hips, hipsTurn);
+            (Vector3 ankle, Quaternion foot) = ReachTarget(
+                leg,
+                hip,
+                new LegTurn(root * pose.Rotations[upper], root * pose.Rotations[lower]),
+                root * pose.Rotations[footBone],
+                Place(rootAt, root, leg.Ankle, left ? pose.LeftAnkle : pose.RightAnkle, scale),
+                root * (left ? pose.LeftFoot : pose.RightFoot),
+                weight);
+            LegTurn turn = LegTo(leg, hip, ankle, foot);
             (_reached[upper], _reach[upper]) = (turn.Upper, weight);
             (_reached[lower], _reach[lower]) = (turn.Lower, weight);
             (_reached[footBone], _reach[footBone]) = (foot, weight);
