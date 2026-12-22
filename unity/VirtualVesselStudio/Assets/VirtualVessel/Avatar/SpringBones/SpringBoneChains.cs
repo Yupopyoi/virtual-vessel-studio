@@ -19,6 +19,12 @@ namespace VirtualVessel.Avatar.SpringBones
         // Longer frames are cut to this, so a hitch does not throw hair across the scene.
         private const float MaxDeltaTime = 1f / 20f;
 
+        // A root that moves or turns this much in a frame was placed, not moved: the sway starts again from
+        // there instead of swinging the parts across (a model turned to face the camera after loading threw its
+        // coat over its hips).
+        private const float JumpMeters = 0.5f;
+        private const float JumpDegrees = 30f;
+
         private readonly FastSpringBoneBufferCombiner _combiner = new FastSpringBoneBufferCombiner();
         private readonly FastSpringBoneScheduler _scheduler;
         private FastSpringBoneBuffer _buffer;
@@ -27,6 +33,10 @@ namespace VirtualVessel.Avatar.SpringBones
         // part its chain belongs to.
         private readonly (Transform Joint, BlittableJointMutable Values, string Part)[] _joints;
         private readonly HashSet<Transform> _moving;
+        private readonly Transform _root;
+        private Vector3 _lastPosition;
+        private Quaternion _lastRotation;
+        private bool _placed;
         private SwayTuning _tuning = new SwayTuning();
         private bool _tuningPending;
 
@@ -44,6 +54,7 @@ namespace VirtualVessel.Avatar.SpringBones
                 .ToArray();
             Parts = SwayParts.Of(springs.Where(s => s.joints.Length > 1).Select(PartName));
             _moving = new HashSet<Transform>(_joints.Select(j => j.Joint));
+            _root = root;
             if (springs.Length > 0)
             {
                 _buffer = new FastSpringBoneBuffer(root, springs);
@@ -103,6 +114,19 @@ namespace VirtualVessel.Avatar.SpringBones
                 return;
             }
 
+            if (_root != null)
+            {
+                bool jumped = _placed && Jumped(_lastPosition, _lastRotation, _root.position, _root.rotation);
+                if (jumped)
+                {
+                    _combiner.InitializeJointsLocalRotation(_buffer);
+                }
+
+                _lastPosition = _root.position;
+                _lastRotation = _root.rotation;
+                _placed = true;
+            }
+
             _scheduler.Schedule(Mathf.Min(deltaTime, MaxDeltaTime)).Complete();
 
             // The combined buffer exists once a frame has run; the tuning waits for it.
@@ -115,6 +139,12 @@ namespace VirtualVessel.Avatar.SpringBones
 
                 _tuningPending = false;
             }
+        }
+
+        /// <summary>Whether a root moved or turned so far in a frame that it was placed there (<see cref="JumpMeters"/>). Pure.</summary>
+        internal static bool Jumped(Vector3 fromPosition, Quaternion fromRotation, Vector3 toPosition, Quaternion toRotation)
+        {
+            return Vector3.Distance(fromPosition, toPosition) > JumpMeters || Quaternion.Angle(fromRotation, toRotation) > JumpDegrees;
         }
 
         // A chain is named after its first bone.
