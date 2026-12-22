@@ -46,11 +46,11 @@ namespace VirtualVessel.Avatar.Tests
         }
 
         [Test]
-        public void ColliderBodies_AreTheBodyAndOtherGroupsSwayingParts_AsTheMasksAllow()
+        public void ColliderBodies_AreTheBodiesFollowingBonesThatAnyOfTheChainCollidesWith()
         {
-            // As on 角巻わため's model: the cape (group 10) collides with the body and the skirt (group 9), the skirt
-            // not with itself; the cape's weights collide with nothing. The cape passed through the skirt and long
-            // hair through the cape while swaying parts did not collide (the user's remark, 2026-12-22).
+            // As on 角巻わため's model: the cape (group 10) would collide with the body and the skirt (group 9), the
+            // skirt not with itself; the cape's weights collide with nothing. Taking the skirt as the cape's collider
+            // made both shake while she stood still (the user's remark, 2026-12-23).
             const int All = 0xFFFF;
             float3 near = new float3(0f, 0.1f, 0f);
             float3 far = new float3(1f, 0.1f, 0f);
@@ -66,11 +66,11 @@ namespace VirtualVessel.Avatar.Tests
                 new PMXRigidBody { mode = PMXRigidBody.Mode.Dynamic, groupIndex = 9, collisionGroupMask = unchecked((short)(All & ~(1 << 9))), relatedBoneIndex = 5, shape = Ball, size = size, position = far + near },
             };
 
-            Assert.That(MmdSpringBones.ColliderBodies(bodies, new[] { 2 }), Is.EqualTo(new[] { 0, 1 }), "the body and the skirt near it, not the cape itself, its weight or the skirt far away");
-            Assert.That(MmdSpringBones.ColliderBodies(bodies, new[] { 2, 3 }), Is.EqualTo(new[] { 0, 1, 5 }), "the skirt near any of the chain's bodies");
-            Assert.That(MmdSpringBones.ColliderBodies(bodies, new[] { 1 }), Is.EqualTo(new[] { 0, 2 }), "the body and the cape near it, not the skirt itself");
+            Assert.That(MmdSpringBones.ColliderBodies(bodies, new[] { 2 }), Is.EqualTo(new[] { 0 }), "the body, not the skirt, the cape itself or its weight");
+            Assert.That(MmdSpringBones.ColliderBodies(bodies, new[] { 2, 3 }), Is.EqualTo(new[] { 0 }), "no swaying part near any of the chain's bodies either");
+            Assert.That(MmdSpringBones.ColliderBodies(bodies, new[] { 1 }), Is.EqualTo(new[] { 0 }), "the body, not the cape");
             Assert.That(MmdSpringBones.ColliderBodies(bodies, new[] { 4 }), Is.Empty, "a weight collides with nothing");
-            Assert.That(MmdSpringBones.ColliderBodies(bodies, new[] { 4, 2 }), Is.EqualTo(new[] { 0, 1 }), "what the chain's later bodies collide with, as a coat hem whose first body collides with nothing and the rest with the legs (the legs went through it)");
+            Assert.That(MmdSpringBones.ColliderBodies(bodies, new[] { 4, 2 }), Is.EqualTo(new[] { 0 }), "what the chain's later bodies collide with, as a coat hem whose first body collides with nothing and the rest with the legs (the legs went through it)");
             Assert.That(MmdSpringBones.ColliderBodies(bodies, System.Array.Empty<int>()), Is.Empty);
         }
 

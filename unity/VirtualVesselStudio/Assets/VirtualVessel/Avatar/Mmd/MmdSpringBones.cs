@@ -251,13 +251,11 @@ namespace VirtualVessel.Avatar.Mmd
         }
 
         /// <summary>
-        /// The rigid bodies a chain of the swaying bodies <paramref name="chain"/> collides with: those any of its
-        /// bodies would collide with in Bullet (<see cref="Collide"/>), as a coat's hem whose first body collides with
-        /// nothing and the rest with the legs. Those that follow their bones, and those other swaying parts move, of
-        /// another group, so a cape rests on the skirt and long hair on the cape instead of passing through. A
-        /// swaying part's collider moves with its bone, as the springs left it the frame before. Only swaying parts
-        /// near the colliding body at rest (<see cref="Near"/>) are taken: parts pass through what they lie on, and
-        /// on a model with hundreds of hair bodies taking all of them made the springs about six times slower. Pure.
+        /// The rigid bodies a chain of the swaying bodies <paramref name="chain"/> collides with: those that follow
+        /// their bones and any of its bodies would collide with in Bullet (<see cref="Collide"/>), as a coat's hem
+        /// whose first body collides with nothing and the rest with the legs. Swaying parts are left out: their
+        /// colliders sit where the springs left their bones the frame before, so a cape and a skirt pushed each
+        /// other back and forth and shook while the body stood still. Pure.
         /// </summary>
         internal static List<int> ColliderBodies(IReadOnlyList<PMXRigidBody> bodies, IReadOnlyList<int> chain)
         {
@@ -273,8 +271,7 @@ namespace VirtualVessel.Avatar.Mmd
                 for (int j = 0; j < chain.Count; j++)
                 {
                     PMXRigidBody link = bodies[chain[j]];
-                    bool takes = Collide(link, body) && (!Sways(body) || (body.groupIndex != link.groupIndex && Near(link, body)));
-                    if (takes)
+                    if (!Sways(body) && Collide(link, body))
                     {
                         result.Add(i);
                         break;
@@ -283,32 +280,6 @@ namespace VirtualVessel.Avatar.Mmd
             }
 
             return result;
-        }
-
-        /// <summary>
-        /// Whether two rigid bodies at rest are no farther apart than one and a half times the sum of their reaches
-        /// (the radius of a sphere around each). Pure.
-        /// </summary>
-        internal static bool Near(PMXRigidBody a, PMXRigidBody b)
-        {
-            return math.distance(a.position, b.position) <= NearFactor * (Reach(a) + Reach(b));
-        }
-
-        private const float NearFactor = 1.5f;
-
-        // The radius of a sphere around a rigid body at its position: a box's size is its half extents.
-        private static float Reach(PMXRigidBody body)
-        {
-            float3 size = math.abs(body.size);
-            switch (body.shape)
-            {
-                case PMXRigidBody.Shape.Sphere:
-                    return size.x;
-                case PMXRigidBody.Shape.Capsule:
-                    return size.x + size.y * 0.5f;
-                default:
-                    return math.length(size);
-            }
         }
 
         // Where a chain's last bone points: its first child bone, the bone or offset the model gives as its
