@@ -251,44 +251,30 @@ namespace VirtualVessel.Avatar.Mmd
         }
 
         /// <summary>
-        /// The rigid bodies a chain of the swaying bodies <paramref name="chain"/> collides with, as Bullet would let
-        /// its first body (<see cref="Collide"/>): those that follow their bones, and those other swaying parts move,
-        /// of another group, so a cape rests on the skirt and long hair on the cape instead of passing through. A
+        /// The rigid bodies a chain of the swaying bodies <paramref name="chain"/> collides with: those any of its
+        /// bodies would collide with in Bullet (<see cref="Collide"/>), as a coat's hem whose first body collides with
+        /// nothing and the rest with the legs. Those that follow their bones, and those other swaying parts move, of
+        /// another group, so a cape rests on the skirt and long hair on the cape instead of passing through. A
         /// swaying part's collider moves with its bone, as the springs left it the frame before. Only swaying parts
-        /// near the chain at rest (<see cref="Near"/>) are taken: parts pass through what they lie on, and on a model
-        /// with hundreds of hair bodies taking all of them made the springs about six times slower. Pure.
+        /// near the colliding body at rest (<see cref="Near"/>) are taken: parts pass through what they lie on, and
+        /// on a model with hundreds of hair bodies taking all of them made the springs about six times slower. Pure.
         /// </summary>
         internal static List<int> ColliderBodies(IReadOnlyList<PMXRigidBody> bodies, IReadOnlyList<int> chain)
         {
             var result = new List<int>();
-            if (chain.Count == 0)
-            {
-                return result;
-            }
-
-            PMXRigidBody swaying = bodies[chain[0]];
             for (int i = 0; i < bodies.Count; i++)
             {
                 PMXRigidBody body = bodies[i];
-                if (body.relatedBoneIndex < 0 || !Collide(swaying, body))
-                {
-                    continue;
-                }
-
-                if (!Sways(body))
-                {
-                    result.Add(i);
-                    continue;
-                }
-
-                if (body.groupIndex == swaying.groupIndex)
+                if (body.relatedBoneIndex < 0)
                 {
                     continue;
                 }
 
                 for (int j = 0; j < chain.Count; j++)
                 {
-                    if (Near(bodies[chain[j]], body))
+                    PMXRigidBody link = bodies[chain[j]];
+                    bool takes = Collide(link, body) && (!Sways(body) || (body.groupIndex != link.groupIndex && Near(link, body)));
+                    if (takes)
                     {
                         result.Add(i);
                         break;

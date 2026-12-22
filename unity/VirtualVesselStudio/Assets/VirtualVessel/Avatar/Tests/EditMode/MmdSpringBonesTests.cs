@@ -70,6 +70,7 @@ namespace VirtualVessel.Avatar.Tests
             Assert.That(MmdSpringBones.ColliderBodies(bodies, new[] { 2, 3 }), Is.EqualTo(new[] { 0, 1, 5 }), "the skirt near any of the chain's bodies");
             Assert.That(MmdSpringBones.ColliderBodies(bodies, new[] { 1 }), Is.EqualTo(new[] { 0, 2 }), "the body and the cape near it, not the skirt itself");
             Assert.That(MmdSpringBones.ColliderBodies(bodies, new[] { 4 }), Is.Empty, "a weight collides with nothing");
+            Assert.That(MmdSpringBones.ColliderBodies(bodies, new[] { 4, 2 }), Is.EqualTo(new[] { 0, 1 }), "what the chain's later bodies collide with, as a coat hem whose first body collides with nothing and the rest with the legs (the legs went through it)");
             Assert.That(MmdSpringBones.ColliderBodies(bodies, System.Array.Empty<int>()), Is.Empty);
         }
 
