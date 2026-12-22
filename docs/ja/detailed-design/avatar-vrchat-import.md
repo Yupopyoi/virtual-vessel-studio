@@ -293,7 +293,7 @@ Mesh       :  "Type:Mesh-><メッシュの名前>" + 衝突の番号
   - 角度の上限：Angle → Cone、Hinge → Hinge、Polar → Spherical（度をラジアンへ）。`limitRotation`は上限の向き。
   - 曲線（`pullCurve`等）は使わず、値だけを使う。
 - PhysBoneColliderは、球とカプセルをSpringBoneのコライダーへ写す（`ToCollider`）。カプセルの高さは両端の丸みを含み、軸は`rotation`で回したY。`insideBounds`は内側の形にする。平面は写さない。コライダーがプレハブで足したGameObject（骨の下に置いた当たり判定等）にあれば、そのGameObjectを、プレハブの位置、回転、拡大率で作る。
-- 実行は、UniVRMのSpringBoneの実行の部品（`UniGLTF.SpringBoneJobs`。com.vrmc.gltfの中）を、Vrm10Instanceなしで使う（`FastSpringBoneBufferCombiner`、`FastSpringBoneScheduler`）。MMDのモデルと共通の`SpringBoneChains`（`VirtualVessel.Avatar.SpringBones`。`avatar-mmd-import.md` 7章）を通す。アバターごとに1つ持ち、`Apply`の最後（姿勢、表情の後）に、そのFrameの時間（1/20秒まで）だけ進める（`avatar.md` 8.3）。モデルの根元が1フレームで0.5 mより大きく動くか30度より大きく回ったときは、動いたのでなく置き直されたとみなし、揺れをそこから始め直す（`Jumped`）。読み込んだ後にカメラへ向けて回したモデルでは、ぺこらのコートが腰の上まで跳ね上がり、裾を横につないだ後は数秒そのままだった（`avatar-mmd-import.md` 7章）。
+- 実行は、UniVRMのSpringBoneの実行の部品（`UniGLTF.SpringBoneJobs`。com.vrmc.gltfの中）を、Vrm10Instanceなしで使う（`FastSpringBoneBufferCombiner`、`FastSpringBoneScheduler`）。MMDのモデルと共通の`SpringBoneChains`（`VirtualVessel.Avatar.SpringBones`。`avatar-mmd-import.md` 7章）を通す。アバターごとに1つ持ち、`Apply`の最後（姿勢、表情の後）に、そのFrameの時間（1/20秒まで）だけ進める（`avatar.md` 8.3）。モデルの根元が1フレームで0.5 mより大きく動くか30度より大きく回ったときは、動いたのでなく置き直されたとみなし、揺れをそこから始め直す（`Jumped`）。読み込んだ後にカメラへ向けて回したモデルでは、ぺこらのコートが腰の上まで跳ね上がった（`avatar-mmd-import.md` 7章）。
 
 ### 6.7 シェーダーの見分け（[3]）
 
