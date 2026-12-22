@@ -35,9 +35,29 @@ namespace VirtualVessel.Avatar.Mmd
             _renderers = renderers ?? Array.Empty<Renderer>();
             Info = info ?? throw new ArgumentNullException(nameof(info));
             _created = created ?? new List<Object>();
-            foreach (MMDBoneTransform ik in TurningRig(root.GetComponentsInChildren<MMDBoneTransform>(true), RigBones(rig)))
+            MMDBoneTransform[] bones = root.GetComponentsInChildren<MMDBoneTransform>(true);
+            foreach (MMDBoneTransform ik in TurningRig(bones, RigBones(rig)))
             {
                 ik.ikEnabled = false;
+            }
+
+            IReadOnlyList<MMDBoneTransform> idle = IdleConstraints(bones);
+            foreach (MMDBoneTransform bone in idle)
+            {
+                bone.rotationConstraint = false;
+                bone.translationConstraint = false;
+            }
+
+            if (idle.Count > 0)
+            {
+                // The runtime copies the bones' setup into its own caches as it is enabled.
+                foreach (MMDTransformManager manager in root.GetComponentsInChildren<MMDTransformManager>(true))
+                {
+                    if (manager.isActiveAndEnabled)
+                    {
+                        manager.RebuildNativeCaches();
+                    }
+                }
             }
 
             // Measured in the T pose, before anything poses it (avatar detailed design 7.6).
@@ -128,6 +148,29 @@ namespace VirtualVessel.Avatar.Mmd
             foreach (MMDBoneTransform bone in bones)
             {
                 if (bone != null && bone.ik?.links != null && bone.ik.links.Any(l => l?.bone != null && rigBones.Contains(l.bone.transform)))
+                {
+                    result.Add(bone);
+                }
+            }
+
+            return result;
+        }
+
+        /// <summary>
+        /// The bones of <paramref name="bones"/> set to follow another bone's rotation or movement that take
+        /// nothing from it: no bone to follow, or a share of 0. The reader's runtime counts such a bone as solved
+        /// all the same, and it puts a solved bone back to its rest pose when the bone has not moved since the
+        /// last solve, taking it for one that nothing drives. A bone the rig held still then went between the
+        /// pose and its rest every other frame: 角巻わため's toes, which follow the ankles by 0, turned 29° a
+        /// frame while standing in WAIT02 (2026-12-23). Pure.
+        /// </summary>
+        public static IReadOnlyList<MMDBoneTransform> IdleConstraints(IEnumerable<MMDBoneTransform> bones)
+        {
+            var result = new List<MMDBoneTransform>();
+            foreach (MMDBoneTransform bone in bones)
+            {
+                if (bone != null && (bone.rotationConstraint || bone.translationConstraint)
+                    && (bone.constraintTarget == null || Mathf.Abs(bone.constraintInfluence) <= 1e-6f))
                 {
                     result.Add(bone);
                 }
