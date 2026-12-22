@@ -75,6 +75,33 @@ namespace VirtualVessel.Avatar.Tests
         }
 
         [Test]
+        public void TiedBones_AreSwayingBonesAJointHoldsSideBySide()
+        {
+            // As Usada Pekora's coat: hem panels hang from the waist and joints tie neighbouring panels; the legs
+            // slipped between them while the ties were left out.
+            var bodies = new[]
+            {
+                new PMXRigidBody { mode = PMXRigidBody.Mode.Kinetic, relatedBoneIndex = 0 },
+                new PMXRigidBody { mode = PMXRigidBody.Mode.Dynamic, relatedBoneIndex = 1 },
+                new PMXRigidBody { mode = PMXRigidBody.Mode.Dynamic, relatedBoneIndex = 2 },
+                new PMXRigidBody { mode = PMXRigidBody.Mode.Dynamic, relatedBoneIndex = 3 },
+            };
+            int[] bodyOfBone = { -1, 1, 2, 3 };
+            int[] parents = { -1, 0, 0, 1 };
+            var joints = new[]
+            {
+                new PMXJoint { rigidBodyAIndex = 1, rigidBodyBIndex = 2 },
+                new PMXJoint { rigidBodyAIndex = 0, rigidBodyBIndex = 1 },
+                new PMXJoint { rigidBodyAIndex = 1, rigidBodyBIndex = 3 },
+                new PMXJoint { rigidBodyAIndex = 2, rigidBodyBIndex = 9 },
+            };
+
+            List<(int A, int B)> tied = MmdSpringBones.TiedBones(joints, bodies, bodyOfBone, parents);
+
+            Assert.That(tied, Is.EqualTo(new List<(int, int)> { (1, 2) }), "neighbouring panels; not the waist that holds a panel, a panel and the one hanging from it, or a missing body");
+        }
+
+        [Test]
         public void ToCollider_KeepsTheRigidBodysShape()
         {
             BlittableCollider sphere = MmdSpringBones.ToCollider(new PMXRigidBody { shape = PMXRigidBody.Shape.Sphere, size = new float3(0.1f, 0f, 0f) });
