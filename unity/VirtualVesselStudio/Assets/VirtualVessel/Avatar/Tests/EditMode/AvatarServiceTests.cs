@@ -573,7 +573,7 @@ namespace VirtualVessel.Avatar.Tests
 
             (float stiffness, float drag, float gravity) = SwayTuning.Apply(1f, 0.4f, 0f, new SwayTuning { Softness = 1f });
             Assert.That(stiffness, Is.EqualTo(1f / Mathf.Pow(2f, 1.5f)).Within(1e-5f));
-            Assert.That(drag, Is.EqualTo(0f).Within(1e-5f), "0.6 of motion kept, times 2.83, is all of it");
+            Assert.That(drag, Is.EqualTo(SwayTuning.MinDrag).Within(1e-5f), "0.6 of motion kept, times 2.83, is all of it, but some drag stays");
 
             (_, float stiffDrag, _) = SwayTuning.Apply(1f, 0.4f, 0f, new SwayTuning { Softness = -1f });
             Assert.That(stiffDrag, Is.EqualTo(1f - 0.6f / Mathf.Pow(2f, 1.5f)).Within(1e-5f));
@@ -581,6 +581,16 @@ namespace VirtualVessel.Avatar.Tests
             Assert.That(SwayTuning.Apply(2f, 0.4f, 0.1f, new SwayTuning { Weight = 1f }).Gravity, Is.EqualTo(2.1f).Within(1e-5f));
             Assert.That(SwayTuning.Apply(2f, 0.4f, 0.1f, new SwayTuning { Weight = -1f }).Gravity, Is.EqualTo(0f), "never below zero");
             Assert.That(SwayTuning.Normalized(null).IsNeutral, Is.True);
+        }
+
+        [Test]
+        public void SwayTuning_GivesAJointWithNoDragTheLeastDrag()
+        {
+            // otoha-chan's coat, exported with no drag, swung on while she stood still (2026-12-23).
+            Assert.That(SwayTuning.Apply(0.75f, 0f, 0f, new SwayTuning()), Is.EqualTo((0.75f, SwayTuning.MinDrag, 0f)));
+            Assert.That(SwayTuning.Apply(0.75f, 0f, 0f, null).Drag, Is.EqualTo(SwayTuning.MinDrag));
+            Assert.That(SwayTuning.Apply(0.75f, 0.02f, 0f, new SwayTuning { Softness = -1f }).Drag, Is.GreaterThan(SwayTuning.MinDrag), "stiffer raises it past the least");
+            Assert.That(SwayTuning.Apply(0.75f, 0.4f, 0f, new SwayTuning()).Drag, Is.EqualTo(0.4f), "more than the least stays as the author gave it");
         }
 
         [Test]
