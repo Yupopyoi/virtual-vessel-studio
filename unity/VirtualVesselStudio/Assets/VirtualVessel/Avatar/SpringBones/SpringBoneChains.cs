@@ -4,7 +4,6 @@ using System.Linq;
 using UniGLTF.SpringBoneJobs;
 using UniGLTF.SpringBoneJobs.Blittables;
 using UniGLTF.SpringBoneJobs.InputPorts;
-using Unity.Mathematics;
 using UnityEngine;
 
 namespace VirtualVessel.Avatar.SpringBones
@@ -34,7 +33,6 @@ namespace VirtualVessel.Avatar.SpringBones
         // part its chain belongs to.
         private readonly (Transform Joint, BlittableJointMutable Values, string Part)[] _joints;
         private readonly HashSet<Transform> _moving;
-        private readonly SpringTie[] _ties;
         private readonly Transform _root;
         private Vector3 _lastPosition;
         private Quaternion _lastRotation;
@@ -45,8 +43,7 @@ namespace VirtualVessel.Avatar.SpringBones
         /// <param name="springs">The chains, each ending in the tail of its last moving joint.</param>
         /// <param name="root">The model's root.</param>
         /// <param name="summary">For diagnostics: how the format's secondary motion turned into chains.</param>
-        /// <param name="ties">Joints of different chains whose tails are held side by side (<see cref="SpringTie"/>); null for none.</param>
-        public SpringBoneChains(FastSpringBoneSpring[] springs, Transform root, string summary, IReadOnlyList<(Transform A, Transform B)> ties = null)
+        public SpringBoneChains(FastSpringBoneSpring[] springs, Transform root, string summary)
         {
             springs ??= Array.Empty<FastSpringBoneSpring>();
             _scheduler = new FastSpringBoneScheduler(_combiner);
@@ -58,7 +55,6 @@ namespace VirtualVessel.Avatar.SpringBones
             Parts = SwayParts.Of(springs.Where(s => s.joints.Length > 1).Select(PartName));
             _moving = new HashSet<Transform>(_joints.Select(j => j.Joint));
             _root = root;
-            _ties = Ties(springs, ties ?? Array.Empty<(Transform, Transform)>(), Scale(root));
             if (springs.Length > 0)
             {
                 _buffer = new FastSpringBoneBuffer(root, springs);
@@ -133,13 +129,6 @@ namespace VirtualVessel.Avatar.SpringBones
 
             _scheduler.Schedule(Mathf.Min(deltaTime, MaxDeltaTime)).Complete();
 
-            // The tails just moved become the next frame's start, so a tie pulls inside the simulation, a frame
-            // before it shows, and the colliders still push the tied parts the next frame.
-            if (_ties.Length > 0 && _combiner.Combined is FastSpringBoneCombinedBuffer moved)
-            {
-                SpringTies.Pull(moved.NextTails, _ties, Scale(_root));
-            }
-
             // The combined buffer exists once a frame has run; the tuning waits for it.
             if (_tuningPending && _combiner.Combined is FastSpringBoneCombinedBuffer combined)
             {
@@ -156,43 +145,6 @@ namespace VirtualVessel.Avatar.SpringBones
         internal static bool Jumped(Vector3 fromPosition, Quaternion fromRotation, Vector3 toPosition, Quaternion toRotation)
         {
             return Vector3.Distance(fromPosition, toPosition) > JumpMeters || Quaternion.Angle(fromRotation, toRotation) > JumpDegrees;
-        }
-
-        /// <summary>
-        /// The ties between the joints of <paramref name="springs"/>, by their indices in the jobs' buffer (each
-        /// chain's joints but its end, in order), with their tails' distance now, at rest, in <paramref name="scale"/>.
-        /// Pairs of joints that are not both moving are left out. Reads the transforms' positions.
-        /// </summary>
-        internal static SpringTie[] Ties(FastSpringBoneSpring[] springs, IReadOnlyList<(Transform A, Transform B)> pairs, float scale)
-        {
-            var index = new Dictionary<Transform, int>();
-            var tail = new Dictionary<Transform, Transform>();
-            int logic = 0;
-            foreach (FastSpringBoneSpring spring in springs)
-            {
-                for (int i = 0; i + 1 < spring.joints.Length; i++, logic++)
-                {
-                    index.TryAdd(spring.joints[i].Transform, logic);
-                    tail.TryAdd(spring.joints[i].Transform, spring.joints[i + 1].Transform);
-                }
-            }
-
-            var ties = new List<SpringTie>();
-            foreach ((Transform a, Transform b) in pairs)
-            {
-                if (a != null && b != null && index.TryGetValue(a, out int ia) && index.TryGetValue(b, out int ib) && ia != ib)
-                {
-                    ties.Add(new SpringTie(ia, ib, Vector3.Distance(tail[a].position, tail[b].position) / scale));
-                }
-            }
-
-            return ties.ToArray();
-        }
-
-        private static float Scale(Transform root)
-        {
-            float scale = root != null ? math.cmax(math.abs((float3)root.lossyScale)) : 1f;
-            return scale > 0f ? scale : 1f;
         }
 
         // A chain is named after its first bone.

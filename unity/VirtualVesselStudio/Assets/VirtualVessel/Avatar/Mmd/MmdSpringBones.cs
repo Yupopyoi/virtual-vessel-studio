@@ -211,45 +211,7 @@ namespace VirtualVessel.Avatar.Mmd
             }
 
             string summary = $"{bodies.Count(Sways)} swaying rigid bodies, {springs.Count} chains of {jointCount} joints";
-            List<(Transform, Transform)> ties = TiedBones(model.joints ?? Array.Empty<PMXJoint>(), bodies, bodyOfBone, parents)
-                .Select(t => (bones[t.A], bones[t.B]))
-                .ToList();
-            return new SpringBoneChains(springs.ToArray(), root, summary, ties);
-        }
-
-        /// <summary>
-        /// The bones whose swaying rigid bodies a joint ties side by side, as a coat's hem panels to each other: both
-        /// bodies sway and move their bones, and neither bone hangs from the other, which the chains already keep
-        /// together. Pure.
-        /// </summary>
-        /// <param name="bodyOfBone">The swaying rigid body that moves each bone; -1 for none.</param>
-        /// <param name="parents">Each bone's parent; -1 for none.</param>
-        internal static List<(int A, int B)> TiedBones(IReadOnlyList<PMXJoint> joints, IReadOnlyList<PMXRigidBody> bodies, IReadOnlyList<int> bodyOfBone, IReadOnlyList<int> parents)
-        {
-            var result = new List<(int, int)>();
-            foreach (PMXJoint joint in joints)
-            {
-                int a = BoneOf(joint.rigidBodyAIndex, bodies, bodyOfBone);
-                int b = BoneOf(joint.rigidBodyBIndex, bodies, bodyOfBone);
-                if (a >= 0 && b >= 0 && a != b && parents[a] != b && parents[b] != a)
-                {
-                    result.Add((a, b));
-                }
-            }
-
-            return result;
-        }
-
-        // The bone a swaying rigid body moves; -1 when it moves none.
-        private static int BoneOf(int body, IReadOnlyList<PMXRigidBody> bodies, IReadOnlyList<int> bodyOfBone)
-        {
-            if (body < 0 || body >= bodies.Count || !Sways(bodies[body]))
-            {
-                return -1;
-            }
-
-            int bone = bodies[body].relatedBoneIndex;
-            return bone >= 0 && bone < bodyOfBone.Count && bodyOfBone[bone] == body ? bone : -1;
+            return new SpringBoneChains(springs.ToArray(), root, summary);
         }
 
         private static PMXJoint? JointOf(PMXModel model, int body)
