@@ -55,7 +55,25 @@ namespace VirtualVessel.Avatar.Tests
             BodyTarget level = Folded(leftForward: 0.3f, rightForward: 0.32f);
             Assert.That(ArmPlacement.Contacts(shape, level, 1f, 1f, previousFront: 1).FrontArm, Is.EqualTo(1));
             Assert.That(ArmPlacement.Contacts(shape, level, 1f, 1f, previousFront: -1).FrontArm, Is.EqualTo(-1));
-            Assert.That(ArmPlacement.Contacts(shape, Folded(leftForward: 0.1f, rightForward: 0.6f), 1f, 1f, previousFront: 1).FrontArm, Is.EqualTo(-1), "Clearly behind, it goes behind.");
+            Assert.That(ArmPlacement.Contacts(shape, Folded(leftForward: 0.1f, rightForward: 0.6f), 1f, 1f, previousFront: 1).FrontArm, Is.EqualTo(-1), "Clearly behind while folding, it goes behind.");
+            Assert.That(contacts.FrontHeld, Is.True, "Folded fully.");
+            ArmContacts held = ArmPlacement.Contacts(shape, Folded(leftForward: 0.1f, rightForward: 0.6f), 1f, 1f, contacts.FrontArm, contacts.FrontHeld);
+            Assert.That(held.FrontArm, Is.EqualTo(1), "Folded, it stays in front however the depth reads.");
+            Assert.That(held.FrontHeld, Is.True);
+        }
+
+        [Test]
+        public void TheForearmInFront_ChangesWhileTheArmsFold_AndStaysUntilTheyUnfold()
+        {
+            Assert.That(ArmPlacement.FrontArm(0.5f, -0.05f, 0, false), Is.EqualTo(-1), "The one further forward.");
+            Assert.That(ArmPlacement.FrontArm(0.5f, 0.05f, -1, false), Is.EqualTo(-1), "Kept while the two are level.");
+            Assert.That(ArmPlacement.FrontArm(0.5f, 0.3f, -1, false), Is.EqualTo(1), "Folding, the other clearly ahead.");
+            Assert.That(ArmPlacement.FrontStays(0.5f, 1, -1, false), Is.False, "Not folded fully yet.");
+            Assert.That(ArmPlacement.FrontStays(ArmPlacement.FrontHeldFolded, 1, -1, false), Is.True);
+            Assert.That(ArmPlacement.FrontArm(0.6f, 0.4f, -1, true), Is.EqualTo(-1), "Held, even half unfolded.");
+            Assert.That(ArmPlacement.FrontStays(0.6f, -1, -1, true), Is.True);
+            Assert.That(ArmPlacement.FrontArm(0f, 0.4f, -1, true), Is.EqualTo(0), "Unfolded, none.");
+            Assert.That(ArmPlacement.FrontStays(0f, 0, -1, true), Is.False, "And chosen afresh next time.");
         }
 
         [Test]
