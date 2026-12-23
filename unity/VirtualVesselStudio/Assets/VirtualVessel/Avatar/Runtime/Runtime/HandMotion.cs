@@ -1,4 +1,3 @@
-using System;
 using UnityEngine;
 using VirtualVessel.Tracking;
 
@@ -87,7 +86,7 @@ namespace VirtualVessel.Avatar
             private readonly ArmSide _side;
             private readonly FingerPose _measured = new FingerPose();
             private readonly FingerPose _steadied = new FingerPose();
-            private readonly FingerPose _fingerSpeeds = new FingerPose();
+            private readonly FingerSmoothing.Tracks _fingerTracks = new FingerSmoothing.Tracks();
             private double _measuredAt;
             private readonly FingerPose _fromFingers = new FingerPose();
             private readonly FingerPose _toFingers = new FingerPose();
@@ -131,11 +130,11 @@ namespace VirtualVessel.Avatar
                     if (fresh)
                     {
                         _steadied.CopyFrom(_measured);
-                        Array.Clear(_fingerSpeeds.Values, 0, _fingerSpeeds.Values.Length);
+                        _fingerTracks.StartFrom(_measured);
                     }
                     else
                     {
-                        FingerSmoothing.Step(_steadied, _measured, (float)(hand.Timestamp - _measuredAt), _fingerSpeeds);
+                        FingerSmoothing.Step(_steadied, _measured, (float)(hand.Timestamp - _measuredAt), _fingerTracks);
                     }
 
                     _measuredAt = hand.Timestamp;
