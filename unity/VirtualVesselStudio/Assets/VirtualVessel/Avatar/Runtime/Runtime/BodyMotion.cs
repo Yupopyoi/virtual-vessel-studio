@@ -25,6 +25,15 @@ namespace VirtualVessel.Avatar
         /// <summary>How long such an arm takes to lower.</summary>
         public const double SlowFadeOutSeconds = 2.0;
 
+        /// <summary>
+        /// How long an arm found again takes to come back to the tracked one, in seconds; it starts and stops
+        /// gently (<see cref="Compose"/>). Taken straight over 0.2 s, an arm raised into the camera image
+        /// started at once and stopped dead: on the user's recordings (2026-12-24) the wrist moved 4-7 cm a
+        /// frame up to its last frame of coming back and under 1 cm in the next. Eased, its fastest is about
+        /// the same, and it is half way back 25 ms later.
+        /// </summary>
+        public const double ArmFadeInSeconds = 0.25;
+
         // Where a lost, bent arm's wrist keeps its shape, as shares of the shoulder width from the middle of
         // the shoulders (ArmPlacement.PersonWrist): on the user's recording (2026-12-08) folded wrists were
         // tracked up to 0.96 in front and from 0.35 below, and hands on the hips up to 1.45 across, while
@@ -124,15 +133,15 @@ namespace VirtualVessel.Avatar
                     ? (SlowHoldSeconds, SlowFadeOutSeconds)
                     : (MotionTiming.HoldSeconds, MotionTiming.FadeOutSeconds);
             return new ArmPresence(
-                MotionTiming.NextPresence(current.Arm, usable && seen.Seen, LostFor(times.SeenAt, now, body), elapsed, hold, fade),
-                MotionTiming.NextPresence(current.Forearm, usable && seen.WristInView, LostFor(times.WristInViewAt, now, body), elapsed, hold, fade));
+                MotionTiming.NextPresence(current.Arm, usable && seen.Seen, LostFor(times.SeenAt, now, body), elapsed, hold, fade, ArmFadeInSeconds),
+                MotionTiming.NextPresence(current.Forearm, usable && seen.WristInView, LostFor(times.WristInViewAt, now, body), elapsed, hold, fade, ArmFadeInSeconds));
         }
 
         /// <summary>
         /// What is shown from <paramref name="shown"/> and each region's presence: the torso turned that
-        /// share of the way from straight, each arm that share of the way from hanging from the torso as it
-        /// is now, and each forearm its share of the way from straight along that upper arm. Pure apart from
-        /// writing the caller's buffer.
+        /// share of the way from straight, each arm from hanging from the torso as it is now, and each
+        /// forearm from straight along that upper arm, eased by its presence so it starts and stops gently
+        /// (<see cref="Eased"/>). Pure apart from writing the caller's buffer.
         /// </summary>
         public static void Compose(BodyTarget shown, float torso, ArmPresence leftArm, ArmPresence rightArm, float armDownDegrees, BodyTarget into)
         {
@@ -144,15 +153,23 @@ namespace VirtualVessel.Avatar
             BodyTarget.CopySeen(shown, into);
         }
 
+        /// <summary>How far an arm is shown from hanging, or a forearm from straight, at <paramref name="presence"/>: eased in and out. Pure.</summary>
+        public static float Eased(float presence)
+        {
+            return Mathf.SmoothStep(0f, 1f, presence);
+        }
+
         private static void ComposeArm(BodyTarget shown, ArmSide side, ArmPresence presence, float armDownDegrees, BodyTarget into)
         {
             Quaternion top = into.TorsoTop;
             Quaternion hanging = top * AvatarRestPose.UpperArm(side.IsLeft, armDownDegrees);
-            Quaternion upper = Quaternion.Slerp(hanging, shown[side.UpperArm], presence.Arm);
-            into[side.Shoulder] = Quaternion.Slerp(top, shown[side.Shoulder], presence.Arm);
+            float arm = Eased(presence.Arm);
+            float forearm = Eased(presence.Forearm);
+            Quaternion upper = Quaternion.Slerp(hanging, shown[side.UpperArm], arm);
+            into[side.Shoulder] = Quaternion.Slerp(top, shown[side.Shoulder], arm);
             into[side.UpperArm] = upper;
-            into[side.LowerArm] = Quaternion.Slerp(upper, Quaternion.Slerp(hanging, shown[side.LowerArm], presence.Arm), presence.Forearm);
-            into[side.Hand] = Quaternion.Slerp(upper, Quaternion.Slerp(hanging, shown[side.Hand], presence.Arm), presence.Forearm);
+            into[side.LowerArm] = Quaternion.Slerp(upper, Quaternion.Slerp(hanging, shown[side.LowerArm], arm), forearm);
+            into[side.Hand] = Quaternion.Slerp(upper, Quaternion.Slerp(hanging, shown[side.Hand], arm), forearm);
         }
 
         private static double LostFor(double seenAt, double now, BodyPose body)

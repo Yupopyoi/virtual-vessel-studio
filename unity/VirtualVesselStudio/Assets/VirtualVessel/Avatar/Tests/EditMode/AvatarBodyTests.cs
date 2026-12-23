@@ -159,7 +159,22 @@ namespace VirtualVessel.Avatar.Tests
 
             Show(body, BodyJoint.RightElbow, BodyJoint.RightWrist);
             Observe(motion, body, 3.1, 3.1);
-            Assert.That(motion.RightArmPresence.Arm, Is.EqualTo(0.5f).Within(0.05f), "Back over 0.2 s.");
+            float back = (float)(0.1 / BodyMotion.ArmFadeInSeconds);
+            Assert.That(motion.RightArmPresence.Arm, Is.EqualTo(back).Within(0.05f), "Back over a quarter of a second.");
+            Quaternion hanging = AvatarRestPose.UpperArm(false, AvatarRestPose.DefaultArmDownDegrees);
+            float shown = Quaternion.Angle(hanging, motion.Current[UpperBodyBone.RightUpperArm]) / Quaternion.Angle(hanging, seen);
+            Assert.That(shown, Is.EqualTo(BodyMotion.Eased(motion.RightArmPresence.Arm)).Within(0.02f), "Eased: slower at first.");
+            Assert.That(shown, Is.LessThan(motion.RightArmPresence.Arm));
+        }
+
+        [Test]
+        public void AnArmComingBack_StartsAndStopsGently()
+        {
+            Assert.That(BodyMotion.Eased(0f), Is.EqualTo(0f));
+            Assert.That(BodyMotion.Eased(1f), Is.EqualTo(1f));
+            Assert.That(BodyMotion.Eased(0.5f), Is.EqualTo(0.5f).Within(1e-5f), "Half way at half.");
+            Assert.That(BodyMotion.Eased(0.1f), Is.LessThan(0.05f), "Starts slowly.");
+            Assert.That(1f - BodyMotion.Eased(0.9f), Is.LessThan(0.05f), "Stops slowly.");
         }
 
         [Test]
@@ -281,7 +296,7 @@ namespace VirtualVessel.Avatar.Tests
 
             body.ImagePositions[(int)BodyJoint.RightWrist] = new Vector2(0.8f, 0.5f);
             Observe(motion, body, 5.7, 5.7);
-            Assert.That(motion.RightArmPresence.Forearm, Is.EqualTo(0.5f).Within(0.05f), "Back over 0.2 s.");
+            Assert.That(motion.RightArmPresence.Forearm, Is.EqualTo((float)(0.1 / BodyMotion.ArmFadeInSeconds)).Within(0.05f), "Back over a quarter of a second.");
         }
 
         [Test]
