@@ -34,6 +34,9 @@ namespace VirtualVessel.Avatar.SpringBones
 
         // The joints whose swing the user's tuning widens, by index into _joints, with their tuned values.
         private (int Index, float Gain, float Stiffness, float Gravity, Vector3 GravityDir)[] _widened = Array.Empty<(int, float, float, float, Vector3)>();
+
+        // Where the springs left each joint widened for the frame shown, put back before they run again.
+        private readonly List<(Transform Joint, Quaternion Local)> _springsLeft = new List<(Transform, Quaternion)>();
         private SwayTuning _tuning = new SwayTuning();
         private bool _tuningPending;
 
@@ -132,6 +135,7 @@ namespace VirtualVessel.Avatar.SpringBones
                 return;
             }
 
+            SwayWidening.Restore(_springsLeft);
             _scheduler.Schedule(Mathf.Min(deltaTime, MaxDeltaTime)).Complete();
 
             // The combined buffer exists once a frame has run; the tuning waits for it.
@@ -148,7 +152,7 @@ namespace VirtualVessel.Avatar.SpringBones
             // In chain order, each joint after its parent: a joint lower down rests under its widened parent.
             foreach ((int index, float gain, float stiffness, float gravity, Vector3 gravityDir) in _widened)
             {
-                SwayWidening.Widen(_joints[index].Joint, _rests[index].RestLocal, _rests[index].Axis, stiffness, gravity, gravityDir, gain);
+                SwayWidening.Widen(_joints[index].Joint, _rests[index].RestLocal, _rests[index].Axis, stiffness, gravity, gravityDir, gain, _springsLeft);
             }
         }
 

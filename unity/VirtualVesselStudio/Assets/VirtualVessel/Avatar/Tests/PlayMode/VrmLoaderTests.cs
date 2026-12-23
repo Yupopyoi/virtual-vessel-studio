@@ -376,6 +376,8 @@ namespace VirtualVessel.Avatar.Tests
                 ((IAvatarSway)widened).SetSway(new SwayTuning { Parts = { [SwayParts.Other] = new SwayTuning { Softness = 1f } } });
                 Transform plainJoint = plain.Root.GetComponentsInChildren<Transform>(true).First(t => SwayParts.KeyOf(t.name) == SwayParts.Other);
                 Transform widenedJoint = widened.Root.GetComponentsInChildren<Transform>(true).First(t => t.name == plainJoint.name);
+                Transform[] plainTails = plainJoint.GetComponentsInChildren<Transform>(true).Where(t => t.childCount == 0).ToArray();
+                Transform[] widenedTails = widenedJoint.GetComponentsInChildren<Transform>(true).Where(t => t.childCount == 0).ToArray();
                 Quaternion rest = plainJoint.localRotation;
 
                 // Both lean from side to side alike; a model whose springs hang from its root (hideri-san) does
@@ -384,6 +386,7 @@ namespace VirtualVessel.Avatar.Tests
                 // frame, before anything moves them again: as the last frame was shown, only one is widened.
                 float swung = 0f;
                 float apart = 0f;
+                float tailsApart = 0f;
                 for (int frame = 0; frame < 60; frame++)
                 {
                     Quaternion lean = Quaternion.AngleAxis(20f * Mathf.Sin(frame * 0.15f), Vector3.forward);
@@ -394,11 +397,19 @@ namespace VirtualVessel.Avatar.Tests
                     yield return null;
                     swung = Mathf.Max(swung, Quaternion.Angle(plainJoint.localRotation, rest));
                     apart = Mathf.Max(apart, Quaternion.Angle(plainJoint.localRotation, widenedJoint.localRotation));
+                    for (int i = 0; i < plainTails.Length; i++)
+                    {
+                        tailsApart = Mathf.Max(tailsApart, Quaternion.Angle(plainTails[i].localRotation, widenedTails[i].localRotation));
+                    }
                 }
 
-                TestContext.WriteLine($"{sample}: {plainJoint.name} swung {swung:F1}°, the widened one up to {apart:F1}° further.");
+                TestContext.WriteLine($"{sample}: {plainJoint.name} swung {swung:F1}°, the widened one up to {apart:F1}° further, its tails {tailsApart:F2}° apart.");
                 Assert.That(swung, Is.GreaterThan(1f), "the springs moved the joint");
                 Assert.That(apart, Is.GreaterThan(1f), "the widening stayed until the frame was shown");
+
+                // UniVRM writes back a chain's tail as it read it: one left widened turned further every frame, by
+                // over 100° within this test. The two models' tails once differed by 0.6° in a frame here.
+                Assert.That(tailsApart, Is.LessThan(5f), "the tails turn with their widened joints, no further");
             }
         }
 

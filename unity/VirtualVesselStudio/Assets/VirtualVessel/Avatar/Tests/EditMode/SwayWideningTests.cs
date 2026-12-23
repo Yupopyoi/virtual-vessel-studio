@@ -132,17 +132,41 @@ namespace VirtualVessel.Avatar.Tests
                 root.rotation = Quaternion.AngleAxis(30f, Vector3.forward);
             }
 
-            for (int i = 0; i < 3; i++)
+            // UniVRM writes back the tail as it read it: one left widened would turn further every frame.
+            float tailsApart = 0f;
+            for (int i = 0; i < 30; i++)
             {
                 plainSprings.Process(1f / 60f);
                 widenedSprings.Process(1f / 60f);
                 hairSprings.Process(1f / 60f);
+                tailsApart = Mathf.Max(tailsApart, Angle(plain.joint.GetChild(0).localRotation, widened.joint.GetChild(0).localRotation));
+                if (i == 2)
+                {
+                    float swing = Swing(plain);
+                    Assert.That(swing, Is.GreaterThan(1f), "the joint lags behind the body");
+                    Assert.That(Swing(widened), Is.EqualTo(Mathf.Min(swing * SwayTuning.MaxSwing, Mathf.Max(swing, SwayWidening.MaxDegrees))).Within(0.1f));
+                    Assert.That(Swing(hair), Is.EqualTo(swing).Within(0.01f), "another part keeps its swing");
+                }
             }
 
-            float swing = Swing(plain);
-            Assert.That(swing, Is.GreaterThan(1f), "the joint lags behind the body");
-            Assert.That(Swing(widened), Is.EqualTo(Mathf.Min(swing * SwayTuning.MaxSwing, Mathf.Max(swing, SwayWidening.MaxDegrees))).Within(0.1f));
-            Assert.That(Swing(hair), Is.EqualTo(swing).Within(0.01f), "another part keeps its swing");
+            Assert.That(tailsApart, Is.LessThan(0.01f), "the tail turns with its widened joint, no further");
+        }
+
+        [Test]
+        public void Restore_PutsTheJointsBackWhereTheSpringsLeftThem()
+        {
+            Transform joint = Node("joint", null);
+            Node("tip", joint);
+            Quaternion left = Quaternion.AngleAxis(10f, Vector3.forward);
+            joint.localRotation = left;
+            var widened = new List<(Transform Joint, Quaternion Local)>();
+
+            SwayWidening.Widen(joint, Quaternion.identity, Vector3.up, 1f, 0f, Vector3.down, 3f, widened);
+            Assert.That(Angle(joint.localRotation, Quaternion.AngleAxis(30f, Vector3.forward)), Is.LessThan(0.01f));
+
+            SwayWidening.Restore(widened);
+            Assert.That(Angle(joint.localRotation, left), Is.LessThan(1e-3f));
+            Assert.That(widened, Is.Empty);
         }
 
         // Pulled straight back toward hanging down, with no gravity.

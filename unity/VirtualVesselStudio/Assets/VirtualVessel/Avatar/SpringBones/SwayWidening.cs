@@ -1,12 +1,14 @@
+using System.Collections.Generic;
 using UnityEngine;
 
 namespace VirtualVessel.Avatar.SpringBones
 {
     /// <summary>
     /// Widens a SpringBone joint's swing after the springs have run (<see cref="SwayTuning.SwingOf"/>): the
-    /// joint turns further from where it rests by the same rhythm. Only what is drawn changes. UniVRM keeps
-    /// each joint's state in its own tails and takes a joint's parent from the joints it has just moved, so
-    /// the next frame's springs do not see the widening.
+    /// joint turns further from where it rests by the same rhythm. Only what is drawn changes: before the
+    /// springs run again, each joint goes back to where they left it (<see cref="Restore"/>). UniVRM keeps
+    /// each joint's state in its own tails, but writes back every bone it reads as it read it, so a tail or a
+    /// collider below a joint left widened would turn further every frame.
     /// </summary>
     internal static class SwayWidening
     {
@@ -16,16 +18,39 @@ namespace VirtualVessel.Avatar.SpringBones
         /// </summary>
         public const float MaxDegrees = 40f;
 
-        /// <summary>Turns <paramref name="joint"/> as <see cref="Widened"/> gives, under its parent as it is now.</summary>
-        public static void Widen(Transform joint, Quaternion restLocalRotation, Vector3 axis, float stiffness, float gravity, Vector3 gravityDir, float gain)
+        /// <summary>
+        /// Turns <paramref name="joint"/> as <see cref="Widened"/> gives, under its parent as it is now, and adds
+        /// where the springs left it to <paramref name="left"/> for <see cref="Restore"/>.
+        /// </summary>
+        public static void Widen(
+            Transform joint, Quaternion restLocalRotation, Vector3 axis, float stiffness, float gravity, Vector3 gravityDir, float gain,
+            List<(Transform Joint, Quaternion Local)> left)
         {
             if (joint == null)
             {
                 return;
             }
 
+            left.Add((joint, joint.localRotation));
             Quaternion parent = joint.parent != null ? joint.parent.rotation : Quaternion.identity;
             joint.rotation = Widened(joint.rotation, parent, restLocalRotation, axis, stiffness, gravity, gravityDir, gain);
+        }
+
+        /// <summary>
+        /// Turns the joints <see cref="Widen"/> widened back to where the springs left them, and empties
+        /// <paramref name="left"/>. A joint's own rotation is local, so the order does not matter.
+        /// </summary>
+        public static void Restore(List<(Transform Joint, Quaternion Local)> left)
+        {
+            foreach ((Transform joint, Quaternion local) in left)
+            {
+                if (joint != null)
+                {
+                    joint.localRotation = local;
+                }
+            }
+
+            left.Clear();
         }
 
         /// <summary>

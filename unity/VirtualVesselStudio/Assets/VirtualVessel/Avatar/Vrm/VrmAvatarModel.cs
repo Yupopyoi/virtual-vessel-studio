@@ -37,6 +37,11 @@ namespace VirtualVessel.Avatar.Vrm
         // Whether the springs move in Apply (UniVRM's standalone runtime, outside play) rather than later in
         // UniVRM's service, after which VrmSwayWidener widens them.
         private readonly bool _springsInApply;
+
+        // Where the springs left each joint widened for the frame shown, put back before they run again, and
+        // whether the springs have moved since Apply did that.
+        private readonly List<(Transform Joint, Quaternion Local)> _springsLeft = new List<(Transform, Quaternion)>();
+        private bool _widenPending;
         private SwayTuning _sway = new SwayTuning();
         private int _swayFrames;
 
@@ -129,6 +134,7 @@ namespace VirtualVessel.Avatar.Vrm
                 return;
             }
 
+            SwayWidening.Restore(_springsLeft);
             _rig.Apply();
             _instance.Runtime.Process();
             if (_swayFrames > 0)
@@ -140,6 +146,7 @@ namespace VirtualVessel.Avatar.Vrm
                 }
             }
 
+            _widenPending = true;
             if (_springsInApply)
             {
                 WidenSway();
@@ -149,18 +156,23 @@ namespace VirtualVessel.Avatar.Vrm
             _faceShapes?.Apply();
         }
 
-        /// <summary>Widens the swing the user's tuning asks for, right after the springs have moved the joints.</summary>
+        /// <summary>
+        /// Widens the swing the user's tuning asks for, right after the springs have moved the joints; once
+        /// for each <see cref="Apply"/>, which first puts the joints back where the springs left them.
+        /// </summary>
         internal void WidenSway()
         {
-            if (_instance == null)
+            if (_instance == null || !_widenPending)
             {
                 return;
             }
 
+            _widenPending = false;
+
             // In spring order, each joint after its parent: a joint lower down rests under its widened parent.
             foreach ((int index, float gain, float stiffness, float gravity, Vector3 gravityDir) in _widened)
             {
-                SwayWidening.Widen(_heads[index].Joint.transform, _heads[index].RestLocal, _heads[index].Axis, stiffness, gravity, gravityDir, gain);
+                SwayWidening.Widen(_heads[index].Joint.transform, _heads[index].RestLocal, _heads[index].Axis, stiffness, gravity, gravityDir, gain, _springsLeft);
             }
         }
 
