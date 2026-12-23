@@ -190,34 +190,75 @@ namespace VirtualVessel.Tracking.Tests
             float palm = Swing(profile.Palm);
 
             Assert.That(plain, Is.LessThan(45f), "The signed speed cancels and the wave is smoothed away.");
-            Assert.That(palm, Is.GreaterThan(70f));
+            Assert.That(palm, Is.GreaterThan(75f));
+        }
+
+        [Test]
+        public void ThePalm_IsNeverSmoothedSlowerThanItsFloor_AtAnyLevel()
+        {
+            for (int level = SmoothingLevel.Min; level <= SmoothingLevel.Max; level++)
+            {
+                SmoothingProfile profile = SmoothingProfile.For(level);
+                Assert.That(profile.Palm.MinCutoff, Is.GreaterThanOrEqualTo(SmoothingProfile.MinPalmCutoff), $"Level {level}.");
+                Assert.That(profile.Palm.Beta, Is.EqualTo(profile.Angle.Beta));
+                Assert.That(profile.Palm.DerivativeCutoff, Is.EqualTo(SmoothingProfile.PalmSpeedCutoff));
+            }
+        }
+
+        [Test]
+        public void APalmTurningAndStopping_IsFollowedWithinATenthOfASecond()
+        {
+            // A palm turning 90° over a third of a second at 30 readings a second, then held, as a hand turned over.
+            OneEuroParameters parameters = SmoothingProfile.For(SmoothingLevel.Standard).Palm;
+            RotationFilter filter = default;
+            float settledAt = float.NaN;
+            for (int i = 0; i <= 30; i++)
+            {
+                double time = i / 30.0;
+                float angle = Mathf.Min(90f, 90f * (float)time / 0.333f);
+                filter = filter.Next(Quaternion.AngleAxis(angle, Vector3.forward), time, parameters);
+                if (float.IsNaN(settledAt) && time >= 0.333 && Quaternion.Angle(filter.Value, Quaternion.AngleAxis(90f, Vector3.forward)) < 10f)
+                {
+                    settledAt = (float)time - 0.333f;
+                }
+            }
+
+            Assert.That(settledAt, Is.LessThan(0.1f), "Within 10° of where it stopped a tenth of a second after.");
         }
 
         [Test]
         public void AStillHandWithNoise_IsNoLessSteady_WithThePalmsCatchUp()
         {
             SmoothingProfile profile = SmoothingProfile.For(SmoothingLevel.Standard);
+            OneEuroParameters palmParameters = profile.Palm;
+            var withoutCatchUp = new OneEuroParameters(palmParameters.MinCutoff, palmParameters.Beta, palmParameters.DerivativeCutoff);
             var random = new System.Random(7);
             RotationFilter plain = default;
             RotationFilter palm = default;
             float plainPath = 0f;
             float palmPath = 0f;
+            float readingsPath = 0f;
+            Quaternion readingBefore = Quaternion.identity;
             for (int i = 0; i < 300; i++)
             {
                 Quaternion reading = Quaternion.Euler((float)(random.NextDouble() - 0.5) * 6f, (float)(random.NextDouble() - 0.5) * 6f, (float)(random.NextDouble() - 0.5) * 6f);
                 double time = i / 26.0;
                 Quaternion plainBefore = plain.Value;
                 Quaternion palmBefore = palm.Value;
-                plain = plain.Next(reading, time, profile.Angle);
-                palm = palm.Next(reading, time, profile.Palm);
+                plain = plain.Next(reading, time, withoutCatchUp);
+                palm = palm.Next(reading, time, palmParameters);
                 if (i > 0)
                 {
                     plainPath += Quaternion.Angle(plainBefore, plain.Value);
                     palmPath += Quaternion.Angle(palmBefore, palm.Value);
+                    readingsPath += Quaternion.Angle(readingBefore, reading);
                 }
+
+                readingBefore = reading;
             }
 
             Assert.That(palmPath, Is.EqualTo(plainPath).Within(1e-3f), "Noise stays within the catch-up's start, so nothing changes.");
+            Assert.That(palmPath, Is.LessThan(readingsPath * 0.05f), "The palm moves a twentieth as far as its readings, or less.");
         }
 
         [Test]
