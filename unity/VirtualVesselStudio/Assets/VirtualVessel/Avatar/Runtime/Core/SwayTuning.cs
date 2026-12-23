@@ -20,9 +20,22 @@ namespace VirtualVessel.Avatar
         /// turn, and on the registered MMD model the user tried, the mesh follows them at most halfway (each
         /// vertex's weight on them is 0.6 at most), so softening them showed nothing: at 1 the chest moved
         /// 0.5 mm standing and less than before in a motion (2026-12-24, the user found no difference).
-        /// Widening keeps the swing's own rhythm, the model author's, and makes it larger.
+        /// Widening keeps the springs as the model author made them and makes their swing larger as drawn.
         /// </summary>
         public const float MaxSwing = 4f;
+
+        /// <summary>
+        /// How long the swing of <see cref="SwayParts.Other"/> as drawn rings at its own softness 1 until it is
+        /// a tenth as wide, and how fast. The user found the breasts stopping at once (2026-12-24): the MMD
+        /// model's drag of 0.6 takes a third of a swing every frame, so a swing was gone in 0.08 s. They chose
+        /// about a second with two or three rebounds. Only the swing as drawn rings, following the springs';
+        /// the springs keep the author's values, as ringing them made a swing two to fifteen times as wide,
+        /// depending on the model.
+        /// </summary>
+        public const float RingSeconds = 1f;
+
+        /// <inheritdoc cref="RingSeconds"/>
+        public const float RingHertz = 1.5f;
 
         // At the ends the softness multiplies or divides the motion by about 2.8 (2^1.5).
         private const float SoftnessOctaves = 1.5f;
@@ -129,6 +142,16 @@ namespace VirtualVessel.Avatar
         public float SwingOf(string part)
         {
             return part == SwayParts.Other ? 1f + ((MaxSwing - 1f) * Mathf.Max(0f, PartOf(part).Softness)) : 1f;
+        }
+
+        /// <summary>
+        /// How far the swing of the joints of <paramref name="part"/> as drawn moves from the springs' toward
+        /// ringing like a spring (<see cref="RingSeconds"/>): 0, but for <see cref="SwayParts.Other"/>, its own
+        /// softness above 0. Pure.
+        /// </summary>
+        public float RingOf(string part)
+        {
+            return part == SwayParts.Other ? Mathf.Max(0f, PartOf(part).Softness) : 0f;
         }
 
         /// <summary>The part's own change, neutral when it has none. Pure.</summary>

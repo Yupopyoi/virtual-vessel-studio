@@ -28,19 +28,16 @@ namespace VirtualVessel.Avatar.Vrm
         private readonly (VRM10SpringBoneJoint Joint, string Part)[] _joints;
 
         // Each joint that has a tail (every one but a spring's last), with its part, its rest pose under its
-        // parent, and the direction to its tail in its own space, for widening its swing (SwayWidening).
+        // parent, and the direction to its tail in its own space, for drawing its swing (DrawnSway).
         private readonly (VRM10SpringBoneJoint Joint, string Part, Quaternion RestLocal, Vector3 Axis)[] _heads;
 
-        // The heads whose swing the user's tuning widens, by index into _heads, with their tuned values.
-        private (int Index, float Gain, float Stiffness, float Gravity, Vector3 GravityDir)[] _widened = Array.Empty<(int, float, float, float, Vector3)>();
-
         // Whether the springs move in Apply (UniVRM's standalone runtime, outside play) rather than later in
-        // UniVRM's service, after which VrmSwayWidener widens them.
+        // UniVRM's service, after which VrmSwayWidener draws them.
         private readonly bool _springsInApply;
 
-        // Where the springs left each joint widened for the frame shown, put back before they run again, and
-        // whether the springs have moved since Apply did that.
-        private readonly List<(Transform Joint, Quaternion Local)> _springsLeft = new List<(Transform, Quaternion)>();
+        // The heads whose swing the user's tuning widens and rings for the frame shown, put back where the
+        // springs left them before they run again, and whether the springs have moved since Apply did that.
+        private readonly DrawnSway _drawn = new DrawnSway();
         private bool _widenPending;
         private SwayTuning _sway = new SwayTuning();
         private int _swayFrames;
@@ -134,7 +131,7 @@ namespace VirtualVessel.Avatar.Vrm
                 return;
             }
 
-            SwayWidening.Restore(_springsLeft);
+            _drawn.Restore();
             _rig.Apply();
             _instance.Runtime.Process();
             if (_swayFrames > 0)
@@ -157,8 +154,9 @@ namespace VirtualVessel.Avatar.Vrm
         }
 
         /// <summary>
-        /// Widens the swing the user's tuning asks for, right after the springs have moved the joints; once
-        /// for each <see cref="Apply"/>, which first puts the joints back where the springs left them.
+        /// Draws the swing the user's tuning asks for, widened and ringing, right after the springs have moved
+        /// the joints; once for each <see cref="Apply"/>, which first puts the joints back where the springs
+        /// left them.
         /// </summary>
         internal void WidenSway()
         {
@@ -169,11 +167,8 @@ namespace VirtualVessel.Avatar.Vrm
 
             _widenPending = false;
 
-            // In spring order, each joint after its parent: a joint lower down rests under its widened parent.
-            foreach ((int index, float gain, float stiffness, float gravity, Vector3 gravityDir) in _widened)
-            {
-                SwayWidening.Widen(_heads[index].Joint.transform, _heads[index].RestLocal, _heads[index].Axis, stiffness, gravity, gravityDir, gain, _springsLeft);
-            }
+            // In spring order, each joint after its parent: a joint lower down rests under its parent as drawn.
+            _drawn.Draw(Time.deltaTime);
         }
 
         public bool HasSway => _joints.Length > 0;
@@ -184,7 +179,7 @@ namespace VirtualVessel.Avatar.Vrm
         {
             _sway = SwayTuning.Normalized(tuning);
             _swayFrames = TuningFrames;
-            _widened = SpringBoneChains.Widened(_heads.Select(h => (h.Joint.transform, h.Joint.Blittable, h.Part)).ToArray(), _sway);
+            _drawn.Set(DrawnSway.JointsOf(_heads.Select(h => (h.Joint.transform, h.Joint.Blittable, h.Part, h.RestLocal, h.Axis)), _sway));
         }
 
         public void Dispose()

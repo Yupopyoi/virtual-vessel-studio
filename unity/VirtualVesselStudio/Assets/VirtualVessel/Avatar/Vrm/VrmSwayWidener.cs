@@ -3,8 +3,8 @@ using UnityEngine;
 namespace VirtualVessel.Avatar.Vrm
 {
     /// <summary>
-    /// Widens a VRM model's swing (<see cref="SpringBones.SwayWidening"/>) once a frame after UniVRM's
-    /// spring service has moved the joints: while playing, UniVRM runs every model's springs there in
+    /// Draws a VRM model's swing widened and ringing (<see cref="SpringBones.DrawnSway"/>) once a frame after
+    /// UniVRM's spring service has moved the joints: while playing, UniVRM runs every model's springs there in
     /// LateUpdate at execution order 11010, after <see cref="VrmAvatarModel.Apply"/>, and overwrites what
     /// came before. The model owns this and is destroyed with it.
     /// </summary>
