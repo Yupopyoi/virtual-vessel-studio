@@ -26,7 +26,14 @@ namespace VirtualVessel.Avatar.SpringBones
         // Each moving joint with the values the format gave, which the user's tuning starts from, and the
         // part its chain belongs to.
         private readonly (Transform Joint, BlittableJointMutable Values, string Part)[] _joints;
+
+        // Each of _joints' rest pose under its parent and the direction to its tail in its own space, for
+        // widening its swing (SwayWidening).
+        private readonly (Quaternion RestLocal, Vector3 Axis)[] _rests;
         private readonly HashSet<Transform> _moving;
+
+        // The joints whose swing the user's tuning widens, by index into _joints, with their tuned values.
+        private (int Index, float Gain, float Stiffness, float Gravity, Vector3 GravityDir)[] _widened = Array.Empty<(int, float, float, float, Vector3)>();
         private SwayTuning _tuning = new SwayTuning();
         private bool _tuningPending;
 
@@ -41,6 +48,9 @@ namespace VirtualVessel.Avatar.SpringBones
             SpringCount = springs.Length;
             _joints = springs
                 .SelectMany(s => s.joints.Take(s.joints.Length - 1).Select(j => (j.Transform, j.Joint, SwayParts.KeyOf(PartName(s)))))
+                .ToArray();
+            _rests = springs
+                .SelectMany(s => s.joints.Take(s.joints.Length - 1).Select((j, i) => (j.DefaultLocalRotation, AxisOf(j.Transform, s.joints[i + 1].Transform))))
                 .ToArray();
             Parts = SwayParts.Of(springs.Where(s => s.joints.Length > 1).Select(PartName));
             _moving = new HashSet<Transform>(_joints.Select(j => j.Joint));
@@ -76,7 +86,26 @@ namespace VirtualVessel.Avatar.SpringBones
         public void SetSway(SwayTuning tuning)
         {
             _tuning = SwayTuning.Normalized(tuning);
+            _widened = Widened(_joints, _tuning);
             _tuningPending = true;
+        }
+
+        /// <summary>The joints <paramref name="tuning"/> widens the swing of (<see cref="SwayTuning.SwingOf"/>), by index, with their tuned values. Pure.</summary>
+        internal static (int Index, float Gain, float Stiffness, float Gravity, Vector3 GravityDir)[] Widened(
+            IReadOnlyList<(Transform Joint, BlittableJointMutable Values, string Part)> joints, SwayTuning tuning)
+        {
+            var result = new List<(int, float, float, float, Vector3)>();
+            for (int i = 0; i < joints.Count; i++)
+            {
+                float gain = tuning.SwingOf(joints[i].Part);
+                if (gain > 1f)
+                {
+                    BlittableJointMutable tuned = Tuned(joints[i].Values, tuning.For(joints[i].Part));
+                    result.Add((i, gain, tuned.stiffnessForce, tuned.gravityPower, tuned.gravityDir));
+                }
+            }
+
+            return result.ToArray();
         }
 
         /// <summary>A joint's values changed by the user's tuning; the angle limits and radius stay. Pure.</summary>
@@ -115,6 +144,18 @@ namespace VirtualVessel.Avatar.SpringBones
 
                 _tuningPending = false;
             }
+
+            // In chain order, each joint after its parent: a joint lower down rests under its widened parent.
+            foreach ((int index, float gain, float stiffness, float gravity, Vector3 gravityDir) in _widened)
+            {
+                SwayWidening.Widen(_joints[index].Joint, _rests[index].RestLocal, _rests[index].Axis, stiffness, gravity, gravityDir, gain);
+            }
+        }
+
+        // The direction from a joint to its tail in the joint's own space, read in any pose.
+        private static Vector3 AxisOf(Transform joint, Transform tail)
+        {
+            return joint != null && tail != null ? Quaternion.Inverse(joint.rotation) * (tail.position - joint.position) : Vector3.zero;
         }
 
         // A chain is named after its first bone.

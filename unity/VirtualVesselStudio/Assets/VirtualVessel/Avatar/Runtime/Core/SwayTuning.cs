@@ -15,6 +15,15 @@ namespace VirtualVessel.Avatar
         public const float Min = -1f;
         public const float Max = 1f;
 
+        /// <summary>
+        /// How many times as wide <see cref="SwayParts.Other"/> swings at its own softness 1. Its joints only
+        /// turn, and on the registered MMD model the user tried, the mesh follows them at most halfway (each
+        /// vertex's weight on them is 0.6 at most), so softening them showed nothing: at 1 the chest moved
+        /// 0.5 mm standing and less than before in a motion (2026-12-24, the user found no difference).
+        /// Widening keeps the swing's own rhythm, the model author's, and makes it larger.
+        /// </summary>
+        public const float MaxSwing = 4f;
+
         // At the ends the softness multiplies or divides the motion by about 2.8 (2^1.5).
         private const float SoftnessOctaves = 1.5f;
 
@@ -91,15 +100,35 @@ namespace VirtualVessel.Avatar
             };
         }
 
-        /// <summary>The change for the joints of <paramref name="part"/>: the whole plus the part's own, within range. Pure.</summary>
+        /// <summary>
+        /// The change for the joints' values of <paramref name="part"/>: the whole plus the part's own, within
+        /// range. The own softness of <see cref="SwayParts.Other"/> above 0 widens its swing instead
+        /// (<see cref="SwingOf"/>), so it is left out here. Pure.
+        /// </summary>
         public SwayTuning For(string part)
         {
             SwayTuning own = part != null && Parts != null && Parts.TryGetValue(part, out SwayTuning found) ? found : null;
+            float ownSoftness = Clamp(own?.Softness ?? 0f);
+            if (part == SwayParts.Other)
+            {
+                ownSoftness = Mathf.Min(ownSoftness, 0f);
+            }
+
             return new SwayTuning
             {
-                Softness = Clamp(Clamp(Softness) + Clamp(own?.Softness ?? 0f)),
+                Softness = Clamp(Clamp(Softness) + ownSoftness),
                 Weight = Clamp(Clamp(Weight) + Clamp(own?.Weight ?? 0f)),
             };
+        }
+
+        /// <summary>
+        /// How many times as wide the joints of <paramref name="part"/> swing from where they rest: 1, but for
+        /// <see cref="SwayParts.Other"/>, whose own softness above 0 widens its swing up to <see cref="MaxSwing"/>
+        /// times at 1. Pure.
+        /// </summary>
+        public float SwingOf(string part)
+        {
+            return part == SwayParts.Other ? 1f + ((MaxSwing - 1f) * Mathf.Max(0f, PartOf(part).Softness)) : 1f;
         }
 
         /// <summary>The part's own change, neutral when it has none. Pure.</summary>

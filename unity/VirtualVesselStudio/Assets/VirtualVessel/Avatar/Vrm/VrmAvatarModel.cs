@@ -26,6 +26,17 @@ namespace VirtualVessel.Avatar.Vrm
         private readonly BlendShapeFaceShapes _faceShapes;
         // Each moving joint with the part its spring belongs to; a joint in two springs keeps the first.
         private readonly (VRM10SpringBoneJoint Joint, string Part)[] _joints;
+
+        // Each joint that has a tail (every one but a spring's last), with its part, its rest pose under its
+        // parent, and the direction to its tail in its own space, for widening its swing (SwayWidening).
+        private readonly (VRM10SpringBoneJoint Joint, string Part, Quaternion RestLocal, Vector3 Axis)[] _heads;
+
+        // The heads whose swing the user's tuning widens, by index into _heads, with their tuned values.
+        private (int Index, float Gain, float Stiffness, float Gravity, Vector3 GravityDir)[] _widened = Array.Empty<(int, float, float, float, Vector3)>();
+
+        // Whether the springs move in Apply (UniVRM's standalone runtime, outside play) rather than later in
+        // UniVRM's service, after which VrmSwayWidener widens them.
+        private readonly bool _springsInApply;
         private SwayTuning _sway = new SwayTuning();
         private int _swayFrames;
 
@@ -50,6 +61,20 @@ namespace VirtualVessel.Avatar.Vrm
                 .Select(g => g.First())
                 .ToArray();
             SwayParts = global::VirtualVessel.Avatar.SwayParts.Of(springs.Select(joints => joints[0].name));
+            _heads = springs
+                .SelectMany(joints => joints.Take(joints.Length - 1).Select((j, i) => (
+                    Joint: j,
+                    Part: global::VirtualVessel.Avatar.SwayParts.KeyOf(joints[0].name),
+                    RestLocal: j.transform.localRotation,
+                    Axis: Quaternion.Inverse(j.transform.rotation) * (joints[i + 1].transform.position - j.transform.position))))
+                .GroupBy(h => h.Joint)
+                .Select(g => g.First())
+                .ToArray();
+            _springsInApply = runtime.SpringBone is Vrm10FastSpringboneRuntimeStandalone;
+            if (!_springsInApply && _heads.Length > 0)
+            {
+                _instance.gameObject.AddComponent<VrmSwayWidener>().Drive(this);
+            }
 
             // Before anything poses it, while the meshes and the rig are in the reference pose.
             BodyShape = MeasureBody();
@@ -115,8 +140,28 @@ namespace VirtualVessel.Avatar.Vrm
                 }
             }
 
+            if (_springsInApply)
+            {
+                WidenSway();
+            }
+
             // After UniVRM, which sets the shapes its expressions use, so the face parts win.
             _faceShapes?.Apply();
+        }
+
+        /// <summary>Widens the swing the user's tuning asks for, right after the springs have moved the joints.</summary>
+        internal void WidenSway()
+        {
+            if (_instance == null)
+            {
+                return;
+            }
+
+            // In spring order, each joint after its parent: a joint lower down rests under its widened parent.
+            foreach ((int index, float gain, float stiffness, float gravity, Vector3 gravityDir) in _widened)
+            {
+                SwayWidening.Widen(_heads[index].Joint.transform, _heads[index].RestLocal, _heads[index].Axis, stiffness, gravity, gravityDir, gain);
+            }
         }
 
         public bool HasSway => _joints.Length > 0;
@@ -127,6 +172,7 @@ namespace VirtualVessel.Avatar.Vrm
         {
             _sway = SwayTuning.Normalized(tuning);
             _swayFrames = TuningFrames;
+            _widened = SpringBoneChains.Widened(_heads.Select(h => (h.Joint.transform, h.Joint.Blittable, h.Part)).ToArray(), _sway);
         }
 
         public void Dispose()

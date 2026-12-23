@@ -654,8 +654,9 @@ namespace VirtualVessel.Avatar.Tests
         {
             string[] bones = { "J_Sec_L_Bust1", "髪1", "J_Sec_R_Bust1", "耳_L" };
             Assert.That(SwayParts.Of(bones), Is.EqualTo(new[] { "髪", "耳", SwayParts.Other }));
-            SwayTuning tuning = new SwayTuning().WithPart(SwayParts.Other, 0.5f, 0f);
-            Assert.That(tuning.For(SwayParts.KeyOf("J_Sec_R_Bust1")).Softness, Is.EqualTo(0.5f).Within(1e-6f));
+            SwayTuning tuning = new SwayTuning().WithPart(SwayParts.Other, -0.5f, 0.5f);
+            Assert.That(tuning.For(SwayParts.KeyOf("J_Sec_R_Bust1")).Softness, Is.EqualTo(-0.5f).Within(1e-6f));
+            Assert.That(tuning.For(SwayParts.KeyOf("J_Sec_R_Bust1")).Weight, Is.EqualTo(0.5f).Within(1e-6f));
             Assert.That(tuning.For(SwayParts.KeyOf("髪1")).IsNeutral, Is.True);
         }
 
