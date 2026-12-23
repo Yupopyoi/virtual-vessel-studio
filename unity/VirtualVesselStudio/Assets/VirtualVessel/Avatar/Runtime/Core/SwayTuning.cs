@@ -46,6 +46,8 @@ namespace VirtualVessel.Avatar
         public static SwayTuning Normalized(SwayTuning tuning)
         {
             var parts = new Dictionary<string, SwayTuning>();
+            string moved = null;
+            SwayTuning movedPart = null;
             foreach (KeyValuePair<string, SwayTuning> pair in tuning?.Parts ?? new Dictionary<string, SwayTuning>())
             {
                 if (string.IsNullOrEmpty(pair.Key) || pair.Value == null)
@@ -54,10 +56,31 @@ namespace VirtualVessel.Avatar
                 }
 
                 var part = new SwayTuning { Softness = Clamp(pair.Value.Softness), Weight = Clamp(pair.Value.Weight) };
-                if (!part.IsNeutral)
+                if (part.IsNeutral)
                 {
-                    parts[pair.Key] = part;
+                    continue;
                 }
+
+                // A part named after the breasts, written before they went into SwayParts.Other (2026-12-23),
+                // moves there, as no model gives that name any more: of several, the first by name, and none
+                // over a change already made to Other.
+                if (pair.Key != SwayParts.Other && SwayParts.KeyOf(pair.Key) == SwayParts.Other)
+                {
+                    if (moved == null || string.CompareOrdinal(pair.Key, moved) < 0)
+                    {
+                        moved = pair.Key;
+                        movedPart = part;
+                    }
+
+                    continue;
+                }
+
+                parts[pair.Key] = part;
+            }
+
+            if (movedPart != null && !parts.ContainsKey(SwayParts.Other))
+            {
+                parts[SwayParts.Other] = movedPart;
             }
 
             return new SwayTuning
