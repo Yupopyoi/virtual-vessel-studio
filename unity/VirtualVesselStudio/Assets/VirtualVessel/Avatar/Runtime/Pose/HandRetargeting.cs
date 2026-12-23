@@ -44,8 +44,17 @@ namespace VirtualVessel.Avatar
         public const float TwistSeenFrom = 0.2f;
         public const float TwistSeenFully = 0.5f;
 
-        /// <summary>How far before the wrap a reading starts to fade back to neutral, in degrees.</summary>
-        public const float WrapFadeDegrees = 30f;
+        /// <summary>
+        /// How far past the wrap a twist read on from the last frame's is still taken the same way round, in
+        /// degrees (<see cref="ReadOn"/>); over it the twist the forearm takes folds back to the one the
+        /// reading has taken the other way round, so the hand does not jump where it is (<see cref="Split"/>).
+        /// Read afresh each frame and faded toward neutral before the wrap, a palm turning near the wrap moved
+        /// the hand three times as far: on the user's recordings (2026-12-24) palms turned down past 120°
+        /// and back, and their hands jumped by more than 30° in a frame 64 times. Simulated on the same
+        /// recordings, the twist moved by 15° more than the palm in a frame 107 times read afresh, 29 held to
+        /// the ends of the reach past a wrap 60° on, and 22 folded back over 120°.
+        /// </summary>
+        public const float FollowPastWrapDegrees = 120f;
 
         /// <summary>
         /// The most a hand bends from its forearm, in degrees. A wrist bends about 80° down and 70° up; past
@@ -55,6 +64,16 @@ namespace VirtualVessel.Avatar
         /// of wrist snaps bent 97° at its 99th percentile.
         /// </summary>
         public const float MaxWristBendDegrees = 100f;
+
+        /// <summary>
+        /// From what bend of the palm from its forearm, in degrees, the hand follows the forearm instead, and
+        /// fully from what bend. Which way a hand bent back along its forearm leans cannot be told from its
+        /// direction, so held to <see cref="MaxWristBendDegrees"/> it leaned one way in a frame and the other
+        /// in the next: hands found again before their hanging forearms jumped by up to 175° in a frame 13
+        /// times on the user's recordings (2026-12-24), bent 150-178° as read.
+        /// </summary>
+        public const float FollowForearmFromDegrees = 130f;
+        public const float FollowForearmFullyDegrees = 170f;
 
         /// <summary>
         /// <paramref name="hand"/> (a root-space rotation whose fingers point along it times
@@ -326,16 +345,29 @@ namespace VirtualVessel.Avatar
 
         /// <summary>
         /// Twists the forearm of <paramref name="side"/> in <paramref name="into"/> and turns its hand toward
-        /// <paramref name="palm"/>, <paramref name="presence"/> of the way from following the forearm (0).
+        /// <paramref name="palm"/>, <paramref name="presence"/> of the way from following the forearm (0). The
+        /// palm's twist is read on from <paramref name="lastTwist"/>, what this returned for the side last
+        /// (NaN for none), so a palm turning on past the wrap keeps turning the same way round
+        /// (<see cref="ReadTwist"/>). Returns this frame's reading; NaN when the hand is not shown, so it is
+        /// read afresh when found again.
         /// </summary>
-        public static void Apply(ArmSide side, Quaternion palm, float presence, BodyTarget into)
+        public static float Apply(ArmSide side, Quaternion palm, float presence, BodyTarget into, float lastTwist = float.NaN)
         {
             bool left = side.IsLeft;
             Vector3 rest = PoseRetargeting.RestDirection(left);
             Quaternion lower = into[side.LowerArm];
             Vector3 lowerAxis = lower * rest;
+            if (presence <= 0f)
+            {
+                into[side.Hand] = lower;
+                return float.NaN;
+            }
 
-            (float forearm, float impossible) = Split(Twist(left, lower, palm));
+            // A twist that cannot be read fully is taken only as far as it can, and the hand left as the palm is.
+            float read = ReadTwist(left, lower, palm, lastTwist, out float seen);
+            (float forearm, float impossible) = seen > 0f ? Split(read) : (0f, 0f);
+            forearm *= seen;
+            impossible *= seen;
 
             // Supination turns the right arm (toward +X) negatively about it, and the left one positively.
             float sign = left ? 1f : -1f;
@@ -343,8 +375,11 @@ namespace VirtualVessel.Avatar
             into[side.LowerArm] = twisted;
 
             Quaternion hand = Quaternion.AngleAxis(-impossible * sign, lowerAxis) * palm * Quaternion.Inverse(Quaternion.LookRotation(rest, Vector3.up));
-            hand = WithinBend(hand, twisted * rest, rest, MaxWristBendDegrees);
-            into[side.Hand] = Quaternion.Slerp(twisted, hand, presence);
+            float bend = Vector3.Angle(lowerAxis, hand * rest);
+            hand = WithinBend(hand, lowerAxis, rest, MaxWristBendDegrees);
+            float shown = presence * Mathf.InverseLerp(FollowForearmFullyDegrees, FollowForearmFromDegrees, bend);
+            into[side.Hand] = Quaternion.Slerp(twisted, hand, shown);
+            return read;
         }
 
         /// <summary>
@@ -356,6 +391,17 @@ namespace VirtualVessel.Avatar
         /// </summary>
         public static float Twist(bool left, Quaternion lower, Quaternion palm)
         {
+            float read = ReadTwist(left, lower, palm, float.NaN, out float seen);
+            return seen > 0f ? read * seen : 0f;
+        }
+
+        /// <summary>
+        /// The palm's twist as <see cref="Twist"/> reads it, before it fades, read on from
+        /// <paramref name="last"/> (NaN for none, <see cref="ReadOn"/>); <paramref name="seen"/> is the share
+        /// of it that can be read. With none of it, the last reading stays. Pure.
+        /// </summary>
+        public static float ReadTwist(bool left, Quaternion lower, Quaternion palm, float last, out float seen)
+        {
             Vector3 rest = PoseRetargeting.RestDirection(left);
             Vector3 axis = lower * rest;
 
@@ -363,31 +409,63 @@ namespace VirtualVessel.Avatar
             // reference pose's palm laid along the forearm.
             Vector3 forearmAcross = Vector3.ProjectOnPlane(lower * (Quaternion.LookRotation(rest, Vector3.up) * Vector3.right), axis);
             Vector3 handAcross = Vector3.ProjectOnPlane(palm * Vector3.right, axis);
-            if (forearmAcross.sqrMagnitude < 1e-8f || handAcross.sqrMagnitude < 1e-8f)
+            seen = forearmAcross.sqrMagnitude < 1e-8f || handAcross.sqrMagnitude < 1e-8f
+                ? 0f
+                : Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(TwistSeenFrom, TwistSeenFully, handAcross.magnitude));
+            if (seen <= 0f)
             {
-                return 0f;
+                return last;
             }
 
-            float twist = Vector3.SignedAngle(forearmAcross, handAcross, axis) * (left ? 1f : -1f);
-            float seen = Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(TwistSeenFrom, TwistSeenFully, handAcross.magnitude));
-            return (twist < -WrapDegrees ? twist + 360f : twist) * seen;
+            return ReadOn(Vector3.SignedAngle(forearmAcross, handAcross, axis) * (left ? 1f : -1f), last);
         }
 
         /// <summary>
-        /// How a <paramref name="twist"/> (supination positive) is taken: the forearm's part within its
-        /// reach, and the part past it, left out of the hand. Within <see cref="WrapFadeDegrees"/> of the wrap
-        /// a reading could be either way round, so it fades back to neutral there, and a reading crossing it
-        /// does not jump. Pure.
+        /// Which of the twists a whole turn apart a <paramref name="reading"/> (-180° to 180°) is: the one
+        /// nearest <paramref name="last"/>, so a palm turning on past the wrap keeps turning the same way
+        /// round, while that is within <see cref="FollowPastWrapDegrees"/> past the wrap; otherwise, and with
+        /// no last (NaN), the one from <see cref="WrapDegrees"/> of pronation to 360° less that of supination.
+        /// Pure.
+        /// </summary>
+        public static float ReadOn(float reading, float last)
+        {
+            float fromWrap = reading < -WrapDegrees ? reading + 360f : reading;
+            if (float.IsNaN(last))
+            {
+                return fromWrap;
+            }
+
+            float near = last + Mathf.DeltaAngle(last, reading);
+            return near >= -WrapDegrees - FollowPastWrapDegrees && near < 360f - WrapDegrees + FollowPastWrapDegrees ? near : fromWrap;
+        }
+
+        /// <summary>
+        /// How a <paramref name="twist"/> (supination positive, as <see cref="ReadOn"/> reads it) is taken:
+        /// the forearm's part within its reach, and the part past it, left out of the hand. Past the wrap the
+        /// forearm's part folds back over <see cref="FollowPastWrapDegrees"/> to the one of the twist a whole
+        /// turn the other way, where the reading is taken that way round, so it does not jump. Pure.
         /// </summary>
         public static (float Forearm, float Impossible) Split(float twist)
         {
-            float wrapAt = 360f - WrapDegrees;
-            float sure = twist > wrapAt - WrapFadeDegrees
-                ? (wrapAt - twist) / WrapFadeDegrees
-                : twist < -WrapDegrees + WrapFadeDegrees
-                    ? (twist + WrapDegrees) / WrapFadeDegrees
-                    : 1f;
-            float forearm = Mathf.Clamp(twist, -ForearmReachDegrees, ForearmReachDegrees) * Mathf.Clamp01(sure);
+            float reach = ForearmReachDegrees;
+            float upper = 360f - WrapDegrees;
+            float lower = -WrapDegrees;
+            float forearm;
+            if (twist >= upper)
+            {
+                float to = Mathf.Clamp(upper + FollowPastWrapDegrees - 360f, -reach, reach);
+                forearm = Mathf.Lerp(reach, to, (twist - upper) / FollowPastWrapDegrees);
+            }
+            else if (twist < lower)
+            {
+                float to = Mathf.Clamp(lower - FollowPastWrapDegrees + 360f, -reach, reach);
+                forearm = Mathf.Lerp(-reach, to, (lower - twist) / FollowPastWrapDegrees);
+            }
+            else
+            {
+                forearm = Mathf.Clamp(twist, -reach, reach);
+            }
+
             return (forearm, twist - forearm);
         }
     }

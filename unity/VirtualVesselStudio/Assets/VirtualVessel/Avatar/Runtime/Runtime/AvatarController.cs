@@ -42,6 +42,12 @@ namespace VirtualVessel.Avatar
         private readonly SteadiedThumb _leftThumb = new SteadiedThumb();
         private readonly SteadiedThumb _rightThumb = new SteadiedThumb();
         private float _rightThumbTurn = float.NaN;
+
+        // The palms' twists read last, for the hands as tracked and as placed (HandRetargeting.Apply).
+        private float _leftTwist = float.NaN;
+        private float _rightTwist = float.NaN;
+        private float _leftPlacedTwist = float.NaN;
+        private float _rightPlacedTwist = float.NaN;
         private double _updatedAt = double.NaN;
         private readonly Quaternion[] _fingerRotations = new Quaternion[FingerPose.FingerCount * FingerPose.JointCount];
 
@@ -125,9 +131,12 @@ namespace VirtualVessel.Avatar
             // goes where the person's is for the avatar's build, and a seen wrist where the camera saw it
             // across and up (7.10), but not from a body tracked without depth, which cannot tell how far in
             // front of the body it is; the arms then keep out of the head and torso, hands and all.
+            // A hand turns from its forearm only as far as its arm is back from hanging (7.7).
+            float leftHand = HandShown(_hands.LeftPresence, _body.LeftArmPresence);
+            float rightHand = HandShown(_hands.RightPresence, _body.RightArmPresence);
             _withHands.CopyFrom(_body.Current);
-            HandRetargeting.Apply(ArmSide.Left, _hands.LeftPalm, _hands.LeftPresence, _withHands);
-            HandRetargeting.Apply(ArmSide.Right, _hands.RightPalm, _hands.RightPresence, _withHands);
+            _leftTwist = HandRetargeting.Apply(ArmSide.Left, _hands.LeftPalm, leftHand, _withHands, _leftTwist);
+            _rightTwist = HandRetargeting.Apply(ArmSide.Right, _hands.RightPalm, rightHand, _withHands, _rightTwist);
             if (!armsInFront)
             {
                 // A hand resting on the body turns before it twists its forearm, so the forearm twists for
@@ -139,8 +148,8 @@ namespace VirtualVessel.Avatar
                 (Quaternion leftPalm, float leftPresence) = ArmContact.RestingPalm(_contacts, true, _hands.LeftPalm, _hands.LeftPresence, torso);
                 (Quaternion rightPalm, float rightPresence) = ArmContact.RestingPalm(_contacts, false, _hands.RightPalm, _hands.RightPresence, torso);
                 _placedTarget.CopyFrom(_body.Current);
-                HandRetargeting.Apply(ArmSide.Left, leftPalm, leftPresence, _placedTarget);
-                HandRetargeting.Apply(ArmSide.Right, rightPalm, rightPresence, _placedTarget);
+                _leftPlacedTwist = HandRetargeting.Apply(ArmSide.Left, leftPalm, Mathf.Min(leftPresence, HandShown(1f, _body.LeftArmPresence)), _placedTarget, _leftPlacedTwist);
+                _rightPlacedTwist = HandRetargeting.Apply(ArmSide.Right, rightPalm, Mathf.Min(rightPresence, HandShown(1f, _body.RightArmPresence)), _placedTarget, _rightPlacedTwist);
                 ImageWrist leftImage = ImageWrist.Of(frame?.Body, ArmSide.Left, mirror);
                 ImageWrist rightImage = ImageWrist.Of(frame?.Body, ArmSide.Right, mirror);
                 ArmPlacement.Place(_shape, _placedTarget, leftWeight, rightWeight, _placedTarget, leftImage, rightImage, _contacts.FrontArm, ArmPlacement.SeenGap(frame?.Body, mirror));
@@ -148,6 +157,8 @@ namespace VirtualVessel.Avatar
             else
             {
                 _contacts = default;
+                _leftPlacedTwist = float.NaN;
+                _rightPlacedTwist = float.NaN;
                 _placedTarget.CopyFrom(_withHands);
             }
 
@@ -204,6 +215,17 @@ namespace VirtualVessel.Avatar
             SetFingers(ArmSide.Left, _leftFingers, body[ArmSide.Left.Hand], _leftShownFingers);
             SetFingers(ArmSide.Right, _rightFingers, body[ArmSide.Right.Hand], _rightShownFingers);
             Expressions.Apply(face);
+        }
+
+        /// <summary>
+        /// How far a hand at <paramref name="hand"/> presence turns from its forearm: no further than its arm,
+        /// with the forearm, is shown back from hanging. A hand is often found before its arm, as an arm
+        /// raised into the camera image is, and turned on a forearm still hanging it bent back along it and
+        /// swept round as the arm came back.
+        /// </summary>
+        private static float HandShown(float hand, BodyMotion.ArmPresence arm)
+        {
+            return Mathf.Min(hand, BodyMotion.Eased(arm.Arm) * BodyMotion.Eased(arm.Forearm));
         }
 
         /// <summary>How much of an arm, with its forearm, is as tracked rather than hanging or held.</summary>
