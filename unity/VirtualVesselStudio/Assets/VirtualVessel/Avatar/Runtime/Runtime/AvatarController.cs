@@ -138,7 +138,7 @@ namespace VirtualVessel.Avatar
                 _placedTarget.CopyFrom(_body.Current);
                 _left.PlacedTwist = HandRetargeting.Apply(ArmSide.Left, leftPalm, Mathf.Min(leftPresence, HandShown(1f, _body.LeftArmPresence)), _placedTarget, _left.PlacedTwist);
                 _right.PlacedTwist = HandRetargeting.Apply(ArmSide.Right, rightPalm, Mathf.Min(rightPresence, HandShown(1f, _body.RightArmPresence)), _placedTarget, _right.PlacedTwist);
-                ArmPlacement.Place(_shape, _placedTarget, leftWeight, rightWeight, _placedTarget, SeenWrists.Of(frame?.Body, mirror), _contacts.Front);
+                ArmPlacement.Place(_shape, _placedTarget, leftWeight, rightWeight, _placedTarget, SeenWrists.Of(frame, mirror, face.Head), _contacts.Front);
             }
             else
             {

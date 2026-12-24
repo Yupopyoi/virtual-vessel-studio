@@ -93,6 +93,35 @@ namespace VirtualVessel.Avatar
         private const float ShoulderMeters = 0.33f;
 
         /// <summary>
+        /// How near the nose, in the person's face widths (<see cref="NearFace"/>), a palm is put by the face
+        /// fully, and from where not at all: a palm on a cheek is 0.5-0.7 of them from the nose, one beside the
+        /// face holding a sign up about 1.
+        /// </summary>
+        public const float FaceNearShare = 1.2f;
+        public const float FaceFarShare = 2f;
+
+        /// <summary>
+        /// How far below the nose, in face widths, a palm is put by the face fully, and from where not at all:
+        /// the chin is about 0.5 below it and the shoulders 0.7-1.0, where the body places the hand. Down to
+        /// 1.0, hands at the neck went by the face, which put those of avatars with large heads on the chest
+        /// (the user's recordings, 2026-12-25).
+        /// </summary>
+        public const float FaceLowShare = 0.5f;
+        public const float FaceBelowShare = 0.8f;
+
+        // How far in front of the ears, in face widths, a palm is put in front of the face fully, from none at
+        // the ears: behind them it is behind the head, as hands held behind it, and is left to the arms.
+        private const float FaceFrontShare = 0.3f;
+
+        // Half a hand's thickness, as a share of the palm's length (wrist to the middle finger's base), kept
+        // between the palm's middle and the face it is in front of.
+        private const float HandThicknessShare = 0.2f;
+
+        // How deep in the head's part, as a share of its depth, a palm not seen in front of the face is for it
+        // not to be put by the face at all.
+        private const float InHeadShare = 0.3f;
+
+        /// <summary>
         /// Writes <paramref name="pose"/> into <paramref name="into"/> with each arm's hand placed as far as its
         /// weight, from 0 (as tracked) to 1; <paramref name="into"/> may be <paramref name="pose"/>. Without a
         /// shape that has the hips and both upper arms, the pose is copied as it is.
@@ -156,35 +185,36 @@ namespace VirtualVessel.Avatar
         /// <summary>
         /// <see cref="Place"/>, with each wrist <paramref name="seen"/> in the camera's image put at the same
         /// place across and up on the avatar's body as on the person's (<see cref="ImageWrist"/>), its depth as
-        /// placed; not for folded arms or hands on the hips, which are put where those poses put them. Hands
-        /// together are as far apart across and up as the camera saw them, when it saw both.
+        /// placed, and a palm by the face as far from the avatar's nose in its face's widths as the person's
+        /// (<see cref="NearFace"/>, <see cref="FacePalm"/>); not for folded arms or hands on the hips, which are
+        /// put where those poses put them. Hands together are as far apart across and up as the camera saw
+        /// them, when it saw both.
         /// </summary>
         public static ArmContacts Place(AvatarBodyShape shape, BodyTarget pose, float leftWeight, float rightWeight, BodyTarget into, SeenWrists seen, FoldFront last)
         {
-            // The tracked hands' turn, before placing moves them with the forearms (pose may be into).
-            Quaternion leftHand = pose[UpperBodyBone.LeftHand];
-            Quaternion rightHand = pose[UpperBodyBone.RightHand];
-            into.CopyFrom(pose);
+            // Measured before anything is placed, the tracked hands' turn too (pose may be into).
             if (!(Measure(shape, pose, last) is Measured m))
             {
+                into.CopyFrom(pose);
                 return default;
             }
+
+            into.CopyFrom(pose);
 
             Aim? left = AimArm(shape, m.Build, ArmSide.Left, m.Torso, leftWeight, m.Folded, m.Front.Arm > 0, m.LeftHips, m.LeftArm, pose);
             Aim? right = AimArm(shape, m.Build, ArmSide.Right, m.Torso, rightWeight, m.Folded, m.Front.Arm < 0, m.RightHips, m.RightArm, pose);
             ReachArm(shape, ArmSide.Left, m.LeftShoulder, m.Middle, m.Torso, left, into, into);
             ReachArm(shape, ArmSide.Right, m.RightShoulder, m.Middle, m.Torso, right, into, into);
 
-            // Where the camera saw the wrists, across and up, on the avatar's body.
-            ReachImage(shape, m, ArmSide.Left, seen.Left, leftWeight * (1f - Mathf.Max(m.Folded, m.LeftHips)), into);
-            ReachImage(shape, m, ArmSide.Right, seen.Right, rightWeight * (1f - Mathf.Max(m.Folded, m.RightHips)), into);
+            // Where the camera saw the wrists, across and up, on the avatar's body, or by its face.
+            AvatarFace? face = seen.LeftFace.Weight > 0f || seen.RightFace.Weight > 0f ? AvatarFace.Of(shape, pose, seen.Head) : null;
+            ReachImage(shape, m, ArmSide.Left, seen, face, leftWeight * (1f - Mathf.Max(m.Folded, m.LeftHips)), into);
+            ReachImage(shape, m, ArmSide.Right, seen, face, rightWeight * (1f - Mathf.Max(m.Folded, m.RightHips)), into);
 
             // Hands together, anywhere around the body: as many of the avatar's palms apart as the person's,
             // turned as tracked. Placed by the arms' directions or the build, the avatar's narrower shoulders
             // and larger hands overlapped them, and placing turned the hands with the forearms.
-            float together = Together(m.LeftArm.Wrist, m.RightArm.Wrist)
-                * (1f - Mathf.Max(m.Folded, Mathf.Max(m.LeftHips, m.RightHips)))
-                * Mathf.Clamp01(Mathf.Min(leftWeight, rightWeight));
+            float together = m.HandsTogether * Mathf.Clamp01(Mathf.Min(leftWeight, rightWeight));
             if (together > 0f && m.Build.Palm > 0f && shape.Has(ArmSide.Left.HandBone) && shape.Has(ArmSide.Right.HandBone))
             {
                 Vector3 leftAt = WristAt(shape, ArmSide.Left, m.LeftShoulder, m.Middle, m.Torso, into);
@@ -202,8 +232,8 @@ namespace VirtualVessel.Avatar
                 Vector3 rightHint = ElbowToward(m.RightShoulder, m.Middle + (m.Torso * rightAt), m.Torso * m.RightArm.Lower, ForearmOf(shape, ArmSide.Right), into[UpperBodyBone.RightUpperArm] * PoseRetargeting.RestDirection(false));
                 ReachArm(shape, ArmSide.Left, m.LeftShoulder, m.Middle, m.Torso, new Aim(leftAt, leftHint, together), into, into);
                 ReachArm(shape, ArmSide.Right, m.RightShoulder, m.Middle, m.Torso, new Aim(rightAt, rightHint, together), into, into);
-                into[UpperBodyBone.LeftHand] = Quaternion.Slerp(into[UpperBodyBone.LeftHand], leftHand, together);
-                into[UpperBodyBone.RightHand] = Quaternion.Slerp(into[UpperBodyBone.RightHand], rightHand, together);
+                into[UpperBodyBone.LeftHand] = Quaternion.Slerp(into[UpperBodyBone.LeftHand], m.LeftHand, together);
+                into[UpperBodyBone.RightHand] = Quaternion.Slerp(into[UpperBodyBone.RightHand], m.RightHand, together);
             }
 
             return m.Contacts(leftWeight, rightWeight);
@@ -281,7 +311,9 @@ namespace VirtualVessel.Avatar
             float leftHips = build.HasHips ? ArmContact.OnHips(true, leftArm.Upper, leftArm.Lower, leftArm.Wrist) : 0f;
             float rightHips = build.HasHips ? ArmContact.OnHips(false, rightArm.Upper, rightArm.Lower, rightArm.Wrist) : 0f;
             float ahead = leftArm.Wrist.z - rightArm.Wrist.z;
-            return new Measured(build, left, right, torso, leftArm, rightArm, folded, Front(folded, ahead, last), leftHips, rightHips);
+            float together = Together(leftArm.Wrist, rightArm.Wrist) * (1f - Mathf.Max(folded, Mathf.Max(leftHips, rightHips)));
+            var hands = new Hands(pose[UpperBodyBone.LeftHand], pose[UpperBodyBone.RightHand], together);
+            return new Measured(build, left, right, torso, leftArm, rightArm, folded, Front(folded, ahead, last), leftHips, rightHips, hands);
         }
 
         /// <summary>
@@ -553,22 +585,121 @@ namespace VirtualVessel.Avatar
             return new Aim(mapped, hint, share);
         }
 
-        private static void ReachImage(AvatarBodyShape shape, Measured m, ArmSide side, ImageWrist image, float weight, BodyTarget into)
+        private static void ReachImage(AvatarBodyShape shape, Measured m, ArmSide side, SeenWrists wrists, AvatarFace? face, float weight, BodyTarget into)
         {
             // A straight arm, hanging or reaching, stays as it points (as in Place): put at the person's
-            // shares, the longer arms of an avatar would be bent up into its body.
+            // shares, the longer arms of an avatar would be bent up into its body. By the face, the hand
+            // goes by the face whether the arm is bent or not.
             Seen seen = side.IsLeft ? m.LeftArm : m.RightArm;
-            float share = Mathf.Clamp01(weight) * image.Weight * BelowFace(image.Up) * Bent(seen.Upper, seen.Lower);
-            if (share <= 0f || m.Build.Nose <= 0f || !shape.Has(side.LowerArmBone) || !shape.Has(side.HandBone))
+            ImageWrist image = side.IsLeft ? wrists.Left : wrists.Right;
+            NearFace near = side.IsLeft ? wrists.LeftFace : wrists.RightFace;
+            float body = m.Build.Nose > 0f ? Mathf.Clamp01(weight) * image.Weight * BelowFace(image.Up) * Bent(seen.Upper, seen.Lower) : 0f;
+            float byFace = face.HasValue ? Mathf.Clamp01(weight) * near.Weight * NearFaceShare(near.Offset) : 0f;
+            if (Mathf.Max(body, byFace) <= 0f || !shape.Has(side.LowerArmBone) || !shape.Has(side.HandBone))
             {
                 return;
             }
 
             Vector3 shoulder = side.IsLeft ? m.LeftShoulder : m.RightShoulder;
             Vector3 at = WristAt(shape, side, shoulder, m.Middle, m.Torso, into);
-            Vector3 target = ImageTarget(image, side.IsLeft, m.Build.Width, m.Build.Nose, m.Build.Torso, at.z);
+            Vector3 target = body > 0f ? ImageTarget(image, side.IsLeft, m.Build.Width, m.Build.Nose, m.Build.Torso, at.z) : at;
+            Vector3 byFaceTarget = at;
+            if (byFace > 0f)
+            {
+                (Vector3 wrist, float kept) = FaceWrist(shape, m, side, near, face.Value, at, into);
+                byFaceTarget = wrist;
+                byFace *= kept;
+            }
+
+            // Near the face, its place by the face wins over the body's: the nearer part decides.
+            float share = Mathf.Max(body, byFace);
+            if (share <= 0f)
+            {
+                return;
+            }
+
+            target = Vector3.Lerp(target, byFaceTarget, byFace / share);
+
             Vector3 hint = into[side.UpperArm] * PoseRetargeting.RestDirection(side.IsLeft);
             ReachArm(shape, side, shoulder, m.Middle, m.Torso, new Aim(target, hint, share), into, into);
+        }
+
+        // Where the wrist goes (meters, in the torso's frame from the shoulders' middle) for the palm's middle
+        // to be by the face (FacePalm), from the wrist now at at. The hand turns with the forearm as the arm
+        // reaches, and its palm with it, so the wrist is found again with the palm turned as that reach turns
+        // it: the forearm turned 20-40 degrees, and the palm put that much off its place. Hands together
+        // are turned back as tracked afterwards (Place), so theirs is turned so too.
+        private static (Vector3 Wrist, float Share) FaceWrist(AvatarBodyShape shape, Measured m, ArmSide side, NearFace near, AvatarFace face, Vector3 at, BodyTarget pose)
+        {
+            AvatarBone finger = side.IsLeft ? AvatarBone.LeftMiddleProximal : AvatarBone.RightMiddleProximal;
+            Vector3 palmRest = shape.Has(finger) ? shape.Rest(finger) - shape.Rest(side.HandBone) : Vector3.zero;
+            Quaternion tracked = side.IsLeft ? m.LeftHand : m.RightHand;
+            Vector3 palm = Quaternion.Slerp(pose[side.Hand], tracked, m.HandsTogether) * palmRest;
+            Vector3 wrist = m.Middle + (m.Torso * at);
+            float margin = HandThicknessShare * m.Build.Palm;
+            (Vector3 palmTarget, float share) = FacePalm(near, face, wrist + palm, margin);
+            Vector3 shoulder = side.IsLeft ? m.LeftShoulder : m.RightShoulder;
+            Vector3 upperRest = shape.Rest(side.LowerArmBone) - shape.Rest(side.UpperArmBone);
+            Vector3 lowerRest = shape.Rest(side.HandBone) - shape.Rest(side.LowerArmBone);
+            Vector3 hint = pose[side.UpperArm] * PoseRetargeting.RestDirection(side.IsLeft);
+            if (Reach(shoulder, palmTarget - palm, upperRest.magnitude, lowerRest.magnitude, hint) is (Vector3 _, Vector3 lower))
+            {
+                Quaternion turned = Quaternion.FromToRotation(pose[side.LowerArm] * lowerRest.normalized, lower) * pose[side.Hand];
+                palm = Quaternion.Slerp(turned, tracked, m.HandsTogether) * palmRest;
+            }
+
+            return (Quaternion.Inverse(m.Torso) * (palmTarget - palm - m.Middle), share);
+        }
+
+        /// <summary>
+        /// How much a palm <paramref name="offset"/> from the nose (face widths, as <see cref="NearFace.Offset"/>)
+        /// is put by the face: fully within <see cref="FaceNearShare"/> of the nose and down to
+        /// <see cref="FaceLowShare"/> below it, not from <see cref="FaceFarShare"/> or
+        /// <see cref="FaceBelowShare"/> below, eased between. Pure.
+        /// </summary>
+        public static float NearFaceShare(Vector2 offset)
+        {
+            float near = Mathf.Clamp01((FaceFarShare - offset.magnitude) / (FaceFarShare - FaceNearShare));
+            float above = Mathf.Clamp01((offset.y + FaceBelowShare) / (FaceBelowShare - FaceLowShare));
+            return Smooth(near) * Smooth(above);
+        }
+
+        /// <summary>
+        /// Where a palm seen <paramref name="near"/> the person's face goes by the avatar's
+        /// <paramref name="face"/> (the root's space), and how much it is put there: across and up from its
+        /// nose by as many of its face's widths, at the depth of <paramref name="palm"/>, where the palm is now;
+        /// within the outline of its head as the head faces, pushed out in front of the head's part by
+        /// <paramref name="margin"/>, as far as the person's palm is in front of their ears. A palm that would
+        /// still be in the head's part, not seen in front of the face, is not put there, as far as it is in:
+        /// the arms and the clearance (7.6) take a hand above or behind the head out of it, and a hand by the
+        /// face at the ears' depth went into the head and stayed there. Pure.
+        /// </summary>
+        public static (Vector3 Palm, float Share) FacePalm(NearFace near, AvatarFace face, Vector3 palm, float margin)
+        {
+            var target = new Vector3(face.Nose.x + (near.Offset.x * face.Width), face.Nose.y + (near.Offset.y * face.Width), palm.z);
+            Vector3 radii = face.Radii;
+            if (radii.x <= 0f || radii.y <= 0f || radii.z <= 0f)
+            {
+                return (target, 1f);
+            }
+
+            Vector3 local = Quaternion.Inverse(face.Head) * (target - face.Center);
+            float inside = 1f - ((local.x / radii.x) * (local.x / radii.x)) - ((local.y / radii.y) * (local.y / radii.y));
+            float surface = inside > 0f ? radii.z * Mathf.Sqrt(inside) : 0f;
+            if (inside <= 0f || Mathf.Abs(local.z) >= surface + margin)
+            {
+                return (target, 1f);
+            }
+
+            float front = Smooth(Mathf.Clamp01(near.Front / FaceFrontShare));
+            local.z = Mathf.Lerp(local.z, Mathf.Max(local.z, surface + margin), front);
+            float kept = 1f - Smooth(Mathf.Clamp01((surface - Mathf.Abs(local.z)) / (InHeadShare * radii.z)));
+            return (face.Center + (face.Head * local), Mathf.Lerp(kept, 1f, front));
+        }
+
+        private static float Smooth(float share)
+        {
+            return share * share * (3f - (2f * share));
         }
 
         /// <summary>
@@ -651,8 +782,11 @@ namespace VirtualVessel.Avatar
         /// <summary>The body and arms as <see cref="Measure"/> read them, before any arm is placed.</summary>
         private readonly struct Measured
         {
-            public Measured(Build build, Vector3 leftShoulder, Vector3 rightShoulder, Quaternion torso, Seen leftArm, Seen rightArm, float folded, FoldFront front, float leftHips, float rightHips)
+            public Measured(Build build, Vector3 leftShoulder, Vector3 rightShoulder, Quaternion torso, Seen leftArm, Seen rightArm, float folded, FoldFront front, float leftHips, float rightHips, Hands hands)
             {
+                LeftHand = hands.Left;
+                RightHand = hands.Right;
+                HandsTogether = hands.Together;
                 Build = build;
                 LeftShoulder = leftShoulder;
                 RightShoulder = rightShoulder;
@@ -688,12 +822,37 @@ namespace VirtualVessel.Avatar
 
             public float RightHips { get; }
 
+            /// <summary>The left hand's turn as tracked, before any arm is placed.</summary>
+            public Quaternion LeftHand { get; }
+
+            public Quaternion RightHand { get; }
+
+            /// <summary>How much the hands are together (<see cref="Together"/>), not folded nor on the hips, before the arms' weights.</summary>
+            public float HandsTogether { get; }
+
             public ArmContacts Contacts(float leftWeight, float rightWeight)
             {
                 float left = Mathf.Clamp01(leftWeight);
                 float right = Mathf.Clamp01(rightWeight);
                 return new ArmContacts(Folded * left, Folded * right, LeftHips * left, RightHips * right, Front);
             }
+        }
+
+        /// <summary>Both hands' turns as tracked and how much they are together, for <see cref="Measured"/>.</summary>
+        private readonly struct Hands
+        {
+            public Hands(Quaternion left, Quaternion right, float together)
+            {
+                Left = left;
+                Right = right;
+                Together = together;
+            }
+
+            public Quaternion Left { get; }
+
+            public Quaternion Right { get; }
+
+            public float Together { get; }
         }
 
         /// <summary>One tracked arm in the torso's frame: its upper arm, forearm, and the person's wrist.</summary>
@@ -768,7 +927,12 @@ namespace VirtualVessel.Avatar
             /// <summary>Half the width of the hips' top band.</summary>
             public float HipsHalfWidth { get; }
 
-            /// <summary>The palm, from the wrist to the middle finger's base, averaged over the hands; 0 without them.</summary>
+            /// <summary>
+            /// The palm, from the wrist to the middle finger's base, averaged over the hands; without the
+            /// fingers, a person's share of the width (<see cref="PalmShare"/>). Without it, a model with no
+            /// fingers had its hands by the face as far apart as its face is wide for its shoulders, up to
+            /// five times the person's, and never put together again (2026-12-25).
+            /// </summary>
             public float Palm { get; }
 
             /// <summary>The left forearm's length, from the elbow to the wrist; 0 without them.</summary>
@@ -816,28 +980,13 @@ namespace VirtualVessel.Avatar
                     }
                 }
 
-                return new Build(width, middle.y - hips, depth, chestZ, front, hasHips, band.x, band.z, halfWidth, PalmOf(shape), shape.Has(AvatarBone.LeftLowerArm) && shape.Has(AvatarBone.LeftHand) ? Vector3.Distance(shape.Rest(AvatarBone.LeftLowerArm), shape.Rest(AvatarBone.LeftHand)) : 0f, NoseOf(shape) - middle.y);
+                return new Build(width, middle.y - hips, depth, chestZ, front, hasHips, band.x, band.z, halfWidth, PalmOf(shape, width), shape.Has(AvatarBone.LeftLowerArm) && shape.Has(AvatarBone.LeftHand) ? Vector3.Distance(shape.Rest(AvatarBone.LeftLowerArm), shape.Rest(AvatarBone.LeftHand)) : 0f, AvatarFace.NoseHeight(shape) - middle.y);
             }
 
-            // The nose's height: a third of the way from the eyes down to the head's bone, as on the user's model
-            // (eyes 1.33 m, head bone 1.25 m, nose about 1.30 m); without eyes, a bit over half the head's
-            // part down from its middle.
-            private static float NoseOf(AvatarBodyShape shape)
+            private static float PalmOf(AvatarBodyShape shape, float width)
             {
-                if (shape.Has(AvatarBone.LeftEye) && shape.Has(AvatarBone.RightEye) && shape.Has(AvatarBone.Head))
-                {
-                    float eyes = (shape.Rest(AvatarBone.LeftEye).y + shape.Rest(AvatarBone.RightEye).y) * 0.5f;
-                    return eyes - ((eyes - shape.Rest(AvatarBone.Head).y) / 3f);
-                }
-
-                return shape.Has(AvatarBone.Head)
-                    ? shape.Rest(AvatarBone.Head).y + shape.Head.Center.y - (shape.Head.Radii.y * 0.6f)
-                    : 0f;
-            }
-
-            private static float PalmOf(AvatarBodyShape shape)
-            {
-                return HandRetargeting.Palm(shape);
+                float palm = HandRetargeting.Palm(shape);
+                return palm > 0f ? palm : PalmShare * width;
             }
         }
     }
