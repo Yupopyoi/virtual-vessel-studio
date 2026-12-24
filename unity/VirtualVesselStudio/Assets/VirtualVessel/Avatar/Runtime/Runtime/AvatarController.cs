@@ -28,26 +28,14 @@ namespace VirtualVessel.Avatar
         private readonly BodyTarget _withHands = new BodyTarget();
         private readonly BodyTarget _placedTarget = new BodyTarget();
         private readonly AddedTurnMotion _placement = new AddedTurnMotion(PlacementFollowSeconds);
-        private readonly FingerPose _leftShownFingers = new FingerPose();
-        private readonly FingerPose _rightShownFingers = new FingerPose();
+        private readonly HandSide _left;
+        private readonly HandSide _right;
         private ArmContacts _contacts;
         private readonly ClearanceMotion _clearance;
         private readonly SteadyMotion _steady = new SteadyMotion();
-        private readonly FingerRest _leftFingers;
-        private readonly FingerRest _rightFingers;
         private readonly float _fingerReach;
         private readonly float _palm;
         private float _tipsMeet;
-        private float _leftThumbTurn = float.NaN;
-        private readonly SteadiedThumb _leftThumb = new SteadiedThumb();
-        private readonly SteadiedThumb _rightThumb = new SteadiedThumb();
-        private float _rightThumbTurn = float.NaN;
-
-        // The palms' twists read last, for the hands as tracked and as placed (HandRetargeting.Apply).
-        private float _leftTwist = float.NaN;
-        private float _rightTwist = float.NaN;
-        private float _leftPlacedTwist = float.NaN;
-        private float _rightPlacedTwist = float.NaN;
         private double _updatedAt = double.NaN;
         private readonly Quaternion[] _fingerRotations = new Quaternion[FingerPose.FingerCount * FingerPose.JointCount];
 
@@ -68,8 +56,8 @@ namespace VirtualVessel.Avatar
             _clearance = new ClearanceMotion(model.BodyShape);
             _clearance.Current.CopyFrom(_body.Current);
             _steady.Current.CopyFrom(_body.Current);
-            _leftFingers = FingerRest.Of(model.BodyShape, ArmSide.Left);
-            _rightFingers = FingerRest.Of(model.BodyShape, ArmSide.Right);
+            _left = new HandSide(model.BodyShape, ArmSide.Left);
+            _right = new HandSide(model.BodyShape, ArmSide.Right);
             _fingerReach = HandRetargeting.FingerReach(model.BodyShape);
             _palm = HandRetargeting.Palm(model.BodyShape);
             Expressions = new ExpressionController(model.Expressions, model.FaceShapes);
@@ -135,8 +123,8 @@ namespace VirtualVessel.Avatar
             float leftHand = HandShown(_hands.LeftPresence, _body.LeftArmPresence);
             float rightHand = HandShown(_hands.RightPresence, _body.RightArmPresence);
             _withHands.CopyFrom(_body.Current);
-            _leftTwist = HandRetargeting.Apply(ArmSide.Left, _hands.LeftPalm, leftHand, _withHands, _leftTwist);
-            _rightTwist = HandRetargeting.Apply(ArmSide.Right, _hands.RightPalm, rightHand, _withHands, _rightTwist);
+            _left.Twist = HandRetargeting.Apply(ArmSide.Left, _hands.LeftPalm, leftHand, _withHands, _left.Twist);
+            _right.Twist = HandRetargeting.Apply(ArmSide.Right, _hands.RightPalm, rightHand, _withHands, _right.Twist);
             if (!armsInFront)
             {
                 // A hand resting on the body turns before it twists its forearm, so the forearm twists for
@@ -148,34 +136,34 @@ namespace VirtualVessel.Avatar
                 (Quaternion leftPalm, float leftPresence) = ArmContact.RestingPalm(_contacts, true, _hands.LeftPalm, _hands.LeftPresence, torso);
                 (Quaternion rightPalm, float rightPresence) = ArmContact.RestingPalm(_contacts, false, _hands.RightPalm, _hands.RightPresence, torso);
                 _placedTarget.CopyFrom(_body.Current);
-                _leftPlacedTwist = HandRetargeting.Apply(ArmSide.Left, leftPalm, Mathf.Min(leftPresence, HandShown(1f, _body.LeftArmPresence)), _placedTarget, _leftPlacedTwist);
-                _rightPlacedTwist = HandRetargeting.Apply(ArmSide.Right, rightPalm, Mathf.Min(rightPresence, HandShown(1f, _body.RightArmPresence)), _placedTarget, _rightPlacedTwist);
+                _left.PlacedTwist = HandRetargeting.Apply(ArmSide.Left, leftPalm, Mathf.Min(leftPresence, HandShown(1f, _body.LeftArmPresence)), _placedTarget, _left.PlacedTwist);
+                _right.PlacedTwist = HandRetargeting.Apply(ArmSide.Right, rightPalm, Mathf.Min(rightPresence, HandShown(1f, _body.RightArmPresence)), _placedTarget, _right.PlacedTwist);
                 ArmPlacement.Place(_shape, _placedTarget, leftWeight, rightWeight, _placedTarget, SeenWrists.Of(frame?.Body, mirror), _contacts.Front);
             }
             else
             {
                 _contacts = default;
-                _leftPlacedTwist = float.NaN;
-                _rightPlacedTwist = float.NaN;
+                _left.PlacedTwist = float.NaN;
+                _right.PlacedTwist = float.NaN;
                 _placedTarget.CopyFrom(_withHands);
             }
 
-            ArmContact.Fingers(_contacts, true, _hands.LeftPresence, _hands.LeftFingers, _leftShownFingers);
-            ArmContact.Fingers(_contacts, false, _hands.RightPresence, _hands.RightFingers, _rightShownFingers);
+            ArmContact.Fingers(_contacts, true, _hands.LeftPresence, _hands.LeftFingers, _left.Fingers);
+            ArmContact.Fingers(_contacts, false, _hands.RightPresence, _hands.RightFingers, _right.Fingers);
             float elapsed = double.IsNaN(_updatedAt) ? 0f : Mathf.Max(0f, (float)(now - _updatedAt));
             _updatedAt = now;
             float tipsMeet = armsInFront || frame == null ? 0f : FingerRetargeting.TipsMeet(frame.LeftHand, frame.RightHand);
             _tipsMeet = Mathf.MoveTowards(_tipsMeet, tipsMeet, HandRetargeting.TipsMeetPerSecond * elapsed);
-            _leftThumb.Update(frame == null ? null : FingerRetargeting.ThumbFromIndex(HandRetargeting.PersonHand(frame, ArmSide.Left, mirror), mirror), elapsed);
-            _rightThumb.Update(frame == null ? null : FingerRetargeting.ThumbFromIndex(HandRetargeting.PersonHand(frame, ArmSide.Right, mirror), mirror), elapsed);
+            _left.Thumb.Update(frame == null ? null : FingerRetargeting.ThumbFromIndex(HandRetargeting.PersonHand(frame, ArmSide.Left, mirror), mirror), elapsed);
+            _right.Thumb.Update(frame == null ? null : FingerRetargeting.ThumbFromIndex(HandRetargeting.PersonHand(frame, ArmSide.Right, mirror), mirror), elapsed);
             if (!armsInFront)
             {
                 MeetFingertips(frame, elapsed, _placedTarget);
             }
             else
             {
-                _leftThumbTurn = float.NaN;
-                _rightThumbTurn = float.NaN;
+                _left.ThumbTurn = float.NaN;
+                _right.ThumbTurn = float.NaN;
             }
 
             // Placing moves a hand as soon as a fold or a hand on the hips is recognised; what it adds is
@@ -210,8 +198,8 @@ namespace VirtualVessel.Avatar
 
             _rig.SetRotation(AvatarBone.Head, face.Head);
             MeetThumbs(frame, body);
-            SetFingers(ArmSide.Left, _leftFingers, body[ArmSide.Left.Hand], _leftShownFingers);
-            SetFingers(ArmSide.Right, _rightFingers, body[ArmSide.Right.Hand], _rightShownFingers);
+            SetFingers(_left, body);
+            SetFingers(_right, body);
             Expressions.Apply(face);
         }
 
@@ -237,10 +225,10 @@ namespace VirtualVessel.Avatar
         private void MeetFingertips(TrackingFrame frame, float elapsed, BodyTarget into)
         {
             // The turns for the thumbs are held only while the hands keep turning for them.
-            float leftHeld = _leftThumbTurn;
-            float rightHeld = _rightThumbTurn;
-            _leftThumbTurn = float.NaN;
-            _rightThumbTurn = float.NaN;
+            float leftHeld = _left.ThumbTurn;
+            float rightHeld = _right.ThumbTurn;
+            _left.ThumbTurn = float.NaN;
+            _right.ThumbTurn = float.NaN;
             float touching = frame == null ? 0f : HandPose.Touching(frame.LeftHand, frame.RightHand);
             if ((touching <= 0f && _tipsMeet <= 0f)
                 || !(HandRetargeting.WristAt(_shape, into, ArmSide.Left) is Vector3 leftWrist)
@@ -254,8 +242,8 @@ namespace VirtualVessel.Avatar
 
             // The meeting is followed over time, so it may still be letting go after the hands part.
             if (_tipsMeet <= 0f
-                || !(FingerRetargeting.Tips(_shape, _leftFingers, ArmSide.Left, leftWrist, into[ArmSide.Left.Hand], _leftShownFingers) is Vector3 leftTip)
-                || !(FingerRetargeting.Tips(_shape, _rightFingers, ArmSide.Right, rightWrist, into[ArmSide.Right.Hand], _rightShownFingers) is Vector3 rightTip))
+                || !(FingerRetargeting.Tips(_shape, _left.Rest, ArmSide.Left, leftWrist, into[ArmSide.Left.Hand], _left.Fingers) is Vector3 leftTip)
+                || !(FingerRetargeting.Tips(_shape, _right.Rest, ArmSide.Right, rightWrist, into[ArmSide.Right.Hand], _right.Fingers) is Vector3 rightTip))
             {
                 return;
             }
@@ -268,32 +256,33 @@ namespace VirtualVessel.Avatar
             float thumbs = _tipsMeet * Mathf.Clamp01(FingerRetargeting.ThumbsMeet(frame.LeftHand, frame.RightHand) / Mathf.Max(touching, 1e-4f));
             if (thumbs > 0f)
             {
-                Vector3 leftBy = TurnForThumb(ArmSide.Left, _leftFingers, _leftShownFingers, thumbs, leftHeld, elapsed, out _leftThumbTurn, into);
-                Vector3 rightBy = TurnForThumb(ArmSide.Right, _rightFingers, _rightShownFingers, thumbs, rightHeld, elapsed, out _rightThumbTurn, into);
+                Vector3 leftBy = TurnForThumb(_left, thumbs, leftHeld, elapsed, into);
+                Vector3 rightBy = TurnForThumb(_right, thumbs, rightHeld, elapsed, into);
                 ArmPlacement.WristsMoved(_shape, into, leftBy, rightBy, into);
             }
         }
 
-        // Turns side's hand in into about its index fingertip for its thumb, from the last turn (held, NaN for
-        // none; the new one in turned) held within a band and changed at a limited rate; returns how far that
-        // moves the wrist.
-        private Vector3 TurnForThumb(ArmSide side, in FingerRest rest, FingerPose fingers, float weight, float held, float elapsed, out float turned, BodyTarget into)
+        // Turns the hand of side in into about its index fingertip for its thumb, from the last turn (held,
+        // NaN for none; the new one kept in side) held within a band and changed at a limited rate; returns
+        // how far that moves the wrist.
+        private Vector3 TurnForThumb(HandSide side, float weight, float held, float elapsed, BodyTarget into)
         {
-            turned = float.NaN;
-            Quaternion hand = into[side.Hand];
-            if (!(ThumbOf(side) is Vector2 person)
-                || !(HandRetargeting.WristAt(_shape, into, side) is Vector3 wrist)
-                || !(FingerRetargeting.Tip(_shape, rest, side, wrist, hand, fingers, Finger.Index) is Vector3 index)
-                || !(FingerRetargeting.Tip(_shape, rest, side, wrist, hand, fingers, Finger.Thumb) is Vector3 thumb))
+            ArmSide arm = side.Side;
+            Quaternion hand = into[arm.Hand];
+            if (!(side.Thumb.Shown is Vector2 person)
+                || !(HandRetargeting.WristAt(_shape, into, arm) is Vector3 wrist)
+                || !(FingerRetargeting.Tip(_shape, side.Rest, arm, wrist, hand, side.Fingers, Finger.Index) is Vector3 index)
+                || !(FingerRetargeting.Tip(_shape, side.Rest, arm, wrist, hand, side.Fingers, Finger.Thumb) is Vector3 thumb))
             {
                 return Vector3.zero;
             }
 
             float target = HandRetargeting.ThumbTurn(new Vector2(thumb.x - index.x, thumb.y - index.y), person, HandRetargeting.MaxThumbTurnDegrees);
-            turned = HandRetargeting.HeldTurn(held, target, elapsed);
+            float turned = HandRetargeting.HeldTurn(held, target, elapsed);
+            side.ThumbTurn = turned;
             float degrees = turned * weight;
             Quaternion turn = Quaternion.AngleAxis(degrees, Vector3.forward);
-            into[side.Hand] = turn * hand;
+            into[arm.Hand] = turn * hand;
             return index + (turn * (wrist - index)) - wrist;
         }
 
@@ -310,42 +299,40 @@ namespace VirtualVessel.Avatar
             }
 
             // The aim lets go as a thumb tucks in, so the thumbs follow the person's as far as both follow theirs.
-            float follow = Mathf.Min(_leftShownFingers.ThumbAim, _rightShownFingers.ThumbAim) / 100f;
+            FingerPose leftFingers = _left.Fingers;
+            FingerPose rightFingers = _right.Fingers;
+            float follow = Mathf.Min(leftFingers.ThumbAim, rightFingers.ThumbAim) / 100f;
             float meet = FingerRetargeting.ThumbsMeet(frame.LeftHand, frame.RightHand);
             Vector3 left;
             Vector3 right;
-            if (ThumbTarget(body, ArmSide.Left, _leftFingers, _leftShownFingers, leftBase, length) is Vector3 leftTarget
-                && ThumbTarget(body, ArmSide.Right, _rightFingers, _rightShownFingers, rightBase, length) is Vector3 rightTarget
+            if (ThumbTarget(body, _left, leftBase, length) is Vector3 leftTarget
+                && ThumbTarget(body, _right, rightBase, length) is Vector3 rightTarget
                 && HandRetargeting.WristAt(_shape, body, ArmSide.Left) is Vector3 leftWrist
                 && HandRetargeting.WristAt(_shape, body, ArmSide.Right) is Vector3 rightWrist)
             {
                 (leftTarget, rightTarget) = FingerRetargeting.TargetsMeeting(leftTarget, rightTarget, meet / touching);
-                left = FingerRetargeting.ThumbToward(_shape, _leftFingers, ArmSide.Left, leftWrist, body[ArmSide.Left.Hand], _leftShownFingers, _leftShownFingers.ThumbDirection, leftTarget, touching * follow);
-                right = FingerRetargeting.ThumbToward(_shape, _rightFingers, ArmSide.Right, rightWrist, body[ArmSide.Right.Hand], _rightShownFingers, _rightShownFingers.ThumbDirection, rightTarget, touching * follow);
+                left = FingerRetargeting.ThumbToward(_shape, _left.Rest, ArmSide.Left, leftWrist, body[ArmSide.Left.Hand], leftFingers, leftFingers.ThumbDirection, leftTarget, touching * follow);
+                right = FingerRetargeting.ThumbToward(_shape, _right.Rest, ArmSide.Right, rightWrist, body[ArmSide.Right.Hand], rightFingers, rightFingers.ThumbDirection, rightTarget, touching * follow);
             }
             else
             {
-                (left, right) = FingerRetargeting.Meeting(leftBase, _leftShownFingers.ThumbDirection, rightBase, _rightShownFingers.ThumbDirection, length, meet * follow);
+                (left, right) = FingerRetargeting.Meeting(leftBase, leftFingers.ThumbDirection, rightBase, rightFingers.ThumbDirection, length, meet * follow);
             }
 
-            _leftShownFingers.ThumbDirection = left;
-            _rightShownFingers.ThumbDirection = right;
+            leftFingers.ThumbDirection = left;
+            rightFingers.ThumbDirection = right;
         }
 
-        // Where side's thumb tip goes: from the model's index fingertip the way the person's is from theirs.
-        private Vector3? ThumbTarget(BodyTarget body, ArmSide side, in FingerRest rest, FingerPose fingers, Vector3 thumbBase, float length)
+        // Where the thumb tip of side goes: from the model's index fingertip the way the person's is from theirs.
+        private Vector3? ThumbTarget(BodyTarget body, HandSide side, Vector3 thumbBase, float length)
         {
+            ArmSide arm = side.Side;
             return _palm > 0f
-                && ThumbOf(side) is Vector2 apart
-                && HandRetargeting.WristAt(_shape, body, side) is Vector3 wrist
-                && FingerRetargeting.Tip(_shape, rest, side, wrist, body[side.Hand], fingers, Finger.Index) is Vector3 index
+                && side.Thumb.Shown is Vector2 apart
+                && HandRetargeting.WristAt(_shape, body, arm) is Vector3 wrist
+                && FingerRetargeting.Tip(_shape, side.Rest, arm, wrist, body[arm.Hand], side.Fingers, Finger.Index) is Vector3 index
                 ? FingerRetargeting.ThumbTarget(thumbBase, length, index, new Vector3(apart.x, apart.y, 0f) * _palm)
                 : (Vector3?)null;
-        }
-
-        private Vector2? ThumbOf(ArmSide side)
-        {
-            return side.IsLeft ? _leftThumb.Shown : _rightThumb.Shown;
         }
 
         // The person's thumb from their index fingertip (FingerRetargeting.ThumbFromIndex) steadied while still,
@@ -378,16 +365,45 @@ namespace VirtualVessel.Avatar
             }
         }
 
-        private void SetFingers(ArmSide side, in FingerRest rest, Quaternion hand, FingerPose pose)
+        private void SetFingers(HandSide side, BodyTarget body)
         {
-            FingerRetargeting.Rotations(rest, hand, pose, _fingerRotations);
+            FingerRetargeting.Rotations(side.Rest, body[side.Side.Hand], side.Fingers, _fingerRotations);
             for (Finger finger = Finger.Thumb; finger <= Finger.Little; finger++)
             {
                 for (int joint = 0; joint < FingerPose.JointCount; joint++)
                 {
-                    _rig.SetRotation(FingerRetargeting.Bone(side, finger, joint), _fingerRotations[((int)finger * FingerPose.JointCount) + joint]);
+                    _rig.SetRotation(FingerRetargeting.Bone(side.Side, finger, joint), _fingerRotations[((int)finger * FingerPose.JointCount) + joint]);
                 }
             }
+        }
+
+        // What is kept for one hand from frame to frame.
+        private sealed class HandSide
+        {
+            public HandSide(AvatarBodyShape shape, ArmSide side)
+            {
+                Side = side;
+                Rest = FingerRest.Of(shape, side);
+            }
+
+            public ArmSide Side { get; }
+
+            /// <summary>The model's fingers at rest.</summary>
+            public FingerRest Rest { get; }
+
+            /// <summary>The fingers shown: as tracked, or as folded arms and hands on the hips hold them (7.10).</summary>
+            public FingerPose Fingers { get; } = new FingerPose();
+
+            public SteadiedThumb Thumb { get; } = new SteadiedThumb();
+
+            /// <summary>The hand's turn for its thumb held from the last frame (TurnForThumb); NaN for none.</summary>
+            public float ThumbTurn { get; set; } = float.NaN;
+
+            /// <summary>The palm's twist read last for the hand as tracked (HandRetargeting.Apply); NaN for none.</summary>
+            public float Twist { get; set; } = float.NaN;
+
+            /// <summary>The palm's twist read last for the hand as placed; NaN for none.</summary>
+            public float PlacedTwist { get; set; } = float.NaN;
         }
     }
 }
