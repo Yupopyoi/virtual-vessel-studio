@@ -143,16 +143,14 @@ namespace VirtualVessel.Avatar
                 // the resting palm and the wrist is not wrung (7.10).
                 float leftWeight = Tracked(_body.LeftArmPresence);
                 float rightWeight = Tracked(_body.RightArmPresence);
-                _contacts = ArmPlacement.Contacts(_shape, _body.Current, leftWeight, rightWeight, _contacts.FrontArm, _contacts.FrontHeld);
+                _contacts = ArmPlacement.Contacts(_shape, _body.Current, leftWeight, rightWeight, _contacts.Front);
                 Quaternion torso = _body.Current.TorsoTop;
                 (Quaternion leftPalm, float leftPresence) = ArmContact.RestingPalm(_contacts, true, _hands.LeftPalm, _hands.LeftPresence, torso);
                 (Quaternion rightPalm, float rightPresence) = ArmContact.RestingPalm(_contacts, false, _hands.RightPalm, _hands.RightPresence, torso);
                 _placedTarget.CopyFrom(_body.Current);
                 _leftPlacedTwist = HandRetargeting.Apply(ArmSide.Left, leftPalm, Mathf.Min(leftPresence, HandShown(1f, _body.LeftArmPresence)), _placedTarget, _leftPlacedTwist);
                 _rightPlacedTwist = HandRetargeting.Apply(ArmSide.Right, rightPalm, Mathf.Min(rightPresence, HandShown(1f, _body.RightArmPresence)), _placedTarget, _rightPlacedTwist);
-                ImageWrist leftImage = ImageWrist.Of(frame?.Body, ArmSide.Left, mirror);
-                ImageWrist rightImage = ImageWrist.Of(frame?.Body, ArmSide.Right, mirror);
-                ArmPlacement.Place(_shape, _placedTarget, leftWeight, rightWeight, _placedTarget, leftImage, rightImage, _contacts.FrontArm, ArmPlacement.SeenGap(frame?.Body, mirror), _contacts.FrontHeld);
+                ArmPlacement.Place(_shape, _placedTarget, leftWeight, rightWeight, _placedTarget, SeenWrists.Of(frame?.Body, mirror), _contacts.Front);
             }
             else
             {

@@ -65,7 +65,7 @@ namespace VirtualVessel.Avatar
 
         /// <summary>
         /// How far folded the arms must be for the forearm in front to stay until they unfold
-        /// (<see cref="FrontArm"/>). Arms are not crossed the other way round without unfolding them, but the
+        /// (<see cref="Front"/>). Arms are not crossed the other way round without unfolding them, but the
         /// camera's depth put the other wrist 0.2-0.4 shoulder widths ahead for seconds in folds the user held
         /// (2026-12-24), and the forearms changed places in the middle of three folds of about 80 s.
         /// </summary>
@@ -108,74 +108,76 @@ namespace VirtualVessel.Avatar
         /// each as far as its weight; none without a shape that has the hips and both upper arms. It reads
         /// where the arms point, not their twist, so the hands' turn does not change it. Pure.
         /// </summary>
-        public static ArmContacts Contacts(AvatarBodyShape shape, BodyTarget pose, float leftWeight, float rightWeight, int previousFront = 0, bool frontHeld = false)
+        public static ArmContacts Contacts(AvatarBodyShape shape, BodyTarget pose, float leftWeight, float rightWeight, FoldFront last = default)
         {
-            return Measure(shape, pose, previousFront, frontHeld) is Measured measured ? measured.Contacts(leftWeight, rightWeight) : default;
+            return Measure(shape, pose, last) is Measured measured ? measured.Contacts(leftWeight, rightWeight) : default;
         }
 
         /// <summary>
-        /// Which folded forearm is in front, 1 left, -1 right, 0 for arms not <paramref name="folded"/>, from
-        /// how far the left wrist is <paramref name="ahead"/> of the right (shares of the shoulder width) and
-        /// the last choice: while the arms are folding, the one further forward, kept until the other is
-        /// clearly ahead; once they have been folded fully (<paramref name="held"/>), the last until they
-        /// unfold. Pure.
+        /// Which forearm of arms <paramref name="folded"/> this far is in front, from how far the left wrist
+        /// is <paramref name="ahead"/> of the right (shares of the shoulder width) and the <paramref name="last"/>
+        /// choice: while the arms are folding, the one further forward, kept until the other is clearly ahead;
+        /// once they have been folded fully (<see cref="FrontHeldFolded"/>), held until they unfold. None for
+        /// arms not folded. Pure.
         /// </summary>
-        public static int FrontArm(float folded, float ahead, int previousFront, bool held)
+        public static FoldFront Front(float folded, float ahead, FoldFront last)
+        {
+            int arm = FrontArm(folded, ahead, last);
+            return new FoldFront(arm, arm != 0 && ((last.Held && arm == last.Arm) || folded >= FrontHeldFolded));
+        }
+
+        private static int FrontArm(float folded, float ahead, FoldFront last)
         {
             if (folded <= 0f)
             {
                 return 0;
             }
 
-            if (previousFront != 0 && (held || ahead * previousFront > -FrontMarginShare))
+            if (last.Arm != 0 && (last.Held || ahead * last.Arm > -FrontMarginShare))
             {
-                return previousFront;
+                return last.Arm;
             }
 
             return ahead >= 0f ? 1 : -1;
-        }
-
-        /// <summary>Whether the <paramref name="front"/> arm chosen at <paramref name="folded"/> stays until the arms unfold. Pure.</summary>
-        public static bool FrontStays(float folded, int front, int previousFront, bool held)
-        {
-            return front != 0 && ((held && front == previousFront) || folded >= FrontHeldFolded);
         }
 
         /// <summary>
         /// <see cref="Apply"/>, with folded arms and hands on the hips placed as those poses put them
         /// (<see cref="ArmContact"/>): a folded wrist reaches past the middle toward the other elbow, and a
         /// hand on the hips goes to the side of the avatar's hips with the elbow out. Returns how much each arm
-        /// is folded or on the hips (<see cref="Contacts"/>).
+        /// is folded or on the hips (<see cref="Contacts"/>), the forearm in front chosen from the
+        /// <paramref name="last"/> (<see cref="Front"/>).
         /// </summary>
-        public static ArmContacts Place(AvatarBodyShape shape, BodyTarget pose, float leftWeight, float rightWeight, BodyTarget into, int previousFront = 0, Vector2? seenGap = null, bool frontHeld = false)
+        public static ArmContacts Place(AvatarBodyShape shape, BodyTarget pose, float leftWeight, float rightWeight, BodyTarget into, FoldFront last = default)
         {
-            return Place(shape, pose, leftWeight, rightWeight, into, default, default, previousFront, seenGap, frontHeld);
+            return Place(shape, pose, leftWeight, rightWeight, into, default, last);
         }
 
         /// <summary>
-        /// <see cref="Place"/>, with each wrist seen in the camera's image put at the same place across and up
-        /// on the avatar's body as on the person's (<see cref="ImageWrist"/>), its depth as placed; not for
-        /// folded arms or hands on the hips, which are put where those poses put them.
+        /// <see cref="Place"/>, with each wrist <paramref name="seen"/> in the camera's image put at the same
+        /// place across and up on the avatar's body as on the person's (<see cref="ImageWrist"/>), its depth as
+        /// placed; not for folded arms or hands on the hips, which are put where those poses put them. Hands
+        /// together are as far apart across and up as the camera saw them, when it saw both.
         /// </summary>
-        public static ArmContacts Place(AvatarBodyShape shape, BodyTarget pose, float leftWeight, float rightWeight, BodyTarget into, ImageWrist leftImage, ImageWrist rightImage, int previousFront, Vector2? seenGap = null, bool frontHeld = false)
+        public static ArmContacts Place(AvatarBodyShape shape, BodyTarget pose, float leftWeight, float rightWeight, BodyTarget into, SeenWrists seen, FoldFront last)
         {
             // The tracked hands' turn, before placing moves them with the forearms (pose may be into).
             Quaternion leftHand = pose[UpperBodyBone.LeftHand];
             Quaternion rightHand = pose[UpperBodyBone.RightHand];
             into.CopyFrom(pose);
-            if (!(Measure(shape, pose, previousFront, frontHeld) is Measured m))
+            if (!(Measure(shape, pose, last) is Measured m))
             {
                 return default;
             }
 
-            Aim? left = AimArm(shape, m.Build, ArmSide.Left, m.Torso, leftWeight, m.Folded, m.Front > 0, m.LeftHips, m.LeftArm, pose);
-            Aim? right = AimArm(shape, m.Build, ArmSide.Right, m.Torso, rightWeight, m.Folded, m.Front < 0, m.RightHips, m.RightArm, pose);
+            Aim? left = AimArm(shape, m.Build, ArmSide.Left, m.Torso, leftWeight, m.Folded, m.Front.Arm > 0, m.LeftHips, m.LeftArm, pose);
+            Aim? right = AimArm(shape, m.Build, ArmSide.Right, m.Torso, rightWeight, m.Folded, m.Front.Arm < 0, m.RightHips, m.RightArm, pose);
             ReachArm(shape, ArmSide.Left, m.LeftShoulder, m.Middle, m.Torso, left, into, into);
             ReachArm(shape, ArmSide.Right, m.RightShoulder, m.Middle, m.Torso, right, into, into);
 
             // Where the camera saw the wrists, across and up, on the avatar's body.
-            ReachImage(shape, m, ArmSide.Left, leftImage, leftWeight * (1f - Mathf.Max(m.Folded, m.LeftHips)), into);
-            ReachImage(shape, m, ArmSide.Right, rightImage, rightWeight * (1f - Mathf.Max(m.Folded, m.RightHips)), into);
+            ReachImage(shape, m, ArmSide.Left, seen.Left, leftWeight * (1f - Mathf.Max(m.Folded, m.LeftHips)), into);
+            ReachImage(shape, m, ArmSide.Right, seen.Right, rightWeight * (1f - Mathf.Max(m.Folded, m.RightHips)), into);
 
             // Hands together, anywhere around the body: as many of the avatar's palms apart as the person's,
             // turned as tracked. Placed by the arms' directions or the build, the avatar's narrower shoulders
@@ -188,7 +190,7 @@ namespace VirtualVessel.Avatar
                 Vector3 leftAt = WristAt(shape, ArmSide.Left, m.LeftShoulder, m.Middle, m.Torso, into);
                 Vector3 rightAt = WristAt(shape, ArmSide.Right, m.RightShoulder, m.Middle, m.Torso, into);
                 (leftAt, rightAt) = HandsApart(leftAt, rightAt, m.LeftArm.Wrist, m.RightArm.Wrist, m.Build.Palm, 1f);
-                if (seenGap is Vector2 gap)
+                if (seen.Gap is Vector2 gap)
                 {
                     (leftAt, rightAt) = SeenApart(leftAt, rightAt, m.Torso, gap, m.Build.Palm);
                 }
@@ -251,7 +253,7 @@ namespace VirtualVessel.Avatar
             into[side.LowerArm] = Quaternion.FromToRotation(lowerNow, lower) * into[side.LowerArm];
         }
 
-        private static Measured? Measure(AvatarBodyShape shape, BodyTarget pose, int previousFront, bool frontHeld)
+        private static Measured? Measure(AvatarBodyShape shape, BodyTarget pose, FoldFront last)
         {
             if (shape == null || !shape.Has(AvatarBone.Hips) || !shape.Has(AvatarBone.LeftUpperArm) || !shape.Has(AvatarBone.RightUpperArm))
             {
@@ -279,9 +281,7 @@ namespace VirtualVessel.Avatar
             float leftHips = build.HasHips ? ArmContact.OnHips(true, leftArm.Upper, leftArm.Lower, leftArm.Wrist) : 0f;
             float rightHips = build.HasHips ? ArmContact.OnHips(false, rightArm.Upper, rightArm.Lower, rightArm.Wrist) : 0f;
             float ahead = leftArm.Wrist.z - rightArm.Wrist.z;
-            int front = FrontArm(folded, ahead, previousFront, frontHeld);
-            bool held = FrontStays(folded, front, previousFront, frontHeld);
-            return new Measured(build, left, right, torso, leftArm, rightArm, folded, front, held, leftHips, rightHips);
+            return new Measured(build, left, right, torso, leftArm, rightArm, folded, Front(folded, ahead, last), leftHips, rightHips);
         }
 
         /// <summary>
@@ -651,7 +651,7 @@ namespace VirtualVessel.Avatar
         /// <summary>The body and arms as <see cref="Measure"/> read them, before any arm is placed.</summary>
         private readonly struct Measured
         {
-            public Measured(Build build, Vector3 leftShoulder, Vector3 rightShoulder, Quaternion torso, Seen leftArm, Seen rightArm, float folded, int front, bool frontHeld, float leftHips, float rightHips)
+            public Measured(Build build, Vector3 leftShoulder, Vector3 rightShoulder, Quaternion torso, Seen leftArm, Seen rightArm, float folded, FoldFront front, float leftHips, float rightHips)
             {
                 Build = build;
                 LeftShoulder = leftShoulder;
@@ -662,7 +662,6 @@ namespace VirtualVessel.Avatar
                 RightArm = rightArm;
                 Folded = folded;
                 Front = front;
-                FrontHeld = frontHeld;
                 LeftHips = leftHips;
                 RightHips = rightHips;
             }
@@ -683,9 +682,7 @@ namespace VirtualVessel.Avatar
 
             public float Folded { get; }
 
-            public int Front { get; }
-
-            public bool FrontHeld { get; }
+            public FoldFront Front { get; }
 
             public float LeftHips { get; }
 
@@ -695,7 +692,7 @@ namespace VirtualVessel.Avatar
             {
                 float left = Mathf.Clamp01(leftWeight);
                 float right = Mathf.Clamp01(rightWeight);
-                return new ArmContacts(Folded * left, Folded * right, LeftHips * left, RightHips * right, Front, FrontHeld);
+                return new ArmContacts(Folded * left, Folded * right, LeftHips * left, RightHips * right, Front);
             }
         }
 
