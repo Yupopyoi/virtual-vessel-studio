@@ -139,21 +139,21 @@ namespace VirtualVessel.Avatar.Tests
             Assert.That(ArmPlacement.Together(left, right), Is.EqualTo(1f));
             Assert.That(ArmPlacement.Contacts(Shape(), pose, 1f, 1f).LeftFolded, Is.EqualTo(0f), "Not folded arms.");
 
-            var byBuild = new BodyTarget();
-            ArmPlacement.Place(Shape(), pose, 1f, 1f, byBuild);
+            var byWidth = new BodyTarget();
+            ArmPlacement.Place(Shape(), pose, 1f, 1f, byWidth);
             var byPalms = new BodyTarget();
             ArmPlacement.Place(Shape(palm: 0.1f), pose, 1f, 1f, byPalms);
 
             float expected = Vector3.Distance(left, right) * 0.1f / 0.29f;
             Assert.That(Vector3.Distance(LeftWrist(byPalms), Wrist(byPalms)), Is.EqualTo(expected).Within(0.005f));
-            Assert.That(Vector3.Distance(LeftWrist(byBuild), Wrist(byBuild)), Is.LessThan(expected - 0.02f), "Without palms, by the build.");
+            Assert.That(Vector3.Distance(LeftWrist(byWidth), Wrist(byWidth)), Is.EqualTo(Vector3.Distance(left, right) * Width).Within(0.005f), "Without fingers, a person's palm for the avatar's width.");
             Vector3 middle = (LeftWrist(byPalms) + Wrist(byPalms)) * 0.5f;
-            Vector3 middleByBuild = (LeftWrist(byBuild) + Wrist(byBuild)) * 0.5f;
-            Assert.That(Vector2.Distance(new Vector2(middle.x, middle.y), new Vector2(middleByBuild.x, middleByBuild.y)), Is.LessThan(0.005f), "Moved apart about their middle.");
+            Vector3 middleByWidth = (LeftWrist(byWidth) + Wrist(byWidth)) * 0.5f;
+            Assert.That(Vector3.Distance(middle, middleByWidth), Is.LessThan(0.005f), "Moved apart about the same middle.");
 
             // Held out as far in forearms as the person's (0.68 of the shoulder width; the avatar's 0.23 m).
             float forward = (left.z + right.z) * 0.5f / 0.68f * 0.23f;
-            Assert.That(middle.z, Is.EqualTo(Mathf.Max(forward, middleByBuild.z)).Within(0.005f));
+            Assert.That(middle.z, Is.GreaterThanOrEqualTo(forward - 0.005f));
             Assert.That(ArmPlacement.HandsForward(new Vector3(0f, 0f, 0.3f), new Vector3(0f, 0f, 0.3f), new Vector3(0f, 0f, 0.68f), new Vector3(0f, 0f, 0.68f), 0.2f), Is.EqualTo(0f), "Never back.");
         }
 
@@ -299,6 +299,99 @@ namespace VirtualVessel.Avatar.Tests
 
             ArmPlacement.WristsMoved(shape, heart, Vector3.zero, Vector3.zero, moved);
             AssertSame(moved[UpperBodyBone.LeftUpperArm], heart[UpperBodyBone.LeftUpperArm], "Not moved.");
+        }
+
+        [Test]
+        public void APalmByTheFace_IsReadInFaceWidthsFromTheNose_ReflectedInAMirror()
+        {
+            // Ears 0.14 m apart, 0.1 m behind the nose; the person's right palm on the right cheek.
+            var nose = new Vector3(0f, 1.6f, 0.1f);
+            var leftEar = new Vector3(-0.07f, 1.6f, 0f);
+            var rightEar = new Vector3(0.07f, 1.6f, 0f);
+            var palm = new Vector3(0.07f, 1.565f, 0.1f);
+            NearFace seen = NearFace.From(palm, nose, leftEar, rightEar, mirror: false);
+            Assert.That(seen.Offset.x, Is.EqualTo(0.5f).Within(1e-4f), "Half a face width toward the right.");
+            Assert.That(seen.Offset.y, Is.EqualTo(-0.25f).Within(1e-4f));
+            Assert.That(seen.Front, Is.EqualTo(0.1f / 0.14f).Within(1e-4f), "In front of the ears.");
+            Assert.That(seen.Weight, Is.EqualTo(1f));
+            Assert.That(NearFace.From(palm, nose, leftEar, rightEar, mirror: true).Offset.x, Is.EqualTo(-0.5f).Within(1e-4f), "In a mirror, toward the avatar's left.");
+            Assert.That(NearFace.From(palm, nose, leftEar, leftEar, mirror: false).Weight, Is.EqualTo(0f), "No face width.");
+
+            Assert.That(ArmPlacement.NearFaceShare(new Vector2(0.5f, -0.25f)), Is.EqualTo(1f).Within(1e-4f), "On the cheek, by the face.");
+            Assert.That(ArmPlacement.NearFaceShare(new Vector2(1.6f, 0f)), Is.EqualTo(0.5f).Within(1e-3f));
+            Assert.That(ArmPlacement.NearFaceShare(new Vector2(2f, 0f)), Is.EqualTo(0f).Within(1e-4f), "Far beside it, by the arms.");
+            Assert.That(ArmPlacement.NearFaceShare(new Vector2(0f, -0.5f)), Is.EqualTo(1f).Within(1e-4f), "At the chin.");
+            Assert.That(ArmPlacement.NearFaceShare(new Vector2(0f, -0.65f)), Is.EqualTo(0.5f).Within(1e-3f), "Halfway from the chin to the neck.");
+            Assert.That(ArmPlacement.NearFaceShare(new Vector2(0f, -0.8f)), Is.EqualTo(0f).Within(1e-4f), "Toward the shoulders, by the body.");
+        }
+
+        [Test]
+        public void APalmByTheFace_GoesAsManyOfTheAvatarsFaceWidthsFromItsNose_InFrontOfItsHead()
+        {
+            // A head part 0.2 m wide (a face 0.17 m between the ears), its middle at 1.6 m, the nose below it.
+            var face = new AvatarFace(new Vector3(0f, 1.53f, 0.1f), new Vector3(0f, 1.6f, 0f), Quaternion.identity, new Vector3(0.1f, 0.12f, 0.1f));
+            Assert.That(face.Width, Is.EqualTo(0.17f).Within(1e-5f));
+            var cheek = new NearFace(new Vector2(0.3f, 0.1f), 0.7f, 1f);
+            (Vector3 placed, float share) = ArmPlacement.FacePalm(cheek, face, new Vector3(0.1f, 1.4f, -0.02f), 0.015f);
+            float inside = 1f - ((0.051f / 0.1f) * (0.051f / 0.1f)) - ((0.053f / 0.12f) * (0.053f / 0.12f));
+            Assert.That(Vector3.Distance(placed, new Vector3(0.051f, 1.547f, (0.1f * Mathf.Sqrt(inside)) + 0.015f)), Is.LessThan(1e-4f), "On the head's front, a hand's half thickness off it.");
+            Assert.That(share, Is.EqualTo(1f));
+            Assert.That(ArmPlacement.FacePalm(cheek, face, new Vector3(0.1f, 1.4f, 0.2f), 0.015f).Palm.z, Is.EqualTo(0.2f).Within(1e-5f), "Already in front, as deep.");
+
+            // Seen behind the ears: in the head at the arms' depth, it is left to the arms; behind the head, put by the face.
+            var behind = new NearFace(new Vector2(0.3f, 0.1f), -0.2f, 1f);
+            (Vector3 inHead, float inHeadShare) = ArmPlacement.FacePalm(behind, face, new Vector3(0.1f, 1.4f, -0.02f), 0.015f);
+            Assert.That(inHead.z, Is.EqualTo(-0.02f).Within(1e-5f));
+            Assert.That(inHeadShare, Is.EqualTo(0f).Within(1e-5f), "Deep in the head, not put by the face.");
+            (Vector3 back, float backShare) = ArmPlacement.FacePalm(behind, face, new Vector3(0.1f, 1.4f, -0.15f), 0.015f);
+            Assert.That(back.z, Is.EqualTo(-0.15f).Within(1e-5f));
+            Assert.That(backShare, Is.EqualTo(1f), "Behind the head, by the face.");
+            var beside = new NearFace(new Vector2(1f, 0f), 0.7f, 1f);
+            Assert.That(Vector3.Distance(ArmPlacement.FacePalm(beside, face, new Vector3(0.1f, 1.4f, -0.02f), 0.015f).Palm, new Vector3(0.17f, 1.53f, -0.02f)), Is.LessThan(1e-5f), "Out of the head's outline, as deep.");
+
+            // A head turned 90 degrees to its left puts the front along +X.
+            var turned = new AvatarFace(new Vector3(0.1f, 1.53f, 0f), new Vector3(0f, 1.6f, 0f), Quaternion.AngleAxis(90f, Vector3.up), new Vector3(0.1f, 0.12f, 0.1f));
+            Vector3 onTurned = ArmPlacement.FacePalm(new NearFace(new Vector2(0f, 0.1f), 0.7f, 1f), turned, new Vector3(0f, 1.4f, 0f), 0.015f).Palm;
+            Assert.That(onTurned.x, Is.EqualTo((0.1f * Mathf.Sqrt(1f - ((0.053f / 0.12f) * (0.053f / 0.12f)))) + 0.015f).Within(1e-4f), "Out along the head's front.");
+        }
+
+        [Test]
+        public void TheAvatarsFace_IsAtTheNose_AndTurnsWithTheHead()
+        {
+            // The shape's head bone at 1.5 m, its part's middle 0.1 m above it, 0.1 m deep, without eyes.
+            AvatarBodyShape shape = Shape();
+            var pose = new BodyTarget();
+            AvatarFace still = AvatarFace.Of(shape, pose, Quaternion.identity).Value;
+            Assert.That(Vector3.Distance(still.Nose, new Vector3(0f, 1.6f - (0.12f * 0.6f), 0.1f)), Is.LessThan(1e-4f));
+            Assert.That(Vector3.Distance(still.Center, new Vector3(0f, 1.6f, 0f)), Is.LessThan(1e-4f));
+            AvatarFace turned = AvatarFace.Of(shape, pose, Quaternion.AngleAxis(90f, Vector3.up)).Value;
+            Assert.That(Vector3.Distance(turned.Nose, new Vector3(0.1f, 1.6f - (0.12f * 0.6f), 0f)), Is.LessThan(1e-4f), "Turned about the head's bone.");
+            Assert.That(AvatarFace.Of(null, pose, Quaternion.identity).HasValue, Is.False);
+        }
+
+        [Test]
+        public void AHandSeenAtTheCheek_IsPutAtTheAvatarsCheek_ByItsFace_AndWithoutTheFace_AsBefore()
+        {
+            AvatarBodyShape shape = Shape(palm: 0.06f);
+            BodyTarget pose = Pose(new Vector3(0.3f, -0.9f, 0.3f).normalized, new Vector3(-0.3f, 0.9f, 0.3f).normalized);
+            var placed = new BodyTarget();
+            var near = new NearFace(new Vector2(0.45f, -0.1f), 0.6f, 1f);
+            ArmPlacement.Place(shape, pose, 0f, 1f, placed, new SeenWrists(default, default, null, default, near, Quaternion.identity), default);
+            AvatarFace face = AvatarFace.Of(shape, placed, Quaternion.identity).Value;
+            Vector3 palm = Wrist(placed) + (placed[UpperBodyBone.RightHand] * new Vector3(0.06f, 0f, 0f));
+            Vector2 offset = new Vector2(palm.x - face.Nose.x, palm.y - face.Nose.y) / face.Width;
+            // Within 0.03 face widths (5 mm): the palm's turn by the reach is found once, not to the end.
+            Assert.That(Vector2.Distance(offset, near.Offset), Is.LessThan(0.03f), $"As far from the nose in face widths as the person's: {offset}.");
+            Vector3 local = palm - face.Center;
+            float surface = face.Radii.z * Mathf.Sqrt(1f - ((local.x / face.Radii.x) * (local.x / face.Radii.x)) - ((local.y / face.Radii.y) * (local.y / face.Radii.y)));
+            Assert.That(local.z, Is.GreaterThanOrEqualTo(surface), "In front of the face, not in it.");
+
+            var before = new BodyTarget();
+            var after = new BodyTarget();
+            ArmPlacement.Place(shape, pose, 0f, 1f, before, new SeenWrists(default, default, null), default);
+            ArmPlacement.Place(shape, pose, 0f, 1f, after, new SeenWrists(default, default, null, default, default, Quaternion.identity), default);
+            AssertSame(after[UpperBodyBone.RightUpperArm], before[UpperBodyBone.RightUpperArm], "Without the face seen, as before.");
+            AssertSame(after[UpperBodyBone.RightLowerArm], before[UpperBodyBone.RightLowerArm]);
         }
 
         private static Vector3 Wrist(BodyTarget pose)
