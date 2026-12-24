@@ -176,21 +176,17 @@ namespace VirtualVessel.Avatar
     /// </summary>
     public readonly struct ArmContacts
     {
-        public ArmContacts(float leftFolded, float rightFolded, float leftHips, float rightHips, int frontArm = 0, bool frontHeld = false)
+        public ArmContacts(float leftFolded, float rightFolded, float leftHips, float rightHips, FoldFront front = default)
         {
             LeftFolded = leftFolded;
             RightFolded = rightFolded;
             LeftHips = leftHips;
             RightHips = rightHips;
-            FrontArm = frontArm;
-            FrontHeld = frontHeld;
+            Front = front;
         }
 
-        /// <summary>Which arm's forearm lies in front in folded arms: 1 left, -1 right, 0 not folded.</summary>
-        public int FrontArm { get; }
-
-        /// <summary>Whether <see cref="FrontArm"/> stays until the arms unfold: they have been folded fully.</summary>
-        public bool FrontHeld { get; }
+        /// <summary>Which forearm lies in front in folded arms (<see cref="ArmPlacement.Front"/>).</summary>
+        public FoldFront Front { get; }
 
         public float LeftFolded { get; }
 
@@ -199,5 +195,21 @@ namespace VirtualVessel.Avatar
         public float LeftHips { get; }
 
         public float RightHips { get; }
+    }
+
+    /// <summary>Which forearm lies in front in folded arms, and whether it stays there until they unfold.</summary>
+    public readonly struct FoldFront
+    {
+        public FoldFront(int arm, bool held)
+        {
+            Arm = arm;
+            Held = held;
+        }
+
+        /// <summary>1 left, -1 right, 0 not folded.</summary>
+        public int Arm { get; }
+
+        /// <summary>Whether <see cref="Arm"/> stays until the arms unfold: they have been folded fully.</summary>
+        public bool Held { get; }
     }
 }

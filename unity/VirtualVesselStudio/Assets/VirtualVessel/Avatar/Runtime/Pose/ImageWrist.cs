@@ -68,4 +68,32 @@ namespace VirtualVessel.Avatar
             return new ImageWrist(across, up >= 0f ? up / noseUp : up / width, 1f);
         }
     }
+
+    /// <summary>
+    /// Both wrists as the camera saw them (<see cref="ImageWrist"/>) and the gap between them
+    /// (<see cref="ArmPlacement.SeenGap"/>), for placing the arms (avatar detailed design 7.10); none seen by
+    /// default.
+    /// </summary>
+    public readonly struct SeenWrists
+    {
+        public SeenWrists(ImageWrist left, ImageWrist right, Vector2? gap)
+        {
+            Left = left;
+            Right = right;
+            Gap = gap;
+        }
+
+        public ImageWrist Left { get; }
+
+        public ImageWrist Right { get; }
+
+        /// <summary>From the avatar's left wrist to its right one across and up, in shoulder widths; null unless both are seen.</summary>
+        public Vector2? Gap { get; }
+
+        /// <summary>The wrists of the person's <paramref name="body"/>, reflected in a mirror. Pure.</summary>
+        public static SeenWrists Of(BodyPose body, bool mirror)
+        {
+            return new SeenWrists(ImageWrist.Of(body, ArmSide.Left, mirror), ImageWrist.Of(body, ArmSide.Right, mirror), ArmPlacement.SeenGap(body, mirror));
+        }
+    }
 }
