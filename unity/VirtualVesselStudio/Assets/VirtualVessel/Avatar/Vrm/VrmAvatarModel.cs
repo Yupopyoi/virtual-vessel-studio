@@ -167,7 +167,6 @@ namespace VirtualVessel.Avatar.Vrm
 
             _widenPending = false;
 
-            // In spring order, each joint after its parent: a joint lower down rests under its parent as drawn.
             _drawn.Draw(Time.deltaTime);
         }
 

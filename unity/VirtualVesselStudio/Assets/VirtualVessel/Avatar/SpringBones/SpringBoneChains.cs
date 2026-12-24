@@ -115,8 +115,7 @@ namespace VirtualVessel.Avatar.SpringBones
             }
 
             _drawn.Restore();
-            float step = Mathf.Min(deltaTime, MaxDeltaTime);
-            _scheduler.Schedule(step).Complete();
+            _scheduler.Schedule(Mathf.Min(deltaTime, MaxDeltaTime)).Complete();
 
             // The combined buffer exists once a frame has run; the tuning waits for it.
             if (_tuningPending && _combiner.Combined is FastSpringBoneCombinedBuffer combined)
@@ -129,8 +128,8 @@ namespace VirtualVessel.Avatar.SpringBones
                 _tuningPending = false;
             }
 
-            // In chain order, each joint after its parent: a joint lower down rests under its parent as drawn.
-            _drawn.Draw(step);
+            // The body's movement over the whole frame throws the swing as drawn; it caps its own step.
+            _drawn.Draw(deltaTime);
         }
 
         // The direction from a joint to its tail in the joint's own space, read in any pose.

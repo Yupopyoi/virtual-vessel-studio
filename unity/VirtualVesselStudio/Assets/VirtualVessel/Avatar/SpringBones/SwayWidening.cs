@@ -6,39 +6,65 @@ namespace VirtualVessel.Avatar.SpringBones
 {
     /// <summary>
     /// The swing of a SpringBone joint as drawn (<see cref="SwayTuning.SwingOf"/>, <see cref="SwayTuning.RingOf"/>):
-    /// after the springs have run, the joint turns from where it rests as its swing ringing like a spring
-    /// (<see cref="Rung"/>) and widened (<see cref="WidenedAngle"/>). Only what is drawn changes: before the
-    /// springs run again, each joint goes back to where they left it (<see cref="Restore"/>). UniVRM keeps
-    /// each joint's state in its own tails, but writes back every bone it reads as it read it, so a tail or a
-    /// collider below a joint left widened would turn further every frame.
+    /// after the springs have run, the joint turns from where it rests as a spring of its own swings it, thrown
+    /// by the body's movement (<see cref="Thrown"/>, <see cref="Rung"/>), widened by how far it swings
+    /// (<see cref="Envelope"/>, <see cref="Widening"/>, <see cref="ShownAngle"/>).
+    /// Only what is drawn changes: before the springs run again, each joint goes back to where they left it
+    /// (<see cref="Restore"/>). UniVRM keeps each joint's state in its own tails, but writes back every bone it
+    /// reads as it read it, so a tail or a collider below a joint left turned would turn further every frame.
     /// </summary>
+    /// <remarks>
+    /// A breast lags behind as the body speeds up, rests while it moves on steadily, and swings on as it
+    /// stops. The springs' own swing did not do that on the MMD model tried: its drag of 0.6 a frame holds a
+    /// tail back as long as the body moves, as water would, so the swing followed the body's speed, and rung
+    /// after it, the swing came a quarter of a swing (140-260 ms) after the body's movement, while it moved
+    /// and as it stopped (2026-12-24; the user found the movement and the rebounds after it did not join).
+    /// The VRoid model tried, with a drag of 0.05, swung with the acceleration already.
+    /// A swing is widened by how far it reaches over its rings, not by its angle at each moment: widened by its
+    /// angle, four times while small and toward a limit, a dance's swing sat at the limit and crossed over in a
+    /// tenth of a second, faster than a spring that rings 1.5 times a second can move. Widened by its reach,
+    /// each ring keeps its round shape and pace, small swings are widened most, and wide ones gain little
+    /// (2026-12-24).
+    /// </remarks>
     internal static class SwayWidening
     {
         /// <summary>
-        /// The most the widening adds to a joint's swing from where it rests. It grows smoothly toward this,
-        /// so a joint never sticks at a limit and then drops (2026-12-24: a hard limit of 40° held the MMD model's
-        /// breasts there while their own swing ran from 10° to 40° and back).
+        /// The widest a joint swings as drawn: it grows toward this and never past it, so the widest moves of a
+        /// dance or a jump do not turn it over. Thrown by the body, the MMD model tried swung its breasts up to
+        /// 45° in a dance before widening, against 48° drawn before.
         /// </summary>
-        public const float MaxExtraDegrees = 24f;
+        public const float MaxDegrees = 50f;
 
         /// <summary>
-        /// The most a ringing swing lags behind the springs' own: a jump throws a joint far within a few
-        /// frames, and a ring as wide would turn it over.
+        /// The most widening adds to a wide swing: a small one is widened by the gain, a wide one by up to this,
+        /// so a dance's swing grows little past the body's own.
         /// </summary>
-        public const float MaxRingDegrees = 20f;
+        public const float MaxExtraDegrees = 20f;
 
-        // The widening fades out between these swings from rest: a jump swings a joint up to 140°, and more on
-        // top would turn it over.
-        private const float FadeFromDegrees = 30f;
-        private const float FadeToDegrees = 110f;
+        /// <summary>
+        /// The widest a ringing swing goes before it is drawn: a joint does not swing past where its tail would
+        /// point across. A body moved far in a frame (a teleport not reset) throws it as far.
+        /// </summary>
+        public const float MaxSwingDegrees = 90f;
 
         // A ring dies to a tenth (ln 10) in its seconds, at its pace in radians a second.
         private const float RingDecay = 2.3025851f / SwayTuning.RingSeconds;
         private const float RingPace = 2f * Mathf.PI * SwayTuning.RingHertz;
 
+        // How hard the spring pulls back per radian of swing, over the lever's length (its natural angular
+        // frequency squared): it rings at RingPace and dies at RingDecay.
+        private const float RingStiffness = (RingPace * RingPace) + (RingDecay * RingDecay);
+
+        // How fast a swing's reach is followed, in seconds to come about two thirds of the way: soon as it
+        // grows, so a swing thrown wide is not widened as a small one first; more slowly as it falls, as a
+        // ring dies, so the widening of one ring holds through it. Both smooth the reach a frame's movement
+        // read unevenly would give.
+        private const float EnvelopeRiseSeconds = 0.05f;
+        private const float EnvelopeFallSeconds = 0.5f;
+
         /// <summary>
-        /// Turns the joints drawn widened back to where the springs left them, and empties
-        /// <paramref name="left"/>. A joint's own rotation is local, so the order does not matter.
+        /// Turns the joints drawn back to where the springs left them, and empties <paramref name="left"/>.
+        /// A joint's own rotation is local, so the order does not matter.
         /// </summary>
         public static void Restore(List<(Transform Joint, Quaternion Local)> left)
         {
@@ -54,63 +80,36 @@ namespace VirtualVessel.Avatar.SpringBones
         }
 
         /// <summary>
-        /// A joint's swing from where it rests: the axis it turned about, in its parent's space, times how far
-        /// in degrees; zero at rest. Pure.
+        /// How fast a point moved from <paramref name="from"/> to <paramref name="to"/> in
+        /// <paramref name="deltaTime"/> seconds, and how fast that changed from <paramref name="velocity"/>. Pure.
         /// </summary>
-        /// <param name="rotation">The joint's world rotation.</param>
-        /// <param name="parentRotation">Its parent's world rotation.</param>
-        public static Vector3 SwingOf(Quaternion rotation, Quaternion parentRotation, SwayRest rest)
+        public static (Vector3 Velocity, Vector3 Acceleration) Moved(Vector3 from, Vector3 to, Vector3 velocity, float deltaTime)
         {
-            Vector3 resting = rest.Direction(parentRotation);
-            if (resting == Vector3.zero)
+            if (deltaTime <= 0f)
             {
-                return Vector3.zero;
+                return (velocity, Vector3.zero);
             }
 
-            Vector3 now = rotation * rest.Axis;
-            Vector3 across = Vector3.Cross(resting, now);
-            float angle = Vector3.Angle(resting, now);
-            if (across.sqrMagnitude < 1e-12f || angle < 1e-4f)
-            {
-                return Vector3.zero;
-            }
-
-            return Quaternion.Inverse(parentRotation) * (across.normalized * angle);
+            Vector3 now = (to - from) / deltaTime;
+            return (now, (now - velocity) / deltaTime);
         }
 
         /// <summary>
-        /// The world rotation of a joint turned to swing <paramref name="swing"/> from where it rests (as
-        /// <see cref="SwingOf"/> gives), widened by <see cref="WidenedAngle"/>, its twist kept. Pure.
+        /// The swing the spring settles at while the end of a <paramref name="lever"/> meters long, resting
+        /// toward <paramref name="resting"/>, speeds up by <paramref name="acceleration"/> (m/s², the world): back
+        /// against it, as a weight on a spring is left behind. An axis in the world times degrees. Pure.
         /// </summary>
-        /// <param name="rotation">The joint's world rotation as the springs left it.</param>
-        /// <param name="parentRotation">Its parent's world rotation.</param>
-        public static Quaternion Shown(Quaternion rotation, Quaternion parentRotation, SwayRest rest, Vector3 swing, float gain)
+        public static Vector3 Thrown(Vector3 resting, Vector3 acceleration, float lever)
         {
-            Vector3 resting = rest.Direction(parentRotation);
-            if (resting == Vector3.zero)
-            {
-                return rotation;
-            }
-
-            float angle = swing.magnitude;
-            Vector3 shown = angle < 1e-4f
-                ? resting
-                : Quaternion.AngleAxis(WidenedAngle(angle, gain), parentRotation * (swing / angle)) * resting;
-            return Quaternion.FromToRotation(rotation * rest.Axis, shown) * rotation;
-        }
-
-        /// <summary>The world rotation of a joint with its swing from where it rests widened, not ringing. Pure.</summary>
-        public static Quaternion Widened(Quaternion rotation, Quaternion parentRotation, SwayRest rest, float gain)
-        {
-            return Shown(rotation, parentRotation, rest, SwingOf(rotation, parentRotation, rest), gain);
+            return lever > 0f ? Vector3.Cross(resting, acceleration) * (-Mathf.Rad2Deg / (RingStiffness * lever)) : Vector3.zero;
         }
 
         /// <summary>
         /// A ringing swing <paramref name="deltaTime"/> seconds on, from <paramref name="swing"/> moving at
-        /// <paramref name="velocity"/> degrees a second. It follows <paramref name="target"/>, the springs' own
-        /// swing, like a spring that rings <see cref="SwayTuning.RingHertz"/> times a second and dies to a tenth
-        /// in <see cref="SwayTuning.RingSeconds"/>, lagging no more than <see cref="MaxRingDegrees"/>. Exact for
-        /// a target that holds over the step, so it rings alike at any frame rate. Pure.
+        /// <paramref name="velocity"/> degrees a second, pulled toward <paramref name="target"/> like a spring
+        /// that rings <see cref="SwayTuning.RingHertz"/> times a second and dies to a tenth in
+        /// <see cref="SwayTuning.RingSeconds"/>, no wider than <see cref="MaxSwingDegrees"/>. Exact for a target
+        /// that holds over the step, so it rings alike at any frame rate. Pure.
         /// </summary>
         public static (Vector3 Swing, Vector3 Velocity) Rung(Vector3 swing, Vector3 velocity, Vector3 target, float deltaTime)
         {
@@ -125,34 +124,83 @@ namespace VirtualVessel.Avatar.SpringBones
             float fade = Mathf.Exp(-RingDecay * deltaTime);
             float cos = Mathf.Cos(RingPace * deltaTime);
             float sin = Mathf.Sin(RingPace * deltaTime);
-            Vector3 nextLag = fade * ((lag * cos) + (b * sin));
+            Vector3 next = target + (fade * ((lag * cos) + (b * sin)));
             Vector3 nextVelocity = fade * ((((b * RingPace) - (RingDecay * lag)) * cos) - (((lag * RingPace) + (RingDecay * b)) * sin));
-            float lagging = nextLag.magnitude;
-            if (lagging > MaxRingDegrees)
+            float wide = next.magnitude;
+            if (wide > MaxSwingDegrees)
             {
-                Vector3 outward = nextLag / lagging;
-                nextLag = outward * MaxRingDegrees;
+                Vector3 outward = next / wide;
+                next = outward * MaxSwingDegrees;
                 nextVelocity -= outward * Mathf.Max(0f, Vector3.Dot(nextVelocity, outward));
             }
 
-            return (target + nextLag, nextVelocity);
+            return (next, nextVelocity);
         }
 
         /// <summary>
-        /// A swing of <paramref name="angle"/> degrees from rest, <paramref name="gain"/> times as wide while small;
-        /// what it adds grows smoothly to no more than <see cref="MaxExtraDegrees"/> and fades out for wide swings.
-        /// Rises with the angle, so the joint keeps the swing's rhythm. Pure.
+        /// How far a swing of <paramref name="swing"/> moving at <paramref name="velocity"/> degrees a second
+        /// reaches, in degrees: the angle it would ring out to with all it moves by, as a spring's energy gives
+        /// it. The same over one ring as it swings to and fro. Pure.
         /// </summary>
-        public static float WidenedAngle(float angle, float gain)
+        public static float Reach(Vector3 swing, Vector3 velocity)
         {
-            if (gain <= 1f || angle <= 0f)
+            return Mathf.Sqrt(swing.sqrMagnitude + (velocity.sqrMagnitude / RingStiffness));
+        }
+
+        /// <summary>
+        /// The reach followed (<paramref name="envelope"/>) <paramref name="deltaTime"/> seconds on toward
+        /// <paramref name="reach"/>: soon as it grows, slowly as it falls. Pure.
+        /// </summary>
+        public static float Envelope(float envelope, float reach, float deltaTime)
+        {
+            if (deltaTime <= 0f)
             {
-                return angle;
+                return envelope;
             }
 
-            float extra = MaxExtraDegrees * (float)Math.Tanh((gain - 1f) * angle / MaxExtraDegrees);
-            float fade = 1f - Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(FadeFromDegrees, FadeToDegrees, angle));
-            return angle + (extra * fade);
+            float seconds = reach > envelope ? EnvelopeRiseSeconds : EnvelopeFallSeconds;
+            return envelope + ((reach - envelope) * (1f - Mathf.Exp(-deltaTime / seconds)));
+        }
+
+        /// <summary>
+        /// How many times as wide a swing reaching <paramref name="envelope"/> degrees is drawn:
+        /// <paramref name="gain"/> while it is small, adding no more than <see cref="MaxExtraDegrees"/> to a
+        /// wide one. 1 for a gain of 1 or less. Pure.
+        /// </summary>
+        public static float Widening(float envelope, float gain)
+        {
+            float extra = Mathf.Max(1f, gain) - 1f;
+            if (envelope * extra < 1e-4f)
+            {
+                return 1f + extra;
+            }
+
+            return 1f + (MaxExtraDegrees * (float)Math.Tanh(extra * envelope / MaxExtraDegrees) / envelope);
+        }
+
+        /// <summary>
+        /// A swing of <paramref name="angle"/> degrees <paramref name="widening"/> times as wide, growing
+        /// smoothly toward <see cref="MaxDegrees"/> and never past it. Rises with the angle. Pure.
+        /// </summary>
+        public static float ShownAngle(float angle, float widening)
+        {
+            return angle <= 0f ? 0f : MaxDegrees * (float)Math.Tanh(Mathf.Max(1f, widening) * angle / MaxDegrees);
+        }
+
+        /// <summary>
+        /// The world rotation of a joint turned from where it rests (<paramref name="resting"/>) by
+        /// <paramref name="swing"/> (an axis in the world times degrees) widened <paramref name="widening"/>
+        /// times (<see cref="ShownAngle"/>), <paramref name="share"/> of the way from where the springs left it,
+        /// its twist kept. Pure.
+        /// </summary>
+        /// <param name="rotation">The joint's world rotation as the springs left it.</param>
+        /// <param name="axis">The direction to its tail in its own space, of length 1.</param>
+        public static Quaternion Shown(Quaternion rotation, Vector3 axis, Vector3 resting, Vector3 swing, float widening, float share)
+        {
+            Vector3 springs = rotation * axis;
+            float angle = swing.magnitude;
+            Vector3 ringing = angle < 1e-4f ? resting : Quaternion.AngleAxis(ShownAngle(angle, widening), swing / angle) * resting;
+            return Quaternion.FromToRotation(springs, Vector3.Slerp(springs, ringing, Mathf.Clamp01(share))) * rotation;
         }
     }
 
