@@ -76,7 +76,8 @@ namespace VirtualVessel.Avatar
         /// 0 when not measured. The head's box leaves such outliers out, but the avatar is that tall.
         /// </param>
         /// <param name="hips">The <see cref="HipsBands"/> bands around the hips, the thighs, and what hangs from them, from the top; null for one not measured.</param>
-        public AvatarBodyShape(Vector3[] rest, bool[] has, PartShape head, ArmShape left, ArmShape right, PartShape?[] torso = null, float top = 0f, PartShape?[] hips = null)
+        /// <param name="face">The head without the hair that sways (<see cref="Face"/>); the whole head when null.</param>
+        public AvatarBodyShape(Vector3[] rest, bool[] has, PartShape head, ArmShape left, ArmShape right, PartShape?[] torso = null, float top = 0f, PartShape?[] hips = null, PartShape? face = null)
         {
             if (rest == null || rest.Length < AvatarBones.Count || has == null || has.Length < AvatarBones.Count)
             {
@@ -86,6 +87,7 @@ namespace VirtualVessel.Avatar
             _rest = (Vector3[])rest.Clone();
             _has = (bool[])has.Clone();
             Head = head;
+            Face = face ?? head;
             _left = left;
             _right = right;
             Top = top;
@@ -112,6 +114,14 @@ namespace VirtualVessel.Avatar
         public static IReadOnlyList<AvatarBone> TorsoBones { get; } = new[] { AvatarBone.Spine, AvatarBone.Chest, AvatarBone.UpperChest };
 
         public PartShape Head { get; }
+
+        /// <summary>
+        /// The head without the hair that sways (spring bones), around the head bone as <see cref="Head"/>:
+        /// the face and the skull, for where the face is and how big (<see cref="AvatarFace"/>). With the hair,
+        /// one model's head was 34 cm across with its braids and 27 cm high, and hands put by such a face went
+        /// below the mouth (2026-12-25). The whole head when too few points do not sway.
+        /// </summary>
+        public PartShape Face { get; }
 
         /// <summary>The highest point of the head and what hangs from it, in the root's space; 0 when not measured.</summary>
         public float Top { get; }
@@ -171,7 +181,8 @@ namespace VirtualVessel.Avatar
         /// (with the hair and ears on it), the torso's bones, and each upper arm, forearm, and hand (with its
         /// fingers). Null without the head, arms, or hands. Pure.
         /// </summary>
-        public static AvatarBodyShape Measure(Vector3[] rest, bool[] has, IReadOnlyDictionary<AvatarBone, IReadOnlyList<Vector3>> points)
+        /// <param name="still">The head's points that no swaying bone moves, for <see cref="Face"/>; none when null.</param>
+        public static AvatarBodyShape Measure(Vector3[] rest, bool[] has, IReadOnlyDictionary<AvatarBone, IReadOnlyList<Vector3>> points, IReadOnlyList<Vector3> still = null)
         {
             foreach (AvatarBone bone in AvatarBones.Required)
             {
@@ -204,6 +215,18 @@ namespace VirtualVessel.Avatar
                 return null;
             }
 
+            var stillAbove = new List<Vector3>(still?.Count ?? 0);
+            if (still != null)
+            {
+                foreach (Vector3 point in still)
+                {
+                    if (point.y >= floor)
+                    {
+                        stillAbove.Add(point);
+                    }
+                }
+            }
+
             var torso = new PartShape?[TorsoBones.Count];
             for (int i = 0; i < torso.Length; i++)
             {
@@ -223,7 +246,8 @@ namespace VirtualVessel.Avatar
             lower.AddRange(Points(points, AvatarBone.LeftUpperLeg));
             lower.AddRange(Points(points, AvatarBone.RightUpperLeg));
             PartShape?[] hips = has[(int)AvatarBone.Hips] ? MeasureHips(lower, rest[(int)AvatarBone.Hips]) : null;
-            return new AvatarBodyShape(rest, has, Box(above, headBone), MeasureArm(rest, points, left: true), MeasureArm(rest, points, left: false), torso, highest, hips);
+            PartShape? face = stillAbove.Count >= MinTorsoPoints ? Box(stillAbove, headBone) : (PartShape?)null;
+            return new AvatarBodyShape(rest, has, Box(above, headBone), MeasureArm(rest, points, left: true), MeasureArm(rest, points, left: false), torso, highest, hips, face);
         }
 
         /// <summary>

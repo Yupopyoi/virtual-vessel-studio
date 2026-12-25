@@ -497,6 +497,38 @@ namespace VirtualVessel.Avatar.Tests
             Assert.That(AvatarBodyShape.Measure(rest, has, new Dictionary<AvatarBone, IReadOnlyList<Vector3>>()), Is.Null, "No head, nothing to keep out of.");
         }
 
+        [Test]
+        public void TheFace_IsMeasuredWithoutTheHairThatSways_TheHeadWithIt()
+        {
+            // One model's head is 34 cm across with its braids, and a face as wide put a hand by its face out
+            // past the cheek.
+            (Vector3[] rest, bool[] has) = Skeleton();
+            Vector3 center = rest[(int)AvatarBone.Head] + new Vector3(0f, 0.1f, 0f);
+            var head = new List<Vector3>();
+            var still = new List<Vector3>();
+            var random = new System.Random(11);
+            for (int i = 0; i < 4000; i++)
+            {
+                float z = (float)((random.NextDouble() * 2.0) - 1.0);
+                float around = (float)(random.NextDouble() * 2.0 * Mathf.PI);
+                float ring = Mathf.Sqrt(1f - (z * z));
+                Vector3 point = center + Vector3.Scale(new Vector3(ring * Mathf.Cos(around), ring * Mathf.Sin(around), z), new Vector3(0.09f, 0.12f, 0.1f));
+                head.Add(point);
+                still.Add(point);
+
+                // Braids at both sides, swaying.
+                head.Add(center + new Vector3((i % 2 == 0 ? -1f : 1f) * 0.17f, ((i % 50) - 25) * 0.004f, 0f));
+            }
+
+            var points = new Dictionary<AvatarBone, IReadOnlyList<Vector3>> { [AvatarBone.Head] = head };
+            AvatarBodyShape shape = AvatarBodyShape.Measure(rest, has, points, still);
+
+            Assert.That(shape.Head.Radii.x, Is.GreaterThan(0.15f), "The head, with the braids, to keep the arms out of.");
+            Assert.That(shape.Face.Radii.x, Is.EqualTo(0.09f * 0.9f).Within(0.005f), "The face, without them.");
+            Assert.That(AvatarFace.Of(shape, new BodyTarget(), Quaternion.identity).Value.Width, Is.EqualTo(2f * shape.Face.Radii.x * 0.85f).Within(1e-4f), "Hands are put by the face.");
+            Assert.That(AvatarBodyShape.Measure(rest, has, points).Face.Radii, Is.EqualTo(AvatarBodyShape.Measure(rest, has, points).Head.Radii), "Without the still points told, the head.");
+        }
+
         /// <summary>The right arm's upper arm and forearm pointing the given ways; the left one out sideways.</summary>
         /// <summary>
         /// Both arms folded: the upper arms down and forward, the forearms across the front of the chest, the
