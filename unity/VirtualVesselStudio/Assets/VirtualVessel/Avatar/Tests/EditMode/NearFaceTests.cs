@@ -83,6 +83,7 @@ namespace VirtualVessel.Avatar.Tests
             Assert.That(near.Front, Is.EqualTo(0.15f / 0.14f).Within(1e-3f), "In front of the ears, as the joint is.");
             Vector3 reach = (tip + new Vector3(0f, -0.05f, 0f) - (new Vector3(0.2f, 1.2f, 0.2f) + new Vector3(0f, -0.05f, 0f))) / 0.09f;
             Assert.That(Vector3.Distance(near.Reach, reach), Is.LessThan(1e-3f), "From the palm's middle, in palms.");
+            Assert.That(near.HandSeen, Is.True, "Read from the hand's joints.");
 
             // In a mirror the avatar's left hand is the person's right one, reflected.
             NearFace mirrored = NearFace.Of(frame, ArmSide.Left, mirror: true);
@@ -109,6 +110,7 @@ namespace VirtualVessel.Avatar.Tests
             Assert.That(near.Offset.x, Is.EqualTo(0.5f).Within(1e-4f));
             Assert.That(near.Offset.y, Is.EqualTo(((1.4f + (0.65f * 0.14f)) - 1.6f) / 0.14f).Within(1e-4f));
             Assert.That(near.Reach, Is.EqualTo(Vector3.zero));
+            Assert.That(near.HandSeen, Is.False, "Without the hand's joints, which the avatar's hand then lacks too.");
         }
 
         // A frame of the person with the right wrist at wrist (the elbow 0.2 m straight below it) and a right
