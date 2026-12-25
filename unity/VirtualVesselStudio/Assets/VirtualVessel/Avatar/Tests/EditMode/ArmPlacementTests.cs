@@ -467,6 +467,28 @@ namespace VirtualVessel.Avatar.Tests
         }
 
         [Test]
+        public void UntrackedHandsByTheFace_KeepTheirPartsApart_SideBySide()
+        {
+            // Without the fingers tracked the palms of a heart before the mouth were a centimeter apart, and
+            // keeping the forearms apart turned one arm up to the forehead.
+            var left = new Vector3(-0.1f, 0.3f, 0.2f);
+            var right = new Vector3(0.1f, 0.3f, 0.2f);
+            var seen = new Vector3(0.01f, 0.02f, 0f);
+            (Vector3 l, Vector3 r) = ArmPlacement.PartsNotNearer(left, right, seen, 0.1f);
+            Vector3 parts = seen + (r - right) - (l - left);
+            float share = 1f - (seen.magnitude / 0.1f);
+            Assert.That(Vector3.Distance(parts, Vector3.Lerp(seen, new Vector3(0.1f, 0f, 0f), share)), Is.LessThan(1e-6f), "Side by side, toward the gap apart as far as they were nearer.");
+            Assert.That(Vector3.Distance((l - left) + (r - right), Vector3.zero), Is.LessThan(1e-6f), "Moved apart about their middle.");
+
+            (Vector3 crossedLeft, Vector3 crossedRight) = ArmPlacement.PartsNotNearer(left, right, new Vector3(-0.02f, 0f, 0f), 0.1f);
+            float crossedApart = -0.02f + (crossedRight.x - right.x) - (crossedLeft.x - left.x);
+            Assert.That(crossedApart, Is.GreaterThan(0.05f), "Crossed parts are put each on its own side.");
+
+            (Vector3 apartLeft, Vector3 apartRight) = ArmPlacement.PartsNotNearer(left, right, new Vector3(0.12f, 0f, 0f), 0.1f);
+            Assert.That(Vector3.Distance(apartLeft, left) + Vector3.Distance(apartRight, right), Is.LessThan(1e-6f), "Already further apart, as put.");
+        }
+
+        [Test]
         public void HandsOverTheMouth_AreNotFoldedArms()
         {
             // Hands over the mouth have the forearms pointing in and the wrists below the shoulders, as folded

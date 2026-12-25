@@ -108,12 +108,13 @@ namespace VirtualVessel.Avatar
         {
         }
 
-        public NearFace(Vector2 offset, float front, float weight, Vector3 reach)
+        public NearFace(Vector2 offset, float front, float weight, Vector3 reach, bool handSeen = false)
         {
             Offset = offset;
             Front = front;
             Weight = weight;
             Reach = reach;
+            HandSeen = handSeen;
         }
 
         /// <summary>From the nose to the hand's part nearest it, across (the avatar's right positive) and up, in face widths.</summary>
@@ -131,6 +132,12 @@ namespace VirtualVessel.Avatar
         /// without the tracked hand.
         /// </summary>
         public Vector3 Reach { get; }
+
+        /// <summary>
+        /// Whether the part was read from the tracked hand's joints; without them it is the palm's middle
+        /// along the forearm, and the avatar's hand follows its forearm.
+        /// </summary>
+        public bool HandSeen { get; }
 
         /// <summary>
         /// The hand of the avatar's <paramref name="side"/> (in a mirror the person's other one) of
@@ -184,8 +191,8 @@ namespace VirtualVessel.Avatar
             float palmLength = Vector3.Distance(hand[HandJoint.MiddleMcp], hand[HandJoint.Wrist]);
             Vector3 reach = palmLength > 1e-4f ? (nearest - hand[HandJoint.MiddleMcp]) / palmLength : Vector3.zero;
             return mirror
-                ? new NearFace(new Vector2(-offset.x, offset.y), front, 1f, new Vector3(-reach.x, reach.y, reach.z))
-                : new NearFace(offset, front, 1f, reach);
+                ? new NearFace(new Vector2(-offset.x, offset.y), front, 1f, new Vector3(-reach.x, reach.y, reach.z), handSeen: true)
+                : new NearFace(offset, front, 1f, reach, handSeen: true);
         }
 
         /// <summary>

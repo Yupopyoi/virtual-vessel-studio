@@ -84,6 +84,13 @@ namespace VirtualVessel.Avatar
         private const float TogetherPalms = 3f;
         private const float ApartPalms = 6f;
 
+        // How many of the avatar's palms apart the parts nearest the nose of two hands by the face are kept,
+        // at least, while a hand's fingers are not tracked (PartsNotNearer): a person's palms side by side are
+        // a palm apart, but the avatar's hands follow the forearms, which point in, and at one palm the hands
+        // still ran into the other forearm on an avatar whose hands are small for its face (the synthetic
+        // heart before the mouth, 2026-12-26).
+        private const float UntrackedApartPalms = 1.5f;
+
         // Where a wrist seen begins and ends being put at the place seen, as shares of the nose's height over
         // the shoulders: a two-handed heart's wrists were at -0.35 to 0.1 of it on the recordings.
         private const float FaceFromShare = 0.5f;
@@ -269,6 +276,13 @@ namespace VirtualVessel.Avatar
 
                 float byFace = Mathf.Min(leftFace, rightFace);
                 (Vector3 leftByFace, Vector3 rightByFace) = NotNearer(leftPlaced, rightPlaced, rightAt - leftAt);
+                if (byFace > 0f && (!seen.LeftFace.HandSeen || !seen.RightFace.HandSeen))
+                {
+                    // The parts move with their wrists.
+                    Vector3 parts = (Quaternion.Inverse(m.Torso) * (hold.Right - hold.Left)) + (rightByFace - rightPlaced) - (leftByFace - leftPlaced);
+                    (leftByFace, rightByFace) = PartsNotNearer(leftByFace, rightByFace, parts, m.Build.Palm * UntrackedApartPalms);
+                }
+
                 leftAt = Vector3.Lerp(leftAt, leftByFace, byFace);
                 rightAt = Vector3.Lerp(rightAt, rightByFace, byFace);
                 float forward = HandsForward(leftAt, rightAt, m.LeftArm.Wrist, m.RightArm.Wrist, m.Build.Forearm) * (1f - Mathf.Max(leftFace, rightFace));
@@ -476,9 +490,9 @@ namespace VirtualVessel.Avatar
         /// The wrists <paramref name="left"/> and <paramref name="right"/> put by the face moved apart about
         /// their middle where they are nearer each other than <paramref name="gap"/> (from the left wrist to
         /// the right one, as hands together are kept apart by the hands' size), toward it as far as they are
-        /// nearer: put at the person's palms by a face without the hands tracked, two palms in a heart before
-        /// the mouth were a centimeter apart, and keeping the forearms from passing through each other turned
-        /// one hand up over the eyes (the synthetic poses, 2026-12-26). Pure.
+        /// nearer: each put by the face, hands together came nearer than the hands' size keeps them, and
+        /// keeping the forearms from passing through each other moved a palm more than 3 cm on 3,622 of
+        /// 51,040 frames with both hands by the face (3,171 after; the user's recordings, 2026-12-26). Pure.
         /// </summary>
         public static (Vector3 Left, Vector3 Right) NotNearer(Vector3 left, Vector3 right, Vector3 gap)
         {
@@ -493,6 +507,22 @@ namespace VirtualVessel.Avatar
             Vector3 middle = (left + right) * 0.5f;
             Vector3 half = Vector3.Lerp(placed, gap, share) * 0.5f;
             return (middle - half, middle + half);
+        }
+
+        /// <summary>
+        /// The wrists <paramref name="left"/> and <paramref name="right"/> (the torso's frame) moved apart,
+        /// each as far as its hand's part nearest the nose moves, so the parts, <paramref name="parts"/> apart
+        /// (from the left one to the right one, the torso's frame), are no nearer than
+        /// <paramref name="apart"/> side by side (<see cref="NotNearer"/>), for hands by the face whose fingers
+        /// are not tracked. Such a hand follows its forearm, and the part is its palm's middle there: in a
+        /// heart before the mouth the forearms point in, the two palms were a centimeter apart, each hand ran
+        /// into the other forearm, and keeping the forearms from passing through each other turned one arm
+        /// forward until its hand was at the forehead (3 of 11 avatars, the synthetic poses, 2026-12-26). Pure.
+        /// </summary>
+        public static (Vector3 Left, Vector3 Right) PartsNotNearer(Vector3 left, Vector3 right, Vector3 parts, float apart)
+        {
+            (Vector3 leftPart, Vector3 rightPart) = NotNearer(Vector3.zero, parts, new Vector3(apart, 0f, 0f));
+            return (left + leftPart, right + (rightPart - parts));
         }
 
         /// <summary>
