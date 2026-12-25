@@ -56,11 +56,12 @@ namespace VirtualVessel.UI.Tests
                 VoiceLab = new FakeLab(),
                 VoiceLabLibrary = new FakeLibrary(),
                 Avatars = Avatars(),
+                Tracking = new LiveSetupPanelTests.FakeTracking(),
             }));
             yield return null;
         }
 
-        // An avatar in use and two motions, so the motion list is checked too.
+        // An avatar in use and two motions, so the quick settings and the motion list are checked too.
         private static AvatarCardPanelTests.FakeAvatars Avatars()
         {
             var motions = new AvatarCardPanelTests.FakeMotions();
@@ -249,7 +250,7 @@ namespace VirtualVessel.UI.Tests
 
                     // What folds is checked open, such as the motion list, which starts closed.
                     setup.Query<Card>().ForEach(card => card.Expanded = card.Expanded || card.Collapsible);
-                    for (int page = SetupScreen.VideoPage; page <= SetupScreen.AppPage; page++)
+                    for (int page = SetupScreen.QuickPage; page <= SetupScreen.AppPage; page++)
                     {
                         setup.Tabs.value = page;
                         yield return new WaitForSeconds(SettleSeconds);

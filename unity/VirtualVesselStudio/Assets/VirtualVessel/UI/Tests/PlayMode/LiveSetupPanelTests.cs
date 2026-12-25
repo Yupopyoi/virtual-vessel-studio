@@ -80,7 +80,12 @@ namespace VirtualVessel.UI.Tests
             yield return null;
             var screen = (SetupScreen)_root.Shell.Host.GetScreen("setup");
             CaptureSourceCard capture = screen.Q<CaptureSourceCard>();
-            Assert.That(screen.Tabs.value, Is.EqualTo(SetupScreen.VideoPage));
+            Assert.That(screen.Tabs.value, Is.EqualTo(SetupScreen.QuickPage), "The quick settings first (user's request, 2026-12-26).");
+            Assert.That(screen.Q<QuickSettingsCard>().parent.resolvedStyle.display, Is.EqualTo(DisplayStyle.Flex));
+            Assert.That(capture.parent.resolvedStyle.display, Is.EqualTo(DisplayStyle.None));
+
+            screen.Tabs.value = SetupScreen.VideoPage;
+            yield return null;
             Assert.That(capture.resolvedStyle.width, Is.GreaterThan(0f));
             Assert.That(screen.Q<TrackingCard>().parent.resolvedStyle.display, Is.EqualTo(DisplayStyle.None));
 
@@ -129,6 +134,8 @@ namespace VirtualVessel.UI.Tests
             _root.Shell.Open("setup");
             yield return null;
             var screen = (SetupScreen)_root.Shell.Host.GetScreen("setup");
+            screen.Tabs.value = SetupScreen.VideoPage;
+            yield return null;
             VisualElement video = screen.Query(className: SetupScreen.PageClass).ToList()[SetupScreen.VideoPage];
             PageIndex index = video.Q<PageIndex>();
             Assert.That(video.IndexOf(index), Is.Zero, "At the top of the page.");
@@ -172,9 +179,10 @@ namespace VirtualVessel.UI.Tests
         public void PageOf_FallsBackToTheFirstPage_ForAnIdNotKnown()
         {
             Assert.That(SetupScreen.PageOf("output"), Is.EqualTo(SetupScreen.OutputPage));
+            Assert.That(SetupScreen.PageOf("video"), Is.EqualTo(SetupScreen.VideoPage), "A page saved before the quick settings came first opens as before.");
             Assert.That(SetupScreen.PageOf("motions"), Is.EqualTo(SetupScreen.MotionsPage));
-            Assert.That(SetupScreen.PageOf("gone"), Is.EqualTo(SetupScreen.VideoPage));
-            Assert.That(SetupScreen.PageOf(null), Is.EqualTo(SetupScreen.VideoPage));
+            Assert.That(SetupScreen.PageOf("gone"), Is.EqualTo(SetupScreen.QuickPage));
+            Assert.That(SetupScreen.PageOf(null), Is.EqualTo(SetupScreen.QuickPage));
         }
 
         [UnityTest]

@@ -15,6 +15,7 @@ namespace VirtualVessel.UI.Screens
     [StringKeys]
     public static class SetupPageStrings
     {
+        public const string Quick = "setup.page.quick";
         public const string Video = "setup.page.video";
         public const string Audio = "setup.page.audio";
         public const string Avatar = "setup.page.avatar";
@@ -32,15 +33,16 @@ namespace VirtualVessel.UI.Screens
         public const string UssClass = "vv-setup";
         public const string PageClass = UssClass + "__page";
 
-        public const int VideoPage = 0;
-        public const int AudioPage = 1;
-        public const int AvatarPage = 2;
-        public const int MotionsPage = 3;
-        public const int OutputPage = 4;
-        public const int AppPage = 5;
+        public const int QuickPage = 0;
+        public const int VideoPage = 1;
+        public const int AudioPage = 2;
+        public const int AvatarPage = 3;
+        public const int MotionsPage = 4;
+        public const int OutputPage = 5;
+        public const int AppPage = 6;
 
         // Stored in lastSetupPage: stable, unlike the order of the tabs.
-        private static readonly string[] s_pageIds = { "video", "audio", "avatar", "motions", "output", "app" };
+        private static readonly string[] s_pageIds = { "quick", "video", "audio", "avatar", "motions", "output", "app" };
 
         private readonly VisualElement[] _pages = new VisualElement[s_pageIds.Length];
 
@@ -54,7 +56,7 @@ namespace VirtualVessel.UI.Screens
             services ??= new ScreenServices();
             AddToClassList(UssClass);
 
-            Tabs = Ui.Tabs(SetupPageStrings.Video, SetupPageStrings.Audio, SetupPageStrings.Avatar, SetupPageStrings.Motions, SetupPageStrings.Output, SetupPageStrings.App);
+            Tabs = Ui.Tabs(SetupPageStrings.Quick, SetupPageStrings.Video, SetupPageStrings.Audio, SetupPageStrings.Avatar, SetupPageStrings.Motions, SetupPageStrings.Output, SetupPageStrings.App);
             Add(Tabs);
             for (int i = 0; i < _pages.Length; i++)
             {
@@ -63,6 +65,7 @@ namespace VirtualVessel.UI.Screens
                 Add(_pages[i]);
             }
 
+            FillQuick(_pages[QuickPage], services);
             FillVideo(_pages[VideoPage], services);
             FillAudio(_pages[AudioPage], services, _pages[VideoPage].Q<GameAudioRow>() != null);
             FillAvatar(_pages[AvatarPage], services, viewPreferences);
@@ -91,6 +94,12 @@ namespace VirtualVessel.UI.Screens
         private static void AddOr(VisualElement page, bool available, Func<VisualElement> card, string unavailableKey)
         {
             page.Add(available ? card() : Ui.Text(unavailableKey, PlaceholderScreen.NoteClass, "vv-text-body"));
+        }
+
+        // The settings used most, each also on its own page (user's request, 2026-12-26).
+        private static void FillQuick(VisualElement page, ScreenServices services)
+        {
+            AddOr(page, services.Avatars != null || services.Tracking != null, () => new QuickSettingsCard(services.Avatars, services.Mascot, services.Tracking), QuickSettingsStrings.Unavailable);
         }
 
         // The capture sources; the tracking camera is set up in the tracking Card, which uses it.
