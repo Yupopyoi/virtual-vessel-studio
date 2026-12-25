@@ -18,6 +18,7 @@ namespace VirtualVessel.UI.Screens
         public const string Video = "setup.page.video";
         public const string Audio = "setup.page.audio";
         public const string Avatar = "setup.page.avatar";
+        public const string Motions = "setup.page.motions";
         public const string Output = "setup.page.output";
         public const string App = "setup.page.app";
     }
@@ -34,11 +35,12 @@ namespace VirtualVessel.UI.Screens
         public const int VideoPage = 0;
         public const int AudioPage = 1;
         public const int AvatarPage = 2;
-        public const int OutputPage = 3;
-        public const int AppPage = 4;
+        public const int MotionsPage = 3;
+        public const int OutputPage = 4;
+        public const int AppPage = 5;
 
         // Stored in lastSetupPage: stable, unlike the order of the tabs.
-        private static readonly string[] s_pageIds = { "video", "audio", "avatar", "output", "app" };
+        private static readonly string[] s_pageIds = { "video", "audio", "avatar", "motions", "output", "app" };
 
         private readonly VisualElement[] _pages = new VisualElement[s_pageIds.Length];
 
@@ -52,7 +54,7 @@ namespace VirtualVessel.UI.Screens
             services ??= new ScreenServices();
             AddToClassList(UssClass);
 
-            Tabs = Ui.Tabs(SetupPageStrings.Video, SetupPageStrings.Audio, SetupPageStrings.Avatar, SetupPageStrings.Output, SetupPageStrings.App);
+            Tabs = Ui.Tabs(SetupPageStrings.Video, SetupPageStrings.Audio, SetupPageStrings.Avatar, SetupPageStrings.Motions, SetupPageStrings.Output, SetupPageStrings.App);
             Add(Tabs);
             for (int i = 0; i < _pages.Length; i++)
             {
@@ -64,6 +66,7 @@ namespace VirtualVessel.UI.Screens
             FillVideo(_pages[VideoPage], services);
             FillAudio(_pages[AudioPage], services, _pages[VideoPage].Q<GameAudioRow>() != null);
             FillAvatar(_pages[AvatarPage], services, viewPreferences);
+            FillMotions(_pages[MotionsPage], services);
             FillOutput(_pages[OutputPage], services);
             FillApp(_pages[AppPage], services, appSettings);
 
@@ -155,6 +158,19 @@ namespace VirtualVessel.UI.Screens
             {
                 page.Add(new LightingCard(services.Lighting, services.StreamPreview, services.StageView, viewPreferences));
             }
+        }
+
+        // The motions the automatic motion plays: the same for every avatar, and many, so on a page of their own
+        // (user's request, 2026-12-26).
+        private static void FillMotions(VisualElement page, ScreenServices services)
+        {
+            IMotionLibrary motions = services.Avatars?.Motions;
+            AddOr(page, motions != null, () =>
+            {
+                Card card = Ui.Card(AvatarMotionStrings.CardTitle);
+                card.Add(new AvatarMotionsView(motions, services.FileDialog));
+                return card;
+            }, AvatarMotionStrings.Unavailable);
         }
 
         private static void FillOutput(VisualElement page, ScreenServices services)

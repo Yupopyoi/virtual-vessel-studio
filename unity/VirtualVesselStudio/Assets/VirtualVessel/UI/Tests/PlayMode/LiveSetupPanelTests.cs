@@ -172,6 +172,7 @@ namespace VirtualVessel.UI.Tests
         public void PageOf_FallsBackToTheFirstPage_ForAnIdNotKnown()
         {
             Assert.That(SetupScreen.PageOf("output"), Is.EqualTo(SetupScreen.OutputPage));
+            Assert.That(SetupScreen.PageOf("motions"), Is.EqualTo(SetupScreen.MotionsPage));
             Assert.That(SetupScreen.PageOf("gone"), Is.EqualTo(SetupScreen.VideoPage));
             Assert.That(SetupScreen.PageOf(null), Is.EqualTo(SetupScreen.VideoPage));
         }

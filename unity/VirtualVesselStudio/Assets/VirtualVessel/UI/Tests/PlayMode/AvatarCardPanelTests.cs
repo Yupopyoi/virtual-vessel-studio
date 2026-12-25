@@ -98,12 +98,13 @@ namespace VirtualVessel.UI.Tests
         }
 
         [UnityTest]
-        public IEnumerator Motions_AreHidden_WithoutALibrary()
+        public IEnumerator Motions_AreNotOffered_WithoutALibrary()
         {
-            AvatarCard card = _root.Content.Q<AvatarCard>();
+            ShowMotionsPage();
             yield return null;
 
-            Assert.That(card.Motions.resolvedStyle.display, Is.EqualTo(DisplayStyle.None));
+            Assert.That(_root.Content.Q<AvatarMotionsView>(), Is.Null);
+            Assert.That(_root.Content.Q<AvatarCard>().Q<AvatarMotionsView>(), Is.Null, "Not on the avatar Card either.");
         }
 
         [UnityTest]
@@ -114,15 +115,61 @@ namespace VirtualVessel.UI.Tests
             motions.Records.Add(Motion("motion-b", "Wave", true));
             _avatars.MotionsValue = motions;
             Build(sample: null);
+            ShowMotionsPage();
             yield return null;
-            AvatarCard card = _root.Content.Q<AvatarCard>();
+            AvatarMotionsView view = _root.Content.Q<AvatarMotionsView>();
+            Assert.That(_root.Content.Q<AvatarCard>().Q<AvatarMotionsView>(), Is.Null, "On a page of their own, not on the avatar Card.");
 
-            Assert.That(card.Motions.Rows.childCount, Is.EqualTo(2));
-            Assert.That(card.Motions.None.resolvedStyle.display, Is.EqualTo(DisplayStyle.None));
-            card.Motions.UseToggles["motion-b"].value = false;
+            Assert.That(view.Rows.childCount, Is.EqualTo(2));
+            Assert.That(view.None.resolvedStyle.display, Is.EqualTo(DisplayStyle.None));
+            view.UseToggles["motion-b"].value = false;
             yield return null;
 
             Assert.That(motions.Records.Single(r => r.Id == "motion-b").Enabled, Is.False);
+        }
+
+        [UnityTest]
+        public IEnumerator TheMotionList_FoldsClosedWithItsCount_AndTurnsAllOnOrOffAtOnce()
+        {
+            var motions = new FakeMotions();
+            motions.Records.Add(Motion("motion-a", "Dance", true));
+            motions.Records.Add(Motion("motion-b", "Wave", false));
+            motions.Records.Add(Motion("motion-c", "Bow", true));
+            _avatars.MotionsValue = motions;
+            Build(sample: null);
+            ShowMotionsPage();
+            yield return null;
+            AvatarMotionsView view = _root.Content.Q<AvatarMotionsView>();
+
+            // One fold for the whole list, closed at first, its count in the title band (user's decision, 2026-12-26).
+            Assert.That(view.ListCard.Collapsible, Is.True);
+            Assert.That(view.ListCard.Expanded, Is.False);
+            Assert.That(view.Rows.resolvedStyle.display, Is.EqualTo(DisplayStyle.Flex), "Built, but under the closed fold.");
+            Assert.That(view.Rows.worldBound.height, Is.Zero);
+            Assert.That(view.CountArgs, Is.EqualTo(new (string, object)[] { ("on", 2), ("total", 3) }));
+            Assert.That(view.ListCard.HeaderEnd.Q<Label>(className: AvatarMotionsView.CountClass).text, Does.Contain("3").And.Contain("2"));
+
+            Submit(view.DeselectAllButton);
+            yield return new WaitForSecondsRealtime(0.3f);
+            Assert.That(motions.Records.Select(r => r.Enabled), Is.All.False);
+            Assert.That(view.CountArgs, Is.EqualTo(new (string, object)[] { ("on", 0), ("total", 3) }));
+            Assert.That(view.UseToggles.Values.Select(t => t.value), Is.All.False, "The switches follow.");
+
+            Submit(view.SelectAllButton);
+            yield return new WaitForSecondsRealtime(0.3f);
+            Assert.That(motions.Records.Select(r => r.Enabled), Is.All.True);
+            Assert.That(view.CountArgs, Is.EqualTo(new (string, object)[] { ("on", 3), ("total", 3) }));
+        }
+
+        [Test]
+        public void TurningAllOnOrOff_ChangesOnlyTheMotionsNotAlreadySo_AndCounts()
+        {
+            var records = new[] { Motion("motion-a", "Dance", true), Motion("motion-b", "Wave", false), Motion("motion-c", "Bow", true) };
+
+            Assert.That(AvatarMotionsView.ToChange(records, true), Is.EqualTo(new[] { "motion-b" }));
+            Assert.That(AvatarMotionsView.ToChange(records, false), Is.EqualTo(new[] { "motion-a", "motion-c" }));
+            Assert.That(AvatarMotionsView.CountOf(records), Is.EqualTo((2, 3)));
+            Assert.That(AvatarMotionsView.CountOf(Array.Empty<MotionRecord>()), Is.EqualTo((0, 0)));
         }
 
         [UnityTest]
@@ -131,13 +178,15 @@ namespace VirtualVessel.UI.Tests
             var motions = new FakeMotions();
             _avatars.MotionsValue = motions;
             Build(sample: null);
+            ShowMotionsPage();
             yield return null;
-            AvatarCard card = _root.Content.Q<AvatarCard>();
-            Assert.That(card.Motions.None.resolvedStyle.display, Is.EqualTo(DisplayStyle.Flex));
+            AvatarMotionsView view = _root.Content.Q<AvatarMotionsView>();
+            Assert.That(view.None.resolvedStyle.display, Is.EqualTo(DisplayStyle.Flex));
+            Assert.That(view.ListCard.resolvedStyle.display, Is.EqualTo(DisplayStyle.None), "No list without motions.");
             _files.Path = "C:\\motions\\dance.zip";
             _files.Extensions = new[] { ".vmd", ".zip" };
 
-            Submit(card.Motions.AddButton);
+            Submit(view.AddButton);
             yield return null;
             yield return null;
 
@@ -152,7 +201,13 @@ namespace VirtualVessel.UI.Tests
             yield return new WaitForSecondsRealtime(0.3f);
 
             Assert.That(motions.Records.Count, Is.EqualTo(1));
-            Assert.That(card.Motions.Rows.childCount, Is.EqualTo(1));
+            Assert.That(view.Rows.childCount, Is.EqualTo(1));
+            Assert.That(view.ListCard.resolvedStyle.display, Is.EqualTo(DisplayStyle.Flex));
+        }
+
+        private void ShowMotionsPage()
+        {
+            ((SetupScreen)_root.Shell.Host.GetScreen("setup")).Tabs.value = SetupScreen.MotionsPage;
         }
 
         private static MotionRecord Motion(string id, string name, bool enabled)
@@ -1068,7 +1123,7 @@ namespace VirtualVessel.UI.Tests
             }
         }
 
-        private sealed class FakeMotions : IMotionLibrary
+        internal sealed class FakeMotions : IMotionLibrary
         {
             public List<MotionRecord> Records { get; } = new List<MotionRecord>();
 

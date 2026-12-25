@@ -7,6 +7,7 @@ using NUnit.Framework;
 using UnityEngine;
 using UnityEngine.TestTools;
 using UnityEngine.UIElements;
+using VirtualVessel.Avatar;
 using VirtualVessel.Core.Time;
 using VirtualVessel.UI.Controls;
 using VirtualVessel.UI.Screens;
@@ -54,8 +55,20 @@ namespace VirtualVessel.UI.Tests
                 Voice = voice,
                 VoiceLab = new FakeLab(),
                 VoiceLabLibrary = new FakeLibrary(),
+                Avatars = Avatars(),
             }));
             yield return null;
+        }
+
+        // An avatar in use and two motions, so the motion list is checked too.
+        private static AvatarCardPanelTests.FakeAvatars Avatars()
+        {
+            var motions = new AvatarCardPanelTests.FakeMotions();
+            motions.Records.Add(new MotionRecord("motion-a", "A long name for a slow dance with both arms", true, "a.vmd", "a.zip", null, DateTimeOffset.UnixEpoch, "motion-a"));
+            motions.Records.Add(new MotionRecord("motion-b", "Wave", false, "b.vmd", "b.zip", null, DateTimeOffset.UnixEpoch, "motion-b"));
+            var avatars = new AvatarCardPanelTests.FakeAvatars { MotionsValue = motions };
+            avatars.Add("a", "Avatar A");
+            return avatars;
         }
 
         // A BGM and an SE, so their Cards' rows are checked too.
@@ -233,6 +246,9 @@ namespace VirtualVessel.UI.Tests
                 if (screen == "setup")
                 {
                     var setup = (SetupScreen)_root.Shell.Host.GetScreen("setup");
+
+                    // What folds is checked open, such as the motion list, which starts closed.
+                    setup.Query<Card>().ForEach(card => card.Expanded = card.Expanded || card.Collapsible);
                     for (int page = SetupScreen.VideoPage; page <= SetupScreen.AppPage; page++)
                     {
                         setup.Tabs.value = page;

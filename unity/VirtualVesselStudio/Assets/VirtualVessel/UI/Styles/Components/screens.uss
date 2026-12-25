@@ -445,6 +445,21 @@
     margin-right: var(--vv-space-s);
 }
 
+/* The folding list of the motions, apart from the add row above it; its count in the title band, quieter than the title. */
+.vv-avatar-motions__list {
+    margin-top: var(--vv-space-s);
+}
+
+.vv-avatar-motions__count {
+    color: var(--vv-color-text-2);
+}
+
+/* Turning all on or off, at the right like a row's control, above the motions. */
+.vv-avatar-motions__all {
+    justify-content: flex-end;
+    margin-bottom: var(--vv-space-s);
+}
+
 /* Reading a motion file: a chip of its own width under the title row. */
 .vv-avatar-motions > .vv-chip {
     align-self: flex-start;
