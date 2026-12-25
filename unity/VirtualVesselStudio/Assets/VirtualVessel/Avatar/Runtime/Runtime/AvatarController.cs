@@ -123,6 +123,8 @@ namespace VirtualVessel.Avatar
             float leftHand = HandShown(_hands.LeftPresence, _body.LeftArmPresence);
             float rightHand = HandShown(_hands.RightPresence, _body.RightArmPresence);
             _withHands.CopyFrom(_body.Current);
+            SeenWrists seen = default;
+            FaceHold hold = default;
             _left.Twist = HandRetargeting.Apply(ArmSide.Left, _hands.LeftPalm, leftHand, _withHands, _left.Twist);
             _right.Twist = HandRetargeting.Apply(ArmSide.Right, _hands.RightPalm, rightHand, _withHands, _right.Twist);
             if (!armsInFront)
@@ -131,14 +133,15 @@ namespace VirtualVessel.Avatar
                 // the resting palm and the wrist is not wrung (7.10).
                 float leftWeight = Tracked(_body.LeftArmPresence);
                 float rightWeight = Tracked(_body.RightArmPresence);
-                _contacts = ArmPlacement.Contacts(_shape, _body.Current, leftWeight, rightWeight, _contacts.Front);
+                seen = SeenWrists.Of(frame, mirror, face.Head);
+                _contacts = ArmPlacement.Contacts(_shape, _body.Current, leftWeight, rightWeight, seen, _contacts.Front);
                 Quaternion torso = _body.Current.TorsoTop;
                 (Quaternion leftPalm, float leftPresence) = ArmContact.RestingPalm(_contacts, true, _hands.LeftPalm, _hands.LeftPresence, torso);
                 (Quaternion rightPalm, float rightPresence) = ArmContact.RestingPalm(_contacts, false, _hands.RightPalm, _hands.RightPresence, torso);
                 _placedTarget.CopyFrom(_body.Current);
                 _left.PlacedTwist = HandRetargeting.Apply(ArmSide.Left, leftPalm, Mathf.Min(leftPresence, HandShown(1f, _body.LeftArmPresence)), _placedTarget, _left.PlacedTwist);
                 _right.PlacedTwist = HandRetargeting.Apply(ArmSide.Right, rightPalm, Mathf.Min(rightPresence, HandShown(1f, _body.RightArmPresence)), _placedTarget, _right.PlacedTwist);
-                ArmPlacement.Place(_shape, _placedTarget, leftWeight, rightWeight, _placedTarget, SeenWrists.Of(frame, mirror, face.Head), _contacts.Front);
+                ArmPlacement.Place(_shape, _placedTarget, leftWeight, rightWeight, _placedTarget, seen, _contacts.Front, out hold);
             }
             else
             {
@@ -158,7 +161,9 @@ namespace VirtualVessel.Avatar
             _right.Thumb.Update(frame == null ? null : FingerRetargeting.ThumbFromIndex(HandRetargeting.PersonHand(frame, ArmSide.Right, mirror), mirror), elapsed);
             if (!armsInFront)
             {
+                // A hand by the face keeps its place there through the hands' turning (7.10).
                 MeetFingertips(frame, elapsed, _placedTarget);
+                ArmPlacement.Hold(_shape, _placedTarget, seen, hold, _placedTarget);
             }
             else
             {
@@ -174,7 +179,7 @@ namespace VirtualVessel.Avatar
             _withHands.CopyFrom(_placedTarget);
 
             Quaternion neck = HeadPose.Neck(_withHands.TorsoTop, face.Head);
-            _clearance.Update(_withHands, neck, face.Head, armsInFront, now);
+            _clearance.Update(_withHands, neck, face.Head, armsInFront, now, hold);
             _steady.Update(_clearance.Current, now);
             BodyTarget body = _steady.Current;
             float amount = IdlePose.Clamp(_idle.Tuning.Breathing);
