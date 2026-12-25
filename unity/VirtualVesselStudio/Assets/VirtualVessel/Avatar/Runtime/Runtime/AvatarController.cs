@@ -134,14 +134,14 @@ namespace VirtualVessel.Avatar
                 float leftWeight = Tracked(_body.LeftArmPresence);
                 float rightWeight = Tracked(_body.RightArmPresence);
                 seen = SeenWrists.Of(frame, mirror, face.Head);
-                _contacts = ArmPlacement.Contacts(_shape, _body.Current, leftWeight, rightWeight, seen, _contacts.Front);
+                _contacts = ArmPlacement.Contacts(_shape, _body.Current, new ArmInput(leftWeight, rightWeight, seen, _contacts.Front));
                 Quaternion torso = _body.Current.TorsoTop;
                 (Quaternion leftPalm, float leftPresence) = ArmContact.RestingPalm(_contacts, true, _hands.LeftPalm, _hands.LeftPresence, torso);
                 (Quaternion rightPalm, float rightPresence) = ArmContact.RestingPalm(_contacts, false, _hands.RightPalm, _hands.RightPresence, torso);
                 _placedTarget.CopyFrom(_body.Current);
                 _left.PlacedTwist = HandRetargeting.Apply(ArmSide.Left, leftPalm, Mathf.Min(leftPresence, HandShown(1f, _body.LeftArmPresence)), _placedTarget, _left.PlacedTwist);
                 _right.PlacedTwist = HandRetargeting.Apply(ArmSide.Right, rightPalm, Mathf.Min(rightPresence, HandShown(1f, _body.RightArmPresence)), _placedTarget, _right.PlacedTwist);
-                ArmPlacement.Place(_shape, _placedTarget, leftWeight, rightWeight, _placedTarget, seen, _contacts.Front, out hold);
+                hold = ArmPlacement.Place(_shape, _placedTarget, new ArmInput(leftWeight, rightWeight, seen, _contacts.Front), _placedTarget).Hold;
             }
             else
             {

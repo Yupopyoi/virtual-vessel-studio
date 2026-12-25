@@ -24,7 +24,7 @@ namespace VirtualVessel.Avatar.Tests
             Assert.That(ArmPlacement.Nearness(person), Is.EqualTo(1f), "In front of the chest.");
             var placed = new BodyTarget();
 
-            ArmPlacement.Apply(shape, pose, 0f, 1f, placed);
+            ArmPlacement.Place(shape, pose, new ArmInput(0f, 1f), placed);
 
             // Across and up and down, the same shares of the width and the torso; in front, in the room for
             // folded forearms, out to the forearm's thickness from the chest's surface.
@@ -42,7 +42,7 @@ namespace VirtualVessel.Avatar.Tests
             BodyTarget pose = Folded(leftForward: 0.4f, rightForward: 0.3f);
             var placed = new BodyTarget();
 
-            ArmContacts contacts = ArmPlacement.Place(shape, pose, 1f, 1f, placed);
+            ArmContacts contacts = ArmPlacement.Place(shape, pose, new ArmInput(1f, 1f), placed).Contacts;
 
             // The chest's front is its depth in front of the shoulders here; behind, the forearm's thickness
             // and a gap out from it; in front, two forearms' thickness and a gap further, as its forearm rises from an elbow nearly as far back.
@@ -53,11 +53,11 @@ namespace VirtualVessel.Avatar.Tests
 
             // Nearly level, the arm in front stays in front.
             BodyTarget level = Folded(leftForward: 0.3f, rightForward: 0.32f);
-            Assert.That(ArmPlacement.Contacts(shape, level, 1f, 1f, new FoldFront(1, false)).Front.Arm, Is.EqualTo(1));
-            Assert.That(ArmPlacement.Contacts(shape, level, 1f, 1f, new FoldFront(-1, false)).Front.Arm, Is.EqualTo(-1));
-            Assert.That(ArmPlacement.Contacts(shape, Folded(leftForward: 0.1f, rightForward: 0.6f), 1f, 1f, new FoldFront(1, false)).Front.Arm, Is.EqualTo(-1), "Clearly behind while folding, it goes behind.");
+            Assert.That(ArmPlacement.Contacts(shape, level, new ArmInput(1f, 1f, last: new FoldFront(1, false))).Front.Arm, Is.EqualTo(1));
+            Assert.That(ArmPlacement.Contacts(shape, level, new ArmInput(1f, 1f, last: new FoldFront(-1, false))).Front.Arm, Is.EqualTo(-1));
+            Assert.That(ArmPlacement.Contacts(shape, Folded(leftForward: 0.1f, rightForward: 0.6f), new ArmInput(1f, 1f, last: new FoldFront(1, false))).Front.Arm, Is.EqualTo(-1), "Clearly behind while folding, it goes behind.");
             Assert.That(contacts.Front.Held, Is.True, "Folded fully.");
-            ArmContacts held = ArmPlacement.Contacts(shape, Folded(leftForward: 0.1f, rightForward: 0.6f), 1f, 1f, contacts.Front);
+            ArmContacts held = ArmPlacement.Contacts(shape, Folded(leftForward: 0.1f, rightForward: 0.6f), new ArmInput(1f, 1f, last: contacts.Front));
             Assert.That(held.Front.Arm, Is.EqualTo(1), "Folded, it stays in front however the depth reads.");
             Assert.That(held.Front.Held, Is.True);
         }
@@ -87,14 +87,14 @@ namespace VirtualVessel.Avatar.Tests
             AvatarBodyShape shape = Shape();
             BodyTarget sideways = Pose(Vector3.right, new Vector3(1f, 0.5f, 0f).normalized);
             var placed = new BodyTarget();
-            ArmPlacement.Apply(shape, sideways, 1f, 1f, placed);
+            ArmPlacement.Place(shape, sideways, new ArmInput(1f, 1f), placed);
             AssertSame(placed[UpperBodyBone.RightUpperArm], sideways[UpperBodyBone.RightUpperArm]);
             AssertSame(placed[UpperBodyBone.RightLowerArm], sideways[UpperBodyBone.RightLowerArm]);
 
             BodyTarget folded = Pose(new Vector3(0f, -0.9f, 0.44f).normalized, new Vector3(-1f, 0.1f, 0.3f).normalized);
-            ArmPlacement.Apply(shape, folded, 1f, 0f, placed);
+            ArmPlacement.Place(shape, folded, new ArmInput(1f, 0f), placed);
             AssertSame(placed[UpperBodyBone.RightLowerArm], folded[UpperBodyBone.RightLowerArm], "Weight 0: the wrist out of the image.");
-            ArmPlacement.Apply(null, folded, 1f, 1f, placed);
+            ArmPlacement.Place(null, folded, new ArmInput(1f, 1f), placed);
             AssertSame(placed[UpperBodyBone.RightLowerArm], folded[UpperBodyBone.RightLowerArm], "No shape.");
         }
 
@@ -106,7 +106,7 @@ namespace VirtualVessel.Avatar.Tests
             Assert.That(ArmPlacement.Nearness(ArmPlacement.PersonWrist(false, Vector3.down, Vector3.down)), Is.EqualTo(1f), "Beside the body.");
             var placed = new BodyTarget();
 
-            ArmPlacement.Apply(shape, hanging, 1f, 1f, placed);
+            ArmPlacement.Place(shape, hanging, new ArmInput(1f, 1f), placed);
 
             AssertSame(placed[UpperBodyBone.RightLowerArm], hanging[UpperBodyBone.RightLowerArm], "Not bent up to the person's share.");
             Assert.That(ArmPlacement.Bent(Vector3.down, Vector3.down), Is.EqualTo(0f));
@@ -137,12 +137,12 @@ namespace VirtualVessel.Avatar.Tests
             Vector3 left = ArmPlacement.PersonWrist(true, new Vector3(0f, -0.9f, 0.44f), new Vector3(0.35f, 0.75f, 0.55f));
             Vector3 right = ArmPlacement.PersonWrist(false, new Vector3(0f, -0.9f, 0.44f), new Vector3(-0.35f, 0.75f, 0.55f));
             Assert.That(ArmPlacement.Together(left, right), Is.EqualTo(1f));
-            Assert.That(ArmPlacement.Contacts(Shape(), pose, 1f, 1f).LeftFolded, Is.EqualTo(0f), "Not folded arms.");
+            Assert.That(ArmPlacement.Contacts(Shape(), pose, new ArmInput(1f, 1f)).LeftFolded, Is.EqualTo(0f), "Not folded arms.");
 
             var byWidth = new BodyTarget();
-            ArmPlacement.Place(Shape(), pose, 1f, 1f, byWidth);
+            ArmPlacement.Place(Shape(), pose, new ArmInput(1f, 1f), byWidth);
             var byPalms = new BodyTarget();
-            ArmPlacement.Place(Shape(palm: 0.1f), pose, 1f, 1f, byPalms);
+            ArmPlacement.Place(Shape(palm: 0.1f), pose, new ArmInput(1f, 1f), byPalms);
 
             float expected = Vector3.Distance(left, right) * 0.1f / 0.29f;
             Assert.That(Vector3.Distance(LeftWrist(byPalms), Wrist(byPalms)), Is.EqualTo(expected).Within(0.005f));
@@ -495,15 +495,15 @@ namespace VirtualVessel.Avatar.Tests
             // arms do; folded arms are not put by the face.
             AvatarBodyShape shape = Shape();
             BodyTarget pose = Folded(leftForward: 0.4f, rightForward: 0.3f);
-            Assert.That(ArmPlacement.Contacts(shape, pose, 1f, 1f, default, default).LeftFolded, Is.GreaterThan(0.99f));
+            Assert.That(ArmPlacement.Contacts(shape, pose, new ArmInput(1f, 1f)).LeftFolded, Is.GreaterThan(0.99f));
 
             var mouth = new NearFace(new Vector2(0.1f, -0.25f), 1.5f, 1f);
-            ArmContacts byFace = ArmPlacement.Contacts(shape, pose, 1f, 1f, new SeenWrists(default, default, null, default, mouth, Quaternion.identity), default);
+            ArmContacts byFace = ArmPlacement.Contacts(shape, pose, new ArmInput(1f, 1f, new SeenWrists(default, default, null, default, mouth, Quaternion.identity)));
             Assert.That(byFace.LeftFolded, Is.EqualTo(0f).Within(1e-5f));
             Assert.That(byFace.RightFolded, Is.EqualTo(0f).Within(1e-5f));
 
             var low = new NearFace(new Vector2(0.1f, -1.5f), 1.5f, 1f);
-            Assert.That(ArmPlacement.Contacts(shape, pose, 1f, 1f, new SeenWrists(default, default, null, default, low, Quaternion.identity), default).LeftFolded, Is.GreaterThan(0.99f), "A hand far below the face, folded as before.");
+            Assert.That(ArmPlacement.Contacts(shape, pose, new ArmInput(1f, 1f, new SeenWrists(default, default, null, default, low, Quaternion.identity))).LeftFolded, Is.GreaterThan(0.99f), "A hand far below the face, folded as before.");
         }
 
         [Test]
@@ -527,7 +527,7 @@ namespace VirtualVessel.Avatar.Tests
             BodyTarget pose = Pose(new Vector3(0.3f, -0.9f, 0.3f).normalized, new Vector3(-0.3f, 0.9f, 0.3f).normalized);
             var placed = new BodyTarget();
             var near = new NearFace(new Vector2(0.45f, -0.1f), 0.6f, 1f);
-            ArmPlacement.Place(shape, pose, 0f, 1f, placed, new SeenWrists(default, default, null, default, near, Quaternion.identity), default);
+            ArmPlacement.Place(shape, pose, new ArmInput(0f, 1f, new SeenWrists(default, default, null, default, near, Quaternion.identity)), placed);
             AvatarFace face = AvatarFace.Of(shape, placed, Quaternion.identity).Value;
             Vector3 palm = Wrist(placed) + (placed[UpperBodyBone.RightHand] * new Vector3(0.06f, 0f, 0f));
             Vector2 offset = new Vector2(palm.x - face.Nose.x, palm.y - face.Nose.y) / face.Width;
@@ -539,8 +539,8 @@ namespace VirtualVessel.Avatar.Tests
 
             var before = new BodyTarget();
             var after = new BodyTarget();
-            ArmPlacement.Place(shape, pose, 0f, 1f, before, new SeenWrists(default, default, null), default);
-            ArmPlacement.Place(shape, pose, 0f, 1f, after, new SeenWrists(default, default, null, default, default, Quaternion.identity), default);
+            ArmPlacement.Place(shape, pose, new ArmInput(0f, 1f, new SeenWrists(default, default, null)), before);
+            ArmPlacement.Place(shape, pose, new ArmInput(0f, 1f, new SeenWrists(default, default, null, default, default, Quaternion.identity)), after);
             AssertSame(after[UpperBodyBone.RightUpperArm], before[UpperBodyBone.RightUpperArm], "Without the face seen, as before.");
             AssertSame(after[UpperBodyBone.RightLowerArm], before[UpperBodyBone.RightLowerArm]);
         }
