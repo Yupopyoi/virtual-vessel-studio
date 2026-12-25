@@ -70,10 +70,10 @@ namespace VirtualVessel.Avatar.Tests
             BodyTarget pose = Pose(new Vector3(0.5f, 0.866f, 0f), new Vector3(-1f, 0f, 0.15f));
             var cleared = new BodyTarget();
 
-            ArmClearance.Apply(shape, pose, Quaternion.identity, Quaternion.identity, default, frontOnly: false, cleared, leftOnFace: 0f, rightOnFace: 1f);
+            ArmClearance.Apply(shape, pose, Quaternion.identity, Quaternion.identity, default, frontOnly: false, cleared, new FaceHold(default, 0f, default, 1f));
             AssertSame(cleared[UpperBodyBone.RightLowerArm], pose[UpperBodyBone.RightLowerArm], "Held on the face, left as placed.");
 
-            ArmClearance.Apply(shape, pose, Quaternion.identity, Quaternion.identity, default, frontOnly: false, cleared, leftOnFace: 1f, rightOnFace: 0.4f);
+            ArmClearance.Apply(shape, pose, Quaternion.identity, Quaternion.identity, default, frontOnly: false, cleared, new FaceHold(default, 1f, default, 0.4f));
             Assert.That(Quaternion.Angle(cleared[UpperBodyBone.RightLowerArm], pose[UpperBodyBone.RightLowerArm]), Is.GreaterThan(1f), "Held less than half, turned out as before.");
         }
 

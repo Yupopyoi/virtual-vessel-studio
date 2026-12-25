@@ -36,7 +36,7 @@ namespace VirtualVessel.Avatar
         /// <param name="hold">How much each hand is held on the face, which it may then lie on (<see cref="ArmClearance.Apply"/>).</param>
         public void Update(BodyTarget tracked, Quaternion neck, Quaternion head, bool frontOnly, double now, FaceHold hold = default)
         {
-            _sides = ArmClearance.Apply(_shape, tracked, neck, head, _sides, frontOnly, _cleared, hold.LeftShare, hold.RightShare);
+            _sides = ArmClearance.Apply(_shape, tracked, neck, head, _sides, frontOnly, _cleared, hold);
             _added.Update(tracked, _cleared, now, Current);
         }
     }

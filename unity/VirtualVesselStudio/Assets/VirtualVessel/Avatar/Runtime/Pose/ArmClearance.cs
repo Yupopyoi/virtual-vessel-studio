@@ -77,11 +77,11 @@ namespace VirtualVessel.Avatar
         /// Only forward, never behind: for a body tracked without depth (2D, tracking detailed design 8.6),
         /// whose arms the user wants always in front of it.
         /// </param>
-        /// <param name="leftOnFace">
-        /// How much the left hand is held on the face (<see cref="FaceHold"/>): from half, its forearm and hand
-        /// are not kept out of the head, so the hand may lie on the face.
+        /// <param name="hold">
+        /// How much each hand is held on the face (<see cref="FacePlacement.Hold"/>): from half, its forearm and
+        /// hand are not kept out of the head, so the hand may lie on the face.
         /// </param>
-        public static ClearanceSides Apply(AvatarBodyShape shape, BodyTarget pose, Quaternion neck, Quaternion head, ClearanceSides previous, bool frontOnly, BodyTarget into, float leftOnFace = 0f, float rightOnFace = 0f)
+        public static ClearanceSides Apply(AvatarBodyShape shape, BodyTarget pose, Quaternion neck, Quaternion head, ClearanceSides previous, bool frontOnly, BodyTarget into, FaceHold hold = default)
         {
             into.CopyFrom(pose);
             if (shape == null)
@@ -90,8 +90,8 @@ namespace VirtualVessel.Avatar
             }
 
             PlacedBody body = Place(shape, into, neck, head, out PoseChain top);
-            (int leftUpper, int leftFore) = ClearArm(shape, body, top, ArmSide.Left, previous.LeftUpper, previous.LeftFore, frontOnly, leftOnFace, into);
-            (int rightUpper, int rightFore) = ClearArm(shape, body, top, ArmSide.Right, previous.RightUpper, previous.RightFore, frontOnly, rightOnFace, into);
+            (int leftUpper, int leftFore) = ClearArm(shape, body, top, ArmSide.Left, previous.LeftUpper, previous.LeftFore, frontOnly, hold.LeftShare, into);
+            (int rightUpper, int rightFore) = ClearArm(shape, body, top, ArmSide.Right, previous.RightUpper, previous.RightFore, frontOnly, hold.RightShare, into);
             PlacedBody hips = PlaceHips(shape);
             int leftHips = ClearHips(shape, hips, top, ArmSide.Left, previous.LeftHips, frontOnly, into);
             int rightHips = ClearHips(shape, hips, top, ArmSide.Right, previous.RightHips, frontOnly, into);
