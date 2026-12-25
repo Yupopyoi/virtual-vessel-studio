@@ -198,6 +198,32 @@ namespace VirtualVessel.Avatar
     }
 
     /// <summary>
+    /// What placing the arms reads besides the pose (<see cref="ArmPlacement.Place"/>): how much of each arm is
+    /// tracked, the wrists the camera saw, and the forearm chosen in front the frame before.
+    /// </summary>
+    public readonly struct ArmInput
+    {
+        /// <param name="leftWeight">How much of the left arm is tracked: its presence, the arm's times the forearm's.</param>
+        public ArmInput(float leftWeight, float rightWeight, SeenWrists seen = default, FoldFront last = default)
+        {
+            LeftWeight = leftWeight;
+            RightWeight = rightWeight;
+            Seen = seen;
+            Last = last;
+        }
+
+        public float LeftWeight { get; }
+
+        public float RightWeight { get; }
+
+        /// <summary>Where the camera saw the wrists, and the hands by the face; none by default.</summary>
+        public SeenWrists Seen { get; }
+
+        /// <summary>The forearm in front the frame before (<see cref="ArmPlacement.Front"/>).</summary>
+        public FoldFront Last { get; }
+    }
+
+    /// <summary>
     /// Where each hand's part nearest the nose goes by the avatar's face (the root's space), and how much it
     /// is put there (avatar detailed design 7.10), for <see cref="ArmPlacement.Hold"/> to keep it there after
     /// the hands turn, and for the clearance to let the hand lie on the face (7.6).
