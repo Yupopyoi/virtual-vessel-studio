@@ -4,8 +4,9 @@ namespace VirtualVessel.Avatar
 {
     /// <summary>
     /// The avatar's face where its head is turned, for putting a hand by it as the person's is by theirs
-    /// (avatar detailed design 7.10): the nose, the head's part (<see cref="AvatarBodyShape.Head"/>) turned
-    /// with the head, and how wide the face is between where a person's ears would be. In the root's space.
+    /// (avatar detailed design 7.10): the nose, the face's part (<see cref="AvatarBodyShape.Face"/>, the
+    /// head's without the hair that sways) turned with the head, and how wide the face is between where a
+    /// person's ears would be. In the root's space.
     /// </summary>
     public readonly struct AvatarFace
     {
@@ -26,31 +27,32 @@ namespace VirtualVessel.Avatar
 
         public Vector3 Nose { get; }
 
-        /// <summary>The middle of the head's part.</summary>
+        /// <summary>The middle of the face's part.</summary>
         public Vector3 Center { get; }
 
-        /// <summary>The head's rotation, which turns the head's part.</summary>
+        /// <summary>The head's rotation, which turns the face's part.</summary>
         public Quaternion Head { get; }
 
-        /// <summary>The head's part's half sizes along the head's own axes.</summary>
+        /// <summary>The face's part's half sizes along the head's own axes.</summary>
         public Vector3 Radii { get; }
 
         /// <summary>
         /// The face's width between where a person's ears would be, the unit <see cref="NearFace"/> measures
-        /// in: of the head's part's width, or its height where that is less. Hair that hangs out to the sides,
-        /// as twin braids, widened one model's part to 1.3 times its height, and put a palm seen on the cheek
-        /// beside the face (2026-12-25).
+        /// in: of the face's part's width, or its height where that is less. Hair that hangs out to the sides,
+        /// as twin braids, widened one model's head part to 1.3 times its height, and put a palm seen on the
+        /// cheek beside the face (2026-12-25); the face's part leaves out hair that sways, and the height
+        /// still bounds hair that does not.
         /// </summary>
         public float Width => 2f * Mathf.Min(Radii.x, Radii.y) * EarShare;
 
         /// <summary>
         /// The face of an avatar of <paramref name="shape"/> in <paramref name="pose"/> with its head turned
         /// to <paramref name="head"/> (the root's space), the neck between as the rig turns it
-        /// (<see cref="HeadPose.Neck"/>); null without the hips, the head, or the head's part measured. Pure.
+        /// (<see cref="HeadPose.Neck"/>); null without the hips, the head, or the face's part measured. Pure.
         /// </summary>
         public static AvatarFace? Of(AvatarBodyShape shape, BodyTarget pose, Quaternion head)
         {
-            if (shape == null || !shape.Has(AvatarBone.Hips) || !shape.Has(AvatarBone.Head) || shape.Head.Radii.x <= 0f || shape.Head.Radii.y <= 0f)
+            if (shape == null || !shape.Has(AvatarBone.Hips) || !shape.Has(AvatarBone.Head) || shape.Face.Radii.x <= 0f || shape.Face.Radii.y <= 0f)
             {
                 return null;
             }
@@ -62,7 +64,7 @@ namespace VirtualVessel.Avatar
             chain = chain.Then(shape, AvatarBone.Neck, HeadPose.Neck(pose.TorsoTop, head));
             chain = chain.Then(shape, AvatarBone.Head, head);
             Vector3 rest = shape.Rest(AvatarBone.Head);
-            PartShape part = shape.Head;
+            PartShape part = shape.Face;
             var nose = new Vector3(0f, NoseHeight(shape) - rest.y, part.Center.z + part.Radii.z);
             return new AvatarFace(chain.At + (head * nose), chain.At + (head * part.Center), head, part.Radii);
         }

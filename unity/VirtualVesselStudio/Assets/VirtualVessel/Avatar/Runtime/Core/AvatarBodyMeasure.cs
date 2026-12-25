@@ -78,12 +78,15 @@ namespace VirtualVessel.Avatar
                 points[bone] = new List<Vector3>();
             }
 
+            // The head's points that no swaying bone moves: the face and skull without the hair that sways.
+            var still = new List<Vector3>();
+
             Matrix4x4 toRoot = root.worldToLocalMatrix;
             foreach (SkinnedMeshRenderer renderer in root.GetComponentsInChildren<SkinnedMeshRenderer>(true))
             {
                 if (counts == null || counts(renderer))
                 {
-                    AddSkinned(renderer, groups, sways, toRoot, points);
+                    AddSkinned(renderer, groups, sways, toRoot, points, still);
                 }
             }
 
@@ -91,12 +94,17 @@ namespace VirtualVessel.Avatar
             {
                 Renderer renderer = filter.GetComponent<Renderer>();
                 bool counted = counts == null || (renderer != null && counts(renderer));
-                if (counted && filter.sharedMesh != null && Group(filter.transform, groups, sways) is AvatarBone bone && points.ContainsKey(bone))
+                if (counted && filter.sharedMesh != null && Group(filter.transform, groups, sways, out bool swaying) is AvatarBone bone && points.ContainsKey(bone))
                 {
                     Matrix4x4 toRootSpace = toRoot * filter.transform.localToWorldMatrix;
                     foreach (Vector3 vertex in filter.sharedMesh.vertices)
                     {
-                        points[bone].Add(toRootSpace.MultiplyPoint3x4(vertex));
+                        Vector3 point = toRootSpace.MultiplyPoint3x4(vertex);
+                        points[bone].Add(point);
+                        if (bone == AvatarBone.Head && !swaying)
+                        {
+                            still.Add(point);
+                        }
                     }
                 }
             }
@@ -107,10 +115,10 @@ namespace VirtualVessel.Avatar
                 found[pair.Key] = pair.Value;
             }
 
-            return AvatarBodyShape.Measure(rest, has, found);
+            return AvatarBodyShape.Measure(rest, has, found, still);
         }
 
-        private static void AddSkinned(SkinnedMeshRenderer renderer, Dictionary<Transform, AvatarBone> groups, Func<Transform, bool> sways, Matrix4x4 toRoot, Dictionary<AvatarBone, List<Vector3>> points)
+        private static void AddSkinned(SkinnedMeshRenderer renderer, Dictionary<Transform, AvatarBone> groups, Func<Transform, bool> sways, Matrix4x4 toRoot, Dictionary<AvatarBone, List<Vector3>> points, List<Vector3> still)
         {
             Mesh mesh = renderer.sharedMesh;
             Transform[] bones = renderer.bones;
@@ -122,11 +130,14 @@ namespace VirtualVessel.Avatar
             // Per bone, once: the group it belongs to and the matrix from the mesh's bind space to the root's.
             Matrix4x4[] bindposes = mesh.bindposes;
             var boneGroups = new AvatarBone?[bones.Length];
+            var boneSways = new bool[bones.Length];
             var toRootSpace = new Matrix4x4[bones.Length];
             bool any = false;
             for (int i = 0; i < bones.Length && i < bindposes.Length; i++)
             {
-                boneGroups[i] = bones[i] != null && Group(bones[i], groups, sways) is AvatarBone group && points.ContainsKey(group) ? group : (AvatarBone?)null;
+                bool swaying = false;
+                boneGroups[i] = bones[i] != null && Group(bones[i], groups, sways, out swaying) is AvatarBone group && points.ContainsKey(group) ? group : (AvatarBone?)null;
+                boneSways[i] = swaying;
                 if (boneGroups[i] != null)
                 {
                     toRootSpace[i] = toRoot * bones[i].localToWorldMatrix * bindposes[i];
@@ -147,7 +158,12 @@ namespace VirtualVessel.Avatar
                 int strongest = Strongest(weights[v]);
                 if (strongest < boneGroups.Length && boneGroups[strongest] is AvatarBone bone)
                 {
-                    points[bone].Add(toRootSpace[strongest].MultiplyPoint3x4(vertices[v]));
+                    Vector3 point = toRootSpace[strongest].MultiplyPoint3x4(vertices[v]);
+                    points[bone].Add(point);
+                    if (bone == AvatarBone.Head && !boneSways[strongest])
+                    {
+                        still.Add(point);
+                    }
                 }
             }
         }
@@ -187,14 +203,14 @@ namespace VirtualVessel.Avatar
             return weight.weight3 > most ? weight.boneIndex3 : index;
         }
 
-        /// <summary>The group of the nearest humanoid bone <paramref name="transform"/> is or hangs from; null for none.</summary>
         /// <summary>
         /// The group of the first humanoid bone <paramref name="transform"/> is or hangs from; null for none, or
-        /// for a part of the torso or hips reached through a bone that <paramref name="sways"/>.
+        /// for a part of the torso or hips reached through a bone that <paramref name="sways"/>; and whether a
+        /// bone on the way there sways (<paramref name="swaying"/>).
         /// </summary>
-        private static AvatarBone? Group(Transform transform, Dictionary<Transform, AvatarBone> groups, Func<Transform, bool> sways)
+        private static AvatarBone? Group(Transform transform, Dictionary<Transform, AvatarBone> groups, Func<Transform, bool> sways, out bool swaying)
         {
-            bool swaying = false;
+            swaying = false;
             for (Transform current = transform; current != null; current = current.parent)
             {
                 if (groups.TryGetValue(current, out AvatarBone bone))
