@@ -92,6 +92,9 @@ namespace VirtualVessel.UI.Tests
             Assert.That(_avatars.Imported, Is.EqualTo(new[] { "C:\\models\\a.vrm" }));
             Assert.That(card.Choice.value, Is.EqualTo("a"), "The first avatar is put into use.");
             Assert.That(card.License.Query<Label>(className: AvatarCard.LicenseLineClass).ToList().Select(l => l.text), Does.Contain("Author A"));
+            Assert.That(card.LicenseGroup.Collapsible, Is.True, "The terms fold (user's decision, 2026-12-26).");
+            Assert.That(card.LicenseGroup.Expanded, Is.True, "Open at first, as they are what to check.");
+            Assert.That(card.License.resolvedStyle.display, Is.EqualTo(DisplayStyle.Flex));
         }
 
         [UnityTest]

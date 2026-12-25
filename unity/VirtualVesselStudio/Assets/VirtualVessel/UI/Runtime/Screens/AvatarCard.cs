@@ -168,6 +168,9 @@ namespace VirtualVessel.UI.Screens
         public const string LicenseClass = UssClass + "__license";
         public const string LicenseLineClass = UssClass + "__license-line";
 
+        /// <summary>The folding group of the terms, set apart from the rows above it.</summary>
+        public const string LicenseGroupClass = UssClass + "__license-group";
+
         /// <summary>The two register buttons, one above the other: side by side they overflowed the 260px control (user's report, 2026-11-22).</summary>
         public const string RegisterButtonsClass = UssClass + "__register-buttons";
 
@@ -276,10 +279,15 @@ namespace VirtualVessel.UI.Screens
             RemoveButton.clicked += () => _ = RemoveAsync();
             card.Add(Ui.ControlRow(AvatarStrings.Remove, RemoveButton, helpKey: AvatarStrings.RemoveHelp));
 
-            card.Add(Ui.Text(AvatarStrings.LicenseTitle, "vv-bold", LicenseClass + "-title"));
+            // The terms fold, as they are long, and start open, as they are what the user must check
+            // (user's decision, 2026-12-26).
+            LicenseGroup = Ui.Card(AvatarStrings.LicenseTitle, alternate: true, collapsible: true);
+            LicenseGroup.AddToClassList(LicenseGroupClass);
+            LicenseGroup.Expanded = true;
             _license = new VisualElement();
             _license.AddToClassList(LicenseClass);
-            card.Add(_license);
+            LicenseGroup.Add(_license);
+            card.Add(LicenseGroup);
 
             PanelLifetime.WhileAttached(this, services => Attach(services));
         }
@@ -320,6 +328,9 @@ namespace VirtualVessel.UI.Screens
 
         /// <summary>The terms shown for the avatar in use, for tests.</summary>
         public VisualElement License => _license;
+
+        /// <summary>The folding group holding the terms, open at first.</summary>
+        public Card LicenseGroup { get; }
 
         /// <summary>The chip and the explanation for a state: shape, color, and text together (design-system.md 3.4). Pure.</summary>
         public static (StatusKind Kind, string StateKey, string ProblemKey) Describe(AvatarState state, AvatarProblem problem)

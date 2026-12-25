@@ -511,10 +511,9 @@
     margin-top: var(--vv-space-s);
 }
 
-/* L above the terms, as a part of its own after unregistering (user's report, 2026-12-01). */
-.vv-avatar-card__license-title {
+/* L above the terms, as a part of its own after unregistering (user's report, 2026-12-01); they fold (setup.md 5). */
+.vv-avatar-card__license-group {
     margin-top: var(--vv-space-l);
-    color: var(--vv-color-text);
 }
 
 .vv-avatar-card__license-line {
