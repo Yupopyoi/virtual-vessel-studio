@@ -57,12 +57,9 @@ namespace VirtualVessel.Avatar
                 return null;
             }
 
-            var chain = new PoseChain(shape.Rest(AvatarBone.Hips));
-            chain = chain.Then(shape, AvatarBone.Spine, pose[UpperBodyBone.Spine]);
-            chain = chain.Then(shape, AvatarBone.Chest, pose[UpperBodyBone.Chest]);
-            chain = chain.Then(shape, AvatarBone.UpperChest, pose[UpperBodyBone.UpperChest]);
-            chain = chain.Then(shape, AvatarBone.Neck, HeadPose.Neck(pose.TorsoTop, head));
-            chain = chain.Then(shape, AvatarBone.Head, head);
+            PoseChain chain = PoseChain.TorsoTop(shape, pose)
+                .Then(shape, AvatarBone.Neck, HeadPose.Neck(pose.TorsoTop, head))
+                .Then(shape, AvatarBone.Head, head);
             Vector3 rest = shape.Rest(AvatarBone.Head);
             PartShape part = shape.Face;
             var nose = new Vector3(0f, NoseHeight(shape) - rest.y, part.Center.z + part.Radii.z);

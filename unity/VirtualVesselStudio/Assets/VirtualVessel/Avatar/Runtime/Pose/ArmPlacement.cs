@@ -292,8 +292,8 @@ namespace VirtualVessel.Avatar
                 // Held by the face as far apart as they were moved, not back into each other; a hand held by
                 // the face beside one that is not goes back by it (Hold).
                 hold = new FaceHold(hold.Left + (m.Torso * (leftByFace - leftPlaced)), hold.LeftShare, hold.Right + (m.Torso * (rightByFace - rightPlaced)), hold.RightShare);
-                Vector3 leftHint = ElbowToward(m.LeftShoulder, m.Middle + (m.Torso * leftAt), m.Torso * m.LeftArm.Lower, ForearmOf(shape, ArmSide.Left), into[UpperBodyBone.LeftUpperArm] * PoseRetargeting.RestDirection(true));
-                Vector3 rightHint = ElbowToward(m.RightShoulder, m.Middle + (m.Torso * rightAt), m.Torso * m.RightArm.Lower, ForearmOf(shape, ArmSide.Right), into[UpperBodyBone.RightUpperArm] * PoseRetargeting.RestDirection(false));
+                Vector3 leftHint = ElbowToward(m.LeftShoulder, m.Middle + (m.Torso * leftAt), m.Torso * m.LeftArm.Lower, RestArm(shape, ArmSide.Left).Lower.magnitude, into[UpperBodyBone.LeftUpperArm] * PoseRetargeting.RestDirection(true));
+                Vector3 rightHint = ElbowToward(m.RightShoulder, m.Middle + (m.Torso * rightAt), m.Torso * m.RightArm.Lower, RestArm(shape, ArmSide.Right).Lower.magnitude, into[UpperBodyBone.RightUpperArm] * PoseRetargeting.RestDirection(false));
                 ReachArm(shape, ArmSide.Left, m.LeftShoulder, m.Middle, m.Torso, new Aim(leftAt, leftHint, together), into, into);
                 ReachArm(shape, ArmSide.Right, m.RightShoulder, m.Middle, m.Torso, new Aim(rightAt, rightHint, together), into, into);
                 into[UpperBodyBone.LeftHand] = Quaternion.Slerp(into[UpperBodyBone.LeftHand], m.LeftHand, together);
@@ -356,10 +356,7 @@ namespace VirtualVessel.Avatar
                 return;
             }
 
-            var top = new PoseChain(shape.Rest(AvatarBone.Hips));
-            top = top.Then(shape, AvatarBone.Spine, pose[UpperBodyBone.Spine]);
-            top = top.Then(shape, AvatarBone.Chest, pose[UpperBodyBone.Chest]);
-            top = top.Then(shape, AvatarBone.UpperChest, pose[UpperBodyBone.UpperChest]);
+            PoseChain top = PoseChain.TorsoTop(shape, pose);
             MoveWrist(shape, top, ArmSide.Left, leftBy, into);
             MoveWrist(shape, top, ArmSide.Right, rightBy, into);
         }
@@ -372,8 +369,7 @@ namespace VirtualVessel.Avatar
             }
 
             Vector3 shoulder = Shoulder(shape, top, side, into);
-            Vector3 upperRest = shape.Rest(side.LowerArmBone) - shape.Rest(side.UpperArmBone);
-            Vector3 lowerRest = shape.Rest(side.HandBone) - shape.Rest(side.LowerArmBone);
+            (Vector3 upperRest, Vector3 lowerRest) = RestArm(shape, side);
             Vector3 upperNow = into[side.UpperArm] * upperRest;
             Vector3 lowerNow = into[side.LowerArm] * lowerRest;
             Vector3 wrist = shoulder + upperNow + lowerNow;
@@ -399,10 +395,7 @@ namespace VirtualVessel.Avatar
                 return null;
             }
 
-            var top = new PoseChain(shape.Rest(AvatarBone.Hips));
-            top = top.Then(shape, AvatarBone.Spine, pose[UpperBodyBone.Spine]);
-            top = top.Then(shape, AvatarBone.Chest, pose[UpperBodyBone.Chest]);
-            top = top.Then(shape, AvatarBone.UpperChest, pose[UpperBodyBone.UpperChest]);
+            PoseChain top = PoseChain.TorsoTop(shape, pose);
             Vector3 left = Shoulder(shape, top, ArmSide.Left, pose);
             Vector3 right = Shoulder(shape, top, ArmSide.Right, pose);
             Quaternion torso = pose.TorsoTop;
@@ -608,9 +601,11 @@ namespace VirtualVessel.Avatar
             return along.sqrMagnitude < 1e-10f || Vector3.Cross(hint, along).sqrMagnitude < 1e-6f * hint.sqrMagnitude * along.sqrMagnitude ? fallback : hint;
         }
 
-        private static float ForearmOf(AvatarBodyShape shape, ArmSide side)
+        // The upper arm and the forearm in the reference pose, from the shoulder joint to the elbow and on to
+        // the wrist.
+        private static (Vector3 Upper, Vector3 Lower) RestArm(AvatarBodyShape shape, ArmSide side)
         {
-            return (shape.Rest(side.HandBone) - shape.Rest(side.LowerArmBone)).magnitude;
+            return (shape.Rest(side.LowerArmBone) - shape.Rest(side.UpperArmBone), shape.Rest(side.HandBone) - shape.Rest(side.LowerArmBone));
         }
 
         /// <summary>
@@ -790,8 +785,7 @@ namespace VirtualVessel.Avatar
             (Vector3 partTarget, float share) = FacePalm(near, face, wrist + palm + reach, margin, touching);
             Vector3 palmTarget = partTarget - reach;
             Vector3 shoulder = side.IsLeft ? m.LeftShoulder : m.RightShoulder;
-            Vector3 upperRest = shape.Rest(side.LowerArmBone) - shape.Rest(side.UpperArmBone);
-            Vector3 lowerRest = shape.Rest(side.HandBone) - shape.Rest(side.LowerArmBone);
+            (Vector3 upperRest, Vector3 lowerRest) = RestArm(shape, side);
             Vector3 hint = pose[side.UpperArm] * PoseRetargeting.RestDirection(side.IsLeft);
             if (Reach(shoulder, palmTarget - palm, upperRest.magnitude, lowerRest.magnitude, hint) is (Vector3 _, Vector3 lower))
             {
@@ -938,8 +932,7 @@ namespace VirtualVessel.Avatar
         // Where the avatar's wrist is in pose (meters, in the torso's frame from the shoulders' middle).
         private static Vector3 WristAt(AvatarBodyShape shape, ArmSide side, Vector3 shoulder, Vector3 middle, Quaternion torso, BodyTarget pose)
         {
-            Vector3 upperRest = shape.Rest(side.LowerArmBone) - shape.Rest(side.UpperArmBone);
-            Vector3 lowerRest = shape.Rest(side.HandBone) - shape.Rest(side.LowerArmBone);
+            (Vector3 upperRest, Vector3 lowerRest) = RestArm(shape, side);
             Vector3 wrist = shoulder + (pose[side.UpperArm] * upperRest) + (pose[side.LowerArm] * lowerRest);
             return Quaternion.Inverse(torso) * (wrist - middle);
         }
@@ -952,8 +945,7 @@ namespace VirtualVessel.Avatar
             }
 
             float share = a.Share;
-            Vector3 upperRest = shape.Rest(side.LowerArmBone) - shape.Rest(side.UpperArmBone);
-            Vector3 lowerRest = shape.Rest(side.HandBone) - shape.Rest(side.LowerArmBone);
+            (Vector3 upperRest, Vector3 lowerRest) = RestArm(shape, side);
             if (!(Reach(shoulder, middle + (torso * a.Mapped), upperRest.magnitude, lowerRest.magnitude, a.Hint) is (Vector3 upper, Vector3 lower) reached))
             {
                 return;

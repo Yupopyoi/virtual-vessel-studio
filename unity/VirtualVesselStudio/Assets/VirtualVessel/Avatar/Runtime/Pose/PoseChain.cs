@@ -27,6 +27,18 @@ namespace VirtualVessel.Avatar
 
         public Quaternion Rotation { get; }
 
+        /// <summary>
+        /// The walk from the hips up the spine, the chest, and the upper chest, each turned as in
+        /// <paramref name="pose"/>: the torso's top, where the neck and the shoulders go on from.
+        /// </summary>
+        public static PoseChain TorsoTop(AvatarBodyShape shape, BodyTarget pose)
+        {
+            return new PoseChain(shape.Rest(AvatarBone.Hips))
+                .Then(shape, AvatarBone.Spine, pose[UpperBodyBone.Spine])
+                .Then(shape, AvatarBone.Chest, pose[UpperBodyBone.Chest])
+                .Then(shape, AvatarBone.UpperChest, pose[UpperBodyBone.UpperChest]);
+        }
+
         /// <summary>The next bone on <paramref name="rotation"/>; the same place when the model lacks it.</summary>
         public PoseChain Then(AvatarBodyShape shape, AvatarBone bone, Quaternion rotation)
         {
