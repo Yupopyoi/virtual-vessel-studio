@@ -762,7 +762,7 @@ A development tool that writes the real UI's screens to PNG for the visual revie
 | `fontSet` | `NotoSans` | |
 | `developerMode` | `false` | |
 | `lastScreen` | `live` | |
-| `lastSetupPage` | none (the first page) | The page last opened on the settings screen (`video`, `audio`, `avatar`, `output`, `app`) |
+| `lastSetupPage` | none (the first page) | The page last opened on the settings screen (`quick`, `video`, `audio`, `avatar`, `motions`, `output`, `app`) |
 | `noticeLevel` | `all` | Which notices show (7.8.1): `all`, `warnings`, `errors`. An unknown value is `all`, with a Warning logged |
 | `stageViewInvertX`, `stageViewInvertY` | false | Whether a drag in the stage view turns it the other way, left-right and up-down (UI `setup.md` 15.2). People find different directions natural (user's request, 2026-11-22) |
 

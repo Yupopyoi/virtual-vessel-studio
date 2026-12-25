@@ -4,7 +4,7 @@
 
 The screen for preparing devices and settings before streaming. It also shows the credits of the software in use.
 
-It has the capture Cards, the audio Card (chapter 11), the voice conversion Cards (chapter 13, being designed), the tracking Card, the avatar Card, the face tuning Card (chapter 9), the recording Card (chapter 10), the app settings Card (UI foundation detailed design 7.7), and the two credits Cards (chapter 8). Other settings are added with their features.
+It has the quick settings Card (chapter 16), the capture Cards, the audio Card (chapter 11), the voice conversion Cards (chapter 13, being designed), the tracking Card, the avatar Card, the desktop mascot Card (desktop mascot detailed design), the automatic motions Card (chapter 17), the face tuning Card (chapter 9), the recording Card (chapter 10), the app settings Card (UI foundation detailed design 7.7), and the two credits Cards (chapter 8). Other settings are added with their features.
 
 - The screen is named "Settings" (Japanese 設定) in the navigation and its heading, since it holds the app settings and the credits as well as device setup.
 - Its identifier (`setup`), its string keys (`nav.setup`, `setup.*`), and its name in the documents (the setup screen) stay. The identifier is saved as `lastScreen` in `ui-settings.json`, so changing it would lose the screen to return to.
@@ -15,17 +15,19 @@ The Cards are divided into pages by subject, switched by Tabs at the top of the 
 
 | Page | Key | Cards |
 |---|---|---|
+| Quick settings | `setup.page.quick` | Frequently used (chapter 16; without avatars and tracking, the line "Avatars and tracking are not available.") |
 | Video | `setup.page.video` | Capture (game screen, sub monitor) |
 | Audio | `setup.page.audio` | Audio (chapter 11; without audio, the line "Audio is not available."), BGM, sound effects (chapter 14), voice conversion (chapter 13) |
-| Avatar | `setup.page.avatar` | Avatar (chapter 5), tracking (chapter 4), face tuning (chapter 9; only when avatars are available), lighting (chapter 15; only with Stage) |
+| Avatar | `setup.page.avatar` | Avatar (chapter 5), desktop mascot (desktop mascot detailed design; only on a PC that can show it), tracking (chapter 4), face tuning (chapter 9; only when avatars are available), lighting (chapter 15; only with Stage) |
+| Automatic motions | `setup.page.motions` | Automatic motions (chapter 17; without them, the line "Automatic motions are not available.") |
 | Streaming and recording | `setup.page.output` | Recording (chapter 10; without recording, the line "Recording is not available."), streaming (chapter 12) |
 | App | `setup.page.app` | App settings, credits and licenses (chapter 8) |
 
-- The page last opened is saved as `lastSetupPage` in `ui-settings.json` and opens next time (UI foundation detailed design 8.1). A value not known opens the first page.
+- The page last opened is saved as `lastSetupPage` in `ui-settings.json` and opens next time (UI foundation detailed design 8.1). A value not known opens the first page, and so does nothing saved: the quick settings open first, and a page saved before they came (such as `video`) still opens that page (2026-12-26).
 - Each page starts with links to its Cards (Page Index, `components.md` 3.29) (user's request, 2026-11-22).
 - All pages are built, and only the open one shows. Switching pages loses no Card's state.
 - The tracking camera has no capture Card; it is chosen in the tracking Card.
-- Cards mostly do not collapse. With pages, closing them to keep the screen short is no longer needed. A Card of settings used seldom (such as detailed ones) may, on any page, be a collapsible Card (`components.md` 3.10) that starts closed (user decision, 2026-11-03). As an exception, the BGM and the sound effects Cards (section 14) are collapsible Cards that start open, as they are used often but their lists grow long (user decision, 2026-11-20).
+- Cards mostly do not collapse. With pages, closing them to keep the screen short is no longer needed. A Card of settings used seldom (such as detailed ones) may, on any page, be a collapsible Card (`components.md` 3.10) that starts closed (user decision, 2026-11-03). As an exception, the BGM and the sound effects Cards (section 14) are collapsible Cards that start open, as they are used often but their lists grow long (user decision, 2026-11-20). The list of automatic motions (chapter 17) is one collapsible Card that starts closed, and the avatar's terms of use (chapter 5) a collapsible Card that starts open (user decision, 2026-12-26).
 - The state (Status Indicator) sits at the right end of the Card's title band. The explanation of a problem comes first in the body.
 - Every setting is explained in a Help Hint after its name (`components.md` 3.28), not in lines under the row; with no first-run guide, these hints are where the settings are explained (decision record `setup-guidance.md`). Only a note for a situation goes under a row, such as "rtmp:// is not encrypted" or "this PC's GPU has no AV1". A table's columns have the hints after their headings. The texts are in the string tables (keys ending in `.help`); the Japanese is proofread by the user (2026-11-22).
 
@@ -60,6 +62,7 @@ Shows `ITrackingSource` (Tracking) and the tracking camera (Capture's `camera`) 
 | Video | An image (256×144, fit to 16:9) with points and bones over it | The camera image with the tracked body points and bones and hand points and fingers drawn over it. Points in `Primary` and bones in `Accent Line`, each with an `On Accent` outline so they show on bright and dark images alike. Redrawn about every 33 ms. Never on the stream |
 | Detected | Description (Text 2) | A mark and a word per part: "Face ✓   Body ✓   Left hand –   Right hand ✓". ✓ tracked, – lost, × disabled; never color alone. Hidden while stopped |
 | Load | Description (monospace, Text 2) | Every second: "App 60 fps · Tracking 30/s · CPU 12% · GPU 8% · Avatar shake 0.4 mm". CPU is this application's share of all cores; GPU is the share of a frame the GPU spent on this application's work (Unity's FrameTimingManager; "—" where unknown). System-wide GPU usage cannot be read from Unity and is not shown. The shake is the avatar's most shaking part over the last second ("—" without an avatar; avatar detailed design 11), to check how much the avatar shakes while the user holds still; each part is on the diagnostics screen |
+| Avatar motion | Segmented (Tracking, Automatic) | What moves the avatar (avatar detailed design 7.12). With Automatic, the avatar moves by the added motions (chapter 17), and the camera and tracking stop. Turning Track on goes back to Tracking. Only when avatars are available |
 | Track | Toggle | On starts tracking (opening the camera), off stops it. Whether it was on is saved and restored at the next start |
 | Mirror | Toggle | On by default. Flips the camera image and points left to right, like a mirror. The avatar follows the same setting (Tracking detailed design chapter 10) |
 | What moves | Segmented (Upper body, Full body (soon)) | The upper body. Full body cannot be chosen yet; it is shown in the disabled color so users know it is coming (Tracking detailed design 6.5, `components.md` 3.18). Japanese: 上半身, 全身（準備中） |
@@ -98,14 +101,13 @@ Shows `IAvatarService` (Avatar) directly (Avatar detailed design 5.1, 6.2, 6.4).
 | Avatar to use | Dropdown | "None" first, then the registered avatars' names. One that cannot be loaded is "Avatar that cannot be loaded". Choosing loads and swaps at once |
 | Format | Description (Text 2) | "VRM 1.0". VRM 0.x is "VRM 0.x (converted to 1.0 when loaded)". An avatar registered from a unitypackage is "unitypackage". An MMD model (zip) is "PMX 2.0" and so on. "—" when none |
 | Outfits | Row "Outfits" (Help Hint) with Button "Add outfit", and a row per outfit | Only for avatars registered from a unitypackage (5.3) |
-| Motions | Row "Motions" (Help Hint) with Button "Add motion", and a row per motion | For every avatar. Motions are shared by the whole app (5.4) |
 | Body motion | Heading "Body motion" (Help Hint), Sliders "Breathing", "Weight shift", and "Hips follow" (0% to 200% in steps of 10, 100% by default; each with a Help Hint) | Shown for every avatar. Sets the amount of each small movement of standing still (Avatar detailed design 7.9; user's decision, 2026-12-08). At 0% that movement stops. Takes effect at once and is saved in the avatar's avatar-profile.json. First in "Advanced settings" |
 | Sway | Heading "Sway" (Help Hint), Sliders "Softness" and "Weight" (-100 to +100 in steps of 10; the middle keeps the author's values) | Shown only when the avatar in use has secondary motion (VRM and unitypackage alike). Takes effect at once and is saved in the avatar's avatar-profile.json (VRChat avatar import detailed design 6.11). Softness: further right sways more easily and longer, further left is stiffer and settles sooner. Weight: further right hangs down more (user's decision, 2026-11-29). Below them, when the avatar has two parts or more: Select "Part" (Help Hint; the parts by their bones' names, not translated), Sliders "Softness" and "Weight" for that part (added to the whole), and Button "Reset part" (enabled only when the part has a change). One part at a time keeps the card short on models with many parts (user's decision, 2026-12-06) |
 | Expressions | Heading "Expressions" (Help Hint), a Dropdown per row: "Joy", "Anger", "Sadness", "Surprise" | Shown only for an avatar registered from a unitypackage that has animations moving face shapes. The choices are "None" first, then the animations' names (as their authors wrote them; not translated). At first, the one guessed from the names. Takes effect at once and is saved in the avatar's avatar-profile.json |
 | Look | Heading "Look" (Help Hint), Dropdowns "Material" and "Shader", Sliders "Shadow strength", "Outline width", and "Rim light" (0 to 100% in steps of 5), Button "Back to automatic" | Shown only for an avatar registered from a unitypackage. Material names are the author's (not translated). The shaders are Toon (lilToon), Realistic (Lit), Light shading (Simple Lit), and No shading (Unlit); the image and color carry over to each. The three sliders show only for Toon. "Back to automatic" works only when that material was changed. Takes effect at once and is saved in the avatar's avatar-profile.json (VRChat avatar import detailed design 7). Changing colors comes in a later version |
 | Shown parts | Heading "Shown parts" (Help Hint), a name and a Switch per mesh | Shown only for an avatar registered from a unitypackage. Names are the author's. At first as the prefab shows them; ones the prefab hides can be shown too. Takes effect at once and is saved |
 | Unregister | Button (Danger) "Unregister" | Unregisters the avatar in use, after a Danger confirmation dialog ("The copy of the model in this app is deleted. Your original file is kept."). Under the body, the dialog shows the avatar's thumbnail (when it has one) and its name in one row (user's report, 2026-11-29) |
-| Terms of use (set by the model's author) | Rows of name and value (values in Text 2) | Model name, authors, who may use it as an avatar, commercial use, excessive violence, excessive sexual content, political or religious use, antisocial or hateful content, credit, redistribution, modification, (VRM 0.x only) the license name, the license URL, and other terms' URLs. Conditions the file does not state say "Not stated". Only `https` URLs get an "Open" button beside them, which opens the browser only when pressed |
+| Terms of use (set by the model's author) | A collapsible Card, open at first (user decision, 2026-12-26), with rows of name and value (values in Text 2) | Model name, authors, who may use it as an avatar, commercial use, excessive violence, excessive sexual content, political or religious use, antisocial or hateful content, credit, redistribution, modification, (VRM 0.x only) the license name, the license URL, and other terms' URLs. Conditions the file does not state say "Not stated". Only `https` URLs get an "Open" button beside them, which opens the browser only when pressed |
 
 Body motion, Sway, Expressions, Look, and Shown parts sit in a collapsible Card "Advanced settings" inside the avatar Card, closed at first (user's decision, 2026-12-01). Every avatar has body motion, so "Advanced settings" always shows while an avatar is in use, and does not show without one (2026-12-08).
 
@@ -157,15 +159,7 @@ The screen of the separately sold outfits detailed design (`avatar-outfits.md`).
 
 ### 5.4 Motion Section
 
-The screen for the motions the automatic motion plays (Avatar detailed design 6.9, 7.12). Motions belong to the whole app rather than to an avatar, but choosing "Automatic" is a setting of how the avatar moves, so the section sits below the outfits. The text is a draft awaiting the user's proofreading.
-
-- "Add motion" opens a file dialog offering VMD, VRMA, zip, and unitypackage only ("Choose a motion file", file type "Motions (VMD, VRMA, zip, unitypackage)").
-- A confirmation ("Add the motions?") comes before adding. The body is "Adds {count} motions." with a reminder to check the author's terms of use, because motion files do not state their conditions of use. When some files cannot be read, their count follows (such as camera-only or face-only motions). When the zip has files that look like terms of use (such as a readme), their names are listed. The action button is "Add".
-- While the file is read, a Chip (Idle "Reading the motions") shows under the title row (for the same reason as the outfits).
-- With no motions, "No motions yet. With Automatic, the avatar only idles until one is added." shows.
-- A row per motion: its name, Switch "Use" (Help Hint), and Button (Danger) "Remove". The motions in use play in random order. The library can rename a motion, but the screen does not offer it.
-- Removing asks first with a Danger confirmation ("Removes the app's copy of "{name}". The original file stays.").
-- While adding or removing, every control of the section is disabled. Unreadable files and storage failures show as failure notices.
+Moved to the automatic motions page (chapter 17, 2026-12-26): motions belong to the whole app rather than to an avatar, and come many at a time.
 
 ## 6. Capture State Display
 
@@ -189,7 +183,7 @@ Shape, color, and text are always combined (`design-system.md` 3.4).
 
 ## 7. Strings
 
-Keys are `setup.capture.*` for the capture Cards, `setup.tracking.*` for the tracking Card, `setup.avatar.*` for the avatar Card, `setup.face.*` for the face tuning Card, and `setup.credits.*` for the credits Card. The texts are those in the tables of chapters 3–6, 8, and 9 (Japanese with the same meaning).
+Keys are `setup.quick.*` for the quick settings Card, `setup.capture.*` for the capture Cards, `setup.tracking.*` for the tracking Card, `setup.avatar.*` for the avatar Card (and its motions, now on their own page: `setup.avatar.motions.*`, `setup.motions.*`), `setup.face.*` for the face tuning Card, and `setup.credits.*` for the credits Card. The texts are those in the tables of chapters 3–6, 8, and 9 (Japanese with the same meaning).
 
 ## 8. Credits and Licenses Card
 
@@ -686,3 +680,54 @@ The picture's place switches between "Placement" and "Stream" Tabs (`components.
 - The sliders stay, for exact values and keyboard-only use.
 - When the stage view cannot be used (no render target, for example), the "Placement" Tab is disabled with the reason in its tooltip, and "Stream" is shown.
 - The text is provisional, for the user to proofread.
+
+## 16. Quick Settings
+
+The settings used most, on the first page of the settings screen (`setup.page.quick`) (user's request, 2026-12-26). Each is the same setting as on its own page, shown from the same service, so a change on either shows on both. One Card, "Frequently used", so no Page Index. The text is a draft awaiting the user's proofreading.
+
+| Row | Part | Content |
+|---|---|---|
+| Avatar to use | Dropdown | As "Avatar to use" on the avatar Card (chapter 5). Only when avatars are available |
+| Show the avatar in | Segmented (App window, Desktop) | Desktop puts out the desktop mascot (desktop mascot detailed design), as "Show on the desktop" on its Card does. The app's window is minimized meanwhile, so leaving is "Back to the app" in the mascot's right-click menu, after which the choice is App window again; it stays App window when the mascot could not open, too. Desktop cannot be chosen until an avatar is shown, and the Segmented's tooltip says why ("Available once an avatar is shown."). Only on a PC that can show the mascot |
+| Avatar motion | Segmented (Tracking, Automatic) | As on the tracking Card (chapter 4). Only when avatars are available |
+| Track | Status Indicator and Switch | As "Track" on the tracking Card. Not shown with Automatic, which does not track. The tracking state (the Chip of 4.1) sits before the Switch, so waiting for a camera not chosen yet shows. Only when tracking is available |
+
+New strings (draft):
+
+| Key | Japanese | English |
+|---|---|---|
+| `setup.page.quick` | クイック設定 | Quick settings |
+| `setup.quick.title` | よく使う設定 | Frequently used |
+| `setup.quick.unavailable` | アバターとトラッキングは使用できません。 | Avatars and tracking are not available. |
+| `setup.quick.where` | アバターの表示先 | Show the avatar in |
+| `setup.quick.where.help` | アバターを表示する場所です。「デスクトップ」では、アプリの画面を隠し、アバターだけをデスクトップに表示します。配信と録画は継続します。アプリに戻るときは、アバターかアイコンを右クリックして「アプリの画面に戻る」を選択してください。 | Where the avatar is shown. Desktop hides the app's window and shows only the avatar on the desktop. Streaming and recording continue. To go back to the app, right-click the avatar or the icon and choose "Back to the app". |
+| `setup.quick.where.app` | アプリの画面 | App window |
+| `setup.quick.where.desktop` | デスクトップ | Desktop |
+
+## 17. Automatic Motions Card
+
+The motions Automatic plays (chapter 4, "Avatar motion"; Avatar detailed design 6.9, 7.12), on a page of their own (`setup.page.motions`): they belong to the whole app rather than to an avatar, and come many at a time from one zip (user's request, 2026-12-26). The Card is "Automatic motions". The text is a draft awaiting the user's proofreading.
+
+- The first row, "Motions" (Help Hint), has Button "Add motion". It opens a file dialog offering VMD, VRMA, zip, and unitypackage only ("Choose a motion file", file type "Motions (VMD, VRMA, zip, unitypackage)").
+- A confirmation ("Add the motions?") comes before adding. The body is "Adds {count} motions." with a reminder to check the author's terms of use, because motion files do not state their conditions of use. When some files cannot be read, their count follows (such as camera-only or face-only motions). When the zip has files that look like terms of use (such as a readme), their names are listed. The action button is "Add".
+- While the file is read, a Chip (Idle "Reading the motions") shows under the title row (for the same reason as the outfits).
+- With no motions, "No motions yet. With Automatic, the avatar only idles until one is added." shows, and no list.
+- The list is one collapsible Card, "Motion list", closed at first (user decision, 2026-12-26). The right end of its title band says "{on} of {total} on" (Text 2), so the count shows while it is closed.
+- At the top of the list, at the right, Buttons "Select all" and "Deselect all" (S apart) turn "Use" on or off for every motion (tooltips "Turns Use on for every motion.", "Turns Use off for every motion."). Each motion is saved on its own; the first that fails stops the rest and shows a failure notice.
+- A row per motion: its name, Switch "Use" (Help Hint), and Button (Danger) "Remove". The motions in use play in random order. The library can rename a motion, but the screen does not offer it.
+- Removing asks first with a Danger confirmation ("Removes the app's copy of "{name}". The original file stays.").
+- While adding or removing, every control of the Card is disabled. Unreadable files and storage failures show as failure notices.
+
+New strings (draft):
+
+| Key | Japanese | English |
+|---|---|---|
+| `setup.page.motions` | おまかせモーション | Automatic motions |
+| `setup.motions.title` | おまかせモーション | Automatic motions |
+| `setup.motions.unavailable` | おまかせモーションは使用できません。 | Automatic motions are not available. |
+| `setup.avatar.motions.list` | モーション一覧 | Motion list |
+| `setup.avatar.motions.count` | {total}個中{on}個オン | {on} of {total} on |
+| `setup.avatar.motions.all` | 全選択 | Select all |
+| `setup.avatar.motions.all.tip` | すべてのモーションの「使用」をオンにします | Turns Use on for every motion. |
+| `setup.avatar.motions.none-selected` | 全選択解除 | Deselect all |
+| `setup.avatar.motions.none-selected.tip` | すべてのモーションの「使用」をオフにします | Turns Use off for every motion. |
