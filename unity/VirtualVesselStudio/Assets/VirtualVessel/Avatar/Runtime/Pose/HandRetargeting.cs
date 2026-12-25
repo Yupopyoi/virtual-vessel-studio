@@ -109,10 +109,7 @@ namespace VirtualVessel.Avatar
                 return null;
             }
 
-            return new PoseChain(shape.Rest(AvatarBone.Hips))
-                .Then(shape, AvatarBone.Spine, body[UpperBodyBone.Spine])
-                .Then(shape, AvatarBone.Chest, body[UpperBodyBone.Chest])
-                .Then(shape, AvatarBone.UpperChest, body[UpperBodyBone.UpperChest])
+            return PoseChain.TorsoTop(shape, body)
                 .Then(shape, side.ShoulderBone, body[side.Shoulder])
                 .Then(shape, side.UpperArmBone, body[side.UpperArm])
                 .Then(shape, side.LowerArmBone, body[side.LowerArm])
