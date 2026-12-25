@@ -33,9 +33,10 @@ namespace VirtualVessel.Avatar
 
         /// <param name="frontOnly">Keeps the arms in front of the body, for a body tracked without depth (2D).</param>
         /// <param name="now">Seconds on the clock of the tracking timestamps.</param>
-        public void Update(BodyTarget tracked, Quaternion neck, Quaternion head, bool frontOnly, double now)
+        /// <param name="hold">How much each hand is held on the face, which it may then lie on (<see cref="ArmClearance.Apply"/>).</param>
+        public void Update(BodyTarget tracked, Quaternion neck, Quaternion head, bool frontOnly, double now, FaceHold hold = default)
         {
-            _sides = ArmClearance.Apply(_shape, tracked, neck, head, _sides, frontOnly, _cleared);
+            _sides = ArmClearance.Apply(_shape, tracked, neck, head, _sides, frontOnly, _cleared, hold.LeftShare, hold.RightShare);
             _added.Update(tracked, _cleared, now, Current);
         }
     }

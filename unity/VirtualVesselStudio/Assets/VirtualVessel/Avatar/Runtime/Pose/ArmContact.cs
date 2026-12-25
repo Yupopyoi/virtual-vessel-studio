@@ -197,6 +197,30 @@ namespace VirtualVessel.Avatar
         public float RightHips { get; }
     }
 
+    /// <summary>
+    /// Where each hand's part nearest the nose goes by the avatar's face (the root's space), and how much it
+    /// is put there (avatar detailed design 7.10), for <see cref="ArmPlacement.Hold"/> to keep it there after
+    /// the hands turn, and for the clearance to let the hand lie on the face (7.6).
+    /// </summary>
+    public readonly struct FaceHold
+    {
+        public FaceHold(Vector3 left, float leftShare, Vector3 right, float rightShare)
+        {
+            Left = left;
+            LeftShare = leftShare;
+            Right = right;
+            RightShare = rightShare;
+        }
+
+        public Vector3 Left { get; }
+
+        public float LeftShare { get; }
+
+        public Vector3 Right { get; }
+
+        public float RightShare { get; }
+    }
+
     /// <summary>Which forearm lies in front in folded arms, and whether it stays there until they unfold.</summary>
     public readonly struct FoldFront
     {

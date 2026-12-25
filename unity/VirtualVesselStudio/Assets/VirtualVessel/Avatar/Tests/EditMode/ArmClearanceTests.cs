@@ -62,6 +62,22 @@ namespace VirtualVessel.Avatar.Tests
         }
 
         [Test]
+        public void AHandHeldOnTheFace_IsLeftThere_ItsForearmNotTurnedOutOfTheHead()
+        {
+            // Placed by the face, the hand is already in front of it; the head's part spans the hair and
+            // reached past the chin, and turning the forearm out of it took a hand off the mouth.
+            AvatarBodyShape shape = Shape(s_headRadii);
+            BodyTarget pose = Pose(new Vector3(0.5f, 0.866f, 0f), new Vector3(-1f, 0f, 0.15f));
+            var cleared = new BodyTarget();
+
+            ArmClearance.Apply(shape, pose, Quaternion.identity, Quaternion.identity, default, frontOnly: false, cleared, leftOnFace: 0f, rightOnFace: 1f);
+            AssertSame(cleared[UpperBodyBone.RightLowerArm], pose[UpperBodyBone.RightLowerArm], "Held on the face, left as placed.");
+
+            ArmClearance.Apply(shape, pose, Quaternion.identity, Quaternion.identity, default, frontOnly: false, cleared, leftOnFace: 1f, rightOnFace: 0.4f);
+            Assert.That(Quaternion.Angle(cleared[UpperBodyBone.RightLowerArm], pose[UpperBodyBone.RightLowerArm]), Is.GreaterThan(1f), "Held less than half, turned out as before.");
+        }
+
+        [Test]
         public void AnUpperArmIntoTheHead_TurnsInDepthAtTheShoulder()
         {
             // Raised toward the head and a little behind it.
