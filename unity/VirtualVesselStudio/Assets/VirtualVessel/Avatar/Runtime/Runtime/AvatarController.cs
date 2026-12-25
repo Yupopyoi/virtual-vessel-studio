@@ -163,7 +163,7 @@ namespace VirtualVessel.Avatar
             {
                 // A hand by the face keeps its place there through the hands' turning (7.10).
                 MeetFingertips(frame, elapsed, _placedTarget);
-                ArmPlacement.Hold(_shape, _placedTarget, seen, hold, _placedTarget);
+                FacePlacement.Hold(_shape, _placedTarget, seen, hold, _placedTarget);
             }
             else
             {

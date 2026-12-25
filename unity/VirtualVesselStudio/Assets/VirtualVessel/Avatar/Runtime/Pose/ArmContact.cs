@@ -225,7 +225,7 @@ namespace VirtualVessel.Avatar
 
     /// <summary>
     /// Where each hand's part nearest the nose goes by the avatar's face (the root's space), and how much it
-    /// is put there (avatar detailed design 7.10), for <see cref="ArmPlacement.Hold"/> to keep it there after
+    /// is put there (avatar detailed design 7.10), for <see cref="FacePlacement.Hold"/> to keep it there after
     /// the hands turn, and for the clearance to let the hand lie on the face (7.6).
     /// </summary>
     public readonly struct FaceHold
