@@ -18,6 +18,7 @@ namespace VirtualVessel.UI.Screens
         public const string ShowDescription = "setup.mascot.show.description";
         public const string ShowButton = "setup.mascot.show.button";
         public const string NeedsAvatar = "setup.mascot.needsavatar";
+        public const string Unavailable = "setup.mascot.unavailable";
         public const string MenuLeave = "mascot.menu.leave";
         public const string MenuTopmost = "mascot.menu.topmost";
         public const string MenuLarger = "mascot.menu.larger";

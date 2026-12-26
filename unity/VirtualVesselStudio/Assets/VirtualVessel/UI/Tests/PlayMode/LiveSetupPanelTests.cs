@@ -212,6 +212,8 @@ namespace VirtualVessel.UI.Tests
             Assert.That(SetupScreen.AvatarTabOf("avatar-registration"), Is.EqualTo(SetupScreen.AvatarRegistrationTab));
             Assert.That(SetupScreen.PageOf("motions"), Is.EqualTo(SetupScreen.AvatarPage), "Saved when the motions had a page of their own.");
             Assert.That(SetupScreen.AvatarTabOf("motions"), Is.EqualTo(SetupScreen.MotionsTab));
+            Assert.That(SetupScreen.PageOf("mascot"), Is.EqualTo(SetupScreen.AvatarPage));
+            Assert.That(SetupScreen.AvatarTabOf("mascot"), Is.EqualTo(SetupScreen.MascotTab));
             Assert.That(SetupScreen.AvatarTabOf("output"), Is.EqualTo(SetupScreen.AvatarInUseTab), "Another page opens the avatar page at its first tab.");
             Assert.That(SetupScreen.IdOf(SetupScreen.AvatarPage, SetupScreen.MotionsTab), Is.EqualTo("motions"));
             Assert.That(SetupScreen.IdOf(SetupScreen.AppPage, SetupScreen.MotionsTab), Is.EqualTo("app"), "Only the avatar page saves its tab.");

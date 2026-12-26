@@ -255,7 +255,7 @@ namespace VirtualVessel.UI.Tests
                         setup.Tabs.value = page;
 
                         // The avatar page, each of its own tabs.
-                        int tabs = page == SetupScreen.AvatarPage ? SetupScreen.MotionsTab + 1 : 1;
+                        int tabs = page == SetupScreen.AvatarPage ? SetupScreen.AvatarTabCount : 1;
                         for (int tab = 0; tab < tabs; tab++)
                         {
                             setup.AvatarTabs.value = tab;

@@ -23,10 +23,11 @@ namespace VirtualVessel.UI.Screens
         public const string Output = "setup.page.output";
         public const string App = "setup.page.app";
 
-        /// <summary>The avatar page's own tabs (setup.md 2): the avatar in use, registering, and the automatic motions.</summary>
+        /// <summary>The avatar page's own tabs (setup.md 2): the avatar in use, registering, the automatic motions, and the desktop mascot.</summary>
         public const string AvatarInUse = "setup.page.avatar";
         public const string AvatarRegistration = "setup.page.avatar.registration";
         public const string Motions = "setup.page.motions";
+        public const string Mascot = "setup.page.mascot";
     }
 
     /// <summary>
@@ -52,11 +53,12 @@ namespace VirtualVessel.UI.Screens
         public const int AvatarInUseTab = 0;
         public const int AvatarRegistrationTab = 1;
         public const int MotionsTab = 2;
+        public const int MascotTab = 3;
 
         // Stored in lastSetupPage: stable, unlike the order of the tabs. On the avatar page the id is its tab's,
         // so "motions", saved when the motions had a page of their own, opens them still.
         private static readonly string[] s_pageIds = { "quick", "video", "audio", "avatar", "output", "app" };
-        private static readonly string[] s_avatarTabIds = { "avatar", "avatar-registration", "motions" };
+        private static readonly string[] s_avatarTabIds = { "avatar", "avatar-registration", "motions", "mascot" };
 
         private readonly VisualElement[] _pages = new VisualElement[s_pageIds.Length];
         private readonly VisualElement[] _avatarTabs = new VisualElement[s_avatarTabIds.Length];
@@ -81,7 +83,7 @@ namespace VirtualVessel.UI.Screens
 
             // The avatar page grew past one subject, so it has tabs of its own under the screen's (user's
             // request, 2026-12-26); each of its tabs is a page as the others are.
-            AvatarTabs = Ui.Tabs(SetupPageStrings.AvatarInUse, SetupPageStrings.AvatarRegistration, SetupPageStrings.Motions);
+            AvatarTabs = Ui.Tabs(SetupPageStrings.AvatarInUse, SetupPageStrings.AvatarRegistration, SetupPageStrings.Motions, SetupPageStrings.Mascot);
             AvatarTabs.AddToClassList(AvatarTabsClass);
             _pages[AvatarPage].Add(AvatarTabs);
             for (int i = 0; i < _avatarTabs.Length; i++)
@@ -102,6 +104,7 @@ namespace VirtualVessel.UI.Screens
             FillAvatar(_avatarTabs[AvatarInUseTab], services, viewPreferences, avatarOperations);
             FillRegistration(_avatarTabs[AvatarRegistrationTab], services, avatarOperations);
             FillMotions(_avatarTabs[MotionsTab], services);
+            FillMascot(_avatarTabs[MascotTab], services);
             FillOutput(_pages[OutputPage], services);
             FillApp(_pages[AppPage], services, appSettings);
 
@@ -221,10 +224,6 @@ namespace VirtualVessel.UI.Screens
         {
             IAvatarService avatars = services.Avatars;
             AddOr(page, avatars != null, () => new AvatarCard(avatars, services.FileDialog, avatarOperations), AvatarStrings.Unavailable);
-            if (avatars != null && services.Mascot != null)
-            {
-                page.Add(new DesktopMascotCard(services.Mascot, avatars));
-            }
             ICaptureDeviceSource camera = services.Captures?.Find(CaptureService.TrackingCameraId) as ICaptureDeviceSource;
             AddOr(page, services.Tracking != null && camera != null, () => new TrackingCard(services.Tracking, camera, avatars), TrackingStrings.Unavailable);
             if (avatars != null)
@@ -237,6 +236,12 @@ namespace VirtualVessel.UI.Screens
             {
                 page.Add(new LightingCard(services.Lighting, services.StreamPreview, services.StageView, viewPreferences));
             }
+        }
+
+        // The desktop mascot, on a tab of its own (user's request, 2026-12-27); only on a PC that can show it.
+        private static void FillMascot(VisualElement page, ScreenServices services)
+        {
+            AddOr(page, services.Avatars != null && services.Mascot != null, () => new DesktopMascotCard(services.Mascot, services.Avatars), DesktopMascotStrings.Unavailable);
         }
 
         // Registering and unregistering, apart from the avatar in use (user's request, 2026-12-26).
@@ -292,6 +297,9 @@ namespace VirtualVessel.UI.Screens
         {
             return _pages[page];
         }
+
+        /// <summary>How many tabs the avatar page has.</summary>
+        public static int AvatarTabCount => s_avatarTabIds.Length;
 
         /// <summary>The page under the avatar page's tab <paramref name="tab"/>.</summary>
         public VisualElement AvatarTabAt(int tab)

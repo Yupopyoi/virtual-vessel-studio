@@ -152,6 +152,20 @@ namespace VirtualVessel.UI.Tests
         }
 
         [UnityTest]
+        public IEnumerator TheDesktopMascot_HasATabOfItsOwn_OnTheAvatarPage()
+        {
+            var screen = (SetupScreen)_root.Shell.Host.GetScreen("setup");
+            screen.Open("mascot");
+            yield return null;
+
+            // User's request, 2026-12-27: off the tab of the avatar in use, onto its own.
+            Assert.That(screen.AvatarTabAt(SetupScreen.MascotTab).Q<DesktopMascotCard>(), Is.Not.Null);
+            Assert.That(screen.AvatarTabAt(SetupScreen.MascotTab).resolvedStyle.display, Is.EqualTo(DisplayStyle.Flex));
+            Assert.That(screen.AvatarTabAt(SetupScreen.AvatarInUseTab).Q<DesktopMascotCard>(), Is.Null);
+            Assert.That(_root.Settings.LastSetupPage, Is.EqualTo("mascot"));
+        }
+
+        [UnityTest]
         public IEnumerator TheGameScreen_IsCapturedFromHere_AndItsCardShowsTheSameChoice()
         {
             QuickCaptureCard card = _root.Content.Q<QuickCaptureCard>();

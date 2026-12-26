@@ -105,7 +105,7 @@ namespace VirtualVessel.UI.Tests
         public const string BrightPalette = "lemon";
 
         /// <summary>The screens; "setup-avatar" and the like are the settings screen at that page.</summary>
-        public static readonly string[] AllScreens = { "live", "setup-quick", "setup", "setup-audio", "setup-avatar", "setup-avatar-registration", "setup-motions", "setup-output", "setup-app", "lab", "diagnostics", "gallery" };
+        public static readonly string[] AllScreens = { "live", "setup-quick", "setup", "setup-audio", "setup-avatar", "setup-avatar-registration", "setup-motions", "setup-mascot", "setup-output", "setup-app", "lab", "diagnostics", "gallery" };
 
         /// <summary>The screen to open for a shot's screen name: "setup-avatar" is the settings screen. Pure.</summary>
         public static string ScreenOf(string shotScreen)
