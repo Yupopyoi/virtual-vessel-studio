@@ -86,11 +86,12 @@ namespace VirtualVessel.UI.Screens
         /// Whether the source also captures windows on this PC (the game screen, capture detailed design 8.6): an
         /// input row then chooses between capture boards and windows.
         /// </param>
-        public CaptureSourceCard(ICaptureDeviceSource source, string titleKey, string emptyChoiceKey, GameAudioRow audio = null, bool offersWindows = false)
+        /// <param name="choice">The choice of the device, shared with the other places that offer it (the quick settings); null for this Card's own.</param>
+        public CaptureSourceCard(ICaptureDeviceSource source, string titleKey, string emptyChoiceKey, GameAudioRow audio = null, bool offersWindows = false, CaptureDeviceChoice choice = null)
         {
             _source = source ?? throw new ArgumentNullException(nameof(source));
             _audio = audio;
-            _choice = new CaptureDeviceChoice(source, offersWindows, emptyChoiceKey, audio == null ? (Action<CaptureDevice, CaptureDevice>)null : audio.VideoChanged);
+            _choice = choice ?? new CaptureDeviceChoice(source, offersWindows, emptyChoiceKey, audio == null ? (Action<CaptureDevice, CaptureDevice>)null : audio.VideoChanged);
             AddToClassList(UssClass);
             Card card = Ui.Card(titleKey);
             Add(card);

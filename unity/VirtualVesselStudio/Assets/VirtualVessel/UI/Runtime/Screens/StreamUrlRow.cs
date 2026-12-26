@@ -8,8 +8,8 @@ using VirtualVessel.UI.Localization;
 namespace VirtualVessel.UI.Screens
 {
     /// <summary>
-    /// The server URL of a custom destination, for the streaming Card (setup.md 12): the field, what is wrong
-    /// with the URL, and the warning that rtmp:// is not encrypted.
+    /// The server URL of a custom destination, for the streaming Card and the quick settings (setup.md 12, 16):
+    /// the field, what is wrong with the URL, and the warning that rtmp:// is not encrypted.
     /// </summary>
     public sealed class StreamUrlRow
     {

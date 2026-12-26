@@ -1,6 +1,7 @@
 using System;
 using System.Linq;
 using UnityEngine.UIElements;
+using VirtualVessel.Audio;
 using VirtualVessel.Audio.Clips;
 using VirtualVessel.Avatar;
 using VirtualVessel.Capture;
@@ -92,8 +93,11 @@ namespace VirtualVessel.UI.Screens
             // Choosing, registering and unregistering avatars, wherever on the screen, run one at a time.
             var avatarOperations = new AvatarOperations();
 
-            FillQuick(_pages[QuickPage], services, avatarOperations);
-            FillVideo(_pages[VideoPage], services);
+            // The game screen's device is chosen on its Card and in the quick settings, each showing the other's choice.
+            ICaptureDeviceSource game = services.Captures?.Sources.FirstOrDefault(source => source.Kind == CaptureSourceKind.GameCapture) as ICaptureDeviceSource;
+            CaptureDeviceChoice gameChoice = game == null ? null : new CaptureDeviceChoice(game, offersWindows: true, EmptyChoiceKey(game), GameSound(services.Audio));
+            FillQuick(_pages[QuickPage], services, avatarOperations, game, gameChoice);
+            FillVideo(_pages[VideoPage], services, gameChoice);
             FillAudio(_pages[AudioPage], services, _pages[VideoPage].Q<GameAudioRow>() != null);
             FillAvatar(_avatarTabs[AvatarInUseTab], services, viewPreferences, avatarOperations);
             FillRegistration(_avatarTabs[AvatarRegistrationTab], services, avatarOperations);
@@ -139,14 +143,36 @@ namespace VirtualVessel.UI.Screens
             page.Add(available ? card() : Ui.Text(unavailableKey, PlaceholderScreen.NoteClass, "vv-text-body"));
         }
 
-        // The settings used most, each also on its own page (user's request, 2026-12-26).
-        private static void FillQuick(VisualElement page, ScreenServices services, AvatarOperations avatarOperations)
+        // The settings used most, each also on its own page (user's request, 2026-12-26): the avatar, the game
+        // screen, the microphone, and where the stream goes. A service that is not there leaves its Card out;
+        // its own page says why.
+        private static void FillQuick(VisualElement page, ScreenServices services, AvatarOperations avatarOperations, ICaptureDeviceSource game, CaptureDeviceChoice gameChoice)
         {
             AddOr(page, services.Avatars != null || services.Tracking != null, () => new QuickSettingsCard(services.Avatars, services.Mascot, services.Tracking, avatarOperations), QuickSettingsStrings.Unavailable);
+            if (game != null)
+            {
+                page.Add(new QuickCaptureCard(game, gameChoice));
+            }
+
+            if (QuickMicrophoneCard.CanShow(services.Audio))
+            {
+                page.Add(new QuickMicrophoneCard(services.Audio));
+            }
+
+            if (services.Streaming != null)
+            {
+                page.Add(new QuickStreamingCard(services.Streaming));
+            }
+        }
+
+        // The game audio follows the game screen's device chosen, where the audio has it.
+        private static Action<CaptureDevice, CaptureDevice> GameSound(IAudioService audio)
+        {
+            return GameAudioRow.CanShow(audio) ? (previous, next) => GameAudioRow.FollowVideo(audio, previous, next) : null;
         }
 
         // The capture sources; the tracking camera is set up in the tracking Card, which uses it.
-        private static void FillVideo(VisualElement page, ScreenServices services)
+        private static void FillVideo(VisualElement page, ScreenServices services, CaptureDeviceChoice gameChoice)
         {
             ICaptureSources captures = services.Captures;
             if (captures == null)
@@ -161,7 +187,8 @@ namespace VirtualVessel.UI.Screens
                 {
                     // Audio that did not start (its plugin missing or another version) has no sources: the Card goes without the row.
                     GameAudioRow gameAudio = source.Kind == CaptureSourceKind.GameCapture && GameAudioRow.CanShow(services.Audio) ? new GameAudioRow(services.Audio) : null;
-                    page.Add(new CaptureSourceCard(device, TitleKey(source), EmptyChoiceKey(source), gameAudio, source.Kind == CaptureSourceKind.GameCapture));
+                    bool isGame = source.Kind == CaptureSourceKind.GameCapture;
+                    page.Add(new CaptureSourceCard(device, TitleKey(source), EmptyChoiceKey(source), gameAudio, isGame, isGame ? gameChoice : null));
                 }
             }
         }

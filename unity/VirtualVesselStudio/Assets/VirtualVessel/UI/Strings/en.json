@@ -1127,7 +1127,7 @@
         "setup.mascot.show.description": "Place just the avatar anywhere on your desktop.",
         "setup.mascot.show.button": "Show on the desktop",
         "setup.mascot.needsavatar": "Available once an avatar is shown.",
-        "setup.quick.title": "Frequently used",
+        "setup.quick.title": "Avatar",
         "setup.quick.unavailable": "Avatars and tracking are not available.",
         "setup.quick.where": "Show the avatar in",
         "setup.quick.where.help": "Where the avatar is shown. Desktop hides the app's window and shows only the avatar on the desktop. Streaming and recording continue. To go back to the app, right-click the avatar or the icon and choose \"Back to the app\".",

@@ -1,0 +1,128 @@
+using System;
+using System.Collections.Generic;
+using System.Threading;
+using System.Threading.Tasks;
+using UnityEngine.UIElements;
+using VirtualVessel.Streaming;
+using VirtualVessel.UI.Binding;
+using VirtualVessel.UI.Commands;
+using VirtualVessel.UI.Controls;
+using VirtualVessel.UI.Localization;
+
+namespace VirtualVessel.UI.Screens
+{
+    /// <summary>
+    /// Where the stream goes on the quick settings (setup.md 16): the destination, the server URL of another
+    /// server, and registering the stream key, as on the streaming Card (setup.md 12). While streaming none can
+    /// change, and the Card says why. The format, the bitrate, the connection test, and removing the key are on
+    /// the streaming Card.
+    /// </summary>
+    public sealed class QuickStreamingCard : VisualElement
+    {
+        public const string UssClass = "vv-quick-streaming";
+
+        private readonly IStreamingService _streaming;
+        private readonly StreamUrlRow _url;
+        private readonly KeyedText _lockedText;
+        private readonly KeyedText _keyText;
+        private readonly List<VisualElement> _rows = new List<VisualElement>();
+        private UiServices _services;
+
+        public QuickStreamingCard(IStreamingService streaming)
+        {
+            _streaming = streaming ?? throw new ArgumentNullException(nameof(streaming));
+            AddToClassList(UssClass);
+            Card card = Ui.Card(StreamingCardStrings.Title);
+            Add(card);
+
+            Locked = StreamingCard.Note(card);
+            _lockedText = new KeyedText(Locked, text => Locked.text = text);
+
+            Destination = Ui.Segmented(StreamingCardStrings.DestinationYouTube, StreamingCardStrings.DestinationCustom);
+            Destination.RegisterValueChangedCallback(evt => _streaming.SetOptions(_streaming.Options.Value.WithDestination((StreamDestinationKind)evt.newValue)));
+            SettingRow destination = Ui.ControlRow(StreamingCardStrings.Destination, Destination, helpKey: StreamingCardStrings.DestinationHelp);
+            card.Add(destination);
+            _rows.Add(destination);
+
+            // YouTube's URL is already set; only another server needs one here.
+            _url = new StreamUrlRow(streaming);
+            card.Add(_url.Row);
+            _rows.Add(_url.Row);
+
+            KeyText = new Label();
+            KeyText.AddToClassList(StreamingCard.ValueClass);
+            KeyText.AddToClassList("vv-text-body");
+            _keyText = new KeyedText(KeyText, text => KeyText.text = text);
+            RegisterButton = Ui.Button(StreamingCardStrings.KeyRegister).Bind(new UiCommand(RegisterAsync));
+            SettingRow key = Ui.SettingRow(StreamingCardStrings.Key, helpKey: StreamingCardStrings.KeyHelp);
+            key.TextArea.Add(KeyText);
+            key.Add(RegisterButton);
+            card.Add(key);
+            _rows.Add(key);
+
+            PanelLifetime.WhileAttached(this, Attach);
+        }
+
+        /// <summary>Why nothing can change, while streaming.</summary>
+        public Label Locked { get; }
+
+        public Segmented Destination { get; }
+
+        /// <summary>The server URL's row, shown only for another server.</summary>
+        public VisualElement UrlRow => _url.Row;
+
+        public TextInput Url => _url.Input;
+
+        public Label KeyText { get; }
+
+        public ActionButton RegisterButton { get; }
+
+        /// <summary>Whether the server URL is asked for here: only for another server, as YouTube's is set. Pure.</summary>
+        public static bool AsksUrl(StreamDestinationKind destination)
+        {
+            return destination == StreamDestinationKind.CustomRtmp;
+        }
+
+        private IDisposable Attach(UiServices services)
+        {
+            _services = services;
+            Show();
+            return new DisposeAll(new List<IDisposable>
+            {
+                _streaming.Options.Subscribe(_ => Show()),
+                _streaming.State.Subscribe(_ => Show()),
+            });
+        }
+
+        private async Task RegisterAsync(CancellationToken cancellationToken)
+        {
+            bool? registered = await StreamingCard.RegisterKeyAsync(_streaming, _services?.Dialogs, cancellationToken);
+            if (registered.HasValue)
+            {
+                ShowKey(registered.Value ? null : StreamingCardStrings.KeyFailed);
+            }
+        }
+
+        private void ShowKey(string failureKey)
+        {
+            _keyText.Key = failureKey ?? (_streaming.Options.Value.KeyRegistered ? StreamingCardStrings.KeyRegistered : StreamingCardStrings.KeyNotRegistered);
+        }
+
+        private void Show()
+        {
+            StreamingOptions options = _streaming.Options.Value;
+            bool editable = StreamingCard.Editable(_streaming.State.Value);
+            foreach (VisualElement row in _rows)
+            {
+                row.SetEnabled(editable);
+            }
+
+            _lockedText.Key = editable ? null : StreamingCardStrings.Locked;
+            Locked.style.display = editable ? DisplayStyle.None : DisplayStyle.Flex;
+            Destination.SetValueWithoutNotify((int)options.Destination);
+            _url.Show(options);
+            _url.Row.style.display = AsksUrl(options.Destination) ? DisplayStyle.Flex : DisplayStyle.None;
+            ShowKey(null);
+        }
+    }
+}

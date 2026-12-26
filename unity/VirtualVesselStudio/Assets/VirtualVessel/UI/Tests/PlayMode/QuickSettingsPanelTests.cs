@@ -1,14 +1,19 @@
 using System;
 using System.Collections;
 using System.IO;
+using System.Linq;
 using NUnit.Framework;
 using UnityEngine;
 using UnityEngine.TestTools;
 using UnityEngine.UIElements;
+using VirtualVessel.Audio;
 using VirtualVessel.Avatar;
+using VirtualVessel.Capture;
 using VirtualVessel.Core.State;
 using VirtualVessel.Core.Time;
+using VirtualVessel.Streaming;
 using VirtualVessel.Tracking;
+using VirtualVessel.UI.Controls;
 using VirtualVessel.UI.Screens;
 using VirtualVessel.Video.Mascot;
 using Object = UnityEngine.Object;
@@ -24,6 +29,9 @@ namespace VirtualVessel.UI.Tests
         private AvatarCardPanelTests.FakeAvatars _avatars;
         private LiveSetupPanelTests.FakeTracking _tracking;
         private FakeMascot _mascot;
+        private LiveSetupPanelTests.FakeDeviceSource _game;
+        private AudioPanelTests.FakeAudio _audio;
+        private StreamPanelTests.FakeStreaming _streaming;
 
         [UnitySetUp]
         public IEnumerator SetUp()
@@ -32,11 +40,23 @@ namespace VirtualVessel.UI.Tests
             _avatars = new AvatarCardPanelTests.FakeAvatars();
             _tracking = new LiveSetupPanelTests.FakeTracking();
             _mascot = new FakeMascot();
+            _game = new LiveSetupPanelTests.FakeDeviceSource("game", CaptureSourceKind.GameCapture);
+            _game.Devices = new[] { new CaptureDevice("Board A", "Board A"), new CaptureDevice(CaptureWindow.IdOf("game.exe"), "Game") };
+            _audio = new AudioPanelTests.FakeAudio();
+            _streaming = new StreamPanelTests.FakeStreaming();
             _host = new GameObject(nameof(QuickSettingsPanelTests));
             _host.AddComponent<UIDocument>();
             _root = _host.AddComponent<UiRoot>();
             _root.SetAssets(UnityEditor.AssetDatabase.LoadAssetAtPath<UiAssets>("Assets/VirtualVessel/UI/UiAssets.asset"));
-            _root.Build(new UiRootContext(_directory, new StopwatchMonotonicClock(), new UtcSystemClock(), null, null, false, screens: new ScreenServices { Avatars = _avatars, Tracking = _tracking, Mascot = _mascot }));
+            _root.Build(new UiRootContext(_directory, new StopwatchMonotonicClock(), new UtcSystemClock(), null, null, false, screens: new ScreenServices
+            {
+                Avatars = _avatars,
+                Tracking = _tracking,
+                Mascot = _mascot,
+                Captures = new LiveSetupPanelTests.FakeSources(_game),
+                Audio = _audio,
+                Streaming = _streaming,
+            }));
             _root.Shell.Open("setup");
             yield return null;
         }
@@ -131,6 +151,104 @@ namespace VirtualVessel.UI.Tests
             Assert.That(card.Where.value, Is.EqualTo(QuickSettingsCard.AppWindow));
         }
 
+        [UnityTest]
+        public IEnumerator TheGameScreen_IsCapturedFromHere_AndItsCardShowsTheSameChoice()
+        {
+            QuickCaptureCard card = _root.Content.Q<QuickCaptureCard>();
+            CaptureSourceCard own = _root.Content.Q<CaptureSourceCard>();
+            Assert.That(card.parent.resolvedStyle.display, Is.EqualTo(DisplayStyle.Flex), "On the first page.");
+
+            card.Capture.value = true;
+            yield return null;
+            Assert.That(_game.Starts, Is.EqualTo(1));
+
+            // A source that is stopped tells nothing when a device is chosen, so the choice itself tells the other place.
+            card.Devices.value = "Board A";
+            yield return null;
+            Assert.That(_game.SelectedDeviceId, Is.EqualTo("Board A"));
+            Assert.That(own.Devices.value, Is.EqualTo("Board A"));
+            Assert.That(_audio.Game.Options.Value.DeviceId, Is.EqualTo("board"), "The board's sound comes with it, as on its own Card.");
+
+            card.Input.value = CaptureSourceCard.WindowInput;
+            yield return null;
+            Assert.That(_game.SelectedDeviceId, Is.Null, "The board is let go, for a window to be chosen.");
+            Assert.That(own.Input.value, Is.EqualTo(CaptureSourceCard.WindowInput));
+            Assert.That(card.Devices.Choices.Select(choice => choice.Id), Is.EqualTo(new[] { string.Empty, CaptureWindow.IdOf("game.exe") }));
+
+            own.Devices.value = CaptureWindow.IdOf("game.exe");
+            yield return null;
+            Assert.That(card.Devices.value, Is.EqualTo(CaptureWindow.IdOf("game.exe")), "A choice on its own Card shows here.");
+            Assert.That(_audio.Game.Options.Value.DeviceId, Is.EqualTo(AudioApplication.IdOf("game.exe")), "The game's own sound.");
+
+            _game.SetStatus(CaptureState.Unavailable, CaptureProblem.None);
+            yield return null;
+            Assert.That(card.Status.TextKey, Is.EqualTo(CaptureStrings.NotFound));
+            Assert.That(card.ProblemKey, Is.EqualTo(CaptureStrings.ProblemWindowNotFound), "What to do, about the game's window.");
+        }
+
+        [UnityTest]
+        public IEnumerator TheMicrophone_IsChosenAndMutedHere_AsOnTheAudioCard()
+        {
+            QuickMicrophoneCard card = _root.Content.Q<QuickMicrophoneCard>();
+            Assert.That(card.Devices.value, Is.EqualTo("mic"));
+
+            card.Devices.value = "board";
+            yield return null;
+            Assert.That(_audio.Microphone.Options.Value.DeviceId, Is.EqualTo("board"));
+
+            card.Mute.value = true;
+            yield return null;
+            Assert.That(_audio.Microphone.Options.Value.Muted, Is.True);
+
+            _audio.Microphone.Report(AudioSourceState.Running, AudioProblem.None);
+            yield return null;
+            Assert.That(card.Status.TextKey, Is.EqualTo(AudioStrings.Muted), "Muted, in its state.");
+
+            _audio.Microphone.SetOptions(_audio.Microphone.Options.Value.WithMuted(false));
+            _audio.Microphone.Report(AudioSourceState.Error, AudioProblem.AccessDenied);
+            yield return null;
+            Assert.That(card.Mute.value, Is.False, "It follows a change made elsewhere.");
+            Assert.That(card.ProblemKey, Is.EqualTo(AudioStrings.ProblemAccessDenied));
+        }
+
+        [UnityTest]
+        public IEnumerator TheDestinationAndTheKey_AreSetHere_AndTheUrlOnlyForAnotherServer()
+        {
+            QuickStreamingCard card = _root.Content.Q<QuickStreamingCard>();
+            Assert.That(card.UrlRow.resolvedStyle.display, Is.EqualTo(DisplayStyle.None), "YouTube's URL is already set.");
+            Assert.That(card.KeyText.text, Is.EqualTo("未登録"));
+
+            card.Destination.value = (int)StreamDestinationKind.CustomRtmp;
+            yield return null;
+            Assert.That(_streaming.Options.Value.Destination, Is.EqualTo(StreamDestinationKind.CustomRtmp));
+            Assert.That(card.UrlRow.resolvedStyle.display, Is.EqualTo(DisplayStyle.Flex));
+
+            Submit(card.RegisterButton);
+            yield return null;
+            yield return null;
+            TextInput field = _root.Dialogs.Current.Q<TextInput>();
+            Assert.That(field.Masked, Is.True, "The key is entered masked, as on the streaming Card.");
+            field.value = "abcd";
+            Submit(_root.Dialogs.Current.Confirm);
+            yield return null;
+            yield return null;
+            Assert.That(_streaming.Key, Is.EqualTo("abcd"));
+            Assert.That(card.KeyText.text, Is.EqualTo("登録済み"));
+
+            _streaming.SetState(StreamingState.Live);
+            yield return null;
+            Assert.That(card.Locked.resolvedStyle.display, Is.EqualTo(DisplayStyle.Flex), "While streaming, nothing can change, and it says why.");
+            Assert.That(card.RegisterButton.enabledInHierarchy, Is.False);
+            Assert.That(card.Destination.enabledInHierarchy, Is.False);
+        }
+
+        [Test]
+        public void TheUrl_IsAskedHere_OnlyForAnotherServer()
+        {
+            Assert.That(QuickStreamingCard.AsksUrl(StreamDestinationKind.YouTube), Is.False);
+            Assert.That(QuickStreamingCard.AsksUrl(StreamDestinationKind.CustomRtmp), Is.True);
+        }
+
         [Test]
         public void Tracking_IsOffered_UnlessTheAutomaticMotionMovesTheAvatar()
         {
@@ -140,6 +258,15 @@ namespace VirtualVessel.UI.Tests
             Assert.That(TrackingCard.MotionAt(TrackingCard.MotionIndex(AvatarMotion.Auto)), Is.EqualTo(AvatarMotion.Auto));
             Assert.That(TrackingCard.MotionAt(TrackingCard.MotionIndex(AvatarMotion.Tracking)), Is.EqualTo(AvatarMotion.Tracking));
             Assert.That(DesktopMascotCard.Labels(null).Leave, Is.EqualTo(DesktopMascotStrings.MenuLeave), "The keys without a localizer.");
+        }
+
+        private static void Submit(VisualElement target)
+        {
+            using (NavigationSubmitEvent submit = NavigationSubmitEvent.GetPooled())
+            {
+                submit.target = target;
+                target.SendEvent(submit);
+            }
         }
 
         private sealed class FakeMascot : IDesktopMascot

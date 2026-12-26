@@ -7,10 +7,11 @@ using VirtualVessel.UI.Controls;
 namespace VirtualVessel.UI.Screens
 {
     /// <summary>
-    /// Choosing a capture source's device, for its Card (setup.md 3): the input, capture boards or windows on
-    /// this PC, the devices of that input, and the sound that follows a video device the user chooses. A source
-    /// tells nothing when a device is chosen while it is stopped, so the Card hears of a choice here
-    /// (<see cref="Changed"/>).
+    /// Choosing a capture source's device, for its Card and the quick settings (setup.md 3, 16): the input,
+    /// capture boards or windows on this PC, the devices of that input, and the sound that follows a video
+    /// device the user chooses. One per source on a screen, shared by the places that offer it: a source
+    /// tells nothing when a device is chosen while it is stopped, so each place hears of the others' choices
+    /// here (<see cref="Changed"/>), and all show the same input while no device is chosen.
     /// </summary>
     public sealed class CaptureDeviceChoice
     {
@@ -37,7 +38,7 @@ namespace VirtualVessel.UI.Screens
             _videoChanged = videoChanged;
         }
 
-        /// <summary>Raised after a device or an input was chosen, for it to be shown.</summary>
+        /// <summary>Raised after a device or an input was chosen, in any of the places, for each to show it.</summary>
         public event Action Changed;
 
         /// <summary>Whether windows on this PC are offered rather than capture boards.</summary>

@@ -1127,7 +1127,7 @@
         "setup.mascot.show.description": "アバターだけを、デスクトップの好きな場所に置けます。",
         "setup.mascot.show.button": "デスクトップに出す",
         "setup.mascot.needsavatar": "アバターを表示してから使えます。",
-        "setup.quick.title": "よく使う設定",
+        "setup.quick.title": "アバター",
         "setup.quick.unavailable": "アバターとトラッキングは使用できません。",
         "setup.quick.where": "アバターの表示先",
         "setup.quick.where.help": "アバターを表示する場所です。「デスクトップ」では、アプリの画面を隠し、アバターだけをデスクトップに表示します。配信と録画は継続します。アプリに戻るときは、アバターかアイコンを右クリックして「アプリの画面に戻る」を選択してください。",

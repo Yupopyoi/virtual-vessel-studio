@@ -736,7 +736,7 @@ namespace VirtualVessel.UI.Tests
             }
         }
 
-        private sealed class FakeSources : ICaptureSources
+        internal sealed class FakeSources : ICaptureSources
         {
             public FakeSources(params IVideoCaptureSource[] sources)
             {

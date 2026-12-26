@@ -213,9 +213,9 @@ namespace VirtualVessel.UI.Screens
         }
 
         /// <summary>
-        /// Asks for the stream key in a masked field and hands it to <paramref name="streaming"/>: null when
-        /// nothing was entered (or there are no dialogs), otherwise whether it was registered. The key is never
-        /// kept or shown here.
+        /// Asks for the stream key in a masked field and hands it to <paramref name="streaming"/>, from the
+        /// streaming Card or the quick settings (setup.md 16): null when nothing was entered (or there are no
+        /// dialogs), otherwise whether it was registered. The key is never kept or shown here.
         /// </summary>
         public static async Task<bool?> RegisterKeyAsync(IStreamingService streaming, IDialogService dialogs, CancellationToken cancellationToken)
         {

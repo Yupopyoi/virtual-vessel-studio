@@ -139,7 +139,8 @@ namespace VirtualVessel.UI.Screens
 
         /// <summary>
         /// Moves the game audio of <paramref name="audio"/> to the sound that belongs to the video device the
-        /// user chose (<see cref="Follow"/>). Without a game audio source, nothing.
+        /// user chose (<see cref="Follow"/>), wherever it was chosen: on the game capture Card or the quick
+        /// settings (setup.md 16). Without a game audio source, nothing.
         /// </summary>
         public static void FollowVideo(IAudioService audio, CaptureDevice previous, CaptureDevice next)
         {
