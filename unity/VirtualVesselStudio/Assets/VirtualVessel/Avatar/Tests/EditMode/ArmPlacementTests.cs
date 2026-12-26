@@ -432,6 +432,41 @@ namespace VirtualVessel.Avatar.Tests
         }
 
         [Test]
+        public void WithoutDepth_ArmsAreNotFolded()
+        {
+            // A body tracked without depth (2D) has the wrists a little in front of the hips' depth whatever the
+            // person does, and folds are told by how far in front of the body they are.
+            AvatarBodyShape shape = Shape();
+            BodyTarget pose = Folded(leftForward: 0.4f, rightForward: 0.3f);
+            Assert.That(ArmPlacement.Contacts(shape, pose, new ArmInput(1f, 1f)).LeftFolded, Is.GreaterThan(0.99f), "With depth, folded.");
+
+            ArmContacts flat = ArmPlacement.Contacts(shape, pose, new ArmInput(1f, 1f, depthTracked: false));
+            Assert.That(flat.LeftFolded, Is.EqualTo(0f));
+            Assert.That(flat.RightFolded, Is.EqualTo(0f));
+            Assert.That(ArmPlacement.Place(shape, pose, new ArmInput(1f, 1f, depthTracked: false), new BodyTarget()).Contacts.LeftFolded, Is.EqualTo(0f), "Not placed as folded either.");
+        }
+
+        [Test]
+        public void WithoutDepth_HandsTogether_AreHeldAsFarInFrontAsHandsTogetherAre()
+        {
+            Assert.That(ArmPlacement.HeldDepth(0.45f, 1f), Is.EqualTo(0.7f).Within(1e-6f), "Together, where hearts are held.");
+            Assert.That(ArmPlacement.HeldDepth(0.45f, 0f), Is.EqualTo(0.45f).Within(1e-6f), "Apart, as flattened.");
+            Assert.That(ArmPlacement.HeldDepth(0.45f, 0.5f), Is.EqualTo(0.575f).Within(1e-6f), "As far as together.");
+            Assert.That(ArmPlacement.HeldDepth(0.9f, 1f), Is.EqualTo(0.9f).Within(1e-6f), "Never back.");
+
+            // The heart before the chest, its wrists 0.66 of the shoulder width in front: without depth, held out
+            // as far in forearms as 0.7 of a person's (0.68 of the shoulder width; the avatar's 0.23 m).
+            BodyTarget pose = Heart();
+            var flat = new BodyTarget();
+            ArmPlacement.Place(Shape(), pose, new ArmInput(1f, 1f, depthTracked: false), flat);
+            var tracked = new BodyTarget();
+            ArmPlacement.Place(Shape(), pose, new ArmInput(1f, 1f), tracked);
+            float middle = (LeftWrist(flat).z + Wrist(flat).z) * 0.5f;
+            Assert.That(middle, Is.GreaterThanOrEqualTo((0.7f / 0.68f * 0.23f) - 0.005f));
+            Assert.That(middle, Is.GreaterThan(((LeftWrist(tracked).z + Wrist(tracked).z) * 0.5f) + 0.005f), "Further out than the depth tracked.");
+        }
+
+        [Test]
         public void HandsOverTheMouth_AreNotFoldedArms()
         {
             // Hands over the mouth have the forearms pointing in and the wrists below the shoulders, as folded

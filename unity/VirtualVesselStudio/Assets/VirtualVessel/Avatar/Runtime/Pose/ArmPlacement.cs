@@ -96,6 +96,11 @@ namespace VirtualVessel.Avatar
         private const float FaceFromShare = 0.5f;
         private const float FaceFullShare = 1f;
 
+        // How far in front of the shoulders, in shoulder widths, hands together are held at least when the body
+        // was tracked without depth (HeldDepth): the wrists of hearts and clasped hands were 0.54-1.0 in front
+        // on the user's recordings in 3D, 0.7 in the middle (2026-12-27).
+        private const float TogetherFrontShare = 0.7f;
+
         // The distance between a person's shoulder joints, in meters, to read the distances above in meters.
         private const float ShoulderMeters = 0.33f;
 
@@ -109,11 +114,12 @@ namespace VirtualVessel.Avatar
         /// where the arms point, not their twist, so the hands' turn does not change it. Arms are not folded as
         /// far as either hand is seen by the face (<see cref="FacePlacement.NearFaceShare"/>): hands held over
         /// the mouth, the forearms pointing in and the wrists below the shoulders, were read as folded, and
-        /// folded arms are not put by the face (the user's recording "135925", 2026-12-25). Pure.
+        /// folded arms are not put by the face (the user's recording "135925", 2026-12-25). None for a body
+        /// tracked without depth (<see cref="ArmInput.DepthTracked"/>). Pure.
         /// </summary>
         public static ArmContacts Contacts(AvatarBodyShape shape, BodyTarget pose, ArmInput arms)
         {
-            return Measure(shape, pose, arms.Seen, arms.Last) is Measured measured ? measured.Contacts(arms.LeftWeight, arms.RightWeight) : default;
+            return Measure(shape, pose, arms) is Measured measured ? measured.Contacts(arms.LeftWeight, arms.RightWeight) : default;
         }
 
         /// <summary>
@@ -162,7 +168,7 @@ namespace VirtualVessel.Avatar
         public static (ArmContacts Contacts, FaceHold Hold) Place(AvatarBodyShape shape, BodyTarget pose, ArmInput arms, BodyTarget into)
         {
             // Measured before anything is placed, the tracked hands' turn too (pose may be into).
-            if (!(Measure(shape, pose, arms.Seen, arms.Last) is Measured m))
+            if (!(Measure(shape, pose, arms) is Measured m))
             {
                 into.CopyFrom(pose);
                 return default;
@@ -334,7 +340,7 @@ namespace VirtualVessel.Avatar
             return ShareWithin(wrist, by, upperRest.magnitude + lowerRest.magnitude - 1e-4f);
         }
 
-        private static Measured? Measure(AvatarBodyShape shape, BodyTarget pose, SeenWrists seen, FoldFront last)
+        private static Measured? Measure(AvatarBodyShape shape, BodyTarget pose, ArmInput arms)
         {
             if (shape == null || !shape.Has(AvatarBone.Hips) || !shape.Has(AvatarBone.LeftUpperArm) || !shape.Has(AvatarBone.RightUpperArm))
             {
@@ -353,16 +359,40 @@ namespace VirtualVessel.Avatar
             Quaternion torso = pose.TorsoTop;
             Seen leftArm = Seen.Of(ArmSide.Left, pose, torso);
             Seen rightArm = Seen.Of(ArmSide.Right, pose, torso);
+            SeenWrists seen = arms.Seen;
             float byFace = Mathf.Max(seen.LeftFace.Weight * FacePlacement.NearFaceShare(seen.LeftFace.Offset), seen.RightFace.Weight * FacePlacement.NearFaceShare(seen.RightFace.Offset));
-            float folded = (1f - byFace) * Mathf.Min(
+
+            // Folds and hands on the hips are told by how far the wrists are in front of the body, which a body
+            // tracked without depth does not tell: in 2D hands on the hips were read as folded arms, and so was a
+            // heart before the chest (the user's recordings "144054" and "164225", 2026-12-27).
+            float folded = arms.DepthTracked ? (1f - byFace) * Mathf.Min(
                 ArmContact.Folding(true, leftArm.Upper, leftArm.Lower, leftArm.Wrist),
-                ArmContact.Folding(false, rightArm.Upper, rightArm.Lower, rightArm.Wrist));
-            float leftHips = build.HasHips ? ArmContact.OnHips(true, leftArm.Upper, leftArm.Lower, leftArm.Wrist) : 0f;
-            float rightHips = build.HasHips ? ArmContact.OnHips(false, rightArm.Upper, rightArm.Lower, rightArm.Wrist) : 0f;
-            float ahead = leftArm.Wrist.z - rightArm.Wrist.z;
+                ArmContact.Folding(false, rightArm.Upper, rightArm.Lower, rightArm.Wrist)) : 0f;
+            float leftHips = arms.DepthTracked && build.HasHips ? ArmContact.OnHips(true, leftArm.Upper, leftArm.Lower, leftArm.Wrist) : 0f;
+            float rightHips = arms.DepthTracked && build.HasHips ? ArmContact.OnHips(false, rightArm.Upper, rightArm.Lower, rightArm.Wrist) : 0f;
             float together = Together(leftArm.Wrist, rightArm.Wrist) * (1f - Mathf.Max(folded, Mathf.Max(leftHips, rightHips)));
+            if (!arms.DepthTracked)
+            {
+                leftArm = leftArm.HeldAt(HeldDepth(leftArm.Wrist.z, together));
+                rightArm = rightArm.HeldAt(HeldDepth(rightArm.Wrist.z, together));
+            }
+
+            float ahead = leftArm.Wrist.z - rightArm.Wrist.z;
             var hands = new Hands(pose[UpperBodyBone.LeftHand], pose[UpperBodyBone.RightHand], together);
-            return new Measured(build, left, right, torso, leftArm, rightArm, folded, Front(folded, ahead, last), leftHips, rightHips, hands);
+            return new Measured(build, left, right, torso, leftArm, rightArm, folded, Front(folded, ahead, arms.Last), leftHips, rightHips, hands);
+        }
+
+        /// <summary>
+        /// How far in front of the shoulders, in shoulder widths (as <see cref="PersonWrist"/>), a wrist
+        /// <paramref name="z"/> of hands this far <paramref name="together"/> (<see cref="Together"/>) is held
+        /// when the body was tracked without depth (2D): at least <see cref="TogetherFrontShare"/> as far as
+        /// they are together. Flattened, the wrists are always 0.45 in front (tracking detailed design 8.6),
+        /// where the hands of a heart before the chest ran into an avatar's deep chest and keeping each out of
+        /// it pushed them apart. Pure.
+        /// </summary>
+        public static float HeldDepth(float z, float together)
+        {
+            return Mathf.Lerp(z, Mathf.Max(z, TogetherFrontShare), Mathf.Clamp01(together));
         }
 
         /// <summary>The avatar's palm, as placing measures it (<see cref="Build.Palm"/>).</summary>
@@ -932,6 +962,12 @@ namespace VirtualVessel.Avatar
             public Vector3 Lower { get; }
 
             public Vector3 Wrist { get; }
+
+            /// <summary>The same arm with its wrist <paramref name="z"/> in front of the shoulders (shares).</summary>
+            public Seen HeldAt(float z)
+            {
+                return new Seen(Upper, Lower, new Vector3(Wrist.x, Wrist.y, z));
+            }
 
             public static Seen Of(ArmSide side, BodyTarget pose, Quaternion torso)
             {
