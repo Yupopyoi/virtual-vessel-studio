@@ -14,6 +14,12 @@ namespace VirtualVessel.UI.Dialogs
 
         /// <summary>For operations that are hard to undo: the confirm button is Danger and Cancel gets focus.</summary>
         Danger,
+
+        /// <summary>
+        /// For showing something to read, such as a registered avatar's terms of use: no Cancel, and the confirm
+        /// button closes it, as Esc does.
+        /// </summary>
+        Information,
     }
 
     /// <summary>Asks the user to confirm an operation (components.md 3.11, UI foundation detailed design 6.4).</summary>
@@ -162,7 +168,11 @@ namespace VirtualVessel.UI.Dialogs
 
             Focusable focused = dialog.Confirm.focusController?.focusedElement;
             bool forward = evt.direction == NavigationMoveEvent.Direction.Next || evt.direction == NavigationMoveEvent.Direction.Right;
-            if (input == null)
+            if (!dialog.CancelShown)
+            {
+                dialog.Confirm.Focus();
+            }
+            else if (input == null)
             {
                 (focused == dialog.Confirm ? dialog.Cancel : dialog.Confirm).Focus();
             }
@@ -198,7 +208,7 @@ namespace VirtualVessel.UI.Dialogs
         }
     }
 
-    /// <summary>The confirmation dialog: title, what will happen, Cancel, and the confirm button.</summary>
+    /// <summary>The confirmation dialog: title, what will happen, Cancel, and the confirm button; for information, the confirm button alone.</summary>
     public sealed class ConfirmDialog : VisualElement
     {
         public const string UssClass = "vv-dialog";
@@ -232,7 +242,12 @@ namespace VirtualVessel.UI.Dialogs
             buttons.Add(Cancel);
             buttons.Add(Confirm);
             Add(buttons);
+            CancelShown = style != ConfirmStyle.Information;
+            Cancel.style.display = CancelShown ? DisplayStyle.Flex : DisplayStyle.None;
         }
+
+        /// <summary>Whether Cancel is offered: not when the dialog only shows something.</summary>
+        public bool CancelShown { get; }
 
         public ActionButton Cancel { get; }
 

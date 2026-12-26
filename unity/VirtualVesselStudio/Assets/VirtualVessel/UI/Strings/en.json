@@ -1016,6 +1016,8 @@
         "setup.avatar.registered.help": "The avatars registered in this app. Unregistering one deletes the copy of its model saved in the app; the original file stays.",
         "setup.avatar.registered.none": "No avatars are registered.",
         "setup.avatar.registered.inuse": "In use",
+        "setup.avatar.registered.terms": "Terms of use",
+        "setup.avatar.registered.terms.body": "The terms of use written in this avatar's model.",
         "setup.avatar.filter": "VRM, 3D avatars (unitypackage), and MMD (zip)",
         "setup.avatar.filetitle": "Choose the avatar file to register",
         "setup.avatar.state.none": "Not chosen",

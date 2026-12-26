@@ -1016,6 +1016,8 @@
         "setup.avatar.registered.help": "このアプリに登録したアバターです。登録を解除すると、アプリに保存したモデルの複製を削除します。元のファイルは残ります。",
         "setup.avatar.registered.none": "登録されているアバターはありません",
         "setup.avatar.registered.inuse": "使用中",
+        "setup.avatar.registered.terms": "利用条件",
+        "setup.avatar.registered.terms.body": "このアバターのモデルに書かれている利用条件です。",
         "setup.avatar.filter": "VRM・3Dアバター（unitypackage）・MMD（zip）",
         "setup.avatar.filetitle": "登録するアバターのファイルを選ぶ",
         "setup.avatar.state.none": "未選択",

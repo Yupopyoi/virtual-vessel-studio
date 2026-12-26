@@ -1016,6 +1016,33 @@ namespace VirtualVessel.UI.Tests
         }
 
         [UnityTest]
+        public IEnumerator ARegisteredAvatarsTerms_AreReadInADialog_WithoutChoosingIt()
+        {
+            _avatars.Add("a", "A");
+            _avatars.Add("b", "B");
+            AvatarRegistrationCard card = ShowRegistration();
+            yield return null;
+
+            // User's request, 2026-12-27: the terms of any registered avatar, from its row.
+            Assert.That(card.TermsButtons.Keys, Is.EquivalentTo(new[] { "a", "b" }));
+            Submit(card.TermsButtons["b"]);
+            yield return null;
+            ConfirmDialog dialog = _root.Dialogs.Current;
+            Assert.That(dialog, Is.Not.Null);
+            Assert.That(dialog.CancelShown, Is.False, "Only something to read: one button, which closes it.");
+            Assert.That(dialog.Cancel.resolvedStyle.display, Is.EqualTo(DisplayStyle.None));
+            List<string> lines = dialog.Query<Label>(className: AvatarCard.LicenseLineClass).ToList().Select(label => label.text).ToList();
+            Assert.That(lines, Does.Contain("B"), "The model's name.");
+            Assert.That(lines, Does.Contain("Author B"), "Its authors.");
+            Assert.That(dialog.Query<ActionButton>().ToList().Count(button => button.resolvedStyle.display == DisplayStyle.Flex), Is.EqualTo(1), "No Open buttons, which focus could not reach.");
+
+            Submit(dialog.Confirm);
+            yield return null;
+            Assert.That(_root.Dialogs.Current, Is.Null);
+            Assert.That(_avatars.CurrentAvatarId.Value, Is.EqualTo("a"), "Looking chose nothing.");
+        }
+
+        [UnityTest]
         public IEnumerator Unregistering_AsksFirst_AsADangerousOperation()
         {
             _avatars.Add("a", "A");

@@ -92,6 +92,28 @@ namespace VirtualVessel.UI.Tests
         }
 
         [UnityTest]
+        public IEnumerator AnInformationDialog_HasOneButton_ThatKeepsTheFocus()
+        {
+            Task<bool> shown = _dialogs.ConfirmAsync("live.end.title", "live.end.body", "live.end", ConfirmStyle.Information);
+            yield return null;
+            yield return null;
+            ConfirmDialog dialog = _dialogs.Current;
+            Assert.That(dialog.CancelShown, Is.False);
+            Assert.That(dialog.Cancel.resolvedStyle.display, Is.EqualTo(DisplayStyle.None), "Nothing to cancel in something only to read.");
+            Assert.That(_scope.focusController.focusedElement, Is.SameAs(dialog.Confirm));
+
+            Move(dialog.Confirm, NavigationMoveEvent.Direction.Next);
+            Assert.That(_scope.focusController.focusedElement, Is.SameAs(dialog.Confirm), "Tab does not reach the hidden Cancel.");
+            Move(dialog.Confirm, NavigationMoveEvent.Direction.Previous);
+            Assert.That(_scope.focusController.focusedElement, Is.SameAs(dialog.Confirm));
+
+            PressEscape(dialog.Confirm);
+            yield return null;
+            Assert.That(shown.IsCompleted, Is.True, "Esc closes it.");
+            Assert.That(_dialogs.IsOpen, Is.False);
+        }
+
+        [UnityTest]
         public IEnumerator DangerCommand_RunsOnlyAfterConfirmation()
         {
             int runs = 0;

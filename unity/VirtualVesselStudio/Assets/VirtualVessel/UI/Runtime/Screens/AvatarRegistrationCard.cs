@@ -23,6 +23,8 @@ namespace VirtualVessel.UI.Screens
         public const string RegisteredHelp = "setup.avatar.registered.help";
         public const string None = "setup.avatar.registered.none";
         public const string InUse = "setup.avatar.registered.inuse";
+        public const string Terms = "setup.avatar.registered.terms";
+        public const string TermsBody = "setup.avatar.registered.terms.body";
     }
 
     /// <summary>
@@ -43,6 +45,7 @@ namespace VirtualVessel.UI.Screens
         public const string RowClass = UssClass + "__row";
         public const string NameClass = UssClass + "__name";
         public const string FormatClass = UssClass + "__format";
+        public const string TermsClass = UssClass + "__terms";
 
         /// <summary>The avatar named in the unregister dialog: its thumbnail and its name in one row.</summary>
         public const string RemovedAvatarClass = UssClass + "__removed";
@@ -56,6 +59,7 @@ namespace VirtualVessel.UI.Screens
         private readonly VisualElement _rows;
         private readonly Label _none;
         private readonly Dictionary<string, ActionButton> _removeButtons = new Dictionary<string, ActionButton>();
+        private readonly Dictionary<string, ActionButton> _termsButtons = new Dictionary<string, ActionButton>();
         private ILocalizer _localizer;
         private UiServices _services;
 
@@ -105,6 +109,9 @@ namespace VirtualVessel.UI.Screens
         /// <summary>The unregister button of each registered avatar, by its id.</summary>
         public IReadOnlyDictionary<string, ActionButton> RemoveButtons => _removeButtons;
 
+        /// <summary>The terms button of each registered avatar whose model could be read, by its id.</summary>
+        public IReadOnlyDictionary<string, ActionButton> TermsButtons => _termsButtons;
+
         /// <summary>Whether <paramref name="avatarId"/> is gone from <paramref name="avatars"/>, as after it was unregistered. Pure.</summary>
         public static bool IsGone(IReadOnlyList<AvatarEntry> avatars, string avatarId)
         {
@@ -148,6 +155,7 @@ namespace VirtualVessel.UI.Screens
             _none.style.display = avatars.Count == 0 ? DisplayStyle.Flex : DisplayStyle.None;
             _rows.Clear();
             _removeButtons.Clear();
+            _termsButtons.Clear();
             foreach (AvatarEntry entry in avatars)
             {
                 _rows.Add(Row(entry, entry.Id == _avatars.CurrentAvatarId.Value, free));
@@ -182,12 +190,38 @@ namespace VirtualVessel.UI.Screens
             }
 
             string id = entry.Id;
+
+            // The terms are looked at here before choosing an avatar, without making it the one in use (user's
+            // request, 2026-12-27); looking needs no turn among the operations.
+            if (entry.Profile != null)
+            {
+                ActionButton terms = Ui.Button(AvatarRegistrationStrings.Terms);
+                terms.AddToClassList(TermsClass);
+                terms.clicked += () => _ = ShowTermsAsync(entry.Profile);
+                _termsButtons[id] = terms;
+                row.Add(terms);
+            }
+
             ActionButton remove = Ui.Button(AvatarStrings.RemoveButton, ButtonVariant.Danger).WithTooltip(AvatarStrings.RemoveHelp);
             remove.clicked += () => _ = RemoveAsync(id);
             remove.SetEnabled(free);
             _removeButtons[id] = remove;
             row.Add(remove);
             return row;
+        }
+
+        // The same rows as the avatar Card's terms, read only: the dialog's focus stays on its button, so the
+        // URLs show as text without their Open buttons, as in the confirmation before registering.
+        private async Task ShowTermsAsync(AvatarProfile profile)
+        {
+            if (_services?.Dialogs == null)
+            {
+                return;
+            }
+
+            var details = new ScrollView(ScrollViewMode.Vertical);
+            AvatarCard.ShowLicense(details, AvatarCard.LicenseLines(profile.DisplayName, profile.License), interactive: false, _localizer);
+            await _services.Dialogs.ConfirmAsync(AvatarStrings.LicenseTitle, AvatarRegistrationStrings.TermsBody, CommonStrings.Close, ConfirmStyle.Information, CancellationToken.None, details);
         }
 
         private Task<string> PickFileAsync()

@@ -399,6 +399,11 @@
     margin-right: var(--vv-space-s);
 }
 
+/* S between the terms and the Unregister buttons, as between the row's other parts. */
+.vv-avatar-registration__terms {
+    margin-right: var(--vv-space-s);
+}
+
 /* The sway and expression sections of the avatar in use (setup.md 5): a bold heading with its help hint above the rows. */
 .vv-avatar-adjustments__title {
     flex-direction: row;
