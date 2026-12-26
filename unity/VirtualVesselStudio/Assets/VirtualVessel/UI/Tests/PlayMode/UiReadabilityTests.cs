@@ -253,8 +253,15 @@ namespace VirtualVessel.UI.Tests
                     for (int page = SetupScreen.QuickPage; page <= SetupScreen.AppPage; page++)
                     {
                         setup.Tabs.value = page;
-                        yield return new WaitForSeconds(SettleSeconds);
-                        Collect(problems, $"setup/{page}");
+
+                        // The avatar page, each of its own tabs.
+                        int tabs = page == SetupScreen.AvatarPage ? SetupScreen.MotionsTab + 1 : 1;
+                        for (int tab = 0; tab < tabs; tab++)
+                        {
+                            setup.AvatarTabs.value = tab;
+                            yield return new WaitForSeconds(SettleSeconds);
+                            Collect(problems, page == SetupScreen.AvatarPage ? $"setup/{page}/{tab}" : $"setup/{page}");
+                        }
                     }
                 }
                 else

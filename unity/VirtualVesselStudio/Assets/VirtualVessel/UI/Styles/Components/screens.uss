@@ -284,6 +284,11 @@
     margin-bottom: 0;
 }
 
+/* The avatar page's own tabs (setup.md 2), and its tabs' pages, which carry their own margins as the screen's do. */
+.vv-setup__page > .vv-setup__page {
+    margin-bottom: 0;
+}
+
 /* The small video on a capture Card, only to check the device; 16:9, the video fitted inside. */
 .vv-capture-card__preview {
     width: 256px;
@@ -340,13 +345,13 @@
 }
 
 /* The avatar named in the unregister dialog (user's report, 2026-11-29): a small thumbnail, then the name. */
-.vv-avatar-card__removed {
+.vv-avatar-registration__removed {
     flex-direction: row;
     align-items: center;
     margin-top: var(--vv-space-m);
 }
 
-.vv-avatar-card__removed-thumbnail {
+.vv-avatar-registration__removed-thumbnail {
     width: 48px;
     height: 48px;
     flex-shrink: 0;
@@ -356,16 +361,42 @@
 }
 
 /* The dialog sets no text color for its details, and a Label's default color is dark: name the token. */
-.vv-avatar-card__removed-name {
+.vv-avatar-registration__removed-name {
     flex-shrink: 1;
     white-space: normal;
     -unity-font-style: bold;
     color: var(--vv-color-text);
 }
 
-/* Registering comes first and stands apart from the rows about the avatar in use (user's decision, 2026-11-29). */
-.vv-avatar-card__register {
+/* Registering comes first and stands apart from the list of registered avatars (setup.md 5.5). */
+.vv-avatar-registration__register {
     margin-bottom: var(--vv-space-l);
+}
+
+/* A registered avatar: its name, "In use" for the one in use, its format, and unregistering at the right. S above and
+   below each row, so the Unregister buttons of two rows keep apart (the user's report on touching buttons, 2026-11-22). */
+.vv-avatar-registration__row {
+    flex-direction: row;
+    align-items: center;
+    flex-wrap: wrap;
+    padding: var(--vv-space-s) 0;
+}
+
+.vv-avatar-registration__name {
+    flex-grow: 1;
+    flex-shrink: 1;
+    white-space: normal;
+    color: var(--vv-color-text);
+    margin-right: var(--vv-space-s);
+}
+
+.vv-avatar-registration__row > .vv-chip {
+    margin-right: var(--vv-space-s);
+}
+
+.vv-avatar-registration__format {
+    color: var(--vv-color-text-2);
+    margin-right: var(--vv-space-s);
 }
 
 /* The sway and expression sections of the avatar in use (setup.md 5): a bold heading with its help hint above the rows. */
@@ -509,7 +540,7 @@
 }
 
 /* Register and the sample, one above the other, at the right like any row's control. */
-.vv-avatar-card__register-buttons {
+.vv-avatar-registration__register-buttons {
     flex-direction: column;
     align-items: flex-end;
 }
@@ -517,12 +548,12 @@
 /* S between the buttons (user's report, 2026-11-22: they touched). USS has no :first-child, and a rule using it reached
    every button, so each button gets the space above it and the column is pulled up by the same amount. The buttons are
    named by their class: a rule with the universal selector (*) did not reach them. */
-.vv-avatar-card .vv-avatar-card__register-buttons {
+.vv-avatar-registration .vv-avatar-registration__register-buttons {
     /* -S: USS has no calc(). */
     margin-top: -8px;
 }
 
-.vv-avatar-card__register-buttons > .vv-button {
+.vv-avatar-registration__register-buttons > .vv-button {
     margin-top: var(--vv-space-s);
 }
 

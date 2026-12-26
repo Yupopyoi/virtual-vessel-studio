@@ -56,7 +56,7 @@ namespace VirtualVessel.UI.Tests
             RenderTexture target = null;
             try
             {
-                root.Build(new UiRootContext(config, new StopwatchMonotonicClock(), new UtcSystemClock(), null, null, false, "0.1.0", metrics, screens: new ScreenServices { Captures = new ScreenshotCaptureSources(), Streaming = new StreamPanelTests.FakeStreaming(), Credits = CreditFiles.ForRepository(Path.GetFullPath(Path.Combine(projectPath, "..", "..")), null), Avatars = new AvatarCardPanelTests.FakeAvatars(), Lighting = new AvatarCardPanelTests.FakeLighting(), StageView = SampleStageView(), Audio = new AudioPanelTests.FakeAudio(), AudioClips = SampleClips(), Bgm = new AudioClipCardTests.FakeBgm(), SoundEffects = new AudioClipCardTests.FakeEffects() }));
+                root.Build(new UiRootContext(config, new StopwatchMonotonicClock(), new UtcSystemClock(), null, null, false, "0.1.0", metrics, screens: new ScreenServices { Captures = new ScreenshotCaptureSources(), Streaming = new StreamPanelTests.FakeStreaming(), Credits = CreditFiles.ForRepository(Path.GetFullPath(Path.Combine(projectPath, "..", "..")), null), Avatars = SampleAvatars(), Lighting = new AvatarCardPanelTests.FakeLighting(), StageView = SampleStageView(), Audio = new AudioPanelTests.FakeAudio(), AudioClips = SampleClips(), Bgm = new AudioClipCardTests.FakeBgm(), SoundEffects = new AudioClipCardTests.FakeEffects() }));
 
                 // 96 DPI whatever the machine, so images have the same size everywhere; the UI size still applies.
                 root.Panel.scaleMode = PanelScaleMode.ConstantPixelSize;
@@ -73,7 +73,7 @@ namespace VirtualVessel.UI.Tests
                     string setupPage = UiShotPlan.SetupPageOf(shot.Screen);
                     if (setupPage != null)
                     {
-                        ((SetupScreen)root.Shell.Host.GetScreen("setup")).Tabs.value = SetupScreen.PageOf(setupPage);
+                        ((SetupScreen)root.Shell.Host.GetScreen("setup")).Open(setupPage);
                     }
 
                     target = Resize(root, target, shot.Width, shot.Height);
@@ -113,6 +113,15 @@ namespace VirtualVessel.UI.Tests
         }
 
         // A few BGM and SE, so the audio page and the live screen show their lists and controls.
+        // Two registered, the first in use, so the avatar pages show their rows.
+        private static AvatarCardPanelTests.FakeAvatars SampleAvatars()
+        {
+            var avatars = new AvatarCardPanelTests.FakeAvatars();
+            avatars.Add("sample-a", "Sample A");
+            avatars.Add("sample-b", "Sample B");
+            return avatars;
+        }
+
         private static AudioClipCardTests.FakeClips SampleClips()
         {
             var clips = new AudioClipCardTests.FakeClips();

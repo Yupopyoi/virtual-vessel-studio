@@ -4,7 +4,6 @@ using System.Threading;
 using System.Threading.Tasks;
 using UnityEngine.UIElements;
 using VirtualVessel.Avatar;
-using VirtualVessel.Diagnostics.Logging;
 using VirtualVessel.Tracking;
 using VirtualVessel.UI.Binding;
 using VirtualVessel.UI.Controls;
@@ -41,19 +40,21 @@ namespace VirtualVessel.UI.Screens
         private readonly IAvatarService _avatars;
         private readonly IDesktopMascot _mascot;
         private readonly ITrackingSource _tracking;
+        private readonly AvatarOperations _operations;
         private readonly SettingRow _trackRow;
         private ILocalizer _localizer;
         private UiServices _services;
-        private bool _busy;
 
         /// <param name="avatars">The avatars; null leaves out the avatar, where it is shown, and what moves it.</param>
         /// <param name="mascot">The desktop mascot; null (a PC that cannot show it) leaves out where the avatar is shown.</param>
         /// <param name="tracking">Tracking; null leaves out turning it on and off.</param>
-        public QuickSettingsCard(IAvatarService avatars, IDesktopMascot mascot, ITrackingSource tracking)
+        /// <param name="operations">Runs avatar operations one at a time with the screen's other Cards; null for this Card's own.</param>
+        public QuickSettingsCard(IAvatarService avatars, IDesktopMascot mascot, ITrackingSource tracking, AvatarOperations operations = null)
         {
             _avatars = avatars;
             _mascot = avatars != null ? mascot : null;
             _tracking = tracking;
+            _operations = operations ?? new AvatarOperations();
             AddToClassList(UssClass);
             Card card = Ui.Card(QuickSettingsStrings.Title);
             Add(card);
@@ -134,6 +135,7 @@ namespace VirtualVessel.UI.Screens
                 subscriptions.Add(_avatars.CurrentAvatarId.Subscribe(_ => Show()));
                 subscriptions.Add(_avatars.State.Subscribe(_ => Show()));
                 subscriptions.Add(_avatars.Motion.Subscribe(_ => Show()));
+                subscriptions.Add(_operations.Follow(Show));
             }
 
             if (_mascot != null)
@@ -157,7 +159,7 @@ namespace VirtualVessel.UI.Screens
             {
                 Choice.SetChoices(AvatarCard.Choices(_avatars.Avatars.Value));
                 Choice.SetValueWithoutNotify(_avatars.CurrentAvatarId.Value ?? string.Empty);
-                Choice.SetEnabled(!_busy);
+                Choice.SetEnabled(!_operations.Busy);
                 Motion.SetValueWithoutNotify(TrackingCard.MotionIndex(_avatars.Motion.Value));
             }
 
@@ -195,29 +197,9 @@ namespace VirtualVessel.UI.Screens
             Show();
         }
 
-        private async Task SelectAsync(string avatarId)
+        private Task SelectAsync(string avatarId)
         {
-            if (_busy)
-            {
-                return;
-            }
-
-            _busy = true;
-            Show();
-            try
-            {
-                await _avatars.SelectAsync(avatarId, CancellationToken.None);
-            }
-            catch (Exception exception)
-            {
-                _services?.Log?.Error("An avatar could not be chosen.", exception);
-                _services?.ShowFailure?.Invoke(AvatarStrings.ProblemLoadFailed);
-            }
-            finally
-            {
-                _busy = false;
-                Show();
-            }
+            return _operations.RunAsync(() => _avatars.SelectAsync(avatarId, CancellationToken.None), _services);
         }
     }
 }

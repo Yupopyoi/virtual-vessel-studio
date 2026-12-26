@@ -19,9 +19,13 @@ namespace VirtualVessel.UI.Screens
         public const string Video = "setup.page.video";
         public const string Audio = "setup.page.audio";
         public const string Avatar = "setup.page.avatar";
-        public const string Motions = "setup.page.motions";
         public const string Output = "setup.page.output";
         public const string App = "setup.page.app";
+
+        /// <summary>The avatar page's own tabs (setup.md 2): the avatar in use, registering, and the automatic motions.</summary>
+        public const string AvatarInUse = "setup.page.avatar";
+        public const string AvatarRegistration = "setup.page.avatar.registration";
+        public const string Motions = "setup.page.motions";
     }
 
     /// <summary>
@@ -33,18 +37,28 @@ namespace VirtualVessel.UI.Screens
         public const string UssClass = "vv-setup";
         public const string PageClass = UssClass + "__page";
 
+        /// <summary>The avatar page's own tabs, under the screen's.</summary>
+        public const string AvatarTabsClass = UssClass + "__avatar-tabs";
+
         public const int QuickPage = 0;
         public const int VideoPage = 1;
         public const int AudioPage = 2;
         public const int AvatarPage = 3;
-        public const int MotionsPage = 4;
-        public const int OutputPage = 5;
-        public const int AppPage = 6;
+        public const int OutputPage = 4;
+        public const int AppPage = 5;
 
-        // Stored in lastSetupPage: stable, unlike the order of the tabs.
-        private static readonly string[] s_pageIds = { "quick", "video", "audio", "avatar", "motions", "output", "app" };
+        /// <summary>The avatar page's own tabs.</summary>
+        public const int AvatarInUseTab = 0;
+        public const int AvatarRegistrationTab = 1;
+        public const int MotionsTab = 2;
+
+        // Stored in lastSetupPage: stable, unlike the order of the tabs. On the avatar page the id is its tab's,
+        // so "motions", saved when the motions had a page of their own, opens them still.
+        private static readonly string[] s_pageIds = { "quick", "video", "audio", "avatar", "output", "app" };
+        private static readonly string[] s_avatarTabIds = { "avatar", "avatar-registration", "motions" };
 
         private readonly VisualElement[] _pages = new VisualElement[s_pageIds.Length];
+        private readonly VisualElement[] _avatarTabs = new VisualElement[s_avatarTabIds.Length];
 
         /// <param name="services">What the Cards show; a service that is null is said to be unavailable or left out.</param>
         /// <param name="appSettings">The app settings Card, which the UI root builds from the UI's own settings.</param>
@@ -56,25 +70,40 @@ namespace VirtualVessel.UI.Screens
             services ??= new ScreenServices();
             AddToClassList(UssClass);
 
-            Tabs = Ui.Tabs(SetupPageStrings.Quick, SetupPageStrings.Video, SetupPageStrings.Audio, SetupPageStrings.Avatar, SetupPageStrings.Motions, SetupPageStrings.Output, SetupPageStrings.App);
+            Tabs = Ui.Tabs(SetupPageStrings.Quick, SetupPageStrings.Video, SetupPageStrings.Audio, SetupPageStrings.Avatar, SetupPageStrings.Output, SetupPageStrings.App);
             Add(Tabs);
             for (int i = 0; i < _pages.Length; i++)
             {
-                _pages[i] = new VisualElement();
-                _pages[i].AddToClassList(PageClass);
+                _pages[i] = Page();
                 Add(_pages[i]);
             }
 
-            FillQuick(_pages[QuickPage], services);
+            // The avatar page grew past one subject, so it has tabs of its own under the screen's (user's
+            // request, 2026-12-26); each of its tabs is a page as the others are.
+            AvatarTabs = Ui.Tabs(SetupPageStrings.AvatarInUse, SetupPageStrings.AvatarRegistration, SetupPageStrings.Motions);
+            AvatarTabs.AddToClassList(AvatarTabsClass);
+            _pages[AvatarPage].Add(AvatarTabs);
+            for (int i = 0; i < _avatarTabs.Length; i++)
+            {
+                _avatarTabs[i] = Page();
+                _pages[AvatarPage].Add(_avatarTabs[i]);
+            }
+
+            // Choosing, registering and unregistering avatars, wherever on the screen, run one at a time.
+            var avatarOperations = new AvatarOperations();
+
+            FillQuick(_pages[QuickPage], services, avatarOperations);
             FillVideo(_pages[VideoPage], services);
             FillAudio(_pages[AudioPage], services, _pages[VideoPage].Q<GameAudioRow>() != null);
-            FillAvatar(_pages[AvatarPage], services, viewPreferences);
-            FillMotions(_pages[MotionsPage], services);
+            FillAvatar(_avatarTabs[AvatarInUseTab], services, viewPreferences, avatarOperations);
+            FillRegistration(_avatarTabs[AvatarRegistrationTab], services, avatarOperations);
+            FillMotions(_avatarTabs[MotionsTab], services);
             FillOutput(_pages[OutputPage], services);
             FillApp(_pages[AppPage], services, appSettings);
 
-            // A link per Card at the top of each page, as pages grew long (user's request, 2026-11-22).
-            foreach (VisualElement page in _pages)
+            // A link per Card at the top of each page, as pages grew long (user's request, 2026-11-22); the
+            // avatar page's links are in each of its tabs.
+            foreach (VisualElement page in _pages.Where(p => p != _pages[AvatarPage]).Concat(_avatarTabs))
             {
                 var index = new PageIndex();
                 index.SetCards(PageIndex.CardsOf(page).ToList());
@@ -82,12 +111,26 @@ namespace VirtualVessel.UI.Screens
             }
 
             Tabs.SetValueWithoutNotify(PageOf(pageId));
+            AvatarTabs.SetValueWithoutNotify(AvatarTabOf(pageId));
             ShowPage(Tabs.value);
+            ShowAvatarTab(AvatarTabs.value);
             Tabs.RegisterValueChangedCallback(evt =>
             {
                 ShowPage(evt.newValue);
-                pageChanged?.Invoke(s_pageIds[evt.newValue]);
+                pageChanged?.Invoke(IdOf(evt.newValue, AvatarTabs.value));
             });
+            AvatarTabs.RegisterValueChangedCallback(evt =>
+            {
+                ShowAvatarTab(evt.newValue);
+                pageChanged?.Invoke(IdOf(AvatarPage, evt.newValue));
+            });
+        }
+
+        private static VisualElement Page()
+        {
+            var page = new VisualElement();
+            page.AddToClassList(PageClass);
+            return page;
         }
 
         // A Card for a service, or a note that the service is not there.
@@ -97,9 +140,9 @@ namespace VirtualVessel.UI.Screens
         }
 
         // The settings used most, each also on its own page (user's request, 2026-12-26).
-        private static void FillQuick(VisualElement page, ScreenServices services)
+        private static void FillQuick(VisualElement page, ScreenServices services, AvatarOperations avatarOperations)
         {
-            AddOr(page, services.Avatars != null || services.Tracking != null, () => new QuickSettingsCard(services.Avatars, services.Mascot, services.Tracking), QuickSettingsStrings.Unavailable);
+            AddOr(page, services.Avatars != null || services.Tracking != null, () => new QuickSettingsCard(services.Avatars, services.Mascot, services.Tracking, avatarOperations), QuickSettingsStrings.Unavailable);
         }
 
         // The capture sources; the tracking camera is set up in the tracking Card, which uses it.
@@ -147,10 +190,10 @@ namespace VirtualVessel.UI.Screens
             }
         }
 
-        private static void FillAvatar(VisualElement page, ScreenServices services, IStageViewPreferences viewPreferences)
+        private static void FillAvatar(VisualElement page, ScreenServices services, IStageViewPreferences viewPreferences, AvatarOperations avatarOperations)
         {
             IAvatarService avatars = services.Avatars;
-            AddOr(page, avatars != null, () => new AvatarCard(avatars, services.FileDialog, services.SampleAvatar), AvatarStrings.Unavailable);
+            AddOr(page, avatars != null, () => new AvatarCard(avatars, services.FileDialog, avatarOperations), AvatarStrings.Unavailable);
             if (avatars != null && services.Mascot != null)
             {
                 page.Add(new DesktopMascotCard(services.Mascot, avatars));
@@ -169,7 +212,14 @@ namespace VirtualVessel.UI.Screens
             }
         }
 
-        // The motions the automatic motion plays: the same for every avatar, and many, so on a page of their own
+        // Registering and unregistering, apart from the avatar in use (user's request, 2026-12-26).
+        private static void FillRegistration(VisualElement page, ScreenServices services, AvatarOperations avatarOperations)
+        {
+            IAvatarService avatars = services.Avatars;
+            AddOr(page, avatars != null, () => new AvatarRegistrationCard(avatars, services.FileDialog, services.SampleAvatar, avatarOperations), AvatarStrings.Unavailable);
+        }
+
+        // The motions the automatic motion plays: the same for every avatar, and many, so on a tab of their own
         // (user's request, 2026-12-26).
         private static void FillMotions(VisualElement page, ScreenServices services)
         {
@@ -207,10 +257,44 @@ namespace VirtualVessel.UI.Screens
         /// <summary>The tabs; the value is the open page.</summary>
         public TabBar Tabs { get; }
 
+        /// <summary>The avatar page's tabs; the value is the open one.</summary>
+        public TabBar AvatarTabs { get; }
+
+        /// <summary>The page under the screen's tab <paramref name="page"/>.</summary>
+        public VisualElement PageAt(int page)
+        {
+            return _pages[page];
+        }
+
+        /// <summary>The page under the avatar page's tab <paramref name="tab"/>.</summary>
+        public VisualElement AvatarTabAt(int tab)
+        {
+            return _avatarTabs[tab];
+        }
+
         /// <summary>The page with this id, or the first for an id not known (one saved by another version). Pure.</summary>
         public static int PageOf(string pageId)
         {
-            return Math.Max(0, Array.IndexOf(s_pageIds, pageId));
+            return Array.IndexOf(s_avatarTabIds, pageId) >= 0 ? AvatarPage : Math.Max(0, Array.IndexOf(s_pageIds, pageId));
+        }
+
+        /// <summary>The avatar page's tab with this id, or its first. Pure.</summary>
+        public static int AvatarTabOf(string pageId)
+        {
+            return Math.Max(0, Array.IndexOf(s_avatarTabIds, pageId));
+        }
+
+        /// <summary>The id saved for a page, and on the avatar page for its tab. Pure.</summary>
+        public static string IdOf(int page, int avatarTab)
+        {
+            return page == AvatarPage ? s_avatarTabIds[Math.Max(0, Math.Min(avatarTab, s_avatarTabIds.Length - 1))] : s_pageIds[page];
+        }
+
+        /// <summary>Opens the page, and on the avatar page the tab, with this id, as a click on its tab does.</summary>
+        public void Open(string pageId)
+        {
+            Tabs.value = PageOf(pageId);
+            AvatarTabs.value = AvatarTabOf(pageId);
         }
 
         // Pages stay built and only hide, as screens do (UI foundation detailed design 7.7): a Card keeps
@@ -220,6 +304,14 @@ namespace VirtualVessel.UI.Screens
             for (int i = 0; i < _pages.Length; i++)
             {
                 _pages[i].style.display = i == page ? DisplayStyle.Flex : DisplayStyle.None;
+            }
+        }
+
+        private void ShowAvatarTab(int tab)
+        {
+            for (int i = 0; i < _avatarTabs.Length; i++)
+            {
+                _avatarTabs[i].style.display = i == tab ? DisplayStyle.Flex : DisplayStyle.None;
             }
         }
 
