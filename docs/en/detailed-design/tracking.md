@@ -424,7 +424,7 @@ For when depth errors make the arms point unsteadily, 2D uses only the movement 
 
 - `TrackingOptions.BodyDepth`: `Tracked` (3D, the default) or `Flat` (2D), on the tracking Card (UI `setup.md` chapter 4), saved as `bodyDepth` (0: 3D, 1: 2D).
 - In 2D, after the corrections (8.4) and before smoothing, every body joint is put at the hips' depth (0 in person space) (`BodyFlattening`), except the elbows, 10 cm in front (`ArmsForwardMeters`), and the wrists 5 cm further (`ForearmForwardMeters`). The arms then always pass in front of the body, and a forearm swung from up to down bends forward on the way, as in 3D. The torso's lean and twist, and arms reaching forward or back, are gone.
-- In 2D, Avatar also turns the arms only forward when keeping them out of the torso (avatar detailed design 7.6).
+- In 2D, Avatar also turns the arms only forward when keeping them out of the torso (avatar detailed design 7.6). It places the hands near the body as in 3D, without telling folded arms or hands on the hips, and holds hands together as far in front as hands together are held (avatar detailed design 7.10).
 - Like the corrections, it works on a copy, and recordings keep what was observed. A switch glides through the smoothing.
 - The face and the hands are not changed.
 - An arm pointing at the camera looks short from the front, and its direction is easily set by jitter; in 2D this cannot be helped.
