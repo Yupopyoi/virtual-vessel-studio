@@ -81,7 +81,8 @@ namespace VirtualVessel.Avatar
         /// How much each hand is held on the face (<see cref="FacePlacement.Hold"/>): from half, its forearm and
         /// hand are not kept out of the head, so the hand may lie on the face.
         /// </param>
-        public static ClearanceSides Apply(AvatarBodyShape shape, BodyTarget pose, Quaternion neck, Quaternion head, ClearanceSides previous, bool frontOnly, BodyTarget into, FaceHold hold = default)
+        /// <param name="together">How much the hands touch each other, 0 to 1: such hands are kept out as one (<see cref="AsOne"/>).</param>
+        public static ClearanceSides Apply(AvatarBodyShape shape, BodyTarget pose, Quaternion neck, Quaternion head, ClearanceSides previous, bool frontOnly, BodyTarget into, FaceHold hold = default, float together = 0f)
         {
             into.CopyFrom(pose);
             if (shape == null)
@@ -89,6 +90,8 @@ namespace VirtualVessel.Avatar
                 return previous;
             }
 
+            Vector3? leftBefore = together > 0f ? HandRetargeting.WristAt(shape, into, ArmSide.Left) : null;
+            Vector3? rightBefore = together > 0f ? HandRetargeting.WristAt(shape, into, ArmSide.Right) : null;
             PlacedBody body = Place(shape, into, neck, head, out PoseChain top);
             (int leftUpper, int leftFore) = ClearArm(shape, body, top, ArmSide.Left, previous.LeftUpper, previous.LeftFore, frontOnly, hold.LeftShare, into);
             (int rightUpper, int rightFore) = ClearArm(shape, body, top, ArmSide.Right, previous.RightUpper, previous.RightFore, frontOnly, hold.RightShare, into);
@@ -96,7 +99,47 @@ namespace VirtualVessel.Avatar
             int leftHips = ClearHips(shape, hips, top, ArmSide.Left, previous.LeftHips, frontOnly, into);
             int rightHips = ClearHips(shape, hips, top, ArmSide.Right, previous.RightHips, frontOnly, into);
             int crossing = ClearCrossing(shape, top, previous.Crossing, into);
+            if (leftBefore is Vector3 leftFrom && rightBefore is Vector3 rightFrom
+                && HandRetargeting.WristAt(shape, into, ArmSide.Left) is Vector3 leftTo
+                && HandRetargeting.WristAt(shape, into, ArmSide.Right) is Vector3 rightTo)
+            {
+                // Kept out each on its own, the arm reaching across to a heart beside the face of an avatar with
+                // a large head for its arms went back 5 cm and the other stayed, and the fingertips that had met
+                // were two palms apart (the user's recordings "1216" and "1218", 2026-12-26).
+                Vector3 leftMoved = leftTo - leftFrom;
+                Vector3 rightMoved = rightTo - rightFrom;
+                (Vector3 left, Vector3 right) = AsOne(leftMoved, rightMoved, together);
+                ArmPlacement.WristsMoved(shape, into, left - leftMoved, right - rightMoved, into);
+            }
+
             return new ClearanceSides(leftUpper, leftFore, rightUpper, rightFore, crossing, leftHips, rightHips);
+        }
+
+        /// <summary>
+        /// How far each wrist of hands that touch each other (<paramref name="together"/>, 0 to 1) moves, after
+        /// keeping the arms out of the body moved them by <paramref name="left"/> and <paramref name="right"/>: as
+        /// far as they touch, both alike, nearly as the one moved more (each weighed by its length to the
+        /// fourth, so the hands do not jump where the two are as long), so a hand kept out carries the other
+        /// with it. Moves the other way, each hand kept out on its own side, are left as they are, as far as
+        /// they oppose. Pure.
+        /// </summary>
+        public static (Vector3 Left, Vector3 Right) AsOne(Vector3 left, Vector3 right, float together)
+        {
+            float leftLength = left.sqrMagnitude;
+            float rightLength = right.sqrMagnitude;
+            float longer = Mathf.Max(leftLength, rightLength);
+            if (together <= 0f || longer < 1e-12f)
+            {
+                return (left, right);
+            }
+
+            // How much they oppose, in the longer one's length: a tiny move the other way opposes little.
+            float opposed = Mathf.Clamp01(-Vector3.Dot(left, right) / longer);
+            float share = Mathf.Clamp01(together) * (1f - opposed);
+            float leftWeight = leftLength * leftLength;
+            float rightWeight = rightLength * rightLength;
+            Vector3 both = ((left * leftWeight) + (right * rightWeight)) / (leftWeight + rightWeight);
+            return (Vector3.Lerp(left, both, share), Vector3.Lerp(right, both, share));
         }
 
         /// <summary>As the other, with no side remembered.</summary>
