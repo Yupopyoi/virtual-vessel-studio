@@ -199,17 +199,20 @@ namespace VirtualVessel.Avatar
 
     /// <summary>
     /// What placing the arms reads besides the pose (<see cref="ArmPlacement.Place"/>): how much of each arm is
-    /// tracked, the wrists the camera saw, and the forearm chosen in front the frame before.
+    /// tracked, the wrists the camera saw, the forearm chosen in front the frame before, and whether the body
+    /// was tracked with depth.
     /// </summary>
     public readonly struct ArmInput
     {
         /// <param name="leftWeight">How much of the left arm is tracked: its presence, the arm's times the forearm's.</param>
-        public ArmInput(float leftWeight, float rightWeight, SeenWrists seen = default, FoldFront last = default)
+        /// <param name="depthTracked">False for a body tracked without depth (2D, tracking detailed design 8.6).</param>
+        public ArmInput(float leftWeight, float rightWeight, SeenWrists seen = default, FoldFront last = default, bool depthTracked = true)
         {
             LeftWeight = leftWeight;
             RightWeight = rightWeight;
             Seen = seen;
             Last = last;
+            DepthTracked = depthTracked;
         }
 
         public float LeftWeight { get; }
@@ -221,6 +224,14 @@ namespace VirtualVessel.Avatar
 
         /// <summary>The forearm in front the frame before (<see cref="ArmPlacement.Front"/>).</summary>
         public FoldFront Last { get; }
+
+        /// <summary>
+        /// Whether the body was tracked with depth. Without it (2D), every joint is at the hips' depth but the
+        /// elbows and wrists, a little in front (tracking detailed design 8.6), so how far a hand is in front
+        /// of the body is a guess: folds and hands on the hips, told by it, are not told, and hands together
+        /// are put at the depth hands together are held at (<see cref="ArmPlacement.Place"/>).
+        /// </summary>
+        public bool DepthTracked { get; }
     }
 
     /// <summary>
