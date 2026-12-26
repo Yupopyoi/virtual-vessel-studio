@@ -711,7 +711,7 @@ public interface IUiCommand
 - 処理はPlayModeのTest（`UiScreenshotCaptureRun.Capture`）として書き、Unity Test Frameworkで実行する。`[Explicit]`を付け、名前を指定したときだけ動かす。通常のTestの実行では動かない。Batch Modeでも、`-nographics`を付けなければ動く。
 - 実行方法は次の2つとする。
   - Unityのメニュー「Virtual Vessel/UI/Capture Screenshots」（`UiScreenshotCapture`、Editor）。終わると保存先のフォルダを開く。
-  - `tools/ui/capture-ui.ps1`。Unityを閉じた状態でBatch Modeで実行する。`-Screens`で画面を絞り、`-Quick`で組み合わせを減らせる。設定画面は、ページごとに`setup`（映像）、`setup-audio`、`setup-avatar`、`setup-output`、`setup-app`として撮る（2026-11-22。長いページの下のCardも確かめるため）。アバターと照明は、テストの偽物で表示する。
+  - `tools/ui/capture-ui.ps1`。Unityを閉じた状態でBatch Modeで実行する。`-Screens`で画面を絞り、`-Quick`で組み合わせを減らせる。設定画面は、ページごとに`setup-quick`、`setup`（映像）、`setup-audio`、`setup-avatar`、`setup-avatar-registration`、`setup-motions`、`setup-output`、`setup-app`として撮る（2026-11-22。長いページの下のCardも確かめるため。アバターのページのTabはそれぞれ1ページ、2026-12-26）。アバターと照明は、テストの偽物で表示し、行が出るように、サンプルのアバターを2つ登録して最初のものを使う。
 - 書き出す組み合わせは`UiShotPlan.Create`（純粋関数）が決める。画面ごとに次を書き出す（`ui-guidelines.md` 5章）。
   - ダーク・ライト×日本語・英語（1600×900、UIの大きさ100%、Lavender）
   - 明るいアクセント色のパレット（Lemon、ライト、日本語）
@@ -762,7 +762,7 @@ public interface IUiCommand
 | `fontSet` | `NotoSans` | |
 | `developerMode` | `false` | |
 | `lastScreen` | `live` | |
-| `lastSetupPage` | なし（先頭のページ） | 設定画面で最後に開いたページ（`quick`、`video`、`audio`、`avatar`、`motions`、`output`、`app`） |
+| `lastSetupPage` | なし（先頭のページ） | 設定画面で最後に開いたページ（`quick`、`video`、`audio`、`output`、`app`と、アバターのページではそのTabの`avatar`、`avatar-registration`、`motions`） |
 | `noticeLevel` | `all` | 表示するお知らせの範囲（7.8.1）。`all`、`warnings`、`errors`。知らない値は`all`とし、Warningを記録する |
 | `stageViewInvertX`、`stageViewInvertY` | false | ステージビューでドラッグしたときに視点が回る向きを、左右、上下で反転するか（UI `setup.md` 15.2）。人によって自然に感じる向きが違うため（利用者の要望、2026-11-22） |
 
@@ -774,7 +774,7 @@ public interface IUiCommand
   - `background`：`dark`、`light`。`reducedMotion`：`system`、`on`、`off`。
   - `uiScale`：表の段階のみ。任意の値を許すと、極端な値で画面を操作できなくなるためである。
   - `lastScreen`：画面の一覧にあるもの（`ScreenHost`、実装順序7-2）。
-  - `lastSetupPage`：ページの一覧にあるもの。外れた値は先頭のページを開く（`SetupScreen.PageOf`、純粋関数）。
+  - `lastSetupPage`：ページかアバターのTabの一覧にあるもの。外れた値は先頭のページを開く（`SetupScreen.PageOf`と`AvatarTabOf`、純粋関数）。
 - ファイルがないときの`language`は、OSの言語から決めて設定に入れる（`Localizer.ChooseInitialLocale`）。
 
 ### 8.2 FrameLayout

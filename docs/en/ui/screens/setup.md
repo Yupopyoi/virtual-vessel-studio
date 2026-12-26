@@ -4,7 +4,7 @@
 
 The screen for preparing devices and settings before streaming. It also shows the credits of the software in use.
 
-It has the quick settings Card (chapter 16), the capture Cards, the audio Card (chapter 11), the voice conversion Cards (chapter 13, being designed), the tracking Card, the avatar Card, the desktop mascot Card (desktop mascot detailed design), the automatic motions Card (chapter 17), the face tuning Card (chapter 9), the recording Card (chapter 10), the app settings Card (UI foundation detailed design 7.7), and the two credits Cards (chapter 8). Other settings are added with their features.
+It has the quick settings Cards (chapter 16), the capture Cards, the audio Card (chapter 11), the voice conversion Cards (chapter 13, being designed), the tracking Card, the avatar Card, the avatar registration Card (5.5), the desktop mascot Card (desktop mascot detailed design), the automatic motions Card (chapter 17), the face tuning Card (chapter 9), the recording Card (chapter 10), the app settings Card (UI foundation detailed design 7.7), and the two credits Cards (chapter 8). Other settings are added with their features.
 
 - The screen is named "Settings" (Japanese 設定) in the navigation and its heading, since it holds the app settings and the credits as well as device setup.
 - Its identifier (`setup`), its string keys (`nav.setup`, `setup.*`), and its name in the documents (the setup screen) stay. The identifier is saved as `lastScreen` in `ui-settings.json`, so changing it would lose the screen to return to.
@@ -15,16 +15,23 @@ The Cards are divided into pages by subject, switched by Tabs at the top of the 
 
 | Page | Key | Cards |
 |---|---|---|
-| Quick settings | `setup.page.quick` | Frequently used (chapter 16; without avatars and tracking, the line "Avatars and tracking are not available.") |
+| Quick settings | `setup.page.quick` | Avatar, game screen, microphone, streaming (chapter 16; without avatars and tracking, the line "Avatars and tracking are not available." in place of the first) |
 | Video | `setup.page.video` | Capture (game screen, sub monitor) |
 | Audio | `setup.page.audio` | Audio (chapter 11; without audio, the line "Audio is not available."), BGM, sound effects (chapter 14), voice conversion (chapter 13) |
-| Avatar | `setup.page.avatar` | Avatar (chapter 5), desktop mascot (desktop mascot detailed design; only on a PC that can show it), tracking (chapter 4), face tuning (chapter 9; only when avatars are available), lighting (chapter 15; only with Stage) |
-| Automatic motions | `setup.page.motions` | Automatic motions (chapter 17; without them, the line "Automatic motions are not available.") |
+| Avatar | `setup.page.avatar` | Three tabs of its own (below) |
 | Streaming and recording | `setup.page.output` | Recording (chapter 10; without recording, the line "Recording is not available."), streaming (chapter 12) |
 | App | `setup.page.app` | App settings, credits and licenses (chapter 8) |
 
-- The page last opened is saved as `lastSetupPage` in `ui-settings.json` and opens next time (UI foundation detailed design 8.1). A value not known opens the first page, and so does nothing saved: the quick settings open first, and a page saved before they came (such as `video`) still opens that page (2026-12-26).
-- Each page starts with links to its Cards (Page Index, `components.md` 3.29) (user's request, 2026-11-22).
+The avatar page grew past one subject, so it has Tabs of its own under the screen's (user's request, 2026-12-26), each a page as the others are:
+
+| Tab | Key | Cards |
+|---|---|---|
+| Avatar | `setup.page.avatar` | Avatar (chapter 5), desktop mascot (desktop mascot detailed design; only on a PC that can show it), tracking (chapter 4), face tuning (chapter 9; only when avatars are available), lighting (chapter 15; only with Stage) |
+| Registration | `setup.page.avatar.registration` | Avatar registration (5.5) |
+| Automatic motions | `setup.page.motions` | Automatic motions (chapter 17; without them, the line "Automatic motions are not available.") |
+
+- The page last opened is saved as `lastSetupPage` in `ui-settings.json` and opens next time (UI foundation detailed design 8.1): `quick`, `video`, `audio`, `output`, `app`, and for the avatar page its tab, `avatar`, `avatar-registration`, or `motions`. A value not known opens the first page, and so does nothing saved: the quick settings open first, and a page saved before they came (such as `video`) still opens that page (2026-12-26). `motions`, saved while the automatic motions were a page, opens their tab.
+- Each page starts with links to its Cards (Page Index, `components.md` 3.29) (user's request, 2026-11-22); the avatar page's are in each of its tabs.
 - All pages are built, and only the open one shows. Switching pages loses no Card's state.
 - The tracking camera has no capture Card; it is chosen in the tracking Card.
 - Cards mostly do not collapse. With pages, closing them to keep the screen short is no longer needed. A Card of settings used seldom (such as detailed ones) may, on any page, be a collapsible Card (`components.md` 3.10) that starts closed (user decision, 2026-11-03). As an exception, the BGM and the sound effects Cards (section 14) are collapsible Cards that start open, as they are used often but their lists grow long (user decision, 2026-11-20). The list of automatic motions (chapter 17) is one collapsible Card that starts closed, and the avatar's terms of use (chapter 5) a collapsible Card that starts open (user decision, 2026-12-26).
@@ -91,11 +98,10 @@ Shows `ITrackingSource` (Tracking) and the tracking camera (Capture's `camera`) 
 
 ## 5. Avatar Card
 
-Shows `IAvatarService` (Avatar) directly (Avatar detailed design 5.1, 6.2, 6.4).
+Shows `IAvatarService` (Avatar) directly (Avatar detailed design 5.1, 6.2, 6.4). Registering and unregistering are on the registration tab (5.5), apart from the avatar in use (user's request, 2026-12-26).
 
 | Row | Part | Content |
 |---|---|---|
-| Register | Button (Primary) "Register an avatar…", Button (Secondary) "Use the sample avatar" | "Register an avatar…" opens the file-picking screen (VRM files, 3D avatars' unitypackages, and MMD models' zips; the type is named "VRM, 3D avatars (unitypackage), and MMD (zip)"; MMD added 2026-12-05. The screens do not name the other application (VRChat): user's decision, 2026-11-29) and registers after the confirmation dialog (5.2). "Use the sample avatar" registers the sample shipped with the application (`Samples\otoha-chan.vrm`; `tests/samples/` in the Editor) without picking a file, after the same confirmation. Not shown when there is no sample (user's decision, 2026-11-22; decision record `setup-guidance.md`). The two buttons are one above the other: side by side they overflowed the 260px control (user's report, 2026-11-22). Registering has nothing to do with the avatar in use, so it comes first in the Card, with an L space below it that sets it apart from the rows about the avatar in use (user's decision, 2026-11-29) |
 | State | Status Indicator | The state, and an explanation when there is a problem (5.1) |
 | Image | Image (96×96, fitted in a square) | The image in the model of the avatar in use; "No image" when there is none |
 | Avatar to use | Dropdown | "None" first, then the registered avatars' names. One that cannot be loaded is "Avatar that cannot be loaded". Choosing loads and swaps at once |
@@ -106,12 +112,11 @@ Shows `IAvatarService` (Avatar) directly (Avatar detailed design 5.1, 6.2, 6.4).
 | Expressions | Heading "Expressions" (Help Hint), a Dropdown per row: "Joy", "Anger", "Sadness", "Surprise" | Shown only for an avatar registered from a unitypackage that has animations moving face shapes. The choices are "None" first, then the animations' names (as their authors wrote them; not translated). At first, the one guessed from the names. Takes effect at once and is saved in the avatar's avatar-profile.json |
 | Look | Heading "Look" (Help Hint), Dropdowns "Material" and "Shader", Sliders "Shadow strength", "Outline width", and "Rim light" (0 to 100% in steps of 5), Button "Back to automatic" | Shown only for an avatar registered from a unitypackage. Material names are the author's (not translated). The shaders are Toon (lilToon), Realistic (Lit), Light shading (Simple Lit), and No shading (Unlit); the image and color carry over to each. The three sliders show only for Toon. "Back to automatic" works only when that material was changed. Takes effect at once and is saved in the avatar's avatar-profile.json (VRChat avatar import detailed design 7). Changing colors comes in a later version |
 | Shown parts | Heading "Shown parts" (Help Hint), a name and a Switch per mesh | Shown only for an avatar registered from a unitypackage. Names are the author's. At first as the prefab shows them; ones the prefab hides can be shown too. Takes effect at once and is saved |
-| Unregister | Button (Danger) "Unregister" | Unregisters the avatar in use, after a Danger confirmation dialog ("The copy of the model in this app is deleted. Your original file is kept."). Under the body, the dialog shows the avatar's thumbnail (when it has one) and its name in one row (user's report, 2026-11-29) |
 | Terms of use (set by the model's author) | A collapsible Card, open at first (user decision, 2026-12-26), with rows of name and value (values in Text 2) | Model name, authors, who may use it as an avatar, commercial use, excessive violence, excessive sexual content, political or religious use, antisocial or hateful content, credit, redistribution, modification, (VRM 0.x only) the license name, the license URL, and other terms' URLs. Conditions the file does not state say "Not stated". Only `https` URLs get an "Open" button beside them, which opens the browser only when pressed |
 
 Body motion, Sway, Expressions, Look, and Shown parts sit in a collapsible Card "Advanced settings" inside the avatar Card, closed at first (user's decision, 2026-12-01). Every avatar has body motion, so "Advanced settings" always shows while an avatar is in use, and does not show without one (2026-12-08).
 
-- During an operation (picking a file, registering, unregistering, loading) the buttons are disabled; one operation runs at a time.
+- Choosing, registering, and unregistering run one at a time across this Card, the registration Card (5.5), and the quick settings (chapter 16); meanwhile the choice and the buttons are disabled.
 - A failed registration (not VRM, too large, missing bones, cannot load, already registered, cannot save) shows the explanation of 5.1 in a failure notice (`components.md` Notice).
 - Text written by the author is shown as plain text (never read as rich text).
 
@@ -159,7 +164,31 @@ The screen of the separately sold outfits detailed design (`avatar-outfits.md`).
 
 ### 5.4 Motion Section
 
-Moved to the automatic motions page (chapter 17, 2026-12-26): motions belong to the whole app rather than to an avatar, and come many at a time.
+Moved to the automatic motions tab (chapter 17, 2026-12-26): motions belong to the whole app rather than to an avatar, and come many at a time.
+
+### 5.5 Avatar Registration Card
+
+On the avatar page's tab "Registration" (`setup.page.avatar.registration`), apart from the avatar in use (user's request, 2026-12-26). The Card is "Avatar registration". The new text is a draft awaiting the user's proofreading.
+
+| Row | Part | Content |
+|---|---|---|
+| Register | Button (Primary) "Register an avatar…", Button (Secondary) "Use the sample avatar" | "Register an avatar…" opens the file-picking screen (VRM files, 3D avatars' unitypackages, and MMD models' zips; the type is named "VRM, 3D avatars (unitypackage), and MMD (zip)"; MMD added 2026-12-05. The screens do not name the other application (VRChat): user's decision, 2026-11-29) and registers after the confirmation dialog (5.2). "Use the sample avatar" registers the sample shipped with the application (`Samples\otoha-chan.vrm`; `tests/samples/` in the Editor) without picking a file, after the same confirmation. Not shown when there is no sample (user's decision, 2026-11-22; decision record `setup-guidance.md`). The two buttons are one above the other: side by side they overflowed the 260px control (user's report, 2026-11-22). With an L space below it that sets it apart from the list (user's decision, 2026-11-29) |
+| Registered avatars | Row "Registered avatars" (Help Hint), then a row per registered avatar | Each row: the name ("Avatar that cannot be loaded" for one that cannot), a Chip (Success "In use") on the avatar in use, its format (Text 2, as on the avatar Card; left out when not known), and Button (Danger) "Unregister" (tooltip as the old row's help). Any of them can be unregistered, the one in use too, which then goes from the screen. With none, "No avatars are registered." |
+
+- Unregistering asks first with the Danger confirmation dialog ("The copy of the model in this app is deleted. Your original file is kept."), with the avatar's thumbnail (when it has one) and its name in one row under the body (user's report, 2026-11-29).
+- An avatar still listed after unregistering shows the failure notice "Could not save. Check the free space at the save location.".
+- Registration failures and the confirmation are as before (5.1, 5.2).
+
+New strings (draft):
+
+| Key | Japanese | English |
+|---|---|---|
+| `setup.page.avatar.registration` | アバター登録 | Registration |
+| `setup.avatar.registration.title` | アバター登録 | Avatar registration |
+| `setup.avatar.registered` | 登録済みのアバター | Registered avatars |
+| `setup.avatar.registered.help` | このアプリに登録したアバターです。登録を解除すると、アプリに保存したモデルの複製を削除します。元のファイルは残ります。 | The avatars registered in this app. Unregistering one deletes the copy of its model saved in the app; the original file stays. |
+| `setup.avatar.registered.none` | 登録されているアバターはありません | No avatars are registered. |
+| `setup.avatar.registered.inuse` | 使用中 | In use |
 
 ## 6. Capture State Display
 
@@ -183,7 +212,7 @@ Shape, color, and text are always combined (`design-system.md` 3.4).
 
 ## 7. Strings
 
-Keys are `setup.quick.*` for the quick settings Card, `setup.capture.*` for the capture Cards, `setup.tracking.*` for the tracking Card, `setup.avatar.*` for the avatar Card (and its motions, now on their own page: `setup.avatar.motions.*`, `setup.motions.*`), `setup.face.*` for the face tuning Card, and `setup.credits.*` for the credits Card. The texts are those in the tables of chapters 3–6, 8, and 9 (Japanese with the same meaning).
+Keys are `setup.quick.*` for the quick settings avatar Card (the other quick settings Cards use their own Cards' keys), `setup.capture.*` for the capture Cards, `setup.tracking.*` for the tracking Card, `setup.avatar.*` for the avatar Card and the avatar registration Card (and the motions, now on their own tab: `setup.avatar.motions.*`, `setup.motions.*`), `setup.face.*` for the face tuning Card, and `setup.credits.*` for the credits Card. The texts are those in the tables of chapters 3–6, 8, and 9 (Japanese with the same meaning).
 
 ## 8. Credits and Licenses Card
 
@@ -683,7 +712,9 @@ The picture's place switches between "Placement" and "Stream" Tabs (`components.
 
 ## 16. Quick Settings
 
-The settings used most, on the first page of the settings screen (`setup.page.quick`) (user's request, 2026-12-26). Each is the same setting as on its own page, shown from the same service, so a change on either shows on both. One Card, "Frequently used", so no Page Index. The text is a draft awaiting the user's proofreading.
+The settings used most, on the first page of the settings screen (`setup.page.quick`) (user's request, 2026-12-26): the avatar, the game screen, the microphone, and where the stream goes. Each is the same setting as on its own page, shown from the same service, so a change on either shows on both. A Card whose service is not there is left out; its own page says why. The page starts with a Page Index, as the others do. The text is a draft awaiting the user's proofreading.
+
+Card "Avatar":
 
 | Row | Part | Content |
 |---|---|---|
@@ -692,12 +723,42 @@ The settings used most, on the first page of the settings screen (`setup.page.qu
 | Avatar motion | Segmented (Tracking, Automatic) | As on the tracking Card (chapter 4). Only when avatars are available |
 | Track | Status Indicator and Switch | As "Track" on the tracking Card. Not shown with Automatic, which does not track. The tracking state (the Chip of 4.1) sits before the Switch, so waiting for a camera not chosen yet shows. Only when tracking is available |
 
+Card "Capture (game screen)" (`QuickCaptureCard`), as on its capture Card (chapter 3), with the state at the right of the title band and the problem's explanation first:
+
+| Row | Part | Content |
+|---|---|---|
+| Capture | Switch | On starts, off stops, as on the capture Card |
+| Input | Dropdown (Capture board, A window on this PC) | As on the capture Card |
+| Device | Dropdown | The devices of the input. A device chosen brings its sound, as on the capture Card. The choice is one for both places: a source stopped tells nothing when a device is chosen, so each shows the other's choice through it (`CaptureDeviceChoice`), and both show the same input while no device is chosen |
+| Device list | Button (Secondary) "Search again" | As on the capture Card: a game's window is often opened after the settings are |
+
+The preview, the flips, and the game's sound are on the capture Card.
+
+Card "Microphone" (`QuickMicrophoneCard`), as on the audio Card (chapter 11), with the state at the right of the title band and the problem's explanation first. Only when audio has a microphone:
+
+| Row | Part | Content |
+|---|---|---|
+| Device | Dropdown | "None" first, then the input devices; one chosen but not connected stays listed |
+| Mute | Switch | As on the audio Card |
+
+The volume, hearing it, noise removal, and the level are on the audio Card.
+
+Card "Streaming" (`QuickStreamingCard`), as on the streaming Card (chapter 12). While streaming none can change, and the Card says why:
+
+| Row | Part | Content |
+|---|---|---|
+| Destination | Segmented (YouTube, Other server) | As on the streaming Card |
+| Server URL | Text input | Only for another server: YouTube's is already set. As on the streaming Card, with what is wrong with the URL and the warning that rtmp:// is not encrypted (`StreamUrlRow`) |
+| Stream key | "Registered" or "Not registered", Button "Register…" | The same masked dialog as on the streaming Card; the key's value is never shown |
+
+The format, the bitrate, the connection test, and removing the key are on the streaming Card.
+
 New strings (draft):
 
 | Key | Japanese | English |
 |---|---|---|
 | `setup.page.quick` | クイック設定 | Quick settings |
-| `setup.quick.title` | よく使う設定 | Frequently used |
+| `setup.quick.title` | アバター | Avatar |
 | `setup.quick.unavailable` | アバターとトラッキングは使用できません。 | Avatars and tracking are not available. |
 | `setup.quick.where` | アバターの表示先 | Show the avatar in |
 | `setup.quick.where.help` | アバターを表示する場所です。「デスクトップ」では、アプリの画面を隠し、アバターだけをデスクトップに表示します。配信と録画は継続します。アプリに戻るときは、アバターかアイコンを右クリックして「アプリの画面に戻る」を選択してください。 | Where the avatar is shown. Desktop hides the app's window and shows only the avatar on the desktop. Streaming and recording continue. To go back to the app, right-click the avatar or the icon and choose "Back to the app". |
@@ -706,7 +767,7 @@ New strings (draft):
 
 ## 17. Automatic Motions Card
 
-The motions Automatic plays (chapter 4, "Avatar motion"; Avatar detailed design 6.9, 7.12), on a page of their own (`setup.page.motions`): they belong to the whole app rather than to an avatar, and come many at a time from one zip (user's request, 2026-12-26). The Card is "Automatic motions". The text is a draft awaiting the user's proofreading.
+The motions Automatic plays (chapter 4, "Avatar motion"; Avatar detailed design 6.9, 7.12), on a tab of their own on the avatar page (`setup.page.motions`): they belong to the whole app rather than to an avatar, and come many at a time from one zip (user's request, 2026-12-26). The Card is "Automatic motions". The text is a draft awaiting the user's proofreading.
 
 - The first row, "Motions" (Help Hint), has Button "Add motion". It opens a file dialog offering VMD, VRMA, zip, and unitypackage only ("Choose a motion file", file type "Motions (VMD, VRMA, zip, unitypackage)").
 - A confirmation ("Add the motions?") comes before adding. The body is "Adds {count} motions." with a reminder to check the author's terms of use, because motion files do not state their conditions of use. When some files cannot be read, their count follows (such as camera-only or face-only motions). When the zip has files that look like terms of use (such as a readme), their names are listed. The action button is "Add".
