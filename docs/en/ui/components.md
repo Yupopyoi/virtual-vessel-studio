@@ -125,6 +125,7 @@ For each component, the following states are defined:
 - When confirming an action that is hard to undo, the action button is Danger and the other is a Secondary "Cancel".
 - The body says what will happen if the action runs.
 - Read-only content needed to decide (such as a model's terms of use) may go under the body. Focus moves only between the buttons.
+- A dialog that only shows something to read (such as a registered avatar's terms of use) has one button, a Primary "Close", and no "Cancel". Focus stays on it, and Esc closes it too.
 
 ### 3.12 Tooltip
 

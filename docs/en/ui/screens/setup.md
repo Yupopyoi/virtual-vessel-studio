@@ -18,7 +18,7 @@ The Cards are divided into pages by subject, switched by Tabs at the top of the 
 | Quick settings | `setup.page.quick` | Avatar, game screen, microphone, streaming (chapter 16; without avatars and tracking, the line "Avatars and tracking are not available." in place of the first) |
 | Video | `setup.page.video` | Capture (game screen, sub monitor) |
 | Audio | `setup.page.audio` | Audio (chapter 11; without audio, the line "Audio is not available."), BGM, sound effects (chapter 14), voice conversion (chapter 13) |
-| Avatar | `setup.page.avatar` | Three tabs of its own (below) |
+| Avatar | `setup.page.avatar` | Four tabs of its own (below) |
 | Streaming and recording | `setup.page.output` | Recording (chapter 10; without recording, the line "Recording is not available."), streaming (chapter 12) |
 | App | `setup.page.app` | App settings, credits and licenses (chapter 8) |
 
@@ -26,11 +26,12 @@ The avatar page grew past one subject, so it has Tabs of its own under the scree
 
 | Tab | Key | Cards |
 |---|---|---|
-| Avatar | `setup.page.avatar` | Avatar (chapter 5), desktop mascot (desktop mascot detailed design; only on a PC that can show it), tracking (chapter 4), face tuning (chapter 9; only when avatars are available), lighting (chapter 15; only with Stage) |
+| Avatar | `setup.page.avatar` | Avatar (chapter 5), tracking (chapter 4), face tuning (chapter 9; only when avatars are available), lighting (chapter 15; only with Stage) |
 | Registration | `setup.page.avatar.registration` | Avatar registration (5.5) |
 | Automatic motions | `setup.page.motions` | Automatic motions (chapter 17; without them, the line "Automatic motions are not available.") |
+| Desktop mascot | `setup.page.mascot` | Desktop mascot (desktop mascot detailed design; moved off the avatar tab, user's request, 2026-12-27). On a PC that cannot show it, or without avatars, the line `setup.mascot.unavailable` 「デスクトップマスコットは使用できません。」 / "The desktop mascot is not available." (draft) |
 
-- The page last opened is saved as `lastSetupPage` in `ui-settings.json` and opens next time (UI foundation detailed design 8.1): `quick`, `video`, `audio`, `output`, `app`, and for the avatar page its tab, `avatar`, `avatar-registration`, or `motions`. A value not known opens the first page, and so does nothing saved: the quick settings open first, and a page saved before they came (such as `video`) still opens that page (2026-12-26). `motions`, saved while the automatic motions were a page, opens their tab.
+- The page last opened is saved as `lastSetupPage` in `ui-settings.json` and opens next time (UI foundation detailed design 8.1): `quick`, `video`, `audio`, `output`, `app`, and for the avatar page its tab, `avatar`, `avatar-registration`, `motions`, or `mascot`. A value not known opens the first page, and so does nothing saved: the quick settings open first, and a page saved before they came (such as `video`) still opens that page (2026-12-26). `motions`, saved while the automatic motions were a page, opens their tab.
 - Each page starts with links to its Cards (Page Index, `components.md` 3.29) (user's request, 2026-11-22); the avatar page's are in each of its tabs.
 - All pages are built, and only the open one shows. Switching pages loses no Card's state.
 - The tracking camera has no capture Card; it is chosen in the tracking Card.
@@ -173,9 +174,10 @@ On the avatar page's tab "Registration" (`setup.page.avatar.registration`), apar
 | Row | Part | Content |
 |---|---|---|
 | Register | Button (Primary) "Register an avatar…", Button (Secondary) "Use the sample avatar" | "Register an avatar…" opens the file-picking screen (VRM files, 3D avatars' unitypackages, and MMD models' zips; the type is named "VRM, 3D avatars (unitypackage), and MMD (zip)"; MMD added 2026-12-05. The screens do not name the other application (VRChat): user's decision, 2026-11-29) and registers after the confirmation dialog (5.2). "Use the sample avatar" registers the sample shipped with the application (`Samples\otoha-chan.vrm`; `tests/samples/` in the Editor) without picking a file, after the same confirmation. Not shown when there is no sample (user's decision, 2026-11-22; decision record `setup-guidance.md`). The two buttons are one above the other: side by side they overflowed the 260px control (user's report, 2026-11-22). With an L space below it that sets it apart from the list (user's decision, 2026-11-29) |
-| Registered avatars | Row "Registered avatars" (Help Hint), then a row per registered avatar | Each row: the name ("Avatar that cannot be loaded" for one that cannot), a Chip (Success "In use") on the avatar in use, its format (Text 2, as on the avatar Card; left out when not known), and Button (Danger) "Unregister" (tooltip as the old row's help). Any of them can be unregistered, the one in use too, which then goes from the screen. With none, "No avatars are registered." |
+| Registered avatars | Row "Registered avatars" (Help Hint), then a row per registered avatar | Each row: the name ("Avatar that cannot be loaded" for one that cannot), a Chip (Success "In use") on the avatar in use, its format (Text 2, as on the avatar Card; left out when not known), Button (Secondary) "Terms of use" (only when its model could be read), and Button (Danger) "Unregister" (tooltip as the old row's help). Any of them can be unregistered, the one in use too, which then goes from the screen. With none, "No avatars are registered." |
 
 - Unregistering asks first with the Danger confirmation dialog ("The copy of the model in this app is deleted. Your original file is kept."), with the avatar's thumbnail (when it has one) and its name in one row under the body (user's report, 2026-11-29).
+- "Terms of use" shows the avatar's terms without choosing it (user's request, 2026-12-27): a dialog with the title "Terms of use (set by the model's author)", the body "The terms of use written in this avatar's model.", the same rows as on the avatar Card, and one button, "Close" (the information style, `components.md` 3.11). The URLs show as text without "Open": focus in a dialog stays on its buttons, as in the confirmation before registering.
 - An avatar still listed after unregistering shows the failure notice "Could not save. Check the free space at the save location.".
 - Registration failures and the confirmation are as before (5.1, 5.2).
 
@@ -189,6 +191,8 @@ New strings (draft):
 | `setup.avatar.registered.help` | このアプリに登録したアバターです。登録を解除すると、アプリに保存したモデルの複製を削除します。元のファイルは残ります。 | The avatars registered in this app. Unregistering one deletes the copy of its model saved in the app; the original file stays. |
 | `setup.avatar.registered.none` | 登録されているアバターはありません | No avatars are registered. |
 | `setup.avatar.registered.inuse` | 使用中 | In use |
+| `setup.avatar.registered.terms` | 利用条件 | Terms of use |
+| `setup.avatar.registered.terms.body` | このアバターのモデルに書かれている利用条件です。 | The terms of use written in this avatar's model. |
 
 ## 6. Capture State Display
 

@@ -228,6 +228,7 @@ bool confirmed = await _dialogs.ConfirmAsync(
 - Dialogは、最も近い`vv-root`の要素に重ねて表示する。表示中は画面全体を覆う幕で後ろの操作を止める。
 - 「大きな影」（`components.md` 3.11）は、USSでぼかした影を描けないため、画面全体を`Scrim`（`design-system.md` 3.5）で暗くする幕で代える。Scrimはダークで濃くし、もともと暗い画面でもDialogが浮いて見えるようにする。
 - `ConfirmStyle.Danger`では、実行ボタンをDanger、もう一方をSecondaryの「キャンセル」とし、最初のFocusを「キャンセル」に置く。誤ってEnterを押しても実行されないようにするためである。`Normal`では実行ボタンにFocusを置く。どちらにするかは`DialogService.FocusCancelFirst`（純粋関数）で決める。
+- `ConfirmStyle.Information`は、読むものを見せるだけのとき（登録済みのアバターの利用条件等、2026-12-27）に使う。「キャンセル」を隠し（`ConfirmDialog.CancelShown`）、実行ボタン（「閉じる」）だけにしてFocusをそこに留め、Escでも閉じる（「キャンセル」と同じくfalseを返す。呼び出し側は結果を使わない）。
 - 表示中は、Tabと矢印キーによるFocusの移動を2つのボタンの間に限る。EscとNavigationのCancelは「キャンセル」と同じ扱いとする。閉じたら、開く前にFocusしていた要素へFocusを戻す。
 - 表示中に別の確認が求められた場合は、前のDialogが閉じてから順に表示する。`CancellationToken`が取り消された場合は「キャンセル」と同じ扱いとする。
 - ボタンは押されるとすぐ実行中の表示になるため、確認を待つ間に2つ目のDialogは開かない。
@@ -711,7 +712,7 @@ public interface IUiCommand
 - 処理はPlayModeのTest（`UiScreenshotCaptureRun.Capture`）として書き、Unity Test Frameworkで実行する。`[Explicit]`を付け、名前を指定したときだけ動かす。通常のTestの実行では動かない。Batch Modeでも、`-nographics`を付けなければ動く。
 - 実行方法は次の2つとする。
   - Unityのメニュー「Virtual Vessel/UI/Capture Screenshots」（`UiScreenshotCapture`、Editor）。終わると保存先のフォルダを開く。
-  - `tools/ui/capture-ui.ps1`。Unityを閉じた状態でBatch Modeで実行する。`-Screens`で画面を絞り、`-Quick`で組み合わせを減らせる。設定画面は、ページごとに`setup-quick`、`setup`（映像）、`setup-audio`、`setup-avatar`、`setup-avatar-registration`、`setup-motions`、`setup-output`、`setup-app`として撮る（2026-11-22。長いページの下のCardも確かめるため。アバターのページのTabはそれぞれ1ページ、2026-12-26）。アバターと照明は、テストの偽物で表示し、行が出るように、サンプルのアバターを2つ登録して最初のものを使う。
+  - `tools/ui/capture-ui.ps1`。Unityを閉じた状態でBatch Modeで実行する。`-Screens`で画面を絞り、`-Quick`で組み合わせを減らせる。設定画面は、ページごとに`setup-quick`、`setup`（映像）、`setup-audio`、`setup-avatar`、`setup-avatar-registration`、`setup-motions`、`setup-mascot`、`setup-output`、`setup-app`として撮る（2026-11-22。長いページの下のCardも確かめるため。アバターのページのTabはそれぞれ1ページ、2026-12-26）。アバターと照明は、テストの偽物で表示し、行が出るように、サンプルのアバターを2つ登録して最初のものを使う。
 - 書き出す組み合わせは`UiShotPlan.Create`（純粋関数）が決める。画面ごとに次を書き出す（`ui-guidelines.md` 5章）。
   - ダーク・ライト×日本語・英語（1600×900、UIの大きさ100%、Lavender）
   - 明るいアクセント色のパレット（Lemon、ライト、日本語）
@@ -762,7 +763,7 @@ public interface IUiCommand
 | `fontSet` | `NotoSans` | |
 | `developerMode` | `false` | |
 | `lastScreen` | `live` | |
-| `lastSetupPage` | なし（先頭のページ） | 設定画面で最後に開いたページ（`quick`、`video`、`audio`、`output`、`app`と、アバターのページではそのTabの`avatar`、`avatar-registration`、`motions`） |
+| `lastSetupPage` | なし（先頭のページ） | 設定画面で最後に開いたページ（`quick`、`video`、`audio`、`output`、`app`と、アバターのページではそのTabの`avatar`、`avatar-registration`、`motions`、`mascot`） |
 | `noticeLevel` | `all` | 表示するお知らせの範囲（7.8.1）。`all`、`warnings`、`errors`。知らない値は`all`とし、Warningを記録する |
 | `stageViewInvertX`、`stageViewInvertY` | false | ステージビューでドラッグしたときに視点が回る向きを、左右、上下で反転するか（UI `setup.md` 15.2）。人によって自然に感じる向きが違うため（利用者の要望、2026-11-22） |
 
