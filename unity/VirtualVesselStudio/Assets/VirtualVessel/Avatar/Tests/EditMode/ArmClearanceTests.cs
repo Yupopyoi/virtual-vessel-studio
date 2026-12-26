@@ -78,6 +78,50 @@ namespace VirtualVessel.Avatar.Tests
         }
 
         [Test]
+        public void TouchingHands_AreKeptOutOfTheBodyAsOne_TheHandMovedCarryingTheOther()
+        {
+            // Kept out each on its own, the arm reaching across to a heart beside a large head went back 5 cm
+            // and the other stayed, and the fingertips that had met were two palms apart.
+            var back = new Vector3(0.05f, 0f, 0f);
+            AssertMoves(ArmClearance.AsOne(Vector3.zero, back, 1f), back, back, "The hand kept out carries the other.");
+            AssertMoves(ArmClearance.AsOne(Vector3.zero, back, 0.5f), back * 0.5f, back, "As far as they touch.");
+            AssertMoves(ArmClearance.AsOne(Vector3.zero, back, 0f), Vector3.zero, back, "Not touching, each on its own.");
+            AssertMoves(ArmClearance.AsOne(-back, back, 1f), -back, back, "Each kept out on its own side.");
+            AssertMoves(ArmClearance.AsOne(back, back, 1f), back, back, "Moved alike already.");
+
+            // Nearly as the one moved more, without a jump where the two are as long.
+            (Vector3 l, Vector3 r) = ArmClearance.AsOne(back * 0.5f, back, 1f);
+            Assert.That(Vector3.Distance(l, r), Is.LessThan(1e-6f));
+            Assert.That(l.x, Is.GreaterThan(0.045f).And.LessThanOrEqualTo(0.05f));
+            (Vector3 up, _) = ArmClearance.AsOne(new Vector3(0f, 0.05f, 0f), new Vector3(0.05f, 0f, 0f), 1f);
+            (Vector3 upMore, _) = ArmClearance.AsOne(new Vector3(0f, 0.0501f, 0f), new Vector3(0.05f, 0f, 0f), 1f);
+            Assert.That(Vector3.Distance(up, upMore), Is.LessThan(1e-3f));
+        }
+
+        [Test]
+        public void TouchingHands_KeptOutOfTheHead_MoveAsOne()
+        {
+            AvatarBodyShape shape = Shape(s_headRadii);
+            Vector3 inward = new Vector3(-0.2f, 1f, -0.05f).normalized;
+            BodyTarget pose = Pose(inward, inward);
+
+            // The left arm bent in front, so its wrist can follow the right one.
+            pose[UpperBodyBone.LeftUpperArm] = Quaternion.FromToRotation(Vector3.left, new Vector3(-0.3f, -0.9f, 0.3f).normalized);
+            pose[UpperBodyBone.LeftLowerArm] = Quaternion.FromToRotation(Vector3.left, new Vector3(0.2f, 0.4f, 0.9f).normalized);
+            pose[UpperBodyBone.LeftHand] = pose[UpperBodyBone.LeftLowerArm];
+            var alone = new BodyTarget();
+            var asOne = new BodyTarget();
+            ArmClearance.Apply(shape, pose, Quaternion.identity, Quaternion.identity, default, frontOnly: false, alone);
+            ArmClearance.Apply(shape, pose, Quaternion.identity, Quaternion.identity, default, frontOnly: false, asOne, default, together: 1f);
+
+            Vector3 rightMoved = Wrist(shape, alone, ArmSide.Right) - Wrist(shape, pose, ArmSide.Right);
+            Assert.That(rightMoved.magnitude, Is.GreaterThan(0.01f), "The right arm is kept out of the head.");
+            Assert.That(Vector3.Distance(Wrist(shape, alone, ArmSide.Left), Wrist(shape, pose, ArmSide.Left)), Is.LessThan(1e-4f), "Alone, the left stays.");
+            Assert.That(Vector3.Distance(Wrist(shape, asOne, ArmSide.Left) - Wrist(shape, pose, ArmSide.Left), rightMoved), Is.LessThan(2e-3f), "Touching, it comes along.");
+            Assert.That(Vector3.Distance(Wrist(shape, asOne, ArmSide.Right), Wrist(shape, alone, ArmSide.Right)), Is.LessThan(1e-4f));
+        }
+
+        [Test]
         public void AnUpperArmIntoTheHead_TurnsInDepthAtTheShoulder()
         {
             // Raised toward the head and a little behind it.
@@ -614,6 +658,17 @@ namespace VirtualVessel.Avatar.Tests
             Vector3 leftWrist = leftElbow + (pose[UpperBodyBone.LeftLowerArm] * new Vector3(-0.23f * 0.75f, 0f, 0f));
             Vector3 rightWrist = rightElbow + (pose[UpperBodyBone.RightLowerArm] * new Vector3(0.23f * 0.75f, 0f, 0f));
             return ArmClearance.Meet(leftElbow, leftWrist, 0.04f, rightElbow, rightWrist, 0.04f);
+        }
+
+        private static void AssertMoves((Vector3 Left, Vector3 Right) actual, Vector3 left, Vector3 right, string message)
+        {
+            Assert.That(Vector3.Distance(actual.Left, left), Is.LessThan(1e-6f), message);
+            Assert.That(Vector3.Distance(actual.Right, right), Is.LessThan(1e-6f), message);
+        }
+
+        private static Vector3 Wrist(AvatarBodyShape shape, BodyTarget pose, ArmSide side)
+        {
+            return HandRetargeting.WristAt(shape, pose, side).Value;
         }
 
         internal static BodyTarget Pose(Vector3 upper, Vector3 fore)

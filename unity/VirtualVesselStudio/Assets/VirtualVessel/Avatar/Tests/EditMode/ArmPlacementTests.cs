@@ -337,20 +337,67 @@ namespace VirtualVessel.Avatar.Tests
             Vector3 target = part + new Vector3(0.02f, 0.03f, -0.01f);
 
             var held = new BodyTarget();
-            FacePlacement.Hold(shape, pose, seen, new FaceHold(Vector3.zero, 0f, target, 1f), held);
+            FacePlacement.Hold(shape, pose, seen, new FaceHold(Vector3.zero, 0f, target, 1f), 0f, held);
             Assert.That(Vector3.Distance(Part(held, near.Reach * palm), target), Is.LessThan(1e-4f), "The hand keeps its turn, so the part goes with the wrist.");
             AssertSame(held[UpperBodyBone.RightHand], pose[UpperBodyBone.RightHand]);
             AssertSame(held[UpperBodyBone.LeftUpperArm], pose[UpperBodyBone.LeftUpperArm], "The other arm, not held, as it was.");
 
-            FacePlacement.Hold(shape, pose, seen, new FaceHold(Vector3.zero, 0f, target, 0.5f), held);
+            FacePlacement.Hold(shape, pose, seen, new FaceHold(Vector3.zero, 0f, target, 0.5f), 0f, held);
             Assert.That(Vector3.Distance(Part(held, near.Reach * palm), (part + target) * 0.5f), Is.LessThan(1e-4f), "Half held, half way.");
 
-            FacePlacement.Hold(shape, pose, seen, default, held);
+            FacePlacement.Hold(shape, pose, seen, default, 0f, held);
             AssertSame(held[UpperBodyBone.RightLowerArm], pose[UpperBodyBone.RightLowerArm], "Not held, as it was.");
         }
 
         [Test]
-        public void HandsPutByTheFace_AreNoNearerThanHandsTogetherAre()
+        public void TouchingHands_MoveAlike_NoFartherThanBothArmsReach()
+        {
+            // Held by the face of an avatar with a large head for its arms, the arm reaching across for a heart
+            // beside the face went no farther, the other went on, and the fingertips met were apart again.
+            AvatarBodyShape shape = Shape();
+            BodyTarget heart = Heart();
+            var by = new Vector3(-0.5f, 0f, 0f);
+            (Vector3 l, Vector3 r) = ArmPlacement.BothReach(shape, heart, by, by, together: 1f);
+            Assert.That(Vector3.Distance(l, r), Is.LessThan(1e-6f), "Alike.");
+            Assert.That(l.magnitude, Is.LessThan(by.magnitude - 0.01f), "The right arm does not reach across so far.");
+            var moved = new BodyTarget();
+            ArmPlacement.WristsMoved(shape, heart, l, r, moved);
+            Vector3 leftMoved = HandRetargeting.WristAt(shape, moved, ArmSide.Left).Value - HandRetargeting.WristAt(shape, heart, ArmSide.Left).Value;
+            Vector3 rightMoved = HandRetargeting.WristAt(shape, moved, ArmSide.Right).Value - HandRetargeting.WristAt(shape, heart, ArmSide.Right).Value;
+            Assert.That(Vector3.Distance(leftMoved, rightMoved), Is.LessThan(2e-3f), "Both wrists moved as one.");
+
+            (Vector3 apartLeft, Vector3 apartRight) = ArmPlacement.BothReach(shape, heart, by, by, together: 0f);
+            Assert.That((apartLeft, apartRight), Is.EqualTo((by, by)), "Not touching, each as far as it goes on its own.");
+            (Vector3 halfLeft, _) = ArmPlacement.BothReach(shape, heart, by, by, together: 0.5f);
+            Assert.That(halfLeft.magnitude, Is.EqualTo((by.magnitude + l.magnitude) * 0.5f).Within(1e-5f), "As far as they touch.");
+            var near = new Vector3(0.01f, 0f, 0f);
+            Assert.That(ArmPlacement.BothReach(shape, heart, near, near, together: 1f), Is.EqualTo((near, near)), "Within reach, as asked.");
+        }
+
+        [Test]
+        public void AMove_StaysWithinTheArm_AsFarAsItGoesBeforeLeavingIt()
+        {
+            Assert.That(ArmPlacement.ShareWithin(new Vector3(0.1f, 0f, 0f), new Vector3(0.2f, 0f, 0f), 0.2f), Is.EqualTo(0.5f).Within(1e-5f));
+            Assert.That(ArmPlacement.ShareWithin(new Vector3(0f, 0.1f, 0f), new Vector3(0.1f, 0f, 0f), 0.2f), Is.EqualTo(1f), "All of it within.");
+            Assert.That(ArmPlacement.ShareWithin(new Vector3(0.3f, 0f, 0f), new Vector3(0.1f, 0f, 0f), 0.2f), Is.EqualTo(0f), "Already out.");
+            Assert.That(ArmPlacement.ShareWithin(new Vector3(0.1f, 0f, 0f), Vector3.zero, 0.2f), Is.EqualTo(1f), "No move.");
+        }
+
+        [Test]
+        public void HandsTogetherPutByTheFace_StayWhereTheFacePutThem_AsFarApartAsHandsTogetherAre()
+        {
+            // Kept only no nearer than hands together are, hands put farther apart by the face stayed so.
+            var gap = new Vector3(0.1f, 0.01f, 0f);
+            (Vector3 l, Vector3 r) = ArmPlacement.PairedByFace(new Vector3(-0.2f, 0.3f, 0.2f), new Vector3(0.1f, 0.32f, 0.18f), gap);
+            Assert.That(Vector3.Distance((l + r) * 0.5f, new Vector3(-0.05f, 0.31f, 0.19f)), Is.LessThan(1e-6f), "About their middle, where the face put them.");
+            Assert.That(Vector3.Distance(r - l, gap), Is.LessThan(1e-6f), "As far apart as hands together are, nearer than put.");
+
+            (Vector3 nearLeft, Vector3 nearRight) = ArmPlacement.PairedByFace(new Vector3(-0.01f, 0.3f, 0.2f), new Vector3(0.01f, 0.3f, 0.2f), gap);
+            Assert.That(Vector3.Distance(nearRight - nearLeft, gap), Is.LessThan(1e-6f), "And further apart than put, not into each other.");
+        }
+
+        [Test]
+        public void PointsKeptApart_AreNoNearerThanTheGap()
         {
             var gap = new Vector3(0.1f, 0f, 0f);
             (Vector3 l, Vector3 r) = ArmPlacement.NotNearer(new Vector3(-0.01f, 0.3f, 0.2f), new Vector3(0.01f, 0.3f, 0.2f), gap);

@@ -162,10 +162,11 @@ namespace VirtualVessel.Avatar
         /// as far as it is held by the face (<paramref name="hold"/>, from <see cref="ArmPlacement.Place"/>), so its part
         /// nearest the nose is where <see cref="ArmPlacement.Place"/> put it: the hands, turned afterwards for their
         /// fingertips to meet (7.10) and back to their tracked turn, took that part a third of the face's
-        /// width off it (the user's recording "135925", 2026-12-25). The arms reach as
-        /// <see cref="ArmPlacement.WristsMoved"/> does. Pure but for <paramref name="into"/>.
+        /// width off it (the user's recording "135925", 2026-12-25). Hands that touch each other
+        /// (<paramref name="together"/>, 0 to 1) move as one as far as they touch (<see cref="Together"/>). The arms
+        /// reach as <see cref="ArmPlacement.WristsMoved"/> does. Pure but for <paramref name="into"/>.
         /// </summary>
-        public static void Hold(AvatarBodyShape shape, BodyTarget pose, SeenWrists seen, FaceHold hold, BodyTarget into)
+        public static void Hold(AvatarBodyShape shape, BodyTarget pose, SeenWrists seen, FaceHold hold, float together, BodyTarget into)
         {
             if (shape == null || (hold.LeftShare <= 0f && hold.RightShare <= 0f))
             {
@@ -176,7 +177,32 @@ namespace VirtualVessel.Avatar
             float palm = ArmPlacement.Palm(shape);
             Vector3 leftBy = HoldBy(shape, pose, ArmSide.Left, seen.LeftFace.Reach * palm, hold.Left, hold.LeftShare);
             Vector3 rightBy = HoldBy(shape, pose, ArmSide.Right, seen.RightFace.Reach * palm, hold.Right, hold.RightShare);
+            (leftBy, rightBy) = Together(leftBy, rightBy, hold.LeftShare > 0f, hold.RightShare > 0f, together);
+            (leftBy, rightBy) = ArmPlacement.BothReach(shape, pose, leftBy, rightBy, together);
             ArmPlacement.WristsMoved(shape, pose, leftBy, rightBy, into);
+        }
+
+        /// <summary>
+        /// How far each wrist moves to hold hands by the face (<paramref name="left"/>, <paramref name="right"/>,
+        /// each as its own part needs; <paramref name="leftHeld"/> and <paramref name="rightHeld"/> say which are
+        /// held) when the hands touch each other <paramref name="together"/> (0 to 1): as far as they touch, both
+        /// move alike, by the middle of the held hands' moves, so the fingertips met before stay met. The
+        /// relation nearest the hands decides first (user's decision, 2026-12-24): held each on its own, the
+        /// fingertips of a heart before the face, met where the person's were, were put half a palm apart again
+        /// at the median, and 12% of those frames over a palm (the user's recordings "1215", "1216" and "1218",
+        /// 2026-12-26). Pure.
+        /// </summary>
+        public static (Vector3 Left, Vector3 Right) Together(Vector3 left, Vector3 right, bool leftHeld, bool rightHeld, float together)
+        {
+            int held = (leftHeld ? 1 : 0) + (rightHeld ? 1 : 0);
+            if (together <= 0f || held == 0)
+            {
+                return (left, right);
+            }
+
+            Vector3 both = (left + right) / held;
+            float share = Mathf.Clamp01(together);
+            return (Vector3.Lerp(left, both, share), Vector3.Lerp(right, both, share));
         }
 
         private static Vector3 HoldBy(AvatarBodyShape shape, BodyTarget pose, ArmSide side, Vector3 reach, Vector3 target, float share)

@@ -187,8 +187,8 @@ namespace VirtualVessel.Avatar
         // Hands together, anywhere around the body: as many of the avatar's palms apart as the person's,
         // turned as tracked. Placed by the arms' directions or the build, the avatar's narrower shoulders and
         // larger hands overlapped them, and placing turned the hands with the forearms. Both put by the face
-        // (hold), they are already apart as their parts nearest the nose and their palms are, but no nearer
-        // than that (NotNearer); and none put by it is held forward off it. Returns the hold, moved with the
+        // (hold), their middle stays where the face put them and they are as far apart as hands together
+        // are (PairedByFace); and none put by it is held forward off it. Returns the hold, moved with the
         // hands.
         private static FaceHold PlaceTogether(AvatarBodyShape shape, Measured m, ArmInput arms, FaceHold hold, BodyTarget into)
         {
@@ -209,7 +209,7 @@ namespace VirtualVessel.Avatar
             }
 
             float byFace = Mathf.Min(hold.LeftShare, hold.RightShare);
-            (Vector3 leftByFace, Vector3 rightByFace) = NotNearer(leftPlaced, rightPlaced, rightAt - leftAt);
+            (Vector3 leftByFace, Vector3 rightByFace) = PairedByFace(leftPlaced, rightPlaced, rightAt - leftAt);
             if (byFace > 0f && (!arms.Seen.LeftFace.HandSeen || !arms.Seen.RightFace.HandSeen))
             {
                 // The parts move with their wrists.
@@ -273,6 +273,65 @@ namespace VirtualVessel.Avatar
 
             into[side.UpperArm] = Quaternion.FromToRotation(upperNow, upper) * into[side.UpperArm];
             into[side.LowerArm] = Quaternion.FromToRotation(lowerNow, lower) * into[side.LowerArm];
+        }
+
+        /// <summary>
+        /// The wrists' moves <paramref name="leftBy"/> and <paramref name="rightBy"/> (meters, the root's space)
+        /// of hands that touch each other (<paramref name="together"/>, 0 to 1), shortened alike, as far as they
+        /// touch, to as far as both arms of <paramref name="pose"/> reach, so the hands move as one
+        /// (<see cref="WristsMoved"/> stops an arm where it is straight): held by the face of an avatar with a
+        /// large head for its arms, the arm reaching across for a heart beside the face went no farther, the
+        /// other went on, and the fingertips met before were half a palm apart again (the user's recordings
+        /// "1216" and "1218", 2026-12-26). Pure.
+        /// </summary>
+        public static (Vector3 Left, Vector3 Right) BothReach(AvatarBodyShape shape, BodyTarget pose, Vector3 leftBy, Vector3 rightBy, float together)
+        {
+            if (together <= 0f || shape == null || !shape.Has(AvatarBone.Hips))
+            {
+                return (leftBy, rightBy);
+            }
+
+            float reached = Mathf.Min(Reached(shape, ArmSide.Left, leftBy, pose), Reached(shape, ArmSide.Right, rightBy, pose));
+            float scale = Mathf.Lerp(1f, reached, Mathf.Clamp01(together));
+            return (leftBy * scale, rightBy * scale);
+        }
+
+        /// <summary>
+        /// How much of the move <paramref name="by"/> from <paramref name="from"/> (from the shoulder) stays within
+        /// <paramref name="length"/> of the shoulder: 1 when all of it does, 0 when <paramref name="from"/> is
+        /// already beyond it. Pure.
+        /// </summary>
+        public static float ShareWithin(Vector3 from, Vector3 by, float length)
+        {
+            float squared = by.sqrMagnitude;
+            float outside = from.sqrMagnitude - (length * length);
+            if (squared < 1e-12f || (from + by).sqrMagnitude <= length * length)
+            {
+                return 1f;
+            }
+
+            if (outside >= 0f)
+            {
+                return 0f;
+            }
+
+            // Where along the move it leaves the sphere: squared t² + 2 along t + outside = 0, the root ahead.
+            float along = Vector3.Dot(from, by);
+            return Mathf.Clamp01((-along + Mathf.Sqrt((along * along) - (squared * outside))) / squared);
+        }
+
+        // How much of the move an arm reaches, as MoveWrist reaches for it: from the shoulder, which the move
+        // leaves where it is.
+        private static float Reached(AvatarBodyShape shape, ArmSide side, Vector3 by, BodyTarget pose)
+        {
+            if (by.sqrMagnitude < 1e-12f || !shape.Has(side.UpperArmBone) || !shape.Has(side.LowerArmBone) || !shape.Has(side.HandBone))
+            {
+                return 1f;
+            }
+
+            (Vector3 upperRest, Vector3 lowerRest) = RestArm(shape, side);
+            Vector3 wrist = (pose[side.UpperArm] * upperRest) + (pose[side.LowerArm] * lowerRest);
+            return ShareWithin(wrist, by, upperRest.magnitude + lowerRest.magnitude - 1e-4f);
         }
 
         private static Measured? Measure(AvatarBodyShape shape, BodyTarget pose, SeenWrists seen, FoldFront last)
@@ -379,12 +438,24 @@ namespace VirtualVessel.Avatar
         }
 
         /// <summary>
-        /// The wrists <paramref name="left"/> and <paramref name="right"/> put by the face moved apart about
-        /// their middle where they are nearer each other than <paramref name="gap"/> (from the left wrist to
-        /// the right one, as hands together are kept apart by the hands' size), toward it as far as they are
-        /// nearer: each put by the face, hands together came nearer than the hands' size keeps them, and
-        /// keeping the forearms from passing through each other moved a palm more than 3 cm on 3,622 of
-        /// 51,040 frames with both hands by the face (3,171 after; the user's recordings, 2026-12-26). Pure.
+        /// The wrists <paramref name="left"/> and <paramref name="right"/> of hands together, each put by the
+        /// face, moved about their middle to <paramref name="gap"/> apart (from the left wrist to the right one,
+        /// as hands together are kept apart by the hands' size): the face says where the hands are, and the
+        /// hands how far apart, as the relation nearest them decides first (user's decision, 2026-12-24). Kept
+        /// only no nearer than the gap (<see cref="NotNearer"/>), hands put farther apart by the face stayed so:
+        /// of the frames of a heart before the face in the user's recording "1215", 3% had the fingertips over
+        /// a palm apart, 2% with this, and in "1218" 1% rather than none (2026-12-26). Pure.
+        /// </summary>
+        public static (Vector3 Left, Vector3 Right) PairedByFace(Vector3 left, Vector3 right, Vector3 gap)
+        {
+            Vector3 middle = (left + right) * 0.5f;
+            return (middle - (gap * 0.5f), middle + (gap * 0.5f));
+        }
+
+        /// <summary>
+        /// The points <paramref name="left"/> and <paramref name="right"/> moved apart about their middle where
+        /// they are nearer each other than <paramref name="gap"/> (from the left one to the right one), toward
+        /// it as far as they are nearer; further apart, as they are. Pure.
         /// </summary>
         public static (Vector3 Left, Vector3 Right) NotNearer(Vector3 left, Vector3 right, Vector3 gap)
         {

@@ -127,6 +127,14 @@ namespace VirtualVessel.Avatar
             FaceHold hold = default;
             _left.Twist = HandRetargeting.Apply(ArmSide.Left, _hands.LeftPalm, leftHand, _withHands, _left.Twist);
             _right.Twist = HandRetargeting.Apply(ArmSide.Right, _hands.RightPalm, rightHand, _withHands, _right.Twist);
+            float elapsed = double.IsNaN(_updatedAt) ? 0f : Mathf.Max(0f, (float)(now - _updatedAt));
+            _updatedAt = now;
+            float tipsMeet = armsInFront || frame == null ? 0f : FingerRetargeting.TipsMeet(frame.LeftHand, frame.RightHand);
+            _tipsMeet = Mathf.MoveTowards(_tipsMeet, tipsMeet, HandRetargeting.TipsMeetPerSecond * elapsed);
+
+            // Hands touching each other are held by the face and kept out of the body as one, so their
+            // fingertips can meet (7.10).
+            float together = frame == null ? 0f : Mathf.Max(HandPose.Touching(frame.LeftHand, frame.RightHand), _tipsMeet);
             if (!armsInFront)
             {
                 // A hand resting on the body turns before it twists its forearm, so the forearm twists for
@@ -153,17 +161,14 @@ namespace VirtualVessel.Avatar
 
             ArmContact.Fingers(_contacts, true, _hands.LeftPresence, _hands.LeftFingers, _left.Fingers);
             ArmContact.Fingers(_contacts, false, _hands.RightPresence, _hands.RightFingers, _right.Fingers);
-            float elapsed = double.IsNaN(_updatedAt) ? 0f : Mathf.Max(0f, (float)(now - _updatedAt));
-            _updatedAt = now;
-            float tipsMeet = armsInFront || frame == null ? 0f : FingerRetargeting.TipsMeet(frame.LeftHand, frame.RightHand);
-            _tipsMeet = Mathf.MoveTowards(_tipsMeet, tipsMeet, HandRetargeting.TipsMeetPerSecond * elapsed);
             _left.Thumb.Update(frame == null ? null : FingerRetargeting.ThumbFromIndex(HandRetargeting.PersonHand(frame, ArmSide.Left, mirror), mirror), elapsed);
             _right.Thumb.Update(frame == null ? null : FingerRetargeting.ThumbFromIndex(HandRetargeting.PersonHand(frame, ArmSide.Right, mirror), mirror), elapsed);
             if (!armsInFront)
             {
-                // A hand by the face keeps its place there through the hands' turning (7.10).
+                // A hand by the face keeps its place there through the hands' turning, and touching hands
+                // keep touching there (7.10).
                 MeetFingertips(frame, elapsed, _placedTarget);
-                FacePlacement.Hold(_shape, _placedTarget, seen, hold, _placedTarget);
+                FacePlacement.Hold(_shape, _placedTarget, seen, hold, together, _placedTarget);
             }
             else
             {
@@ -179,7 +184,7 @@ namespace VirtualVessel.Avatar
             _withHands.CopyFrom(_placedTarget);
 
             Quaternion neck = HeadPose.Neck(_withHands.TorsoTop, face.Head);
-            _clearance.Update(_withHands, neck, face.Head, armsInFront, now, hold);
+            _clearance.Update(_withHands, neck, face.Head, armsInFront, now, hold, together);
             _steady.Update(_clearance.Current, now);
             BodyTarget body = _steady.Current;
             float amount = IdlePose.Clamp(_idle.Tuning.Breathing);

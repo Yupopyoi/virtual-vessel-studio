@@ -110,6 +110,28 @@ namespace VirtualVessel.Avatar.Tests
             Assert.That(FacePlacement.Chord(turned, new Vector3(0f, 1.6f, 0f)).Value.Depth, Is.EqualTo(0.08f).Within(1e-5f));
         }
 
+        [Test]
+        public void TouchingHands_AreHeldByTheFace_AsOne_AsFarAsTheyTouch()
+        {
+            // A heart before the face: held each on its own, the fingertips met before were put apart again.
+            var left = new Vector3(0.02f, 0.01f, 0f);
+            var right = new Vector3(-0.04f, 0.01f, 0.02f);
+            (Vector3 apartLeft, Vector3 apartRight) = FacePlacement.Together(left, right, true, true, 0f);
+            Assert.That(apartLeft, Is.EqualTo(left), "Not touching, each as its own part needs.");
+            Assert.That(apartRight, Is.EqualTo(right));
+
+            (Vector3 bothLeft, Vector3 bothRight) = FacePlacement.Together(left, right, true, true, 1f);
+            Assert.That(Vector3.Distance(bothLeft, bothRight), Is.LessThan(1e-6f), "Touching, both alike, so the met fingertips stay met.");
+            Assert.That(Vector3.Distance(bothLeft, (left + right) * 0.5f), Is.LessThan(1e-6f), "By the middle of the two moves.");
+
+            (Vector3 halfLeft, Vector3 halfRight) = FacePlacement.Together(left, right, true, true, 0.5f);
+            Assert.That(Vector3.Distance(halfLeft, Vector3.Lerp(left, (left + right) * 0.5f, 0.5f)), Is.LessThan(1e-6f), "As far as they touch.");
+            Assert.That(Vector3.Distance(halfRight, Vector3.Lerp(right, (left + right) * 0.5f, 0.5f)), Is.LessThan(1e-6f));
+
+            (Vector3 oneLeft, Vector3 oneRight) = FacePlacement.Together(left, Vector3.zero, true, false, 1f);
+            Assert.That(Vector3.Distance(oneLeft, left) + Vector3.Distance(oneRight, left), Is.LessThan(1e-6f), "One held, the other goes with it.");
+        }
+
         // How far out from the middle of the face's head part a point is, as a share of the way to its surface.
         private static float OnHead(AvatarFace face, Vector3 point)
         {
