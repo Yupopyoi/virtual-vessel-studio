@@ -75,14 +75,7 @@ namespace VirtualVessel.UI.Screens
 
         private readonly ICaptureDeviceSource _source;
         private readonly GameAudioRow _audio;
-        private readonly string _emptyChoiceKey;
-
-        // Which devices are offered while none is chosen: capture boards, or windows on this PC (setup.md 3).
-        private bool _windows;
-
-        // The device the input row let go of. The next choice follows on from it, so the sound that followed the
-        // board moves to the window's (a board's sound stayed when a window was chosen, user's report 2026-11-20).
-        private string _letGo;
+        private readonly CaptureDeviceChoice _choice;
         private readonly KeyedText _problemText;
         private readonly Label _problem;
         private readonly Label _noVideo;
@@ -96,8 +89,8 @@ namespace VirtualVessel.UI.Screens
         public CaptureSourceCard(ICaptureDeviceSource source, string titleKey, string emptyChoiceKey, GameAudioRow audio = null, bool offersWindows = false)
         {
             _source = source ?? throw new ArgumentNullException(nameof(source));
-            _emptyChoiceKey = emptyChoiceKey;
             _audio = audio;
+            _choice = new CaptureDeviceChoice(source, offersWindows, emptyChoiceKey, audio == null ? (Action<CaptureDevice, CaptureDevice>)null : audio.VideoChanged);
             AddToClassList(UssClass);
             Card card = Ui.Card(titleKey);
             Add(card);
@@ -141,12 +134,12 @@ namespace VirtualVessel.UI.Screens
                 // A Select, not a Segmented: the two names did not fit the row's control (user's report, 2026-11-20).
                 Input = Ui.Select(null);
                 Input.SetChoices(new[] { SelectChoice.FromKey(BoardInput, CaptureStrings.InputBoard), SelectChoice.FromKey(WindowInput, CaptureStrings.InputWindow) });
-                Input.RegisterValueChangedCallback(evt => ChooseInput(evt.newValue == WindowInput));
+                Input.RegisterValueChangedCallback(evt => _choice.ChooseInput(evt.newValue == WindowInput));
                 card.Add(Ui.ControlRow(CaptureStrings.Input, Input, helpKey: CaptureStrings.InputHelp));
             }
 
             Devices = Ui.Select(null);
-            Devices.RegisterValueChangedCallback(evt => Choose(evt.previousValue, evt.newValue));
+            Devices.RegisterValueChangedCallback(evt => _choice.Choose(evt.previousValue, evt.newValue));
             // Only the game screen offers windows; the other source is the sub monitor.
             card.Add(Ui.ControlRow(CaptureStrings.Device, Devices, helpKey: offersWindows ? CaptureStrings.DeviceHelp : CaptureStrings.SubScreenDeviceHelp));
             if (audio != null)
@@ -246,6 +239,8 @@ namespace VirtualVessel.UI.Screens
                 _source.Texture.Subscribe(ShowVideo),
             };
             ShowVideo(_source.Texture.Value);
+            _choice.Changed += Show;
+            subscriptions.Add(new DisposeAction(() => _choice.Changed -= Show));
             if (_source is IPointerOption pointer)
             {
                 subscriptions.Add(pointer.DrawPointer.Subscribe(draw => Pointer.SetValueWithoutNotify(draw)));
@@ -254,65 +249,18 @@ namespace VirtualVessel.UI.Screens
             return new Subscriptions(subscriptions);
         }
 
-        // A capture board's ID is its name, so one that is not plugged in now is still a device by that name; a window
-        // that is gone is known by its ID, which names its program.
-        private CaptureDevice DeviceOf(string deviceId)
-        {
-            return string.IsNullOrEmpty(deviceId) ? null : _source.Devices.FirstOrDefault(device => device.Id == deviceId) ?? new CaptureDevice(deviceId, null);
-        }
-
         private void RefreshDevices()
         {
             _source.RefreshDevices();
-            ShowDevices();
-        }
-
-        private void ShowDevices()
-        {
-            IReadOnlyList<CaptureDevice> devices = Input != null ? DevicesOf(_source.Devices, _windows) : _source.Devices;
-            string emptyKey = Input != null && _windows ? CaptureStrings.ChooseWindow : _emptyChoiceKey;
-            string noneKey = Input != null && _windows ? CaptureStrings.NoWindow : CaptureStrings.NoDevice;
-            Devices.SetChoices(devices.Count > 0
-                ? new[] { SelectChoice.FromKey(string.Empty, emptyKey) }.Concat(devices.Select(device => SelectChoice.FromText(device.Id, device.DisplayName)))
-                : new[] { SelectChoice.FromKey(string.Empty, noneKey) });
-            Devices.SetValueWithoutNotify(_source.SelectedDeviceId ?? string.Empty);
-        }
-
-        private void Choose(string previousId, string nextId)
-        {
-            string previous = string.IsNullOrEmpty(previousId) ? _letGo : previousId;
-            _letGo = null;
-            _audio?.VideoChanged(DeviceOf(previous), DeviceOf(nextId));
-            _source.SelectDevice(string.IsNullOrEmpty(nextId) ? null : nextId);
-            _audio?.ShowVideo(_source.SelectedDeviceId);
-        }
-
-        // Another input: a device of the other kind is let go, so the user chooses one of this kind.
-        private void ChooseInput(bool windows)
-        {
-            _windows = windows;
-            string chosen = _source.SelectedDeviceId;
-            if (chosen != null && CaptureWindow.IsWindow(chosen) != windows)
-            {
-                Choose(chosen, null);
-                _letGo = chosen;
-            }
-
-            ShowDevices();
-            Show();
+            _choice.ShowDevices(Devices);
         }
 
         private void Show()
         {
-            // The chosen device tells the input; with none chosen, the input the user last picked stays.
-            if (Input != null && _source.SelectedDeviceId != null)
-            {
-                _windows = CaptureWindow.IsWindow(_source.SelectedDeviceId);
-            }
-
-            Input?.SetValueWithoutNotify(_windows ? WindowInput : BoardInput);
+            _choice.FollowChosen();
+            Input?.SetValueWithoutNotify(_choice.Windows ? WindowInput : BoardInput);
             _audio?.ShowVideo(_source.SelectedDeviceId);
-            (StatusKind kind, string stateKey, string problemKey) = Describe(_source.State.Value, _source.Problem.Value, Input != null && _windows);
+            (StatusKind kind, string stateKey, string problemKey) = Describe(_source.State.Value, _source.Problem.Value, Input != null && _choice.Windows);
             Status.Status = kind;
             Status.TextKey = stateKey;
             _problemText.Key = problemKey;
@@ -323,7 +271,7 @@ namespace VirtualVessel.UI.Screens
             // A device chosen by default becomes the chosen one when it opens; its input may have changed with it.
             if (Input != null)
             {
-                ShowDevices();
+                _choice.ShowDevices(Devices);
             }
 
             Devices.SetValueWithoutNotify(_source.SelectedDeviceId ?? string.Empty);
