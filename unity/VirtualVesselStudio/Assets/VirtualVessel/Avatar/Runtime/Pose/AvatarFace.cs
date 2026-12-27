@@ -6,7 +6,8 @@ namespace VirtualVessel.Avatar
     /// The avatar's face where its head is turned, for putting a hand by it as the person's is by theirs
     /// (avatar detailed design 7.10): the nose, the face's part (<see cref="AvatarBodyShape.Face"/>, the
     /// head's without the hair that sways) turned with the head, and how wide the face is between where a
-    /// person's ears would be. In the root's space.
+    /// person's ears would be, and how far forward the face reaches (<see cref="FaceFront"/>). In the root's
+    /// space.
     /// </summary>
     public readonly struct AvatarFace
     {
@@ -17,12 +18,24 @@ namespace VirtualVessel.Avatar
         /// </summary>
         public const float EarShare = 0.85f;
 
-        public AvatarFace(Vector3 nose, Vector3 center, Quaternion head, Vector3 radii)
+        // How far the head may turn from the camera for its face's front to be found: past it, the line along
+        // the camera's axis runs along the face rather than into it.
+        private const float FacingShare = 0.2f;
+
+        // How many times the depth on the face's front is found again, each time where the last put it: a head
+        // turned or bent meets the line along the camera's axis at another place across and up on its face.
+        private const int FrontSteps = 4;
+
+        /// <param name="front">How far forward the face reaches (<see cref="Front"/>); none when null.</param>
+        /// <param name="bone">Where the head bone is, which <paramref name="front"/> is measured from.</param>
+        public AvatarFace(Vector3 nose, Vector3 center, Quaternion head, Vector3 radii, FaceFront front = null, Vector3 bone = default)
         {
             Nose = nose;
             Center = center;
             Head = head;
             Radii = radii;
+            Front = front;
+            Bone = bone;
         }
 
         public Vector3 Nose { get; }
@@ -35,6 +48,12 @@ namespace VirtualVessel.Avatar
 
         /// <summary>The face's part's half sizes along the head's own axes.</summary>
         public Vector3 Radii { get; }
+
+        /// <summary>How far forward the face reaches, from <see cref="Bone"/> along the head's own axes; null when not measured.</summary>
+        public FaceFront Front { get; }
+
+        /// <summary>Where the head bone is.</summary>
+        public Vector3 Bone { get; }
 
         /// <summary>
         /// The face's width between where a person's ears would be, the unit <see cref="NearFace"/> measures
@@ -63,7 +82,43 @@ namespace VirtualVessel.Avatar
             Vector3 rest = shape.Rest(AvatarBone.Head);
             PartShape part = shape.Face;
             var nose = new Vector3(0f, NoseHeight(shape) - rest.y, part.Center.z + part.Radii.z);
-            return new AvatarFace(chain.At + (head * nose), chain.At + (head * part.Center), head, part.Radii);
+            return new AvatarFace(chain.At + (head * nose), chain.At + (head * part.Center), head, part.Radii, shape.FaceFront, chain.At);
+        }
+
+        /// <summary>
+        /// Where, along the root's Z (+Z toward the camera), the line through <paramref name="x"/> across and
+        /// <paramref name="y"/> up meets the face's front (<see cref="Front"/>) as the head is turned; null
+        /// without it, where the line misses it, or with the head turned away from the camera. Pure.
+        /// </summary>
+        public float? FrontZ(float x, float y)
+        {
+            if (Front == null)
+            {
+                return null;
+            }
+
+            Quaternion toHead = Quaternion.Inverse(Head);
+
+            // Along the line, the head's own depth changes by this much per meter of the root's Z.
+            float perMeter = (toHead * Vector3.forward).z;
+            if (perMeter < FacingShare)
+            {
+                return null;
+            }
+
+            float z = Bone.z;
+            for (int i = 0; i < FrontSteps; i++)
+            {
+                Vector3 local = toHead * (new Vector3(x, y, z) - Bone);
+                if (!(Front.At(local.x, local.y) is float front))
+                {
+                    return null;
+                }
+
+                z += (front - local.z) / perMeter;
+            }
+
+            return z;
         }
 
         /// <summary>
