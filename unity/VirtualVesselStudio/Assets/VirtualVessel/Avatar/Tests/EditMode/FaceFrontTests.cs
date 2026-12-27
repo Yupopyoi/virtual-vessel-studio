@@ -92,6 +92,23 @@ namespace VirtualVessel.Avatar.Tests
             Assert.That(new AvatarFace(Vector3.zero, bone, Quaternion.identity, s_face.Radii).FrontZ(0f, 1.6f), Is.Null, "Not measured.");
         }
 
+        [Test]
+        public void AHandOnTheFace_LiesOnItsFrontAsMeasured_NotOnThePartsInsideIt()
+        {
+            // The face flat 12 cm out, past its part's 9 cm.
+            FaceFront front = FaceFront.Measure(Flat(0.12f, 0.005f), s_bone, s_face);
+            var face = new AvatarFace(new Vector3(0f, 1.55f, 0.09f), s_bone + s_face.Center, Quaternion.identity, s_face.Radii, front, s_bone);
+            var near = new NearFace(new Vector2(0.1f, 0.2f), 1.5f, 1f);
+
+            (Vector3 part, float share) = FacePlacement.FacePalm(near, face, new Vector3(0f, 1.6f, 0.02f), 0.01f, touching: 1f);
+
+            Assert.That(part.z, Is.EqualTo(0.12f + 0.01f).Within(Tolerance), "On the front, a hand's thickness off.");
+            Assert.That(share, Is.EqualTo(1f));
+            var partOnly = new AvatarFace(face.Nose, face.Center, face.Head, face.Radii);
+            (Vector3 onPart, _) = FacePlacement.FacePalm(near, partOnly, new Vector3(0f, 1.6f, 0.02f), 0.01f, touching: 1f);
+            Assert.That(onPart.z, Is.LessThan(0.1f), "Without the front, on the part's.");
+        }
+
         /// <summary>
         /// Points across the face part's grid (and a little past it), <paramref name="z"/> in front of the head
         /// bone, every <paramref name="step"/> across and up; up to <paramref name="up"/> above and below its middle.
