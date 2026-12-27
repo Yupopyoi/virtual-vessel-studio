@@ -154,7 +154,7 @@ namespace VirtualVessel.Avatar.Tests
             ArmClearance.ClearanceSides sides = ArmClearance.Apply(shape, pose, Quaternion.identity, Quaternion.identity, default, frontOnly: false, cleared);
 
             Assert.That(ArmClearance.Touches(shape, cleared, Quaternion.identity, Quaternion.identity), Is.False, "Out of the head.");
-            Assert.That(sides.RightOut, Is.True);
+            Assert.That(sides.RightRaised, Is.True);
             Vector3 upper = cleared[UpperBodyBone.RightUpperArm] * Vector3.right;
             Vector3 lower = cleared[UpperBodyBone.RightLowerArm] * Vector3.right;
             Assert.That(Vector3.Angle(upper, lower), Is.LessThan(0.1f), "Straight as tracked: the whole arm turned at the shoulder.");
@@ -168,7 +168,7 @@ namespace VirtualVessel.Avatar.Tests
             // Held together with the other hand, each going out its own way would part them: kept out with it
             // in depth, as before.
             sides = ArmClearance.Apply(shape, pose, Quaternion.identity, Quaternion.identity, default, frontOnly: false, cleared, default, together: 1f);
-            Assert.That(sides.RightOut, Is.False);
+            Assert.That(sides.RightRaised, Is.False);
         }
 
         [Test]
@@ -181,15 +181,36 @@ namespace VirtualVessel.Avatar.Tests
             var cleared = new BodyTarget();
 
             ArmClearance.ClearanceSides sides = ArmClearance.Apply(shape, pose, Quaternion.identity, Quaternion.identity, default, frontOnly: false, cleared);
-            Assert.That(sides.RightOut, Is.False, "Bent past 45° from pointing up, turned in depth.");
+            Assert.That(sides.RightRaised, Is.False, "Bent past 45° from pointing up, turned in depth.");
             AssertSeenAlike(cleared, pose, UpperBodyBone.RightLowerArm);
 
-            var wasOut = new ArmClearance.ClearanceSides(0, 0, 0, 0, rightOut: true);
+            var wasOut = new ArmClearance.ClearanceSides(0, 0, 0, 0, rightRaised: true);
             sides = ArmClearance.Apply(shape, pose, Quaternion.identity, Quaternion.identity, wasOut, frontOnly: false, cleared);
-            Assert.That(sides.RightOut, Is.True, "Going out sideways, kept so up to 60°.");
+            Assert.That(sides.RightRaised, Is.True, "Going out sideways, kept so up to 60°.");
             Assert.That(ArmClearance.Touches(shape, cleared, Quaternion.identity, Quaternion.identity), Is.False);
             float bend = Vector3.Angle(pose[UpperBodyBone.RightUpperArm] * Vector3.right, pose[UpperBodyBone.RightLowerArm] * Vector3.right);
             Assert.That(Vector3.Angle(cleared[UpperBodyBone.RightUpperArm] * Vector3.right, cleared[UpperBodyBone.RightLowerArm] * Vector3.right), Is.EqualTo(bend).Within(0.1f), "Its bend kept.");
+        }
+
+        [Test]
+        public void ARaisedArm_LiesAgainstTheHairThatSways_KeptOutOfTheHeadWithoutIt()
+        {
+            // The head's part wide with hair that sways, the head without it narrow: a person's raised arm lies
+            // against the hair and the ears. Kept out of the hair, an avatar's arms went out wide, unlike the
+            // person's.
+            (Vector3[] rest, bool[] has) = Skeleton();
+            var arm = new ArmShape(0.045f, 0.04f, 0.15f, 0.03f);
+            var shape = new AvatarBodyShape(rest, has, new PartShape(s_headCenter, new Vector3(0.2f, 0.15f, 0.13f)), arm, arm, s_torso, 0f, null, new PartShape(s_headCenter, new Vector3(0.06f, 0.12f, 0.1f)));
+            Vector3 up = new Vector3(0.05f, 1f, 0f).normalized;
+            BodyTarget pose = Pose(up, up);
+            Assert.That(ArmClearance.Touches(shape, pose, Quaternion.identity, Quaternion.identity), Is.True, "Into the hair as tracked.");
+            var cleared = new BodyTarget();
+
+            ArmClearance.ClearanceSides sides = ArmClearance.Apply(shape, pose, Quaternion.identity, Quaternion.identity, default, frontOnly: false, cleared);
+
+            Assert.That(sides.RightRaised, Is.True);
+            AssertSame(cleared[UpperBodyBone.RightUpperArm], pose[UpperBodyBone.RightUpperArm], "As tracked.");
+            AssertSame(cleared[UpperBodyBone.RightLowerArm], pose[UpperBodyBone.RightLowerArm]);
         }
 
         [Test]
@@ -204,7 +225,7 @@ namespace VirtualVessel.Avatar.Tests
 
             ArmClearance.ClearanceSides sides = ArmClearance.Apply(shape, pose, Quaternion.identity, Quaternion.identity, default, frontOnly: false, cleared);
 
-            Assert.That(sides.RightOut, Is.False);
+            Assert.That(sides.RightRaised, Is.False);
             AssertSeenAlike(cleared, pose, UpperBodyBone.RightLowerArm);
         }
 
