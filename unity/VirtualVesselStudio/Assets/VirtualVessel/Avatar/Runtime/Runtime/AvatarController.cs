@@ -333,7 +333,8 @@ namespace VirtualVessel.Avatar
         // still, 0.6–0.7 mm against 0.4 mm for the steadied fingers (recording "1215", 2026-12-18).
         private sealed class SteadiedThumb
         {
-            private Vector2 _speed;
+            private FingerSmoothing.Track _x;
+            private FingerSmoothing.Track _y;
 
             public Vector2? Shown { get; private set; }
 
@@ -347,12 +348,13 @@ namespace VirtualVessel.Avatar
 
                 if (!(Shown is Vector2 shown))
                 {
-                    _speed = Vector2.zero;
+                    _x = FingerSmoothing.Track.From(value.x);
+                    _y = FingerSmoothing.Track.From(value.y);
                     Shown = value;
                     return;
                 }
 
-                Shown = FingerSmoothing.Step(shown, value, elapsed, ref _speed, FingerSmoothing.DegreesPerPalm);
+                Shown = FingerSmoothing.Step(shown, value, elapsed, ref _x, ref _y, FingerSmoothing.DegreesPerPalm);
             }
         }
 
