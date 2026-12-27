@@ -130,12 +130,15 @@ namespace VirtualVessel.Avatar
             _right.Twist = HandRetargeting.Apply(ArmSide.Right, _hands.RightPalm, rightHand, _withHands, _right.Twist);
             float elapsed = double.IsNaN(_updatedAt) ? 0f : Mathf.Max(0f, (float)(now - _updatedAt));
             _updatedAt = now;
-            float tipsMeet = frame == null ? 0f : FingerRetargeting.TipsMeet(frame.LeftHand, frame.RightHand);
-            _tipsMeet = Mathf.MoveTowards(_tipsMeet, tipsMeet, HandRetargeting.TipsMeetPerSecond * elapsed);
 
             // Hands touching each other are held by the face and kept out of the body as one, so their
-            // fingertips can meet (7.10).
-            float together = frame == null ? 0f : Mathf.Max(HandPose.Touching(frame.LeftHand, frame.RightHand), _tipsMeet);
+            // fingertips can meet, as far as the arms hold them bent: straight arms raised with the hands
+            // touching above the head stay as they point (7.10).
+            float held = ArmPlacement.Held(_body.Current);
+            float touching = frame == null ? 0f : HandPose.Touching(frame.LeftHand, frame.RightHand) * held;
+            float tipsMeet = frame == null ? 0f : FingerRetargeting.TipsMeet(frame.LeftHand, frame.RightHand) * held;
+            _tipsMeet = Mathf.MoveTowards(_tipsMeet, tipsMeet, HandRetargeting.TipsMeetPerSecond * elapsed);
+            float together = frame == null ? 0f : Mathf.Max(touching, _tipsMeet);
 
             // A hand resting on the body turns before it twists its forearm, so the forearm twists for the
             // resting palm and the wrist is not wrung (7.10).
@@ -159,7 +162,7 @@ namespace VirtualVessel.Avatar
 
             // A hand by the face keeps its place there through the hands' turning, and touching hands keep
             // touching there (7.10).
-            MeetFingertips(frame, elapsed, _placedTarget);
+            MeetFingertips(frame, touching, elapsed, _placedTarget);
             FacePlacement.Hold(_shape, _placedTarget, seen, hold, together, _placedTarget);
 
             // Placing moves a hand as soon as a fold or a hand on the hips is recognised; what it adds is
@@ -230,14 +233,13 @@ namespace VirtualVessel.Avatar
 
         // Touching hands lean so their fingertips meet in depth where the arms put the wrists, and the arms
         // then bring the fingertips together where the person's meet (7.10).
-        private void MeetFingertips(TrackingFrame frame, float elapsed, BodyTarget into)
+        private void MeetFingertips(TrackingFrame frame, float touching, float elapsed, BodyTarget into)
         {
             // The turns for the thumbs are held only while the hands keep turning for them.
             float leftHeld = _left.ThumbTurn;
             float rightHeld = _right.ThumbTurn;
             _left.ThumbTurn = float.NaN;
             _right.ThumbTurn = float.NaN;
-            float touching = frame == null ? 0f : HandPose.Touching(frame.LeftHand, frame.RightHand);
             if ((touching <= 0f && _tipsMeet <= 0f)
                 || !(HandRetargeting.WristAt(_shape, into, ArmSide.Left) is Vector3 leftWrist)
                 || !(HandRetargeting.WristAt(_shape, into, ArmSide.Right) is Vector3 rightWrist))
@@ -261,7 +263,7 @@ namespace VirtualVessel.Avatar
 
             // Hands whose thumbs meet as well turn about their index fingertips, as far as looks natural, so
             // the thumbs can reach where the person's are from them (7.10).
-            float thumbs = _tipsMeet * Mathf.Clamp01(FingerRetargeting.ThumbsMeet(frame.LeftHand, frame.RightHand) / Mathf.Max(touching, 1e-4f));
+            float thumbs = _tipsMeet * Mathf.Clamp01(FingerRetargeting.ThumbsMeet(frame.LeftHand, frame.RightHand) / Mathf.Max(HandPose.Touching(frame.LeftHand, frame.RightHand), 1e-4f));
             if (thumbs > 0f)
             {
                 Vector3 leftBy = TurnForThumb(_left, thumbs, leftHeld, elapsed, into);

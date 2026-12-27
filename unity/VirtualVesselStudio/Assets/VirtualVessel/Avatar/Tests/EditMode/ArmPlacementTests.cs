@@ -158,6 +158,36 @@ namespace VirtualVessel.Avatar.Tests
         }
 
         [Test]
+        public void HandsTogether_AreHeldAsFarAsTheMoreBentArmIsBent()
+        {
+            Assert.That(ArmPlacement.Held(Overhead(bend: 0f)), Is.EqualTo(0f), "Both straight.");
+            Assert.That(ArmPlacement.Held(Overhead(bend: 45f)), Is.EqualTo(0.5f).Within(1e-3f), "Halfway from 30° to 60°.");
+            Assert.That(ArmPlacement.Held(Heart()), Is.EqualTo(1f), "A heart before the chest.");
+
+            BodyTarget one = Overhead(bend: 0f);
+            one[UpperBodyBone.LeftLowerArm] = Quaternion.FromToRotation(Vector3.left, new Vector3(1f, 0f, 0f));
+            Assert.That(ArmPlacement.Held(one), Is.EqualTo(1f), "One arm bent is enough.");
+        }
+
+        [Test]
+        public void HandsTogether_OnStraightArmsRaisedOverhead_StayAsTheArmsPoint()
+        {
+            // The person's straight arms raised with the hands touching above the head: brought together by
+            // the avatar's, which are short for its head, they bent onto it.
+            AvatarBodyShape shape = Shape(palm: 0.1f);
+            BodyTarget straight = Overhead(bend: 0f);
+            Assert.That(Vector3.Distance(LeftWrist(straight), Wrist(straight)), Is.LessThan(0.03f), "The wrists together.");
+            var placed = new BodyTarget();
+
+            ArmPlacement.Place(shape, straight, new ArmInput(1f, 1f), placed);
+
+            for (int i = 0; i < BodyTarget.BoneCount; i++)
+            {
+                AssertSame(placed.Rotations[i], straight.Rotations[i], ((UpperBodyBone)i).ToString());
+            }
+        }
+
+        [Test]
         public void AWristSeen_IsReadAsSharesOfTheBody_AndPutAtTheSameSharesOnTheAvatar()
         {
             // Shoulders 0.32 m apart at 1.4 m, the nose 0.16 m above them; the left wrist 0.08 m past the
@@ -563,6 +593,38 @@ namespace VirtualVessel.Avatar.Tests
             pose[UpperBodyBone.LeftUpperArm] = Quaternion.FromToRotation(Vector3.left, new Vector3(0f, -0.9f, 0.44f).normalized);
             pose[UpperBodyBone.LeftLowerArm] = Quaternion.FromToRotation(Vector3.left, new Vector3(0.35f, 0.75f, 0.55f).normalized);
             pose[UpperBodyBone.LeftHand] = pose[UpperBodyBone.LeftLowerArm];
+            return pose;
+        }
+
+        // Both arms raised overhead, the wrists meeting above the middle: straight, from the shoulders to the
+        // middle above them; bent, the upper arms out and up, each forearm turned in toward the middle by
+        // bend degrees from the upper arm's line.
+        private static BodyTarget Overhead(float bend)
+        {
+            var pose = new BodyTarget();
+            float reach = 0.25f + 0.23f;
+            foreach (bool left in new[] { true, false })
+            {
+                float side = left ? -1f : 1f;
+                Vector3 rest = left ? Vector3.left : Vector3.right;
+                Vector3 upper;
+                Vector3 lower;
+                if (bend <= 0f)
+                {
+                    upper = new Vector3(-side * Width * 0.5f, Mathf.Sqrt((reach * reach) - (Width * Width * 0.25f)), 0f).normalized;
+                    lower = upper;
+                }
+                else
+                {
+                    upper = new Vector3(side * 0.5f, 1f, 0f).normalized;
+                    lower = Quaternion.AngleAxis(side * bend, Vector3.forward) * upper;
+                }
+
+                pose[left ? UpperBodyBone.LeftUpperArm : UpperBodyBone.RightUpperArm] = Quaternion.FromToRotation(rest, upper);
+                pose[left ? UpperBodyBone.LeftLowerArm : UpperBodyBone.RightLowerArm] = Quaternion.FromToRotation(rest, lower);
+                pose[left ? UpperBodyBone.LeftHand : UpperBodyBone.RightHand] = pose[left ? UpperBodyBone.LeftLowerArm : UpperBodyBone.RightLowerArm];
+            }
+
             return pose;
         }
 
