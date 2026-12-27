@@ -27,16 +27,27 @@ namespace VirtualVessel.Avatar
         /// <summary><paramref name="side"/>'s arm of <paramref name="pose"/>, hanging from <paramref name="top"/>, the top of the torso.</summary>
         public static ArmLimb Of(AvatarBodyShape shape, PoseChain top, ArmSide side, BodyTarget pose)
         {
-            Quaternion upper = pose[side.UpperArm];
-            Quaternion lower = pose[side.LowerArm];
-            PoseChain shoulder = top.Then(shape, side.ShoulderBone, pose[side.Shoulder]);
-            Vector3 forearmRest = shape.Rest(side.HandBone) - shape.Rest(side.LowerArmBone);
-
+            (Vector3 upperRest, Vector3 forearmRest) = Rest(shape, side);
             return new ArmLimb(
-                shoulder.Then(shape, side.UpperArmBone, upper).At,
-                upper * (shape.Rest(side.LowerArmBone) - shape.Rest(side.UpperArmBone)),
-                lower * forearmRest,
+                ShoulderAt(shape, top, side, pose),
+                pose[side.UpperArm] * upperRest,
+                pose[side.LowerArm] * forearmRest,
                 pose[side.Hand] * (forearmRest.normalized * shape.Arm(side.IsLeft).HandLength));
+        }
+
+        /// <summary>
+        /// The upper arm and the forearm of <paramref name="side"/> in the reference pose, from the shoulder
+        /// joint to the elbow and on to the wrist.
+        /// </summary>
+        public static (Vector3 Upper, Vector3 Lower) Rest(AvatarBodyShape shape, ArmSide side)
+        {
+            return (shape.Rest(side.LowerArmBone) - shape.Rest(side.UpperArmBone), shape.Rest(side.HandBone) - shape.Rest(side.LowerArmBone));
+        }
+
+        /// <summary>Where <paramref name="side"/>'s shoulder joint (its upper arm bone) is in <paramref name="pose"/>, hanging from <paramref name="top"/>.</summary>
+        public static Vector3 ShoulderAt(AvatarBodyShape shape, PoseChain top, ArmSide side, BodyTarget pose)
+        {
+            return top.Then(shape, side.ShoulderBone, pose[side.Shoulder]).Then(shape, side.UpperArmBone, pose[side.UpperArm]).At;
         }
     }
 }

@@ -123,7 +123,7 @@ namespace VirtualVessel.Avatar.Tests
             FacePlacement.InFront(shape, pose, face, left, right, 0f, into);
 
             Vector3 after = HandRetargeting.WristAt(shape, into, ArmSide.Left).Value;
-            float palm = ArmPlacement.Palm(shape);
+            float palm = ArmBuild.PalmOf(shape);
             Assert.That(new Vector2(after.x - before.x, after.y - before.y).magnitude, Is.LessThan(0.002f), "Where the camera saw it, across and up.");
             Assert.That(after.z, Is.GreaterThanOrEqualTo(0.08f + (0.2f * palm) - 0.002f), "In front of the face by the hand's thickness.");
             Assert.That(after.z - before.z, Is.LessThan(0.05f), "No farther than that.");

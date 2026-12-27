@@ -35,7 +35,7 @@ namespace VirtualVessel.Avatar
         public const double ArmFadeInSeconds = 0.25;
 
         // Where a lost, bent arm's wrist keeps its shape, as shares of the shoulder width from the middle of
-        // the shoulders (ArmPlacement.PersonWrist): on the user's recording (2026-12-08) folded wrists were
+        // the shoulders (PersonArm.PersonWrist): on the user's recording (2026-12-08) folded wrists were
         // tracked up to 0.96 in front and from 0.35 below, and hands on the hips up to 1.45 across, while
         // fists held up in front were at the shoulders' height.
         private const float KeepAcross = 1.5f;
@@ -114,9 +114,9 @@ namespace VirtualVessel.Avatar
             Vector3 rest = PoseRetargeting.RestDirection(side.IsLeft);
             Vector3 upper = fromTorso * (held[side.UpperArm] * rest);
             Vector3 lower = fromTorso * (held[side.LowerArm] * rest);
-            Vector3 wrist = ArmPlacement.PersonWrist(side.IsLeft, upper, lower);
+            Vector3 wrist = PersonArm.PersonWrist(side.IsLeft, upper, lower);
             bool aroundTorso = Mathf.Abs(wrist.x) <= KeepAcross && wrist.y <= -KeepBelow && wrist.y >= -KeepDown && wrist.z <= KeepFront && wrist.z >= -KeepBack;
-            if (aroundTorso && ArmPlacement.Bent(upper, lower) >= 0.5f)
+            if (aroundTorso && PersonArm.Bent(upper, lower) >= 0.5f)
             {
                 return LostArm.Keep;
             }

@@ -134,7 +134,7 @@ namespace VirtualVessel.Avatar
             // Hands touching each other are held by the face and kept out of the body as one, so their
             // fingertips can meet, as far as the arms hold them bent: straight arms raised with the hands
             // touching above the head stay as they point (7.10).
-            float held = ArmPlacement.Held(_body.Current);
+            float held = PersonArm.Held(_body.Current);
             float touching = frame == null ? 0f : HandPose.Touching(frame.LeftHand, frame.RightHand) * held;
             float tipsMeet = frame == null ? 0f : FingerRetargeting.TipsMeet(frame.LeftHand, frame.RightHand) * held;
             _tipsMeet = Mathf.MoveTowards(_tipsMeet, tipsMeet, HandRetargeting.TipsMeetPerSecond * elapsed);
@@ -259,7 +259,7 @@ namespace VirtualVessel.Avatar
             }
 
             Vector3 by = HandRetargeting.TipsTogether(leftTip, rightTip, _fingerReach * HandRetargeting.MostTipsMove, _tipsMeet);
-            ArmPlacement.WristsMoved(_shape, into, by, -by, into);
+            ArmReach.WristsMoved(_shape, into, by, -by, into);
 
             // Hands whose thumbs meet as well turn about their index fingertips, as far as looks natural, so
             // the thumbs can reach where the person's are from them (7.10).
@@ -268,7 +268,7 @@ namespace VirtualVessel.Avatar
             {
                 Vector3 leftBy = TurnForThumb(_left, thumbs, leftHeld, elapsed, into);
                 Vector3 rightBy = TurnForThumb(_right, thumbs, rightHeld, elapsed, into);
-                ArmPlacement.WristsMoved(_shape, into, leftBy, rightBy, into);
+                ArmReach.WristsMoved(_shape, into, leftBy, rightBy, into);
             }
         }
 
