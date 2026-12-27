@@ -20,7 +20,7 @@ namespace VirtualVessel.Avatar
         private readonly AvatarBodyShape _shape;
         private readonly BodyTarget _cleared = new BodyTarget();
         private readonly AddedTurnMotion _added = new AddedTurnMotion(FollowSeconds);
-        private ArmClearance.ClearanceSides _sides;
+        private ClearanceSides _sides;
 
         /// <param name="shape">The model's body; null leaves the arms as tracked.</param>
         public ClearanceMotion(AvatarBodyShape shape)
