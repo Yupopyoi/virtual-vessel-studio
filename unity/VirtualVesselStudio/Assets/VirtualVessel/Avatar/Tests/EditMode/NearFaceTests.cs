@@ -113,6 +113,27 @@ namespace VirtualVessel.Avatar.Tests
             Assert.That(near.HandSeen, Is.False, "Without the hand's joints, which the avatar's hand then lacks too.");
         }
 
+        [Test]
+        public void TheShoulderNearerThePart_IsReadInFaceWidthsFromTheNose()
+        {
+            var tip = new Vector3(0.02f, 1.58f, 0.15f);
+            TrackingFrame frame = Frame(new Vector3(0.2f, 1.2f, 0.2f), tip, Vector3.zero, Vector2.zero);
+            var right = new Vector2(0.18f / 0.14f, -0.2f / 0.14f);
+
+            Vector2? shoulder = NearFace.Of(frame, ArmSide.Right, mirror: false).Shoulder;
+            Assert.That(shoulder.HasValue, Is.True);
+            Assert.That(Vector2.Distance(shoulder.Value, right), Is.LessThan(1e-3f), "The person's right one, nearer the fingertip, read in the image.");
+            Vector2? mirrored = NearFace.Of(frame, ArmSide.Left, mirror: true).Shoulder;
+            Assert.That(Vector2.Distance(mirrored.Value, new Vector2(-right.x, right.y)), Is.LessThan(1e-3f), "Reflected in a mirror, as the part is.");
+
+            frame.RightHand.Status = TrackingStatus.Lost;
+            Assert.That(Vector2.Distance(NearFace.Of(frame, ArmSide.Right, mirror: false).Shoulder.Value, right), Is.LessThan(1e-3f), "Without the hand, from person space.");
+
+            frame.Body.JointConfidence[(int)BodyJoint.LeftShoulder] = 0f;
+            Assert.That(NearFace.Of(frame, ArmSide.Right, mirror: false).Shoulder.HasValue, Is.False, "Without both shoulders seen.");
+            Assert.That(NearFace.NearerShoulder(new Vector2(-1f, 0f), new Vector2(-1.2f, -1f), new Vector2(1.2f, -1f)).x, Is.EqualTo(-1.2f), "The nearer of the two.");
+        }
+
         // A frame of the person with the right wrist at wrist (the elbow 0.2 m straight below it) and a right
         // hand whose index fingertip is at tip and other joints at the wrist, its middle finger's base 0.09 m
         // above its own wrist; the hand's joints moved by jointsBy in person space and its image by imageBy

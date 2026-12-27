@@ -132,6 +132,35 @@ namespace VirtualVessel.Avatar.Tests
             Assert.That(Vector3.Distance(oneLeft, left) + Vector3.Distance(oneRight, left), Is.LessThan(1e-6f), "One held, the other goes with it.");
         }
 
+        [Test]
+        public void AHandNearerTheShouldersThanTheFace_IsPlacedByTheBody()
+        {
+            // The person's right shoulder 1.16 face widths out and 0.85 below the nose, as on the recordings.
+            var shoulder = new Vector2(1.16f, -0.85f);
+
+            // Both hands of a heart held just above the shoulder (the user's recording "164225" at 5.5 s).
+            Assert.That(FacePlacement.ByShoulder(new Vector2(1.08f, -0.54f), shoulder), Is.EqualTo(1f).Within(1e-4f), "The hand over the shoulder.");
+            Assert.That(FacePlacement.ByShoulder(new Vector2(1.57f, -0.49f), shoulder), Is.EqualTo(1f).Within(1e-4f), "The hand beside it.");
+
+            // Hands on the face stay with it.
+            Assert.That(FacePlacement.ByShoulder(new Vector2(0.6f, -0.2f), shoulder), Is.EqualTo(0f), "On the cheek.");
+            Assert.That(FacePlacement.ByShoulder(new Vector2(0.6f, -0.6f), shoulder), Is.EqualTo(0f), "At the jaw, nearer the face than the shoulder.");
+            Assert.That(FacePlacement.ByShoulder(new Vector2(0.55f, 0f), shoulder), Is.EqualTo(0f), "At the ear.");
+            Assert.That(FacePlacement.ByShoulder(new Vector2(1.08f, -0.54f), null), Is.EqualTo(0f), "Without the shoulders seen, by the face as before.");
+
+            // On the line from the face's middle (0.1 below the nose, 0.5 round) to a shoulder 2 face widths
+            // out (0.25 round): as near both at 1.125, half the full share nearer the shoulder at 1.225.
+            var far = new Vector2(2f, -0.1f);
+            Assert.That(FacePlacement.ByShoulder(new Vector2(1.125f, -0.1f), far), Is.EqualTo(0f).Within(1e-4f), "As near both.");
+            Assert.That(FacePlacement.ByShoulder(new Vector2(1.125f + (FacePlacement.ShoulderNearerShare * 0.25f), -0.1f), far), Is.EqualTo(0.5f).Within(1e-4f), "Eased.");
+
+            var near = new NearFace(new Vector2(1.08f, -0.54f), 1f, 1f, Vector3.zero, shoulder: shoulder);
+            Assert.That(FacePlacement.NearFaceShare(near.Offset), Is.GreaterThan(0.5f), "By its distance from the nose alone, mostly by the face.");
+            Assert.That(FacePlacement.NearFaceShare(near), Is.EqualTo(0f).Within(1e-4f), "Nearer the shoulder, by the body.");
+            var cheek = new NearFace(new Vector2(0.6f, -0.2f), 1f, 1f, Vector3.zero, shoulder: shoulder);
+            Assert.That(FacePlacement.NearFaceShare(cheek), Is.EqualTo(FacePlacement.NearFaceShare(cheek.Offset)), "On the cheek, as before.");
+        }
+
         // How far out from the middle of the face's head part a point is, as a share of the way to its surface.
         private static float OnHead(AvatarFace face, Vector3 point)
         {
