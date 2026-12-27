@@ -55,6 +55,25 @@ namespace VirtualVessel.Avatar
         private const float HangingDegrees = 45f;
         private const float StillHangingDegrees = 60f;
 
+        // How near pointing up a forearm must be for its arm to go out sideways from the head, wider once going
+        // so, as for the hips. Turned in depth, a forearm raised beside a head large for the arms tipped forward
+        // or back and looked shorter on the image, so the hands came down onto the head and the elbows looked
+        // bent where the person's arms were straight (the user's recording "131338", 2026-12-27).
+        private const float RaisedDegrees = 45f;
+        private const float StillRaisedDegrees = 60f;
+
+        // How near pointing up the upper arm must be as well. A hand at the cheek or the chin has its forearm
+        // up but its upper arm down; gone out sideways, the short arms of an avatar with a large head for them
+        // put the hand beside the face, in its hair, rather than in front of it (the user's recordings
+        // "164225" and "135925"). The person's raised upper arms were 11–36° from up on "131338".
+        private const float UpperRaisedDegrees = 60f;
+        private const float StillUpperRaisedDegrees = 75f;
+
+        // How far hands together (touching, as far as the arms hold them) may be for each arm to go out to its
+        // own side: hands held together above the head are kept out as one, in depth, as they were, since
+        // each going out its own way would part them.
+        private const float ApartFromTogether = 0.5f;
+
         // How much a hand must be held on the face (FaceHold) for its forearm and hand to be left free of the
         // head: placing it there keeps it in front of the face already, and kept out of the head's part,
         // which spans the hair and reaches down past the chin, a hand put on the mouth was turned off the
@@ -93,8 +112,9 @@ namespace VirtualVessel.Avatar
             Vector3? leftBefore = together > 0f ? HandRetargeting.WristAt(shape, into, ArmSide.Left) : null;
             Vector3? rightBefore = together > 0f ? HandRetargeting.WristAt(shape, into, ArmSide.Right) : null;
             PlacedBody body = Place(shape, into, neck, head, out PoseChain top);
-            (int leftUpper, int leftFore) = ClearArm(shape, body, top, ArmSide.Left, previous.LeftUpper, previous.LeftFore, frontOnly, hold.LeftShare, into);
-            (int rightUpper, int rightFore) = ClearArm(shape, body, top, ArmSide.Right, previous.RightUpper, previous.RightFore, frontOnly, hold.RightShare, into);
+            bool apart = together < ApartFromTogether;
+            (int leftUpper, int leftFore, bool leftOut) = ClearArm(shape, body, top, ArmSide.Left, previous.LeftUpper, previous.LeftFore, previous.LeftOut, frontOnly, hold.LeftShare, apart, into);
+            (int rightUpper, int rightFore, bool rightOut) = ClearArm(shape, body, top, ArmSide.Right, previous.RightUpper, previous.RightFore, previous.RightOut, frontOnly, hold.RightShare, apart, into);
             PlacedBody hips = PlaceHips(shape);
             int leftHips = ClearHips(shape, hips, top, ArmSide.Left, previous.LeftHips, frontOnly, into);
             int rightHips = ClearHips(shape, hips, top, ArmSide.Right, previous.RightHips, frontOnly, into);
@@ -112,7 +132,7 @@ namespace VirtualVessel.Avatar
                 ArmPlacement.WristsMoved(shape, into, left - leftMoved, right - rightMoved, into);
             }
 
-            return new ClearanceSides(leftUpper, leftFore, rightUpper, rightFore, crossing, leftHips, rightHips);
+            return new ClearanceSides(leftUpper, leftFore, rightUpper, rightFore, crossing, leftHips, rightHips, leftOut, rightOut);
         }
 
         /// <summary>
@@ -253,10 +273,21 @@ namespace VirtualVessel.Avatar
                 : default;
         }
 
-        private static (int UpperSide, int ForeSide) ClearArm(AvatarBodyShape shape, PlacedBody body, PoseChain top, ArmSide side, int upperSide, int foreSide, bool frontOnly, float onFace, BodyTarget into)
+        private static (int UpperSide, int ForeSide, bool Out) ClearArm(AvatarBodyShape shape, PlacedBody body, PoseChain top, ArmSide side, int upperSide, int foreSide, bool wasOut, bool frontOnly, float onFace, bool apart, BodyTarget into)
         {
             ArmShape thickness = shape.Arm(side.IsLeft);
             Limb arm = Reach(shape, top, side, into);
+
+            // A raised arm goes out sideways from the head first, whole about the shoulder, so it keeps its bend.
+            bool turnedOut = false;
+            if (onFace < HeldOnFace && apart && OutOfHead(body[0], arm, thickness, side, wasOut) is Quaternion outward)
+            {
+                into[side.UpperArm] = outward * into[side.UpperArm];
+                into[side.LowerArm] = outward * into[side.LowerArm];
+                into[side.Hand] = outward * into[side.Hand];
+                arm = Reach(shape, top, side, into);
+                turnedOut = true;
+            }
 
             // The upper arm turns alone and the forearm keeps where it points, so both point where they
             // did on the camera's image, and the forearm moves with the elbow in depth.
@@ -268,7 +299,48 @@ namespace VirtualVessel.Avatar
             Quaternion foreTurn = Turn(forearm, frontOnly ? 1 : foreSide, frontOnly, out foreSide);
             into[side.LowerArm] = foreTurn * into[side.LowerArm];
             into[side.Hand] = foreTurn * into[side.Hand];
-            return (upperSide, foreSide);
+            return (upperSide, foreSide, turnedOut);
+        }
+
+        /// <summary>
+        /// The least turn of a raised <paramref name="arm"/> about its shoulder, out toward its own side, that
+        /// takes it whole (upper arm, forearm, and hand) out of the <paramref name="head"/>; null when the arm
+        /// is not raised (its forearm within <see cref="RaisedDegrees"/> of pointing up and its upper arm within
+        /// <see cref="UpperRaisedDegrees"/>, or <see cref="StillRaisedDegrees"/> and
+        /// <see cref="StillUpperRaisedDegrees"/> when it <paramref name="wasOut"/>), does not reach into the head,
+        /// has its elbow across the head's middle, starts in it, or cannot clear it within
+        /// <see cref="MaxTurnDegrees"/>: there it is turned in depth, as before. A person raises an arm beside
+        /// the head; an avatar's head is large for its arms, and only going out to the side takes a raised arm
+        /// out of it without folding it. Pure.
+        /// </summary>
+        private static Quaternion? OutOfHead(PlacedPart head, Limb arm, ArmShape thickness, ArmSide side, bool wasOut)
+        {
+            if (!head.Exists
+                || Vector3.Angle(arm.Forearm, Vector3.up) >= (wasOut ? StillRaisedDegrees : RaisedDegrees)
+                || Vector3.Angle(arm.UpperArm, Vector3.up) >= (wasOut ? StillUpperRaisedDegrees : UpperRaisedDegrees))
+            {
+                return null;
+            }
+
+            var toward = new Vector3(side.IsLeft ? -1f : 1f, 0f, 0f);
+            Vector3 elbow = arm.Shoulder + arm.UpperArm;
+            if ((elbow.x - head.Center.x) * toward.x <= 0f || head.Hits(arm.Shoulder, arm.Shoulder, thickness.UpperRadius))
+            {
+                return null;
+            }
+
+            var test = new RaisedArmTest(head, arm.Shoulder, arm.UpperArm, arm.Forearm, arm.Hand, thickness);
+            Vector3 limb = test.Direction;
+            Vector3 plane = Vector3.ProjectOnPlane(toward, limb);
+            if (limb.sqrMagnitude < 1e-12f || plane.sqrMagnitude < 1e-6f || !test.Hits(Quaternion.identity, out _))
+            {
+                return null;
+            }
+
+            Vector3 axis = Vector3.Cross(limb, plane).normalized;
+            float limit = Mathf.Min(MaxTurnDegrees, Vector3.Angle(limb, toward) - AxisMarginDegrees);
+            float angle = limit > 0f ? Clearing(test, axis, limit) : float.PositiveInfinity;
+            return float.IsPositiveInfinity(angle) ? (Quaternion?)null : Quaternion.AngleAxis(angle, axis);
         }
 
         /// <summary>
@@ -617,8 +689,10 @@ namespace VirtualVessel.Avatar
         /// </summary>
         public readonly struct ClearanceSides
         {
-            public ClearanceSides(int leftUpper, int leftFore, int rightUpper, int rightFore, int crossing = 0, int leftHips = 0, int rightHips = 0)
+            public ClearanceSides(int leftUpper, int leftFore, int rightUpper, int rightFore, int crossing = 0, int leftHips = 0, int rightHips = 0, bool leftOut = false, bool rightOut = false)
             {
+                LeftOut = leftOut;
+                RightOut = rightOut;
                 LeftHips = leftHips;
                 RightHips = rightHips;
                 LeftUpper = leftUpper;
@@ -643,6 +717,11 @@ namespace VirtualVessel.Avatar
             public int LeftHips { get; }
 
             public int RightHips { get; }
+
+            /// <summary>Whether each raised arm was turned out sideways from the head.</summary>
+            public bool LeftOut { get; }
+
+            public bool RightOut { get; }
         }
 
         /// <summary>A limb turned about a pivot, and whether it then reaches into a part of the body.</summary>
@@ -767,6 +846,39 @@ namespace VirtualVessel.Avatar
 
                 center = default;
                 return false;
+            }
+        }
+
+        /// <summary>The whole arm about the shoulder, the forearm and hand carried unturned, against the head alone.</summary>
+        private readonly struct RaisedArmTest : ITurnTest
+        {
+            private readonly PlacedPart _head;
+            private readonly Vector3 _upperArm;
+            private readonly Vector3 _forearm;
+            private readonly Vector3 _hand;
+            private readonly ArmShape _thickness;
+
+            public RaisedArmTest(PlacedPart head, Vector3 shoulder, Vector3 upperArm, Vector3 forearm, Vector3 hand, ArmShape thickness)
+            {
+                _head = head;
+                Pivot = shoulder;
+                _upperArm = upperArm;
+                _forearm = forearm;
+                _hand = hand;
+                _thickness = thickness;
+            }
+
+            public Vector3 Pivot { get; }
+
+            public Vector3 Direction => _upperArm + _forearm;
+
+            public bool Hits(Quaternion turn, out Vector3 center)
+            {
+                Vector3 elbow = Pivot + (turn * _upperArm);
+                Vector3 wrist = elbow + (turn * _forearm);
+                Vector3 tip = wrist + (turn * _hand);
+                center = _head.Center;
+                return _head.Hits(Pivot, elbow, _thickness.UpperRadius) || _head.Hits(elbow, wrist, _thickness.LowerRadius) || _head.Hits(wrist, tip, _thickness.HandRadius);
             }
         }
 
