@@ -25,7 +25,7 @@ namespace VirtualVessel.Avatar
     /// <see cref="ArmTurn"/>; the hips are cleared by <see cref="HipsClearance"/>, and the crossing forearms
     /// by <see cref="ArmCrossing"/>.
     /// </remarks>
-    public static class ArmClearance
+    public static partial class ArmClearance
     {
         /// <summary>The most an arm is turned; past it the arm stays where that turn puts it, so it never jumps.</summary>
         public const float MaxTurnDegrees = ArmTurn.MaxDegrees;
