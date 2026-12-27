@@ -370,7 +370,7 @@ namespace VirtualVessel.Avatar
                 ArmContact.Folding(false, rightArm.Upper, rightArm.Lower, rightArm.Wrist)) : 0f;
             float leftHips = arms.DepthTracked && build.HasHips ? ArmContact.OnHips(true, leftArm.Upper, leftArm.Lower, leftArm.Wrist) : 0f;
             float rightHips = arms.DepthTracked && build.HasHips ? ArmContact.OnHips(false, rightArm.Upper, rightArm.Lower, rightArm.Wrist) : 0f;
-            float together = Together(leftArm.Wrist, rightArm.Wrist) * (1f - Mathf.Max(folded, Mathf.Max(leftHips, rightHips)));
+            float together = Together(leftArm.Wrist, rightArm.Wrist) * (1f - Mathf.Max(folded, Mathf.Max(leftHips, rightHips))) * Held(pose);
             if (!arms.DepthTracked)
             {
                 leftArm = leftArm.HeldAt(HeldDepth(leftArm.Wrist.z, together));
@@ -433,6 +433,24 @@ namespace VirtualVessel.Avatar
         {
             float share = Mathf.Clamp01((Vector3.Angle(upperArm, forearm) - StraightDegrees) / (BentDegrees - StraightDegrees));
             return share * share * (3f - (2f * share));
+        }
+
+        /// <summary>
+        /// How much hands together in <paramref name="pose"/> are held by the arms: as much as the more bent
+        /// arm is <see cref="Bent"/>. Hands together are brought together, and their fingertips met, only as far
+        /// as they are held so. Straight arms stay as they point, as a straight arm does when placed alone: the
+        /// person's straight arms raised with the hands touching above the head, brought together by the
+        /// avatar's, which are short for its head, bent onto it (the user's recording "131338", 2026-12-27).
+        /// On the user's other recordings, the more bent arm was bent past 60° on 96–100% of the frames
+        /// with the hands together, and on "131338" 20–25°. Pure.
+        /// </summary>
+        public static float Held(BodyTarget pose)
+        {
+            Vector3 leftRest = PoseRetargeting.RestDirection(true);
+            Vector3 rightRest = PoseRetargeting.RestDirection(false);
+            return Mathf.Max(
+                Bent(pose[UpperBodyBone.LeftUpperArm] * leftRest, pose[UpperBodyBone.LeftLowerArm] * leftRest),
+                Bent(pose[UpperBodyBone.RightUpperArm] * rightRest, pose[UpperBodyBone.RightLowerArm] * rightRest));
         }
 
         /// <summary>
