@@ -151,7 +151,7 @@ namespace VirtualVessel.Avatar.Tests
             Assert.That(ArmClearance.Touches(shape, pose, Quaternion.identity, Quaternion.identity), Is.True, "Into the head as tracked.");
             var cleared = new BodyTarget();
 
-            ArmClearance.ClearanceSides sides = ArmClearance.Apply(shape, pose, Quaternion.identity, Quaternion.identity, default, frontOnly: false, cleared);
+            ClearanceSides sides = ArmClearance.Apply(shape, pose, Quaternion.identity, Quaternion.identity, default, frontOnly: false, cleared);
 
             Assert.That(ArmClearance.Touches(shape, cleared, Quaternion.identity, Quaternion.identity), Is.False, "Out of the head.");
             Assert.That(sides.RightRaised, Is.True);
@@ -180,11 +180,11 @@ namespace VirtualVessel.Avatar.Tests
             BodyTarget pose = Pose(new Vector3(0.35f, 1f, 0f), new Vector3(-Mathf.Sin(r), Mathf.Cos(r), 0f));
             var cleared = new BodyTarget();
 
-            ArmClearance.ClearanceSides sides = ArmClearance.Apply(shape, pose, Quaternion.identity, Quaternion.identity, default, frontOnly: false, cleared);
+            ClearanceSides sides = ArmClearance.Apply(shape, pose, Quaternion.identity, Quaternion.identity, default, frontOnly: false, cleared);
             Assert.That(sides.RightRaised, Is.False, "Bent past 45° from pointing up, turned in depth.");
             AssertSeenAlike(cleared, pose, UpperBodyBone.RightLowerArm);
 
-            var wasOut = new ArmClearance.ClearanceSides(0, 0, 0, 0, rightRaised: true);
+            var wasOut = new ClearanceSides(0, 0, 0, 0, rightRaised: true);
             sides = ArmClearance.Apply(shape, pose, Quaternion.identity, Quaternion.identity, wasOut, frontOnly: false, cleared);
             Assert.That(sides.RightRaised, Is.True, "Going out sideways, kept so up to 60°.");
             Assert.That(ArmClearance.Touches(shape, cleared, Quaternion.identity, Quaternion.identity), Is.False);
@@ -206,7 +206,7 @@ namespace VirtualVessel.Avatar.Tests
             Assert.That(ArmClearance.Touches(shape, pose, Quaternion.identity, Quaternion.identity), Is.True, "Into the hair as tracked.");
             var cleared = new BodyTarget();
 
-            ArmClearance.ClearanceSides sides = ArmClearance.Apply(shape, pose, Quaternion.identity, Quaternion.identity, default, frontOnly: false, cleared);
+            ClearanceSides sides = ArmClearance.Apply(shape, pose, Quaternion.identity, Quaternion.identity, default, frontOnly: false, cleared);
 
             Assert.That(sides.RightRaised, Is.True);
             AssertSame(cleared[UpperBodyBone.RightUpperArm], pose[UpperBodyBone.RightUpperArm], "As tracked.");
@@ -223,7 +223,7 @@ namespace VirtualVessel.Avatar.Tests
             Assert.That(ArmClearance.Touches(shape, pose, Quaternion.identity, Quaternion.identity), Is.True, "Into the head as tracked.");
             var cleared = new BodyTarget();
 
-            ArmClearance.ClearanceSides sides = ArmClearance.Apply(shape, pose, Quaternion.identity, Quaternion.identity, default, frontOnly: false, cleared);
+            ClearanceSides sides = ArmClearance.Apply(shape, pose, Quaternion.identity, Quaternion.identity, default, frontOnly: false, cleared);
 
             Assert.That(sides.RightRaised, Is.False);
             AssertSeenAlike(cleared, pose, UpperBodyBone.RightLowerArm);
@@ -255,7 +255,7 @@ namespace VirtualVessel.Avatar.Tests
             Assert.That(ForearmsMeet(pose), Is.True, "Through each other as tracked.");
             var cleared = new BodyTarget();
 
-            ArmClearance.ClearanceSides sides = ArmClearance.Apply(shape, pose, Quaternion.identity, Quaternion.identity, default, false, cleared);
+            ClearanceSides sides = ArmClearance.Apply(shape, pose, Quaternion.identity, Quaternion.identity, default, false, cleared);
 
             Assert.That(ForearmsMeet(cleared), Is.False);
             Assert.That(sides.Crossing, Is.EqualTo(1), "The left forearm was ahead, so it passes in front.");
@@ -284,7 +284,7 @@ namespace VirtualVessel.Avatar.Tests
             Assert.That(ArmClearance.Crosses(shape, pose, Quaternion.identity, Quaternion.identity), Is.True, "The hand in the other forearm as tracked.");
             var cleared = new BodyTarget();
 
-            ArmClearance.ClearanceSides sides = ArmClearance.Apply(shape, pose, Quaternion.identity, Quaternion.identity, default, false, cleared);
+            ClearanceSides sides = ArmClearance.Apply(shape, pose, Quaternion.identity, Quaternion.identity, default, false, cleared);
 
             Assert.That(sides.Crossing, Is.EqualTo(1));
             Assert.That(ArmClearance.Crosses(shape, cleared, Quaternion.identity, Quaternion.identity), Is.False);
@@ -327,7 +327,7 @@ namespace VirtualVessel.Avatar.Tests
             pose[UpperBodyBone.RightHand] = Quaternion.FromToRotation(Vector3.right, new Vector3(-1f, 0f, 1f).normalized);
             var cleared = new BodyTarget();
 
-            ArmClearance.ClearanceSides sides = ArmClearance.Apply(shape, pose, Quaternion.identity, Quaternion.identity, default, false, cleared);
+            ClearanceSides sides = ArmClearance.Apply(shape, pose, Quaternion.identity, Quaternion.identity, default, false, cleared);
 
             Assert.That(sides.Crossing, Is.EqualTo(0));
             AssertSame(cleared[UpperBodyBone.LeftLowerArm], ClearedAlone(shape, pose)[UpperBodyBone.LeftLowerArm]);
@@ -336,9 +336,9 @@ namespace VirtualVessel.Avatar.Tests
         [Test]
         public void Capsules_MeetWithinTheirRadii()
         {
-            Assert.That(ArmClearance.Meet(new Vector3(-1f, 0f, 0f), new Vector3(1f, 0f, 0f), 0.04f, new Vector3(0f, -1f, 0.07f), new Vector3(0f, 1f, 0.07f), 0.04f), Is.True);
-            Assert.That(ArmClearance.Meet(new Vector3(-1f, 0f, 0f), new Vector3(1f, 0f, 0f), 0.04f, new Vector3(0f, -1f, 0.09f), new Vector3(0f, 1f, 0.09f), 0.04f), Is.False);
-            Assert.That(ArmClearance.Meet(Vector3.zero, Vector3.right, 0.01f, new Vector3(1.015f, 0f, 0f), new Vector3(2f, 0f, 0f), 0.01f), Is.True, "End to end.");
+            Assert.That(ArmCrossing.Meet(new Vector3(-1f, 0f, 0f), new Vector3(1f, 0f, 0f), 0.04f, new Vector3(0f, -1f, 0.07f), new Vector3(0f, 1f, 0.07f), 0.04f), Is.True);
+            Assert.That(ArmCrossing.Meet(new Vector3(-1f, 0f, 0f), new Vector3(1f, 0f, 0f), 0.04f, new Vector3(0f, -1f, 0.09f), new Vector3(0f, 1f, 0.09f), 0.04f), Is.False);
+            Assert.That(ArmCrossing.Meet(Vector3.zero, Vector3.right, 0.01f, new Vector3(1.015f, 0f, 0f), new Vector3(2f, 0f, 0f), 0.01f), Is.True, "End to end.");
         }
 
         [Test]
@@ -369,7 +369,7 @@ namespace VirtualVessel.Avatar.Tests
             Assert.That(ArmClearance.TouchesHips(shape, hanging, Quaternion.identity, Quaternion.identity), Is.True, "The hand sinks into the skirt.");
             var cleared = new BodyTarget();
 
-            ArmClearance.ClearanceSides sides = ArmClearance.Apply(shape, hanging, Quaternion.identity, Quaternion.identity, default, frontOnly: false, cleared);
+            ClearanceSides sides = ArmClearance.Apply(shape, hanging, Quaternion.identity, Quaternion.identity, default, frontOnly: false, cleared);
 
             Assert.That(ArmClearance.TouchesHips(shape, cleared, Quaternion.identity, Quaternion.identity), Is.False);
             Assert.That(sides.RightHips, Is.EqualTo(2), "Out sideways.");
@@ -388,7 +388,7 @@ namespace VirtualVessel.Avatar.Tests
             Assert.That(ArmClearance.TouchesHips(shape, pose, Quaternion.identity, Quaternion.identity), Is.True);
             var cleared = new BodyTarget();
 
-            ArmClearance.ClearanceSides sides = ArmClearance.Apply(shape, pose, Quaternion.identity, Quaternion.identity, default, frontOnly: false, cleared);
+            ClearanceSides sides = ArmClearance.Apply(shape, pose, Quaternion.identity, Quaternion.identity, default, frontOnly: false, cleared);
 
             Assert.That(ArmClearance.TouchesHips(shape, cleared, Quaternion.identity, Quaternion.identity), Is.False);
             Assert.That(sides.RightHips, Is.EqualTo(1), "Forward.");
@@ -404,14 +404,14 @@ namespace VirtualVessel.Avatar.Tests
             var corner = new Vector2(0.5f, 0.6f);
             var front = new Vector2(0.2f, 0.8f);
             var back = new Vector2(0.1f, -0.8f);
-            Assert.That(ArmClearance.Way(side, 0, hanging: true, frontOnly: false), Is.EqualTo(2));
-            Assert.That(ArmClearance.Way(side, 0, hanging: false, frontOnly: false), Is.EqualTo(1), "A forearm across the front does not go sideways.");
-            Assert.That(ArmClearance.Way(corner, 0, hanging: true, frontOnly: false), Is.EqualTo(1), "Nearer the front.");
-            Assert.That(ArmClearance.Way(corner, 2, hanging: true, frontOnly: false), Is.EqualTo(2), "Kept about the corner.");
-            Assert.That(ArmClearance.Way(front, 2, hanging: true, frontOnly: false), Is.EqualTo(1), "Clearly at the front.");
-            Assert.That(ArmClearance.Way(side, 1, hanging: true, frontOnly: false), Is.EqualTo(2), "Clearly at the side.");
-            Assert.That(ArmClearance.Way(back, 0, hanging: true, frontOnly: false), Is.EqualTo(-1));
-            Assert.That(ArmClearance.Way(back, 0, hanging: true, frontOnly: true), Is.EqualTo(1), "Never behind for a body tracked without depth.");
+            Assert.That(HipsClearance.Way(side, 0, hanging: true, frontOnly: false), Is.EqualTo(2));
+            Assert.That(HipsClearance.Way(side, 0, hanging: false, frontOnly: false), Is.EqualTo(1), "A forearm across the front does not go sideways.");
+            Assert.That(HipsClearance.Way(corner, 0, hanging: true, frontOnly: false), Is.EqualTo(1), "Nearer the front.");
+            Assert.That(HipsClearance.Way(corner, 2, hanging: true, frontOnly: false), Is.EqualTo(2), "Kept about the corner.");
+            Assert.That(HipsClearance.Way(front, 2, hanging: true, frontOnly: false), Is.EqualTo(1), "Clearly at the front.");
+            Assert.That(HipsClearance.Way(side, 1, hanging: true, frontOnly: false), Is.EqualTo(2), "Clearly at the side.");
+            Assert.That(HipsClearance.Way(back, 0, hanging: true, frontOnly: false), Is.EqualTo(-1));
+            Assert.That(HipsClearance.Way(back, 0, hanging: true, frontOnly: true), Is.EqualTo(1), "Never behind for a body tracked without depth.");
         }
 
         [Test]
@@ -531,7 +531,7 @@ namespace VirtualVessel.Avatar.Tests
             var cleared = new BodyTarget();
 
             // Remembered from before as behind: in 2D it goes in front all the same.
-            var behind = new ArmClearance.ClearanceSides(-1, -1, -1, -1);
+            var behind = new ClearanceSides(-1, -1, -1, -1);
             ArmClearance.Apply(Shape(s_headRadii), pose, Quaternion.identity, Quaternion.identity, behind, frontOnly: true, cleared);
 
             Assert.That(ArmClearance.Touches(Shape(s_headRadii), cleared, Quaternion.identity, Quaternion.identity), Is.False);
@@ -548,7 +548,7 @@ namespace VirtualVessel.Avatar.Tests
             BodyTarget behind = Pose(new Vector3(0.5f, 0.866f, 0f), new Vector3(-1f, 0f, -0.01f));
             var cleared = new BodyTarget();
 
-            ArmClearance.ClearanceSides sides = ArmClearance.Apply(shape, front, Quaternion.identity, Quaternion.identity, default, false, cleared);
+            ClearanceSides sides = ArmClearance.Apply(shape, front, Quaternion.identity, Quaternion.identity, default, false, cleared);
             Assert.That(sides.RightFore, Is.EqualTo(1));
             sides = ArmClearance.Apply(shape, behind, Quaternion.identity, Quaternion.identity, sides, false, cleared);
 
@@ -748,7 +748,7 @@ namespace VirtualVessel.Avatar.Tests
             Vector3 rightElbow = new Vector3(0.1f, 1.38f, 0f) + (pose[UpperBodyBone.RightUpperArm] * new Vector3(0.25f, 0f, 0f));
             Vector3 leftWrist = leftElbow + (pose[UpperBodyBone.LeftLowerArm] * new Vector3(-0.23f * 0.75f, 0f, 0f));
             Vector3 rightWrist = rightElbow + (pose[UpperBodyBone.RightLowerArm] * new Vector3(0.23f * 0.75f, 0f, 0f));
-            return ArmClearance.Meet(leftElbow, leftWrist, 0.04f, rightElbow, rightWrist, 0.04f);
+            return ArmCrossing.Meet(leftElbow, leftWrist, 0.04f, rightElbow, rightWrist, 0.04f);
         }
 
         private static void AssertMoves((Vector3 Left, Vector3 Right) actual, Vector3 left, Vector3 right, string message)
