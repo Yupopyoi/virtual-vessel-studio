@@ -109,6 +109,55 @@ namespace VirtualVessel.Avatar.Tests
             Assert.That(onPart.z, Is.LessThan(0.1f), "Without the front, on the part's.");
         }
 
+        [Test]
+        public void AHandInTheFace_IsBroughtOutOfIt_AlongTheCamerasAxisOnly()
+        {
+            AvatarBodyShape shape = Shape();
+            var face = new AvatarFace(Vector3.zero, s_bone + s_face.Center, Quaternion.identity, s_face.Radii, shape.FaceFront, s_bone);
+            var pose = new BodyTarget();
+            var left = new HandFingers(FingerRest.Of(shape, ArmSide.Left), new FingerPose());
+            var right = new HandFingers(FingerRest.Of(shape, ArmSide.Right), new FingerPose());
+            Vector3 before = HandRetargeting.WristAt(shape, pose, ArmSide.Left).Value;
+            var into = new BodyTarget();
+
+            FacePlacement.InFront(shape, pose, face, left, right, 0f, into);
+
+            Vector3 after = HandRetargeting.WristAt(shape, into, ArmSide.Left).Value;
+            float palm = ArmPlacement.Palm(shape);
+            Assert.That(new Vector2(after.x - before.x, after.y - before.y).magnitude, Is.LessThan(0.002f), "Where the camera saw it, across and up.");
+            Assert.That(after.z, Is.GreaterThanOrEqualTo(0.08f + (0.2f * palm) - 0.002f), "In front of the face by the hand's thickness.");
+            Assert.That(after.z - before.z, Is.LessThan(0.05f), "No farther than that.");
+            AssertSameTurn(into[UpperBodyBone.LeftHand], pose[UpperBodyBone.LeftHand], "The hand keeps its turn.");
+            Assert.That(HandRetargeting.WristAt(shape, into, ArmSide.Right).Value, Is.EqualTo(HandRetargeting.WristAt(shape, pose, ArmSide.Right).Value), "A hand in front of the face stays.");
+
+            FacePlacement.InFront(shape, pose, new AvatarFace(Vector3.zero, face.Center, face.Head, face.Radii), left, right, 0f, into);
+            Assert.That(HandRetargeting.WristAt(shape, into, ArmSide.Left).Value, Is.EqualTo(before), "Without the face's front measured, left to the arms.");
+        }
+
+        [Test]
+        public void HandsTogether_AreBroughtOutAsOne_AndAHandBehindTheHead_IsLeftToTheArms()
+        {
+            AvatarBodyShape shape = Shape();
+            var face = new AvatarFace(Vector3.zero, s_bone + s_face.Center, Quaternion.identity, s_face.Radii, shape.FaceFront, s_bone);
+            var pose = new BodyTarget();
+            var left = new HandFingers(FingerRest.Of(shape, ArmSide.Left), new FingerPose());
+            var right = new HandFingers(FingerRest.Of(shape, ArmSide.Right), new FingerPose());
+            var into = new BodyTarget();
+
+            // The right hand is out in front of the face, the left one in it; touching, both move as far.
+            FacePlacement.InFront(shape, pose, face, left, right, 1f, into);
+            float leftMoved = HandRetargeting.WristAt(shape, into, ArmSide.Left).Value.z - HandRetargeting.WristAt(shape, pose, ArmSide.Left).Value.z;
+            float rightMoved = HandRetargeting.WristAt(shape, into, ArmSide.Right).Value.z - HandRetargeting.WristAt(shape, pose, ArmSide.Right).Value.z;
+            Assert.That(leftMoved, Is.GreaterThan(0.01f));
+            Assert.That(rightMoved, Is.EqualTo(leftMoved).Within(0.003f), "Touching, the hand in front goes with the other.");
+
+            // The face's part in front of the hand: a hand behind the head's middle is beside or behind the
+            // head, not in the face.
+            var behind = new AvatarFace(Vector3.zero, s_bone + new Vector3(0f, 0.1f, 0.12f), Quaternion.identity, s_face.Radii, shape.FaceFront, s_bone);
+            FacePlacement.InFront(shape, pose, behind, left, right, 0f, into);
+            Assert.That(HandRetargeting.WristAt(shape, into, ArmSide.Left).Value, Is.EqualTo(HandRetargeting.WristAt(shape, pose, ArmSide.Left).Value), "Left to the arms.");
+        }
+
         /// <summary>
         /// Points across the face part's grid (and a little past it), <paramref name="z"/> in front of the head
         /// bone, every <paramref name="step"/> across and up; up to <paramref name="up"/> above and below its middle.
@@ -125,6 +174,36 @@ namespace VirtualVessel.Avatar.Tests
             }
 
             return points;
+        }
+
+        /// <summary>
+        /// A body whose head bone is at <see cref="s_bone"/> with a face flat 8 cm in front of it, and whose
+        /// arms bend up at rest: the left hand's wrist 7 cm in front of the bone before the face's left cheek,
+        /// its palm up the face, the right one out in front of the face.
+        /// </summary>
+        private static AvatarBodyShape Shape()
+        {
+            var rest = new Vector3[AvatarBones.Count];
+            var has = new bool[AvatarBones.Count];
+            void Bone(AvatarBone bone, Vector3 at)
+            {
+                rest[(int)bone] = at;
+                has[(int)bone] = true;
+            }
+
+            Bone(AvatarBone.Hips, new Vector3(0f, 1f, 0f));
+            Bone(AvatarBone.Head, s_bone);
+            Bone(AvatarBone.LeftUpperArm, new Vector3(-0.1f, 1.38f, 0f));
+            Bone(AvatarBone.LeftLowerArm, new Vector3(-0.15f, 1.40f, 0.10f));
+            Bone(AvatarBone.LeftHand, new Vector3(-0.02f, 1.56f, 0.07f));
+            Bone(AvatarBone.LeftMiddleProximal, new Vector3(-0.02f, 1.63f, 0.07f));
+            Bone(AvatarBone.RightUpperArm, new Vector3(0.1f, 1.38f, 0f));
+            Bone(AvatarBone.RightLowerArm, new Vector3(0.15f, 1.40f, 0.14f));
+            Bone(AvatarBone.RightHand, new Vector3(0.02f, 1.56f, 0.12f));
+            Bone(AvatarBone.RightMiddleProximal, new Vector3(0.02f, 1.63f, 0.12f));
+            var arm = new ArmShape(0.045f, 0.005f, 0.15f, 0.03f);
+            FaceFront front = FaceFront.Measure(Flat(0.08f, 0.005f), s_bone, s_face);
+            return new AvatarBodyShape(rest, has, s_face, arm, arm, new PartShape?[3], face: s_face, front: front);
         }
 
         private static (Vector3[] Positions, bool[] Has) Skeleton()
@@ -146,6 +225,11 @@ namespace VirtualVessel.Avatar.Tests
             rest[(int)AvatarBone.LeftHand] = new Vector3(-0.58f, 1.38f, 0f);
             rest[(int)AvatarBone.RightHand] = new Vector3(0.58f, 1.38f, 0f);
             return (rest, has);
+        }
+
+        private static void AssertSameTurn(Quaternion actual, Quaternion expected, string message)
+        {
+            Assert.That(Quaternion.Angle(actual, expected), Is.LessThan(0.05f), message);
         }
     }
 }

@@ -64,6 +64,23 @@ namespace VirtualVessel.Avatar
         // not to be put by the face at all.
         private const float InHeadShare = 0.3f;
 
+        // Half a finger's thickness, as a share of the palm's length, kept between a fingertip and the face.
+        private const float FingerThicknessShare = 0.1f;
+
+        // How far in front of the head's middle, as a share of its part's depth, a point of a hand held by the
+        // face is brought in front of the face fully (InFront), from none at the middle: a hand there is beside
+        // the head or behind it, as fingers round the ear, and bringing it out to the face's front would carry
+        // it off to the front by the head's depth.
+        private const float AheadShare = 0.3f;
+
+        // Where along the forearm, from the elbow, it is kept in front of the face with the hand: the sleeve by
+        // the wrist went into the cheek of a hand held over the eyes.
+        private static readonly float[] s_forearmShares = { 0.5f, 0.75f };
+
+        // How many times the hands are brought forward: the elbow bends again as a wrist moves, and the forearm
+        // moves less than the wrist.
+        private const int InFrontSteps = 2;
+
         /// <summary>
         /// How much a palm <paramref name="offset"/> from the nose (face widths, as <see cref="NearFace.Offset"/>)
         /// is put by the face: fully within <see cref="FaceNearShare"/> of the nose and down to
@@ -231,6 +248,105 @@ namespace VirtualVessel.Avatar
         }
 
         /// <summary>
+        /// Writes into <paramref name="into"/> <paramref name="pose"/> (which may be it) with each hand moved
+        /// toward the camera until none of its points, the wrist, the palm, each finger's base and tip, and the
+        /// forearm by the wrist, is behind the <paramref name="face"/>'s front (<see cref="AvatarFace.FrontZ"/>)
+        /// by less than its thickness. A hand's part nearest the nose is put on the face (<see cref="FacePalm"/>),
+        /// and the rest of a hand turned as tracked went into it: on the registered avatars a hand's joints were
+        /// over 5 mm in the face on 9% of the frames a hand was by it, against 2% before hands were put by the
+        /// face (the user's report and the probe of 2026-12-27). Only the depth changes, so the hand stays where
+        /// the camera saw it, and points behind the head's middle are left to the arms and the clearance (7.6).
+        /// Hands that touch each other (<paramref name="together"/>, 0 to 1) move as one, as far as the one that
+        /// moves more. The arms reach as <see cref="ArmPlacement.WristsMoved"/> does. Pure but for
+        /// <paramref name="into"/>.
+        /// </summary>
+        public static void InFront(AvatarBodyShape shape, BodyTarget pose, AvatarFace face, HandFingers left, HandFingers right, float together, BodyTarget into)
+        {
+            into.CopyFrom(pose);
+            if (shape == null || face.Front == null)
+            {
+                return;
+            }
+
+            float palm = ArmPlacement.Palm(shape);
+            for (int step = 0; step < InFrontSteps; step++)
+            {
+                float leftNeed = Behind(shape, into, ArmSide.Left, face, left, palm);
+                float rightNeed = Behind(shape, into, ArmSide.Right, face, right, palm);
+                if (leftNeed <= 0f && rightNeed <= 0f)
+                {
+                    return;
+                }
+
+                float both = Mathf.Max(leftNeed, rightNeed);
+                float share = Mathf.Clamp01(together);
+                Vector3 leftBy = Vector3.forward * Mathf.Lerp(leftNeed, both, share);
+                Vector3 rightBy = Vector3.forward * Mathf.Lerp(rightNeed, both, share);
+                (leftBy, rightBy) = ArmPlacement.BothReach(shape, into, leftBy, rightBy, together);
+                ArmPlacement.WristsMoved(shape, into, leftBy, rightBy, into);
+            }
+        }
+
+        /// <summary>
+        /// How far toward the camera <paramref name="side"/>'s wrist must move for the hand's points and its
+        /// forearm by the wrist to be in front of the <paramref name="face"/>'s front, each by its thickness;
+        /// 0 when they are, or the model lacks the hand. A point of the forearm moves less than the wrist, as
+        /// far as it is from the elbow. Pure.
+        /// </summary>
+        private static float Behind(AvatarBodyShape shape, BodyTarget pose, ArmSide side, AvatarFace face, HandFingers fingers, float palm)
+        {
+            if (!(HandRetargeting.WristAt(shape, pose, side) is Vector3 wrist))
+            {
+                return 0f;
+            }
+
+            Quaternion hand = pose[side.Hand];
+            float palmMargin = ArmPlacement.HandThicknessShare * palm;
+            float tipMargin = FingerThicknessShare * palm;
+            float need = Behind(face, wrist, palmMargin);
+            need = Mathf.Max(need, Behind(face, wrist + (hand * PalmRest(shape, side)), palmMargin));
+            for (Finger finger = Finger.Thumb; finger <= Finger.Little; finger++)
+            {
+                AvatarBone bone = FingerRetargeting.Bone(side, finger, 0);
+                if (shape.Has(bone))
+                {
+                    need = Mathf.Max(need, Behind(face, wrist + (hand * (shape.Rest(bone) - shape.Rest(side.HandBone))), palmMargin));
+                }
+
+                if (FingerRetargeting.Tip(shape, fingers.Rest, side, wrist, hand, fingers.Pose, finger) is Vector3 tip)
+                {
+                    need = Mathf.Max(need, Behind(face, tip, tipMargin));
+                }
+            }
+
+            if (shape.Has(side.LowerArmBone))
+            {
+                Vector3 elbow = wrist - (pose[side.LowerArm] * (shape.Rest(side.HandBone) - shape.Rest(side.LowerArmBone)));
+                float radius = shape.Arm(side.IsLeft).LowerRadius;
+                foreach (float share in s_forearmShares)
+                {
+                    need = Mathf.Max(need, Behind(face, Vector3.Lerp(elbow, wrist, share), radius) / share);
+                }
+            }
+
+            return need;
+        }
+
+        // How far behind the face's front a point is, by its thickness, as far as it is in front of the head's
+        // middle (AheadShare); 0 in front of the face or where the line along the camera's axis misses it.
+        private static float Behind(AvatarFace face, Vector3 point, float margin)
+        {
+            if (!(face.FrontZ(point.x, point.y) is float front))
+            {
+                return 0f;
+            }
+
+            float depth = (face.Head * Vector3.forward).z * face.Radii.z;
+            float ahead = depth > 1e-5f ? Smooth(Mathf.Clamp01((point.z - face.Center.z) / (AheadShare * depth))) : 0f;
+            return Mathf.Max(0f, front + margin - point.z) * ahead;
+        }
+
+        /// <summary>
         /// How far each wrist moves to hold hands by the face (<paramref name="left"/>, <paramref name="right"/>,
         /// each as its own part needs; <paramref name="leftHeld"/> and <paramref name="rightHeld"/> say which are
         /// held) when the hands touch each other <paramref name="together"/> (0 to 1): as far as they touch, both
@@ -270,5 +386,19 @@ namespace VirtualVessel.Avatar
             AvatarBone finger = side.IsLeft ? AvatarBone.LeftMiddleProximal : AvatarBone.RightMiddleProximal;
             return shape.Has(finger) ? shape.Rest(finger) - shape.Rest(side.HandBone) : Vector3.zero;
         }
+    }
+
+    /// <summary>A hand's fingers: the model's hand in the reference pose and how its fingers are posed, for where its points are.</summary>
+    public readonly struct HandFingers
+    {
+        public HandFingers(FingerRest rest, FingerPose pose)
+        {
+            Rest = rest;
+            Pose = pose;
+        }
+
+        public FingerRest Rest { get; }
+
+        public FingerPose Pose { get; }
     }
 }

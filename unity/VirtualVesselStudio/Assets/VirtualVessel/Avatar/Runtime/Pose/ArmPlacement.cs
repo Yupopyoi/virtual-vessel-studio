@@ -106,7 +106,7 @@ namespace VirtualVessel.Avatar
 
         // Half a hand's thickness, as a share of the palm's length (wrist to the middle finger's base), kept
         // between the hand's part and the face it is in front of.
-        private const float HandThicknessShare = 0.2f;
+        internal const float HandThicknessShare = 0.2f;
 
         /// <summary>
         /// How much each arm of <paramref name="pose"/> is folded or on the hips (<see cref="ArmContact"/>),

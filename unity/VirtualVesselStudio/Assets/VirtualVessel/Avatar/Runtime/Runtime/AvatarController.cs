@@ -33,6 +33,7 @@ namespace VirtualVessel.Avatar
         private ArmContacts _contacts;
         private readonly ClearanceMotion _clearance;
         private readonly SteadyMotion _steady = new SteadyMotion();
+        private readonly BodyTarget _shown = new BodyTarget();
         private readonly float _fingerReach;
         private readonly float _palm;
         private float _tipsMeet;
@@ -56,6 +57,7 @@ namespace VirtualVessel.Avatar
             _clearance = new ClearanceMotion(model.BodyShape);
             _clearance.Current.CopyFrom(_body.Current);
             _steady.Current.CopyFrom(_body.Current);
+            _shown.CopyFrom(_body.Current);
             _left = new HandSide(model.BodyShape, ArmSide.Left);
             _right = new HandSide(model.BodyShape, ArmSide.Right);
             _fingerReach = HandRetargeting.FingerReach(model.BodyShape);
@@ -69,7 +71,7 @@ namespace VirtualVessel.Avatar
         public FaceTarget Face => _face.Current;
 
         /// <summary>What the upper body shows this frame, with the arms kept out of the head (avatar detailed design 7.6).</summary>
-        public BodyTarget Body => _steady.Current;
+        public BodyTarget Body => _shown;
 
         /// <summary>What the left hand's fingers show this frame (avatar detailed design 7.5).</summary>
         public FingerPose LeftFingers => _hands.LeftFingers;
@@ -170,7 +172,19 @@ namespace VirtualVessel.Avatar
             Quaternion neck = HeadPose.Neck(_withHands.TorsoTop, face.Head);
             _clearance.Update(_withHands, neck, face.Head, armsInFront, now, hold, together);
             _steady.Update(_clearance.Current, now);
-            BodyTarget body = _steady.Current;
+
+            // Last, the hands are kept out of the face, from the pose shown alone: kept out where they were
+            // placed, the hands followed over time trailed back into the face as they moved (7.10).
+            if (AvatarFace.Of(_shape, _steady.Current, face.Head) is AvatarFace shownFace)
+            {
+                FacePlacement.InFront(_shape, _steady.Current, shownFace, new HandFingers(_left.Rest, _left.Fingers), new HandFingers(_right.Rest, _right.Fingers), together, _shown);
+            }
+            else
+            {
+                _shown.CopyFrom(_steady.Current);
+            }
+
+            BodyTarget body = _shown;
             float amount = IdlePose.Clamp(_idle.Tuning.Breathing);
             float breath = IdlePose.Breath(now);
             for (int i = 0; i < BodyTarget.BoneCount; i++)
