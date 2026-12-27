@@ -43,15 +43,15 @@ namespace VirtualVessel.Avatar
         }
 
         /// <summary>
-        /// The next presence with its own times: up over <see cref="FadeInSeconds"/> while tracked, held for
-        /// <paramref name="holdSeconds"/> after the part is lost (infinity to keep it), then down over
+        /// The next presence with its own times: up over <paramref name="fadeInSeconds"/> while tracked, held
+        /// for <paramref name="holdSeconds"/> after the part is lost (infinity to keep it), then down over
         /// <paramref name="fadeOutSeconds"/>.
         /// </summary>
-        public static float NextPresence(float presence, bool usable, double lostSeconds, float elapsedSeconds, double holdSeconds, double fadeOutSeconds)
+        public static float NextPresence(float presence, bool usable, double lostSeconds, float elapsedSeconds, double holdSeconds, double fadeOutSeconds, double fadeInSeconds = FadeInSeconds)
         {
             if (usable)
             {
-                return Mathf.Min(1f, presence + (float)(elapsedSeconds / FadeInSeconds));
+                return Mathf.Min(1f, presence + (float)(elapsedSeconds / fadeInSeconds));
             }
 
             if (lostSeconds <= holdSeconds)

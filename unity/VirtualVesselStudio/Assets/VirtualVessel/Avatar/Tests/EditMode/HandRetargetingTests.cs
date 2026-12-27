@@ -89,14 +89,21 @@ namespace VirtualVessel.Avatar.Tests
         [Test]
         public void AHandBentPastWhatAWristCan_IsHeldAtTheLimit()
         {
-            // The forearm hanging, the palm read pointing up: bent 180° as read.
+            // The forearm hanging, the palm read pointing forward and up: bent 117° as read.
             var body = new BodyTarget();
             body[UpperBodyBone.LeftLowerArm] = Quaternion.FromToRotation(PoseRetargeting.RestDirection(true), Vector3.down);
-            Quaternion up = Quaternion.LookRotation(new Vector3(0.1f, 1f, 0.2f), Vector3.back);
+            Quaternion up = Quaternion.LookRotation(new Vector3(0.1f, 0.5f, 1f), Vector3.up);
             HandRetargeting.Apply(ArmSide.Left, up, 1f, body);
             Vector3 forearm = body[UpperBodyBone.LeftLowerArm] * PoseRetargeting.RestDirection(true);
             Vector3 fingers = body[UpperBodyBone.LeftHand] * PoseRetargeting.RestDirection(true);
             Assert.That(Vector3.Angle(forearm, fingers), Is.EqualTo(HandRetargeting.MaxWristBendDegrees).Within(0.5f));
+
+            // Read bent back along it, the hand follows the forearm: which way it would lean cannot be told.
+            var back = new BodyTarget();
+            back[UpperBodyBone.LeftLowerArm] = body[UpperBodyBone.LeftLowerArm];
+            HandRetargeting.Apply(ArmSide.Left, Quaternion.LookRotation(new Vector3(0.02f, 1f, 0.03f), Vector3.back), 1f, back);
+            Vector3 backFingers = back[UpperBodyBone.LeftHand] * PoseRetargeting.RestDirection(true);
+            Assert.That(Vector3.Angle(back[UpperBodyBone.LeftLowerArm] * PoseRetargeting.RestDirection(true), backFingers), Is.LessThan(1f));
 
             // Within the limit, as read.
             Quaternion hand = Quaternion.FromToRotation(Vector3.right, new Vector3(1f, 1f, 0f));
@@ -149,17 +156,66 @@ namespace VirtualVessel.Avatar.Tests
         }
 
         [Test]
-        public void ATwistIsRead_WithinItsWrap_AndFadesToNeutralAcrossIt()
+        public void ATwistIsRead_WithinItsWrap_AndFollowedPastIt()
         {
             Quaternion lower = Quaternion.identity;
             Assert.That(HandRetargeting.Twist(false, lower, Quaternion.AngleAxis(-170f, Vector3.right) * s_palmDown), Is.EqualTo(170f).Within(0.1f), "Supination.");
             Assert.That(HandRetargeting.Twist(false, lower, Quaternion.AngleAxis(-190f, Vector3.right) * s_palmDown), Is.EqualTo(190f).Within(0.1f), "Past half a turn, still supination.");
             Assert.That(HandRetargeting.Twist(false, lower, Quaternion.AngleAxis(100f, Vector3.right) * s_palmDown), Is.EqualTo(-100f).Within(0.1f), "Pronation.");
-
             Assert.That(HandRetargeting.Twist(false, lower, Quaternion.AngleAxis(140f, Vector3.right) * s_palmDown), Is.EqualTo(-140f).Within(0.1f), "Palms folded down in front of the chest stay pronation.");
-            Assert.That(HandRetargeting.Split(360f - HandRetargeting.WrapDegrees - 0.01f).Forearm, Is.EqualTo(HandRetargeting.Split(-HandRetargeting.WrapDegrees + 0.01f).Forearm).Within(0.1f), "No jump at the wrap.");
+
+            // Read on from the last, a palm turning on past the wrap keeps turning the same way round.
+            Assert.That(HandRetargeting.ReadTwist(false, lower, Quaternion.AngleAxis(160f, Vector3.right) * s_palmDown, -140f, out float seen), Is.EqualTo(-160f).Within(0.1f), "On down past the wrap.");
+            Assert.That(seen, Is.EqualTo(1f));
+            Assert.That(HandRetargeting.ReadOn(-170f, 200f), Is.EqualTo(190f).Within(0.01f), "Back from past the wrap.");
+            Assert.That(HandRetargeting.ReadOn(-30f, 320f), Is.EqualTo(-30f).Within(0.01f), "Too far past it, the other way round.");
+            Assert.That(HandRetargeting.ReadOn(-170f, float.NaN), Is.EqualTo(190f).Within(0.01f), "Afresh, from the wrap.");
+
             Assert.That(HandRetargeting.Split(60f), Is.EqualTo((60f, 0f)), "Within the reach, all on the forearm.");
             Assert.That(HandRetargeting.Split(150f), Is.EqualTo((90f, 60f)), "Past it, left out.");
+            Assert.That(HandRetargeting.Split(-120f).Forearm, Is.EqualTo(-90f), "At the end of its reach right up to the wrap.");
+
+            // Past the wrap the forearm's part folds back to where the reading is taken the other way round.
+            float upper = 360f - HandRetargeting.WrapDegrees;
+            float lowerWrap = -HandRetargeting.WrapDegrees;
+            float far = HandRetargeting.FollowPastWrapDegrees;
+            Assert.That(HandRetargeting.Split(upper + 0.01f).Forearm, Is.EqualTo(HandRetargeting.Split(upper - 0.01f).Forearm).Within(0.1f), "No jump at the wrap.");
+            Assert.That(HandRetargeting.Split(lowerWrap - 0.01f).Forearm, Is.EqualTo(HandRetargeting.Split(lowerWrap + 0.01f).Forearm).Within(0.1f));
+            Assert.That(HandRetargeting.Split(upper + far - 0.01f).Forearm, Is.EqualTo(HandRetargeting.Split(upper + far - 360f).Forearm).Within(0.1f), "Nor where it is read the other way round.");
+            Assert.That(HandRetargeting.Split(lowerWrap - far + 0.01f).Forearm, Is.EqualTo(HandRetargeting.Split(lowerWrap - far + 360f).Forearm).Within(0.1f));
+        }
+
+        [Test]
+        public void APalmTurningOnPastTheWrap_TurnsTheHandWithoutAJump()
+        {
+            // The right palm turned up and on, 5° a frame, to 100° past the wrap and back.
+            var steps = new System.Collections.Generic.List<float>();
+            for (int i = 0; i <= 44; i++)
+            {
+                steps.Add(150f + (i * 5f));
+            }
+
+            for (int i = 43; i >= 0; i--)
+            {
+                steps.Add(150f + (i * 5f));
+            }
+
+            float last = float.NaN;
+            Quaternion before = Quaternion.identity;
+            float most = 0f;
+            for (int i = 0; i < steps.Count; i++)
+            {
+                var arm = new BodyTarget();
+                last = HandRetargeting.Apply(ArmSide.Right, Quaternion.AngleAxis(-steps[i], Vector3.right) * s_palmDown, 1f, arm, last);
+                if (i > 0)
+                {
+                    most = Mathf.Max(most, Quaternion.Angle(before, arm[UpperBodyBone.RightHand]));
+                }
+
+                before = arm[UpperBodyBone.RightHand];
+            }
+
+            Assert.That(most, Is.LessThan(10f), "Each frame's turn of the hand.");
         }
 
         [Test]
