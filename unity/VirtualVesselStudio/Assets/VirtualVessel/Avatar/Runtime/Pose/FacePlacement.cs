@@ -128,7 +128,8 @@ namespace VirtualVessel.Avatar
         /// <paramref name="face"/> (the root's space, +Z toward the camera), and how much it is put there:
         /// across and up from its nose by as many of its face's widths, at the depth of <paramref name="part"/>,
         /// where the part is now. Where the line along the camera's axis there passes through the head's part
-        /// as the head faces, it is put on the part's front, as far as it is <paramref name="touching"/>
+        /// as the head faces, it is put on the face's front (<see cref="AvatarFace.FrontZ"/>, or the part's
+        /// without it), as far as it is <paramref name="touching"/>
         /// (<see cref="Touching"/>), eased in from the outline, and pushed out in front of it as far as the
         /// person's hand is in front of their ears; <paramref name="margin"/> off the part either way. Only
         /// the depth changes, so the part stays where the camera saw it: moved along the head's own front, a
@@ -147,13 +148,14 @@ namespace VirtualVessel.Avatar
                 return (target, 1f);
             }
 
+            // On the face's front as measured where it was (FaceFront): the part's front lay inside the skin.
+            float surface = (face.FrontZ(target.x, target.y) ?? (middle + half)) + margin;
             float on = Mathf.Clamp01(touching) * Smooth(Mathf.Clamp01(inside / FaceRimShare));
-            if (on <= 0f && Mathf.Abs(target.z - middle) >= half + margin)
+            if (on <= 0f && (target.z >= surface || target.z <= middle - half - margin))
             {
                 return (target, 1f);
             }
 
-            float surface = middle + half + margin;
             float front = Smooth(Mathf.Clamp01(near.Front / FaceFrontShare));
             target.z = Mathf.Lerp(target.z, Mathf.Max(target.z, surface), front);
             target.z = Mathf.Lerp(target.z, surface, on);
