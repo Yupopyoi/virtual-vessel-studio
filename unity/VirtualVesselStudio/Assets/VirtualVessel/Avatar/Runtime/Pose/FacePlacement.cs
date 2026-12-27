@@ -4,7 +4,7 @@ namespace VirtualVessel.Avatar
 {
     /// <summary>
     /// Where a hand seen by the face goes by the avatar's face (avatar detailed design 7.10), for
-    /// <see cref="ArmPlacement"/>: how much it is by the face (<see cref="NearFaceShare"/>), where its part
+    /// <see cref="ArmPlacement"/>: how much it is by the face (<see cref="NearFaceShare(NearFace)"/>), where its part
     /// nearest the nose goes there and how deep (<see cref="FacePalm"/>), and keeping that part there after
     /// the hands turn (<see cref="Hold"/>). The person's hand is read in face widths from the nose
     /// (<see cref="NearFace"/>), and the same widths of the avatar's face (<see cref="AvatarFace"/>) give
@@ -28,6 +28,19 @@ namespace VirtualVessel.Avatar
         /// </summary>
         public const float FaceLowShare = 0.5f;
         public const float FaceBelowShare = 0.8f;
+
+        // A person's face and shoulder as the camera sees them, in face widths, for which of the two a hand's
+        // part is nearer (ByShoulder): the face a circle reaching the ears and the chin, its middle a little
+        // below the nose; the shoulder joint inside the shoulder's round, a quarter of a face width under it.
+        private const float FaceMiddleBelowShare = 0.1f;
+        private const float FaceRadiusShare = 0.5f;
+        private const float ShoulderRadiusShare = 0.25f;
+
+        /// <summary>
+        /// How much nearer the person's shoulder than their face, in face widths, a hand's part is put by the
+        /// body fully rather than by the face (<see cref="ByShoulder"/>).
+        /// </summary>
+        public const float ShoulderNearerShare = 0.4f;
 
         // How far in front of the ears, in face widths, a hand's part is put in front of the face fully, from
         // none at the ears: behind them it is behind the head, as hands held behind it, and is left to the arms.
@@ -62,6 +75,39 @@ namespace VirtualVessel.Avatar
             float near = Mathf.Clamp01((FaceFarShare - offset.magnitude) / (FaceFarShare - FaceNearShare));
             float above = Mathf.Clamp01((offset.y + FaceBelowShare) / (FaceBelowShare - FaceLowShare));
             return Smooth(near) * Smooth(above);
+        }
+
+        /// <summary>
+        /// How much the hand's part <paramref name="near"/> is put by the face: by its place from the nose
+        /// (<see cref="NearFaceShare(Vector2)"/>), less as far as it is nearer the person's shoulder than their
+        /// face (<see cref="ByShoulder"/>). Pure.
+        /// </summary>
+        public static float NearFaceShare(NearFace near)
+        {
+            return NearFaceShare(near.Offset) * (1f - ByShoulder(near.Offset, near.Shoulder));
+        }
+
+        /// <summary>
+        /// How much a hand's part <paramref name="offset"/> from the nose is by the person's
+        /// <paramref name="shoulder"/> rather than their face (both from the nose in face widths, as
+        /// <see cref="NearFace"/>): none while it is nearer the face, fully from
+        /// <see cref="ShoulderNearerShare"/> nearer the shoulder, eased between; none without the shoulder. The
+        /// nearer part decides (the user's decision, 2026-12-24): an avatar's face is two to five times as wide
+        /// for its shoulders as a person's, so a heart held just above the shoulder, 1.1 to 1.7 face widths
+        /// from the nose, put by the face went out beside the avatar's arm at the collar, past its shoulder
+        /// (the user's recording "164225"; the user chose the shoulder to place it, 2026-12-27). A hand at the
+        /// jaw, the cheek, or the ear is nearer the face. Pure.
+        /// </summary>
+        public static float ByShoulder(Vector2 offset, Vector2? shoulder)
+        {
+            if (!(shoulder is Vector2 joint))
+            {
+                return 0f;
+            }
+
+            float toFace = Mathf.Max(0f, Vector2.Distance(offset, new Vector2(0f, -FaceMiddleBelowShare)) - FaceRadiusShare);
+            float toShoulder = Mathf.Max(0f, Vector2.Distance(offset, joint) - ShoulderRadiusShare);
+            return Smooth(Mathf.Clamp01((toFace - toShoulder) / ShoulderNearerShare));
         }
 
         /// <summary>

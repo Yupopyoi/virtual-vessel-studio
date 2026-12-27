@@ -108,13 +108,14 @@ namespace VirtualVessel.Avatar
         {
         }
 
-        public NearFace(Vector2 offset, float front, float weight, Vector3 reach, bool handSeen = false)
+        public NearFace(Vector2 offset, float front, float weight, Vector3 reach, bool handSeen = false, Vector2? shoulder = null)
         {
             Offset = offset;
             Front = front;
             Weight = weight;
             Reach = reach;
             HandSeen = handSeen;
+            Shoulder = shoulder;
         }
 
         /// <summary>From the nose to the hand's part nearest it, across (the avatar's right positive) and up, in face widths.</summary>
@@ -140,6 +141,12 @@ namespace VirtualVessel.Avatar
         public bool HandSeen { get; }
 
         /// <summary>
+        /// From the nose to the person's shoulder joint nearer the part, across (the avatar's right positive)
+        /// and up, in face widths as <see cref="Offset"/>; null without both shoulders seen.
+        /// </summary>
+        public Vector2? Shoulder { get; }
+
+        /// <summary>
         /// The hand of the avatar's <paramref name="side"/> (in a mirror the person's other one) of
         /// <paramref name="frame"/>; unweighted without the joints seen. Across and up are read in the camera's
         /// image, where the hand's joints, the nose, and the ears are found precisely: in person space the hand
@@ -149,7 +156,8 @@ namespace VirtualVessel.Avatar
         /// is the hand joints' mean weighted by nearness to it there; its depth and its place on the hand come
         /// from the hand's joints in person space. A hand seen far from the body's wrist in the image is moved
         /// onto it (<see cref="OntoWrist"/>). Without the hand, or when the image's scale cannot be read
-        /// (<see cref="ImagePerMeter"/>), the palm's middle, along the forearm by a person's palm. Pure.
+        /// (<see cref="ImagePerMeter"/>), the palm's middle, along the forearm by a person's palm. The shoulder
+        /// nearer the part is read where the part is (<see cref="Shoulder"/>). Pure.
         /// </summary>
         public static NearFace Of(TrackingFrame frame, ArmSide side, bool mirror)
         {
@@ -170,6 +178,7 @@ namespace VirtualVessel.Avatar
             Vector3 leftEar = body[BodyJoint.LeftEar];
             Vector3 rightEar = body[BodyJoint.RightEar];
             float width = Vector3.Distance(leftEar, rightEar);
+            bool shoulders = body.IsSeen(BodyJoint.LeftShoulder) && body.IsSeen(BodyJoint.RightShoulder);
             HandPose hand = HandRetargeting.PersonHand(frame, side, mirror);
             float perMeter = ImagePerMeter(body);
             if (hand == null || !hand.IsUsable || perMeter <= 0f || width < 1e-4f)
@@ -177,22 +186,53 @@ namespace VirtualVessel.Avatar
                 BodyJoint elbowJoint = mirror ? PoseRetargeting.Opposite(side.ElbowJoint) : side.ElbowJoint;
                 Vector3 forearm = wrist - body[elbowJoint];
                 Vector3 palm = forearm.sqrMagnitude > 1e-8f ? forearm.normalized * (PalmShare * width) : Vector3.zero;
-                return From(wrist + palm, nose, leftEar, rightEar, mirror);
+                NearFace alongForearm = From(wrist + palm, nose, leftEar, rightEar, mirror);
+                if (!shoulders || width < 1e-4f)
+                {
+                    return alongForearm;
+                }
+
+                Vector2 part = Across(wrist + palm - nose) / width;
+                Vector2 shoulder = NearerShoulder(part, Across(body[BodyJoint.LeftShoulder] - nose) / width, Across(body[BodyJoint.RightShoulder] - nose) / width);
+                return new NearFace(alongForearm.Offset, alongForearm.Front, alongForearm.Weight, Vector3.zero, shoulder: Mirrored(shoulder, mirror));
             }
 
             float seenWidth = width * perMeter;
             Vector2 shift = OntoWrist(InImage(hand.ImagePositions[(int)HandJoint.Wrist]), InImage(body.ImagePositions[(int)wristJoint]), seenWidth);
 
             // The hand's image moved by shift is the nose moved back by it.
-            Vector2 seenNose = InImage(body.ImagePositions[(int)BodyJoint.Nose]) - shift;
+            Vector2 noseImage = InImage(body.ImagePositions[(int)BodyJoint.Nose]);
+            Vector2 seenNose = noseImage - shift;
             (Vector2 seen, Vector3 nearest) = Nearest(hand.ImagePositions, hand.Positions, seenNose, seenWidth);
             Vector2 offset = (seen - seenNose) / seenWidth;
             float front = (nearest.z - ((leftEar.z + rightEar.z) * 0.5f)) / width;
             float palmLength = Vector3.Distance(hand[HandJoint.MiddleMcp], hand[HandJoint.Wrist]);
             Vector3 reach = palmLength > 1e-4f ? (nearest - hand[HandJoint.MiddleMcp]) / palmLength : Vector3.zero;
+            Vector2? nearer = shoulders
+                ? Mirrored(NearerShoulder(offset, (InImage(body.ImagePositions[(int)BodyJoint.LeftShoulder]) - noseImage) / seenWidth, (InImage(body.ImagePositions[(int)BodyJoint.RightShoulder]) - noseImage) / seenWidth), mirror)
+                : null;
             return mirror
-                ? new NearFace(new Vector2(-offset.x, offset.y), front, 1f, new Vector3(-reach.x, reach.y, reach.z), handSeen: true)
-                : new NearFace(offset, front, 1f, reach, handSeen: true);
+                ? new NearFace(new Vector2(-offset.x, offset.y), front, 1f, new Vector3(-reach.x, reach.y, reach.z), handSeen: true, shoulder: nearer)
+                : new NearFace(offset, front, 1f, reach, handSeen: true, shoulder: nearer);
+        }
+
+        /// <summary>
+        /// Of the shoulders <paramref name="left"/> and <paramref name="right"/>, the one nearer the hand's
+        /// <paramref name="part"/> (all from the nose, in the same units). Pure.
+        /// </summary>
+        public static Vector2 NearerShoulder(Vector2 part, Vector2 left, Vector2 right)
+        {
+            return (part - left).sqrMagnitude <= (part - right).sqrMagnitude ? left : right;
+        }
+
+        private static Vector2 Across(Vector3 offset)
+        {
+            return new Vector2(offset.x, offset.y);
+        }
+
+        private static Vector2 Mirrored(Vector2 offset, bool mirror)
+        {
+            return mirror ? new Vector2(-offset.x, offset.y) : offset;
         }
 
         /// <summary>

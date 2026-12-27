@@ -112,7 +112,7 @@ namespace VirtualVessel.Avatar
         /// How much each arm of <paramref name="pose"/> is folded or on the hips (<see cref="ArmContact"/>),
         /// each as far as its weight; none without a shape that has the hips and both upper arms. It reads
         /// where the arms point, not their twist, so the hands' turn does not change it. Arms are not folded as
-        /// far as either hand is seen by the face (<see cref="FacePlacement.NearFaceShare"/>): hands held over
+        /// far as either hand is seen by the face (<see cref="FacePlacement.NearFaceShare(NearFace)"/>): hands held over
         /// the mouth, the forearms pointing in and the wrists below the shoulders, were read as folded, and
         /// folded arms are not put by the face (the user's recording "135925", 2026-12-25). None for a body
         /// tracked without depth (<see cref="ArmInput.DepthTracked"/>). Pure.
@@ -360,7 +360,7 @@ namespace VirtualVessel.Avatar
             Seen leftArm = Seen.Of(ArmSide.Left, pose, torso);
             Seen rightArm = Seen.Of(ArmSide.Right, pose, torso);
             SeenWrists seen = arms.Seen;
-            float byFace = Mathf.Max(seen.LeftFace.Weight * FacePlacement.NearFaceShare(seen.LeftFace.Offset), seen.RightFace.Weight * FacePlacement.NearFaceShare(seen.RightFace.Offset));
+            float byFace = Mathf.Max(seen.LeftFace.Weight * FacePlacement.NearFaceShare(seen.LeftFace), seen.RightFace.Weight * FacePlacement.NearFaceShare(seen.RightFace));
 
             // Folds and hands on the hips are told by how far the wrists are in front of the body, which a body
             // tracked without depth does not tell: in 2D hands on the hips were read as folded arms, and so was a
@@ -734,7 +734,7 @@ namespace VirtualVessel.Avatar
             ImageWrist image = side.IsLeft ? wrists.Left : wrists.Right;
             NearFace near = side.IsLeft ? wrists.LeftFace : wrists.RightFace;
             float body = m.Build.Nose > 0f ? Mathf.Clamp01(weight) * image.Weight * BelowFace(image.Up) * Bent(seen.Upper, seen.Lower) : 0f;
-            float byFace = face.HasValue ? Mathf.Clamp01(weight) * near.Weight * FacePlacement.NearFaceShare(near.Offset) : 0f;
+            float byFace = face.HasValue ? Mathf.Clamp01(weight) * near.Weight * FacePlacement.NearFaceShare(near) : 0f;
             if (Mathf.Max(body, byFace) <= 0f || !shape.Has(side.LowerArmBone) || !shape.Has(side.HandBone))
             {
                 return (0f, Vector3.zero);
