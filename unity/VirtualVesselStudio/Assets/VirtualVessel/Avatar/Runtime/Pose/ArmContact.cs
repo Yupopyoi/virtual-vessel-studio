@@ -197,6 +197,67 @@ namespace VirtualVessel.Avatar
         public float RightHips { get; }
     }
 
+    /// <summary>
+    /// What placing the arms reads besides the pose (<see cref="ArmPlacement.Place"/>): how much of each arm is
+    /// tracked, the wrists the camera saw, the forearm chosen in front the frame before, and whether the body
+    /// was tracked with depth.
+    /// </summary>
+    public readonly struct ArmInput
+    {
+        /// <param name="leftWeight">How much of the left arm is tracked: its presence, the arm's times the forearm's.</param>
+        /// <param name="depthTracked">False for a body tracked without depth (2D, tracking detailed design 8.6).</param>
+        public ArmInput(float leftWeight, float rightWeight, SeenWrists seen = default, FoldFront last = default, bool depthTracked = true)
+        {
+            LeftWeight = leftWeight;
+            RightWeight = rightWeight;
+            Seen = seen;
+            Last = last;
+            DepthTracked = depthTracked;
+        }
+
+        public float LeftWeight { get; }
+
+        public float RightWeight { get; }
+
+        /// <summary>Where the camera saw the wrists, and the hands by the face; none by default.</summary>
+        public SeenWrists Seen { get; }
+
+        /// <summary>The forearm in front the frame before (<see cref="ArmPlacement.Front"/>).</summary>
+        public FoldFront Last { get; }
+
+        /// <summary>
+        /// Whether the body was tracked with depth. Without it (2D), every joint is at the hips' depth but the
+        /// elbows and wrists, a little in front (tracking detailed design 8.6), so how far a hand is in front
+        /// of the body is a guess: folds and hands on the hips, told by it, are not told, and hands together
+        /// are put at the depth hands together are held at (<see cref="ArmPlacement.Place"/>).
+        /// </summary>
+        public bool DepthTracked { get; }
+    }
+
+    /// <summary>
+    /// Where each hand's part nearest the nose goes by the avatar's face (the root's space), and how much it
+    /// is put there (avatar detailed design 7.10), for <see cref="FacePlacement.Hold"/> to keep it there after
+    /// the hands turn, and for the clearance to let the hand lie on the face (7.6).
+    /// </summary>
+    public readonly struct FaceHold
+    {
+        public FaceHold(Vector3 left, float leftShare, Vector3 right, float rightShare)
+        {
+            Left = left;
+            LeftShare = leftShare;
+            Right = right;
+            RightShare = rightShare;
+        }
+
+        public Vector3 Left { get; }
+
+        public float LeftShare { get; }
+
+        public Vector3 Right { get; }
+
+        public float RightShare { get; }
+    }
+
     /// <summary>Which forearm lies in front in folded arms, and whether it stays there until they unfold.</summary>
     public readonly struct FoldFront
     {

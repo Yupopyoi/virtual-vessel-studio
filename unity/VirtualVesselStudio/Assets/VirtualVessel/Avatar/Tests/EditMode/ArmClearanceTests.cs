@@ -62,12 +62,74 @@ namespace VirtualVessel.Avatar.Tests
         }
 
         [Test]
-        public void AnUpperArmIntoTheHead_TurnsInDepthAtTheShoulder()
+        public void AHandHeldOnTheFace_IsLeftThere_ItsForearmNotTurnedOutOfTheHead()
         {
-            // Raised toward the head and a little behind it.
+            // Placed by the face, the hand is already in front of it; the head's part spans the hair and
+            // reached past the chin, and turning the forearm out of it took a hand off the mouth.
+            AvatarBodyShape shape = Shape(s_headRadii);
+            BodyTarget pose = Pose(new Vector3(0.5f, 0.866f, 0f), new Vector3(-1f, 0f, 0.15f));
+            var cleared = new BodyTarget();
+
+            ArmClearance.Apply(shape, pose, Quaternion.identity, Quaternion.identity, default, frontOnly: false, cleared, new FaceHold(default, 0f, default, 1f));
+            AssertSame(cleared[UpperBodyBone.RightLowerArm], pose[UpperBodyBone.RightLowerArm], "Held on the face, left as placed.");
+
+            ArmClearance.Apply(shape, pose, Quaternion.identity, Quaternion.identity, default, frontOnly: false, cleared, new FaceHold(default, 1f, default, 0.4f));
+            Assert.That(Quaternion.Angle(cleared[UpperBodyBone.RightLowerArm], pose[UpperBodyBone.RightLowerArm]), Is.GreaterThan(1f), "Held less than half, turned out as before.");
+        }
+
+        [Test]
+        public void TouchingHands_AreKeptOutOfTheBodyAsOne_TheHandMovedCarryingTheOther()
+        {
+            // Kept out each on its own, the arm reaching across to a heart beside a large head went back 5 cm
+            // and the other stayed, and the fingertips that had met were two palms apart.
+            var back = new Vector3(0.05f, 0f, 0f);
+            AssertMoves(ArmClearance.AsOne(Vector3.zero, back, 1f), back, back, "The hand kept out carries the other.");
+            AssertMoves(ArmClearance.AsOne(Vector3.zero, back, 0.5f), back * 0.5f, back, "As far as they touch.");
+            AssertMoves(ArmClearance.AsOne(Vector3.zero, back, 0f), Vector3.zero, back, "Not touching, each on its own.");
+            AssertMoves(ArmClearance.AsOne(-back, back, 1f), -back, back, "Each kept out on its own side.");
+            AssertMoves(ArmClearance.AsOne(back, back, 1f), back, back, "Moved alike already.");
+
+            // Nearly as the one moved more, without a jump where the two are as long.
+            (Vector3 l, Vector3 r) = ArmClearance.AsOne(back * 0.5f, back, 1f);
+            Assert.That(Vector3.Distance(l, r), Is.LessThan(1e-6f));
+            Assert.That(l.x, Is.GreaterThan(0.045f).And.LessThanOrEqualTo(0.05f));
+            (Vector3 up, _) = ArmClearance.AsOne(new Vector3(0f, 0.05f, 0f), new Vector3(0.05f, 0f, 0f), 1f);
+            (Vector3 upMore, _) = ArmClearance.AsOne(new Vector3(0f, 0.0501f, 0f), new Vector3(0.05f, 0f, 0f), 1f);
+            Assert.That(Vector3.Distance(up, upMore), Is.LessThan(1e-3f));
+        }
+
+        [Test]
+        public void TouchingHands_KeptOutOfTheHead_MoveAsOne()
+        {
+            // The right hand behind the head, its upper arm raised toward it and its forearm across.
             AvatarBodyShape shape = Shape(s_headRadii);
             Vector3 inward = new Vector3(-0.2f, 1f, -0.05f).normalized;
-            BodyTarget pose = Pose(inward, inward);
+            BodyTarget pose = Pose(inward, new Vector3(-1f, 0f, -0.05f));
+
+            // The left arm bent in front, so its wrist can follow the right one.
+            pose[UpperBodyBone.LeftUpperArm] = Quaternion.FromToRotation(Vector3.left, new Vector3(-0.3f, -0.9f, 0.3f).normalized);
+            pose[UpperBodyBone.LeftLowerArm] = Quaternion.FromToRotation(Vector3.left, new Vector3(0.2f, 0.4f, 0.9f).normalized);
+            pose[UpperBodyBone.LeftHand] = pose[UpperBodyBone.LeftLowerArm];
+            var alone = new BodyTarget();
+            var asOne = new BodyTarget();
+            ArmClearance.Apply(shape, pose, Quaternion.identity, Quaternion.identity, default, frontOnly: false, alone);
+            ArmClearance.Apply(shape, pose, Quaternion.identity, Quaternion.identity, default, frontOnly: false, asOne, default, together: 1f);
+
+            Vector3 rightMoved = Wrist(shape, alone, ArmSide.Right) - Wrist(shape, pose, ArmSide.Right);
+            Assert.That(rightMoved.magnitude, Is.GreaterThan(0.01f), "The right arm is kept out of the head.");
+            Assert.That(Vector3.Distance(Wrist(shape, alone, ArmSide.Left), Wrist(shape, pose, ArmSide.Left)), Is.LessThan(1e-4f), "Alone, the left stays.");
+            Assert.That(Vector3.Distance(Wrist(shape, asOne, ArmSide.Left) - Wrist(shape, pose, ArmSide.Left), rightMoved), Is.LessThan(2e-3f), "Touching, it comes along.");
+            Assert.That(Vector3.Distance(Wrist(shape, asOne, ArmSide.Right), Wrist(shape, alone, ArmSide.Right)), Is.LessThan(1e-4f));
+        }
+
+        [Test]
+        public void AnUpperArmIntoTheHead_TurnsInDepthAtTheShoulder()
+        {
+            // Raised toward the head and a little behind it, the forearm across behind the head: not raised,
+            // so it does not go out sideways.
+            AvatarBodyShape shape = Shape(s_headRadii);
+            Vector3 inward = new Vector3(-0.2f, 1f, -0.05f).normalized;
+            BodyTarget pose = Pose(inward, new Vector3(-1f, 0f, -0.05f));
             var cleared = new BodyTarget();
 
             ArmClearance.Apply(shape, pose, Quaternion.identity, Quaternion.identity, cleared);
@@ -75,6 +137,95 @@ namespace VirtualVessel.Avatar.Tests
             Assert.That(ArmClearance.Touches(shape, cleared, Quaternion.identity, Quaternion.identity), Is.False);
             Assert.That((cleared[UpperBodyBone.RightUpperArm] * Vector3.right).z, Is.LessThan(inward.z), "Further back, the side it was on.");
             AssertSeenAlike(cleared, pose, UpperBodyBone.RightUpperArm);
+            AssertSeenAlike(cleared, pose, UpperBodyBone.RightLowerArm);
+        }
+
+        [Test]
+        public void ARaisedArmIntoTheHead_GoesOutToItsSide_WholeAtTheShoulder_StaysStraight()
+        {
+            // Raised straight up and leaning in over a head large for the arms, a little behind it: turned in
+            // depth, it tipped back and looked shorter, the hand down on the head.
+            AvatarBodyShape shape = Shape(s_headRadii);
+            Vector3 inward = new Vector3(-0.2f, 1f, -0.05f).normalized;
+            BodyTarget pose = Pose(inward, inward);
+            Assert.That(ArmClearance.Touches(shape, pose, Quaternion.identity, Quaternion.identity), Is.True, "Into the head as tracked.");
+            var cleared = new BodyTarget();
+
+            ArmClearance.ClearanceSides sides = ArmClearance.Apply(shape, pose, Quaternion.identity, Quaternion.identity, default, frontOnly: false, cleared);
+
+            Assert.That(ArmClearance.Touches(shape, cleared, Quaternion.identity, Quaternion.identity), Is.False, "Out of the head.");
+            Assert.That(sides.RightRaised, Is.True);
+            Vector3 upper = cleared[UpperBodyBone.RightUpperArm] * Vector3.right;
+            Vector3 lower = cleared[UpperBodyBone.RightLowerArm] * Vector3.right;
+            Assert.That(Vector3.Angle(upper, lower), Is.LessThan(0.1f), "Straight as tracked: the whole arm turned at the shoulder.");
+            Assert.That(upper.x, Is.GreaterThan(inward.x + 0.2f), "Out to its own side.");
+            float turned = Vector3.Angle(upper, inward);
+            Assert.That(turned, Is.GreaterThan(1f).And.LessThan(ArmClearance.MaxTurnDegrees), "The least turn that clears, not the most.");
+            Assert.That(Wrist(shape, cleared, ArmSide.Right).z, Is.EqualTo(Wrist(shape, pose, ArmSide.Right).z).Within(0.005f), "Its depth as tracked.");
+            AssertSame(cleared[UpperBodyBone.RightHand], cleared[UpperBodyBone.RightLowerArm], "The hand turns with the arm.");
+            AssertSame(cleared[UpperBodyBone.LeftUpperArm], pose[UpperBodyBone.LeftUpperArm], "The other arm is untouched.");
+
+            // Held together with the other hand, each going out its own way would part them: kept out with it
+            // in depth, as before.
+            sides = ArmClearance.Apply(shape, pose, Quaternion.identity, Quaternion.identity, default, frontOnly: false, cleared, default, together: 1f);
+            Assert.That(sides.RightRaised, Is.False);
+        }
+
+        [Test]
+        public void AnArm_GoesOutOfTheHeadSideways_WhileItsForearmPointsUp_AndStaysSoAWhileOnceItDoes()
+        {
+            // The upper arm raised outward, the forearm 50° in from pointing up, its hand into the head.
+            AvatarBodyShape shape = Shape(s_headRadii);
+            float r = 50f * Mathf.Deg2Rad;
+            BodyTarget pose = Pose(new Vector3(0.35f, 1f, 0f), new Vector3(-Mathf.Sin(r), Mathf.Cos(r), 0f));
+            var cleared = new BodyTarget();
+
+            ArmClearance.ClearanceSides sides = ArmClearance.Apply(shape, pose, Quaternion.identity, Quaternion.identity, default, frontOnly: false, cleared);
+            Assert.That(sides.RightRaised, Is.False, "Bent past 45° from pointing up, turned in depth.");
+            AssertSeenAlike(cleared, pose, UpperBodyBone.RightLowerArm);
+
+            var wasOut = new ArmClearance.ClearanceSides(0, 0, 0, 0, rightRaised: true);
+            sides = ArmClearance.Apply(shape, pose, Quaternion.identity, Quaternion.identity, wasOut, frontOnly: false, cleared);
+            Assert.That(sides.RightRaised, Is.True, "Going out sideways, kept so up to 60°.");
+            Assert.That(ArmClearance.Touches(shape, cleared, Quaternion.identity, Quaternion.identity), Is.False);
+            float bend = Vector3.Angle(pose[UpperBodyBone.RightUpperArm] * Vector3.right, pose[UpperBodyBone.RightLowerArm] * Vector3.right);
+            Assert.That(Vector3.Angle(cleared[UpperBodyBone.RightUpperArm] * Vector3.right, cleared[UpperBodyBone.RightLowerArm] * Vector3.right), Is.EqualTo(bend).Within(0.1f), "Its bend kept.");
+        }
+
+        [Test]
+        public void ARaisedArm_LiesAgainstTheHairThatSways_KeptOutOfTheHeadWithoutIt()
+        {
+            // The head's part wide with hair that sways, the head without it narrow: a person's raised arm lies
+            // against the hair and the ears. Kept out of the hair, an avatar's arms went out wide, unlike the
+            // person's.
+            (Vector3[] rest, bool[] has) = Skeleton();
+            var arm = new ArmShape(0.045f, 0.04f, 0.15f, 0.03f);
+            var shape = new AvatarBodyShape(rest, has, new PartShape(s_headCenter, new Vector3(0.2f, 0.15f, 0.13f)), arm, arm, s_torso, 0f, null, new PartShape(s_headCenter, new Vector3(0.06f, 0.12f, 0.1f)));
+            Vector3 up = new Vector3(0.05f, 1f, 0f).normalized;
+            BodyTarget pose = Pose(up, up);
+            Assert.That(ArmClearance.Touches(shape, pose, Quaternion.identity, Quaternion.identity), Is.True, "Into the hair as tracked.");
+            var cleared = new BodyTarget();
+
+            ArmClearance.ClearanceSides sides = ArmClearance.Apply(shape, pose, Quaternion.identity, Quaternion.identity, default, frontOnly: false, cleared);
+
+            Assert.That(sides.RightRaised, Is.True);
+            AssertSame(cleared[UpperBodyBone.RightUpperArm], pose[UpperBodyBone.RightUpperArm], "As tracked.");
+            AssertSame(cleared[UpperBodyBone.RightLowerArm], pose[UpperBodyBone.RightLowerArm]);
+        }
+
+        [Test]
+        public void AHandAtTheChin_ItsForearmUpAndUpperArmDown_TurnsInDepth()
+        {
+            // The upper arm down and forward, the forearm up toward the chin, the hand into the head: going out
+            // sideways put a short arm's hand beside the face, in the hair.
+            AvatarBodyShape shape = Shape(s_headRadii);
+            BodyTarget pose = Pose(new Vector3(0f, -0.6f, 0.8f), new Vector3(-0.08f, 0.27f, -0.1f));
+            Assert.That(ArmClearance.Touches(shape, pose, Quaternion.identity, Quaternion.identity), Is.True, "Into the head as tracked.");
+            var cleared = new BodyTarget();
+
+            ArmClearance.ClearanceSides sides = ArmClearance.Apply(shape, pose, Quaternion.identity, Quaternion.identity, default, frontOnly: false, cleared);
+
+            Assert.That(sides.RightRaised, Is.False);
             AssertSeenAlike(cleared, pose, UpperBodyBone.RightLowerArm);
         }
 
@@ -497,6 +648,38 @@ namespace VirtualVessel.Avatar.Tests
             Assert.That(AvatarBodyShape.Measure(rest, has, new Dictionary<AvatarBone, IReadOnlyList<Vector3>>()), Is.Null, "No head, nothing to keep out of.");
         }
 
+        [Test]
+        public void TheFace_IsMeasuredWithoutTheHairThatSways_TheHeadWithIt()
+        {
+            // One model's head is 34 cm across with its braids, and a face as wide put a hand by its face out
+            // past the cheek.
+            (Vector3[] rest, bool[] has) = Skeleton();
+            Vector3 center = rest[(int)AvatarBone.Head] + new Vector3(0f, 0.1f, 0f);
+            var head = new List<Vector3>();
+            var still = new List<Vector3>();
+            var random = new System.Random(11);
+            for (int i = 0; i < 4000; i++)
+            {
+                float z = (float)((random.NextDouble() * 2.0) - 1.0);
+                float around = (float)(random.NextDouble() * 2.0 * Mathf.PI);
+                float ring = Mathf.Sqrt(1f - (z * z));
+                Vector3 point = center + Vector3.Scale(new Vector3(ring * Mathf.Cos(around), ring * Mathf.Sin(around), z), new Vector3(0.09f, 0.12f, 0.1f));
+                head.Add(point);
+                still.Add(point);
+
+                // Braids at both sides, swaying.
+                head.Add(center + new Vector3((i % 2 == 0 ? -1f : 1f) * 0.17f, ((i % 50) - 25) * 0.004f, 0f));
+            }
+
+            var points = new Dictionary<AvatarBone, IReadOnlyList<Vector3>> { [AvatarBone.Head] = head };
+            AvatarBodyShape shape = AvatarBodyShape.Measure(rest, has, points, still);
+
+            Assert.That(shape.Head.Radii.x, Is.GreaterThan(0.15f), "The head, with the braids, to keep the arms out of.");
+            Assert.That(shape.Face.Radii.x, Is.EqualTo(0.09f * 0.9f).Within(0.005f), "The face, without them.");
+            Assert.That(AvatarFace.Of(shape, new BodyTarget(), Quaternion.identity).Value.Width, Is.EqualTo(2f * shape.Face.Radii.x * 0.85f).Within(1e-4f), "Hands are put by the face.");
+            Assert.That(AvatarBodyShape.Measure(rest, has, points).Face.Radii, Is.EqualTo(AvatarBodyShape.Measure(rest, has, points).Head.Radii), "Without the still points told, the head.");
+        }
+
         /// <summary>The right arm's upper arm and forearm pointing the given ways; the left one out sideways.</summary>
         /// <summary>
         /// Both arms folded: the upper arms down and forward, the forearms across the front of the chest, the
@@ -566,6 +749,17 @@ namespace VirtualVessel.Avatar.Tests
             Vector3 leftWrist = leftElbow + (pose[UpperBodyBone.LeftLowerArm] * new Vector3(-0.23f * 0.75f, 0f, 0f));
             Vector3 rightWrist = rightElbow + (pose[UpperBodyBone.RightLowerArm] * new Vector3(0.23f * 0.75f, 0f, 0f));
             return ArmClearance.Meet(leftElbow, leftWrist, 0.04f, rightElbow, rightWrist, 0.04f);
+        }
+
+        private static void AssertMoves((Vector3 Left, Vector3 Right) actual, Vector3 left, Vector3 right, string message)
+        {
+            Assert.That(Vector3.Distance(actual.Left, left), Is.LessThan(1e-6f), message);
+            Assert.That(Vector3.Distance(actual.Right, right), Is.LessThan(1e-6f), message);
+        }
+
+        private static Vector3 Wrist(AvatarBodyShape shape, BodyTarget pose, ArmSide side)
+        {
+            return HandRetargeting.WristAt(shape, pose, side).Value;
         }
 
         private static BodyTarget Pose(Vector3 upper, Vector3 fore)

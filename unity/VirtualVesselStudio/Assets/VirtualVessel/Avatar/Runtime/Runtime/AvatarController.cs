@@ -33,6 +33,7 @@ namespace VirtualVessel.Avatar
         private ArmContacts _contacts;
         private readonly ClearanceMotion _clearance;
         private readonly SteadyMotion _steady = new SteadyMotion();
+        private readonly BodyTarget _shown = new BodyTarget();
         private readonly float _fingerReach;
         private readonly float _palm;
         private float _tipsMeet;
@@ -56,6 +57,7 @@ namespace VirtualVessel.Avatar
             _clearance = new ClearanceMotion(model.BodyShape);
             _clearance.Current.CopyFrom(_body.Current);
             _steady.Current.CopyFrom(_body.Current);
+            _shown.CopyFrom(_body.Current);
             _left = new HandSide(model.BodyShape, ArmSide.Left);
             _right = new HandSide(model.BodyShape, ArmSide.Right);
             _fingerReach = HandRetargeting.FingerReach(model.BodyShape);
@@ -69,7 +71,7 @@ namespace VirtualVessel.Avatar
         public FaceTarget Face => _face.Current;
 
         /// <summary>What the upper body shows this frame, with the arms kept out of the head (avatar detailed design 7.6).</summary>
-        public BodyTarget Body => _steady.Current;
+        public BodyTarget Body => _shown;
 
         /// <summary>What the left hand's fingers show this frame (avatar detailed design 7.5).</summary>
         public FingerPose LeftFingers => _hands.LeftFingers;
@@ -105,7 +107,7 @@ namespace VirtualVessel.Avatar
         /// <param name="now">Seconds on the clock of the tracking timestamps.</param>
         /// <param name="armsInFront">
         /// Keeps the arms in front of the body: tracking's 2D body (tracking detailed design 8.6) has no depth
-        /// to tell front from back by (avatar detailed design 7.6).
+        /// to tell front from back by (avatar detailed design 7.6), nor folds and hands on the hips (7.10).
         /// </param>
         public void Update(TrackingFrame frame, bool mirror, double now, bool armsInFront = false)
         {
@@ -117,54 +119,51 @@ namespace VirtualVessel.Avatar
 
             // The hands, inferred apart from the body, turn on the arms the body set; a hand near the body
             // goes where the person's is for the avatar's build, and a seen wrist where the camera saw it
-            // across and up (7.10), but not from a body tracked without depth, which cannot tell how far in
-            // front of the body it is; the arms then keep out of the head and torso, hands and all.
+            // across and up (7.10), from a body tracked without depth too: placed only by the arms there,
+            // the hands of a heart by the face were kept out of the head each on its own, one up to the eyes
+            // and the other down to the chin (the user's report, 2026-12-27).
             // A hand turns from its forearm only as far as its arm is back from hanging (7.7).
             float leftHand = HandShown(_hands.LeftPresence, _body.LeftArmPresence);
             float rightHand = HandShown(_hands.RightPresence, _body.RightArmPresence);
             _withHands.CopyFrom(_body.Current);
             _left.Twist = HandRetargeting.Apply(ArmSide.Left, _hands.LeftPalm, leftHand, _withHands, _left.Twist);
             _right.Twist = HandRetargeting.Apply(ArmSide.Right, _hands.RightPalm, rightHand, _withHands, _right.Twist);
-            if (!armsInFront)
-            {
-                // A hand resting on the body turns before it twists its forearm, so the forearm twists for
-                // the resting palm and the wrist is not wrung (7.10).
-                float leftWeight = Tracked(_body.LeftArmPresence);
-                float rightWeight = Tracked(_body.RightArmPresence);
-                _contacts = ArmPlacement.Contacts(_shape, _body.Current, leftWeight, rightWeight, _contacts.Front);
-                Quaternion torso = _body.Current.TorsoTop;
-                (Quaternion leftPalm, float leftPresence) = ArmContact.RestingPalm(_contacts, true, _hands.LeftPalm, _hands.LeftPresence, torso);
-                (Quaternion rightPalm, float rightPresence) = ArmContact.RestingPalm(_contacts, false, _hands.RightPalm, _hands.RightPresence, torso);
-                _placedTarget.CopyFrom(_body.Current);
-                _left.PlacedTwist = HandRetargeting.Apply(ArmSide.Left, leftPalm, Mathf.Min(leftPresence, HandShown(1f, _body.LeftArmPresence)), _placedTarget, _left.PlacedTwist);
-                _right.PlacedTwist = HandRetargeting.Apply(ArmSide.Right, rightPalm, Mathf.Min(rightPresence, HandShown(1f, _body.RightArmPresence)), _placedTarget, _right.PlacedTwist);
-                ArmPlacement.Place(_shape, _placedTarget, leftWeight, rightWeight, _placedTarget, SeenWrists.Of(frame?.Body, mirror), _contacts.Front);
-            }
-            else
-            {
-                _contacts = default;
-                _left.PlacedTwist = float.NaN;
-                _right.PlacedTwist = float.NaN;
-                _placedTarget.CopyFrom(_withHands);
-            }
+            float elapsed = double.IsNaN(_updatedAt) ? 0f : Mathf.Max(0f, (float)(now - _updatedAt));
+            _updatedAt = now;
+
+            // Hands touching each other are held by the face and kept out of the body as one, so their
+            // fingertips can meet, as far as the arms hold them bent: straight arms raised with the hands
+            // touching above the head stay as they point (7.10).
+            float held = ArmPlacement.Held(_body.Current);
+            float touching = frame == null ? 0f : HandPose.Touching(frame.LeftHand, frame.RightHand) * held;
+            float tipsMeet = frame == null ? 0f : FingerRetargeting.TipsMeet(frame.LeftHand, frame.RightHand) * held;
+            _tipsMeet = Mathf.MoveTowards(_tipsMeet, tipsMeet, HandRetargeting.TipsMeetPerSecond * elapsed);
+            float together = frame == null ? 0f : Mathf.Max(touching, _tipsMeet);
+
+            // A hand resting on the body turns before it twists its forearm, so the forearm twists for the
+            // resting palm and the wrist is not wrung (7.10).
+            float leftWeight = Tracked(_body.LeftArmPresence);
+            float rightWeight = Tracked(_body.RightArmPresence);
+            SeenWrists seen = SeenWrists.Of(frame, mirror, face.Head);
+            var arms = new ArmInput(leftWeight, rightWeight, seen, _contacts.Front, depthTracked: !armsInFront);
+            _contacts = ArmPlacement.Contacts(_shape, _body.Current, arms);
+            Quaternion torso = _body.Current.TorsoTop;
+            (Quaternion leftPalm, float leftPresence) = ArmContact.RestingPalm(_contacts, true, _hands.LeftPalm, _hands.LeftPresence, torso);
+            (Quaternion rightPalm, float rightPresence) = ArmContact.RestingPalm(_contacts, false, _hands.RightPalm, _hands.RightPresence, torso);
+            _placedTarget.CopyFrom(_body.Current);
+            _left.PlacedTwist = HandRetargeting.Apply(ArmSide.Left, leftPalm, Mathf.Min(leftPresence, HandShown(1f, _body.LeftArmPresence)), _placedTarget, _left.PlacedTwist);
+            _right.PlacedTwist = HandRetargeting.Apply(ArmSide.Right, rightPalm, Mathf.Min(rightPresence, HandShown(1f, _body.RightArmPresence)), _placedTarget, _right.PlacedTwist);
+            FaceHold hold = ArmPlacement.Place(_shape, _placedTarget, arms, _placedTarget).Hold;
 
             ArmContact.Fingers(_contacts, true, _hands.LeftPresence, _hands.LeftFingers, _left.Fingers);
             ArmContact.Fingers(_contacts, false, _hands.RightPresence, _hands.RightFingers, _right.Fingers);
-            float elapsed = double.IsNaN(_updatedAt) ? 0f : Mathf.Max(0f, (float)(now - _updatedAt));
-            _updatedAt = now;
-            float tipsMeet = armsInFront || frame == null ? 0f : FingerRetargeting.TipsMeet(frame.LeftHand, frame.RightHand);
-            _tipsMeet = Mathf.MoveTowards(_tipsMeet, tipsMeet, HandRetargeting.TipsMeetPerSecond * elapsed);
             _left.Thumb.Update(frame == null ? null : FingerRetargeting.ThumbFromIndex(HandRetargeting.PersonHand(frame, ArmSide.Left, mirror), mirror), elapsed);
             _right.Thumb.Update(frame == null ? null : FingerRetargeting.ThumbFromIndex(HandRetargeting.PersonHand(frame, ArmSide.Right, mirror), mirror), elapsed);
-            if (!armsInFront)
-            {
-                MeetFingertips(frame, elapsed, _placedTarget);
-            }
-            else
-            {
-                _left.ThumbTurn = float.NaN;
-                _right.ThumbTurn = float.NaN;
-            }
+
+            // A hand by the face keeps its place there through the hands' turning, and touching hands keep
+            // touching there (7.10).
+            MeetFingertips(frame, touching, elapsed, _placedTarget);
+            FacePlacement.Hold(_shape, _placedTarget, seen, hold, together, _placedTarget);
 
             // Placing moves a hand as soon as a fold or a hand on the hips is recognised; what it adds is
             // followed over time, so the hand glides there (7.11). Meeting touching hands is followed with
@@ -174,9 +173,21 @@ namespace VirtualVessel.Avatar
             _withHands.CopyFrom(_placedTarget);
 
             Quaternion neck = HeadPose.Neck(_withHands.TorsoTop, face.Head);
-            _clearance.Update(_withHands, neck, face.Head, armsInFront, now);
+            _clearance.Update(_withHands, neck, face.Head, armsInFront, now, hold, together);
             _steady.Update(_clearance.Current, now);
-            BodyTarget body = _steady.Current;
+
+            // Last, the hands are kept out of the face, from the pose shown alone: kept out where they were
+            // placed, the hands followed over time trailed back into the face as they moved (7.10).
+            if (AvatarFace.Of(_shape, _steady.Current, face.Head) is AvatarFace shownFace)
+            {
+                FacePlacement.InFront(_shape, _steady.Current, shownFace, new HandFingers(_left.Rest, _left.Fingers), new HandFingers(_right.Rest, _right.Fingers), together, _shown);
+            }
+            else
+            {
+                _shown.CopyFrom(_steady.Current);
+            }
+
+            BodyTarget body = _shown;
             float amount = IdlePose.Clamp(_idle.Tuning.Breathing);
             float breath = IdlePose.Breath(now);
             for (int i = 0; i < BodyTarget.BoneCount; i++)
@@ -222,14 +233,13 @@ namespace VirtualVessel.Avatar
 
         // Touching hands lean so their fingertips meet in depth where the arms put the wrists, and the arms
         // then bring the fingertips together where the person's meet (7.10).
-        private void MeetFingertips(TrackingFrame frame, float elapsed, BodyTarget into)
+        private void MeetFingertips(TrackingFrame frame, float touching, float elapsed, BodyTarget into)
         {
             // The turns for the thumbs are held only while the hands keep turning for them.
             float leftHeld = _left.ThumbTurn;
             float rightHeld = _right.ThumbTurn;
             _left.ThumbTurn = float.NaN;
             _right.ThumbTurn = float.NaN;
-            float touching = frame == null ? 0f : HandPose.Touching(frame.LeftHand, frame.RightHand);
             if ((touching <= 0f && _tipsMeet <= 0f)
                 || !(HandRetargeting.WristAt(_shape, into, ArmSide.Left) is Vector3 leftWrist)
                 || !(HandRetargeting.WristAt(_shape, into, ArmSide.Right) is Vector3 rightWrist))
@@ -253,7 +263,7 @@ namespace VirtualVessel.Avatar
 
             // Hands whose thumbs meet as well turn about their index fingertips, as far as looks natural, so
             // the thumbs can reach where the person's are from them (7.10).
-            float thumbs = _tipsMeet * Mathf.Clamp01(FingerRetargeting.ThumbsMeet(frame.LeftHand, frame.RightHand) / Mathf.Max(touching, 1e-4f));
+            float thumbs = _tipsMeet * Mathf.Clamp01(FingerRetargeting.ThumbsMeet(frame.LeftHand, frame.RightHand) / Mathf.Max(HandPose.Touching(frame.LeftHand, frame.RightHand), 1e-4f));
             if (thumbs > 0f)
             {
                 Vector3 leftBy = TurnForThumb(_left, thumbs, leftHeld, elapsed, into);
