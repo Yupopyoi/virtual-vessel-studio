@@ -352,7 +352,7 @@ namespace VirtualVessel.Avatar
 
     /// <summary>
     /// Both wrists as the camera saw them (<see cref="ImageWrist"/>), the gap between them
-    /// (<see cref="ArmPlacement.SeenGap"/>), and the palms by the face (<see cref="NearFace"/>) with the
+    /// (<see cref="HandPair.SeenGap"/>), and the palms by the face (<see cref="NearFace"/>) with the
     /// avatar's head turn the face's tracking gave, for placing the arms (avatar detailed design 7.10); none
     /// seen by default.
     /// </summary>
@@ -390,7 +390,7 @@ namespace VirtualVessel.Avatar
         /// <summary>The wrists of the person's <paramref name="body"/>, reflected in a mirror; no palms by the face. Pure.</summary>
         public static SeenWrists Of(BodyPose body, bool mirror)
         {
-            return new SeenWrists(ImageWrist.Of(body, ArmSide.Left, mirror), ImageWrist.Of(body, ArmSide.Right, mirror), ArmPlacement.SeenGap(body, mirror));
+            return new SeenWrists(ImageWrist.Of(body, ArmSide.Left, mirror), ImageWrist.Of(body, ArmSide.Right, mirror), HandPair.SeenGap(body, mirror));
         }
 
         /// <summary>
@@ -403,7 +403,7 @@ namespace VirtualVessel.Avatar
             return new SeenWrists(
                 ImageWrist.Of(body, ArmSide.Left, mirror),
                 ImageWrist.Of(body, ArmSide.Right, mirror),
-                ArmPlacement.SeenGap(body, mirror),
+                HandPair.SeenGap(body, mirror),
                 NearFace.Of(frame, ArmSide.Left, mirror),
                 NearFace.Of(frame, ArmSide.Right, mirror),
                 head);

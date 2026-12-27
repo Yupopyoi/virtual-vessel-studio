@@ -132,12 +132,12 @@ namespace VirtualVessel.Avatar
         /// (as <see cref="NearFace.Front"/>), on an arm bent between <paramref name="upperArm"/> and
         /// <paramref name="forearm"/>, is on the face where it is within its outline: fully in front of the
         /// ears up to <see cref="TouchNearShare"/>, not from <see cref="TouchFarShare"/>, nor on a straight
-        /// arm (<see cref="ArmPlacement.Bent"/>), which reaches out toward the camera. Pure.
+        /// arm (<see cref="PersonArm.Bent"/>), which reaches out toward the camera. Pure.
         /// </summary>
         public static float Touching(float front, Vector3 upperArm, Vector3 forearm)
         {
             float near = Mathf.Clamp01((TouchFarShare - front) / (TouchFarShare - TouchNearShare));
-            return Smooth(near) * Smooth(Mathf.Clamp01(front / FaceFrontShare)) * ArmPlacement.Bent(upperArm, forearm);
+            return Smooth(near) * Smooth(Mathf.Clamp01(front / FaceFrontShare)) * PersonArm.Bent(upperArm, forearm);
         }
 
         /// <summary>
@@ -229,7 +229,7 @@ namespace VirtualVessel.Avatar
         /// fingertips to meet (7.10) and back to their tracked turn, took that part a third of the face's
         /// width off it (the user's recording "135925", 2026-12-25). Hands that touch each other
         /// (<paramref name="together"/>, 0 to 1) move as one as far as they touch (<see cref="Together"/>). The arms
-        /// reach as <see cref="ArmPlacement.WristsMoved"/> does. Pure but for <paramref name="into"/>.
+        /// reach as <see cref="ArmReach.WristsMoved"/> does. Pure but for <paramref name="into"/>.
         /// </summary>
         public static void Hold(AvatarBodyShape shape, BodyTarget pose, SeenWrists seen, FaceHold hold, float together, BodyTarget into)
         {
@@ -239,12 +239,12 @@ namespace VirtualVessel.Avatar
                 return;
             }
 
-            float palm = ArmPlacement.Palm(shape);
+            float palm = ArmBuild.PalmOf(shape);
             Vector3 leftBy = HoldBy(shape, pose, ArmSide.Left, seen.LeftFace.Reach * palm, hold.Left, hold.LeftShare);
             Vector3 rightBy = HoldBy(shape, pose, ArmSide.Right, seen.RightFace.Reach * palm, hold.Right, hold.RightShare);
             (leftBy, rightBy) = Together(leftBy, rightBy, hold.LeftShare > 0f, hold.RightShare > 0f, together);
-            (leftBy, rightBy) = ArmPlacement.BothReach(shape, pose, leftBy, rightBy, together);
-            ArmPlacement.WristsMoved(shape, pose, leftBy, rightBy, into);
+            (leftBy, rightBy) = ArmReach.BothReach(shape, pose, leftBy, rightBy, together);
+            ArmReach.WristsMoved(shape, pose, leftBy, rightBy, into);
         }
 
         /// <summary>
@@ -257,7 +257,7 @@ namespace VirtualVessel.Avatar
         /// face (the user's report and the probe of 2026-12-27). Only the depth changes, so the hand stays where
         /// the camera saw it, and points behind the head's middle are left to the arms and the clearance (7.6).
         /// Hands that touch each other (<paramref name="together"/>, 0 to 1) move as one, as far as the one that
-        /// moves more. The arms reach as <see cref="ArmPlacement.WristsMoved"/> does. Pure but for
+        /// moves more. The arms reach as <see cref="ArmReach.WristsMoved"/> does. Pure but for
         /// <paramref name="into"/>.
         /// </summary>
         public static void InFront(AvatarBodyShape shape, BodyTarget pose, AvatarFace face, HandFingers left, HandFingers right, float together, BodyTarget into)
@@ -268,7 +268,7 @@ namespace VirtualVessel.Avatar
                 return;
             }
 
-            float palm = ArmPlacement.Palm(shape);
+            float palm = ArmBuild.PalmOf(shape);
             for (int step = 0; step < InFrontSteps; step++)
             {
                 float leftNeed = Behind(shape, into, ArmSide.Left, face, left, palm);
@@ -282,8 +282,8 @@ namespace VirtualVessel.Avatar
                 float share = Mathf.Clamp01(together);
                 Vector3 leftBy = Vector3.forward * Mathf.Lerp(leftNeed, both, share);
                 Vector3 rightBy = Vector3.forward * Mathf.Lerp(rightNeed, both, share);
-                (leftBy, rightBy) = ArmPlacement.BothReach(shape, into, leftBy, rightBy, together);
-                ArmPlacement.WristsMoved(shape, into, leftBy, rightBy, into);
+                (leftBy, rightBy) = ArmReach.BothReach(shape, into, leftBy, rightBy, together);
+                ArmReach.WristsMoved(shape, into, leftBy, rightBy, into);
             }
         }
 

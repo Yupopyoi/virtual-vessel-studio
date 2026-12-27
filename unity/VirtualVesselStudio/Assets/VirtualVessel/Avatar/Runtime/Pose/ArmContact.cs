@@ -16,14 +16,14 @@ namespace VirtualVessel.Avatar
 
         /// <summary>
         /// How much the arm of <paramref name="left"/> is folded across the front, from its upper arm and
-        /// forearm in the torso's frame and its wrist (<see cref="ArmPlacement.PersonWrist"/>): bent, the
+        /// forearm in the torso's frame and its wrist (<see cref="PersonArm.PersonWrist"/>): bent, the
         /// forearm pointing in toward the middle, the wrist in front, below the shoulders and above the hips.
         /// Folded arms are both arms; the caller takes the lesser of the two.
         /// </summary>
         public static float Folding(bool left, Vector3 upperArm, Vector3 forearm, Vector3 wrist)
         {
             float inward = (left ? forearm.x : -forearm.x) / Mathf.Max(forearm.magnitude, 1e-6f);
-            return ArmPlacement.Bent(upperArm, forearm)
+            return PersonArm.Bent(upperArm, forearm)
                 * Ease(inward, 0.1f, 0.3f)
                 * Ease(wrist.z, 0.1f, 0.3f)
                 * Ease(-wrist.y, 0.1f, 0.25f)

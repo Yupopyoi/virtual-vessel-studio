@@ -102,7 +102,7 @@ namespace VirtualVessel.Avatar
                 Vector3 leftMoved = leftTo - leftFrom;
                 Vector3 rightMoved = rightTo - rightFrom;
                 (Vector3 left, Vector3 right) = AsOne(leftMoved, rightMoved, together);
-                ArmPlacement.WristsMoved(shape, into, left - leftMoved, right - rightMoved, into);
+                ArmReach.WristsMoved(shape, into, left - leftMoved, right - rightMoved, into);
             }
 
             return new ClearanceSides(leftUpper, leftFore, rightUpper, rightFore, crossing, leftHips, rightHips, leftRaised, rightRaised);
