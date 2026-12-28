@@ -344,11 +344,13 @@ Common to each part:
 |---|---|
 | Observed, confidence at or above the threshold (default 0.5) | `Tracked` |
 | Observed, below the threshold | `LowConfidence` |
-| No observation for more than 0.2 s | `Lost` (the last value is kept) |
+| No observation arrives for longer than the wait after the last one | `Lost` (the last value is kept) |
 | Turned off by the user | `Disabled` |
 
 - How values return when lost (holding, easing back to the rest pose) is decided by Avatar (Avatar detailed design 8.4). Tracking passes "since when it has been lost".
 - So that the status does not flicker on every brief loss (1–2 frames), it moves to `Lost` by time and back to `Tracked` after two consecutive observations.
+- The wait is 2.5 times the interval at which observations arrive, kept between 0.2 s and 0.5 s. The interval is a moving average of the arrival times; a gap longer than 0.5 s (such as while no one was in view) is not counted. At 30 observations a second the wait stays 0.2 s. On a PC with slow inference, at about 10 a second, it is about 0.27 s, so a part becomes `Lost` after two observations in a row do not arrive.
+- The time is counted from when the observation arrived, not from when its image was taken. Counted from the image, the inference's delay alone (150 ms on average on a laptop with an integrated GPU) passed 0.2 s, and every part went between lost and found each time an observation arrived (the user's report, 2026-12-28). "Since when it has been lost" is still passed as the image's time.
 
 ---
 
