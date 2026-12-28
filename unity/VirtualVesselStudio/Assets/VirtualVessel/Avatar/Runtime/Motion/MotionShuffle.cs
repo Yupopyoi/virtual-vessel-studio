@@ -34,6 +34,10 @@ namespace VirtualVessel.Avatar
         private readonly HashSet<string> _unreadable = new HashSet<string>(StringComparer.Ordinal);
         private readonly HumanPose _from = new HumanPose();
         private readonly HumanPose _to = new HumanPose();
+
+        // The pose last written, so a blend keeps each bone turning the way it went (HumanPose.Blend).
+        private readonly HumanPose _shown = new HumanPose();
+        private bool _hasShown;
         private HumanMotion _current;
         private HumanMotion _leaving;
         private float _share = 1f;
@@ -76,7 +80,7 @@ namespace VirtualVessel.Avatar
         /// <summary>
         /// How far the blend from <see cref="Leaving"/> has come, eased, from 0 to 1; 1 when none is under way. A
         /// bone only one of the two motions moves is held at that motion's pose and handed over by this much
-        /// (<see cref="MotionPlayer.Apply(HumanMotion, HumanPose, HumanMotion, float)"/>).
+        /// (<see cref="MotionPlayer.Apply(HumanMotion, HumanPose, HumanMotion, float, double)"/>).
         /// </summary>
         public float Share => _blending ? _share : 1f;
 
@@ -95,6 +99,7 @@ namespace VirtualVessel.Avatar
             _idling = false;
             _blending = false;
             _leaving = null;
+            _hasShown = false;
             _listChanged = true;
         }
 
@@ -172,10 +177,12 @@ namespace VirtualVessel.Avatar
                     _to.CopyFrom(into);
                     HoldOwnBones(_leaving, _current, _from, _to);
                     _share = Smooth(t);
-                    HumanPose.Lerp(_from, _to, _share, into);
+                    HumanPose.Blend(_from, _to, _share, _hasShown ? _shown : null, into);
                 }
             }
 
+            _shown.CopyFrom(into);
+            _hasShown = true;
             return true;
         }
 

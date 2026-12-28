@@ -98,7 +98,7 @@ namespace VirtualVessel.Avatar
             _frame.Time = seconds;
             _frame.Sequence++;
             controller.Update(_frame, false, seconds);
-            player.Apply(_shuffle.Current, _pose, _shuffle.Leaving, _shuffle.Share);
+            player.Apply(_shuffle.Current, _pose, _shuffle.Leaving, _shuffle.Share, seconds);
         }
 
         public void Dispose()

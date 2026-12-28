@@ -16,6 +16,14 @@ namespace VirtualVessel.Avatar
         private static readonly AvatarBone[] s_leftLeg = { AvatarBone.LeftUpperLeg, AvatarBone.LeftLowerLeg, AvatarBone.LeftFoot };
         private static readonly AvatarBone[] s_rightLeg = { AvatarBone.RightUpperLeg, AvatarBone.RightLowerLeg, AvatarBone.RightFoot };
 
+        // Each bone's nearest possible parent (AvatarBones.ParentCandidates), -1 for the hips, and the bones each
+        // after its parent, for blending a bone's turn from its parent (Blend).
+        private static readonly int[] s_parents = FirstParents();
+        private static readonly int[] s_parentsFirst = ParentsFirst(s_parents);
+
+        // Which leg a bone is in: -1 the left, 1 the right, 0 neither (Legs).
+        private static readonly int[] s_legSides = LegSides();
+
         public HumanPose()
         {
             for (int i = 0; i < Rotations.Length; i++)
@@ -95,6 +103,131 @@ namespace VirtualVessel.Avatar
             {
                 into.Face[i] = Mathf.Lerp(from.Face[i], to.Face[i], t);
             }
+        }
+
+        /// <summary>
+        /// As <see cref="Lerp"/>, for one motion blending into another: each bone turns from its parent's blended
+        /// turn by the blend of its own turns from its parent, so a limb moves as a whole, and each turn keeps going
+        /// the way round it went in <paramref name="shown"/>, the pose shown the frame before (null for none: the
+        /// shorter way). Blending each bone's turn in the root's space on its own took the shorter way round for each,
+        /// and a hand that two motions held about half a turn apart, the arms down in one and up in the other,
+        /// flipped over in a frame; so did a hand the motion turned on past half a turn from the idle's while the
+        /// blend went on, as the shorter way changed sides (registered motions on the sheep and rabbit avatars, up to
+        /// 178° in a frame, 2026-12-23). A bone at the same turn in both stays at it, as one only either motion moves
+        /// (<see cref="MotionShuffle.HoldOwnBones"/>), and a leg's bones come only from the motions that turn them,
+        /// as in <see cref="Lerp"/>. <paramref name="into"/> must be no other argument. Pure apart from writing the
+        /// caller's buffer.
+        /// </summary>
+        public static void Blend(HumanPose from, HumanPose to, float t, HumanPose shown, HumanPose into)
+        {
+            Lerp(from, to, t, into);
+            t = Mathf.Clamp01(t);
+            float leftLeg = Share(1f - from.LeftReach, 1f - to.LeftReach, t);
+            float rightLeg = Share(1f - from.RightReach, 1f - to.RightReach, t);
+            foreach (int i in s_parentsFirst)
+            {
+                Quaternion a = from.Rotations[i];
+                Quaternion b = to.Rotations[i];
+                if (a == b)
+                {
+                    continue;
+                }
+
+                int parent = s_parents[i];
+                Quaternion frame = parent >= 0 ? into.Rotations[parent] : Quaternion.identity;
+                Quaternion fromLocal = parent >= 0 ? Quaternion.Inverse(from.Rotations[parent]) * a : a;
+                Quaternion toLocal = parent >= 0 ? Quaternion.Inverse(to.Rotations[parent]) * b : b;
+                float share = s_legSides[i] < 0 ? leftLeg : s_legSides[i] > 0 ? rightLeg : t;
+                Quaternion shorter = Quaternion.Slerp(fromLocal, toLocal, share);
+                Quaternion turn = shorter;
+                if (shown != null)
+                {
+                    Quaternion near = Quaternion.Inverse(frame) * shown.Rotations[i];
+                    Quaternion longer = Longer(fromLocal, toLocal, share);
+                    if (Quaternion.Angle(longer, near) < Quaternion.Angle(shorter, near))
+                    {
+                        turn = longer;
+                    }
+                }
+
+                into.Rotations[i] = frame * turn;
+            }
+        }
+
+        // The turn t of the way from a to b the longer way round (Quaternion.Slerp always takes the shorter). Pure.
+        private static Quaternion Longer(Quaternion a, Quaternion b, float t)
+        {
+            float dot = (a.x * b.x) + (a.y * b.y) + (a.z * b.z) + (a.w * b.w);
+            if (dot >= 0f)
+            {
+                b = new Quaternion(-b.x, -b.y, -b.z, -b.w);
+                dot = -dot;
+            }
+
+            float angle = Mathf.Acos(Mathf.Max(dot, -1f));
+            float sin = Mathf.Sin(angle);
+            if (sin < 1e-4f)
+            {
+                // The shorter way is no way at all; the longer, a whole turn, is not taken.
+                return Quaternion.Slerp(a, b, t);
+            }
+
+            float fromA = Mathf.Sin((1f - t) * angle) / sin;
+            float fromB = Mathf.Sin(t * angle) / sin;
+            return Quaternion.Normalize(new Quaternion(
+                (fromA * a.x) + (fromB * b.x),
+                (fromA * a.y) + (fromB * b.y),
+                (fromA * a.z) + (fromB * b.z),
+                (fromA * a.w) + (fromB * b.w)));
+        }
+
+        private static int[] LegSides()
+        {
+            var sides = new int[AvatarBones.Count];
+            foreach (AvatarBone bone in s_leftLeg)
+            {
+                sides[(int)bone] = -1;
+            }
+
+            foreach (AvatarBone bone in s_rightLeg)
+            {
+                sides[(int)bone] = 1;
+            }
+
+            return sides;
+        }
+
+        private static int[] FirstParents()
+        {
+            var parents = new int[AvatarBones.Count];
+            for (int i = 0; i < parents.Length; i++)
+            {
+                AvatarBone[] candidates = AvatarBones.ParentCandidates((AvatarBone)i);
+                parents[i] = candidates.Length > 0 ? (int)candidates[0] : -1;
+            }
+
+            return parents;
+        }
+
+        private static int[] ParentsFirst(int[] parents)
+        {
+            var depths = new int[parents.Length];
+            for (int i = 0; i < parents.Length; i++)
+            {
+                for (int parent = parents[i]; parent >= 0; parent = parents[parent])
+                {
+                    depths[i]++;
+                }
+            }
+
+            var order = new int[parents.Length];
+            for (int i = 0; i < order.Length; i++)
+            {
+                order[i] = i;
+            }
+
+            Array.Sort((int[])depths.Clone(), order);
+            return order;
         }
 
         /// <summary>
