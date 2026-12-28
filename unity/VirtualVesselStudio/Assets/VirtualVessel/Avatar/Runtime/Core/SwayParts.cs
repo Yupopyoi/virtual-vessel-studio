@@ -40,7 +40,7 @@ namespace VirtualVessel.Avatar
             "bust|breast|oppai|boob|mune|胸|乳|おっぱい|ムネ",
             RegexOptions.CultureInvariant | RegexOptions.IgnoreCase);
 
-        // Something worn on the chest and named after it, which sways as clothes do: 夏色まつり's
+        // Something worn on the chest and named after it, which sways as clothes do: an MMD model's
         // leftbreastリボン, 胸リボン, a 胸元 frill.
         private static readonly Regex s_worn = new Regex(
             "ribbon|リボン|tie|タイ|bow|button|ボタン|strap|ストラップ|belt|ベルト|frill|フリル|lace|レース|necklace|ネックレス|pendant|ペンダント|brooch|ブローチ|cloth|服|coat|コート|pocket|ポケット|badge|chain|チェーン|元",
