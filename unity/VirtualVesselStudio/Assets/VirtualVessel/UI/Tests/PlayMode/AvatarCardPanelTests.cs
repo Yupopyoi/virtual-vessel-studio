@@ -873,13 +873,13 @@ namespace VirtualVessel.UI.Tests
         [UnityTest]
         public IEnumerator RegisteringAPackage_AsksWhichAvatar_ThenShowsItsReportAndTheTermsReminder()
         {
-            var full = new AvatarCandidate("p1", "Saji_PC", "Assets/Saji_PC.prefab", false, new AvatarImportReport(
+            var full = new AvatarCandidate("p1", "Pack_PC", "Assets/Pack_PC.prefab", false, new AvatarImportReport(
                 new[] { new AvatarImportFinding(AvatarImportTopic.HumanBones, 55, string.Empty) },
                 new[] { new AvatarImportFinding(AvatarImportTopic.Contacts, 3, string.Empty) }));
-            var quest = new AvatarCandidate("p2", "Saji_Quest", "Assets/Saji_Quest.prefab", true, full.Report);
+            var quest = new AvatarCandidate("p2", "Pack_Quest", "Assets/Pack_Quest.prefab", true, full.Report);
             _avatars.NextCandidates = new[] { full, quest };
-            _avatars.NextInfo = new AvatarModelInfo("Saji_Quest", "vrchat", "1", false, new AvatarLicense(), null, full.Report, new[] { "利用規約.txt" });
-            _files.Path = @"C:\avatars\Saji.unitypackage";
+            _avatars.NextInfo = new AvatarModelInfo("Pack_Quest", "vrchat", "1", false, new AvatarLicense(), null, full.Report, new[] { "利用規約.txt" });
+            _files.Path = @"C:\avatars\Pack.unitypackage";
             AvatarRegistrationCard card = ShowRegistration();
 
             Submit(card.RegisterButton);
@@ -950,7 +950,7 @@ namespace VirtualVessel.UI.Tests
                 new[] { new AvatarImportFinding(AvatarImportTopic.OutfitMenus, 1, string.Empty) });
             _avatars.NextOutfits = new[]
             {
-                new OutfitCandidate("c1", "Dress", "Assets/Outfit/Saji/Dress.prefab", 1f, report),
+                new OutfitCandidate("c1", "Dress", "Assets/Outfit/Pack/Dress.prefab", 1f, report),
                 new OutfitCandidate("c2", "Dress", "Assets/Outfit/Other/Dress.prefab", 0.5f, report),
             };
             _files.Path = @"C:\outfits\Dress.unitypackage";

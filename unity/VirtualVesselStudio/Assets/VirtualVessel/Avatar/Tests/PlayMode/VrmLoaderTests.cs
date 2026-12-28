@@ -380,7 +380,7 @@ namespace VirtualVessel.Avatar.Tests
                 Transform[] widenedTails = widenedJoint.GetComponentsInChildren<Transform>(true).Where(t => t.childCount == 0).ToArray();
                 Quaternion rest = plainJoint.localRotation;
 
-                // Both lean from side to side alike; a model whose springs hang from its root (hideri-san) does
+                // Both lean from side to side alike; a model whose springs hang from its root (avatar F) does
                 // not sway when only its root moves. While playing, UniVRM runs both models' springs alike in
                 // LateUpdate, which would overwrite a widening done in Apply. The joints are read in the next
                 // frame, before anything moves them again: as the last frame was shown, only one is widened.

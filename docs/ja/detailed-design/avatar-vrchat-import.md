@@ -26,7 +26,7 @@
 
 決定の経緯：決定記録`docs/ja/decisions/avatar-vrchat-import.md`（調査、5体での確認、骨を指す番号の計算、ライセンス）
 
-参照した試作：なし。確かめた5体（うーたん、Seed、Saji、ぷち尚也、ぷち柚希）はRepositoryの外にあり、Repositoryには入れない（作品の規約で再配布が禁じられているため）。
+参照した試作：なし。確かめた5体（アバターA、アバターB、アバターC、アバターD、アバターE）はRepositoryの外にあり、Repositoryには入れない（作品の規約で再配布が禁じられているため）。
 
 ### 全体像
 
@@ -354,10 +354,10 @@ public sealed class MaterialLook
 - 画像は、`.meta`の設定（sRGB、繰り返し、Filter、最大の大きさ）に合わせて読み込む。PNGとJPEGはUnityが読み、TGA（Unityちゃん等の古いパッケージ）は`TgaImage`が読み込みのThreadで読む：フルカラーとグレー、そのままと連長圧縮、8、24、32ビット、1辺4096ピクセルまで、どの読み取りもファイルの長さと照らして確かめる。PSDは読めないものの一覧に出す。`VrchatLook.IsReadableImage`が、Loaderと報告で共通の1つの一覧である。
 - 実装（2026-11-29、`VrchatMaterialLooks`、`VrchatLook`、`AvatarShaderCatalog`）：
   - lilToonのマテリアルは、シェーダーのGUID（lilToon 2.4.1の`.shader.meta`の値を定数で持つ）から種類（通常、Cutout、半透明、それぞれの輪郭線つき。Lite、1パスと2パスの半透明は近い種類へ）を決め、保存された値（数、色、画像と繰り返し）と描く順（`m_CustomRenderQueue`）をすべてそのまま写す。シェーダーにない値は飛ばす。知らないGUIDのlilToonは、保存された`_TransparentMode`で決め、輪郭線はなしとする（どのマテリアルも輪郭線の値を持つため、値からは分からない）。
-  - ほかのシェーダーは、主な画像と色、`_Cutoff`、`_Cull`、発光（画像と色があるとき）だけを写す。描き方（不透明、Cutout、半透明）は、マテリアルの`RenderType`の印、なければ描く順（2450からCutout、3000から半透明）、なければPoiyomiとUnity標準の`_Mode`で決める。描く順だけでは誤る（Sajiのまつ毛は半透明だが、作者が2001に置いている）。作者の描く順は残す。VRChatのToon Litは影なし、Poiyomiは影の強さ0.6、Unityの標準と不明は0.3。
+  - ほかのシェーダーは、主な画像と色、`_Cutoff`、`_Cull`、発光（画像と色があるとき）だけを写す。描き方（不透明、Cutout、半透明）は、マテリアルの`RenderType`の印、なければ描く順（2450からCutout、3000から半透明）、なければPoiyomiとUnity標準の`_Mode`で決める。描く順だけでは誤る（アバターCのまつ毛は半透明だが、作者が2001に置いている）。作者の描く順は残す。VRChatのToon Litは影なし、Poiyomiは影の強さ0.6、Unityの標準と不明は0.3。
   - 法線の画像は、そのまま（Linear）読む。lilToonはPCで`a × r`と`g`から法線を求めるため、アルファが1のPNGでも正しく読める。
   - シェーダーは、`Resources/AvatarShaderCatalog.asset`が参照し、Buildに含める。見つからないときはURPのUnlitで画像と色だけを描く（アバターは見える）。リリースのBuildで含まれるかは、まだ確かめていない。
-  - 確かめた5体で、すべてのマテリアルがlilToonで描かれた（うーたんは輪郭線つきの2つ、Sajiのまつ毛は半透明、シャツはCutout）。
+  - 確かめた5体で、すべてのマテリアルがlilToonで描かれた（アバターAは輪郭線つきの2つ、アバターCのまつ毛は半透明、シャツはCutout）。
 
 ### 6.11 Avatar Profile（追加の項目）
 
@@ -366,10 +366,10 @@ public sealed class MaterialLook
   "schemaVersion": 1,
   "format": "vrchat",
   "formatVersion": "1",
-  "sourceFileName": "U_TAN_ver1.0.unitypackage",
+  "sourceFileName": "avatar-a_ver1.0.unitypackage",
   "vrchat": {
     "prefabGuid": "…",
-    "prefabName": "USAGI",
+    "prefabName": "AvatarA",
     "expressions": { "happy": "smile", "angry": "angry" },
     "hiddenRenderers": [ "Clothing/Scarf" ]
   },
@@ -410,7 +410,7 @@ public sealed class MaterialLook
 
 - VRChatのコンストレイント（Position、Rotation、Parent、Aim）は、値を読み、揺れものの前に毎Frame当てる。最初の版は、RotationとParentだけを作り、ほかは読めないものに出す。
 - 実装（2026-11-29）での違い：確かめた5体に、VRChatのコンストレイントは1つもなかった。そのため、元の骨（Sources）の書き方を確かめられず、VRChatのコンストレイントは、どの種類もまだ当てずに読めないものに出す（`VrchatScripts.IsSupported`）。見本が手に入ったら作る。
-- 代わりに、Sajiが使うUnity自身の`RotationConstraint`（Class ID 1818360609）を当てる（`VrchatMotionSetup`が読み、`VrchatConstraints`が当てる）。式はUnityと同じ考え方：元の骨の世界の回転を重みで混ぜ、親の空間に直して`m_RotationOffset`を掛け、`m_AffectRotationX/Y/Z`が切の軸は`m_RotationAtRest`の角度にし、全体を`m_Weight`だけ静止の回転から動かす。角度はUnityのオイラー角。無効なもの（`m_Enabled`、`m_Active`が0）は当てない。読み取りの報告では、Unityの回転コンストレイントを「骨の連動」に数える。
+- 代わりに、アバターCが使うUnity自身の`RotationConstraint`（Class ID 1818360609）を当てる（`VrchatMotionSetup`が読み、`VrchatConstraints`が当てる）。式はUnityと同じ考え方：元の骨の世界の回転を重みで混ぜ、親の空間に直して`m_RotationOffset`を掛け、`m_AffectRotationX/Y/Z`が切の軸は`m_RotationAtRest`の角度にし、全体を`m_Weight`だけ静止の回転から動かす。角度はUnityのオイラー角。無効なもの（`m_Enabled`、`m_Active`が0）は当てない。読み取りの報告では、Unityの回転コンストレイントを「骨の連動」に数える。
 
 ---
 
@@ -448,7 +448,7 @@ public sealed class MaterialLook
 3. FBXを読む（[5]、Nativeは別のThread、Objectの作成はMain Thread）。
 4. プレハブの上書き（位置、回転、名前、表示、マテリアル）をFBXの木に当てる。参照はfileIDで解く（6.4）。解けない上書きは、Unityと同じく無視する。
    - 実装：`PrefabModifications`（[4]）が、プレハブとその元のプレハブ（Variant、入れ子）の`m_Modifications`のうち、モデルのObjectを指すものを、内側のプレハブから順に集める（外側の値が勝つ）。`VrchatModelOverrides`（[2]）が、名前、表示（`m_IsActive`）、位置・回転・拡大率、Rendererの有効、BlendShapeの重み、マテリアルの枠を当てる。
-   - 根の`Animator`への上書きなど、使わない項目は数えて捨てる。今のFBXにない対象への上書きは、FBXを作り直す前に残った古いものとして、Unityと同じく無視し、数を記録する（Sajiで38件）。
+   - 根の`Animator`への上書きなど、使わない項目は数えて捨てる。今のFBXにない対象への上書きは、FBXを作り直す前に残った古いものとして、Unityと同じく無視し、数を記録する（アバターCで38件）。
 5. Humanoidの骨格（6.3）、表情（6.8）、揺れもの（6.6）、コンストレイント（6.14）を作る。
 6. 見た目（[3]、6.10）を作り、利用者の設定を当てる。
 7. 非表示のまま`IAvatarModel`として返す（今のVRMと同じ。置くのは`AvatarService`）。
@@ -593,9 +593,9 @@ tests/samples/fbx/              make_test_fbx.pyが作るTest用のFBX（Apache-
 - PhysBoneからSpringBoneへの写し方の式（6.6）。仮の式で実装した。VRChatでの動きと見比べて直す。
 - UniVRMのSpringBoneの実行は、Vrm10Instanceなしで使えた（2026-11-29）。
 - VRChatのコンストレイントの元の骨の書き方（6.14）。見本のアバターが手に入ったら確かめて作る。
-- 揺れものの1Frameの時間：Burstなし（この開発PCのEditorの設定）で、Sajiの22本、45関節、コライダー9個が中央値0.36 ms。Burstありの値は測っていない（15章の目標0.3 ms）。
+- 揺れものの1Frameの時間：Burstなし（この開発PCのEditorの設定）で、アバターCの22本、45関節、コライダー9個が中央値0.36 ms。Burstありの値は測っていない（15章の目標0.3 ms）。
 - Poiyomiの近似の細かさ（6.7）。
-- 表情の候補の名前からの推し方（6.8）。語の一覧で、確かめた5体の喜怒哀驚が当たった（Sajiの驚きにあたるScaredは当てない）。利用者が直す画面は未定。
+- 表情の候補の名前からの推し方（6.8）。語の一覧で、確かめた5体の喜怒哀驚が当たった（アバターCの驚きにあたるScaredは当てない）。利用者が直す画面は未定。
 - VRChatで常に流れる顔のアニメーション（FXの既定の表情）は再現しない。プレハブの値を通常の顔とする。
 - 別売りの衣装（Modular Avatar）の着せ替え。
 - ChilloutVR等、ほかのunitypackageの配布への広げ方（[1]と[2]を足す）。
@@ -611,9 +611,9 @@ tests/samples/fbx/              make_test_fbx.pyが作るTest用のFBX（Apache-
 2. **FBXの読み込み：** `native/model`（ufbx）、[5]、`HumanoidRig`。仮の見た目（`_MainTex`だけ）で表示し、トラッキングで動く。SBOMにufbxを足す。
    - 実装の状況（2026-11-28）：`native/model`（CのAPI、ハッシュを確かめるufbxの取得、NativeのTest、CI、SBOM、同梱のライセンス）は実装した。[5]（`FbxReader`、`FbxSceneLoader`）も実装し、自作のFBXと確かめた5体で、Unityの読み込みと一致した。`HumanoidRig`、プレハブの上書き（`PrefabModifications`、`VrchatModelOverrides`）、組み立て（`VrchatAvatarLoader`、仮の見た目）も実装し、確かめた5体が読み込めてT姿勢になった。`AvatarService`は`AvatarLoaders`で形式ごとのLoaderを選ぶ。登録は、unitypackageの先頭がgzipの印であること（2 GBまで）を確かめ、最初の完全版で確かめる。読めるもの・読めないものの報告を見せる登録の画面は、文章の校正の後に作る。残りは、アプリでの表示とトラッキングの確認。
 3. **口、瞬き、視線、表情。**
-   - 実装の状況（2026-11-29）：`VrchatFaceSetup`（アバター設定の顔の設定をFile IDで読む）、`VrchatExpressionClips`（クリップの読み取りと名前からの推し）、`VrchatAvatarExpressions`（重ね方と視線）を実装した。顔の形を名前で動かす部品は、VRMと共通の`BlendShapeFaceShapes`に移した。確かめた5体で、口の5つの形、瞬き、表情（各3〜4個）が見つかった。目は、うーたんとSajiがアバター設定の回転、ぷち尚也とぷち柚希がHumanoidの目、Seedは目の骨がなく動かない。アプリでの見た目の確認はまだ。
+   - 実装の状況（2026-11-29）：`VrchatFaceSetup`（アバター設定の顔の設定をFile IDで読む）、`VrchatExpressionClips`（クリップの読み取りと名前からの推し）、`VrchatAvatarExpressions`（重ね方と視線）を実装した。顔の形を名前で動かす部品は、VRMと共通の`BlendShapeFaceShapes`に移した。確かめた5体で、口の5つの形、瞬き、表情（各3〜4個）が見つかった。目は、アバターAとアバターCがアバター設定の回転、アバターDとアバターEがHumanoidの目、Seedは目の骨がなく動かない。アプリでの見た目の確認はまだ。
 4. **揺れものとコンストレイント。**
-   - 実装の状況（2026-11-29）：PhysBoneを読み（`VrchatMotionSetup`）、鎖に分けてSpringBoneの値へ写し、UniVRMのSpringBoneの実行で動かす（`VrchatSpringBones`）。プレハブで足したコライダーのGameObjectも作る。Unityの回転コンストレイントを当てる（`VrchatConstraints`）。確かめた5体で、揺れものは0〜22本作られ、外れたものはなく、揺らしても値が壊れなかった。Sajiの回転コンストレイント2つも当てた。アプリでの揺れ方の確認はまだ。
+   - 実装の状況（2026-11-29）：PhysBoneを読み（`VrchatMotionSetup`）、鎖に分けてSpringBoneの値へ写し、UniVRMのSpringBoneの実行で動かす（`VrchatSpringBones`）。プレハブで足したコライダーのGameObjectも作る。Unityの回転コンストレイントを当てる（`VrchatConstraints`）。確かめた5体で、揺れものは0〜22本作られ、外れたものはなく、揺らしても値が壊れなかった。アバターCの回転コンストレイント2つも当てた。アプリでの揺れ方の確認はまだ。
 5. **見た目：** lilToonを入れ（SBOM）、[3]のlilToon、マテリアルの組み立て（`VrchatLook`）、見た目の設定の画面、メッシュの表示の選択。
    - 実装の状況（2026-11-29）：lilToonはUPMで入れた（決定記録）。マテリアルの写し方と組み立て（6.10の実装）は済み。`AppearanceBuilder`の名前は使わず、`VrchatLook`が組み立てる。見た目の設定の画面とメッシュの表示の選択は、2026-12-01に作った（`VrchatAppearance`、`AvatarLookView`。7.1）。
 6. **ほかのシェーダー：** VRChatの標準、Unityの標準、Poiyomiの近似、MToon。

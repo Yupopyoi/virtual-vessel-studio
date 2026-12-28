@@ -26,7 +26,7 @@ Related detailed design: Avatar detailed design (`avatar.md`). This document def
 
 History of decisions: decision record `docs/en/decisions/avatar-vrchat-import.md` (survey, the five-avatar check, computing the IDs that point at bones, licenses)
 
-Prototype referenced: none. The five avatars checked (うーたん, Seed, Saji, ぷち尚也, ぷち柚希) are outside the repository and are not added to it, because the works' terms forbid redistribution.
+Prototype referenced: none. The five avatars checked (avatars A to E) are outside the repository and are not added to it, because the works' terms forbid redistribution.
 
 ### Overview
 
@@ -354,10 +354,10 @@ public sealed class MaterialLook
 - Images are loaded according to their `.meta` settings (sRGB, wrap, filter, maximum size). PNG and JPEG are read by Unity; TGA (older packages such as Unity-chan's) by `TgaImage` on the loading thread: true color and grayscale, plain or run-length encoded, 8, 24, or 32 bits, at most 4096 pixels a side, every read checked against the file's length. PSD is listed among what cannot be read. `VrchatLook.IsReadableImage` is the one list the loader and the report share.
 - Implementation (2026-11-29, `VrchatMaterialLooks`, `VrchatLook`, `AvatarShaderCatalog`):
   - A lilToon material's variant (plain, Cutout, transparent, each with or without an outline; Lite and the one- and two-pass transparent variants map to the nearest) comes from its shader GUID (lilToon 2.4.1's `.shader.meta` values, kept as constants), and every saved value (numbers, colors, images with their tiling) and its drawing order (`m_CustomRenderQueue`) are carried over as they are. Values the shader lacks are skipped. A lilToon material of an unknown GUID takes its saved `_TransparentMode`, without an outline (every material keeps outline values, so they do not tell).
-  - Other shaders carry over only the main image and color, `_Cutoff`, `_Cull`, and emission (when it has an image and a color). The render mode (opaque, Cutout, transparent) comes from the material's `RenderType` tag, else its drawing order (Cutout from 2450, transparent from 3000), else Poiyomi's and Unity Standard's `_Mode`. The order alone misleads (Saji's lashes are transparent, but the author put them at 2001). The author's order is kept. VRChat's Toon Lit has no shadow; Poiyomi gets a shadow strength of 0.6, Unity's Standard and unknown shaders 0.3.
+  - Other shaders carry over only the main image and color, `_Cutoff`, `_Cull`, and emission (when it has an image and a color). The render mode (opaque, Cutout, transparent) comes from the material's `RenderType` tag, else its drawing order (Cutout from 2450, transparent from 3000), else Poiyomi's and Unity Standard's `_Mode`. The order alone misleads (avatar C's lashes are transparent, but the author put them at 2001). The author's order is kept. VRChat's Toon Lit has no shadow; Poiyomi gets a shadow strength of 0.6, Unity's Standard and unknown shaders 0.3.
   - Normal maps are read as they are (linear). On PC lilToon takes a normal from `a × r` and `g`, so a PNG with alpha 1 reads correctly.
   - `Resources/AvatarShaderCatalog.asset` references the shaders so builds include them. When one is missing, URP's Unlit draws the image and color only (the avatar still shows). Whether release builds include them is not checked yet.
-  - In the five checked avatars, every material is drawn with lilToon (U-tan's two with outlines, Saji's lashes transparent and shirt Cutout).
+  - In the five checked avatars, every material is drawn with lilToon (avatar A's two with outlines, avatar C's lashes transparent and shirt Cutout).
 
 ### 6.11 Avatar Profile (added fields)
 
@@ -366,10 +366,10 @@ public sealed class MaterialLook
   "schemaVersion": 1,
   "format": "vrchat",
   "formatVersion": "1",
-  "sourceFileName": "U_TAN_ver1.0.unitypackage",
+  "sourceFileName": "avatar-a_ver1.0.unitypackage",
   "vrchat": {
     "prefabGuid": "...",
-    "prefabName": "USAGI",
+    "prefabName": "AvatarA",
     "expressions": { "happy": "smile", "angry": "angry" },
     "hiddenRenderers": [ "Clothing/Scarf" ]
   },
@@ -410,7 +410,7 @@ public sealed class MaterialLook
 
 - VRChat constraints (Position, Rotation, Parent, Aim) are read and applied every frame before secondary motion. The first version builds only Rotation and Parent; the others are listed among what cannot be read.
 - Differences in the implementation (2026-11-29): none of the five checked avatars has a VRChat constraint. So how their sources are written could not be checked, and VRChat constraints of every kind are not applied yet and are listed among what cannot be read (`VrchatScripts.IsSupported`). They are built when a sample is available.
-- Instead, Unity's own `RotationConstraint` (class ID 1818360609), which Saji uses, is applied (`VrchatMotionSetup` reads it, `VrchatConstraints` applies it). The formula follows Unity: the sources' world rotations blended by their weights, in the parent's space, turned by `m_RotationOffset`; axes whose `m_AffectRotationX/Y/Z` is off take their `m_RotationAtRest` angle; and the whole moves from the rotation at rest by `m_Weight`. Angles are Unity's Euler angles. Disabled ones (`m_Enabled` or `m_Active` 0) are not applied. The reading report counts Unity's rotation constraints as constraints.
+- Instead, Unity's own `RotationConstraint` (class ID 1818360609), which avatar C uses, is applied (`VrchatMotionSetup` reads it, `VrchatConstraints` applies it). The formula follows Unity: the sources' world rotations blended by their weights, in the parent's space, turned by `m_RotationOffset`; axes whose `m_AffectRotationX/Y/Z` is off take their `m_RotationAtRest` angle; and the whole moves from the rotation at rest by `m_Weight`. Angles are Unity's Euler angles. Disabled ones (`m_Enabled` or `m_Active` 0) are not applied. The reading report counts Unity's rotation constraints as constraints.
 
 ---
 
@@ -448,7 +448,7 @@ As in 6.2. Reading the contents and the check assembly are split between another
 3. Read the FBX ([5]; native on another thread, object creation on the main thread).
 4. Apply the prefab overrides (position, rotation, name, visibility, materials) to the FBX tree. References are resolved by fileID (6.4). Overrides that cannot be resolved are ignored, as in Unity.
    - Implementation: `PrefabModifications` ([4]) collects the entries of `m_Modifications` in the prefab and the prefabs it comes from (variants, nesting) that point at the model's objects, innermost prefab first (an outer value wins). `VrchatModelOverrides` ([2]) applies names, visibility (`m_IsActive`), positions, rotations, scales, renderer enabling, blend shape weights, and material slots.
-   - Properties it does not use, such as changes to the root's `Animator`, are counted and dropped. Changes to objects the current FBX does not have are left from before the author re-exported it; they are ignored as in Unity, and counted (38 for Saji).
+   - Properties it does not use, such as changes to the root's `Animator`, are counted and dropped. Changes to objects the current FBX does not have are left from before the author re-exported it; they are ignored as in Unity, and counted (38 for avatar C).
 5. Build the Humanoid skeleton (6.3), expressions (6.8), secondary motion (6.6), and constraints (6.14).
 6. Build the appearance ([3], 6.10) and apply the user's settings.
 7. Return it hidden as `IAvatarModel` (as for VRM now; `AvatarService` places it).
@@ -593,9 +593,9 @@ tests/samples/fbx/              test FBX files generated by make_test_fbx.py (Ap
 - The PhysBone to SpringBone mapping formulas (6.6). Implemented with provisional formulas, to be corrected by comparing with the motion in VRChat.
 - UniVRM's SpringBone runtime worked without Vrm10Instance (2026-11-29).
 - How VRChat constraints write their sources (6.14). Checked and built when a sample avatar is available.
-- Secondary motion per frame: without Burst (this development PC's Editor setting), Saji's 22 chains of 45 joints with 9 colliders took a median of 0.36 ms. Not measured with Burst (the target in chapter 15 is 0.3 ms).
+- Secondary motion per frame: without Burst (this development PC's Editor setting), avatar C's 22 chains of 45 joints with 9 colliders took a median of 0.36 ms. Not measured with Burst (the target in chapter 15 is 0.3 ms).
 - How detailed the Poiyomi approximation is (6.7).
-- How expression candidates are guessed from names (6.8). The word list found the happy, angry, sad, and surprised clips of the five checked avatars (Saji's Scared is not taken as surprised). The screen for the user's changes is not decided yet.
+- How expression candidates are guessed from names (6.8). The word list found the happy, angry, sad, and surprised clips of the five checked avatars (avatar C's Scared is not taken as surprised). The screen for the user's changes is not decided yet.
 - The face animation VRChat always plays (the FX layer's default expression) is not reproduced; the prefab's values are the usual face.
 - Changing into separately sold outfits (Modular Avatar).
 - Extending to other unitypackage distributions such as ChilloutVR (adding [1] and [2]).
@@ -612,9 +612,9 @@ Each step includes its tests and is committed (CLAUDE.md 29.2).
 2. **FBX loading:** `native/model` (ufbx), [5], `HumanoidRig`. Displayed with a provisional look (`_MainTex` only) and moved by tracking. ufbx is added to the SBOM.
    - Status (2026-11-28): `native/model` (the C API, ufbx fetched with its hash, native tests, CI, SBOM, the shipped license) is implemented. [5] (`FbxReader`, `FbxSceneLoader`) is implemented too and matches Unity's import on the self-made FBX files and the five checked avatars. `HumanoidRig`, the prefab's changes (`PrefabModifications`, `VrchatModelOverrides`), and the assembly (`VrchatAvatarLoader`, the provisional look) are implemented too; the five checked avatars load and stand in the T pose. `AvatarService` chooses the loader by format with `AvatarLoaders`. Registering checks that a unitypackage starts with the gzip magic (up to 2 GB) and tries its first full version. The registration screen that shows what can and cannot be read comes after the text is proofread. Left: checking display and tracking in the application.
 3. **Mouth, blinks, gaze, expressions.**
-   - Status (2026-11-29): `VrchatFaceSetup` (reads the descriptor's face settings by file ID), `VrchatExpressionClips` (reads clips and guesses from names), and `VrchatAvatarExpressions` (mixing and gaze) are implemented. Moving face shapes by name moved to `BlendShapeFaceShapes`, shared with VRM. In the five checked avatars, the five mouth shapes, the blink, and three or four expressions each were found. For the eyes, U-tan and Saji use the descriptor's rotations, petit Naoya and petit Yuzuki the Humanoid eyes, and Seed has no eye bones, so its eyes do not move. Not yet seen in the application.
+   - Status (2026-11-29): `VrchatFaceSetup` (reads the descriptor's face settings by file ID), `VrchatExpressionClips` (reads clips and guesses from names), and `VrchatAvatarExpressions` (mixing and gaze) are implemented. Moving face shapes by name moved to `BlendShapeFaceShapes`, shared with VRM. In the five checked avatars, the five mouth shapes, the blink, and three or four expressions each were found. For the eyes, avatar A and avatar C use the descriptor's rotations, avatar D and avatar E the Humanoid eyes, and avatar B has no eye bones, so its eyes do not move. Not yet seen in the application.
 4. **Secondary motion and constraints.**
-   - Status (2026-11-29): PhysBones are read (`VrchatMotionSetup`), split into chains, mapped to SpringBone values, and run by UniVRM's SpringBone runtime (`VrchatSpringBones`). Collider GameObjects the prefab adds are made too. Unity's rotation constraints are applied (`VrchatConstraints`). In the five checked avatars, 0 to 22 chains were made with none left out, and swaying kept every value finite. Saji's two rotation constraints are applied. Not yet seen in the application.
+   - Status (2026-11-29): PhysBones are read (`VrchatMotionSetup`), split into chains, mapped to SpringBone values, and run by UniVRM's SpringBone runtime (`VrchatSpringBones`). Collider GameObjects the prefab adds are made too. Unity's rotation constraints are applied (`VrchatConstraints`). In the five checked avatars, 0 to 22 chains were made with none left out, and swaying kept every value finite. Avatar C's two rotation constraints are applied. Not yet seen in the application.
 5. **Appearance:** add lilToon (SBOM), [3] for lilToon, building the materials (`VrchatLook`), the appearance settings screen, and choosing which meshes are shown.
    - Status (2026-11-29): lilToon is installed by UPM (decision record). Mapping and building the materials (the implementation of 6.10) is done; `VrchatLook` builds them, and the name `AppearanceBuilder` is not used. The appearance settings screen and choosing which meshes are shown were built on 2026-12-01 (`VrchatAppearance`, `AvatarLookView`; 7.1).
 6. **Other shaders:** VRChat standard, Unity standard, the Poiyomi approximation, MToon.

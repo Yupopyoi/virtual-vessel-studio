@@ -148,7 +148,7 @@ namespace VirtualVessel.Avatar.Vrchat
             int renderMode = RenderMode(family, material.Body["stringTagMap"]?["RenderType"]?.AsString(), floats, queue);
             look.Shader = ShaderFor(renderMode, false);
 
-            // The author's queue keeps the drawing order they chose (Saji's lashes: blended, but drawn at 2001).
+            // The author's queue keeps the drawing order they chose (avatar C's lashes: blended, but drawn at 2001).
             look.RenderQueue = queue;
             look.Floats["_TransparentMode"] = renderMode;
             if (floats.TryGetValue("_Cutoff", out float cutoff))

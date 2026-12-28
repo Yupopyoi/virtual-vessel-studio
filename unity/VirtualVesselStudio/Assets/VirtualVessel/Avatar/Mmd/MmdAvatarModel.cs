@@ -139,7 +139,7 @@ namespace VirtualVessel.Avatar.Mmd
         /// The IK of <paramref name="bones"/> that turns a bone the rig poses. The rig already places those bones
         /// (legs too, avatar detailed design 7.9), and a leg's IK solved again from them flipped between two
         /// solutions frame by frame: it skips the solve when the foot is within 0.35 mm of its IK bone and otherwise
-        /// bends the knee, so a still foot went up and down by 1.5 mm every frame (夏色まつり's model, the user's
+        /// bends the knee, so a still foot went up and down by 1.5 mm every frame (avatar G's model, the user's
         /// report, 2026-12-18). Pure.
         /// </summary>
         public static IReadOnlyList<MMDBoneTransform> TurningRig(IEnumerable<MMDBoneTransform> bones, ISet<Transform> rigBones)

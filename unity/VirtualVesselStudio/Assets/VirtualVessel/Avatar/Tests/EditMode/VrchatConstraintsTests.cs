@@ -20,9 +20,9 @@ namespace VirtualVessel.Avatar.Tests
         }
 
         [Test]
-        public void Rotate_OnlyTheAffectedAxis_ByHalfTheWeight_AsSajisTwistBones()
+        public void Rotate_OnlyTheAffectedAxis_ByHalfTheWeight_AsAvatarCsTwistBones()
         {
-            // Saji's two constraints: Y only, weight 0.5, rest at zero.
+            // Avatar C's two constraints: Y only, weight 0.5, rest at zero.
             var setup = new RotationConstraintSetup { AffectX = false, AffectY = true, AffectZ = false, Weight = 0.5f };
             Quaternion source = Quaternion.Euler(30f, 60f, 0f);
 
