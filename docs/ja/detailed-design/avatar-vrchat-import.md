@@ -293,7 +293,7 @@ Mesh       :  "Type:Mesh-><メッシュの名前>" + 衝突の番号
   - 角度の上限：Angle → Cone、Hinge → Hinge、Polar → Spherical（度をラジアンへ）。`limitRotation`は上限の向き。
   - 曲線（`pullCurve`等）は使わず、値だけを使う。
 - PhysBoneColliderは、球とカプセルをSpringBoneのコライダーへ写す（`ToCollider`）。カプセルの高さは両端の丸みを含み、軸は`rotation`で回したY。`insideBounds`は内側の形にする。平面は写さない。コライダーがプレハブで足したGameObject（骨の下に置いた当たり判定等）にあれば、そのGameObjectを、プレハブの位置、回転、拡大率で作る。
-- 実行は、UniVRMのSpringBoneの実行の部品（`UniGLTF.SpringBoneJobs`。com.vrmc.gltfの中）を、Vrm10Instanceなしで使う（`FastSpringBoneBufferCombiner`、`FastSpringBoneScheduler`）。MMDのモデルと共通の`SpringBoneChains`（`VirtualVessel.Avatar.SpringBones`。`avatar-mmd-import.md` 7章）を通す。アバターごとに1つ持ち、`Apply`の最後（姿勢、表情の後）に、そのFrameの時間（1/20秒まで）だけ進める（`avatar.md` 8.3）。
+- 実行は、UniVRMのSpringBoneの実行の部品（`UniGLTF.SpringBoneJobs`。com.vrmc.gltfの中）を、Vrm10Instanceなしで使う（`FastSpringBoneBufferCombiner`、`FastSpringBoneScheduler`）。MMDのモデルと共通の`SpringBoneChains`（`VirtualVessel.Avatar.SpringBones`。`avatar-mmd-import.md` 7章）を通す。アバターごとに1つ持ち、`Apply`の最後（姿勢、表情の後）に、そのFrameの時間（1/20秒まで）だけ進める（`avatar.md` 8.3）。モデルの根元が1フレームで0.5 mより大きく動くか30度より大きく回ったときは、動いたのでなく置き直されたとみなし、揺れをそこから始め直す（`Jumped`）。読み込んだ後にカメラへ向けて回したモデルでは、ウサギのアバターのコートが腰の上まで跳ね上がった（`avatar-mmd-import.md` 7章）。
 
 ### 6.7 シェーダーの見分け（[3]）
 
@@ -382,7 +382,7 @@ public sealed class MaterialLook
 - `schemaVersion`は1のまま。知らない項目を残す今の決まり（`avatar.md` 6.3）で、古い版のアプリでも壊れない。古い版のアプリは`format: vrchat`を読めないので、「読み込めないアバター」として出す（勝手に消さない）。
 - `appearance`は、VRMのアバターでも使う。
 - 実装（2026-11-29）：`vrchat.expressions`は、表情の名前の小文字（`happy`等）からクリップの名前へ。空の名前は「使わない」、書いていない表情は名前から推したもの。揺れものの調整`sway`（`softness`、`weight`、どちらも-1〜1、0が作者の設定のまま）を足した。VRMのアバターでも使う。`AvatarService`が、表示中のアバターのProfileを持ち、変えるたびに1秒待ってから書く（`ConfigSaveScheduler`）。アバターを切り替えるときと終了するときに、待っている分を書く。登録を解除するときは書かない。`prefabGuid`、`prefabName`、`hiddenRenderers`、`appearance`はまだ使わない。
-- 揺れの調整の式（純粋関数`SwayTuning.Apply`）：柔らかさは係数2^(1.5×softness)で、硬さを割り、減衰の「残す動き」（1 − drag）に掛ける。重さは、重力に weight × max(硬さ, 0.5) を足す（0より下げない）。VRChat向けアバターは揺れものの結合バッファーへ、VRMはUniVRMの`SetJointLevel`へ書く。
+- 揺れの調整の式（純粋関数`SwayTuning.Apply`）：柔らかさは係数2^(1.5×softness)で、硬さを割り、減衰の「残す動き」（1 − drag）に掛ける。重さは、重力に weight × max(硬さ, 0.5) を足す（0より下げない）。減衰は、調整がなくても0.05より下げない（`SwayTuning.MinDrag`）。減衰のない関節は、一度揺れるといつまでも揺れ続け、減衰0で書き出されたotoha-chanのコートが、立っているだけで最大で秒速0.19 mで揺れ続けた（利用者の依頼、2026-12-23）。0.05はVRoidの値で、ほかの登録済みのアバターの最小、PhysBoneを読むときの最小（`VrchatSpringBones.ToJoint`）と同じである。VRChat向けアバターは揺れものの結合バッファーへ、VRMはUniVRMの`SetJointLevel`へ書く。
 - 部位ごとの調整（利用者の決定、2026-12-06。例：耳はそのまま、髪だけ柔らかく）：`sway.parts`は、部位の名前ごとに、その部位の`softness`と`weight`を持つ。全体に足し、-1〜1に収める（`SwayTuning.For`）。揺れものの鎖の部位は、最初のボーンの名前から番号と左右を除いたもの（`SwayParts.KeyOf`：`髪1_L`と`髪2_R`は`髪`、`Hair_01_L`は`Hair`、`左耳`は`耳`）で、どの形式でも同じ。名前は作者が付けたもので、翻訳しない。`IAvatarSway.SwayParts`は、モデルの部位をモデルの順に並べる。書かれていない部位と0に戻した部位は全体と同じに揺れ、書き込まない。使っているモデルにない部位も残す（衣装で戻ることがあるため）。`schemaVersion`は1のまま：`parts`のない設定ファイルは前と同じに読め、古い版は知らない項目として残す。
 - 表情のクリップ：顔の形を動かすクリップをすべて読み、このアバターの形を1つでも動かすものを選択肢にする（`IAvatarExpressionChoices`）。選び直すと形の表を作り直し、使わなくなった形はプレハブの値へ戻す。選べる表情は、トラッキングが動かす喜び・怒り・悲しみ・驚きの4つ。
 

@@ -119,16 +119,23 @@ namespace VirtualVessel.Avatar
             float sin = Mathf.Sqrt(Mathf.Max(0f, 1f - (cos * cos)));
             Vector3 knee = hip + (down * (upperLength * cos)) + (bend * (upperLength * sin));
             Vector3 reached = hip + (down * distance);
+
+            // The knee's hinge, square to the plane the leg bends in, which holds the forward. Each bone faces square
+            // to the hinge rather than toward the forward: a bone pointing along the forward, a thigh raised level as
+            // the hips sink to the ankles, had no side of it to face, and the thigh flipped over about itself in a
+            // frame (the rabbit avatar and the sheep avatar in two of the registered motions, 2026-12-23).
+            Vector3 hinge = Vector3.Cross(down, bend);
             return new LegTurn(
-                Between(rest.Knee - rest.Hip, knee - hip, forward),
-                Between(rest.Ankle - rest.Knee, reached - knee, forward));
+                Between(rest.Knee - rest.Hip, knee - hip, hinge),
+                Between(rest.Ankle - rest.Knee, reached - knee, hinge));
         }
 
         /// <summary>
-        /// The turn taking a bone along <paramref name="from"/> to <paramref name="to"/>, with the side facing
-        /// <paramref name="forward"/> before still facing it after, so the leg does not twist about itself.
+        /// The turn taking a bone along <paramref name="from"/> to <paramref name="to"/>, with the side that faced
+        /// forward before facing square to the knee's <paramref name="hinge"/> after (where the forward is, while the
+        /// bone does not point past it), so the leg does not twist about itself.
         /// </summary>
-        private static Quaternion Between(Vector3 from, Vector3 to, Vector3 forward)
+        private static Quaternion Between(Vector3 from, Vector3 to, Vector3 hinge)
         {
             if (from.sqrMagnitude < 1e-12f || to.sqrMagnitude < 1e-12f)
             {
@@ -136,7 +143,7 @@ namespace VirtualVessel.Avatar
             }
 
             Quaternion before = Quaternion.LookRotation(Across(Vector3.forward, from.normalized), -from);
-            Quaternion after = Quaternion.LookRotation(Across(forward, to.normalized), -to);
+            Quaternion after = Quaternion.LookRotation(Vector3.Cross(hinge, to.normalized), -to);
             return after * Quaternion.Inverse(before);
         }
 

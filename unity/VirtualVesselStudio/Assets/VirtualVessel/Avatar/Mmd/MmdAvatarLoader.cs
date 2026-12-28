@@ -204,7 +204,14 @@ namespace VirtualVessel.Avatar.Mmd
                 report,
                 contents.TermsFiles);
 
-            SpringBoneChains springs = MmdSpringBones.Build(result.model, result.bones, bodyTransforms, rootTransform, created);
+            SpringBoneChains springs = MmdSpringBones.Build(
+                result.model,
+                result.bones,
+                bodyTransforms,
+                rootTransform,
+                created,
+                Bone(bones, AvatarBone.Head),
+                new[] { Bone(bones, AvatarBone.LeftLowerArm), Bone(bones, AvatarBone.RightLowerArm) });
             var model = new MmdAvatarModel(root, rig, expressions, faceShapes, springs, renderers.Cast<Renderer>().ToList(), info, created);
             root.AddComponent<MmdSpringBoneDriver>().Drive(springs);
             model.SetVisible(false);

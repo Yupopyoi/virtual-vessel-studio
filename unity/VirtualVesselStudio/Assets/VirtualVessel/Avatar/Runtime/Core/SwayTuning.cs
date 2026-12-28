@@ -7,13 +7,21 @@ namespace VirtualVessel.Avatar
     /// <summary>
     /// The user's change to an avatar's secondary motion (hair, clothes), kept in its avatar-profile.json
     /// (VRChat avatar import detailed design 6.11, 7.3). Each value runs from -1 to 1; 0 leaves the model
-    /// author's values as they are. <see cref="Parts"/> adds a change for each part on top of the whole
-    /// (avatar detailed design 6.3).
+    /// author's values as they are, but for a drag below <see cref="MinDrag"/>. <see cref="Parts"/> adds a
+    /// change for each part on top of the whole (avatar detailed design 6.3).
     /// </summary>
     public sealed class SwayTuning : IEquatable<SwayTuning>
     {
         public const float Min = -1f;
         public const float Max = 1f;
+
+        /// <summary>
+        /// The least drag a joint sways with. A joint with none keeps any swing it once got: otoha-chan's coat,
+        /// exported with none, swung on at up to 0.19 m/s while it stood still (the user's request, 2026-12-23).
+        /// VRoid's 0.05, the least the other registered avatars give and the least VRChat's PhysBones are taken
+        /// as, brings a part to rest within a second or two.
+        /// </summary>
+        public const float MinDrag = 0.05f;
 
         // At the ends the softness multiplies or divides the motion by about 2.8 (2^1.5).
         private const float SoftnessOctaves = 1.5f;
@@ -111,20 +119,21 @@ namespace VirtualVessel.Avatar
         /// <summary>
         /// A SpringBone joint's values with this tuning: softness divides the stiffness and lowers the drag by
         /// the same factor, and weight adds gravity in proportion to the stiffness, so it shows on stiff hair
-        /// as on soft. Neutral returns the values unchanged. Pure.
+        /// as on soft. Neutral returns the values unchanged, but the drag is never below <see cref="MinDrag"/>.
+        /// Pure.
         /// </summary>
         public static (float Stiffness, float Drag, float Gravity) Apply(float stiffness, float drag, float gravity, SwayTuning tuning)
         {
             if (tuning == null || tuning.IsNeutral)
             {
-                return (stiffness, drag, gravity);
+                return (stiffness, Mathf.Max(drag, MinDrag), gravity);
             }
 
             float factor = Mathf.Pow(2f, Clamp(tuning.Softness) * SoftnessOctaves);
             float softStiffness = stiffness / factor;
             float softDrag = Mathf.Clamp01(1f - (1f - drag) * factor);
             float heavier = Mathf.Max(0f, gravity + Clamp(tuning.Weight) * Mathf.Max(softStiffness, 0.5f));
-            return (softStiffness, softDrag, heavier);
+            return (softStiffness, Mathf.Max(softDrag, MinDrag), heavier);
         }
 
         public bool Equals(SwayTuning other)
