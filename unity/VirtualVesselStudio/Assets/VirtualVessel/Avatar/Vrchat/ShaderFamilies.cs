@@ -13,6 +13,12 @@ namespace VirtualVessel.Avatar.Vrchat
         VrchatStandard,
         UnityStandard,
         Poiyomi,
+
+        /// <summary>
+        /// Unity-chan Toon Shader (UTS2) and its successor Unity Toon Shader, distributed apart from the models
+        /// that use them, such as Unity-chan's.
+        /// </summary>
+        UnityChanToon,
     }
 
     /// <summary>
@@ -86,7 +92,36 @@ namespace VirtualVessel.Avatar.Vrchat
                 return ShaderFamily.MToon;
             }
 
-            return HasFloatStartingWith(material, "_Poi") ? ShaderFamily.Poiyomi : ShaderFamily.Unknown;
+            if (HasFloatStartingWith(material, "_Poi"))
+            {
+                return ShaderFamily.Poiyomi;
+            }
+
+            // Unity-chan Toon Shader writes its version from 2.0.7; older materials have only its steps.
+            return HasFloat(material, "_utsVersion") || (HasFloat(material, "_BaseColor_Step") && HasFloat(material, "_ShadeColor_Step"))
+                ? ShaderFamily.UnityChanToon
+                : ShaderFamily.Unknown;
+        }
+
+        /// <summary>
+        /// The families whose materials an import report counts under <paramref name="topic"/>: drawn almost as
+        /// made, close, approximately, or not known (detailed design 6.7). Avatars and outfits report alike. Pure.
+        /// </summary>
+        public static ShaderFamily[] Reported(AvatarImportTopic topic)
+        {
+            switch (topic)
+            {
+                case AvatarImportTopic.MaterialsAsMade:
+                    return new[] { ShaderFamily.LilToon, ShaderFamily.MToon };
+                case AvatarImportTopic.MaterialsClose:
+                    return new[] { ShaderFamily.VrchatStandard, ShaderFamily.UnityStandard };
+                case AvatarImportTopic.MaterialsApproximate:
+                    return new[] { ShaderFamily.Poiyomi, ShaderFamily.UnityChanToon };
+                case AvatarImportTopic.MaterialsUnknown:
+                    return new[] { ShaderFamily.Unknown };
+                default:
+                    return Array.Empty<ShaderFamily>();
+            }
         }
 
         /// <summary>The name in the first "Shader \"...\"" line of shader source, or null. Pure.</summary>

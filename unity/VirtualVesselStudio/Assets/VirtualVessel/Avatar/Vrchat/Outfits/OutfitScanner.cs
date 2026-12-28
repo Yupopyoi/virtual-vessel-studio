@@ -52,7 +52,7 @@ namespace VirtualVessel.Avatar.Vrchat
                     continue;
                 }
 
-                OutfitScenePaths paths = OutfitScenePaths.Of(source.Scene);
+                ModelScenePaths paths = ModelScenePaths.Of(source.Scene);
                 OutfitPlan plan = ModularAvatarReader.ToPlan(
                     source.ModularAvatar, o => paths.PathOf(o, source.Motion), _ => true, source.Scene.Nodes.Count > 0 ? source.Name : string.Empty);
                 IReadOnlyList<OutfitMerge> merges = Merges(plan, paths.Paths, target);
@@ -104,9 +104,9 @@ namespace VirtualVessel.Avatar.Vrchat
             Add(readable, AvatarImportTopic.Constraints, source.Motion.RotationConstraints.Count);
             Add(readable, AvatarImportTopic.OutfitBodyShapes, plan.ShapeChanges.Select(s => s.Shape).Distinct().Count());
             Add(readable, AvatarImportTopic.OutfitFaceShapes, plan.ShapeSyncs.Count);
-            Add(readable, AvatarImportTopic.MaterialsAsMade, Count(materials, ShaderFamily.LilToon, ShaderFamily.MToon));
-            Add(readable, AvatarImportTopic.MaterialsClose, Count(materials, ShaderFamily.VrchatStandard, ShaderFamily.UnityStandard));
-            Add(readable, AvatarImportTopic.MaterialsApproximate, Count(materials, ShaderFamily.Poiyomi));
+            Add(readable, AvatarImportTopic.MaterialsAsMade, Count(materials, ShaderFamilies.Reported(AvatarImportTopic.MaterialsAsMade)));
+            Add(readable, AvatarImportTopic.MaterialsClose, Count(materials, ShaderFamilies.Reported(AvatarImportTopic.MaterialsClose)));
+            Add(readable, AvatarImportTopic.MaterialsApproximate, Count(materials, ShaderFamilies.Reported(AvatarImportTopic.MaterialsApproximate)));
 
             int Unread(params string[] kinds) => kinds.Sum(k => plan.Unreadable.TryGetValue(k, out int n) ? n : 0);
             Add(unreadable, AvatarImportTopic.OutfitAnimations, Unread(nameof(MaKind.MergeAnimator), nameof(MaKind.Parameters)));
@@ -114,7 +114,7 @@ namespace VirtualVessel.Avatar.Vrchat
             Add(unreadable, AvatarImportTopic.OutfitOtherFeatures, Unread(
                 nameof(MaKind.ReplaceObject), nameof(MaKind.MaterialSetter), nameof(MaKind.MaterialSwap), nameof(MaKind.MeshCutter), nameof(MaKind.BoneProxy), "MissingObject"));
             Add(unreadable, AvatarImportTopic.OtherToolComponents, Unread("OtherTool"));
-            Add(unreadable, AvatarImportTopic.MaterialsUnknown, Count(materials, ShaderFamily.Unknown));
+            Add(unreadable, AvatarImportTopic.MaterialsUnknown, Count(materials, ShaderFamilies.Reported(AvatarImportTopic.MaterialsUnknown)));
             Add(unreadable, AvatarImportTopic.UnreadableTextures, materials.UnreadableTextures.Count);
             return new AvatarImportReport(readable, unreadable);
         }

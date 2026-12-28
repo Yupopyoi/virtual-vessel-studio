@@ -183,9 +183,9 @@ namespace VirtualVessel.Stage
             RenderPipelineManager.endCameraRendering -= OnEndCamera;
             _depth.Dispose();
             _onTop.Dispose();
-            DestroyObject(_root);
-            DestroyObject(_depthMaterial);
-            DestroyObject(_onTopMaterial);
+            StageObjects.Destroy(_root);
+            StageObjects.Destroy(_depthMaterial);
+            StageObjects.Destroy(_onTopMaterial);
         }
 
         private void OnBeginCamera(ScriptableRenderContext context, Camera camera)
@@ -201,23 +201,6 @@ namespace VirtualVessel.Stage
             if (_root != null)
             {
                 _root.SetActive(false);
-            }
-        }
-
-        private static void DestroyObject(UnityEngine.Object target)
-        {
-            if (target == null)
-            {
-                return;
-            }
-
-            if (UnityEngine.Application.isPlaying)
-            {
-                UnityEngine.Object.Destroy(target);
-            }
-            else
-            {
-                UnityEngine.Object.DestroyImmediate(target);
             }
         }
 
@@ -266,7 +249,7 @@ namespace VirtualVessel.Stage
 
             public void Dispose()
             {
-                DestroyObject(_mesh);
+                StageObjects.Destroy(_mesh);
             }
         }
     }

@@ -313,6 +313,12 @@ namespace VirtualVessel.Avatar.Tests
             {
             }
 
+            public bool TryGetRotation(AvatarBone bone, out Quaternion rotation)
+            {
+                rotation = Quaternion.identity;
+                return false;
+            }
+
             public void SetRootPosition(Vector3 position)
             {
             }

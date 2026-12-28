@@ -346,6 +346,12 @@ DataRoot/
 │  ├─ BGM/
 │  └─ SE/
 │
+├─ Motions/
+│  ├─ motion-<Id>/
+│  │  ├─ motion.vmd（VRMアニメーションはmotion.vrma）
+│  │  └─ motion-profile.json
+│  └─ built-in-motions.json（加えた内蔵モーションのId）
+│
 ├─ VoiceLab/
 │  ├─ Samples/
 │  ├─ Designs/
@@ -355,7 +361,7 @@ DataRoot/
 └─ Logs/
 ```
 
-各Folderの中身は、それぞれの詳細設計で決める（Project Data、Avatar、Voice、BGM/SE、Voice Lab、Logging）。Dataset、SQLiteのDB（6.5）、Stageの取り込みは未実装である。
+各Folderの中身は、それぞれの詳細設計で決める（Project Data、Avatar（Motionsを含む）、Voice、BGM/SE、Voice Lab、Logging）。Dataset、SQLiteのDB（6.5）、Stageの取り込みは未実装である。
 
 RVC、VoxCPM2等の外部OSSについては、13章で定義したExternal管理領域として別途管理する。
 

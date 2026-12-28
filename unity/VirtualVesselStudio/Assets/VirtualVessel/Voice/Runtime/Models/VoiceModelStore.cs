@@ -5,6 +5,7 @@ using System.IO;
 using System.Linq;
 using VirtualVessel.Core.Time;
 using VirtualVessel.ProjectData.Config;
+using VirtualVessel.ProjectData.DataRoot;
 using VirtualVessel.ProjectData.Records;
 
 namespace VirtualVessel.Voice.Models
@@ -195,8 +196,7 @@ namespace VirtualVessel.Voice.Models
         /// <summary>A registered voice's folder name with no path in it. Pure.</summary>
         public static bool IsVoiceId(string voiceId)
         {
-            return !string.IsNullOrEmpty(voiceId) && voiceId.StartsWith(IdPrefix, StringComparison.Ordinal)
-                && voiceId.IndexOfAny(Path.GetInvalidFileNameChars()) < 0;
+            return FileNames.IsPlainName(voiceId) && voiceId.StartsWith(IdPrefix, StringComparison.Ordinal);
         }
 
         /// <summary>What is wrong with a voice to add, apart from its files being there; null when nothing is. Pure.</summary>
@@ -213,7 +213,7 @@ namespace VirtualVessel.Voice.Models
             }
 
             // A file name only: the copy must not reach outside the source or the voice's folder.
-            string bad = voice.Files.FirstOrDefault(file => string.IsNullOrEmpty(file) || file.IndexOfAny(Path.GetInvalidFileNameChars()) >= 0 || file == "." || file == "..");
+            string bad = voice.Files.FirstOrDefault(file => !FileNames.IsPlainName(file));
             if (bad != null || voice.Files.Contains(ModelFile))
             {
                 return $"Voice {voice.Id} lists a file it cannot copy: '{bad ?? ModelFile}'.";

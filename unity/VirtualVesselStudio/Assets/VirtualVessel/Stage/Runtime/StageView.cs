@@ -370,14 +370,14 @@ namespace VirtualVessel.Stage
             if (_camera != null)
             {
                 _camera.targetTexture = null;
-                Destroy(_camera.gameObject);
+                StageObjects.Destroy(_camera.gameObject);
                 _camera = null;
             }
 
             if (_target != null)
             {
                 _target.Release();
-                Destroy(_target);
+                StageObjects.Destroy(_target);
                 _target = null;
             }
         }
@@ -408,18 +408,6 @@ namespace VirtualVessel.Stage
 
             _guides.Draw(_camera);
             _markers.Value = markers;
-        }
-
-        private static void Destroy(UnityEngine.Object target)
-        {
-            if (UnityEngine.Application.isPlaying)
-            {
-                UnityEngine.Object.Destroy(target);
-            }
-            else
-            {
-                UnityEngine.Object.DestroyImmediate(target);
-            }
         }
 
         private sealed class Closer : IDisposable

@@ -61,7 +61,7 @@ namespace VirtualVessel.Avatar.Vrchat
                 // What the prefab shows is the default; a hidden object is shown by activating it.
                 _meshes.Add(new Mesh
                 {
-                    Path = PathOf(renderer.transform, root),
+                    Path = TransformPaths.PathUnder(renderer.transform, root),
                     Renderer = renderer,
                     PrefabShown = renderer.enabled && renderer.gameObject.activeInHierarchy,
                     WasActive = renderer.gameObject.activeSelf,
@@ -271,17 +271,6 @@ namespace VirtualVessel.Avatar.Vrchat
             {
                 material.SetFloat(name, value);
             }
-        }
-
-        private static string PathOf(Transform transform, Transform root)
-        {
-            var names = new List<string>();
-            for (Transform t = transform; t != null && t != root; t = t.parent)
-            {
-                names.Insert(0, t.name);
-            }
-
-            return string.Join("/", names);
         }
 
         private sealed class Entry

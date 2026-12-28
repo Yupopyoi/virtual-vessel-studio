@@ -14,5 +14,6 @@ namespace VirtualVessel.ProjectData.DataRoot
         VoiceLab,
         Cache,
         Logs,
+        Motions,
     }
 }

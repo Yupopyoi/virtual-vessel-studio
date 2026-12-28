@@ -11,13 +11,14 @@
 - 人の骨の対応、口の形、瞬き、視線、表情の候補、揺れもの（PhysBone → SpringBone）
 - 見た目の記述と見た目の設定（lilToon、MToon、VRChatの標準に近いもの。Poiyomiは近似）
 - 最初から入っている衣装の出し入れ（メッシュの表示の選択）
+- アバター設定がなく、人型のモデルを見せるプレハブだけのパッケージ（Unityちゃん等。6.2、6.8）
 
 次は本書の対象外とし、後続の設計で扱う。
 
 - 別売りの衣装の着せ替え（Modular Avatar等）
 - VRChatのメニューのギミック、Contacts、Animatorの再現
 - unitypackageのないFBX単体のアバターの、骨の対応の自動推定（FBXの読み込みの部品は本書で作る）
-- PSD、TGA等、PNGとJPEG以外の画像
+- PSDの画像
 
 関連する方式設計：7.2〜7.4、7.11〜7.15、6.9〜6.11 Data Root
 
@@ -95,6 +96,9 @@ flowchart LR
 | `UnityFileId` | [4] | Static Class | ModelImporterの番号の計算（XXH64、6.4）。`Xxh64`は自前の実装 |
 | `ModelImporterSettings` | [4] | Class | FBXの`.meta`：`humanDescription`（骨の対応）、`globalScale`、`useFileScale`、`bakeAxisConversion`、`externalObjects`（マテリアルの差し替え）等 |
 | `PrefabResolver` | [4] | Class | プレハブを開き、入れ子のプレハブ（`PrefabInstance`、`m_Modifications`、`stripped`）を解いて、Objectの木を作る |
+| `ModelPrefab`、`FaceShapeGuess` | [2] | Static Class | アバター設定がなく、人型のモデルを見せるプレハブ（6.2）：そのモデル、展開して保存したプレハブの値（着せ替えと共通の`UnpackedPrefab`で）、BlendShapeの名前から推測した顔（6.8）。パッケージのファイルを読むほかは純粋 |
+| `ModelScenePaths` | [2] | Class | モデルの根より下の各Nodeのパスと、Unityが付けるFile ID。モデルから組み立てるアバターと着せ替えで共通。純粋 |
+| `TgaImage` | [3] | Static Class | TGAの画像を読む（6.10）。純粋 |
 | `VrchatAvatarReader` | [2] | Static Class | プレハブからVRChatのアバター設定を探し、下の3つの読み取りを組み合わせて`VrchatAvatarDescription`と報告（`AvatarImportReport`）を作る。報告の組み立て（`BuildReport`）は純粋関数 |
 | `VrchatDescriptor` | [2] | Static Class | アバター設定とHumanoidの対応の読み取り：骨（あごを除く）、口、瞬き、目、表情の候補の数 |
 | `VrchatComponents` | [2] | Static Class | 部品の読み取り：PhysBone、コライダー、コンストレイント、Contacts、ほかの道具の部品 |
@@ -222,7 +226,8 @@ DataRoot/Avatars/<AvatarId>/
 2. 確かめる：大きさの上限（既定2GB）、先頭がgzipの印（`1F 8B`）であること。
 3. 一時Folderへコピーし、SHA-256で重複を確かめる（今と同じ）。
 4. 中身を読む（`UnityPackageReader`、別のThread）。VRChatのアバター設定を持つプレハブを探す。
-   - 1つもなければ「VRChat向けのアバターが入っていません」で止める。
+   - 1つもなければ、アバター設定がなく、Unity Humanoidとして設定したモデルを見せるプレハブを代わりに探す（`ModelPrefab`。利用者の決定、2026-12-20。Unityちゃん等、unitypackageで配られる人型のモデルをアバターにできるようにするため）。モデルは、Prefab Instanceが見せるもの、または、古いUnityのように展開して保存したプレハブ（Unityちゃんのもの）では、そのSkinned Mesh Rendererが描くもの（`UnpackedPrefab.FindModel`。着せ替えと共通）。モデルのメッシュを変形させずに描くだけのプレハブ（Unityちゃんの`BoxUnityChan`）は、アバターではない。アバター設定がないパッケージのときだけ探すので、アバターのパッケージの服や小物（これも人型のモデルが多い）を選ばせることはない。Rendererの多いプレハブ、次にパッケージの上の階層に近いものを先に置く。
+   - どちらもなければ「VRChat向けのアバターが入っていません」で止める。
    - 複数あれば、利用者に選ばせる（`choose`）。Questの代わり（`fallback`等）とPCの両方が入っている作品が多い。名前にQuest、fallback、mobileを含むものは、一覧の後ろに置く。
 5. 選んだアバターを実際に組み立てて確かめる（8.2）。必須の骨（`avatar.md` 8.2）がそろっていること。読めるもの・読めないものの一覧（`AvatarImportReport`）を作る。
 6. 確認のダイアログで、名前、読めないもの、規約の注意（6.13）を見せる。
@@ -233,6 +238,7 @@ DataRoot/Avatars/<AvatarId>/
 - FBXの`.meta`の`humanDescription.human`（`boneName` → `humanName`）から、`AvatarBone`への対応を作る。`humanName`はUnity Humanoidの名前で、`AvatarBone`と同じ並びである。
 - `humanDescription.skeleton`（各骨の基準の位置と回転）を、基準の姿勢とする。Unityが`Avatar`を作るときと同じである。
 - 正規化：基準の姿勢でどの骨の回転も単位になる空間で`SetRotation`を受け、骨ごとの軸の違いをLoaderの中で吸収する（`avatar.md` 5.2。VRMではUniVRMのControl Rigがしていること）。
+- 古い`.meta`（Unityちゃんのもの）は、skeletonの`parentName`が空である。このときは親をFBXの木から取り（`VrchatReferencePose.Rotations`の`parentOf`）、回転はskeletonから取る。
 - あご（`Jaw`）は使わない。作者が前髪等を割り当てる誤りがよくあるため（決定記録）。
 - 必須の骨がない、`humanDescription`がない（Genericのモデル）ときは、登録しない（12章）。
 
@@ -270,7 +276,8 @@ Mesh       :  "Type:Mesh-><メッシュの名前>" + 衝突の番号
   - `.meta`の`sortHierarchyByName`（既定は入）のとき、子を名前の順に並べる。比べ方はCの`strcasecmp`と同じ（ASCIIの英字を小文字にして文字の番号で比べる。`_`は英字より前）。数字を数として比べるかは、確かめた5体では分からない。
 - メッシュ：法線、UV、色が違うところで頂点を分ける（Unityと同じ）。三角形のあるマテリアルの枠ごとに1つのSubmeshを、面が最初に使った順に作る（AutodeskのFBX SDKとUnityの順。確かめた1体は枠の番号の順と違っていた）。メッシュの名前は、それを使うノードの名前とする（Unityと同じ）。骨の重みは1頂点に4つまで、大きい順で、合計を1にする（Unityの既定）。BlendShapeは途中の形（In-between）も残し、重みは0〜100とする。複数のノードが使うメッシュは1回だけ作る。
 - ノードの順は、親から子へ、兄弟はファイルの順とする。Unityが番号を付ける順である（6.4）。
-- NativeのPluginは、すべてを自前の構造へ写し、ufbxのSceneを解放してから返す。アニメーション、埋め込みの素材、外部のファイルは読まない（13章）。
+- NativeのPluginは、すべてを自前の構造へ写し、ufbxのSceneを解放してから返す。`vv_model_load`は、アニメーション、埋め込みの素材、外部のファイルを読まない（13章）。
+- アニメーション（APIの版2、2026-12-20。unitypackageからのモーションのため、アバター詳細設計7.12）：`vv_model_animation_load_memory`が、メモリーのFBXを、形状を飛ばし、同じ軸、単位、大きさで読み、ufbxのSceneを不透明な`vv_model_animation`に`vv_model_animation_free`まで持つ。節の木（`vv_model_load`と同じ）、フレームレート、テイク（名前、秒での始まりと終わり）を返し、`vv_model_animation_sample`が、テイクのある時刻のすべての節の親からの回転と位置を書く（`ufbx_evaluate_transform`）。Managedの側は`FbxAnimation`（`IDisposable`。一度に1つのThreadから）。DLLのAPIの版が2になったため、古いDLLは無いものとして断られ、`tools/native/build-model.ps1`で作り直す必要がある。
 - 名前は、Unityと同じくFBXのノードの名前をそのまま使う（番号の計算に使うため）。
 - 大きなFBXの読み込みは別のThreadで行い、UnityのObjectの作成はMain Threadで何Frameかに分ける（VRMと同じ）。
 
@@ -286,7 +293,7 @@ Mesh       :  "Type:Mesh-><メッシュの名前>" + 衝突の番号
   - 角度の上限：Angle → Cone、Hinge → Hinge、Polar → Spherical（度をラジアンへ）。`limitRotation`は上限の向き。
   - 曲線（`pullCurve`等）は使わず、値だけを使う。
 - PhysBoneColliderは、球とカプセルをSpringBoneのコライダーへ写す（`ToCollider`）。カプセルの高さは両端の丸みを含み、軸は`rotation`で回したY。`insideBounds`は内側の形にする。平面は写さない。コライダーがプレハブで足したGameObject（骨の下に置いた当たり判定等）にあれば、そのGameObjectを、プレハブの位置、回転、拡大率で作る。
-- 実行は、UniVRMのSpringBoneの実行の部品（`UniGLTF.SpringBoneJobs`。com.vrmc.gltfの中）を、Vrm10Instanceなしで使う（`FastSpringBoneBufferCombiner`、`FastSpringBoneScheduler`）。MMDのモデルと共通の`SpringBoneChains`（`VirtualVessel.Avatar.SpringBones`。`avatar-mmd-import.md` 7章）を通す。アバターごとに1つ持ち、`Apply`の最後（姿勢、表情の後）に、そのFrameの時間（1/20秒まで）だけ進める（`avatar.md` 8.3）。
+- 実行は、UniVRMのSpringBoneの実行の部品（`UniGLTF.SpringBoneJobs`。com.vrmc.gltfの中）を、Vrm10Instanceなしで使う（`FastSpringBoneBufferCombiner`、`FastSpringBoneScheduler`）。MMDのモデルと共通の`SpringBoneChains`（`VirtualVessel.Avatar.SpringBones`。`avatar-mmd-import.md` 7章）を通す。アバターごとに1つ持ち、`Apply`の最後（姿勢、表情の後）に、そのFrameの時間（1/20秒まで）だけ進める（`avatar.md` 8.3）。モデルの根元が1フレームで0.5 mより大きく動くか30度より大きく回ったときは、動いたのでなく置き直されたとみなし、揺れをそこから始め直す（`Jumped`）。読み込んだ後にカメラへ向けて回したモデルでは、ウサギのアバターのコートが腰の上まで跳ね上がった（`avatar-mmd-import.md` 7章）。
 
 ### 6.7 シェーダーの見分け（[3]）
 
@@ -297,9 +304,11 @@ Mesh       :  "Type:Mesh-><メッシュの名前>" + 衝突の番号
 | Poiyomi | ロック済みのシェーダー（パッケージの中の`.shader`の名前が`Poiyomi`で始まる）、または`_Poi`で始まるプロパティ | 色、画像、影の色、リム、輪郭線、Cullを、lilToonへ近似する。完全には同じにならない |
 | Unityの標準 | 組み込みのシェーダー（`0000000000000000f000000000000000`、fileId 46等） | 色と画像だけ、影の弱いlilToon |
 | MToon | MToonのGUIDまたはプロパティ | MToonのまま（VRMと同じ） |
+| Unityちゃんトゥーンシェーダー | `_utsVersion`のプロパティ、または`_BaseColor_Step`と`_ShadeColor_Step`の両方（2.0.7より前のUTS2） | lilToonへ近似する（`UnityChanToonLook`）。主な色と画像、1影と2影をlilToonの2つの影として同じ段と幅で（どちらもハーフランバートで段を付ける）、`_Use_BaseAs1st`のときは影を主な画像に重ね、輪郭線（幅はミリメートル → lilToonのセンチメートル）、Cull、切り抜き。リムライト、ハイカラー、天使の輪は写さない。シェーダー自体は別配布で、Unityちゃんのパッケージには入っていない。UTS互換のシェーダーを同梱するのは後の提案とする（利用者の決定、2026-12-20） |
 | 不明 | 上のどれでもない | `_MainTex`と`_Color`があれば使い、影の弱いlilToon。なければ灰色。読めないものの一覧に出す |
 
 - シェーダーのGUIDは、各シェーダーの配布物の`.meta`から決まる値で、`VrchatScripts`と同じく定数として持つ。
+- 報告では、どれだけ近く描けるかで系統をまとめる（`ShaderFamilies.Reported`。アバターと着せ替えで共通）：そのまま（lilToon、MToon）、近い（VRChatの標準、Unityの標準）、近似（Poiyomi、Unityちゃんトゥーンシェーダー）、不明。
 
 ### 6.8 口、瞬き、視線、表情
 
@@ -309,6 +318,7 @@ Mesh       :  "Type:Mesh-><メッシュの名前>" + 衝突の番号
 - 表情：表情の`.anim`（SkinnedMeshRendererのBlendShapeの曲線）を候補として並べる。最初の鍵の値の組を、1つの表情とする。`Happy`等への割り当ては、名前から推す（smile、angry、upset、sad、cry、surprise、omg、relax、笑、怒、悲、泣、驚等。`_off`で終わる名前は外す）。同じ表情の候補が複数あれば、合った語の順、短い名前の順に試し、このモデルの形を1つでも動かす最初のものを使う（同じパッケージのほかのアバター用のクリップを避けるため）。利用者が直すのは、セットアップ画面と一緒に作る。
 - 重ね方：各形の値は、プレハブが与える値から、各表情の目標へ、その表情の重みだけ動かし、0〜100に収める（`VrchatAvatarExpressions.Mix`）。クリップは、変えない形にもプレハブと同じ値を書くことが多いため、プレハブの値からの差で重ねる。口と瞬きの目標は100。
 - 見つける：口と瞬きのメッシュ、目の骨は、アバター設定が指すモデルのFile IDで、組み立てたモデルから探す（6.4）。クリップの`path`は、アバターの根からの経路で、モデルが根の下にあるときは先頭のモデルの名前を外して探す。
+- アバター設定がないとき（6.2）は、口と瞬きを、モデルのBlendShapeの名前から推測する（`FaceShapeGuess`。利用者の決定、2026-12-20）。名前は、最後の点より後ろ（FBXの書き出しは、その前に形のまとまりを付ける。`blendShape1.MTH_A`）を、大文字小文字を区別せず、作者が母音の前に付ける頭（`vrc.v_`、`MTH_`、`mouth_`、`口_`等）を除いて比べる。口は、母音の形がいちばん多いメッシュ（2つ以上。a/aa/あ、i/ih/い、u/ou/う、e/ee/え、o/oh/お）。瞬きは、いちばん順位の高い名前（`blink`、`まばたき`、`目閉じ`が先、次に`eye_close`やUnityちゃんの`EYE_DEF_C`のように閉じると名付けた目の形。片目、ウインク、半目の形は選ばない）で、同じ名前を持つすべてのメッシュを閉じる。別のメッシュのまつ毛も目と一緒に閉じるため。目はHumanoidの目の骨で動かす。表情のClipは上と同じく名前で探す（Unityちゃんの`smile1@unitychan`、`angry1@unitychan`）。推測は、利用者が顔の設定で直す。
 - 顔の形の名前が、今の部位ごとの対応（`FacePartProfile`、`avatar.md` 7.4）に合えば、VRMと同じく部位ごとに動かす。
 
 ### 6.9 見た目の記述（MaterialLook）
@@ -341,7 +351,7 @@ public sealed class MaterialLook
 - `AvatarShaderCatalog`（ScriptableObject）が、アプリが持つシェーダーを参照する。参照しておくと、Buildに含まれる（`Shader.Find`だけでは消えることがあるため）。
 - lilToonは、URPで使う種類だけを入れる（不透明、Cutout、半透明、輪郭線つき）。ラメ等の使わない機能は、lilToonの設定で切ってBuildを小さくする。
 - lilToonのBuildの前の最適化（Buildのシーンのマテリアルが使わない機能を切る）は、`LILTOON_DISABLE_OPTIMIZATION`（StandaloneのScripting Define Symbols）で止める。アバターは実行中に読み込むため、最適化が効くと輪郭線やMatCap等がPlayerから消える。機能を減らすときは、`lilToonSetting.json`で決める。
-- 画像は、`.meta`の設定（sRGB、繰り返し、Filter、最大の大きさ）に合わせて読み込む。PNGとJPEGだけを読む。
+- 画像は、`.meta`の設定（sRGB、繰り返し、Filter、最大の大きさ）に合わせて読み込む。PNGとJPEGはUnityが読み、TGA（Unityちゃん等の古いパッケージ）は`TgaImage`が読み込みのThreadで読む：フルカラーとグレー、そのままと連長圧縮、8、24、32ビット、1辺4096ピクセルまで、どの読み取りもファイルの長さと照らして確かめる。PSDは読めないものの一覧に出す。`VrchatLook.IsReadableImage`が、Loaderと報告で共通の1つの一覧である。
 - 実装（2026-11-29、`VrchatMaterialLooks`、`VrchatLook`、`AvatarShaderCatalog`）：
   - lilToonのマテリアルは、シェーダーのGUID（lilToon 2.4.1の`.shader.meta`の値を定数で持つ）から種類（通常、Cutout、半透明、それぞれの輪郭線つき。Lite、1パスと2パスの半透明は近い種類へ）を決め、保存された値（数、色、画像と繰り返し）と描く順（`m_CustomRenderQueue`）をすべてそのまま写す。シェーダーにない値は飛ばす。知らないGUIDのlilToonは、保存された`_TransparentMode`で決め、輪郭線はなしとする（どのマテリアルも輪郭線の値を持つため、値からは分からない）。
   - ほかのシェーダーは、主な画像と色、`_Cutoff`、`_Cull`、発光（画像と色があるとき）だけを写す。描き方（不透明、Cutout、半透明）は、マテリアルの`RenderType`の印、なければ描く順（2450からCutout、3000から半透明）、なければPoiyomiとUnity標準の`_Mode`で決める。描く順だけでは誤る（Sajiのまつ毛は半透明だが、作者が2001に置いている）。作者の描く順は残す。VRChatのToon Litは影なし、Poiyomiは影の強さ0.6、Unityの標準と不明は0.3。
@@ -372,8 +382,18 @@ public sealed class MaterialLook
 - `schemaVersion`は1のまま。知らない項目を残す今の決まり（`avatar.md` 6.3）で、古い版のアプリでも壊れない。古い版のアプリは`format: vrchat`を読めないので、「読み込めないアバター」として出す（勝手に消さない）。
 - `appearance`は、VRMのアバターでも使う。
 - 実装（2026-11-29）：`vrchat.expressions`は、表情の名前の小文字（`happy`等）からクリップの名前へ。空の名前は「使わない」、書いていない表情は名前から推したもの。揺れものの調整`sway`（`softness`、`weight`、どちらも-1〜1、0が作者の設定のまま）を足した。VRMのアバターでも使う。`AvatarService`が、表示中のアバターのProfileを持ち、変えるたびに1秒待ってから書く（`ConfigSaveScheduler`）。アバターを切り替えるときと終了するときに、待っている分を書く。登録を解除するときは書かない。`prefabGuid`、`prefabName`、`hiddenRenderers`、`appearance`はまだ使わない。
-- 揺れの調整の式（純粋関数`SwayTuning.Apply`）：柔らかさは係数2^(1.5×softness)で、硬さを割り、減衰の「残す動き」（1 − drag）に掛ける。重さは、重力に weight × max(硬さ, 0.5) を足す（0より下げない）。VRChat向けアバターは揺れものの結合バッファーへ、VRMはUniVRMの`SetJointLevel`へ書く。
-- 部位ごとの調整（利用者の決定、2026-12-06。例：耳はそのまま、髪だけ柔らかく）：`sway.parts`は、部位の名前ごとに、その部位の`softness`と`weight`を持つ。全体に足し、-1〜1に収める（`SwayTuning.For`）。揺れものの鎖の部位は、最初のボーンの名前から番号と左右を除いたもの（`SwayParts.KeyOf`：`髪1_L`と`髪2_R`は`髪`、`Hair_01_L`は`Hair`、`左耳`は`耳`）で、どの形式でも同じ。名前は作者が付けたもので、翻訳しない。`IAvatarSway.SwayParts`は、モデルの部位をモデルの順に並べる。書かれていない部位と0に戻した部位は全体と同じに揺れ、書き込まない。使っているモデルにない部位も残す（衣装で戻ることがあるため）。`schemaVersion`は1のまま：`parts`のない設定ファイルは前と同じに読め、古い版は知らない項目として残す。
+- 揺れの調整の式（純粋関数`SwayTuning.Apply`）：柔らかさは係数2^(1.5×softness)で、硬さを割り、減衰の「残す動き」（1 − drag）に掛ける。重さは、重力に weight × max(硬さ, 0.5) を足す（0より下げない）。減衰は、調整がなくても0.05より下げない（`SwayTuning.MinDrag`）。減衰のない関節は、一度揺れるといつまでも揺れ続け、減衰0で書き出されたotoha-chanのコートが、立っているだけで最大で秒速0.19 mで揺れ続けた（利用者の依頼、2026-12-23）。0.05はVRoidの値で、ほかの登録済みのアバターの最小、PhysBoneを読むときの最小（`VrchatSpringBones.ToJoint`）と同じである。VRChat向けアバターは揺れものの結合バッファーへ、VRMはUniVRMの`SetJointLevel`へ書く。
+- 部位ごとの調整（利用者の決定、2026-12-06。例：耳はそのまま、髪だけ柔らかく）：`sway.parts`は、部位の名前ごとに、その部位の`softness`と`weight`を持つ。全体に足し、-1〜1に収める（`SwayTuning.For`）。揺れものの鎖の部位は、最初のボーンの名前から番号と左右を除いたもの（`SwayParts.KeyOf`：`髪1_L`と`髪2_R`は`髪`、`Hair_01_L`は`Hair`、`左耳`は`耳`）で、どの形式でも同じ。名前は作者が付けたもので、翻訳しない。ただし胸の鎖（名前に`Bust`、`breast`、`胸`、`おっぱい`等を含み、リボン、フリル、`胸元`等の身に着けるものの名前を含まないもの）は作者の名前で並べず、アプリの部位`SwayParts.Other`（`_other`。画面では「その他」）にまとめる。胸の揺れはセンシティブな話題のため、画面では名前を出さず、探す人だけが調整できる隠し機能とする（利用者の決定、2026-12-23）。`_other`は区切りで始まるため、ボーンの名前から出ることはない。それより前に胸の部位を名前で書いた設定は、読むときに`_other`へ移す（`SwayTuning.Normalized`。その名前はもうどのモデルからも出ないため。複数あれば名前の順で最初のもの、`_other`がすでにあればそれを使う）。`IAvatarSway.SwayParts`は、モデルの部位をモデルの順に並べ、`_other`は最後に置く。書かれていない部位と0に戻した部位は全体と同じに揺れ、書き込まない。使っているモデルにない部位も残す（衣装で戻ることがあるため）。`schemaVersion`は1のまま：`parts`のない設定ファイルは前と同じに読め、古い版は知らない項目として残す。
+- 「その他」の柔らかさ（利用者の確認、2026-12-24：100%でも違いが分からない。その後、急に止まるのが気になる。その後、モーション中の揺れとその後の揺れ返しのつながりが物理的に不自然）：`_other`の部位ごとの柔らかさは、0より上では値を柔らかくせず、見せる揺れを、体の動きに振られる独自のばねとして描き、広げる（`SwayTuning.SwingOf`：1で4倍、`SwayTuning.MaxSwing`。`SwayTuning.RingOf`：見せる揺れが揺れの計算の振れからそのばねへ移った割合。0.25からすべて）。SpringBoneは関節を回すだけで、試したMMDモデルの胸のメッシュはその関節に頂点ごと最大0.6の重みでしか付いていないため、柔らかくしても立っているときに0.5 mm動くだけで、モーション中はかえって小さくなった。
+  - 揺れを計算した後に、その部位の各鎖の最初の関節（親がその部位の関節でないもの）を、見せる振れの向きに回す（`DrawnSway`）。その下の関節は、揺れの計算が置いた回転のまま付いていく（試したVRoidのモデルで、2番目の関節にも独自のばねを持たせると、最初の関節と同じ速さで揺れて、揺れるたびに大きくなった）。振れは、関節が休む向きからの回転で、ワールドでの回転ベクトル。休む向きは、剛さで親の下の元の向きへ、重さで下へ引かれて釣り合う向き（`SwayRest`）。
+  - 体に振られる（`SwayWidening.Moved`、`SwayWidening.Thrown`）：休む向きに伸びた、鎖の長さ（各尾までの長さの和）のてこの先は、体とともに動く。直近のフレームでのその加速度（フレームの実時間で求める）が、振れを加速と逆向きに、ばねが支える分だけ振る（加速度÷（ばねの剛さ×てこの長さ））。そのため胸は、体が動き出すと遅れ、一定の速さで動く間は休み、止まると揺れ続ける。以前は、見せる振れが揺れの計算の振れを追っていた。試したMMDモデルは1フレームごとの抵抗が0.6で、水の中のように体が動く間ずっと尾を引き留めるため、揺れの計算の振れは体の速さに従い、その後に描く揺れ返しは、動く間も止まるときも、体の動きから揺れの1/4周期（140〜260 ms）遅れていた（利用者は、両者がつながらないと感じた）。体に振られるようにすると、ばねに付いた重りの物理どおりに、モーション中は遅れ0 msで動く（相関0.97〜1.00。以前は0.66〜0.79）。
+  - 揺れ返し（`SwayWidening.Rung`）：ばねは1秒に1.5回（`SwayTuning.RingHertz`）揺れて1秒（`SwayTuning.RingSeconds`）で1/10になる。2〜3回揺れ返して約1秒で止まる（利用者の決定、2026-12-24）。1フレームの間は目標が動かないとした厳密な解なので、フレームレートによらず同じに揺れる。1フレームは、揺れの計算と同じく1/20秒までとして数える。振れは90度（`SwayWidening.MaxSwingDegrees`）まで。始まってから最初の2フレームと、てこの先が秒速10 mより速く動いたフレーム（モデルを別の場所に置いた、一度に向きを変えた）は振らず、揺れ返しはそのまま続く。揺れの計算の値（剛さ、抵抗）を変えて揺れ返させると、モデルによって揺れが2〜15倍になったため、値は作者のままとし、見せる姿だけを揺れ返させる。
+  - 広げ方（`SwayWidening.Reach`、`SwayWidening.Envelope`、`SwayWidening.Widening`、`SwayWidening.ShownAngle`）：その瞬間の角度ではなく、揺れが届く大きさで広げる。届く大きさは、ばねが今の動きをすべて使って振れる角度（エネルギーから求める）で、1回の揺れの間は変わらない。大きくなるときはすぐ（0.05秒）、小さくなるときはゆっくり（0.5秒）追う。届く大きさが小さい揺れは倍率どおりに広げ、大きい揺れに足すのは20度（`SwayWidening.MaxExtraDegrees`）まで。見せる角度は50度（`SwayWidening.MaxDegrees`）へなめらかに近づき、超えない。その瞬間の角度で広げた（小さいうちは倍率どおり、40度の上限へ近づける）ときは、ダンスで揺れが8〜15%の時間上限に張り付き、1/10秒で反対側へ移った。1秒に1.5回揺れるばねにはできない速さである。届く大きさで広げると、1回ごとの揺れが丸い形と速さを保つ（上限に張り付くのは0.6%の時間）。
+  - 柔らかさが0と0.25の間では、関節を、揺れの計算が置いた向きと独自のばねが振る向きの間に描く。
+  - 柔らかさ1で最初の関節を測った結果（2026-12-24。以前に描いた振れ→今。試したMMDモデル、試したVRoidのモデルの順）：ダンスでの最大は48→43度、29→41度。歩きは7.5→19度、4.9→16.5度。立って待つモーションは7.5→6.9度、1.5→5.3度。トラッキングの録画は95パーセンタイルで3.1〜3.3→3.0〜4.7度、1.2〜1.7→4.5〜8.2度。放っておいた揺れ返しは1.0〜1.1秒で1/10になる。
+  - 変えるのは見せる姿だけで、次に揺れを計算する前に、各関節を揺れの計算が置いた向きに戻す（`DrawnSway.Restore`）。UniVRMは関節の状態を自分の尾の位置に持つが、読んだ骨（鎖の末端、コライダー）の向きをすべて読んだまま書き戻すため、広げたままにすると、その下の末端が毎フレームさらに回った（試したVRoidのモデルで、立って待つモーションでも鎖の末端が160度回った）。`DrawnSway.Reset`は揺れ返しを初めからやり直す（揺れの計算をやり直すとき、たとえばモデルを別の場所に置いたとき）。
+  - VRMは再生中、UniVRMが全モデルの揺れをLateUpdateの実行順11010で動かすため、その後（実行順11011、`VrmSwayWidener`）で描く。それ以外（unitypackage、MMD、再生していないときのVRM）は揺れを動かした直後に描く。
+  - 0より下（硬く）は他の部位と同じに働き、全体の柔らかさでは広げも揺れ返しもしない。
 - 表情のクリップ：顔の形を動かすクリップをすべて読み、このアバターの形を1つでも動かすものを選択肢にする（`IAvatarExpressionChoices`）。選び直すと形の表を作り直し、使わなくなった形はプレハブの値へ戻す。選べる表情は、トラッキングが動かす喜び・怒り・悲しみ・驚きの4つ。
 
 ### 6.12 サムネイル
@@ -516,8 +536,11 @@ public sealed class MaterialLook
 | `PrefabResolverTests` | EditMode | 入れ子のプレハブと上書きの解き方 |
 | `VrchatSpringBonesTests`、`VrchatMaterialLookTests`、`VrchatConstraintsTests`、`VrchatFaceTests` | EditMode | 値の写し方（純粋関数） |
 | `VrchatAvatarReaderTests`、`VrchatAvatarLoaderTests`、`VrchatReferencePoseTests`、`PrefabModificationsTests` | EditMode | 自作の素材での読み取りと組み立て |
+| `HumanoidPackageAvatarTests` | EditMode | アバター設定のないパッケージ：テスト用の骨組みを展開した人型のプレハブが候補に出て、それ自身のMaterialと、名前で見つけた瞬きで読み込める。変形しない箱だけのプレハブはアバターではない。アバター設定のあるパッケージは、そのアバターだけを出す。Unityちゃんの名前とよくある名前での推測 |
+| `TgaImageTests` | EditMode | フルカラー、上からの連長圧縮、グレー。途中で切れた、カラーマップの、大きすぎる画像は断る |
 | `FbxSceneLoaderTests`、`FbxReaderTests` | EditMode | 自作のFBX（`tests/samples/fbx`）を本Loaderと、Unityの読み込み（一時Folderへ写して`AssetDatabase`で読む）の両方で読み、木と並び、Transform、Rendererの種類、メッシュの名前、Submesh、マテリアル、骨、バインドポーズ、BlendShapeが一致する（許容差つき）。名前の付け直しと並べ替えの純粋関数 |
-| `vv_model_tests` | Native | 同じ場面の2つの座標系のFBXが、Unityの空間で同じになる。壊したFBX（途中で切ったもの、書き換えたもの）で落ちず、失敗を返す |
+| `vv_model_tests` | Native | 同じ場面の2つの座標系のFBXが、Unityの空間で同じになり、そのテイクの取り出しも同じになる（腕の回転、腰の上がり、フレームレート、テイクの長さ）。壊したFBX（途中で切ったもの、書き換えたもの）で落ちず、失敗を返す |
+| `FbxAnimationTests` | EditMode | Managedの側からのアニメーションのAPI：`FbxReader`と同じ節の名前、テイク、取り出し、断ること、破棄の後の使用 |
 | （未実装）`VrchatAvatarFixtureTests` | PlayMode（Explicit） | 開発者のPCにあるアバター（Repositoryの外。決定記録の5体）で、登録から表示まで通る。読めたもの・読めないものの報告を記録する。今は下のFBXの比べと、アプリでの手動の確認で代えている |
 | `VrchatFbxComparisonTests` | EditMode（Explicit） | 開発者のアバターのパッケージ（`VV_VRC_PACKAGES`に`;`区切りで指定）の中のすべてのFBXを、`.meta`ごとUnityに読ませ、本Loaderと上と同じ項目で比べる。2026-11-28に5体（7つのFBX）で一致した（マテリアルは、パッケージのマテリアルへの差し替えがあるため比べない） |
 
@@ -544,7 +567,7 @@ Assets/VirtualVessel/Avatar/
 ├─ Fbx/                         VirtualVessel.Avatar.Fbx（[5]）
 │  └─ Plugins/x86_64/VirtualVessel.Model.Native.dll
 ├─ SpringBones/                 VirtualVessel.Avatar.SpringBones（SpringBoneChains。Mmd/と共通）
-└─ Vrchat/                      VirtualVessel.Avatar.Vrchat（[1][2][3]）
+└─ Vrchat/                      VirtualVessel.Avatar.Vrchat（[1][2][3]。unitypackageからのモーションのUnityPackageMotionsも。アバター詳細設計7.12）
 
 Packages/manifest.json          lilToon 2.4.1（MIT。UPMでGitのTag 2.4.1から入れる。変更しない）
 ProjectSettings/lilToonSetting.json  lilToonの機能の設定

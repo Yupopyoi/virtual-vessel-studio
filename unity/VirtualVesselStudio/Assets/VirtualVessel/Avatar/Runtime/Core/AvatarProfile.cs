@@ -153,6 +153,16 @@ namespace VirtualVessel.Avatar
         }
     }
 
+    /// <summary>What moves the avatar (avatar detailed design 7.12).</summary>
+    public enum AvatarMotion
+    {
+        /// <summary>The person, through tracking.</summary>
+        Tracking,
+
+        /// <summary>The automatic motion, without tracking.</summary>
+        Auto,
+    }
+
     /// <summary>The avatar to use, as written in avatar-settings.json (avatar detailed design 10).</summary>
     public sealed class AvatarSettings
     {
@@ -170,6 +180,9 @@ namespace VirtualVessel.Avatar
 
         /// <summary>How strongly the user's fingers bend the avatar's (avatar detailed design 7.5). The same; files without it read the defaults.</summary>
         public FingerTuning Fingers { get; set; } = new FingerTuning();
+
+        /// <summary>What moves the avatar (avatar detailed design 7.12); files without it read tracking, as before it existed.</summary>
+        public AvatarMotion Motion { get; set; } = AvatarMotion.Tracking;
 
         public AvatarSettings Clone()
         {

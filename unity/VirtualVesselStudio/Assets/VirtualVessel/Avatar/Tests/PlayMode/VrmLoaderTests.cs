@@ -362,6 +362,58 @@ namespace VirtualVessel.Avatar.Tests
         }
 
         [UnityTest]
+        public IEnumerator Sway_WidensTheAppsOwnPart_AfterUniVrmMovesTheSprings([ValueSource(typeof(VrmSamples), nameof(VrmSamples.Names))] string sample)
+        {
+            var plainLoad = new SampleLoad();
+            yield return VrmSamples.Load(sample, plainLoad);
+            var widenedLoad = new SampleLoad();
+            yield return VrmSamples.Load(sample, widenedLoad);
+            using (IAvatarModel plain = plainLoad.Model)
+            using (IAvatarModel widened = widenedLoad.Model)
+            {
+                Assume.That((plain as IAvatarSway)?.SwayParts, Does.Contain(SwayParts.Other), $"{sample} has no part shown as Other.");
+                ((IAvatarSway)plain).SetSway(new SwayTuning());
+                ((IAvatarSway)widened).SetSway(new SwayTuning { Parts = { [SwayParts.Other] = new SwayTuning { Softness = 1f } } });
+                Transform plainJoint = plain.Root.GetComponentsInChildren<Transform>(true).First(t => SwayParts.KeyOf(t.name) == SwayParts.Other);
+                Transform widenedJoint = widened.Root.GetComponentsInChildren<Transform>(true).First(t => t.name == plainJoint.name);
+                Transform[] plainTails = plainJoint.GetComponentsInChildren<Transform>(true).Where(t => t.childCount == 0).ToArray();
+                Transform[] widenedTails = widenedJoint.GetComponentsInChildren<Transform>(true).Where(t => t.childCount == 0).ToArray();
+                Quaternion rest = plainJoint.localRotation;
+
+                // Both lean from side to side alike; a model whose springs hang from its root (hideri-san) does
+                // not sway when only its root moves. While playing, UniVRM runs both models' springs alike in
+                // LateUpdate, which would overwrite a widening done in Apply. The joints are read in the next
+                // frame, before anything moves them again: as the last frame was shown, only one is widened.
+                float swung = 0f;
+                float apart = 0f;
+                float tailsApart = 0f;
+                for (int frame = 0; frame < 60; frame++)
+                {
+                    Quaternion lean = Quaternion.AngleAxis(20f * Mathf.Sin(frame * 0.15f), Vector3.forward);
+                    plain.Rig.SetRotation(AvatarBone.Spine, lean);
+                    widened.Rig.SetRotation(AvatarBone.Spine, lean);
+                    plain.Apply();
+                    widened.Apply();
+                    yield return null;
+                    swung = Mathf.Max(swung, Quaternion.Angle(plainJoint.localRotation, rest));
+                    apart = Mathf.Max(apart, Quaternion.Angle(plainJoint.localRotation, widenedJoint.localRotation));
+                    for (int i = 0; i < plainTails.Length; i++)
+                    {
+                        tailsApart = Mathf.Max(tailsApart, Quaternion.Angle(plainTails[i].localRotation, widenedTails[i].localRotation));
+                    }
+                }
+
+                TestContext.WriteLine($"{sample}: {plainJoint.name} swung {swung:F1}°, the widened one up to {apart:F1}° further, its tails {tailsApart:F2}° apart.");
+                Assert.That(swung, Is.GreaterThan(1f), "the springs moved the joint");
+                Assert.That(apart, Is.GreaterThan(1f), "the widening stayed until the frame was shown");
+
+                // UniVRM writes back a chain's tail as it read it: one left widened turned further every frame, by
+                // over 100° within this test. The two models' tails once differed by 0.6° in a frame here.
+                Assert.That(tailsApart, Is.LessThan(5f), "the tails turn with their widened joints, no further");
+            }
+        }
+
+        [UnityTest]
         public IEnumerator Dispose_LeavesNoObjectsMeshesOrTextures([ValueSource(typeof(VrmSamples), nameof(VrmSamples.Names))] string sample)
         {
             // The first load in a session creates UniVRM's shared objects, which stay; count after them.

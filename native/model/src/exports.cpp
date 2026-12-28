@@ -13,12 +13,28 @@
 #include <cwchar>
 #include <new>
 #include <string>
+#include <vector>
 
 #include <windows.h>
 
 struct vv_model
 {
     vv::model::Model data;
+};
+
+struct vv_model_animation
+{
+    // Kept until freed: every sample evaluates the scene's curves.
+    ufbx_scene* scene = nullptr;
+    double extra_scale = 1.0;
+    vv::model::Model data;
+    std::vector<const ufbx_node*> nodes;
+    std::vector<vv_model_take> takes;
+
+    ~vv_model_animation()
+    {
+        ufbx_free_scene(scene);
+    }
 };
 
 namespace
@@ -40,8 +56,9 @@ namespace
         message[length] = '\0';
     }
 
-    // The options that make ufbx read a file the way Unity's ModelImporter does (detailed design 6.5).
-    ufbx_load_opts LoadOptions(const vv_model_options& options)
+    // The options that make ufbx read a file the way Unity's ModelImporter does (detailed design 6.5). An
+    // animation file is read with its curves and without its geometry.
+    ufbx_load_opts LoadOptions(const vv_model_options& options, bool animation = false)
     {
         const uint64_t limit = options.max_memory_bytes != 0 ? options.max_memory_bytes : kDefaultMemoryLimit;
         ufbx_load_opts opts{};
@@ -50,7 +67,8 @@ namespace
 
         // Avatars need geometry and the bind pose only. External files are never opened: a file from a
         // package must not make the reader touch other paths (detailed design 13).
-        opts.ignore_animation = true;
+        opts.ignore_animation = !animation;
+        opts.ignore_geometry = animation;
         opts.ignore_embedded = true;
         opts.load_external_files = false;
         opts.clean_skin_weights = true;
@@ -207,6 +225,112 @@ extern "C"
         return LoadWith(
             [&](const ufbx_load_opts& opts, ufbx_error& error) { return ufbx_load_memory(data, static_cast<size_t>(size), &opts, &error); },
             options, out_model, message, message_capacity);
+    }
+
+    VV_MODEL_API vv_model_status vv_model_animation_load_memory(
+        const void* data, uint64_t size, const vv_model_options* options, vv_model_animation** out_animation,
+        char* message, int32_t message_capacity)
+    {
+        if (out_animation == nullptr || options == nullptr || (data == nullptr && size != 0))
+        {
+            WriteMessage(message, message_capacity, "data, out_animation, and options must not be null.");
+            return VV_MODEL_INVALID_ARGUMENT;
+        }
+
+        *out_animation = nullptr;
+        const ufbx_load_opts opts = LoadOptions(*options, true);
+        ufbx_error error{};
+        ufbx_scene* scene = ufbx_load_memory(data, static_cast<size_t>(size), &opts, &error);
+        if (scene == nullptr)
+        {
+            char text[512];
+            ufbx_format_error(text, sizeof(text), &error);
+            WriteMessage(message, message_capacity, text);
+            return StatusOf(error);
+        }
+
+        vv_model_animation* animation = nullptr;
+        try
+        {
+            animation = new vv_model_animation();
+            animation->scene = scene;
+            animation->extra_scale = ExtraScale(*options, *scene);
+            animation->nodes = vv::model::BuildNodes(*scene, animation->extra_scale, animation->data);
+            for (size_t i = 0; i < scene->anim_stacks.count; i++)
+            {
+                const ufbx_anim_stack& stack = *scene->anim_stacks.data[i];
+                vv_model_take take{};
+                take.name = animation->data.Intern(stack.name.data, stack.name.length);
+                take.time_begin = stack.time_begin;
+                take.time_end = stack.time_end;
+                animation->takes.push_back(take);
+            }
+        }
+        catch (const std::bad_alloc&)
+        {
+            if (animation == nullptr)
+            {
+                ufbx_free_scene(scene);
+            }
+
+            delete animation;
+            WriteMessage(message, message_capacity, "Ran out of memory while copying the animation.");
+            return VV_MODEL_MEMORY_LIMIT;
+        }
+
+        *out_animation = animation;
+        return VV_MODEL_OK;
+    }
+
+    VV_MODEL_API void vv_model_animation_free(vv_model_animation* animation)
+    {
+        delete animation;
+    }
+
+    VV_MODEL_API int32_t vv_model_animation_node_count(const vv_model_animation* animation)
+    {
+        return animation != nullptr ? static_cast<int32_t>(animation->data.nodes.size()) : 0;
+    }
+
+    VV_MODEL_API const vv_model_node* vv_model_animation_nodes(const vv_model_animation* animation)
+    {
+        return animation != nullptr && !animation->data.nodes.empty() ? animation->data.nodes.data() : nullptr;
+    }
+
+    VV_MODEL_API double vv_model_animation_frame_rate(const vv_model_animation* animation)
+    {
+        return animation != nullptr ? animation->scene->settings.frames_per_second : 0.0;
+    }
+
+    VV_MODEL_API int32_t vv_model_animation_take_count(const vv_model_animation* animation)
+    {
+        return animation != nullptr ? static_cast<int32_t>(animation->takes.size()) : 0;
+    }
+
+    VV_MODEL_API const vv_model_take* vv_model_animation_takes(const vv_model_animation* animation)
+    {
+        return animation != nullptr && !animation->takes.empty() ? animation->takes.data() : nullptr;
+    }
+
+    VV_MODEL_API vv_model_status vv_model_animation_sample(
+        const vv_model_animation* animation, int32_t take, double time, float* rotations, float* positions,
+        int32_t node_count)
+    {
+        if (animation == nullptr || rotations == nullptr || positions == nullptr || take < 0
+            || static_cast<size_t>(take) >= animation->takes.size()
+            || node_count != static_cast<int32_t>(animation->nodes.size()))
+        {
+            return VV_MODEL_INVALID_ARGUMENT;
+        }
+
+        const ufbx_anim* anim = animation->scene->anim_stacks.data[take]->anim;
+        for (size_t i = 0; i < animation->nodes.size(); i++)
+        {
+            const ufbx_transform transform = ufbx_evaluate_transform(anim, animation->nodes[i], time);
+            vv::model::PutTransform(transform, animation->extra_scale, rotations + (i * 4), positions + (i * 3));
+        }
+
+        return VV_MODEL_OK;
     }
 
     VV_MODEL_API void vv_model_free(vv_model* model)

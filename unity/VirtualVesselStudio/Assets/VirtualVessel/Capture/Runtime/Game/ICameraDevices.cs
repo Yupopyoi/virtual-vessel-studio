@@ -83,14 +83,7 @@ namespace VirtualVessel.Capture.Game
                 }
 
                 _texture.Stop();
-                if (UnityEngine.Application.isPlaying)
-                {
-                    UnityEngine.Object.Destroy(_texture);
-                }
-                else
-                {
-                    UnityEngine.Object.DestroyImmediate(_texture);
-                }
+                CaptureObjects.Destroy(_texture);
 
                 _texture = null;
             }

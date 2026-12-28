@@ -422,7 +422,7 @@ namespace VirtualVessel.Avatar.Vrchat
 
         private static Quaternion Rotation(YamlNode node)
         {
-            return node == null ? Quaternion.identity : VrchatReferencePose.Normalized(new Quaternion(Float(node, "x"), Float(node, "y"), Float(node, "z"), Float(node, "w")));
+            return node == null ? Quaternion.identity : QuaternionMath.Normalized(new Quaternion(Float(node, "x"), Float(node, "y"), Float(node, "z"), Float(node, "w")));
         }
 
         private static float Float(YamlNode node, string field)

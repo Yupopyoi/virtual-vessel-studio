@@ -5,6 +5,7 @@ using UniGLTF;
 using UniGLTF.SpringBoneJobs.Blittables;
 using UnityEngine;
 using UniVRM10;
+using VirtualVessel.Avatar.SpringBones;
 
 namespace VirtualVessel.Avatar.Vrm
 {
@@ -25,6 +26,19 @@ namespace VirtualVessel.Avatar.Vrm
         private readonly BlendShapeFaceShapes _faceShapes;
         // Each moving joint with the part its spring belongs to; a joint in two springs keeps the first.
         private readonly (VRM10SpringBoneJoint Joint, string Part)[] _joints;
+
+        // Each joint that has a tail (every one but a spring's last), with its part, its rest pose under its
+        // parent, and the direction to its tail in its own space, for drawing its swing (DrawnSway).
+        private readonly (VRM10SpringBoneJoint Joint, string Part, Quaternion RestLocal, Vector3 Axis)[] _heads;
+
+        // Whether the springs move in Apply (UniVRM's standalone runtime, outside play) rather than later in
+        // UniVRM's service, after which VrmSwayWidener draws them.
+        private readonly bool _springsInApply;
+
+        // The heads whose swing the user's tuning widens and rings for the frame shown, put back where the
+        // springs left them before they run again, and whether the springs have moved since Apply did that.
+        private readonly DrawnSway _drawn = new DrawnSway();
+        private bool _widenPending;
         private SwayTuning _sway = new SwayTuning();
         private int _swayFrames;
 
@@ -49,6 +63,20 @@ namespace VirtualVessel.Avatar.Vrm
                 .Select(g => g.First())
                 .ToArray();
             SwayParts = global::VirtualVessel.Avatar.SwayParts.Of(springs.Select(joints => joints[0].name));
+            _heads = springs
+                .SelectMany(joints => joints.Take(joints.Length - 1).Select((j, i) => (
+                    Joint: j,
+                    Part: global::VirtualVessel.Avatar.SwayParts.KeyOf(joints[0].name),
+                    RestLocal: j.transform.localRotation,
+                    Axis: Quaternion.Inverse(j.transform.rotation) * (joints[i + 1].transform.position - j.transform.position))))
+                .GroupBy(h => h.Joint)
+                .Select(g => g.First())
+                .ToArray();
+            _springsInApply = runtime.SpringBone is Vrm10FastSpringboneRuntimeStandalone;
+            if (!_springsInApply && _heads.Length > 0)
+            {
+                _instance.gameObject.AddComponent<VrmSwayWidener>().Drive(this);
+            }
 
             // Before anything poses it, while the meshes and the rig are in the reference pose.
             BodyShape = MeasureBody();
@@ -103,6 +131,7 @@ namespace VirtualVessel.Avatar.Vrm
                 return;
             }
 
+            _drawn.Restore();
             _rig.Apply();
             _instance.Runtime.Process();
             if (_swayFrames > 0)
@@ -110,12 +139,35 @@ namespace VirtualVessel.Avatar.Vrm
                 _swayFrames--;
                 foreach ((VRM10SpringBoneJoint joint, string part) in _joints)
                 {
-                    _instance.Runtime.SpringBone.SetJointLevel(joint.transform, Tuned(joint.Blittable, _sway.For(part)));
+                    _instance.Runtime.SpringBone.SetJointLevel(joint.transform, SpringBoneChains.Tuned(joint.Blittable, _sway.For(part)));
                 }
+            }
+
+            _widenPending = true;
+            if (_springsInApply)
+            {
+                WidenSway();
             }
 
             // After UniVRM, which sets the shapes its expressions use, so the face parts win.
             _faceShapes?.Apply();
+        }
+
+        /// <summary>
+        /// Draws the swing the user's tuning asks for, widened and ringing, right after the springs have moved
+        /// the joints; once for each <see cref="Apply"/>, which first puts the joints back where the springs
+        /// left them.
+        /// </summary>
+        internal void WidenSway()
+        {
+            if (_instance == null || !_widenPending)
+            {
+                return;
+            }
+
+            _widenPending = false;
+
+            _drawn.Draw(Time.deltaTime);
         }
 
         public bool HasSway => _joints.Length > 0;
@@ -126,25 +178,7 @@ namespace VirtualVessel.Avatar.Vrm
         {
             _sway = SwayTuning.Normalized(tuning);
             _swayFrames = TuningFrames;
-        }
-
-        /// <summary>
-        /// A joint's values as its VRM file gives them, changed by the user's tuning; the angle limits and
-        /// radius stay. The same as the VRChat avatar's (the math is <see cref="SwayTuning.Apply"/>). Pure.
-        /// </summary>
-        internal static BlittableJointMutable Tuned(BlittableJointMutable joint, SwayTuning tuning)
-        {
-            (float stiffness, float drag, float gravity) = SwayTuning.Apply(joint.stiffnessForce, joint.dragForce, joint.gravityPower, tuning);
-            return new BlittableJointMutable(
-                stiffnessForce: stiffness,
-                gravityPower: gravity,
-                gravityDir: joint.gravityDir,
-                dragForce: drag,
-                radius: joint.radius,
-                angleLimitType: (float)joint.anglelimitType,
-                angleLimit1: joint.anglelimit1,
-                angleLimit2: joint.anglelimit2,
-                angleLimitOffset: joint.anglelimitOffset);
+            _drawn.Set(DrawnSway.JointsOf(_heads.Select(h => (h.Joint.transform, h.Joint.Blittable, h.Part, h.RestLocal, h.Axis)), _sway));
         }
 
         public void Dispose()

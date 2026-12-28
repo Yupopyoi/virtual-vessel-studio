@@ -145,6 +145,7 @@ namespace VirtualVessel.Application.Tests
                     "Tracking Optional [Logging,Capture]",
                     "TrackingRecordings Optional [Logging,Tracking]",
                     "Avatar Optional [Logging,Video,Stage]",
+                    "BuiltInMotions Optional [Logging,Avatar]",
                     "DesktopMascot Optional [Logging,Video,Stage,Avatar]",
                     "UI Optional [Logging]")));
             }

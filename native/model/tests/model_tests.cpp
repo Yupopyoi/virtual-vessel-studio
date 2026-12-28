@@ -335,6 +335,127 @@ namespace
         std::printf("Broken input: %d loaded, %d refused, none crashed.\n", loaded, refused);
         Check(refused > 0, "some broken files are refused");
     }
+
+    // World poses from local rotations (4 per node) and positions (3 per node) under the given parents.
+    std::vector<Pose> WorldPoses(const vv_model_node* nodes, const float* rotations, const float* positions, size_t count)
+    {
+        std::vector<Pose> poses(count);
+        for (size_t i = 0; i < count; i++)
+        {
+            const Pose local{ { positions[i * 3], positions[i * 3 + 1], positions[i * 3 + 2] },
+                { rotations[i * 4], rotations[i * 4 + 1], rotations[i * 4 + 2], rotations[i * 4 + 3] } };
+            const int parent = nodes[i].parent;
+            poses[i] = parent < 0 ? local : Pose{ poses[parent].Apply(local.position), Multiply(poses[parent].rotation, local.rotation) };
+        }
+
+        return poses;
+    }
+
+    Quat Inverse(const Quat& q)
+    {
+        return { -q.x, -q.y, -q.z, q.w };
+    }
+
+    // Float rotations put about 0.05 degrees of noise into an angle near zero, which acos magnifies.
+    double AngleDegrees(const Quat& a, const Quat& b)
+    {
+        const double dot = std::fabs(a.x * b.x + a.y * b.y + a.z * b.z + a.w * b.w);
+        return 2.0 * std::acos(std::fmin(1.0, dot)) * 180.0 / 3.14159265358979323846;
+    }
+
+    // The take of the test files (make_test_fbx.py): UpperArm.L turns from -30 to 60 degrees and Hips rises
+    // from 100 to 110 cm over one second. Sampled poses must match in both coordinate systems.
+    struct Sampled
+    {
+        std::vector<Pose> start;
+        std::vector<Pose> middle;
+    };
+
+    Sampled Animation(const std::string& path)
+    {
+        Sampled result;
+        const std::vector<char> file = Read(path);
+        const vv_model_options options{ 0, 1.0, 1 };
+        vv_model_animation* animation = nullptr;
+        char message[256] = {};
+        const vv_model_status status = vv_model_animation_load_memory(file.data(), file.size(), &options, &animation, message, sizeof(message));
+        Check(status == VV_MODEL_OK, path + " loads as an animation (" + message + ")");
+        if (animation == nullptr)
+        {
+            return result;
+        }
+
+        const int count = vv_model_animation_node_count(animation);
+        const vv_model_node* nodes = vv_model_animation_nodes(animation);
+        vv_model* model = Load(path);
+        Check(model != nullptr && count == vv_model_node_count(model), path + ": the animation has the model's nodes");
+        for (int i = 0; model != nullptr && i < count && i < vv_model_node_count(model); i++)
+        {
+            Check(std::strcmp(nodes[i].name, vv_model_nodes(model)[i].name) == 0 && nodes[i].parent == vv_model_nodes(model)[i].parent,
+                path + ": animation node " + std::to_string(i) + " is the model's");
+        }
+
+        vv_model_free(model);
+        Check(std::fabs(vv_model_animation_frame_rate(animation) - 30.0) < 1e-9, path + ": 30 frames a second");
+        Check(vv_model_animation_take_count(animation) == 1, path + ": one take");
+        if (vv_model_animation_take_count(animation) == 1)
+        {
+            const vv_model_take& take = vv_model_animation_takes(animation)[0];
+            Check(std::strcmp(take.name, "Take 001") == 0, path + ": the take's name");
+            Check(std::fabs(take.time_end - take.time_begin - 1.0) < 1e-6, path + ": the take lasts a second");
+        }
+
+        std::vector<float> rotations(static_cast<size_t>(count) * 4);
+        std::vector<float> positions(static_cast<size_t>(count) * 3);
+        Check(vv_model_animation_sample(animation, 0, 0.0, rotations.data(), positions.data(), count) == VV_MODEL_OK, path + ": samples");
+        result.start = WorldPoses(nodes, rotations.data(), positions.data(), count);
+        vv_model_animation_sample(animation, 0, 0.5, rotations.data(), positions.data(), count);
+        result.middle = WorldPoses(nodes, rotations.data(), positions.data(), count);
+
+        Check(vv_model_animation_sample(animation, 1, 0.0, rotations.data(), positions.data(), count) == VV_MODEL_INVALID_ARGUMENT, path + ": no second take");
+        Check(vv_model_animation_sample(animation, 0, 0.0, rotations.data(), positions.data(), count + 1) == VV_MODEL_INVALID_ARGUMENT,
+            path + ": the node count must match");
+        vv_model_animation_free(animation);
+        return result;
+    }
+
+    void Animations(const std::string& folder)
+    {
+        const Sampled yup = Animation(folder + "/test-rig-yup-cm.fbx");
+        const Sampled zup = Animation(folder + "/test-rig-zup-m.fbx");
+        if (yup.start.empty() || zup.start.empty() || yup.start.size() != zup.start.size())
+        {
+            Check(false, "both test files sample");
+            return;
+        }
+
+        vv_model* model = Load(folder + "/test-rig-yup-cm.fbx");
+        const int hips = Find(model, "Hips");
+        const int arm = Find(model, "UpperArm.L");
+        const std::vector<Pose> rest = WorldPoses(model);
+        vv_model_free(model);
+
+        for (size_t i = 0; i < yup.start.size(); i++)
+        {
+            Check(Near(yup.middle[i].position, zup.middle[i].position), "node " + std::to_string(i) + " is at the same place in both files: "
+                + Text(yup.middle[i].position) + " and " + Text(zup.middle[i].position));
+            // The files' roots differ by their axis conversion, so what must match is how far each node turned.
+            const Quat yupTurn = Multiply(yup.middle[i].rotation, Inverse(yup.start[i].rotation));
+            const Quat zupTurn = Multiply(zup.middle[i].rotation, Inverse(zup.start[i].rotation));
+            Check(AngleDegrees(yupTurn, zupTurn) < 0.1, "node " + std::to_string(i) + " turns the same in both files");
+            Check(Near(yup.start[i].position, rest[i].position) && AngleDegrees(yup.start[i].rotation, rest[i].rotation) < 0.1,
+                "node " + std::to_string(i) + " starts the take at rest");
+        }
+
+        Check(std::fabs(yup.middle[hips].position.y - 1.05) < 1e-4, "the hips rise to 1.05 m halfway: " + Text(yup.middle[hips].position));
+        Check(std::fabs(AngleDegrees(yup.middle[arm].rotation, rest[arm].rotation) - 45.0) < 0.1, "the arm turns 45 degrees halfway");
+
+        const char garbage[] = "This is not an FBX file at all.";
+        const vv_model_options options{ 0, 1.0, 1 };
+        vv_model_animation* animation = nullptr;
+        Check(vv_model_animation_load_memory(garbage, sizeof(garbage), &options, &animation, nullptr, 0) == VV_MODEL_UNREADABLE && animation == nullptr,
+            "an animation file that is not FBX");
+    }
 }
 
 int main(int argc, char** argv)
@@ -351,6 +472,7 @@ int main(int argc, char** argv)
     Scene(folder + "/test-rig-zup-m.fbx");
     Scales(folder);
     Failures(folder);
+    Animations(folder);
 
     if (s_failures != 0)
     {

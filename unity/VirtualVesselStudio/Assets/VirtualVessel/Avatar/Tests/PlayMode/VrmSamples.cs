@@ -7,6 +7,8 @@ using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
 using NUnit.Framework;
+using VirtualVessel.Avatar.Mmd;
+using VirtualVessel.Avatar.Vrchat;
 using VirtualVessel.Avatar.Vrm;
 
 namespace VirtualVessel.Avatar.Tests
@@ -40,13 +42,22 @@ namespace VirtualVessel.Avatar.Tests
             return Directory.Exists(beside) ? beside : Path.GetFullPath(Path.Combine(Directory.GetCurrentDirectory(), "..", "..", "tests", "samples"));
         }
 
-        /// <summary>Loads <paramref name="sample"/> with UniVRM over frames, timing it into <paramref name="result"/>.</summary>
+        /// <summary>
+        /// Loads <paramref name="sample"/> over frames, timing it into <paramref name="result"/>: a unitypackage with the
+        /// package loader (its first avatar), a zip with the MMD loader, anything else with UniVRM. A full path loads
+        /// a model kept elsewhere, such as the developer's own, which never goes into the repository.
+        /// </summary>
         public static IEnumerator Load(string sample, SampleLoad result)
         {
             string path = Path.Combine(Folder(), sample);
             Assume.That(File.Exists(path), Is.True, $"No sample models in {Folder()}.");
             var watch = Stopwatch.StartNew();
-            Task<IAvatarModel> task = new VrmAvatarLoader().LoadAsync(path, CancellationToken.None);
+            string extension = Path.GetExtension(path);
+            Task<IAvatarModel> task = string.Equals(extension, ".unitypackage", StringComparison.OrdinalIgnoreCase)
+                ? new VrchatAvatarLoader().LoadAsync(path, CancellationToken.None)
+                : string.Equals(extension, ".zip", StringComparison.OrdinalIgnoreCase)
+                    ? new MmdAvatarLoader().LoadAsync(path, CancellationToken.None)
+                    : new VrmAvatarLoader().LoadAsync(path, CancellationToken.None);
             double last = 0;
             while (!task.IsCompleted && watch.Elapsed.TotalSeconds < TimeoutSeconds)
             {

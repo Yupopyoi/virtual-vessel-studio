@@ -425,6 +425,32 @@
     color: var(--vv-color-text-2);
 }
 
+/* A motion of the automatic motion: its name, the on-or-off switch, and removing it, as an outfit's row. */
+.vv-avatar-motions__row {
+    flex-direction: row;
+    align-items: center;
+    flex-wrap: wrap;
+    padding: var(--vv-space-xs) 0;
+}
+
+.vv-avatar-motions__name {
+    flex-grow: 1;
+    flex-shrink: 1;
+    white-space: normal;
+    color: var(--vv-color-text);
+    margin-right: var(--vv-space-s);
+}
+
+.vv-avatar-motions__row > .vv-switch {
+    margin-right: var(--vv-space-s);
+}
+
+/* Reading a motion file: a chip of its own width under the title row. */
+.vv-avatar-motions > .vv-chip {
+    align-self: flex-start;
+    margin: var(--vv-space-xs) 0;
+}
+
 /* A mesh of the avatar in use: its name, then the switch at the right (setup.md 5). */
 .vv-avatar-look__mesh {
     flex-direction: row;

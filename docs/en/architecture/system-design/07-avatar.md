@@ -286,7 +286,7 @@ The loader (one `IAvatarLoader`) is divided into the following layers.
 ```text
 [1] VRChat avatar loader (IAvatarLoader)  ... knows only the order in which [2]-[5] are combined
 [2] VRChat interpretation    ... turns the VRChat avatar descriptor, PhysBones, and constraints into this system's form
-[3] Shader interpretation    ... one per shader (lilToon, Poiyomi, VRChat standard); produces the appearance description (7.15)
+[3] Shader interpretation    ... one per shader (lilToon, Poiyomi, VRChat standard, Unity-chan Toon Shader); produces the appearance description (7.15)
 [4] Unity asset reading      ... unitypackage extraction, Unity text-format settings, the IDs settings use to point at bones
 [5] FBX loading              ... shape and skeleton; shared with FBX avatars
 ```
@@ -294,6 +294,7 @@ The loader (one `IAvatarLoader`) is divided into the following layers.
 - Only [2] knows the names and meanings of VRChat components. [4] knows neither VRChat nor shaders. A new shader is added to [3]; another platform that distributes unitypackages is added to [1] and [2].
 - What is read: shape and skeleton, the human bone mapping (Humanoid), mouth shapes and blinks, expression candidates, secondary motion, material values, and textures.
 - Secondary motion (PhysBone) values are mapped to VRM secondary motion (SpringBone) values and run by the same mechanism as VRM.
+- A unitypackage without avatar settings (Unity-chan's and others whose prefabs only show a Humanoid model) is read by the same loader. Such prefabs are looked for only when the package has no avatar settings. The mouth and blinks are guessed from the shapes' names, and the user corrects them in the face settings (user's decision, 2026-12-20).
 - Not read (first version): VRChat menu gimmicks and Contacts. Scripts and DLLs inside the package are neither read nor executed.
 - Separately sold outfits (the user's decision, 2026-12-03): outfits dressed with Modular Avatar, and outfits whose bone names match the avatar, are put on a registered avatar. Modular Avatar's settings are read as values (only [2] knows their meaning), turned into the system's own description of how to dress, and then assembled. Modular Avatar's code is neither used nor executed. Menus, animations, and conditional reactions are not read. Details are in the detailed design `avatar-outfits.md`.
 - A unitypackage is treated as untrusted input. Extraction refuses paths that leave the folder and oversized content, and has size limits.
@@ -317,7 +318,7 @@ Models handed out for MMD (MikuMikuDance) are loaded inside the application only
   - Look: as in MMD, the toon (the image that sets the shadow color) decides the shadow. Materials without a toon get no shadow (MMD's white toon). Materials with the model's own toon take the color of the toon's shadow side.
   - IK stays on. Some models move parts such as sleeves with IK bones.
 - Swaying parts (rigid bodies and joints) are mapped to VRM secondary motion (SpringBone) values and run by the same mechanism as VRM and unitypackage avatars, with the user's sway tuning (user's decision, 2026-12-06). Unity MMD Tools' physics (Bullet) is not used.
-- Not read (first version): motions (VMD), defaults of a model's own morphs (such as hiding cheek lines), material morphs, and sphere maps (gloss images).
+- Not read (first version): defaults of a model's own morphs (such as hiding cheek lines), material morphs, and sphere maps (gloss images). Motions (VMD) are read apart from models, by the automatic motion (7.16).
 - The zip is treated as untrusted input. Extraction refuses paths that leave the folder and has size limits.
 - A PMX file states no conditions of use. At registration, the list of what can be read and the names of files that look like terms (readme and so on) are shown, with a reminder to check the author's terms (as for a unitypackage). Whether the model may be used is the user's judgment.
 
@@ -1191,3 +1192,22 @@ The avatar's appearance (for each material, which shader draws it and its main v
 Shaders differ per author, and some cannot be reproduced exactly in this system's URP (Poiyomi is made for the Built-in Render Pipeline). Trying to settle the appearance during import would make import complex, and users could not fix it when it does not match.
 
 Separating appearance and allowing later changes keeps import to reading only, and lets users adjust the look themselves when reproduction falls short. The same mechanism also serves VRM and FBX avatars.
+
+---
+
+## 7.16 The Automatic Motion
+
+Without tracking, the avatar moves by motions the user imported (user's decision, 2026-12-19; mainly for the desktop mascot).
+
+- What moves the avatar is an app-wide setting: "Tracking" or "Automatic". While Automatic, the camera and tracking stop. Avatar and Tracking do not know each other; the app's composition connects them.
+- Motions are MMD motions (VMD), VRM animations (VRMA, added on 2026-12-20), and the humanoid animations of a unitypackage (FBX, added on 2026-12-20). The user adds such a file, a zip with them, or a unitypackage, which is copied into the Data Root's `Motions/`; a unitypackage's animations are converted to VRM animations when added. Motions are shared by every avatar. Motion files do not state their conditions of use, so before adding the user is told to check the author's terms, with the names of readme files and the like in the zip or package.
+- A reader per format turns a motion into a format-independent form (each bone's rotation, the hips' place, the ankles' targets, and the face's shapes over time). VMD is parsed by Unity MMD Tools and VRMA's JSON by UniVRM, whose types stay inside the readers (3.5). A unitypackage's FBX animations are read by the model plugin that reads FBX avatars (ufbx), turned from the reference pose in the package's import settings into this system's, and kept as VRM animations. A file's format is told by its contents, not its name. The A pose of MMD's usual models is turned into this system's reference T pose, and the motion is then applied by the same mechanism to avatars of every format (VRM, unitypackage, MMD).
+- Places are scaled to the avatar's height (to its hips' height for a motion that knows its own), and movement plays as it is. When the motion has ankle targets (VMD's leg IK), the legs bend their knees to reach them. Of the face, only names whose meaning is known become the avatar's expressions, through the same shapes as a tracked face.
+- A random motion among those in use plays to its end and blends smoothly into the next, starting where the body stands rather than where the motion was made to stand. Between motions, and with none imported, the app's own standing idle (weight shift, breathing, looking about) plays.
+- Motion files are treated as untrusted input: sizes and counts have limits, and counts are checked against the file's length before parsing.
+
+### Rationale
+
+Moving the upper body by a made-up observation and drawing full-body poses by hand were both tried; both looked mechanical, and crafting them further showed little promise (user's check). Imported motions made by people give natural full-body movement, as many as there are makers. MMD motions are widely distributed and can be read by Unity MMD Tools, already used for MMD models, so no new external component is added.
+
+Turning motions into a format-independent form before applying them avoids building every combination of avatar format and motion format, as for tracking. Another format later needs only one more reader. VRMA was the first: UniVRM, already used for VRM, reads it, so no new external component is added. Few of the VMDs distributed are free to use, so VRM animations were made usable too (user's decision, 2026-12-20). Animations for Unity, such as Unity-chan's, come as unitypackages of FBX files; they are converted once on adding to VRM animations, so playing needs only the readers above and the FBX reader already used for avatars is the only part added (user's decision, 2026-12-20).

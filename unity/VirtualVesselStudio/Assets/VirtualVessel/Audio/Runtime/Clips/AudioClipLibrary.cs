@@ -6,6 +6,7 @@ using System.Threading;
 using System.Threading.Tasks;
 using VirtualVessel.Core.Time;
 using VirtualVessel.ProjectData.Config;
+using VirtualVessel.ProjectData.DataRoot;
 using VirtualVessel.ProjectData.Records;
 
 namespace VirtualVessel.Audio.Clips
@@ -355,7 +356,7 @@ namespace VirtualVessel.Audio.Clips
         /// <summary>A registration's kind from its ID, or null for what is not one (no path in it). Pure.</summary>
         public static AudioClipKind? KindOf(string id)
         {
-            if (string.IsNullOrEmpty(id) || id.IndexOfAny(Path.GetInvalidFileNameChars()) >= 0 || id.EndsWith(".part", StringComparison.Ordinal))
+            if (!FileNames.IsPlainName(id) || id.EndsWith(".part", StringComparison.Ordinal))
             {
                 return null;
             }
