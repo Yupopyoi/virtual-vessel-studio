@@ -23,6 +23,32 @@ namespace VirtualVessel.Avatar
         /// </summary>
         public const float MinDrag = 0.05f;
 
+        /// <summary>
+        /// How many times as wide <see cref="SwayParts.Other"/> swings at its own softness 1. Its joints only
+        /// turn, and on the registered MMD model the user tried, the mesh follows them at most halfway (each
+        /// vertex's weight on them is 0.6 at most), so softening them showed nothing: at 1 the chest moved
+        /// 0.5 mm standing and less than before in a motion (2026-12-24, the user found no difference).
+        /// Widening keeps the springs as the model author made them and makes the swing larger as drawn.
+        /// </summary>
+        public const float MaxSwing = 4f;
+
+        /// <summary>
+        /// How long the swing of <see cref="SwayParts.Other"/> as drawn rings until it is a tenth as wide, and
+        /// how fast. The user found the breasts stopping at once (2026-12-24): the MMD model's drag of 0.6 takes
+        /// a third of a swing every frame, so a swing was gone in 0.08 s. They chose about a second with two or
+        /// three rebounds. The swing as drawn is a spring of its own thrown by the body's movement; the springs
+        /// keep the author's values, as ringing them made a swing two to fifteen times as wide, depending on the
+        /// model.
+        /// </summary>
+        public const float RingSeconds = 1f;
+
+        /// <inheritdoc cref="RingSeconds"/>
+        public const float RingHertz = 1.5f;
+
+        // From this own softness of Other on, its swing as drawn is its own spring's only; below, it goes over
+        // from the springs' as the softness rises, so a little softness does not change the swing at once.
+        private const float FullRingSoftness = 0.25f;
+
         // At the ends the softness multiplies or divides the motion by about 2.8 (2^1.5).
         private const float SoftnessOctaves = 1.5f;
 
@@ -54,6 +80,8 @@ namespace VirtualVessel.Avatar
         public static SwayTuning Normalized(SwayTuning tuning)
         {
             var parts = new Dictionary<string, SwayTuning>();
+            string moved = null;
+            SwayTuning movedPart = null;
             foreach (KeyValuePair<string, SwayTuning> pair in tuning?.Parts ?? new Dictionary<string, SwayTuning>())
             {
                 if (string.IsNullOrEmpty(pair.Key) || pair.Value == null)
@@ -62,10 +90,31 @@ namespace VirtualVessel.Avatar
                 }
 
                 var part = new SwayTuning { Softness = Clamp(pair.Value.Softness), Weight = Clamp(pair.Value.Weight) };
-                if (!part.IsNeutral)
+                if (part.IsNeutral)
                 {
-                    parts[pair.Key] = part;
+                    continue;
                 }
+
+                // A part named after the breasts, written before they went into SwayParts.Other (2026-12-23),
+                // moves there, as no model gives that name any more: of several, the first by name, and none
+                // over a change already made to Other.
+                if (pair.Key != SwayParts.Other && SwayParts.KeyOf(pair.Key) == SwayParts.Other)
+                {
+                    if (moved == null || string.CompareOrdinal(pair.Key, moved) < 0)
+                    {
+                        moved = pair.Key;
+                        movedPart = part;
+                    }
+
+                    continue;
+                }
+
+                parts[pair.Key] = part;
+            }
+
+            if (movedPart != null && !parts.ContainsKey(SwayParts.Other))
+            {
+                parts[SwayParts.Other] = movedPart;
             }
 
             return new SwayTuning
@@ -76,15 +125,45 @@ namespace VirtualVessel.Avatar
             };
         }
 
-        /// <summary>The change for the joints of <paramref name="part"/>: the whole plus the part's own, within range. Pure.</summary>
+        /// <summary>
+        /// The change for the joints' values of <paramref name="part"/>: the whole plus the part's own, within
+        /// range. The own softness of <see cref="SwayParts.Other"/> above 0 widens its swing instead
+        /// (<see cref="SwingOf"/>), so it is left out here. Pure.
+        /// </summary>
         public SwayTuning For(string part)
         {
             SwayTuning own = part != null && Parts != null && Parts.TryGetValue(part, out SwayTuning found) ? found : null;
+            float ownSoftness = Clamp(own?.Softness ?? 0f);
+            if (part == SwayParts.Other)
+            {
+                ownSoftness = Mathf.Min(ownSoftness, 0f);
+            }
+
             return new SwayTuning
             {
-                Softness = Clamp(Clamp(Softness) + Clamp(own?.Softness ?? 0f)),
+                Softness = Clamp(Clamp(Softness) + ownSoftness),
                 Weight = Clamp(Clamp(Weight) + Clamp(own?.Weight ?? 0f)),
             };
+        }
+
+        /// <summary>
+        /// How many times as wide the joints of <paramref name="part"/> swing from where they rest: 1, but for
+        /// <see cref="SwayParts.Other"/>, whose own softness above 0 widens its swing up to <see cref="MaxSwing"/>
+        /// times at 1. Pure.
+        /// </summary>
+        public float SwingOf(string part)
+        {
+            return part == SwayParts.Other ? 1f + ((MaxSwing - 1f) * Mathf.Max(0f, PartOf(part).Softness)) : 1f;
+        }
+
+        /// <summary>
+        /// How far the swing of the joints of <paramref name="part"/> as drawn has gone from the springs' over to
+        /// a spring of its own (<see cref="RingSeconds"/>): 0, but for <see cref="SwayParts.Other"/>, whose own
+        /// softness above 0 takes it there, all of it from a quarter. Pure.
+        /// </summary>
+        public float RingOf(string part)
+        {
+            return part == SwayParts.Other ? Mathf.Clamp01(PartOf(part).Softness / FullRingSoftness) : 0f;
         }
 
         /// <summary>The part's own change, neutral when it has none. Pure.</summary>

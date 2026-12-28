@@ -38,12 +38,19 @@ namespace VirtualVessel.Avatar.SpringBones
         // Each moving joint with the values the format gave, which the user's tuning starts from, and the
         // part its chain belongs to.
         private readonly (Transform Joint, BlittableJointMutable Values, string Part)[] _joints;
+
+        // Each of _joints' rest pose under its parent and the direction to its tail in its own space, for
+        // drawing its swing (DrawnSway).
+        private readonly (Quaternion RestLocal, Vector3 Axis)[] _rests;
         private readonly HashSet<Transform> _moving;
         private readonly Panel[] _panels;
         private readonly Transform _root;
         private Vector3 _lastPosition;
         private Quaternion _lastRotation;
         private bool _placed;
+
+        // The joints whose swing the user's tuning widens and rings for the frame shown.
+        private readonly DrawnSway _drawn = new DrawnSway();
         private SwayTuning _tuning = new SwayTuning();
         private bool _tuningPending;
 
@@ -59,6 +66,9 @@ namespace VirtualVessel.Avatar.SpringBones
             SpringCount = springs.Length;
             _joints = springs
                 .SelectMany(s => s.joints.Take(s.joints.Length - 1).Select(j => (j.Transform, j.Joint, SwayParts.KeyOf(PartName(s)))))
+                .ToArray();
+            _rests = springs
+                .SelectMany(s => s.joints.Take(s.joints.Length - 1).Select((j, i) => (j.DefaultLocalRotation, AxisOf(j.Transform, s.joints[i + 1].Transform))))
                 .ToArray();
             Parts = SwayParts.Of(springs.Where(s => s.joints.Length > 1).Select(PartName));
             _moving = new HashSet<Transform>(_joints.Select(j => j.Joint));
@@ -96,6 +106,7 @@ namespace VirtualVessel.Avatar.SpringBones
         public void SetSway(SwayTuning tuning)
         {
             _tuning = SwayTuning.Normalized(tuning);
+            _drawn.Set(DrawnSway.JointsOf(_joints.Select((j, i) => (j.Joint, j.Values, j.Part, _rests[i].RestLocal, _rests[i].Axis)), _tuning));
             _tuningPending = true;
         }
 
@@ -123,12 +134,15 @@ namespace VirtualVessel.Avatar.SpringBones
                 return;
             }
 
+            _drawn.Restore();
+
             if (_root != null)
             {
                 bool jumped = _placed && Jumped(_lastPosition, _lastRotation, _root.position, _root.rotation);
                 if (jumped)
                 {
                     _combiner.InitializeJointsLocalRotation(_buffer);
+                    _drawn.Reset();
                 }
 
                 _lastPosition = _root.position;
@@ -155,6 +169,15 @@ namespace VirtualVessel.Avatar.SpringBones
 
                 _tuningPending = false;
             }
+
+            // The body's movement over the whole frame throws the swing as drawn; it caps its own step.
+            _drawn.Draw(deltaTime);
+        }
+
+        // The direction from a joint to its tail in the joint's own space, read in any pose.
+        private static Vector3 AxisOf(Transform joint, Transform tail)
+        {
+            return joint != null && tail != null ? Quaternion.Inverse(joint.rotation) * (tail.position - joint.position) : Vector3.zero;
         }
 
         // Turns each panel's joint until the panel's points are out of its chain's colliders as far as at rest. The

@@ -1132,6 +1132,7 @@
         "setup.avatar.sway.weight.help": "右にするほど、下へ垂れやすくなります。",
         "setup.avatar.sway.part": "部位",
         "setup.avatar.sway.part.help": "部位ごとに揺れ方を調整します。各部位の名前は、モデルの作者がボーンに付けた名前です。",
+        "setup.avatar.sway.part.other": "その他",
         "setup.avatar.sway.part.softness.help": "選んだ部位のみ、全体の柔らかさに加えます。右にするほど揺れやすく、左にするほど硬くなります。",
         "setup.avatar.sway.part.weight.help": "選んだ部位のみ、全体の重さに加えます。右にするほど下へ垂れやすくなります。",
         "setup.avatar.sway.part.reset": "部位ごとの変更を戻す",
