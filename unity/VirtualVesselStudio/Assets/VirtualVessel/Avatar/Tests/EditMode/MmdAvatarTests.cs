@@ -44,6 +44,43 @@ namespace VirtualVessel.Avatar.Tests
         }
 
         [Test]
+        public void ConstraintsThatTakeNothing_AreChosen_AndOtherBonesAreNot()
+        {
+            var made = new List<GameObject>();
+            MMDBoneTransform Bone(string name)
+            {
+                var o = new GameObject(name);
+                made.Add(o);
+                return o.AddComponent<MMDBoneTransform>();
+            }
+
+            try
+            {
+                MMDBoneTransform ankle = Bone("右足首");
+                MMDBoneTransform toes = Bone("右つま先");
+                toes.rotationConstraint = true;
+                toes.constraintTarget = ankle;
+                toes.constraintInfluence = 0f;
+                MMDBoneTransform eye = Bone("右目");
+                eye.rotationConstraint = true;
+                eye.constraintTarget = Bone("両目");
+                eye.constraintInfluence = 0.5f;
+                MMDBoneTransform leg = Bone("右足D");
+                leg.translationConstraint = true;
+                leg.constraintInfluence = 1f;
+                MMDBoneTransform plain = Bone("センター");
+
+                IReadOnlyList<MMDBoneTransform> chosen = MmdAvatarModel.IdleConstraints(new[] { toes, eye, leg, plain, ankle, null });
+
+                Assert.That(chosen, Is.EqualTo(new[] { toes, leg }), "A share of 0, or no bone to follow, takes nothing.");
+            }
+            finally
+            {
+                made.ForEach(Object.DestroyImmediate);
+            }
+        }
+
+        [Test]
         public void TheFullModel_IsChosenOverTheLightOne_AndReadmesAreTerms()
         {
             MmdPackageContents contents = MmdPackage.Describe(new[]

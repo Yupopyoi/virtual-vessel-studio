@@ -573,7 +573,7 @@ namespace VirtualVessel.Avatar.Tests
 
             (float stiffness, float drag, float gravity) = SwayTuning.Apply(1f, 0.4f, 0f, new SwayTuning { Softness = 1f });
             Assert.That(stiffness, Is.EqualTo(1f / Mathf.Pow(2f, 1.5f)).Within(1e-5f));
-            Assert.That(drag, Is.EqualTo(0f).Within(1e-5f), "0.6 of motion kept, times 2.83, is all of it");
+            Assert.That(drag, Is.EqualTo(SwayTuning.MinDrag).Within(1e-5f), "0.6 of motion kept, times 2.83, is all of it, but some drag stays");
 
             (_, float stiffDrag, _) = SwayTuning.Apply(1f, 0.4f, 0f, new SwayTuning { Softness = -1f });
             Assert.That(stiffDrag, Is.EqualTo(1f - 0.6f / Mathf.Pow(2f, 1.5f)).Within(1e-5f));
@@ -581,6 +581,16 @@ namespace VirtualVessel.Avatar.Tests
             Assert.That(SwayTuning.Apply(2f, 0.4f, 0.1f, new SwayTuning { Weight = 1f }).Gravity, Is.EqualTo(2.1f).Within(1e-5f));
             Assert.That(SwayTuning.Apply(2f, 0.4f, 0.1f, new SwayTuning { Weight = -1f }).Gravity, Is.EqualTo(0f), "never below zero");
             Assert.That(SwayTuning.Normalized(null).IsNeutral, Is.True);
+        }
+
+        [Test]
+        public void SwayTuning_GivesAJointWithNoDragTheLeastDrag()
+        {
+            // otoha-chan's coat, exported with no drag, swung on while it stood still (2026-12-23).
+            Assert.That(SwayTuning.Apply(0.75f, 0f, 0f, new SwayTuning()), Is.EqualTo((0.75f, SwayTuning.MinDrag, 0f)));
+            Assert.That(SwayTuning.Apply(0.75f, 0f, 0f, null).Drag, Is.EqualTo(SwayTuning.MinDrag));
+            Assert.That(SwayTuning.Apply(0.75f, 0.02f, 0f, new SwayTuning { Softness = -1f }).Drag, Is.GreaterThan(SwayTuning.MinDrag), "stiffer raises it past the least");
+            Assert.That(SwayTuning.Apply(0.75f, 0.4f, 0f, new SwayTuning()).Drag, Is.EqualTo(0.4f), "more than the least stays as the author gave it");
         }
 
         [Test]
@@ -625,6 +635,61 @@ namespace VirtualVessel.Avatar.Tests
         public void SwayParts_AreEachListedOnce_InTheirOrder()
         {
             Assert.That(SwayParts.Of(new[] { "耳_L", "髪1", "耳_R", "髪2" }), Is.EqualTo(new[] { "耳", "髪" }));
+        }
+
+        [TestCase("J_Sec_L_Bust1")]
+        [TestCase("J_Sec_R_Bust2")]
+        [TestCase("左胸")]
+        [TestCase("右胸上")]
+        [TestCase("leftbreastlower")]
+        [TestCase("Breast_L")]
+        [TestCase("Oppai_R")]
+        public void SwayParts_PutTheBreastsInTheAppsOwnPart(string bone)
+        {
+            Assert.That(SwayParts.KeyOf(bone), Is.EqualTo(SwayParts.Other));
+        }
+
+        [TestCase("leftbreastリボン1_1", "leftbreastリボン")]
+        [TestCase("胸リボン_1-1_L", "胸リボン")]
+        [TestCase("胸元フリル", "胸元フリル")]
+        [TestCase("Chest_Cloth", "Chest_Cloth")]
+        [TestCase("_other", "other")]
+        public void SwayParts_KeepWhatIsWornOnTheChest_AndNoBoneNameGivesTheAppsPart(string bone, string part)
+        {
+            Assert.That(SwayParts.KeyOf(bone), Is.EqualTo(part));
+        }
+
+        [Test]
+        public void SwayParts_ListTheAppsOwnPartLast_AndItsTuningReachesItsChains()
+        {
+            string[] bones = { "J_Sec_L_Bust1", "髪1", "J_Sec_R_Bust1", "耳_L" };
+            Assert.That(SwayParts.Of(bones), Is.EqualTo(new[] { "髪", "耳", SwayParts.Other }));
+            SwayTuning tuning = new SwayTuning().WithPart(SwayParts.Other, -0.5f, 0.5f);
+            Assert.That(tuning.For(SwayParts.KeyOf("J_Sec_R_Bust1")).Softness, Is.EqualTo(-0.5f).Within(1e-6f));
+            Assert.That(tuning.For(SwayParts.KeyOf("J_Sec_R_Bust1")).Weight, Is.EqualTo(0.5f).Within(1e-6f));
+            Assert.That(tuning.For(SwayParts.KeyOf("髪1")).IsNeutral, Is.True);
+        }
+
+        [Test]
+        public void SwayTuning_MovesABreastPartSavedByItsName_IntoTheAppsOwnPart()
+        {
+            var saved = new SwayTuning
+            {
+                Parts = new Dictionary<string, SwayTuning>
+                {
+                    ["leftbreast"] = new SwayTuning { Softness = 0.6f },
+                    ["J_Sec_Bust"] = new SwayTuning { Softness = 0.4f },
+                    ["髪"] = new SwayTuning { Weight = 0.2f },
+                },
+            };
+
+            SwayTuning read = SwayTuning.Normalized(saved);
+            Assert.That(read.Parts.Keys, Is.EquivalentTo(new[] { "髪", SwayParts.Other }));
+            Assert.That(read.PartOf(SwayParts.Other).Softness, Is.EqualTo(0.4f).Within(1e-6f), "of several, the first by name");
+
+            saved.Parts[SwayParts.Other] = new SwayTuning { Softness = -0.3f };
+            Assert.That(SwayTuning.Normalized(saved).PartOf(SwayParts.Other).Softness, Is.EqualTo(-0.3f).Within(1e-6f), "a change made to Other stays");
+            Assert.That(SwayTuning.Normalized(saved).WithPart(SwayParts.Other, 0f, 0f).Parts.Keys, Is.EquivalentTo(new[] { "髪" }), "reset stays reset");
         }
 
         private sealed class FakeLoader : IAvatarLoader, IAvatarVariantLoader, IAvatarOutfitLoader

@@ -129,6 +129,78 @@ namespace VirtualVessel.Avatar.Tests
             Assert.That(largest, Is.LessThan(whole * 3f / Steps), $"largest step {largest:F2} of {whole:F2} degrees");
         }
 
+        [TestCase(-0.6f, 0.6f)]
+        [TestCase(-0.8f, 0.6f)]
+        [TestCase(-0.8f, 1.0f)]
+        [TestCase(-0.8f, -0.6f)]
+        public void Blending_FromReachingLegsIntoAMotionThatTakesTheHipsAway_TurnsTheLegsALittleEachFrame(float down, float forward)
+        {
+            // The motion takes the hips most of a metre down and forward or back, as sliding, while the idle's reach
+            // blends out; the legs reached for the idle's ankles until they flipped over (USAGI, 2026-12-23: up to
+            // 145° in a step here).
+            AvatarBodyShape shape = Standing();
+            var model = new PoseModel(shape);
+            var player = new MotionPlayer(model);
+            var reaching = new HumanPose { Hips = new Vector3(0f, -0.06f, 0f) };
+            var turned = new HumanPose { LeftReach = 0f, RightReach = 0f, Hips = new Vector3(0f, down, forward) };
+            turned.Rotations[(int)AvatarBone.LeftUpperLeg] = Quaternion.AngleAxis(-80f, Vector3.right);
+            turned.Rotations[(int)AvatarBone.LeftLowerLeg] = Quaternion.AngleAxis(-70f, Vector3.right);
+            turned.Rotations[(int)AvatarBone.RightUpperLeg] = Quaternion.AngleAxis(20f, Vector3.right);
+            turned.Rotations[(int)AvatarBone.RightLowerLeg] = Quaternion.AngleAxis(110f, Vector3.right);
+            HumanMotion motion = Motion(turned);
+            var into = new HumanPose();
+            const int Steps = 48;
+            var last = new Dictionary<AvatarBone, Quaternion>();
+            float largest = 0f;
+            string where = "";
+            for (int i = 0; i <= Steps; i++)
+            {
+                // Eased in and out as the automatic motion blends (MotionShuffle).
+                HumanPose.Lerp(reaching, turned, Mathf.SmoothStep(0f, 1f, (float)i / Steps), into);
+                player.Apply(motion, into);
+                foreach (AvatarBone bone in new[] { AvatarBone.LeftUpperLeg, AvatarBone.LeftLowerLeg, AvatarBone.RightUpperLeg, AvatarBone.RightLowerLeg })
+                {
+                    if (last.TryGetValue(bone, out Quaternion before))
+                    {
+                        float step = Quaternion.Angle(before, model.Rotations[bone]);
+                        if (step > largest)
+                        {
+                            largest = step;
+                            where = $"{bone} at step {i}";
+                        }
+                    }
+
+                    last[bone] = model.Rotations[bone];
+                }
+            }
+
+            Assert.That(largest, Is.LessThan(8f), $"largest step {largest:F1} degrees, {where}");
+            Assert.That(Quaternion.Angle(model.Rotations[AvatarBone.LeftUpperLeg], turned.Rotations[(int)AvatarBone.LeftUpperLeg]), Is.LessThan(0.5f), "ending on the motion's legs");
+        }
+
+        [Test]
+        public void ReachTarget_GoesOverFromTheReachingAnkleToWhereTheTurnedBonesPutIt()
+        {
+            var leg = new LegRest(new Vector3(-0.1f, 0.9f, 0f), new Vector3(-0.1f, 0.5f, 0f), new Vector3(-0.1f, 0.1f, 0f));
+            var hip = new Vector3(-0.1f, 0.9f, 0.3f);
+            Quaternion level = Quaternion.AngleAxis(-90f, Vector3.right);
+            var turned = new LegTurn(level, level);
+            Quaternion turnedFoot = Quaternion.AngleAxis(30f, Vector3.up);
+            var ankle = new Vector3(-0.1f, 0.1f, 0f);
+
+            (Vector3 full, Quaternion fullFoot) = MotionPlayer.ReachTarget(leg, hip, turned, turnedFoot, ankle, Quaternion.identity, 1f);
+            (Vector3 none, Quaternion noneFoot) = MotionPlayer.ReachTarget(leg, hip, turned, turnedFoot, ankle, Quaternion.identity, 0f);
+            (Vector3 half, _) = MotionPlayer.ReachTarget(leg, hip, turned, turnedFoot, ankle, Quaternion.identity, 0.5f);
+
+            Assert.That(Vector3.Distance(full, ankle), Is.LessThan(1e-5f));
+            Assert.That(Quaternion.Angle(fullFoot, Quaternion.identity), Is.LessThan(0.01f));
+
+            // The thigh turned level forward, the shin straight on: the ankle 0.8 m in front of the hip.
+            Assert.That(Vector3.Distance(none, hip + new Vector3(0f, 0f, 0.8f)), Is.LessThan(1e-4f));
+            Assert.That(Quaternion.Angle(noneFoot, turnedFoot), Is.LessThan(0.01f));
+            Assert.That(Vector3.Distance(half, (none + ankle) / 2f), Is.LessThan(1e-4f));
+        }
+
         [Test]
         public void BonesTheMotionDoesNotMove_GoAlongWithTheirParent()
         {
@@ -176,7 +248,7 @@ namespace VirtualVessel.Avatar.Tests
                 for (int i = 0; i <= Steps; i++)
                 {
                     model.Rotations.Remove(AvatarBone.LeftIndexProximal);
-                    player.Apply(next, pose, i < Steps ? leaving : null, (float)i / Steps);
+                    player.Apply(next, pose, i < Steps ? leaving : null, (float)i / Steps, double.NaN);
                     turns.Add(model.Rotations.TryGetValue(AvatarBone.LeftIndexProximal, out Quaternion turn) ? turn : model.Held[AvatarBone.LeftIndexProximal]);
                 }
 
@@ -187,6 +259,45 @@ namespace VirtualVessel.Avatar.Tests
                     Assert.That(Quaternion.Angle(turns[i - 1], turns[i]), Is.LessThan(80f * 2f / Steps), $"step {i}");
                 }
             }
+        }
+
+        [Test]
+        public void ArmsThroughTheHead_AreKeptOut_AsTheBodyTurns_WithTheFingersAlong()
+        {
+            // Motions are made on other bodies; on a model with a big head or a full chest their arms went through
+            // it (the user's remark, 2026-12-22).
+            AvatarBodyShape shape = ArmClearanceTests.Shape(ArmClearanceTests.s_headRadii);
+            var model = new PoseModel(shape);
+            BodyTarget across = ArmClearanceTests.Pose(new Vector3(0.5f, 0.866f, 0f), new Vector3(-1f, 0f, 0.15f));
+            Quaternion curl = Quaternion.AngleAxis(30f, Vector3.forward);
+            model.Held[AvatarBone.RightHand] = Quaternion.identity;
+            model.Held[AvatarBone.RightIndexProximal] = curl;
+            var pose = new HumanPose { RootRotation = Quaternion.AngleAxis(90f, Vector3.up), LeftReach = 0f, RightReach = 0f };
+            var bones = new List<AvatarBone> { AvatarBone.Hips };
+            for (int i = 0; i < BodyTarget.BoneCount; i++)
+            {
+                AvatarBone bone = BodyTarget.ToAvatarBone((UpperBodyBone)i);
+                pose.Rotations[(int)bone] = across.Rotations[i];
+                bones.Add(bone);
+            }
+
+            var motion = new HumanMotion(new[] { pose }, bones, 1.6f, false);
+            Assert.That(ArmClearance.Touches(shape, across, Quaternion.identity, Quaternion.identity), Is.True, "Through the head as made.");
+
+            new MotionPlayer(model).Apply(motion, pose);
+
+            Quaternion toHips = Quaternion.Inverse(pose.RootRotation);
+            var shown = new BodyTarget();
+            for (int i = 0; i < BodyTarget.BoneCount; i++)
+            {
+                AvatarBone bone = BodyTarget.ToAvatarBone((UpperBodyBone)i);
+                shown.Rotations[i] = toHips * (model.Rotations.TryGetValue(bone, out Quaternion turn) ? turn : pose.RootRotation);
+            }
+
+            Assert.That(ArmClearance.Touches(shape, shown, Quaternion.identity, Quaternion.identity), Is.False, "Out of the head.");
+            Assert.That(Quaternion.Angle(shown[UpperBodyBone.RightLowerArm], across[UpperBodyBone.RightLowerArm]), Is.InRange(1f, ArmClearance.MaxTurnDegrees));
+            Quaternion hand = model.Rotations[AvatarBone.RightHand];
+            Assert.That(Quaternion.Angle(model.Rotations[AvatarBone.RightIndexProximal], hand * curl), Is.LessThan(0.05f), "The fingers go along with the hand.");
         }
 
         [Test]

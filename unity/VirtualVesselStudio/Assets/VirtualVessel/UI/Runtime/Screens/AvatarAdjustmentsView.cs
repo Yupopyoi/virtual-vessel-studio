@@ -189,9 +189,12 @@ namespace VirtualVessel.UI.Screens
                 return;
             }
 
-            // Part names are the bones' names the model's author gave; they are not translated.
+            // Part names are the bones' names the model's author gave; they are not translated. The one part
+            // the app names (SwayParts.Other) is shown in the user's language.
             string chosen = parts.Contains(SwayPart.value) ? SwayPart.value : parts[0];
-            SwayPart.SetChoices(parts.Select(part => SelectChoice.FromText(part, part)));
+            SwayPart.SetChoices(parts.Select(part => part == SwayParts.Other
+                ? SelectChoice.FromKey(part, AvatarStrings.SwayPartOther)
+                : SelectChoice.FromText(part, part)));
             SwayPart.SetValueWithoutNotify(chosen);
             ShowSwayPart();
         }

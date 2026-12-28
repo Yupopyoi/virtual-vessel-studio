@@ -801,6 +801,28 @@ namespace VirtualVessel.UI.Tests
         }
 
         [UnityTest]
+        public IEnumerator SwayParts_ShowTheAppsOwnPartInTheScreensLanguage_AndTuneIt()
+        {
+            _avatars.Add("a", "A");
+            yield return null;
+            AvatarAdjustmentsView view = _root.Content.Q<AvatarCard>().Adjustments;
+            _avatars.AdjustmentsValue.Value = new AvatarAdjustments(true, new SwayTuning(), null, null, null, swayParts: new[] { "髪", SwayParts.Other });
+            yield return null;
+
+            view.SwayPart.value = SwayParts.Other;
+            _root.Localizer.SetLocale("en");
+            yield return null;
+            Assert.That(view.SwayPart.DisplayedText, Is.EqualTo("Other"));
+            _root.Localizer.SetLocale("ja");
+            yield return null;
+            Assert.That(view.SwayPart.DisplayedText, Is.EqualTo("その他"));
+
+            view.PartSoftness.value = 50f;
+            Assert.That(_avatars.SwaysSet.Last().PartOf(SwayParts.Other).Softness, Is.EqualTo(0.5f).Within(1e-5f));
+            Assert.That(_avatars.SwaysSet.Last().PartOf("髪").IsNeutral, Is.True, "the authors' parts stay");
+        }
+
+        [UnityTest]
         public IEnumerator Look_ShowsToonControlsOnlyForToon_AndSendsTheUsersChanges()
         {
             _avatars.Add("a", "A");
