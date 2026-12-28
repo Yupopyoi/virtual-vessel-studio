@@ -613,7 +613,7 @@ namespace VirtualVessel.Avatar
         /// that reaches for its ankles blends with one that turns the leg's bones, that share of the way from where
         /// the <paramref name="turned"/> bones, from the hip joint at <paramref name="hip"/>, put the ankle, and from
         /// the <paramref name="turnedFoot"/>. Reaching for the idle's ankles alone while a motion took the hips most
-        /// of a metre away, sliding or bowing, swung the leg round its hip until it flipped over (USAGI in two of
+        /// of a metre away, sliding or bowing, swung the leg round its hip until it flipped over (avatar A in two of
         /// the registered motions, 72° in a frame, 2026-12-23). Pure.
         /// </summary>
         public static (Vector3 Ankle, Quaternion Foot) ReachTarget(in LegRest leg, Vector3 hip, LegTurn turned, Quaternion turnedFoot, Vector3 ankle, Quaternion foot, float reach)

@@ -42,8 +42,8 @@ Model files are not put into the repository.
 |---|---|---|---|
 | Gene | Nagoya Institute of Technology | CC BY 4.0. Personal non-commercial use of the design is allowed; commercial use needs contact | Bones, expressions, gaze, physics. No toons |
 | Uka | Same | Same | Sleeves move with arm IK bones |
-| Tsunomaki Watame | Obtained by the user from its distributor | The distributor's terms (checked by the user) | Look of materials without a toon |
-| Usada Pekora | Same | Same | Look of materials with the model's own toon. The hair image is TGA |
+| The sheep avatar | Obtained by the user from its distributor | The distributor's terms (checked by the user) | Look of materials without a toon |
+| The rabbit avatar | Same | Same | Look of materials with the model's own toon. The hair image is TGA |
 
 ## 2026-12-05: What the Prototype Found
 
@@ -53,7 +53,7 @@ Model files are not put into the repository.
 - **Eyes (1), root space:** `HumanoidRig` rotates in the root's space. Turning the eyes through the rig left out the head's rotation, and the irises slid when the head moved. The eyes are computed from the head's rotation after the body pose is applied.
 - **Eyes (2), bone position:** the eye bones sit near the middle of the face (Gene ±0.26 left/right, Uka ±0.1). Turning them directly by a large angle pushes one eye into the face, and a small angle makes the movement hard to see. MMD models' eyes turn by taking a share of the `両目` bone (Gene 0.15, Uka 0.07), and the bundled motions turn only `両目`, up to about 60 degrees. So `両目` is turned, as MMD does.
 - **Eyes (3), accumulation:** Unity MMD Tools reads the bones' current rotations to compute inheritance. The eyes are reset to their rest rotations every frame before being set.
-- **Look:** Unity MMD Tools gives every material a shadow in the ambient color (0.5). The application's light is a directional light from above, so the front of materials without a toon turned grey (Tsunomaki Watame). MMD draws materials without a toon with a white toon (no shadow). With the shadow of those materials dropped, the model looked the same as the distributor's reference.
+- **Look:** Unity MMD Tools gives every material a shadow in the ambient color (0.5). The application's light is a directional light from above, so the front of materials without a toon turned grey (the sheep avatar). MMD draws materials without a toon with a white toon (no shadow). With the shadow of those materials dropped, the model looked the same as the distributor's reference.
 - **Cheek lines:** Gene's cheek lines are the author's design (the model's readme has a morph to hide them, 頬全消し). Defaults of a model's own morphs are not read (open issue).
 - **Load time:** building the PMX stops the main thread for about 5 seconds.
 
@@ -107,14 +107,14 @@ Model files are not put into the repository.
 
 - The humanoid bone mapping, the expressions found, and the registration report are the same as with `0.5.1-vvs.1`. The number of Transforms is the same, and no siblings share a name.
 - Names changed, for example `kamitomenashi` to `髪留なし` and `komarimayu` to `困り眉`. Only the list's words become English, so some names are mixed, such as `eye尻upげ` (originally `目尻上げ`). Names are not shown on screen for now.
-- Loading got faster (Editor): Gene 5.2 s → 4.1 s, Uka 4.5 s → 3.6 s, Tsunomaki Watame 5.0 s → 3.1 s.
+- Loading got faster (Editor): Gene 5.2 s → 4.1 s, Uka 4.5 s → 3.6 s, the sheep avatar 5.0 s → 3.1 s.
 - MMD tests (19) pass with the version installed from the fork.
 
 **Updating:** reapply this commit together with the TGA reader commit.
 
 ## 2026-12-05: Shadows of Materials with a Toon
 
-**Found:** when the user loaded Usada Pekora, the shade on the hair and clothes turned dark grey and looked metallic.
+**Found:** when the user loaded the rabbit avatar, the shade on the hair and clothes turned dark grey and looked metallic.
 
 - Every material of this model has an ambient color of 0.4, and the hair, clothes, and skin have the model's own toons. The bottom row of the toons (the shadow side) is nearly white: (241, 231, 242) for the hair, (222, 218, 255) for the clothes, (255, 248, 246) for the skin. In MMD, almost no shadow shows.
 - Unity MMD Tools does not read toons and uses the ambient color (0.4) as the shadow color. The shadow of materials without a toon had already been dropped, but materials with a toon kept the ambient shadow.
@@ -126,7 +126,7 @@ Model files are not put into the repository.
 
 ## 2026-12-05: The Coat Shaking
 
-**Found:** when the user moved Usada Pekora, the coat's hem and the thigh ornament shook. A temporary test (not in the repository) placed the model without tracking and measured how far the bones physics moves travel each frame.
+**Found:** when the user moved the rabbit avatar, the coat's hem and the thigh ornament shook. A temporary test (not in the repository) placed the model without tracking and measured how far the bones physics moves travel each frame.
 
 - **Cause 1 (a Unity MMD Tools bug):** physics advances in 120 Hz steps. On a frame where no step runs, the bones return to the pose without physics and the rigid bodies are not written back. When the screen is faster than 120 fps, the poses with and without physics alternate (at 240 fps the coat moved about 17 mm every frame).
 - **Cause 2 (this model's coat):** even at rest, the coat keeps shaking by a few millimeters every physics step. It did not stop with 60 Hz steps, 10 or 20 iterations, all collisions off, or the joint corrections removed. The coat holds its angles between forward and reverse joints, with allowed ranges that do not include 0 degrees. Small tracking movements at the hips make it shake more.
@@ -153,7 +153,7 @@ Cause 1 of the coat shaking (previous section) is fixed in the Unity MMD Tools f
 
 ## 2026-12-06: The Coat's Right Back Jumping, and Which Rotation Is Smoothed
 
-**Found:** the tracking the user recorded (`mmd`) was played on Usada Pekora in a temporary test (not in the repository) and measured bone by bone. The coat bones' average looked small, but the tip of the right back hem (`coat_4_3_R`) alone dropped about 9 mm and came back every 11 frames (its mirror on the left stays still).
+**Found:** the tracking the user recorded (`mmd`) was played on the rabbit avatar in a temporary test (not in the repository) and measured bone by bone. The coat bones' average looked small, but the tip of the right back hem (`coat_4_3_R`) alone dropped about 9 mm and came back every 11 frames (its mirror on the left stays still).
 
 - Turning off its collisions with the wrists and elbows, the hair, or the rear ribbons does not change it. Making the one reverse joint whose angle range differs between right and left (`コート_ヘム_2-3_R-`) match the left does not change it.
 - Turning off collisions between coat pieces stops the jumping, but then the front hem sinks into the legs and flails. Collisions between coat pieces are how the model is made, so they are left as they are.
@@ -186,7 +186,7 @@ Both `MmdSwaySmoothingTests` fail on the previous implementation and pass on thi
 
 ## 2026-12-06: Swaying Parts as SpringBones Instead of Bullet Physics
 
-**Found:** after the smoothing above, the user still saw Usada Pekora's braids move jerkily and swing along with the head, and the coat keep a slight tremble. Three changes improved what was measured but not what the user saw:
+**Found:** after the smoothing above, the user still saw the rabbit avatar's braids move jerkily and swing along with the head, and the coat keep a slight tremble. Three changes improved what was measured but not what the user saw:
 
 - Playing tracking back on the clock its images were taken on, so the head moves evenly every frame (a separate branch; the frame-to-frame change of the head's speed fell to about a third).
 - Stepping Unity MMD Tools' bodies that follow bones by time rather than by the number of steps, and showing the simulated bones one step behind (a trial on the fork, not used; the link between the braid's movement and the number of steps per frame fell from 0.21–0.35 to 0.04).
@@ -204,18 +204,18 @@ A temporary switch (not in the repository) then froze the sway, so the braids an
 
 **Decided (user, 2026-12-06):** run swaying parts as SpringBones and turn Bullet off (detailed design chapter 7). This replaces "rigid bodies are not replaced with SpringBone, because that moves away from MMD-like swaying" at the top of this record. `MmdSwaySmoothing` (with the low-pass of the head and hips) and `MmdFrameRateGuard` are removed. The fork's write-back (tag `0.5.1-vvs.3`) is no longer needed; the fork is not changed again for now.
 
-**Values:** the first mapping took the stiffness from the joints' rotation springs. The user found the hair too stiff and the ears right. In MMD a part is held mostly by how far its joint lets it turn: Usada Pekora's ears turn 5 degrees on springs of 60, her braids 120 degrees on springs of 500 at the head. The stiffness now comes mostly from the widest allowed turn (detailed design chapter 7). The user: "すごくいい感じ" (very good).
+**Values:** the first mapping took the stiffness from the joints' rotation springs. The user found the hair too stiff and the ears right. In MMD a part is held mostly by how far its joint lets it turn: the rabbit avatar's ears turn 5 degrees on springs of 60, its braids 120 degrees on springs of 500 at the head. The stiffness now comes mostly from the widest allowed turn (detailed design chapter 7). The user: "すごくいい感じ" (very good).
 
-**Checked:** `MmdSpringBonesTests`, `MmdAvatarTests`, `VrchatSpringBonesTests`, and `VrchatAvatarLoaderTests` pass (EditMode). On Usada Pekora, 60 swaying rigid bodies became 28 chains of 60 joints. The user checked the look in the application: no judder, swaying as expected.
+**Checked:** `MmdSpringBonesTests`, `MmdAvatarTests`, `VrchatSpringBonesTests`, and `VrchatAvatarLoaderTests` pass (EditMode). On the rabbit avatar, 60 swaying rigid bodies became 28 chains of 60 joints. The user checked the look in the application: no judder, swaying as expected.
 
 **Left:** per-part tuning (the user wants it), MMD's joint limits, and swaying parts colliding with each other (detailed design chapter 17).
 
 ## 2026-12-18: A Still Foot Going Up and Down
 
-**Found:** the user saw only 夏色まつり's model shaking at the feet. By the shake measure her left foot shook 0.63 mm and the right 0.15 mm, Tsunomaki Watame's model's 0, and the left foot went up and down by 1.5 mm every frame. The bones as the rig set them were the same every frame; after Unity MMD Tools' runtime, the leg either stayed or had its knee bent. The runtime skips a leg's IK when the foot is within about 0.35 mm of its IK bone (`math.EPSILON` on the squared distance) and otherwise solves from the pose it finds, and the rig's foot was on that border. Setting the IK links back to the model's own pose before each solve changed nothing, as the runtime already starts from the pose the rig sets.
+**Found:** the user saw only avatar G's model shaking at the feet. By the shake measure its left foot shook 0.63 mm and the right 0.15 mm, the sheep avatar's model's 0, and the left foot went up and down by 1.5 mm every frame. The bones as the rig set them were the same every frame; after Unity MMD Tools' runtime, the leg either stayed or had its knee bent. The runtime skips a leg's IK when the foot is within about 0.35 mm of its IK bone (`math.EPSILON` on the squared distance) and otherwise solves from the pose it finds, and the rig's foot was on that border. Setting the IK links back to the model's own pose before each solve changed nothing, as the runtime already starts from the pose the rig sets.
 
 **Decided:** IK that turns a bone the rig poses is turned off when the model is built (detailed design chapter 7). The rig places those bones, the legs too, as it does on models with no IK; IK that turns only other bones, such as sleeves, stays.
 
-**Checked:** on "1215" with 夏色まつり's model (runtime running), the feet's shake went from 0.63 / 0.15 mm to 0 / 0, the other parts the same, and the pose at 24 s looked the same. `MmdAvatarTests` pass (EditMode).
+**Checked:** on "1215" with avatar G's model (runtime running), the feet's shake went from 0.63 / 0.15 mm to 0 / 0, the other parts the same, and the pose at 24 s looked the same. `MmdAvatarTests` pass (EditMode).
 
 **Left:** the user's check in the application.

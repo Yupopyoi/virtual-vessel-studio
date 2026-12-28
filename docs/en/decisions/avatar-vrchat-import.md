@@ -32,7 +32,7 @@ How it was decided to load VRChat avatars (unitypackage) entirely inside the app
 
 Five freely distributed avatars were opened outside the repository (in a temporary folder). The avatar files were not added to the repository, because the works' terms forbid redistribution.
 
-| | うーたん (U-tan) | Seed | Saji | ぷち尚也・ぷち柚希 (petit Naoya, petit Yuzuki) |
+| | Avatar A | Avatar B | Avatar C | Avatars D and E |
 |---|---|---|---|---|
 | Unity that made it (FBX importer version) | 2022.2 or later | 2019.3 | 2022.2 or later | 2022.2 or later |
 | Shader | lilToon | VRChat standard (Toon Lit, Standard Lite) | Poiyomi Pro | lilToon (also Standard, MToon, Toon Lit fallbacks) |
@@ -42,7 +42,7 @@ Five freely distributed avatars were opened outside the repository (in a tempora
 
 - A unitypackage is tar.gz, containing "GUID folder / `asset`, `asset.meta`, `pathname`". Apart from FBX and images, the contents are readable as Unity's text format (YAML).
 - The human bone mapping comes from `humanDescription` in the FBX `.meta`, mouth shapes and blinks from the VRChat avatar descriptor, expressions from `.anim` files, and secondary motion from PhysBone values in the prefab.
-- In U-tan, the Humanoid "Jaw" was assigned a front-hair bone. This is a common author mistake, so the jaw bone is not used.
+- In avatar A, the Humanoid "Jaw" was assigned a front-hair bone. This is a common author mistake, so the jaw bone is not used.
 
 ### The IDs settings use to point at bones (fileID)
 
@@ -54,7 +54,7 @@ Prefab components (PhysBone and so on) point at bones in the FBX by IDs that Uni
   - Component: the GameObject's identifier plus `/<type name>` (for example `Type:Transform->//RootNode/root/アーマチュア/Hips/Transform0`)
   - Mesh: `Type:Mesh-><mesh name>0`
   - The trailing number grows only when IDs collide (per the external analysis; it did not happen in the five avatars)
-- Result: in five FBX files, every GameObject, Transform, SkinnedMeshRenderer, Mesh, and Animator matched (about 400 bones in total). Every bone referenced by prefab components resolved. The only unresolved IDs were the fixed ID that points at the prefab itself (`100100000`) and stale overrides for objects removed when the author rebuilt the FBX (22 in Saji; Unity ignores them too).
+- Result: in five FBX files, every GameObject, Transform, SkinnedMeshRenderer, Mesh, and Animator matched (about 400 bones in total). Every bone referenced by prefab components resolved. The only unresolved IDs were the fixed ID that points at the prefab itself (`100100000`) and stale overrides for objects removed when the author rebuilt the FBX (22 in avatar C; Unity ignores them too).
 - Not yet confirmed: an FBX with a single top-level node (all five had several; per the external analysis the root is handled differently), and models with repeated bone names.
 
 ## 2026-11-25: Separate appearance from loading

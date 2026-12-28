@@ -326,7 +326,7 @@ Models handed out for MMD (MikuMikuDance) are loaded inside the application only
 
 MMD models are handed out in large numbers on Niconico Solid, BowlRoll, BOOTH, and companies' official pages, including official models of VTubers. Turning them into VRM costs users the work of Unity and conversion tools.
 
-Unity MMD Tools reads PMX at runtime, runs MMD's bone mechanisms, and has a license that allows distribution (MIT). Its physics stepped at a fixed 120 Hz against the frame rate, and braids juddered however it was adjusted; SpringBones run once a frame and stopped it (decision record `avatar-mmd-import.md`, 2026-12-06). In the prototype three models (Gene, Uka, Tsunomaki Watame) were loaded, and the user checked tracking, expressions, gaze, physics, and the look (decision record `avatar-mmd-import.md`).
+Unity MMD Tools reads PMX at runtime, runs MMD's bone mechanisms, and has a license that allows distribution (MIT). Its physics stepped at a fixed 120 Hz against the frame rate, and braids juddered however it was adjusted; SpringBones run once a frame and stopped it (decision record `avatar-mmd-import.md`, 2026-12-06). In the prototype three models (Gene, Uka, the sheep avatar) were loaded, and the user checked tracking, expressions, gaze, physics, and the look (decision record `avatar-mmd-import.md`).
 
 MMD's conventions are followed because model authors make their models for how they look and move in MMD.
 

@@ -108,7 +108,7 @@ namespace VirtualVessel.Avatar.Tests
         [TestCase(null, 0f, -1, 0)]
         public void RenderMode_TheTagFirst_ThenTheQueue_ThenTheMode(string renderType, float mode, int queue, int expected)
         {
-            // The first two are Saji's lashes and shirt (Poiyomi).
+            // The first two are avatar C's lashes and shirt (Poiyomi).
             var floats = new System.Collections.Generic.Dictionary<string, float> { ["_Mode"] = mode };
             Assert.That(VrchatMaterialLooks.RenderMode(ShaderFamily.Poiyomi, renderType, floats, queue), Is.EqualTo(expected));
         }

@@ -136,7 +136,7 @@ namespace VirtualVessel.Avatar.Tests
         public void Blending_FromReachingLegsIntoAMotionThatTakesTheHipsAway_TurnsTheLegsALittleEachFrame(float down, float forward)
         {
             // The motion takes the hips most of a metre down and forward or back, as sliding, while the idle's reach
-            // blends out; the legs reached for the idle's ankles until they flipped over (USAGI, 2026-12-23: up to
+            // blends out; the legs reached for the idle's ankles until they flipped over (avatar A, 2026-12-23: up to
             // 145° in a step here).
             AvatarBodyShape shape = Standing();
             var model = new PoseModel(shape);

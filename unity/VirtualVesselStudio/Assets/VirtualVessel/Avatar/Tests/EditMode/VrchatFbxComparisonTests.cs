@@ -87,7 +87,7 @@ namespace VirtualVessel.Avatar.Tests
         /// <remarks>
         /// Changes to objects the model does not have are reported, not failed: the IDs of the built model are
         /// checked against Unity's own in EveryFbx_MatchesUnitysImporter, so these are changes left from an
-        /// older version of the FBX, which Unity ignores too (Saji has 38 on 2026-11-28).
+        /// older version of the FBX, which Unity ignores too (avatar C has 38 on 2026-11-28).
         /// </remarks>
         public void PrefabChanges_ApplyToTheBuiltModel(string package)
         {
@@ -193,7 +193,7 @@ namespace VirtualVessel.Avatar.Tests
         }
 
         /// <remarks>
-        /// Every checked avatar but Seed has PhysBones (2026-11-29). The avatar turns and sways for two
+        /// Every checked avatar but avatar B has PhysBones (2026-11-29). The avatar turns and sways for two
         /// seconds; every moved bone must stay finite, and the per-frame cost is logged.
         /// </remarks>
         [TestCaseSource(nameof(Packages))]

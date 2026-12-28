@@ -32,7 +32,7 @@ VRChat向けのアバター（unitypackage）を、アプリの中だけで読�
 
 無料で配られている5体を、Repositoryの外（一時フォルダー）で開いて確かめた。アバターのファイルはRepositoryに入れていない（作品の規約で再配布が禁じられているため）。
 
-| | うーたん | Seed | Saji | ぷち尚也・ぷち柚希 |
+| | アバターA | アバターB | アバターC | アバターD・アバターE |
 |---|---|---|---|---|
 | 作ったUnity（FBXの設定の版） | 2022.2以降 | 2019.3 | 2022.2以降 | 2022.2以降 |
 | シェーダー | lilToon | VRChatの標準（Toon Lit、Standard Lite） | Poiyomi Pro | lilToon（ほかにStandard、MToon、Toon Litの代わり） |
@@ -42,7 +42,7 @@ VRChat向けのアバター（unitypackage）を、アプリの中だけで読�
 
 - unitypackageはtar.gzで、中は「GUIDのフォルダー／`asset`、`asset.meta`、`pathname`」。FBXと画像以外は、Unityのテキスト形式（YAML）で読める。
 - 人の骨の対応はFBXの`.meta`の`humanDescription`、口の形と瞬きはVRChatのアバター設定、表情は`.anim`、揺れものはプレハブのPhysBoneの値から読める。
-- うーたんでは、Humanoidの「あご」に前髪の骨が割り当てられていた。作者の設定の誤りとしてよくあるため、あごの骨は使わない。
+- アバターAでは、Humanoidの「あご」に前髪の骨が割り当てられていた。作者の設定の誤りとしてよくあるため、あごの骨は使わない。
 
 ### 設定が骨を指す番号（fileID）
 
@@ -54,7 +54,7 @@ VRChat向けのアバター（unitypackage）を、アプリの中だけで読�
   - 部品：GameObjectのキーの識別子に`/<型名>`を足す（例：`Type:Transform->//RootNode/root/アーマチュア/Hips/Transform0`）
   - Mesh：`Type:Mesh-><メッシュの名前>0`
   - 末尾の数字は、番号がぶつかったときだけ増える（外部の解析による。5体では起きなかった）
-- 結果：5つのFBXで、GameObject、Transform、SkinnedMeshRenderer、Mesh、Animatorのすべて（骨は合わせて約400本）が一致した。プレハブの部品が指す骨は、すべて解決した。解決しないのは、プレハブそのものを指す決まった番号（`100100000`）と、作者がFBXを作り直して消えた物への古い上書き（Sajiの22個。Unityも無視する）だけだった。
+- 結果：5つのFBXで、GameObject、Transform、SkinnedMeshRenderer、Mesh、Animatorのすべて（骨は合わせて約400本）が一致した。プレハブの部品が指す骨は、すべて解決した。解決しないのは、プレハブそのものを指す決まった番号（`100100000`）と、作者がFBXを作り直して消えた物への古い上書き（アバターCの22個。Unityも無視する）だけだった。
 - 未確認：一番上の骨が1つだけのFBX（5つとも複数だった。外部の解析では根の扱いが変わる）、同じ名前の骨が並ぶモデル。
 
 ## 2026-11-25：見た目を読み込みから分ける
