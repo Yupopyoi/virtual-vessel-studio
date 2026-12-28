@@ -462,6 +462,7 @@ namespace VirtualVessel.Application.Startup
             return new ScreenServices
             {
                 StreamPreview = built.Video?.Preview,
+                VideoQuality = built.VideoQuality,
                 FrameSources = built.Stage?.Screens,
                 AvatarFrame = built.Stage?.AvatarFrameSource,
                 Captures = built.Capture,

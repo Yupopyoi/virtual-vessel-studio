@@ -4,7 +4,7 @@
 
 The screen for preparing devices and settings before streaming. It also shows the credits of the software in use.
 
-It has the quick settings Cards (chapter 16), the capture Cards, the audio Card (chapter 11), the voice conversion Cards (chapter 13, being designed), the tracking Card, the avatar Card, the avatar registration Card (5.5), the desktop mascot Card (desktop mascot detailed design), the automatic motions Card (chapter 17), the face tuning Card (chapter 9), the recording Card (chapter 10), the app settings Card (UI foundation detailed design 7.7), and the two credits Cards (chapter 8). Other settings are added with their features.
+It has the quick settings Cards (chapter 16), the capture Cards, the audio Card (chapter 11), the voice conversion Cards (chapter 13, being designed), the tracking Card, the avatar Card, the avatar registration Card (5.5), the desktop mascot Card (desktop mascot detailed design), the automatic motions Card (chapter 17), the face tuning Card (chapter 9), the rendering Card (chapter 18), the recording Card (chapter 10), the app settings Card (UI foundation detailed design 7.7), and the two credits Cards (chapter 8). Other settings are added with their features.
 
 - The screen is named "Settings" (Japanese 設定) in the navigation and its heading, since it holds the app settings and the credits as well as device setup.
 - Its identifier (`setup`), its string keys (`nav.setup`, `setup.*`), and its name in the documents (the setup screen) stay. The identifier is saved as `lastScreen` in `ui-settings.json`, so changing it would lose the screen to return to.
@@ -19,7 +19,7 @@ The Cards are divided into pages by subject, switched by Tabs at the top of the 
 | Video | `setup.page.video` | Capture (game screen, sub monitor) |
 | Audio | `setup.page.audio` | Audio (chapter 11; without audio, the line "Audio is not available."), BGM, sound effects (chapter 14), voice conversion (chapter 13) |
 | Avatar | `setup.page.avatar` | Four tabs of its own (below) |
-| Streaming and recording | `setup.page.output` | Recording (chapter 10; without recording, the line "Recording is not available."), streaming (chapter 12) |
+| Streaming and recording | `setup.page.output` | Rendering (chapter 18), recording (chapter 10; without recording, the line "Recording is not available."), streaming (chapter 12) |
 | App | `setup.page.app` | App settings, credits and licenses (chapter 8) |
 
 The avatar page grew past one subject, so it has Tabs of its own under the screen's (user's request, 2026-12-26), each a page as the others are:
@@ -796,3 +796,24 @@ New strings (draft):
 | `setup.avatar.motions.all.tip` | すべてのモーションの「使用」をオンにします | Turns Use on for every motion. |
 | `setup.avatar.motions.none-selected` | 全選択解除 | Deselect all |
 | `setup.avatar.motions.none-selected.tip` | すべてのモーションの「使用」をオフにします | Turns Use off for every motion. |
+
+## 18. Rendering Card
+
+The picture quality on this PC (video detailed design 6.3), first on the streaming and recording page, since it sets the size of what the Cards below record and stream. On a laptop with an integrated GPU (Intel UHD Graphics) the app ran under 10 fps (the user's report, 2026-12-28). The text is a draft awaiting the user's proofreading.
+
+- One row, "Rendering quality" (Help Hint), with a Select: "Automatic (standard on this PC)" or "Automatic (light on this PC)", "Standard", and "Light". The automatic choice names what it gives on this PC.
+- A choice is saved at once and applies from the next start: the stream size is handed to recording and streaming at startup. While the choice gives another quality than this run's, the row says "This changes from the next start of the app." under it.
+- The Card is left out when there is no stream video.
+
+New strings (draft):
+
+| Key | Japanese | English |
+|---|---|---|
+| `setup.rendering.title` | 描画 | Rendering |
+| `setup.rendering.quality` | 描画の品質 | Rendering quality |
+| `setup.rendering.quality.help` | 軽量にすると、配信と録画の映像が1280×720になり、物の陰と影が簡単になります。内蔵GPUのノートPCなどで動きが遅いときに選んでください。自動では、内蔵GPUのPCで軽量になります。 | Light makes the streamed and recorded video 1280×720 and simplifies shading and shadows. Choose it when the app runs slowly, such as on a laptop with an integrated GPU. Automatic chooses light on a PC with an integrated GPU. |
+| `setup.rendering.auto.standard` | 自動（このPCでは標準） | Automatic (standard on this PC) |
+| `setup.rendering.auto.light` | 自動（このPCでは軽量） | Automatic (light on this PC) |
+| `setup.rendering.standard` | 標準 | Standard |
+| `setup.rendering.light` | 軽量 | Light |
+| `setup.rendering.next-start` | 次にアプリを起動したときから変わります。 | This changes from the next start of the app. |
