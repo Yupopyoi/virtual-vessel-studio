@@ -56,6 +56,12 @@ namespace VirtualVessel.Tracking.Tests
             return TrackingStateMachine.Next(state, true, true, true, confidence, time, time, s_thresholds);
         }
 
+        // An observation of an image taken at imageTime that arrives at arrival, after the inference's delay.
+        private static PartTracking Arrive(PartTracking state, double imageTime, double arrival)
+        {
+            return TrackingStateMachine.Next(state, true, true, true, 0.9f, imageTime, arrival, s_thresholds);
+        }
+
         private static PartTracking Wait(PartTracking state, double now)
         {
             return TrackingStateMachine.Next(state, true, true, false, 0f, 0, now, s_thresholds);
@@ -80,12 +86,77 @@ namespace VirtualVessel.Tracking.Tests
         [Test]
         public void ItIsLost_OnlyAfterTheTimeout()
         {
-            PartTracking state = Observe(Observe(PartTracking.Initial, 0.0), 0.1);
+            PartTracking state = PartTracking.Initial;
+            for (int i = 0; i <= 3; i++)
+            {
+                state = Observe(state, i / 30.0);
+            }
 
-            Assert.That(Wait(state, 0.25).Status, Is.EqualTo(TrackingStatus.Tracked), "A frame or two missing does not flicker.");
-            PartTracking lost = Wait(state, 0.31);
-            Assert.That(lost.Status, Is.EqualTo(TrackingStatus.Lost));
-            Assert.That(lost.LastObserved, Is.EqualTo(0.1), "Remembers since when.");
+            Assert.That(Wait(state, 0.1 + 0.15).Status, Is.EqualTo(TrackingStatus.Tracked), "A frame or two missing does not flicker.");
+            PartTracking lost = Wait(state, 0.1 + 0.21);
+            Assert.That(lost.Status, Is.EqualTo(TrackingStatus.Lost), "At 30 a second, lost after 0.2 s as before.");
+            Assert.That(lost.LastObserved, Is.EqualTo(0.1).Within(1e-9), "Remembers since when.");
+        }
+
+        [Test]
+        public void SlowInference_DoesNotFlicker()
+        {
+            // The laptop of the report (2026-12-28): an observation every 110 ms, each 150 ms after its image.
+            PartTracking state = PartTracking.Initial;
+            for (int i = 0; i < 30; i++)
+            {
+                double image = i * 0.11;
+                double arrival = image + 0.15;
+                state = Arrive(state, image, arrival);
+                if (i >= 1)
+                {
+                    Assert.That(state.Status, Is.EqualTo(TrackingStatus.Tracked), $"Observation {i}.");
+                    Assert.That(Wait(state, arrival + 0.105).Status, Is.EqualTo(TrackingStatus.Tracked), $"Just before observation {i + 1}.");
+                }
+            }
+
+            Assert.That(state.LastObserved, Is.EqualTo(29 * 0.11).Within(1e-9), "Since when is still the image's time.");
+        }
+
+        [Test]
+        public void SlowInference_StillLosesAPersonWhoLeft()
+        {
+            PartTracking state = PartTracking.Initial;
+            for (int i = 0; i < 30; i++)
+            {
+                state = Arrive(state, i * 0.11, i * 0.11 + 0.15);
+            }
+
+            double last = 29 * 0.11 + 0.15;
+            Assert.That(Wait(state, last + 0.25).Status, Is.EqualTo(TrackingStatus.Tracked), "Two observations may be missing.");
+            Assert.That(Wait(state, last + 0.3).Status, Is.EqualTo(TrackingStatus.Lost));
+        }
+
+        [Test]
+        public void LostAfter_FollowsTheIntervalBetweenTheBounds()
+        {
+            TrackingThresholds thresholds = s_thresholds;
+
+            Assert.That(TrackingStateMachine.LostAfter(0, thresholds), Is.EqualTo(0.2), "Before two observations.");
+            Assert.That(TrackingStateMachine.LostAfter(1.0 / 30, thresholds), Is.EqualTo(0.2));
+            Assert.That(TrackingStateMachine.LostAfter(0.12, thresholds), Is.EqualTo(0.3).Within(1e-9));
+            Assert.That(TrackingStateMachine.LostAfter(0.4, thresholds), Is.EqualTo(0.5), "Never longer than half a second.");
+        }
+
+        [Test]
+        public void AGapWhileOutOfView_DoesNotLengthenTheTimeout()
+        {
+            PartTracking state = PartTracking.Initial;
+            for (int i = 0; i <= 3; i++)
+            {
+                state = Observe(state, i / 30.0);
+            }
+
+            // Back after five seconds away, at 30 a second again.
+            state = Observe(Wait(state, 5.0), 5.0);
+            state = Observe(state, 5.0 + 1.0 / 30);
+
+            Assert.That(TrackingStateMachine.LostAfter(state.Interval, s_thresholds), Is.EqualTo(0.2));
         }
 
         [Test]
