@@ -226,9 +226,9 @@ namespace VirtualVessel.Stage
             _avatarFrame?.Dispose();
             _avatarFrame = null;
             _frames.Clear();
-            Destroy(_backdrop);
-            Destroy(_backdropMaterial);
-            Destroy(_backdropTexture);
+            StageObjects.Destroy(_backdrop);
+            StageObjects.Destroy(_backdropMaterial);
+            StageObjects.Destroy(_backdropTexture);
             _backdrop = null;
             _backdropMaterial = null;
             _backdropTexture = null;
@@ -261,23 +261,6 @@ namespace VirtualVessel.Stage
             _backdrop.AddComponent<MeshFilter>().sharedMesh = quad;
             _backdrop.AddComponent<MeshRenderer>().sharedMaterial = _backdropMaterial;
             _log?.Information($"Stage backdrop drawn in {watch.Elapsed.TotalMilliseconds:F0} ms.");
-        }
-
-        private static void Destroy(UnityEngine.Object target)
-        {
-            if (target == null)
-            {
-                return;
-            }
-
-            if (UnityEngine.Application.isPlaying)
-            {
-                UnityEngine.Object.Destroy(target);
-            }
-            else
-            {
-                UnityEngine.Object.DestroyImmediate(target);
-            }
         }
 
         private void OnCommitted(IFrameSource screen)

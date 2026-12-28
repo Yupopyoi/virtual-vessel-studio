@@ -10,6 +10,7 @@
         "VirtualVessel.Avatar.UnityAssets",
         "VirtualVessel.Avatar.Vrchat",
         "VirtualVessel.Avatar.Mmd",
+        "VirtualVessel.Avatar.Vrm",
         "UMT.Runtime",
         "UMT.ThirdParty",
         "VirtualVessel.Core",

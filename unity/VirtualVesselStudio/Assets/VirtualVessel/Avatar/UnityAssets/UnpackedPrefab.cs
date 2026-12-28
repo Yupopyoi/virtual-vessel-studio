@@ -13,6 +13,38 @@ namespace VirtualVessel.Avatar.UnityAssets
     public static class UnpackedPrefab
     {
         /// <summary>
+        /// The model a prefab is built from (<paramref name="documents"/>: the prefab and its sources, by GUID): the
+        /// first model its prefab instances show, or, for a prefab unpacked from its model, the model its renderers
+        /// take meshes from most, with the GUID of the prefab whose own renderers use it. <paramref name="isModel"/>
+        /// says which of the package's models count. (null, null) when it shows none.
+        /// </summary>
+        public static (string ModelGuid, string UnpackedPrefab) FindModel(IReadOnlyList<KeyValuePair<string, UnityYamlDocument>> documents, Func<string, bool> isModel)
+        {
+            foreach (KeyValuePair<string, UnityYamlDocument> document in documents)
+            {
+                if (document.Value.ClassId == 1001 && document.Value.Body["m_SourcePrefab"] != null
+                    && document.Value.Body["m_SourcePrefab"].TryGetObjectRef(out UnityObjectRef source)
+                    && isModel(source.Guid))
+                {
+                    return (source.Guid, null);
+                }
+            }
+
+            string model = MeshModel(documents.Select(d => d.Value), isModel);
+            if (model == null)
+            {
+                return (null, null);
+            }
+
+            string unpacked = documents
+                .Where(d => (d.Value.ClassId == 137 || d.Value.ClassId == 33) && !d.Value.Stripped
+                    && d.Value.Body["m_Mesh"] != null && d.Value.Body["m_Mesh"].TryGetObjectRef(out UnityObjectRef mesh) && mesh.Guid == model)
+                .Select(d => d.Key)
+                .FirstOrDefault();
+            return (model, unpacked);
+        }
+
+        /// <summary>
         /// The model a prefab's renderers take their meshes from most, or null when none of them uses a model of
         /// the package.
         /// </summary>

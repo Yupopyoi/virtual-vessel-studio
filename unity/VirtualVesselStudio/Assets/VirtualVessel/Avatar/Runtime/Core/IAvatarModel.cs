@@ -23,6 +23,12 @@ namespace VirtualVessel.Avatar
         /// </summary>
         void SetRotation(AvatarBone bone, Quaternion rotation);
 
+        /// <summary>
+        /// The rotation last given to <see cref="SetRotation"/> since the pose was applied, so a later step of
+        /// the same frame can build on it (the automatic motion over the controller); false when none was.
+        /// </summary>
+        bool TryGetRotation(AvatarBone bone, out Quaternion rotation);
+
         /// <summary>The hips position in the avatar root's space, for full body (later).</summary>
         void SetRootPosition(Vector3 position);
 

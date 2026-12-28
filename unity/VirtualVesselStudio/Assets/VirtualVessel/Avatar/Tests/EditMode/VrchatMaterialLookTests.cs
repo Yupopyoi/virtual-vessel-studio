@@ -69,6 +69,36 @@ namespace VirtualVessel.Avatar.Tests
             Assert.That(toonLit.Shader, Is.EqualTo(VrchatMaterialLooks.LilToonTransparent), "by its render queue");
         }
 
+        [Test]
+        public void AUnityChanToonMaterial_IsKnownByItsSteps_AndKeepsItsShadesStepsAndOutline()
+        {
+            // Unity-chan's hair: UTS2, whose shader is not in the package.
+            UnityYamlDocument hair = Material("be891319084e9d147b09d89e80ce60e0", -1,
+                floats: "    - _BaseColor_Step: 0.6\n    - _BaseShade_Feather: 0.02\n    - _ShadeColor_Step: 0.3\n    - _1st2nd_Shades_Feather: 0.05\n" +
+                    "    - _Outline_Width: 0.5\n    - _CullMode: 0\n    - _Use_BaseAs1st: 0\n",
+                colors: "    - _BaseColor: {r: 1, g: 0.9, b: 0.8, a: 1}\n    - _1st_ShadeColor: {r: 0.8, g: 0.6, b: 0.5, a: 0.5}\n" +
+                    "    - _2nd_ShadeColor: {r: 0.5, g: 0.3, b: 0.2, a: 1}\n    - _Outline_Color: {r: 0.2, g: 0.1, b: 0, a: 0}\n",
+                textures: "    - _MainTex:\n        m_Texture: {fileID: 2800000, guid: cccc, type: 3}\n        m_Scale: {x: 1, y: 1}\n        m_Offset: {x: 0, y: 0}\n");
+
+            Assert.That(ShaderFamilies.Classify(hair, null), Is.EqualTo(ShaderFamily.UnityChanToon));
+            Assert.That(ShaderFamilies.Reported(AvatarImportTopic.MaterialsApproximate), Does.Contain(ShaderFamily.UnityChanToon));
+
+            MaterialLook look = VrchatMaterialLooks.Read(hair, ShaderFamily.UnityChanToon);
+
+            Assert.That(look.Shader, Is.EqualTo(VrchatMaterialLooks.LilToonOutline));
+            Assert.That(look.Textures["_MainTex"].Guid, Is.EqualTo("cccc"));
+            Assert.That(look.Colors["_Color"], Is.EqualTo(new Color(1f, 0.9f, 0.8f, 1f)));
+            Assert.That(look.Floats["_ShadowBorder"], Is.EqualTo(0.6f));
+            Assert.That(look.Floats["_ShadowBlur"], Is.EqualTo(0.02f));
+            Assert.That(look.Floats["_Shadow2ndBorder"], Is.EqualTo(0.3f));
+            Assert.That(look.Floats["_ShadowMainStrength"], Is.EqualTo(0f), "the shade is its own color, not over the main texture");
+            Assert.That(look.Colors["_ShadowColor"], Is.EqualTo(new Color(0.8f, 0.6f, 0.5f, 1f)), "lilToon reads alpha as strength");
+            Assert.That(look.Colors["_Shadow2ndColor"], Is.EqualTo(new Color(0.5f, 0.3f, 0.2f, 1f)));
+            Assert.That(look.Floats["_OutlineWidth"], Is.EqualTo(0.05f).Within(1e-6f), "millimeters to centimeters");
+            Assert.That(look.Colors["_OutlineColor"].a, Is.EqualTo(1f));
+            Assert.That(look.Floats["_Cull"], Is.EqualTo(0f));
+        }
+
         [TestCase("Transparent", 3f, 2001, 2)]
         [TestCase("TransparentCutout", 9f, 2460, 1)]
         [TestCase(null, 0f, 3000, 2)]

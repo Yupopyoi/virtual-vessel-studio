@@ -77,6 +77,12 @@ namespace VirtualVessel.Avatar
             _set[(int)bone] = true;
         }
 
+        public bool TryGetRotation(AvatarBone bone, out Quaternion rotation)
+        {
+            rotation = _rotations[(int)bone];
+            return _set[(int)bone];
+        }
+
         public void SetRootPosition(Vector3 position)
         {
             _rootPosition = position;

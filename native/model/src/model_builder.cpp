@@ -360,6 +360,36 @@ namespace vv::model
         }
     }
 
+    void PutTransform(const ufbx_transform& transform, double extra_scale, float* rotation, float* position)
+    {
+        rotation[0] = static_cast<float>(transform.rotation.x);
+        rotation[1] = static_cast<float>(transform.rotation.y);
+        rotation[2] = static_cast<float>(transform.rotation.z);
+        rotation[3] = static_cast<float>(transform.rotation.w);
+        Put3(position, transform.translation, extra_scale);
+    }
+
+    std::vector<const ufbx_node*> BuildNodes(const ufbx_scene& scene, double extra_scale, Model& model)
+    {
+        const auto order = FlattenNodes(scene);
+        std::vector<const ufbx_node*> nodes;
+        nodes.reserve(order.size());
+        model.nodes.reserve(order.size());
+        for (const auto& [node, parent] : order)
+        {
+            vv_model_node out{};
+            out.name = model.Intern(node->name.data, node->name.length);
+            out.parent = parent;
+            out.mesh = -1;
+            PutTransform(node->local_transform, extra_scale, out.rotation, out.position);
+            Put3(out.scale, node->local_transform.scale, 1.0);
+            model.nodes.push_back(out);
+            nodes.push_back(node);
+        }
+
+        return nodes;
+    }
+
     void BuildModel(const ufbx_scene& scene, double extra_scale, Model& model)
     {
         const auto order = FlattenNodes(scene);

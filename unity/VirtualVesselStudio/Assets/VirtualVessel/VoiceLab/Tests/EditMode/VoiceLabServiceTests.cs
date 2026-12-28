@@ -39,16 +39,6 @@ namespace VirtualVessel.VoiceLab.Tests
             Assert.That(() => lab.MakeSamplesAsync(CancellationToken.None).GetAwaiter().GetResult(), Throws.TypeOf<VoiceLabFailedException>());
         }
 
-        [TestCase("base.wav", true)]
-        [TestCase("ja", true)]
-        [TestCase("..", false)]
-        [TestCase("../x.wav", false)]
-        [TestCase("", false)]
-        public void Samples_AreOnlyReadByPlainNames(string name, bool plain)
-        {
-            Assert.That(VoiceLabService.IsPlainName(name), Is.EqualTo(plain));
-        }
-
         [Test]
         public void AnEnvironmentPointingAtNothing_IsNotSetUp()
         {

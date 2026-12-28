@@ -452,14 +452,7 @@ namespace VirtualVessel.Capture
             }
 
             texture.Release();
-            if (UnityEngine.Application.isPlaying)
-            {
-                UnityEngine.Object.Destroy(texture);
-            }
-            else
-            {
-                UnityEngine.Object.DestroyImmediate(texture);
-            }
+            CaptureObjects.Destroy(texture);
         }
 
         private void Apply(CaptureEvent captureEvent)

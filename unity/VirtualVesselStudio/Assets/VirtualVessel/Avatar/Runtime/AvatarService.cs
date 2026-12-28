@@ -39,6 +39,11 @@ namespace VirtualVessel.Avatar
         private readonly ITrackingSource _tracking;
         private readonly ObservableValue<FaceTuning> _faceTuning;
         private readonly ObservableValue<FingerTuning> _fingerTuning;
+        private readonly ObservableValue<AvatarMotion> _motion;
+
+        // The motions the user added, played while the avatar moves on its own (avatar detailed design 7.12).
+        private readonly AutoMotion _auto;
+
         private readonly ObservableValue<IReadOnlyList<AvatarEntry>> _avatars = new ObservableValue<IReadOnlyList<AvatarEntry>>(Array.Empty<AvatarEntry>());
         private readonly ObservableValue<string> _current = new ObservableValue<string>(null);
         private readonly ObservableValue<AvatarState> _state = new ObservableValue<AvatarState>(AvatarState.None);
@@ -52,6 +57,7 @@ namespace VirtualVessel.Avatar
         private ExpressionMapping _mapping;
         private IAvatarModel _model;
         private AvatarController _controller;
+        private MotionPlayer _player;
         private ShakeMeter _shakeMeter;
         private AvatarShake _shake = AvatarShake.None;
         private double _shakeMeasuredAt;
@@ -77,7 +83,8 @@ namespace VirtualVessel.Avatar
             ISystemClock systemClock,
             IPerformanceMetrics metrics,
             ILog log,
-            ITrackingSource tracking = null)
+            ITrackingSource tracking = null,
+            AutoMotion auto = null)
         {
             _loaders = loaders ?? throw new ArgumentNullException(nameof(loaders));
             _store = store ?? throw new ArgumentNullException(nameof(store));
@@ -88,10 +95,12 @@ namespace VirtualVessel.Avatar
             _clock = clock ?? throw new ArgumentNullException(nameof(clock));
             _log = log;
             _tracking = tracking;
+            _auto = auto;
             FaceTuning tuning = Normalized(_settings.Face);
             _faceTuning = new ObservableValue<FaceTuning>(tuning);
             _mapping = ExpressionMapping.For(tuning);
             _fingerTuning = new ObservableValue<FingerTuning>(VirtualVessel.Avatar.FingerTuning.Normalized(_settings.Fingers));
+            _motion = new ObservableValue<AvatarMotion>(_settings.Motion == AvatarMotion.Auto ? AvatarMotion.Auto : AvatarMotion.Tracking);
             _importer = new AvatarImporter(store, loaders, systemClock, log);
             _profile = new StreamedAvatarProfile(store, clock, log, OnProfileSaved);
             _outfits = new StreamedOutfits(store, systemClock, log);
@@ -130,6 +139,10 @@ namespace VirtualVessel.Avatar
         public IReadOnlyObservable<FaceTuning> FaceTuning => _faceTuning;
 
         public IReadOnlyObservable<FingerTuning> FingerTuning => _fingerTuning;
+
+        public IReadOnlyObservable<AvatarMotion> Motion => _motion;
+
+        public IMotionLibrary Motions => _auto?.Library;
 
         public IReadOnlyObservable<AvatarAdjustments> Adjustments => _profile.Adjustments;
 
@@ -267,6 +280,7 @@ namespace VirtualVessel.Avatar
             }
 
             Unload();
+            _auto?.Dispose();
         }
 
         public async Task<AvatarImportResult> ImportAsync(
@@ -410,10 +424,11 @@ namespace VirtualVessel.Avatar
             Place(model, _placement());
             // The controller first: if it throws, the model on the stream and its controller are still the old pair,
             // and the caller disposes only the new model.
-            var controller = new AvatarController(model, _mapping) { FingerTuning = _fingerTuning.Value };
+            var controller = new AvatarController(model, MappingFor(_motion.Value, _mapping)) { FingerTuning = _fingerTuning.Value };
             IAvatarModel old = _model;
             _model = model;
             _controller = controller;
+            _player = new MotionPlayer(model);
             _shakeMeter = model.Rig is IAvatarBoneTransforms bones ? new ShakeMeter(bones, model.Root) : null;
             _shake = AvatarShake.None;
             _height.Value = AvatarBodyShape.HeightOf(model.BodyShape);
@@ -504,7 +519,7 @@ namespace VirtualVessel.Avatar
             _mapping = ExpressionMapping.For(next);
             if (_controller != null)
             {
-                _controller.Mapping = _mapping;
+                _controller.Mapping = MappingFor(_motion.Value, _mapping);
             }
 
             _settings = _settings.Clone();
@@ -579,6 +594,37 @@ namespace VirtualVessel.Avatar
 
             _settings = _settings.Clone();
             _settings.Fingers = next;
+            _saves?.Changed(_settings.Clone());
+        }
+
+        // The automatic motion's face is made up, so it has a mapping of its own (ExpressionMapping.Motion).
+        internal static ExpressionMapping MappingFor(AvatarMotion motion, ExpressionMapping tracking)
+        {
+            return motion == AvatarMotion.Auto ? ExpressionMapping.Motion : tracking;
+        }
+
+        public void SetMotion(AvatarMotion motion)
+        {
+            AvatarMotion next = motion == AvatarMotion.Auto ? AvatarMotion.Auto : AvatarMotion.Tracking;
+            if (next == _motion.Value)
+            {
+                return;
+            }
+
+            if (next == AvatarMotion.Auto)
+            {
+                _auto?.Restart();
+            }
+
+            _motion.Value = next;
+            if (_controller != null)
+            {
+                _controller.Mapping = MappingFor(next, _mapping);
+            }
+
+            _log?.Information($"Avatar motion set to {next}.");
+            _settings = _settings.Clone();
+            _settings.Motion = next;
             _saves?.Changed(_settings.Clone());
         }
 
@@ -676,9 +722,24 @@ namespace VirtualVessel.Avatar
             {
                 // Tracking registers with the frame loop before Avatar, so its frame is this frame's.
                 long begin = _applyTimer?.Begin() ?? 0;
-                TrackingOptions options = _tracking?.Options.Value ?? TrackingOptions.Default;
                 double seconds = now / (double)_clock.Frequency;
-                _controller.Update(_tracking?.Current, options.Mirror, seconds, options.BodyDepth == BodyDepth.Flat);
+                if (_motion.Value == AvatarMotion.Auto)
+                {
+                    if (_auto != null)
+                    {
+                        _auto.Update(_controller, _player, seconds);
+                    }
+                    else
+                    {
+                        // Without motions the avatar stands still, as without tracking (7.12).
+                        _controller.Update(null, false, seconds);
+                    }
+                }
+                else
+                {
+                    TrackingOptions options = _tracking?.Options.Value ?? TrackingOptions.Default;
+                    _controller.Update(_tracking?.Current, options.Mirror, seconds, options.BodyDepth == BodyDepth.Flat);
+                }
                 _model.Apply();
                 _applyTimer?.End(begin);
                 MeasureShake(seconds);
@@ -737,6 +798,7 @@ namespace VirtualVessel.Avatar
             IAvatarModel model = _model;
             _model = null;
             _controller = null;
+            _player = null;
             _shakeMeter = null;
             _shake = AvatarShake.None;
             _height.Value = null;

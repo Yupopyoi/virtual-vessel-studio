@@ -110,8 +110,8 @@ namespace VirtualVessel.Stage
         public void Dispose()
         {
             _texture.Dispose();
-            Destroy(_quad);
-            Destroy(_material);
+            StageObjects.Destroy(_quad);
+            StageObjects.Destroy(_material);
         }
 
         private void Apply(FrameLayout layout)
@@ -127,23 +127,6 @@ namespace VirtualVessel.Stage
             _material.SetTexture(s_mainTex, texture);
             _renderer.enabled = texture != null;
             _visible.Value = texture != null;
-        }
-
-        private static void Destroy(UnityEngine.Object value)
-        {
-            if (value == null)
-            {
-                return;
-            }
-
-            if (UnityEngine.Application.isPlaying)
-            {
-                UnityEngine.Object.Destroy(value);
-            }
-            else
-            {
-                UnityEngine.Object.DestroyImmediate(value);
-            }
         }
     }
 }

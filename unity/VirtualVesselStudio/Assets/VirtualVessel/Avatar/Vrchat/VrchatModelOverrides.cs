@@ -96,7 +96,7 @@ namespace VirtualVessel.Avatar.Vrchat
             foreach (KeyValuePair<Transform, (Vector3 Position, Quaternion Rotation, Vector3 Scale)> t in transforms)
             {
                 t.Key.localPosition = t.Value.Position;
-                t.Key.localRotation = VrchatReferencePose.Normalized(t.Value.Rotation);
+                t.Key.localRotation = QuaternionMath.Normalized(t.Value.Rotation);
                 t.Key.localScale = t.Value.Scale;
             }
 

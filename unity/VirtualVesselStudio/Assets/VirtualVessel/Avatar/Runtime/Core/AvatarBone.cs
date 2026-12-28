@@ -147,6 +147,74 @@ namespace VirtualVessel.Avatar
             return Array.Empty<AvatarBone>();
         }
 
+        /// <summary>
+        /// The bones <paramref name="bone"/> may hang from, nearest first: the first one a model has is its
+        /// parent, as chest, upper chest, neck, and shoulders are optional. Empty for the hips. Pure.
+        /// </summary>
+        public static AvatarBone[] ParentCandidates(AvatarBone bone)
+        {
+            switch (bone)
+            {
+                case AvatarBone.Hips:
+                    return Array.Empty<AvatarBone>();
+                case AvatarBone.Spine:
+                case AvatarBone.LeftUpperLeg:
+                case AvatarBone.RightUpperLeg:
+                    return new[] { AvatarBone.Hips };
+                case AvatarBone.Chest:
+                    return new[] { AvatarBone.Spine };
+                case AvatarBone.UpperChest:
+                    return new[] { AvatarBone.Chest, AvatarBone.Spine };
+                case AvatarBone.Neck:
+                case AvatarBone.LeftShoulder:
+                case AvatarBone.RightShoulder:
+                    return new[] { AvatarBone.UpperChest, AvatarBone.Chest, AvatarBone.Spine };
+                case AvatarBone.Head:
+                    return new[] { AvatarBone.Neck, AvatarBone.UpperChest, AvatarBone.Chest, AvatarBone.Spine };
+                case AvatarBone.LeftEye:
+                case AvatarBone.RightEye:
+                case AvatarBone.Jaw:
+                    return new[] { AvatarBone.Head };
+                case AvatarBone.LeftUpperArm:
+                    return new[] { AvatarBone.LeftShoulder, AvatarBone.UpperChest, AvatarBone.Chest, AvatarBone.Spine };
+                case AvatarBone.RightUpperArm:
+                    return new[] { AvatarBone.RightShoulder, AvatarBone.UpperChest, AvatarBone.Chest, AvatarBone.Spine };
+                case AvatarBone.LeftLowerArm:
+                    return new[] { AvatarBone.LeftUpperArm };
+                case AvatarBone.RightLowerArm:
+                    return new[] { AvatarBone.RightUpperArm };
+                case AvatarBone.LeftHand:
+                    return new[] { AvatarBone.LeftLowerArm };
+                case AvatarBone.RightHand:
+                    return new[] { AvatarBone.RightLowerArm };
+                case AvatarBone.LeftLowerLeg:
+                    return new[] { AvatarBone.LeftUpperLeg };
+                case AvatarBone.RightLowerLeg:
+                    return new[] { AvatarBone.RightUpperLeg };
+                case AvatarBone.LeftFoot:
+                    return new[] { AvatarBone.LeftLowerLeg };
+                case AvatarBone.RightFoot:
+                    return new[] { AvatarBone.RightLowerLeg };
+                case AvatarBone.LeftToes:
+                    return new[] { AvatarBone.LeftFoot };
+                case AvatarBone.RightToes:
+                    return new[] { AvatarBone.RightFoot };
+            }
+
+            // Finger joints: a proximal joint hangs from its hand, the others from the joint before.
+            if (bone >= AvatarBone.LeftThumbProximal && bone <= AvatarBone.RightLittleDistal)
+            {
+                if ((bone - AvatarBone.LeftThumbProximal) % 3 != 0)
+                {
+                    return new[] { bone - 1 };
+                }
+
+                return new[] { bone <= AvatarBone.LeftLittleDistal ? AvatarBone.LeftHand : AvatarBone.RightHand };
+            }
+
+            return Array.Empty<AvatarBone>();
+        }
+
         /// <summary>The required bones <paramref name="has"/> says are missing, in <see cref="Required"/> order. Pure.</summary>
         public static IReadOnlyList<AvatarBone> MissingRequired(Func<AvatarBone, bool> has)
         {

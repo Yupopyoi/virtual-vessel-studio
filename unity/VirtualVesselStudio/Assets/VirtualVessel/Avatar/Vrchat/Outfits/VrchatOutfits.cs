@@ -118,10 +118,10 @@ namespace VirtualVessel.Avatar.Vrchat
                 Func<SpringObject, Transform> find = o => VrchatAvatarLoader.Find(o, byId, added);
                 OutfitPlan plan = ModularAvatarReader.ToPlan(
                     source.ModularAvatar,
-                    o => find(o) is Transform t ? PathUnder(t, root) : null,
+                    o => find(o) is Transform t ? TransformPaths.PathUnder(t, root) : null,
                     o => find(o) is Transform t && t.gameObject.activeInHierarchy,
                     root.name);
-                plan = plan.WithMerges(OutfitScanner.Merges(plan, own.Where(t => t != root).Select(t => PathUnder(t, root)).ToList(), host.Target));
+                plan = plan.WithMerges(OutfitScanner.Merges(plan, own.Where(t => t != root).Select(t => TransformPaths.PathUnder(t, root)).ToList(), host.Target));
                 OutfitAssembly assembly = OutfitAssembler.Apply(host.Avatar, root, plan, prepared.Request.Shapes);
                 return new BuiltOutfit
                 {
@@ -147,17 +147,6 @@ namespace VirtualVessel.Avatar.Vrchat
 
                 throw;
             }
-        }
-
-        private static string PathUnder(Transform t, Transform root)
-        {
-            var names = new List<string>();
-            for (Transform p = t; p != null && p != root; p = p.parent)
-            {
-                names.Insert(0, p.name);
-            }
-
-            return string.Join("/", names);
         }
     }
 }

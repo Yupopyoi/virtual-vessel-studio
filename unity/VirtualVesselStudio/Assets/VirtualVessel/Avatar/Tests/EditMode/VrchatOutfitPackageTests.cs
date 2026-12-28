@@ -107,7 +107,7 @@ namespace VirtualVessel.Avatar.Tests
             foreach (Transform t in root.GetComponentsInChildren<Transform>(true))
             {
                 Transform parent = t.parent;
-                if (t == root || parent == null || parent == root || own.Contains(PathOf(t, root)) || !own.Contains(PathOf(parent, root)) || t.name != parent.name)
+                if (t == root || parent == null || parent == root || own.Contains(TransformPaths.PathUnder(t, root)) || !own.Contains(TransformPaths.PathUnder(parent, root)) || t.name != parent.name)
                 {
                     continue;
                 }
@@ -117,22 +117,11 @@ namespace VirtualVessel.Avatar.Tests
                 if (distance > farthest)
                 {
                     farthest = distance;
-                    at = PathOf(parent, root);
+                    at = TransformPaths.PathUnder(parent, root);
                 }
             }
 
             return (merged, farthest, at);
-        }
-
-        private static string PathOf(Transform t, Transform root)
-        {
-            var names = new List<string>();
-            for (Transform p = t; p != null && p != root; p = p.parent)
-            {
-                names.Insert(0, p.name);
-            }
-
-            return string.Join("/", names);
         }
     }
 }

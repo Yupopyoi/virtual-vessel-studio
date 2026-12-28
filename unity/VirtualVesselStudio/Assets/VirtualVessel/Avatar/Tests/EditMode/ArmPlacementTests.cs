@@ -20,8 +20,8 @@ namespace VirtualVessel.Avatar.Tests
             Vector3 upper = new Vector3(0f, -0.9f, 0.44f).normalized;
             Vector3 fore = new Vector3(-1f, 0.1f, 0.3f).normalized;
             BodyTarget pose = Pose(upper, fore);
-            Vector3 person = ArmPlacement.PersonWrist(false, upper, fore);
-            Assert.That(ArmPlacement.Nearness(person), Is.EqualTo(1f), "In front of the chest.");
+            Vector3 person = PersonArm.PersonWrist(false, upper, fore);
+            Assert.That(PersonArm.Nearness(person), Is.EqualTo(1f), "In front of the chest.");
             var placed = new BodyTarget();
 
             ArmPlacement.Place(shape, pose, new ArmInput(0f, 1f), placed);
@@ -103,29 +103,29 @@ namespace VirtualVessel.Avatar.Tests
         {
             AvatarBodyShape shape = Shape();
             BodyTarget hanging = Pose(Vector3.down, new Vector3(-0.1f, -1f, 0.05f).normalized);
-            Assert.That(ArmPlacement.Nearness(ArmPlacement.PersonWrist(false, Vector3.down, Vector3.down)), Is.EqualTo(1f), "Beside the body.");
+            Assert.That(PersonArm.Nearness(PersonArm.PersonWrist(false, Vector3.down, Vector3.down)), Is.EqualTo(1f), "Beside the body.");
             var placed = new BodyTarget();
 
             ArmPlacement.Place(shape, hanging, new ArmInput(1f, 1f), placed);
 
             AssertSame(placed[UpperBodyBone.RightLowerArm], hanging[UpperBodyBone.RightLowerArm], "Not bent up to the person's share.");
-            Assert.That(ArmPlacement.Bent(Vector3.down, Vector3.down), Is.EqualTo(0f));
-            Assert.That(ArmPlacement.Bent(Vector3.down, new Vector3(1f, -1f, 0f)), Is.EqualTo(0.5f).Within(1e-3f), "45°, halfway.");
-            Assert.That(ArmPlacement.Bent(Vector3.down, Vector3.forward), Is.EqualTo(1f));
+            Assert.That(PersonArm.Bent(Vector3.down, Vector3.down), Is.EqualTo(0f));
+            Assert.That(PersonArm.Bent(Vector3.down, new Vector3(1f, -1f, 0f)), Is.EqualTo(0.5f).Within(1e-3f), "45°, halfway.");
+            Assert.That(PersonArm.Bent(Vector3.down, Vector3.forward), Is.EqualTo(1f));
         }
 
         [Test]
         public void Nearness_EasesIn_From15To5CentimetersOffTheTorso()
         {
             // Beside the torso, out past the upper arms (0.6 of the shoulder width), in meters for 0.33 m shoulders.
-            float Near(float meters) => ArmPlacement.Nearness(new Vector3(0.6f + (meters / 0.33f), -0.5f, 0f));
+            float Near(float meters) => PersonArm.Nearness(new Vector3(0.6f + (meters / 0.33f), -0.5f, 0f));
             Assert.That(Near(0.2f), Is.EqualTo(0f));
             Assert.That(Near(0.15f), Is.EqualTo(0f).Within(1e-4f));
             Assert.That(Near(0.10f), Is.EqualTo(0.5f).Within(1e-3f));
             Assert.That(Near(0.05f), Is.EqualTo(1f).Within(1e-4f));
             Assert.That(Near(0f), Is.EqualTo(1f));
-            Assert.That(ArmPlacement.Nearness(new Vector3(0f, -0.5f, 0.5f)), Is.EqualTo(1f), "Folded in front of the chest.");
-            Assert.That(ArmPlacement.Nearness(new Vector3(0f, 1.2f, 0f)), Is.EqualTo(0f), "Raised overhead.");
+            Assert.That(PersonArm.Nearness(new Vector3(0f, -0.5f, 0.5f)), Is.EqualTo(1f), "Folded in front of the chest.");
+            Assert.That(PersonArm.Nearness(new Vector3(0f, 1.2f, 0f)), Is.EqualTo(0f), "Raised overhead.");
         }
 
         [Test]
@@ -134,9 +134,9 @@ namespace VirtualVessel.Avatar.Tests
             // Both hands up in front of the chest, the wrists well under three palms of a
             // person's (0.29 of the shoulder width) apart. The avatar's palm is half its shoulder width, far larger for its build.
             BodyTarget pose = Heart();
-            Vector3 left = ArmPlacement.PersonWrist(true, new Vector3(0f, -0.9f, 0.44f), new Vector3(0.35f, 0.75f, 0.55f));
-            Vector3 right = ArmPlacement.PersonWrist(false, new Vector3(0f, -0.9f, 0.44f), new Vector3(-0.35f, 0.75f, 0.55f));
-            Assert.That(ArmPlacement.Together(left, right), Is.EqualTo(1f));
+            Vector3 left = PersonArm.PersonWrist(true, new Vector3(0f, -0.9f, 0.44f), new Vector3(0.35f, 0.75f, 0.55f));
+            Vector3 right = PersonArm.PersonWrist(false, new Vector3(0f, -0.9f, 0.44f), new Vector3(-0.35f, 0.75f, 0.55f));
+            Assert.That(PersonArm.Together(left, right), Is.EqualTo(1f));
             Assert.That(ArmPlacement.Contacts(Shape(), pose, new ArmInput(1f, 1f)).LeftFolded, Is.EqualTo(0f), "Not folded arms.");
 
             var byWidth = new BodyTarget();
@@ -154,19 +154,19 @@ namespace VirtualVessel.Avatar.Tests
             // Held out as far in forearms as the person's (0.68 of the shoulder width; the avatar's 0.23 m).
             float forward = (left.z + right.z) * 0.5f / 0.68f * 0.23f;
             Assert.That(middle.z, Is.GreaterThanOrEqualTo(forward - 0.005f));
-            Assert.That(ArmPlacement.HandsForward(new Vector3(0f, 0f, 0.3f), new Vector3(0f, 0f, 0.3f), new Vector3(0f, 0f, 0.68f), new Vector3(0f, 0f, 0.68f), 0.2f), Is.EqualTo(0f), "Never back.");
+            Assert.That(HandPair.HandsForward(new Vector3(0f, 0f, 0.3f), new Vector3(0f, 0f, 0.3f), new Vector3(0f, 0f, 0.68f), new Vector3(0f, 0f, 0.68f), 0.2f), Is.EqualTo(0f), "Never back.");
         }
 
         [Test]
         public void HandsTogether_AreHeldAsFarAsTheMoreBentArmIsBent()
         {
-            Assert.That(ArmPlacement.Held(Overhead(bend: 0f)), Is.EqualTo(0f), "Both straight.");
-            Assert.That(ArmPlacement.Held(Overhead(bend: 45f)), Is.EqualTo(0.5f).Within(1e-3f), "Halfway from 30° to 60°.");
-            Assert.That(ArmPlacement.Held(Heart()), Is.EqualTo(1f), "A heart before the chest.");
+            Assert.That(PersonArm.Held(Overhead(bend: 0f)), Is.EqualTo(0f), "Both straight.");
+            Assert.That(PersonArm.Held(Overhead(bend: 45f)), Is.EqualTo(0.5f).Within(1e-3f), "Halfway from 30° to 60°.");
+            Assert.That(PersonArm.Held(Heart()), Is.EqualTo(1f), "A heart before the chest.");
 
             BodyTarget one = Overhead(bend: 0f);
             one[UpperBodyBone.LeftLowerArm] = Quaternion.FromToRotation(Vector3.left, new Vector3(1f, 0f, 0f));
-            Assert.That(ArmPlacement.Held(one), Is.EqualTo(1f), "One arm bent is enough.");
+            Assert.That(PersonArm.Held(one), Is.EqualTo(1f), "One arm bent is enough.");
         }
 
         [Test]
@@ -209,22 +209,22 @@ namespace VirtualVessel.Avatar.Tests
             Assert.That(Vector3.Distance(placed, new Vector3(0.05f, 0.07f, 0.12f)), Is.LessThan(1e-4f), "The left arm's outward is -X.");
             Vector3 below = ArmPlacement.ImageTarget(down, false, 0.2f, 0.14f, 0.43f, 0f);
             Assert.That(below.y, Is.EqualTo(-0.5f * 0.43f / 1.4f).Within(1e-4f), "Down as a person's torso is to the avatar's.");
-            Assert.That(ArmPlacement.BelowFace(0.5f), Is.EqualTo(1f).Within(1e-4f), "Up to the chin, fully.");
-            Assert.That(ArmPlacement.BelowFace(0.75f), Is.EqualTo(0.5f).Within(1e-3f));
-            Assert.That(ArmPlacement.BelowFace(1f), Is.EqualTo(0f).Within(1e-4f), "At the nose and above, as the arms point.");
+            Assert.That(PersonArm.BelowFace(0.5f), Is.EqualTo(1f).Within(1e-4f), "Up to the chin, fully.");
+            Assert.That(PersonArm.BelowFace(0.75f), Is.EqualTo(0.5f).Within(1e-3f));
+            Assert.That(PersonArm.BelowFace(1f), Is.EqualTo(0f).Within(1e-4f), "At the nose and above, as the arms point.");
         }
 
         [Test]
         public void Together_EasesOut_From3To6PalmsApart_AndHandsApartKeepsTheMiddle()
         {
-            Assert.That(ArmPlacement.Together(Vector3.zero, new Vector3(0.29f * 3f, 0f, 0f)), Is.EqualTo(1f).Within(1e-4f));
-            Assert.That(ArmPlacement.Together(Vector3.zero, new Vector3(0.29f * 4.5f, 0f, 0f)), Is.EqualTo(0.5f).Within(1e-3f));
-            Assert.That(ArmPlacement.Together(Vector3.zero, new Vector3(0.29f * 6f, 0f, 0f)), Is.EqualTo(0f).Within(1e-4f));
+            Assert.That(PersonArm.Together(Vector3.zero, new Vector3(0.29f * 3f, 0f, 0f)), Is.EqualTo(1f).Within(1e-4f));
+            Assert.That(PersonArm.Together(Vector3.zero, new Vector3(0.29f * 4.5f, 0f, 0f)), Is.EqualTo(0.5f).Within(1e-3f));
+            Assert.That(PersonArm.Together(Vector3.zero, new Vector3(0.29f * 6f, 0f, 0f)), Is.EqualTo(0f).Within(1e-4f));
 
-            (Vector3 l, Vector3 r) = ArmPlacement.HandsApart(new Vector3(-0.05f, 0f, 0.1f), new Vector3(0.05f, 0f, 0.1f), new Vector3(-0.29f, 0f, 0f), new Vector3(0.29f, 0f, 0f), 0.08f, 1f);
+            (Vector3 l, Vector3 r) = HandPair.HandsApart(new Vector3(-0.05f, 0f, 0.1f), new Vector3(0.05f, 0f, 0.1f), new Vector3(-0.29f, 0f, 0f), new Vector3(0.29f, 0f, 0f), 0.08f, 1f);
             Assert.That(Vector3.Distance(l, r), Is.EqualTo(0.16f).Within(1e-5f), "Two palms apart.");
             Assert.That(Vector3.Distance((l + r) * 0.5f, new Vector3(0f, 0f, 0.1f)), Is.LessThan(1e-5f));
-            (Vector3 l0, Vector3 r0) = ArmPlacement.HandsApart(new Vector3(-0.05f, 0f, 0.1f), new Vector3(0.05f, 0f, 0.1f), new Vector3(-0.29f, 0f, 0f), new Vector3(0.29f, 0f, 0f), 0.08f, 0f);
+            (Vector3 l0, Vector3 r0) = HandPair.HandsApart(new Vector3(-0.05f, 0f, 0.1f), new Vector3(0.05f, 0f, 0.1f), new Vector3(-0.29f, 0f, 0f), new Vector3(0.29f, 0f, 0f), 0.08f, 0f);
             Assert.That(Vector3.Distance(r0 - l0, new Vector3(0.1f, 0f, 0f)), Is.LessThan(1e-5f), "Apart, as placed.");
         }
 
@@ -233,16 +233,16 @@ namespace VirtualVessel.Avatar.Tests
         {
             var shoulder = new Vector3(0.1f, 1.4f, 0f);
             var target = new Vector3(0.05f, 1.2f, 0.2f);
-            (Vector3 Upper, Vector3 Lower)? reached = ArmPlacement.Reach(shoulder, target, 0.25f, 0.23f, Vector3.right);
+            (Vector3 Upper, Vector3 Lower)? reached = ArmReach.Reach(shoulder, target, 0.25f, 0.23f, Vector3.right);
             Assert.That(reached.HasValue, Is.True);
             Vector3 elbow = shoulder + (reached.Value.Upper * 0.25f);
             Assert.That(Vector3.Distance(elbow + (reached.Value.Lower * 0.23f), target), Is.LessThan(1e-4f));
             Assert.That(elbow.x, Is.GreaterThan(shoulder.x), "The elbow out to the hint's side.");
 
-            (Vector3 Upper, Vector3 Lower)? far = ArmPlacement.Reach(shoulder, shoulder + new Vector3(0f, -1f, 0f), 0.25f, 0.23f, Vector3.right);
+            (Vector3 Upper, Vector3 Lower)? far = ArmReach.Reach(shoulder, shoulder + new Vector3(0f, -1f, 0f), 0.25f, 0.23f, Vector3.right);
             Assert.That(Vector3.Angle(far.Value.Upper, Vector3.down), Is.LessThan(2f), "Straight toward it.");
-            Assert.That(ArmPlacement.Reach(shoulder, shoulder, 0.25f, 0.23f, Vector3.right).HasValue, Is.False);
-            Assert.That(ArmPlacement.Reach(shoulder, target, 0.25f, 0.23f, target - shoulder).HasValue, Is.False, "The hint along the reach says no side.");
+            Assert.That(ArmReach.Reach(shoulder, shoulder, 0.25f, 0.23f, Vector3.right).HasValue, Is.False);
+            Assert.That(ArmReach.Reach(shoulder, target, 0.25f, 0.23f, target - shoulder).HasValue, Is.False, "The hint along the reach says no side.");
         }
 
         [Test]
@@ -251,19 +251,19 @@ namespace VirtualVessel.Avatar.Tests
             var shoulder = new Vector3(0.1f, 1.4f, 0f);
             var target = new Vector3(-0.02f, 1.3f, 0.25f);
             Vector3 tracked = new Vector3(-0.6f, 0.5f, 0.6f).normalized;
-            Vector3 hint = ArmPlacement.ElbowToward(shoulder, target, tracked, 0.23f, Vector3.down);
-            (Vector3 Upper, Vector3 Lower)? toward = ArmPlacement.Reach(shoulder, target, 0.25f, 0.23f, hint);
-            (Vector3 Upper, Vector3 Lower)? down = ArmPlacement.Reach(shoulder, target, 0.25f, 0.23f, Vector3.down);
+            Vector3 hint = ArmReach.ElbowToward(shoulder, target, tracked, 0.23f, Vector3.down);
+            (Vector3 Upper, Vector3 Lower)? toward = ArmReach.Reach(shoulder, target, 0.25f, 0.23f, hint);
+            (Vector3 Upper, Vector3 Lower)? down = ArmReach.Reach(shoulder, target, 0.25f, 0.23f, Vector3.down);
             Assert.That(Vector3.Distance(shoulder + (toward.Value.Upper * 0.25f) + (toward.Value.Lower * 0.23f), target), Is.LessThan(1e-4f), "The same wrist.");
             Assert.That(Vector3.Angle(toward.Value.Lower, tracked), Is.LessThan(Vector3.Angle(down.Value.Lower, tracked)), "The forearm nearer the tracked one.");
 
             foreach (Vector3 swivel in new[] { Vector3.down, Vector3.right, Vector3.back, new Vector3(0f, -1f, 1f) })
             {
-                (Vector3 Upper, Vector3 Lower)? other = ArmPlacement.Reach(shoulder, target, 0.25f, 0.23f, swivel);
+                (Vector3 Upper, Vector3 Lower)? other = ArmReach.Reach(shoulder, target, 0.25f, 0.23f, swivel);
                 Assert.That(Vector3.Angle(toward.Value.Lower, tracked), Is.LessThanOrEqualTo(Vector3.Angle(other.Value.Lower, tracked) + 0.01f), "No other elbow on the circle does better.");
             }
 
-            Assert.That(ArmPlacement.ElbowToward(shoulder, target, Vector3.zero, 0.23f, Vector3.down), Is.EqualTo(Vector3.down), "No tracked forearm: the fallback.");
+            Assert.That(ArmReach.ElbowToward(shoulder, target, Vector3.zero, 0.23f, Vector3.down), Is.EqualTo(Vector3.down), "No tracked forearm: the fallback.");
         }
 
         [Test]
@@ -273,7 +273,7 @@ namespace VirtualVessel.Avatar.Tests
             Quaternion torso = Quaternion.AngleAxis(10f, Vector3.forward);
             var left = new Vector3(-0.08f, 0f, 0.2f);
             var right = new Vector3(0.08f, 0f, 0.25f);
-            (Vector3 l, Vector3 r) = ArmPlacement.SeenApart(left, right, torso, new Vector2(0.58f, 0.1f), 0.08f);
+            (Vector3 l, Vector3 r) = HandPair.SeenApart(left, right, torso, new Vector2(0.58f, 0.1f), 0.08f);
             Vector3 apart = torso * (r - l);
             Assert.That(apart.x, Is.EqualTo(0.58f / 0.29f * 0.08f).Within(1e-4f), "Two palms across.");
             Assert.That(apart.y, Is.EqualTo(0.1f / 0.29f * 0.08f).Within(1e-4f));
@@ -291,15 +291,15 @@ namespace VirtualVessel.Avatar.Tests
             body[VirtualVessel.Tracking.BodyJoint.RightShoulder] = new Vector3(0.2f, 0.5f, 0f);
             body[VirtualVessel.Tracking.BodyJoint.LeftWrist] = new Vector3(-0.1f, 0.4f, 0.3f);
             body[VirtualVessel.Tracking.BodyJoint.RightWrist] = new Vector3(0.1f, 0.44f, 0.3f);
-            Vector2 seen = ArmPlacement.SeenGap(body, mirror: false).Value;
+            Vector2 seen = HandPair.SeenGap(body, mirror: false).Value;
             Assert.That(seen.x, Is.EqualTo(0.5f).Within(1e-4f));
             Assert.That(seen.y, Is.EqualTo(0.1f).Within(1e-4f));
-            Vector2 mirrored = ArmPlacement.SeenGap(body, mirror: true).Value;
+            Vector2 mirrored = HandPair.SeenGap(body, mirror: true).Value;
             Assert.That(mirrored.x, Is.EqualTo(0.5f).Within(1e-4f), "In a mirror the avatar's left is the person's right, shown on the left.");
             Assert.That(mirrored.y, Is.EqualTo(-0.1f).Within(1e-4f), "The person's right wrist is the higher, and is the avatar's left.");
 
             body.JointConfidence[(int)VirtualVessel.Tracking.BodyJoint.LeftWrist] = 0f;
-            Assert.That(ArmPlacement.SeenGap(body, mirror: false).HasValue, Is.False, "A wrist not seen.");
+            Assert.That(HandPair.SeenGap(body, mirror: false).HasValue, Is.False, "A wrist not seen.");
         }
 
         [Test]
@@ -318,7 +318,7 @@ namespace VirtualVessel.Avatar.Tests
             Vector3 rightBefore = HandRetargeting.WristAt(shape, heart, ArmSide.Right).Value;
             var by = new Vector3(0.02f, -0.01f, 0.03f);
             var moved = new BodyTarget();
-            ArmPlacement.WristsMoved(shape, heart, by, -by, moved);
+            ArmReach.WristsMoved(shape, heart, by, -by, moved);
 
             Assert.That(Vector3.Distance(HandRetargeting.WristAt(shape, moved, ArmSide.Left).Value, leftBefore + by), Is.LessThan(1e-4f));
             Assert.That(Vector3.Distance(HandRetargeting.WristAt(shape, moved, ArmSide.Right).Value, rightBefore - by), Is.LessThan(1e-4f));
@@ -327,7 +327,7 @@ namespace VirtualVessel.Avatar.Tests
             Vector3 elbowAfter = moved[UpperBodyBone.LeftUpperArm] * Vector3.left;
             Assert.That(Vector3.Angle(elbowBefore, elbowAfter), Is.LessThan(15f), "The elbow stays about where it was.");
 
-            ArmPlacement.WristsMoved(shape, heart, Vector3.zero, Vector3.zero, moved);
+            ArmReach.WristsMoved(shape, heart, Vector3.zero, Vector3.zero, moved);
             AssertSame(moved[UpperBodyBone.LeftUpperArm], heart[UpperBodyBone.LeftUpperArm], "Not moved.");
         }
 
@@ -387,30 +387,30 @@ namespace VirtualVessel.Avatar.Tests
             AvatarBodyShape shape = Shape();
             BodyTarget heart = Heart();
             var by = new Vector3(-0.5f, 0f, 0f);
-            (Vector3 l, Vector3 r) = ArmPlacement.BothReach(shape, heart, by, by, together: 1f);
+            (Vector3 l, Vector3 r) = ArmReach.BothReach(shape, heart, by, by, together: 1f);
             Assert.That(Vector3.Distance(l, r), Is.LessThan(1e-6f), "Alike.");
             Assert.That(l.magnitude, Is.LessThan(by.magnitude - 0.01f), "The right arm does not reach across so far.");
             var moved = new BodyTarget();
-            ArmPlacement.WristsMoved(shape, heart, l, r, moved);
+            ArmReach.WristsMoved(shape, heart, l, r, moved);
             Vector3 leftMoved = HandRetargeting.WristAt(shape, moved, ArmSide.Left).Value - HandRetargeting.WristAt(shape, heart, ArmSide.Left).Value;
             Vector3 rightMoved = HandRetargeting.WristAt(shape, moved, ArmSide.Right).Value - HandRetargeting.WristAt(shape, heart, ArmSide.Right).Value;
             Assert.That(Vector3.Distance(leftMoved, rightMoved), Is.LessThan(2e-3f), "Both wrists moved as one.");
 
-            (Vector3 apartLeft, Vector3 apartRight) = ArmPlacement.BothReach(shape, heart, by, by, together: 0f);
+            (Vector3 apartLeft, Vector3 apartRight) = ArmReach.BothReach(shape, heart, by, by, together: 0f);
             Assert.That((apartLeft, apartRight), Is.EqualTo((by, by)), "Not touching, each as far as it goes on its own.");
-            (Vector3 halfLeft, _) = ArmPlacement.BothReach(shape, heart, by, by, together: 0.5f);
+            (Vector3 halfLeft, _) = ArmReach.BothReach(shape, heart, by, by, together: 0.5f);
             Assert.That(halfLeft.magnitude, Is.EqualTo((by.magnitude + l.magnitude) * 0.5f).Within(1e-5f), "As far as they touch.");
             var near = new Vector3(0.01f, 0f, 0f);
-            Assert.That(ArmPlacement.BothReach(shape, heart, near, near, together: 1f), Is.EqualTo((near, near)), "Within reach, as asked.");
+            Assert.That(ArmReach.BothReach(shape, heart, near, near, together: 1f), Is.EqualTo((near, near)), "Within reach, as asked.");
         }
 
         [Test]
         public void AMove_StaysWithinTheArm_AsFarAsItGoesBeforeLeavingIt()
         {
-            Assert.That(ArmPlacement.ShareWithin(new Vector3(0.1f, 0f, 0f), new Vector3(0.2f, 0f, 0f), 0.2f), Is.EqualTo(0.5f).Within(1e-5f));
-            Assert.That(ArmPlacement.ShareWithin(new Vector3(0f, 0.1f, 0f), new Vector3(0.1f, 0f, 0f), 0.2f), Is.EqualTo(1f), "All of it within.");
-            Assert.That(ArmPlacement.ShareWithin(new Vector3(0.3f, 0f, 0f), new Vector3(0.1f, 0f, 0f), 0.2f), Is.EqualTo(0f), "Already out.");
-            Assert.That(ArmPlacement.ShareWithin(new Vector3(0.1f, 0f, 0f), Vector3.zero, 0.2f), Is.EqualTo(1f), "No move.");
+            Assert.That(ArmReach.ShareWithin(new Vector3(0.1f, 0f, 0f), new Vector3(0.2f, 0f, 0f), 0.2f), Is.EqualTo(0.5f).Within(1e-5f));
+            Assert.That(ArmReach.ShareWithin(new Vector3(0f, 0.1f, 0f), new Vector3(0.1f, 0f, 0f), 0.2f), Is.EqualTo(1f), "All of it within.");
+            Assert.That(ArmReach.ShareWithin(new Vector3(0.3f, 0f, 0f), new Vector3(0.1f, 0f, 0f), 0.2f), Is.EqualTo(0f), "Already out.");
+            Assert.That(ArmReach.ShareWithin(new Vector3(0.1f, 0f, 0f), Vector3.zero, 0.2f), Is.EqualTo(1f), "No move.");
         }
 
         [Test]
@@ -418,11 +418,11 @@ namespace VirtualVessel.Avatar.Tests
         {
             // Kept only no nearer than hands together are, hands put farther apart by the face stayed so.
             var gap = new Vector3(0.1f, 0.01f, 0f);
-            (Vector3 l, Vector3 r) = ArmPlacement.PairedByFace(new Vector3(-0.2f, 0.3f, 0.2f), new Vector3(0.1f, 0.32f, 0.18f), gap);
+            (Vector3 l, Vector3 r) = HandPair.PairedByFace(new Vector3(-0.2f, 0.3f, 0.2f), new Vector3(0.1f, 0.32f, 0.18f), gap);
             Assert.That(Vector3.Distance((l + r) * 0.5f, new Vector3(-0.05f, 0.31f, 0.19f)), Is.LessThan(1e-6f), "About their middle, where the face put them.");
             Assert.That(Vector3.Distance(r - l, gap), Is.LessThan(1e-6f), "As far apart as hands together are, nearer than put.");
 
-            (Vector3 nearLeft, Vector3 nearRight) = ArmPlacement.PairedByFace(new Vector3(-0.01f, 0.3f, 0.2f), new Vector3(0.01f, 0.3f, 0.2f), gap);
+            (Vector3 nearLeft, Vector3 nearRight) = HandPair.PairedByFace(new Vector3(-0.01f, 0.3f, 0.2f), new Vector3(0.01f, 0.3f, 0.2f), gap);
             Assert.That(Vector3.Distance(nearRight - nearLeft, gap), Is.LessThan(1e-6f), "And further apart than put, not into each other.");
         }
 
@@ -430,11 +430,11 @@ namespace VirtualVessel.Avatar.Tests
         public void PointsKeptApart_AreNoNearerThanTheGap()
         {
             var gap = new Vector3(0.1f, 0f, 0f);
-            (Vector3 l, Vector3 r) = ArmPlacement.NotNearer(new Vector3(-0.01f, 0.3f, 0.2f), new Vector3(0.01f, 0.3f, 0.2f), gap);
+            (Vector3 l, Vector3 r) = HandPair.NotNearer(new Vector3(-0.01f, 0.3f, 0.2f), new Vector3(0.01f, 0.3f, 0.2f), gap);
             Assert.That(Vector3.Distance((l + r) * 0.5f, new Vector3(0f, 0.3f, 0.2f)), Is.LessThan(1e-6f), "About their middle, still by the face.");
             Assert.That(Vector3.Distance(r - l, (0.2f * new Vector3(0.02f, 0f, 0f)) + (0.8f * gap)), Is.LessThan(1e-6f), "A fifth of the gap apart, moved four fifths of the way to it.");
 
-            (Vector3 farLeft, Vector3 farRight) = ArmPlacement.NotNearer(new Vector3(-0.08f, 0.3f, 0f), new Vector3(0.08f, 0.35f, 0f), gap);
+            (Vector3 farLeft, Vector3 farRight) = HandPair.NotNearer(new Vector3(-0.08f, 0.3f, 0f), new Vector3(0.08f, 0.35f, 0f), gap);
             Assert.That(Vector3.Distance(farLeft, new Vector3(-0.08f, 0.3f, 0f)), Is.LessThan(1e-6f), "Further apart than hands together are, as put.");
             Assert.That(Vector3.Distance(farRight, new Vector3(0.08f, 0.35f, 0f)), Is.LessThan(1e-6f));
         }
@@ -447,17 +447,17 @@ namespace VirtualVessel.Avatar.Tests
             var left = new Vector3(-0.1f, 0.3f, 0.2f);
             var right = new Vector3(0.1f, 0.3f, 0.2f);
             var seen = new Vector3(0.01f, 0.02f, 0f);
-            (Vector3 l, Vector3 r) = ArmPlacement.PartsNotNearer(left, right, seen, 0.1f);
+            (Vector3 l, Vector3 r) = HandPair.PartsNotNearer(left, right, seen, 0.1f);
             Vector3 parts = seen + (r - right) - (l - left);
             float share = 1f - (seen.magnitude / 0.1f);
             Assert.That(Vector3.Distance(parts, Vector3.Lerp(seen, new Vector3(0.1f, 0f, 0f), share)), Is.LessThan(1e-6f), "Side by side, toward the gap apart as far as they were nearer.");
             Assert.That(Vector3.Distance((l - left) + (r - right), Vector3.zero), Is.LessThan(1e-6f), "Moved apart about their middle.");
 
-            (Vector3 crossedLeft, Vector3 crossedRight) = ArmPlacement.PartsNotNearer(left, right, new Vector3(-0.02f, 0f, 0f), 0.1f);
+            (Vector3 crossedLeft, Vector3 crossedRight) = HandPair.PartsNotNearer(left, right, new Vector3(-0.02f, 0f, 0f), 0.1f);
             float crossedApart = -0.02f + (crossedRight.x - right.x) - (crossedLeft.x - left.x);
             Assert.That(crossedApart, Is.GreaterThan(0.05f), "Crossed parts are put each on its own side.");
 
-            (Vector3 apartLeft, Vector3 apartRight) = ArmPlacement.PartsNotNearer(left, right, new Vector3(0.12f, 0f, 0f), 0.1f);
+            (Vector3 apartLeft, Vector3 apartRight) = HandPair.PartsNotNearer(left, right, new Vector3(0.12f, 0f, 0f), 0.1f);
             Assert.That(Vector3.Distance(apartLeft, left) + Vector3.Distance(apartRight, right), Is.LessThan(1e-6f), "Already further apart, as put.");
         }
 
@@ -479,10 +479,10 @@ namespace VirtualVessel.Avatar.Tests
         [Test]
         public void WithoutDepth_HandsTogether_AreHeldAsFarInFrontAsHandsTogetherAre()
         {
-            Assert.That(ArmPlacement.HeldDepth(0.45f, 1f), Is.EqualTo(0.7f).Within(1e-6f), "Together, where hearts are held.");
-            Assert.That(ArmPlacement.HeldDepth(0.45f, 0f), Is.EqualTo(0.45f).Within(1e-6f), "Apart, as flattened.");
-            Assert.That(ArmPlacement.HeldDepth(0.45f, 0.5f), Is.EqualTo(0.575f).Within(1e-6f), "As far as together.");
-            Assert.That(ArmPlacement.HeldDepth(0.9f, 1f), Is.EqualTo(0.9f).Within(1e-6f), "Never back.");
+            Assert.That(PersonArm.HeldDepth(0.45f, 1f), Is.EqualTo(0.7f).Within(1e-6f), "Together, where hearts are held.");
+            Assert.That(PersonArm.HeldDepth(0.45f, 0f), Is.EqualTo(0.45f).Within(1e-6f), "Apart, as flattened.");
+            Assert.That(PersonArm.HeldDepth(0.45f, 0.5f), Is.EqualTo(0.575f).Within(1e-6f), "As far as together.");
+            Assert.That(PersonArm.HeldDepth(0.9f, 1f), Is.EqualTo(0.9f).Within(1e-6f), "Never back.");
 
             // The heart before the chest, its wrists 0.66 of the shoulder width in front: without depth, held out
             // as far in forearms as 0.7 of a person's (0.68 of the shoulder width; the avatar's 0.23 m).

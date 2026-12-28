@@ -1,0 +1,13 @@
+{
+  "schemaVersion": 1,
+  "motions": [
+    {
+      "id": "wave",
+      "file": "wave.vrma",
+      "names": {
+        "ja": "手を振る",
+        "en": "Wave"
+      }
+    }
+  ]
+}

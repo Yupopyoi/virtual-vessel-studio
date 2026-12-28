@@ -61,7 +61,7 @@ namespace VirtualVessel.Avatar.Fbx
     public static class FbxReader
     {
         private const string Library = "VirtualVessel.Model.Native";
-        private const int ApiVersion = 1;
+        private const int ApiVersion = 2;
         private const int MessageCapacity = 512;
 
         /// <exception cref="FbxReadException">The file cannot be read.</exception>

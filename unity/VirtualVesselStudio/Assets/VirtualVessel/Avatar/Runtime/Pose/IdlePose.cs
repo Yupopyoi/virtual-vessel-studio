@@ -129,7 +129,7 @@ namespace VirtualVessel.Avatar
         }
 
         /// <summary>A value in [0, 1) that depends only on <paramref name="slot"/> and <paramref name="channel"/>.</summary>
-        private static double Noise(long slot, int channel)
+        internal static double Noise(long slot, int channel)
         {
             unchecked
             {

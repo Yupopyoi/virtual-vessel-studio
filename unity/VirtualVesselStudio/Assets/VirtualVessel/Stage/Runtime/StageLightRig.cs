@@ -78,7 +78,7 @@ namespace VirtualVessel.Stage
         {
             while (_lights.Count > lighting.Lights.Count)
             {
-                Destroy(_lights[_lights.Count - 1].gameObject);
+                StageObjects.Destroy(_lights[_lights.Count - 1].gameObject);
                 _lights.RemoveAt(_lights.Count - 1);
             }
 
@@ -105,7 +105,7 @@ namespace VirtualVessel.Stage
                 // Leaving Play Mode destroys the scene's objects before the services are disposed.
                 if (light != null)
                 {
-                    Destroy(light.gameObject);
+                    StageObjects.Destroy(light.gameObject);
                 }
             }
 
@@ -124,23 +124,6 @@ namespace VirtualVessel.Stage
 
             // A soft edge: a hard ring of light on a face looks like a mistake.
             target.innerSpotAngle = light.SpotAngle * 0.6f;
-        }
-
-        private static void Destroy(UnityEngine.Object target)
-        {
-            if (target == null)
-            {
-                return;
-            }
-
-            if (UnityEngine.Application.isPlaying)
-            {
-                UnityEngine.Object.Destroy(target);
-            }
-            else
-            {
-                UnityEngine.Object.DestroyImmediate(target);
-            }
         }
     }
 }

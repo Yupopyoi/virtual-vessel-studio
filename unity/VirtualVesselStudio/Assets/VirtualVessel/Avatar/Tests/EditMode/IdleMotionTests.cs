@@ -36,6 +36,29 @@ namespace VirtualVessel.Avatar.Tests
         }
 
         [Test]
+        public void ALeg_KeepsTurningALittle_AsItsThighComesLevelWithTheForward()
+        {
+            // The hips sink toward an ankle in front: the bent thigh rises past level, along the forward, where it
+            // had no side to face and flipped over about itself (2026-12-23).
+            var hip = new Vector3(-0.09f, 0.5f, 0f);
+            var down = new Vector3(0f, -0.6f, 0.8f);
+            LegTurn? last = null;
+            float most = 0f;
+            for (float distance = 0.5f; distance <= 0.76f; distance += 0.005f)
+            {
+                LegTurn turn = LegReach.Turn(s_leftLeg, hip, hip + (down * distance), Vector3.forward);
+                if (last.HasValue)
+                {
+                    most = Mathf.Max(most, Quaternion.Angle(last.Value.Upper, turn.Upper), Quaternion.Angle(last.Value.Lower, turn.Lower));
+                }
+
+                last = turn;
+            }
+
+            Assert.That(most, Is.LessThan(5f), "each small step of the hips turns the leg a little");
+        }
+
+        [Test]
         public void TheHips_SinkOnlyWhenALegWouldNotReach()
         {
             Assert.That(LegReach.Sink(s_leftLeg, s_leftLeg.Hip), Is.EqualTo(0f).Within(1e-5f), "At rest.");
@@ -249,6 +272,11 @@ namespace VirtualVessel.Avatar.Tests
             public void SetRotation(AvatarBone bone, Quaternion rotation)
             {
                 Rotations[bone] = rotation;
+            }
+
+            public bool TryGetRotation(AvatarBone bone, out Quaternion rotation)
+            {
+                return Rotations.TryGetValue(bone, out rotation);
             }
 
             public void SetRootPosition(Vector3 position)
