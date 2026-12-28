@@ -141,13 +141,14 @@ public sealed class VideoSettings
     public int Width { get; set; } = 1920;
     public int Height { get; set; } = 1080;
     public int TargetFrameRate { get; set; } = 60;
+    public string QualityLevel { get; set; }     // 描くUnityのQuality Level（6.3）。nullなら変えない（テスト）
     public Color BackgroundColor { get; set; }   // 舞台がないときの背景（既定は暗い紺）
     public Vector3? CameraPosition { get; set; } = (0, 1.25, -1.9);   // Main Cameraの初めの位置（7.5）。nullなら動かさない
     public float? CameraFieldOfView { get; set; } = 30;               // 縦の画角（度）。nullなら変えない
 }
 ```
 
-- 解像度は、ProjectのStreaming Profileの`width`と`height`から起動時に決める（録画詳細設計10章）。ほかの値は保存しない。
+- 解像度は、ProjectのStreaming Profileの`width`と`height`から起動時に決める（録画詳細設計10章）。描画の品質が軽量なら、同じ縦横比で縦720に下げる（6.3）。ほかの値は保存しない。
 - 解像度は16:9に限らない。プレビューと配置編集は、`Size`の縦横比に従う。
 
 ### 6.2 Stream Render Target
@@ -158,6 +159,22 @@ public sealed class VideoSettings
 | 深度 | 24bit | 舞台とアバターの3D描画のため |
 | MSAA | なし（初期） | 計測してから決める（17章） |
 | 名前 | `StreamRenderTarget` | Frame Debugger等で見分けるため |
+
+### 6.3 描画の品質
+
+PCのGPUに合わせて、描画の重さを2段から選ぶ。内蔵GPU（Intel UHD Graphics、Core i5-10210U、メモリ8GB）のノートPCでは、標準の描画でGPUが1フレームに約95msかかり、10fpsも出なかった（利用者の報告、2026-12-28）。
+
+| 段 | Unityの`Quality Level` | 描画設定 | 配信映像 |
+|---|---|---|---|
+| 標準（`Standard`） | `PC` | `PC_RPAsset`、`PC_Renderer`：SSAO、影2048・4段・ソフト、追加ライトの影 | Streaming Profileのまま |
+| 軽量（`Light`） | `Light` | `Light_RPAsset`、`Light_Renderer`：SSAOなし、影1024・1段・ソフトなし、追加ライトの影なし | 縦720（同じ縦横比、幅は偶数）。それより小さければそのまま |
+
+- 軽量に入れるものは、そのノートPCで1つずつ切って測った結果で決めた（検証用ビルド、2026-12-28）。何も切らないと約10fps（GPU約95ms）、720pで約18fps（約50ms）、SSAOなしで約25fps（約38ms）、影を軽くして約12fps（約80ms）。3つを合わせ、後処理・HDR・深度と不透明のコピーも切ると60fps（約11ms）になった。後処理、HDR、コピー、目標30fpsは、どれも速くならなかったので、見た目を変えないよう軽量でも残す。
+- 段は描画設定のAssetを書き換えず、`QualitySettings.SetQualityLevel`で切り替える。EditorのPlay中にAssetを書き換えると、Projectに保存されてしまうためである。`VideoService`が起動時に切り替え、止まるときにProjectの段へ戻す。
+- 選択は「自動」「標準」「軽量」で、このPCの設定フォルダーの`video-quality-settings.json`の`quality`に保存する（`VideoQualitySettings`。GPUはPCごとに違うので、Projectには入れない）。自動は保存しない（`null`）。知らない値は自動として読む。
+- 自動は、GPUの名前（`SystemInfo.graphicsDeviceName`）で内蔵GPUなら軽量にする（`VideoQuality.IsIntegratedGpu`）。Intelは、Arcの後に`A`か`B`と3桁の数字が続く単体GPU（A770、B580）以外を内蔵とする。AMDのRadeonは、RX、Pro、R5〜R9、HDと4桁の数字が続く単体GPU以外を内蔵とする。Windowsのソフトウェア描画（Microsoft Basic Render Driver）も軽量にする。ほかの名前（NVIDIAや知らない名前）は標準のまま。Unityが返すGPUのメモリは内蔵GPUの共有メモリを含む（メモリ8GBのPCで3961MB）ため、メモリでは見分けない。
+- 品質は起動時に1度決める（`VideoQualityChoice.Active`）。配信映像の大きさを、起動時に録画と配信へ渡すためである。設定画面で選び直すと、すぐ保存し、次の起動から反映する（設定画面18章）。
+- 決めた品質と、自動ならこのPCで何になるかを、起動時にログに書く。
 
 ---
 
@@ -234,7 +251,7 @@ UniversalRenderPipelineのCamera Stackで、層ごとに描く。
 
 ## 10. 設定
 
-6.1の`VideoSettings`を`VideoService`の生成時に渡す。解像度はStreaming Profileから取る（録画詳細設計10章）。変更の画面は後続で決める。
+6.1の`VideoSettings`を`VideoService`の生成時に渡す。解像度はStreaming Profileから取る（録画詳細設計10章）。変更の画面は後続で決める。描画の品質（6.3）は、`VideoService`の前に設定フォルダーから読み、解像度と`QualityLevel`を決める。
 
 ---
 
@@ -284,6 +301,7 @@ UniversalRenderPipelineのCamera Stackで、層ごとに描く。
 
 - Overlayカメラ1台分の描画が増える。平面の映像は板が数枚のため軽い。
 - Stream Render Targetは1920×1080で約8MB（色）＋深度。
+- 内蔵GPUでは、SSAOと解像度がいちばん重い（6.3の計測）。軽量の段そのもののfpsは、そのノートPCでまだ測っていない（6.3の60fpsは、後処理なども切ったとき）。
 - フレームレートは`Video/FrameInterval`で計測する。目標を下回る状態はプレビューの表示（警告）で分かる。
 
 ---
@@ -295,6 +313,7 @@ Assets/VirtualVessel/Video/
 ├─ Runtime/                         VirtualVessel.Video
 │  ├─ IStreamOutput.cs              IStreamOutput, IStreamScreenLayer, VideoSize
 │  ├─ VideoSettings.cs
+│  ├─ VideoQuality.cs               VideoQualityLevel, VideoQualitySettings, VideoQuality, IVideoQuality, VideoQualityChoice
 │  ├─ VideoService.cs
 │  ├─ Recording/                    録画（録画詳細設計16章）
 │  ├─ IStreamPreviewSource.cs        IStreamPreviewSource, PreviewStats
@@ -317,7 +336,7 @@ Assets/VirtualVessel/Video/
 | 配信 | 完了：[Streaming詳細設計](streaming.md)（Encoderと録画は録画詳細設計） |
 | 解像度とフレームレートの変更画面 | 配信設定の設計時 |
 | アバター用の層 | 完了：Avatar Cameraとアバターの層（`AvatarLayer`、7.2） |
-| MSAA、HDR | 計測してから |
+| MSAA、HDR | 計測してから。HDRは、内蔵GPUのノートPCで切っても速くならなかった（6.3） |
 | 映像ごとにアバターの前後を選ぶ | 要望が出た時点で（7.2） |
 
 ---

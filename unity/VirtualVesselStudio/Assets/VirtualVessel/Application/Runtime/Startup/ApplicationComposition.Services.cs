@@ -61,6 +61,7 @@ namespace VirtualVessel.Application.Startup
             public SoundEffectShortcuts EffectShortcuts;
             public VoiceService Voice;
             public VideoService Video;
+            public VideoQualityChoice VideoQuality;
             public StageService Stage;
             public RecordingService Recording;
             public StreamingService Streaming;
@@ -252,13 +253,20 @@ namespace VirtualVessel.Application.Startup
             yield return new ApplicationServiceDescriptor(
                 VideoService.ServiceName,
                 ServiceCriticality.Optional,
-                () => built.Video = new VideoService(
-                    VideoSettingsOf(streaming.Value.Value),
-                    context.MainCamera,
-                    context.FrameLoop,
-                    context.MonotonicClock,
-                    built.Metrics,
-                    built.Log("Video", "Stream")),
+                () =>
+                {
+                    // The picture quality is this PC's, read before Video starts, as it sets the stream size (video
+                    // detailed design 6.3).
+                    ILog log = built.Log("Video", "Stream");
+                    built.VideoQuality = LoadVideoQuality(context, log);
+                    return built.Video = new VideoService(
+                        VideoSettingsOf(streaming.Value.Value, built.VideoQuality.Active),
+                        context.MainCamera,
+                        context.FrameLoop,
+                        context.MonotonicClock,
+                        built.Metrics,
+                        log);
+                },
                 new[] { LoggingService.ServiceName });
 
             // Recording reads the stream video back and encodes it (recording detailed design 7). Optional: without the

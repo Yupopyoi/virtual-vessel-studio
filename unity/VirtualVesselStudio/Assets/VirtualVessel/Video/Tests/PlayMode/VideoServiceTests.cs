@@ -42,6 +42,29 @@ namespace VirtualVessel.Video.Tests
         }
 
         [UnityTest]
+        public IEnumerator TheLightQuality_DrawsWithItsLevel_AndGivesTheProjectsBackAtShutdown()
+        {
+            int before = QualitySettings.GetQualityLevel();
+            var cameraObject = new GameObject("TestLightCamera");
+            _made.Add(cameraObject);
+            var settings = new VideoSettings { Width = 64, Height = 36, QualityLevel = VideoQuality.LightLevelName };
+            var video = new VideoService(settings, cameraObject.AddComponent<Camera>(), new FrameLoop(), new StopwatchMonotonicClock(), null, null);
+            try
+            {
+                video.InitializeAsync(CancellationToken.None).Wait();
+                yield return null;
+                Assert.That(QualitySettings.names[QualitySettings.GetQualityLevel()], Is.EqualTo(VideoQuality.LightLevelName));
+                Assert.That(QualitySettings.renderPipeline != null ? QualitySettings.renderPipeline.name : null, Is.EqualTo("Light_RPAsset"));
+            }
+            finally
+            {
+                video.Dispose();
+            }
+
+            Assert.That(QualitySettings.GetQualityLevel(), Is.EqualTo(before), "The project's level, so the Editor keeps its own.");
+        }
+
+        [UnityTest]
         public IEnumerator AFlatVideo_IsDrawnWhereItWasPlaced_OverTheBackground()
         {
             // A green quad over the left half of the stream screen.
