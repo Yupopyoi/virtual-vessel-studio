@@ -50,7 +50,7 @@ namespace VirtualVessel.Avatar.Tests
         [Test]
         public void Panel_IsABoxMuchWiderThanItsSphere_WithPointsAcrossItInsideIt()
         {
-            // 兎田ぺこら's lowest front hem panel, which covers both thighs, and the narrower one above it.
+            // The rabbit avatar's lowest front hem panel, which covers both thighs, and the narrower one above it.
             var lowest = new PMXRigidBody { shape = PMXRigidBody.Shape.Box, size = new float3(1.392f, 0.65f, 0.511f) };
             var above = new PMXRigidBody { shape = PMXRigidBody.Shape.Box, size = new float3(0.743f, 0.65f, 0.418f) };
             var ball = new PMXRigidBody { shape = PMXRigidBody.Shape.Sphere, size = new float3(2f, 0f, 0f) };
@@ -70,9 +70,9 @@ namespace VirtualVessel.Avatar.Tests
         [Test]
         public void ColliderBodies_AreTheBodiesFollowingBonesThatAnyOfTheChainCollidesWith()
         {
-            // As on 角巻わため's model: the cape (group 10) would collide with the body and the skirt (group 9), the
-            // skirt not with itself; the cape's weights collide with nothing. Taking the skirt as the cape's collider
-            // made both shake while she stood still (the user's remark, 2026-12-23).
+            // As on the sheep avatar's model: the cape (group 10) would collide with the body and the skirt (group 9),
+            // the skirt not with itself; the cape's weights collide with nothing. Taking the skirt as the cape's
+            // collider made both shake while it stood still (the user's remark, 2026-12-23).
             const int All = 0xFFFF;
             float3 near = new float3(0f, 0.1f, 0f);
             float3 far = new float3(1f, 0.1f, 0f);
@@ -99,8 +99,8 @@ namespace VirtualVessel.Avatar.Tests
         [Test]
         public void ColliderBodies_LeavesOutTheBodiesMarked()
         {
-            // The body, a hand and a skirt that would collide with both, as on 角巻わため's model, where the side of
-            // the coat went over the hand hanging into it and back while she idled (2026-12-23).
+            // The body, a hand and a skirt that would collide with both, as on the sheep avatar's model, where the side
+            // of the coat went over the hand hanging into it and back while it idled (2026-12-23).
             const int All = 0xFFFF;
             var bodies = new[]
             {
@@ -147,7 +147,7 @@ namespace VirtualVessel.Avatar.Tests
         [Test]
         public void ToJoint_NarrowTurns_HoldHarderThanStrongSprings_AndDampingDrags()
         {
-            // Usada Pekora's ears turn 5° on springs of 60; her braids 120° on springs of 500 at the head.
+            // The rabbit avatar's ears turn 5° on springs of 60; its braids 120° on springs of 500 at the head.
             var body = new PMXRigidBody { shape = PMXRigidBody.Shape.Capsule, size = new float3(0.04f, 0.08f, 0f), angularDamping = 0.999f };
             float five = math.radians(5f);
             float wide = math.radians(120f);

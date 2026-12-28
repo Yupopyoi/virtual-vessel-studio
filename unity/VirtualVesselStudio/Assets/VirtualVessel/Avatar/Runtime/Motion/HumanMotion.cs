@@ -112,7 +112,7 @@ namespace VirtualVessel.Avatar
         /// shorter way). Blending each bone's turn in the root's space on its own took the shorter way round for each,
         /// and a hand that two motions held about half a turn apart, the arms down in one and up in the other,
         /// flipped over in a frame; so did a hand the motion turned on past half a turn from the idle's while the
-        /// blend went on, as the shorter way changed sides (the registered motions on 角巻わため and 兎田ぺこら, up to
+        /// blend went on, as the shorter way changed sides (registered motions on the sheep and rabbit avatars, up to
         /// 178° in a frame, 2026-12-23). A bone at the same turn in both stays at it, as one only either motion moves
         /// (<see cref="MotionShuffle.HoldOwnBones"/>), and a leg's bones come only from the motions that turn them,
         /// as in <see cref="Lerp"/>. <paramref name="into"/> must be no other argument. Pure apart from writing the

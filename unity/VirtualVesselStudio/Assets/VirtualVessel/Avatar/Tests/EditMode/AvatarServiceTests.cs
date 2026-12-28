@@ -586,7 +586,7 @@ namespace VirtualVessel.Avatar.Tests
         [Test]
         public void SwayTuning_GivesAJointWithNoDragTheLeastDrag()
         {
-            // otoha-chan's coat, exported with no drag, swung on while she stood still (2026-12-23).
+            // otoha-chan's coat, exported with no drag, swung on while it stood still (2026-12-23).
             Assert.That(SwayTuning.Apply(0.75f, 0f, 0f, new SwayTuning()), Is.EqualTo((0.75f, SwayTuning.MinDrag, 0f)));
             Assert.That(SwayTuning.Apply(0.75f, 0f, 0f, null).Drag, Is.EqualTo(SwayTuning.MinDrag));
             Assert.That(SwayTuning.Apply(0.75f, 0.02f, 0f, new SwayTuning { Softness = -1f }).Drag, Is.GreaterThan(SwayTuning.MinDrag), "stiffer raises it past the least");

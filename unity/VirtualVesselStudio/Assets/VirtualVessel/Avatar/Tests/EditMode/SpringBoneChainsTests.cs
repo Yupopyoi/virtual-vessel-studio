@@ -36,8 +36,8 @@ namespace VirtualVessel.Avatar.Tests
         [Test]
         public void Process_KeepsAWidePanelsSidesOutOfAColliderItsSphereMisses()
         {
-            // As 兎田ぺこら's front hem: one panel across both thighs, its sphere in the slit between them. A thigh
-            // coming forward into one side passed through it.
+            // As the rabbit avatar's front hem: one panel across both thighs, its sphere in the slit between them. A
+            // thigh coming forward into one side passed through it.
             (SpringBoneChains plain, Transform plainBody, Transform plainThigh) = Hem(withPanel: false);
             (SpringBoneChains kept, Transform keptBody, Transform keptThigh) = Hem(withPanel: true);
             using (plain)
@@ -121,7 +121,7 @@ namespace VirtualVessel.Avatar.Tests
         [Test]
         public void Jumped_IsAPlacement_NotAMove()
         {
-            // A model turned to face the camera after loading threw Usada Pekora's coat over her hips.
+            // A model turned to face the camera after loading threw the rabbit avatar's coat over its hips.
             Quaternion still = Quaternion.identity;
 
             Assert.That(SpringBoneChains.Jumped(Vector3.zero, still, new Vector3(0.05f, 0f, 0f), Quaternion.Euler(0f, 5f, 0f)), Is.False, "walking and turning");

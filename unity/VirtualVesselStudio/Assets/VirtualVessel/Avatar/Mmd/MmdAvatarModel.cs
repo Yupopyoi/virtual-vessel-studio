@@ -161,7 +161,7 @@ namespace VirtualVessel.Avatar.Mmd
         /// nothing from it: no bone to follow, or a share of 0. The reader's runtime counts such a bone as solved
         /// all the same, and it puts a solved bone back to its rest pose when the bone has not moved since the
         /// last solve, taking it for one that nothing drives. A bone the rig held still then went between the
-        /// pose and its rest every other frame: 角巻わため's toes, which follow the ankles by 0, turned 29° a
+        /// pose and its rest every other frame: the sheep avatar's toes, which follow the ankles by 0, turned 29° a
         /// frame while standing in WAIT02 (2026-12-23). Pure.
         /// </summary>
         public static IReadOnlyList<MMDBoneTransform> IdleConstraints(IEnumerable<MMDBoneTransform> bones)

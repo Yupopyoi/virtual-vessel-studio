@@ -23,10 +23,10 @@ namespace VirtualVessel.Avatar.Mmd
         // A joint that lets its part turn this far holds it only by its spring.
         private const float FreeTurnDegrees = 120f;
 
-        // A box at least this many times as wide as its joint's sphere is a panel: 兎田ぺこら's lowest hem panels,
-        // each across a thigh or both, are 2.1 times as wide, the ones above them about as wide. 角巻わため's skirt
-        // panels, 1.6 times as wide, are left out: eight chains around her legs keep the legs out already, and
-        // caught between a thigh and the hand hanging beside it they shook.
+        // A box at least this many times as wide as its joint's sphere is a panel: the rabbit avatar's lowest hem
+        // panels, each across a thigh or both, are 2.1 times as wide, the ones above them about as wide. The sheep
+        // avatar's skirt panels, 1.6 times as wide, are left out: eight chains around its legs keep the legs out
+        // already, and caught between a thigh and the hand hanging beside it they shook.
         private const float PanelWidth = 2f;
 
         /// <summary>Whether physics moves <paramref name="body"/> rather than its bone. Pure.</summary>
@@ -335,13 +335,13 @@ namespace VirtualVessel.Avatar.Mmd
         /// The rigid bodies a chain of the swaying bodies <paramref name="chain"/> collides with: those that follow
         /// their bones and any of its bodies would collide with in Bullet (<see cref="Collide"/>), as a coat's hem
         /// whose first body collides with nothing and the rest with the legs, but not those <paramref name="leftOut"/>
-        /// marks. Swaying parts are left out: their colliders sit where the springs left their bones the frame
-        /// before, so a cape and a skirt pushed each other back and forth and shook while the body stood still.
-        /// The forearms and hands are left out of the parts that do not hang from the head (<see cref="Build"/>):
-        /// the jobs push a joint out of a collider the shortest way, and the side of 角巻わため's coat, beside the hand
-        /// hanging into it, went over from behind the hand to in front of it and back as the hand moved a little,
-        /// its hem at up to 1.3 m/s while she idled (2026-12-23). VRoid sets its models up alike: the hair
-        /// collides with the arms and hands, the skirt only with the thighs. Pure.
+        /// marks. Swaying parts are left out: their colliders sit where the springs left their bones the frame before,
+        /// so a cape and a skirt pushed each other back and forth and shook while the body stood still. The forearms
+        /// and hands are left out of the parts that do not hang from the head (<see cref="Build"/>): the jobs push a
+        /// joint out of a collider the shortest way, and the side of the sheep avatar's coat, beside the hand hanging
+        /// into it, went over from behind the hand to in front of it and back as the hand moved a little, its hem at up
+        /// to 1.3 m/s while it idled (2026-12-23). VRoid sets its models up alike: the hair collides with the arms and
+        /// hands, the skirt only with the thighs. Pure.
         /// </summary>
         /// <param name="leftOut">Rigid bodies the chain does not collide with, by index; null for none.</param>
         internal static List<int> ColliderBodies(IReadOnlyList<PMXRigidBody> bodies, IReadOnlyList<int> chain, IReadOnlyList<bool> leftOut = null)

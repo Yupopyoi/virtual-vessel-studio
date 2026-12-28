@@ -17,7 +17,7 @@ namespace VirtualVessel.Avatar
 
         /// <summary>
         /// The least drag a joint sways with. A joint with none keeps any swing it once got: otoha-chan's coat,
-        /// exported with none, swung on at up to 0.19 m/s while she stood still (the user's request, 2026-12-23).
+        /// exported with none, swung on at up to 0.19 m/s while it stood still (the user's request, 2026-12-23).
         /// VRoid's 0.05, the least the other registered avatars give and the least VRChat's PhysBones are taken
         /// as, brings a part to rest within a second or two.
         /// </summary>

@@ -120,10 +120,10 @@ namespace VirtualVessel.Avatar
             Vector3 knee = hip + (down * (upperLength * cos)) + (bend * (upperLength * sin));
             Vector3 reached = hip + (down * distance);
 
-            // The knee's hinge, square to the plane the leg bends in, which holds the forward. Each bone faces
-            // square to the hinge rather than toward the forward: a bone pointing along the forward, a thigh
-            // raised level as the hips sink to the ankles, had no side of it to face, and the thigh flipped over
-            // about itself in a frame (兎田ぺこら and 角巻わため in two of the registered motions, 2026-12-23).
+            // The knee's hinge, square to the plane the leg bends in, which holds the forward. Each bone faces square
+            // to the hinge rather than toward the forward: a bone pointing along the forward, a thigh raised level as
+            // the hips sink to the ankles, had no side of it to face, and the thigh flipped over about itself in a
+            // frame (the rabbit avatar and the sheep avatar in two of the registered motions, 2026-12-23).
             Vector3 hinge = Vector3.Cross(down, bend);
             return new LegTurn(
                 Between(rest.Knee - rest.Hip, knee - hip, hinge),

@@ -6,7 +6,7 @@ namespace VirtualVessel.Avatar.SpringBones
     /// <summary>
     /// A swaying part much wider than its joint's sphere, as an MMD coat's hem panel (MMD model import detailed
     /// design chapter 7). SpringBones collide only a sphere at each joint's tail, so the thighs passed through the
-    /// sides of 兎田ぺこら's front hem, one panel across both legs, while its sphere, in the slit between them,
+    /// sides of the rabbit avatar's front hem, one panel across both legs, while its sphere, in the slit between them,
     /// touched nothing. Points across the panel, in the space of an object that turns with the joint, are kept out
     /// of the chain's colliders as far as they were out at rest.
     /// </summary>
@@ -54,7 +54,7 @@ namespace VirtualVessel.Avatar.SpringBones
         /// <summary>
         /// The smallest share of a tail's move that a point on the panel makes as the joint turns for the point to
         /// count. Turning the joint hardly moves a point near its head: pushing the tail far for one shook
-        /// 角巻わため's skirt at several metres a second while she stood still.
+        /// the sheep avatar's skirt at several metres a second while it stood still.
         /// </summary>
         public const float MinLever = 0.5f;
 
@@ -98,8 +98,8 @@ namespace VirtualVessel.Avatar.SpringBones
         /// turns about its head are left out. The colliders' asks add up, so a panel caught between two, as a skirt
         /// between a thigh and the hand hanging beside it, stays between them. A point moves no farther than the tail,
         /// so the move never overshoots; repeated, it takes the point out. Asking for more, to make up for the point
-        /// moving less than the tail, threw 角巻わため's skirt from the thigh into the hand and back every frame. Zero
-        /// when no point goes deeper than at rest. Pure.
+        /// moving less than the tail, threw the sheep avatar's skirt from the thigh into the hand and back every frame.
+        /// Zero when no point goes deeper than at rest. Pure.
         /// </summary>
         public static Vector3 Push(Vector3 head, Vector3 tail, ReadOnlySpan<Vector3> points, float radius, ReadOnlySpan<SpringCapsule> colliders, ReadOnlySpan<float> allowed)
         {
