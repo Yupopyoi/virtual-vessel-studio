@@ -75,9 +75,10 @@ namespace VirtualVessel.UI.Tests
         public IEnumerator Registering_ShowsTheModelsTerms_BeforeRegistering()
         {
             AvatarCard card = _root.Content.Q<AvatarCard>();
+            AvatarRegistrationCard registration = ShowRegistration();
             _files.Path = "C:\\models\\a.vrm";
 
-            Submit(card.RegisterButton);
+            Submit(registration.RegisterButton);
             yield return null;
             yield return null;
 
@@ -92,15 +93,19 @@ namespace VirtualVessel.UI.Tests
             Assert.That(_avatars.Imported, Is.EqualTo(new[] { "C:\\models\\a.vrm" }));
             Assert.That(card.Choice.value, Is.EqualTo("a"), "The first avatar is put into use.");
             Assert.That(card.License.Query<Label>(className: AvatarCard.LicenseLineClass).ToList().Select(l => l.text), Does.Contain("Author A"));
+            Assert.That(card.LicenseGroup.Collapsible, Is.True, "The terms fold (user's decision, 2026-12-26).");
+            Assert.That(card.LicenseGroup.Expanded, Is.True, "Open at first, as they are what to check.");
+            Assert.That(card.License.resolvedStyle.display, Is.EqualTo(DisplayStyle.Flex));
         }
 
         [UnityTest]
-        public IEnumerator Motions_AreHidden_WithoutALibrary()
+        public IEnumerator Motions_AreNotOffered_WithoutALibrary()
         {
-            AvatarCard card = _root.Content.Q<AvatarCard>();
+            ShowMotionsPage();
             yield return null;
 
-            Assert.That(card.Motions.resolvedStyle.display, Is.EqualTo(DisplayStyle.None));
+            Assert.That(_root.Content.Q<AvatarMotionsView>(), Is.Null);
+            Assert.That(_root.Content.Q<AvatarCard>().Q<AvatarMotionsView>(), Is.Null, "Not on the avatar Card either.");
         }
 
         [UnityTest]
@@ -111,15 +116,61 @@ namespace VirtualVessel.UI.Tests
             motions.Records.Add(Motion("motion-b", "Wave", true));
             _avatars.MotionsValue = motions;
             Build(sample: null);
+            ShowMotionsPage();
             yield return null;
-            AvatarCard card = _root.Content.Q<AvatarCard>();
+            AvatarMotionsView view = _root.Content.Q<AvatarMotionsView>();
+            Assert.That(_root.Content.Q<AvatarCard>().Q<AvatarMotionsView>(), Is.Null, "On a page of their own, not on the avatar Card.");
 
-            Assert.That(card.Motions.Rows.childCount, Is.EqualTo(2));
-            Assert.That(card.Motions.None.resolvedStyle.display, Is.EqualTo(DisplayStyle.None));
-            card.Motions.UseToggles["motion-b"].value = false;
+            Assert.That(view.Rows.childCount, Is.EqualTo(2));
+            Assert.That(view.None.resolvedStyle.display, Is.EqualTo(DisplayStyle.None));
+            view.UseToggles["motion-b"].value = false;
             yield return null;
 
             Assert.That(motions.Records.Single(r => r.Id == "motion-b").Enabled, Is.False);
+        }
+
+        [UnityTest]
+        public IEnumerator TheMotionList_FoldsClosedWithItsCount_AndTurnsAllOnOrOffAtOnce()
+        {
+            var motions = new FakeMotions();
+            motions.Records.Add(Motion("motion-a", "Dance", true));
+            motions.Records.Add(Motion("motion-b", "Wave", false));
+            motions.Records.Add(Motion("motion-c", "Bow", true));
+            _avatars.MotionsValue = motions;
+            Build(sample: null);
+            ShowMotionsPage();
+            yield return null;
+            AvatarMotionsView view = _root.Content.Q<AvatarMotionsView>();
+
+            // One fold for the whole list, closed at first, its count in the title band (user's decision, 2026-12-26).
+            Assert.That(view.ListCard.Collapsible, Is.True);
+            Assert.That(view.ListCard.Expanded, Is.False);
+            Assert.That(view.Rows.resolvedStyle.display, Is.EqualTo(DisplayStyle.Flex), "Built, but under the closed fold.");
+            Assert.That(view.Rows.worldBound.height, Is.Zero);
+            Assert.That(view.CountArgs, Is.EqualTo(new (string, object)[] { ("on", 2), ("total", 3) }));
+            Assert.That(view.ListCard.HeaderEnd.Q<Label>(className: AvatarMotionsView.CountClass).text, Does.Contain("3").And.Contain("2"));
+
+            Submit(view.DeselectAllButton);
+            yield return new WaitForSecondsRealtime(0.3f);
+            Assert.That(motions.Records.Select(r => r.Enabled), Is.All.False);
+            Assert.That(view.CountArgs, Is.EqualTo(new (string, object)[] { ("on", 0), ("total", 3) }));
+            Assert.That(view.UseToggles.Values.Select(t => t.value), Is.All.False, "The switches follow.");
+
+            Submit(view.SelectAllButton);
+            yield return new WaitForSecondsRealtime(0.3f);
+            Assert.That(motions.Records.Select(r => r.Enabled), Is.All.True);
+            Assert.That(view.CountArgs, Is.EqualTo(new (string, object)[] { ("on", 3), ("total", 3) }));
+        }
+
+        [Test]
+        public void TurningAllOnOrOff_ChangesOnlyTheMotionsNotAlreadySo_AndCounts()
+        {
+            var records = new[] { Motion("motion-a", "Dance", true), Motion("motion-b", "Wave", false), Motion("motion-c", "Bow", true) };
+
+            Assert.That(AvatarMotionsView.ToChange(records, true), Is.EqualTo(new[] { "motion-b" }));
+            Assert.That(AvatarMotionsView.ToChange(records, false), Is.EqualTo(new[] { "motion-a", "motion-c" }));
+            Assert.That(AvatarMotionsView.CountOf(records), Is.EqualTo((2, 3)));
+            Assert.That(AvatarMotionsView.CountOf(Array.Empty<MotionRecord>()), Is.EqualTo((0, 0)));
         }
 
         [UnityTest]
@@ -128,13 +179,15 @@ namespace VirtualVessel.UI.Tests
             var motions = new FakeMotions();
             _avatars.MotionsValue = motions;
             Build(sample: null);
+            ShowMotionsPage();
             yield return null;
-            AvatarCard card = _root.Content.Q<AvatarCard>();
-            Assert.That(card.Motions.None.resolvedStyle.display, Is.EqualTo(DisplayStyle.Flex));
+            AvatarMotionsView view = _root.Content.Q<AvatarMotionsView>();
+            Assert.That(view.None.resolvedStyle.display, Is.EqualTo(DisplayStyle.Flex));
+            Assert.That(view.ListCard.resolvedStyle.display, Is.EqualTo(DisplayStyle.None), "No list without motions.");
             _files.Path = "C:\\motions\\dance.zip";
             _files.Extensions = new[] { ".vmd", ".zip" };
 
-            Submit(card.Motions.AddButton);
+            Submit(view.AddButton);
             yield return null;
             yield return null;
 
@@ -149,7 +202,15 @@ namespace VirtualVessel.UI.Tests
             yield return new WaitForSecondsRealtime(0.3f);
 
             Assert.That(motions.Records.Count, Is.EqualTo(1));
-            Assert.That(card.Motions.Rows.childCount, Is.EqualTo(1));
+            Assert.That(view.Rows.childCount, Is.EqualTo(1));
+            Assert.That(view.ListCard.resolvedStyle.display, Is.EqualTo(DisplayStyle.Flex));
+        }
+
+        private void ShowMotionsPage()
+        {
+            var screen = (SetupScreen)_root.Shell.Host.GetScreen("setup");
+            screen.Tabs.value = SetupScreen.AvatarPage;
+            screen.AvatarTabs.value = SetupScreen.MotionsTab;
         }
 
         private static MotionRecord Motion(string id, string name, bool enabled)
@@ -597,11 +658,13 @@ namespace VirtualVessel.UI.Tests
         [UnityTest]
         public IEnumerator TheSample_IsRegisteredWithoutTheFileScreen_AfterItsTermsAreShown()
         {
-            Assert.That(_root.Content.Q<AvatarCard>().SampleButton.resolvedStyle.display, Is.EqualTo(DisplayStyle.None), "Hidden without a sample.");
+            ShowRegistration();
+            yield return null;
+            Assert.That(_root.Content.Q<AvatarRegistrationCard>().SampleButton.resolvedStyle.display, Is.EqualTo(DisplayStyle.None), "Hidden without a sample.");
 
             Build(sample: "C:\\app\\Samples\\otoha-chan.vrm");
+            AvatarRegistrationCard card = ShowRegistration();
             yield return null;
-            AvatarCard card = _root.Content.Q<AvatarCard>();
             Assert.That(card.SampleButton.resolvedStyle.display, Is.EqualTo(DisplayStyle.Flex));
 
             // Measured on the real styles: one above the other, both inside the Card (user's report, 2026-11-22).
@@ -628,7 +691,7 @@ namespace VirtualVessel.UI.Tests
         [UnityTest]
         public IEnumerator CancelingTheFileScreen_RegistersNothing()
         {
-            AvatarCard card = _root.Content.Q<AvatarCard>();
+            AvatarRegistrationCard card = ShowRegistration();
             _files.Path = null;
 
             Submit(card.RegisterButton);
@@ -817,7 +880,7 @@ namespace VirtualVessel.UI.Tests
             _avatars.NextCandidates = new[] { full, quest };
             _avatars.NextInfo = new AvatarModelInfo("Saji_Quest", "vrchat", "1", false, new AvatarLicense(), null, full.Report, new[] { "利用規約.txt" });
             _files.Path = @"C:\avatars\Saji.unitypackage";
-            AvatarCard card = _root.Content.Q<AvatarCard>();
+            AvatarRegistrationCard card = ShowRegistration();
 
             Submit(card.RegisterButton);
             yield return null;
@@ -961,28 +1024,57 @@ namespace VirtualVessel.UI.Tests
         }
 
         [UnityTest]
-        public IEnumerator Registering_ComesFirst_ApartFromTheAvatarInUse()
+        public IEnumerator Registering_IsOnATabOfItsOwn_AboveTheRegisteredAvatars()
         {
             _avatars.Add("a", "A");
+            var screen = (SetupScreen)_root.Shell.Host.GetScreen("setup");
+            AvatarRegistrationCard card = ShowRegistration();
             yield return null;
-            AvatarCard card = _root.Content.Q<AvatarCard>();
 
-            // User's decision, 2026-11-29: registering has nothing to do with the avatar in use.
-            Assert.That(card.RegisterButton.worldBound.yMax, Is.LessThan(card.Choice.worldBound.yMin));
-            Assert.That(card.RegisterButton.worldBound.yMax, Is.LessThan(card.RemoveButton.worldBound.yMin));
+            // User's request, 2026-12-26: registering and unregistering moved off the avatar in use.
+            Assert.That(screen.AvatarTabAt(SetupScreen.AvatarInUseTab).Q<AvatarRegistrationCard>(), Is.Null);
+            Assert.That(screen.AvatarTabAt(SetupScreen.AvatarRegistrationTab).Q<AvatarRegistrationCard>(), Is.SameAs(card));
+            Assert.That(card.RegisterButton.worldBound.yMax, Is.LessThan(card.RemoveButtons["a"].worldBound.yMin), "Registering first, then the list.");
+        }
+
+        [UnityTest]
+        public IEnumerator ARegisteredAvatarsTerms_AreReadInADialog_WithoutChoosingIt()
+        {
+            _avatars.Add("a", "A");
+            _avatars.Add("b", "B");
+            AvatarRegistrationCard card = ShowRegistration();
+            yield return null;
+
+            // User's request, 2026-12-27: the terms of any registered avatar, from its row.
+            Assert.That(card.TermsButtons.Keys, Is.EquivalentTo(new[] { "a", "b" }));
+            Submit(card.TermsButtons["b"]);
+            yield return null;
+            ConfirmDialog dialog = _root.Dialogs.Current;
+            Assert.That(dialog, Is.Not.Null);
+            Assert.That(dialog.CancelShown, Is.False, "Only something to read: one button, which closes it.");
+            Assert.That(dialog.Cancel.resolvedStyle.display, Is.EqualTo(DisplayStyle.None));
+            List<string> lines = dialog.Query<Label>(className: AvatarCard.LicenseLineClass).ToList().Select(label => label.text).ToList();
+            Assert.That(lines, Does.Contain("B"), "The model's name.");
+            Assert.That(lines, Does.Contain("Author B"), "Its authors.");
+            Assert.That(dialog.Query<ActionButton>().ToList().Count(button => button.resolvedStyle.display == DisplayStyle.Flex), Is.EqualTo(1), "No Open buttons, which focus could not reach.");
+
+            Submit(dialog.Confirm);
+            yield return null;
+            Assert.That(_root.Dialogs.Current, Is.Null);
+            Assert.That(_avatars.CurrentAvatarId.Value, Is.EqualTo("a"), "Looking chose nothing.");
         }
 
         [UnityTest]
         public IEnumerator Unregistering_AsksFirst_AsADangerousOperation()
         {
             _avatars.Add("a", "A");
+            AvatarRegistrationCard card = ShowRegistration();
             yield return null;
-            AvatarCard card = _root.Content.Q<AvatarCard>();
 
-            Submit(card.RemoveButton);
+            Submit(card.RemoveButtons["a"]);
             yield return null;
             Assert.That(_root.Dialogs.Current, Is.Not.Null);
-            Label named = _root.Dialogs.Current.Q<Label>(className: AvatarCard.RemovedNameClass);
+            Label named = _root.Dialogs.Current.Q<Label>(className: AvatarRegistrationCard.RemovedNameClass);
             Assert.That(named?.text, Is.EqualTo("A"), "The dialog names the avatar it unregisters.");
             Label title = _root.Dialogs.Current.Q<Label>(className: "vv-dialog__title");
             Assert.That(named.resolvedStyle.color, Is.EqualTo(title.resolvedStyle.color), "Readable like the title (user's report, 2026-11-29: it was dark on dark).");
@@ -991,6 +1083,48 @@ namespace VirtualVessel.UI.Tests
             yield return null;
 
             Assert.That(_avatars.Removed, Is.EqualTo(new[] { "a" }));
+            Assert.That(card.RemoveButtons.ContainsKey("a"), Is.False, "Gone from the list.");
+            Assert.That(card.Q<Label>(className: CaptureSourceCard.InfoClass).resolvedStyle.display, Is.EqualTo(DisplayStyle.Flex), "None left, said so.");
+        }
+
+        [UnityTest]
+        public IEnumerator EveryRegisteredAvatar_CanBeUnregistered_InUseOrNot()
+        {
+            _avatars.Add("a", "A");
+            _avatars.Add("b", "B");
+            AvatarRegistrationCard card = ShowRegistration();
+            yield return null;
+            Assert.That(_avatars.CurrentAvatarId.Value, Is.EqualTo("a"), "The first one added is in use.");
+
+            List<VisualElement> rows = card.Query(className: AvatarRegistrationCard.RowClass).ToList();
+            Assert.That(rows.Count, Is.EqualTo(2));
+            Assert.That(rows[0].Q<StatusChip>()?.TextKey, Is.EqualTo(AvatarRegistrationStrings.InUse), "The one in use says so, with a shape and text.");
+            Assert.That(rows[1].Q<StatusChip>(), Is.Null);
+
+            Submit(card.RemoveButtons["b"]);
+            yield return null;
+            Submit(_root.Dialogs.Current.Confirm);
+            yield return null;
+            yield return null;
+
+            Assert.That(_avatars.Removed, Is.EqualTo(new[] { "b" }), "One not in use.");
+            Assert.That(_avatars.CurrentAvatarId.Value, Is.EqualTo("a"), "The avatar in use stays.");
+        }
+
+        [Test]
+        public void AnAvatar_IsGone_OnlyWhenNoLongerListed()
+        {
+            var entries = new[] { new AvatarEntry("a", null, null) };
+            Assert.That(AvatarRegistrationCard.IsGone(entries, "b"), Is.True);
+            Assert.That(AvatarRegistrationCard.IsGone(entries, "a"), Is.False, "Kept when it could not be deleted.");
+        }
+
+        private AvatarRegistrationCard ShowRegistration()
+        {
+            var screen = (SetupScreen)_root.Shell.Host.GetScreen("setup");
+            screen.Tabs.value = SetupScreen.AvatarPage;
+            screen.AvatarTabs.value = SetupScreen.AvatarRegistrationTab;
+            return _root.Content.Q<AvatarRegistrationCard>();
         }
 
         [UnityTest]
@@ -1087,7 +1221,7 @@ namespace VirtualVessel.UI.Tests
             }
         }
 
-        private sealed class FakeMotions : IMotionLibrary
+        internal sealed class FakeMotions : IMotionLibrary
         {
             public List<MotionRecord> Records { get; } = new List<MotionRecord>();
 
@@ -1483,8 +1617,14 @@ namespace VirtualVessel.UI.Tests
             {
                 Removed.Add(avatarId);
                 _avatars.Value = _avatars.Value.Where(e => e.Id != avatarId).ToList();
-                _current.Value = null;
-                _state.Value = AvatarState.None;
+
+                // As the service: only the avatar in use is let go.
+                if (_current.Value == avatarId)
+                {
+                    _current.Value = null;
+                    _state.Value = AvatarState.None;
+                }
+
                 return Task.CompletedTask;
             }
         }

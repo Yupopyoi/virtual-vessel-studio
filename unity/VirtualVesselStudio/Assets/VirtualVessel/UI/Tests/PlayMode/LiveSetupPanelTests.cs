@@ -80,9 +80,14 @@ namespace VirtualVessel.UI.Tests
             yield return null;
             var screen = (SetupScreen)_root.Shell.Host.GetScreen("setup");
             CaptureSourceCard capture = screen.Q<CaptureSourceCard>();
-            Assert.That(screen.Tabs.value, Is.EqualTo(SetupScreen.VideoPage));
+            Assert.That(screen.Tabs.value, Is.EqualTo(SetupScreen.QuickPage), "The quick settings first (user's request, 2026-12-26).");
+            Assert.That(screen.Q<QuickSettingsCard>().parent.resolvedStyle.display, Is.EqualTo(DisplayStyle.Flex));
+            Assert.That(capture.parent.resolvedStyle.display, Is.EqualTo(DisplayStyle.None));
+
+            screen.Tabs.value = SetupScreen.VideoPage;
+            yield return null;
             Assert.That(capture.resolvedStyle.width, Is.GreaterThan(0f));
-            Assert.That(screen.Q<TrackingCard>().parent.resolvedStyle.display, Is.EqualTo(DisplayStyle.None));
+            Assert.That(screen.PageAt(SetupScreen.AvatarPage).resolvedStyle.display, Is.EqualTo(DisplayStyle.None), "The avatar page, with its tabs.");
 
             // Measured on the real styles: everything on a page keeps M (16px) from the next, whichever module built it.
             // The page index, then the two capture Cards.
@@ -96,6 +101,23 @@ namespace VirtualVessel.UI.Tests
             Assert.That(capture.parent.resolvedStyle.display, Is.EqualTo(DisplayStyle.None));
             Assert.That(screen.Q<TrackingCard>().parent.resolvedStyle.display, Is.EqualTo(DisplayStyle.Flex));
             Assert.That(_root.Settings.LastSetupPage, Is.EqualTo("avatar"));
+
+            // The avatar page's own tabs, one at a time too; the open one is remembered.
+            Assert.That(screen.AvatarTabs.resolvedStyle.display, Is.EqualTo(DisplayStyle.Flex));
+            screen.AvatarTabs.value = SetupScreen.MotionsTab;
+            yield return null;
+            Assert.That(screen.AvatarTabAt(SetupScreen.AvatarInUseTab).resolvedStyle.display, Is.EqualTo(DisplayStyle.None), "The avatar in use is on its own tab.");
+            Assert.That(screen.AvatarTabAt(SetupScreen.MotionsTab).resolvedStyle.display, Is.EqualTo(DisplayStyle.Flex));
+            Assert.That(_root.Settings.LastSetupPage, Is.EqualTo("motions"));
+            screen.AvatarTabs.value = SetupScreen.AvatarRegistrationTab;
+            yield return null;
+            Assert.That(_root.Settings.LastSetupPage, Is.EqualTo("avatar-registration"));
+            screen.Tabs.value = SetupScreen.OutputPage;
+            yield return null;
+            Assert.That(_root.Settings.LastSetupPage, Is.EqualTo("output"));
+            screen.Tabs.value = SetupScreen.AvatarPage;
+            yield return null;
+            Assert.That(_root.Settings.LastSetupPage, Is.EqualTo("avatar-registration"), "Back on the avatar page, at the tab left open.");
         }
 
         [UnityTest]
@@ -129,7 +151,9 @@ namespace VirtualVessel.UI.Tests
             _root.Shell.Open("setup");
             yield return null;
             var screen = (SetupScreen)_root.Shell.Host.GetScreen("setup");
-            VisualElement video = screen.Query(className: SetupScreen.PageClass).ToList()[SetupScreen.VideoPage];
+            screen.Tabs.value = SetupScreen.VideoPage;
+            yield return null;
+            VisualElement video = screen.PageAt(SetupScreen.VideoPage);
             PageIndex index = video.Q<PageIndex>();
             Assert.That(video.IndexOf(index), Is.Zero, "At the top of the page.");
             Assert.That(index.Links.Select(link => link.TextKey), Is.EqualTo(new[] { CaptureStrings.GameTitle, CaptureStrings.SubScreenTitle }));
@@ -139,16 +163,18 @@ namespace VirtualVessel.UI.Tests
             Rect second = index.Links[1].layout;
             Assert.That(second.xMin >= first.xMax + 7.5f || second.yMin >= first.yMax + 7.5f, Is.True, "S apart, beside it or wrapped below it.");
 
-            // The avatar page here has only the tracking Card: nothing to choose between.
-            VisualElement avatar = screen.Query(className: SetupScreen.PageClass).ToList()[SetupScreen.AvatarPage];
+            // The avatar page's tab of the avatar in use here has only the tracking Card: nothing to choose between.
+            // The avatar page itself has no links: each of its tabs has its own.
+            VisualElement avatar = screen.AvatarTabAt(SetupScreen.AvatarInUseTab);
             screen.Tabs.value = SetupScreen.AvatarPage;
             yield return null;
             Assert.That(avatar.Q<PageIndex>().resolvedStyle.display, Is.EqualTo(DisplayStyle.None));
+            Assert.That(screen.PageAt(SetupScreen.AvatarPage).Children().OfType<PageIndex>(), Is.Empty);
 
             // The app page's last Card is far down; its link brings it up.
             screen.Tabs.value = SetupScreen.AppPage;
             yield return null;
-            VisualElement app = screen.Query(className: SetupScreen.PageClass).ToList()[SetupScreen.AppPage];
+            VisualElement app = screen.PageAt(SetupScreen.AppPage);
             PageIndex appIndex = app.Q<PageIndex>();
             Card last = PageIndex.CardsOf(app).Last();
             ScrollView scroll = screen.GetFirstAncestorOfType<ScrollView>();
@@ -172,8 +198,25 @@ namespace VirtualVessel.UI.Tests
         public void PageOf_FallsBackToTheFirstPage_ForAnIdNotKnown()
         {
             Assert.That(SetupScreen.PageOf("output"), Is.EqualTo(SetupScreen.OutputPage));
-            Assert.That(SetupScreen.PageOf("gone"), Is.EqualTo(SetupScreen.VideoPage));
-            Assert.That(SetupScreen.PageOf(null), Is.EqualTo(SetupScreen.VideoPage));
+            Assert.That(SetupScreen.PageOf("video"), Is.EqualTo(SetupScreen.VideoPage), "A page saved before the quick settings came first opens as before.");
+            Assert.That(SetupScreen.PageOf("gone"), Is.EqualTo(SetupScreen.QuickPage));
+            Assert.That(SetupScreen.PageOf(null), Is.EqualTo(SetupScreen.QuickPage));
+        }
+
+        [Test]
+        public void TheAvatarPagesTabs_AreSavedByTheirOwnIds()
+        {
+            Assert.That(SetupScreen.PageOf("avatar"), Is.EqualTo(SetupScreen.AvatarPage));
+            Assert.That(SetupScreen.AvatarTabOf("avatar"), Is.EqualTo(SetupScreen.AvatarInUseTab));
+            Assert.That(SetupScreen.PageOf("avatar-registration"), Is.EqualTo(SetupScreen.AvatarPage));
+            Assert.That(SetupScreen.AvatarTabOf("avatar-registration"), Is.EqualTo(SetupScreen.AvatarRegistrationTab));
+            Assert.That(SetupScreen.PageOf("motions"), Is.EqualTo(SetupScreen.AvatarPage), "Saved when the motions had a page of their own.");
+            Assert.That(SetupScreen.AvatarTabOf("motions"), Is.EqualTo(SetupScreen.MotionsTab));
+            Assert.That(SetupScreen.PageOf("mascot"), Is.EqualTo(SetupScreen.AvatarPage));
+            Assert.That(SetupScreen.AvatarTabOf("mascot"), Is.EqualTo(SetupScreen.MascotTab));
+            Assert.That(SetupScreen.AvatarTabOf("output"), Is.EqualTo(SetupScreen.AvatarInUseTab), "Another page opens the avatar page at its first tab.");
+            Assert.That(SetupScreen.IdOf(SetupScreen.AvatarPage, SetupScreen.MotionsTab), Is.EqualTo("motions"));
+            Assert.That(SetupScreen.IdOf(SetupScreen.AppPage, SetupScreen.MotionsTab), Is.EqualTo("app"), "Only the avatar page saves its tab.");
         }
 
         [UnityTest]
@@ -695,7 +738,7 @@ namespace VirtualVessel.UI.Tests
             }
         }
 
-        private sealed class FakeSources : ICaptureSources
+        internal sealed class FakeSources : ICaptureSources
         {
             public FakeSources(params IVideoCaptureSource[] sources)
             {

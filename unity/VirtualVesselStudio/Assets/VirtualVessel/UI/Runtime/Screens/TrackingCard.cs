@@ -99,6 +99,38 @@ namespace VirtualVessel.UI.Screens
 
         public SwitchToggle Track { get; private set; }
 
+        /// <summary>What moves the avatar for a choice of <see cref="Motion"/>: tracking (0) or the automatic motion (1). Pure.</summary>
+        public static AvatarMotion MotionAt(int index)
+        {
+            return index == 1 ? AvatarMotion.Auto : AvatarMotion.Tracking;
+        }
+
+        /// <summary>The choice of <see cref="Motion"/> for what moves the avatar. Pure.</summary>
+        public static int MotionIndex(AvatarMotion motion)
+        {
+            return motion == AvatarMotion.Auto ? 1 : 0;
+        }
+
+        /// <summary>
+        /// Turns tracking on or off, as <see cref="Track"/> does: on while the automatic motion moves the avatar
+        /// goes back to tracking, which starts it (operation symmetry); <paramref name="avatars"/> may be null.
+        /// </summary>
+        public static void SetTracking(ITrackingSource tracking, IAvatarService avatars, bool on)
+        {
+            if (on && avatars?.Motion.Value == AvatarMotion.Auto)
+            {
+                avatars.SetMotion(AvatarMotion.Tracking);
+            }
+            else if (on)
+            {
+                tracking.Start();
+            }
+            else
+            {
+                tracking.Stop();
+            }
+        }
+
         /// <summary>Shows the camera image as in a mirror; the avatar follows the same setting.</summary>
         public SwitchToggle MirrorToggle { get; private set; }
 
@@ -285,7 +317,7 @@ namespace VirtualVessel.UI.Screens
             Status.TextKey = stateKey;
             _problemText.Key = problemKey;
             Track.SetValueWithoutNotify(_tracking.State.Value != TrackingState.Stopped);
-            Motion?.SetValueWithoutNotify(_avatars.Motion.Value == AvatarMotion.Auto ? 1 : 0);
+            Motion?.SetValueWithoutNotify(MotionIndex(_avatars.Motion.Value));
             ShowOptions(_tracking.Options.Value);
             Devices.SetValueWithoutNotify(_camera.SelectedDeviceId ?? string.Empty);
         }
@@ -303,27 +335,12 @@ namespace VirtualVessel.UI.Screens
             {
                 // The camera stops for the automatic motion and starts again for tracking (AvatarMotionLink).
                 Motion = Ui.Segmented(TrackingStrings.MotionTracking, TrackingStrings.MotionAuto);
-                Motion.RegisterValueChangedCallback(evt => _avatars.SetMotion(evt.newValue == 1 ? AvatarMotion.Auto : AvatarMotion.Tracking));
+                Motion.RegisterValueChangedCallback(evt => _avatars.SetMotion(MotionAt(evt.newValue)));
                 card.Add(Row(TrackingStrings.Motion, Motion, TrackingStrings.MotionHelp));
             }
 
             Track = new SwitchToggle();
-            Track.RegisterValueChangedCallback(evt =>
-            {
-                if (evt.newValue && _avatars?.Motion.Value == AvatarMotion.Auto)
-                {
-                    // Turning tracking on goes back to tracking, which starts it (operation symmetry).
-                    _avatars.SetMotion(AvatarMotion.Tracking);
-                }
-                else if (evt.newValue)
-                {
-                    _tracking.Start();
-                }
-                else
-                {
-                    _tracking.Stop();
-                }
-            });
+            Track.RegisterValueChangedCallback(evt => SetTracking(_tracking, _avatars, evt.newValue));
             card.Add(Row(TrackingStrings.Track, Track, TrackingStrings.TrackHelp));
 
             MirrorToggle = new SwitchToggle();

@@ -18,6 +18,7 @@ namespace VirtualVessel.UI.Screens
         public const string ShowDescription = "setup.mascot.show.description";
         public const string ShowButton = "setup.mascot.show.button";
         public const string NeedsAvatar = "setup.mascot.needsavatar";
+        public const string Unavailable = "setup.mascot.unavailable";
         public const string MenuLeave = "mascot.menu.leave";
         public const string MenuTopmost = "mascot.menu.topmost";
         public const string MenuLarger = "mascot.menu.larger";
@@ -87,17 +88,23 @@ namespace VirtualVessel.UI.Screens
                 return;
             }
 
-            _mascot.Enter(new MascotLabels(
-                Text(DesktopMascotStrings.MenuLeave),
-                Text(DesktopMascotStrings.MenuTopmost),
-                Text(DesktopMascotStrings.MenuLarger),
-                Text(DesktopMascotStrings.MenuSmaller),
-                Text(DesktopMascotStrings.Tooltip)));
+            _mascot.Enter(Labels(_localizer));
         }
 
-        private string Text(string key)
+        /// <summary>The mascot's menu and icon text in the user's language; the keys without a localizer. Pure.</summary>
+        public static MascotLabels Labels(ILocalizer localizer)
         {
-            return _localizer?.Get(key) ?? key;
+            return new MascotLabels(
+                Text(localizer, DesktopMascotStrings.MenuLeave),
+                Text(localizer, DesktopMascotStrings.MenuTopmost),
+                Text(localizer, DesktopMascotStrings.MenuLarger),
+                Text(localizer, DesktopMascotStrings.MenuSmaller),
+                Text(localizer, DesktopMascotStrings.Tooltip));
+        }
+
+        private static string Text(ILocalizer localizer, string key)
+        {
+            return localizer?.Get(key) ?? key;
         }
     }
 }

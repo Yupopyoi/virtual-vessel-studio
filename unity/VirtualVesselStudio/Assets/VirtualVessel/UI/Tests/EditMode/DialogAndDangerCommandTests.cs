@@ -15,6 +15,7 @@ namespace VirtualVessel.UI.Tests
         {
             Assert.That(DialogService.FocusCancelFirst(ConfirmStyle.Danger), Is.True);
             Assert.That(DialogService.FocusCancelFirst(ConfirmStyle.Normal), Is.False);
+            Assert.That(DialogService.FocusCancelFirst(ConfirmStyle.Information), Is.False, "It has no Cancel.");
         }
 
         [Test]

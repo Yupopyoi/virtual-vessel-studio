@@ -7,6 +7,7 @@ using NUnit.Framework;
 using UnityEngine;
 using UnityEngine.TestTools;
 using UnityEngine.UIElements;
+using VirtualVessel.Avatar;
 using VirtualVessel.Core.Time;
 using VirtualVessel.UI.Controls;
 using VirtualVessel.UI.Screens;
@@ -54,8 +55,21 @@ namespace VirtualVessel.UI.Tests
                 Voice = voice,
                 VoiceLab = new FakeLab(),
                 VoiceLabLibrary = new FakeLibrary(),
+                Avatars = Avatars(),
+                Tracking = new LiveSetupPanelTests.FakeTracking(),
             }));
             yield return null;
+        }
+
+        // An avatar in use and two motions, so the quick settings and the motion list are checked too.
+        private static AvatarCardPanelTests.FakeAvatars Avatars()
+        {
+            var motions = new AvatarCardPanelTests.FakeMotions();
+            motions.Records.Add(new MotionRecord("motion-a", "A long name for a slow dance with both arms", true, "a.vmd", "a.zip", null, DateTimeOffset.UnixEpoch, "motion-a"));
+            motions.Records.Add(new MotionRecord("motion-b", "Wave", false, "b.vmd", "b.zip", null, DateTimeOffset.UnixEpoch, "motion-b"));
+            var avatars = new AvatarCardPanelTests.FakeAvatars { MotionsValue = motions };
+            avatars.Add("a", "Avatar A");
+            return avatars;
         }
 
         // A BGM and an SE, so their Cards' rows are checked too.
@@ -233,11 +247,21 @@ namespace VirtualVessel.UI.Tests
                 if (screen == "setup")
                 {
                     var setup = (SetupScreen)_root.Shell.Host.GetScreen("setup");
-                    for (int page = SetupScreen.VideoPage; page <= SetupScreen.AppPage; page++)
+
+                    // What folds is checked open, such as the motion list, which starts closed.
+                    setup.Query<Card>().ForEach(card => card.Expanded = card.Expanded || card.Collapsible);
+                    for (int page = SetupScreen.QuickPage; page <= SetupScreen.AppPage; page++)
                     {
                         setup.Tabs.value = page;
-                        yield return new WaitForSeconds(SettleSeconds);
-                        Collect(problems, $"setup/{page}");
+
+                        // The avatar page, each of its own tabs.
+                        int tabs = page == SetupScreen.AvatarPage ? SetupScreen.AvatarTabCount : 1;
+                        for (int tab = 0; tab < tabs; tab++)
+                        {
+                            setup.AvatarTabs.value = tab;
+                            yield return new WaitForSeconds(SettleSeconds);
+                            Collect(problems, page == SetupScreen.AvatarPage ? $"setup/{page}/{tab}" : $"setup/{page}");
+                        }
                     }
                 }
                 else

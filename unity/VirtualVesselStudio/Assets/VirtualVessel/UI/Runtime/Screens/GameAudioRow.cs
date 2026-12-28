@@ -134,11 +134,27 @@ namespace VirtualVessel.UI.Screens
         /// <summary>Called when the user chooses another video device; null for none.</summary>
         public void VideoChanged(CaptureDevice previous, CaptureDevice next)
         {
-            AudioSourceOptions options = _source.Options.Value;
-            string chosen = Follow(_audio.InputDevices.Value, options.DeviceId, previous, next);
+            FollowVideo(_audio, previous, next);
+        }
+
+        /// <summary>
+        /// Moves the game audio of <paramref name="audio"/> to the sound that belongs to the video device the
+        /// user chose (<see cref="Follow"/>), wherever it was chosen: on the game capture Card or the quick
+        /// settings (setup.md 16). Without a game audio source, nothing.
+        /// </summary>
+        public static void FollowVideo(IAudioService audio, CaptureDevice previous, CaptureDevice next)
+        {
+            IAudioSource source = audio?.Sources?.FirstOrDefault(s => s.Role == AudioSourceRole.GameAudio);
+            if (source == null)
+            {
+                return;
+            }
+
+            AudioSourceOptions options = source.Options.Value;
+            string chosen = Follow(audio.InputDevices.Value, options.DeviceId, previous, next);
             if (chosen != options.DeviceId)
             {
-                _source.SetOptions(options.WithDevice(chosen).WithMonitored(MonitoredAfter(options.Monitored, options.DeviceId, chosen)));
+                source.SetOptions(options.WithDevice(chosen).WithMonitored(MonitoredAfter(options.Monitored, options.DeviceId, chosen)));
             }
         }
 

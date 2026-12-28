@@ -7,6 +7,7 @@ using VirtualVessel.Streaming;
 using VirtualVessel.UI.Binding;
 using VirtualVessel.UI.Commands;
 using VirtualVessel.UI.Controls;
+using VirtualVessel.UI.Dialogs;
 using VirtualVessel.UI.Localization;
 
 namespace VirtualVessel.UI.Screens
@@ -73,7 +74,7 @@ namespace VirtualVessel.UI.Screens
 
         private readonly IStreamingService _streaming;
         private readonly KeyedText _keyText;
-        private readonly KeyedText _urlNoteText;
+        private readonly StreamUrlRow _url;
         private readonly KeyedText _testText;
         private readonly KeyedText _lockedText;
         private UiServices _services;
@@ -92,18 +93,9 @@ namespace VirtualVessel.UI.Screens
             Destination.RegisterValueChangedCallback(evt => _streaming.SetOptions(_streaming.Options.Value.WithDestination((StreamDestinationKind)evt.newValue)));
             Rows.Add(AddRow(card, StreamingCardStrings.Destination, StreamingCardStrings.DestinationHelp, Destination));
 
-            Url = Ui.TextField(null);
-            Url.PlaceholderKey = StreamingCardStrings.UrlPlaceholder;
-            Url.MaxLength = 512;
-
-            // On leaving the field, not on each key: the service tidies the URL, and rewriting the text under the caret would fight the typing.
-            Url.RegisterCallback<FocusOutEvent>(_ => ApplyUrl());
-            SettingRow url = Ui.SettingRow(StreamingCardStrings.Url, helpKey: StreamingCardStrings.UrlHelp);
-            url.TextArea.Add(Url);
-            UrlNote = Note(url.TextArea);
-            _urlNoteText = new KeyedText(UrlNote, text => UrlNote.text = text);
-            card.Add(url);
-            Rows.Add(url);
+            _url = new StreamUrlRow(streaming);
+            card.Add(_url.Row);
+            Rows.Add(_url.Row);
 
             KeyText = new Label();
             KeyText.AddToClassList(ValueClass);
@@ -149,10 +141,10 @@ namespace VirtualVessel.UI.Screens
 
         public Segmented Destination { get; }
 
-        public TextInput Url { get; }
+        public TextInput Url => _url.Input;
 
         /// <summary>The warning that rtmp:// is not encrypted.</summary>
-        public Label UrlNote { get; }
+        public Label UrlNote => _url.Note;
 
         public Label KeyText { get; }
 
@@ -190,7 +182,8 @@ namespace VirtualVessel.UI.Screens
             return state == StreamingState.Idle || state == StreamingState.Failed;
         }
 
-        private static Label Note(VisualElement parent)
+        /// <summary>A note under a row, hidden until it has something to say.</summary>
+        internal static Label Note(VisualElement parent)
         {
             var note = new Label();
             note.AddToClassList(NoteClass);
@@ -219,23 +212,19 @@ namespace VirtualVessel.UI.Screens
             return new DisposeAll(subscriptions);
         }
 
-        private void ApplyUrl()
+        /// <summary>
+        /// Asks for the stream key in a masked field and hands it to <paramref name="streaming"/>, from the
+        /// streaming Card or the quick settings (setup.md 16): null when nothing was entered (or there are no
+        /// dialogs), otherwise whether it was registered. The key is never kept or shown here.
+        /// </summary>
+        public static async Task<bool?> RegisterKeyAsync(IStreamingService streaming, IDialogService dialogs, CancellationToken cancellationToken)
         {
-            StreamingOptions options = _streaming.Options.Value;
-            if (!string.Equals(Url.value, options.ServerUrl, StringComparison.Ordinal))
+            if (dialogs == null)
             {
-                _streaming.SetOptions(options.WithServerUrl(Url.value));
-            }
-        }
-
-        private async Task RegisterAsync(CancellationToken cancellationToken)
-        {
-            if (_services?.Dialogs == null)
-            {
-                return;
+                return null;
             }
 
-            string key = await _services.Dialogs.AskSecretAsync(
+            string key = await dialogs.AskSecretAsync(
                 StreamingCardStrings.KeyDialogTitle,
                 StreamingCardStrings.KeyDialogBody,
                 StreamingCardStrings.KeyDialogField,
@@ -243,11 +232,19 @@ namespace VirtualVessel.UI.Screens
                 cancellationToken);
             if (string.IsNullOrWhiteSpace(key))
             {
-                return;
+                return null;
             }
 
-            bool registered = _streaming.SetStreamKey(key);
-            ShowKey(registered ? null : StreamingCardStrings.KeyFailed);
+            return streaming.SetStreamKey(key);
+        }
+
+        private async Task RegisterAsync(CancellationToken cancellationToken)
+        {
+            bool? registered = await RegisterKeyAsync(_streaming, _services?.Dialogs, cancellationToken);
+            if (registered.HasValue)
+            {
+                ShowKey(registered.Value ? null : StreamingCardStrings.KeyFailed);
+            }
         }
 
         private async Task TestAsync(CancellationToken cancellationToken)
@@ -283,12 +280,7 @@ namespace VirtualVessel.UI.Screens
             Locked.style.display = editable ? DisplayStyle.None : DisplayStyle.Flex;
 
             Destination.SetValueWithoutNotify((int)options.Destination);
-            Url.SetValueWithoutNotify(options.ServerUrl ?? string.Empty);
-            bool empty = string.IsNullOrEmpty(options.ServerUrl);
-            Url.ErrorKey = empty || StreamingOptions.IsRtmpUrl(options.ServerUrl) ? null : StreamingCardStrings.UrlInvalid;
-            string note = UrlNoteKey(options.ServerUrl);
-            _urlNoteText.Key = note;
-            UrlNote.style.display = note != null ? DisplayStyle.Flex : DisplayStyle.None;
+            _url.Show(options);
 
             ShowKey(null);
             Codec.SetItemEnabled((int)StreamingCodec.Av1, options.Av1Available);

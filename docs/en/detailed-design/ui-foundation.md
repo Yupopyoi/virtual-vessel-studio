@@ -228,6 +228,7 @@ A command registered as a `DangerCommand` shows the confirmation dialog automati
 - The dialog is shown over the nearest `vv-root` element. While it is open, a layer over the whole screen stops interaction behind it.
 - USS cannot draw a blurred shadow, so the "large shadow" (`components.md` 3.11) is replaced by a scrim that darkens the whole screen with `Scrim` (`design-system.md` 3.5). The scrim is darker on dark backgrounds, so that the dialog still stands out from a page that is already dark.
 - With `ConfirmStyle.Danger`, the action button is Danger and the other is a Secondary "Cancel", and focus starts on "Cancel", so that pressing Enter by mistake does not run the action. With `Normal`, focus starts on the action button. `DialogService.FocusCancelFirst` (a pure function) decides which.
+- With `ConfirmStyle.Information`, for something only to read (such as a registered avatar's terms of use, 2026-12-27), "Cancel" is hidden (`ConfirmDialog.CancelShown`), the action button ("Close") is the only one and keeps the focus, and Esc closes the dialog as well (returning false, as Cancel would; the caller does not use the result).
 - While it is open, focus moved by Tab and the arrow keys stays between the two buttons. Esc and the navigation cancel act as "Cancel". When it closes, focus returns to the element that had it before.
 - If another confirmation is requested while one is open, it is shown after the first closes. A canceled `CancellationToken` acts as "Cancel".
 - A button shows its busy state as soon as it is pressed, so a second dialog does not open while the first is waiting for an answer.
@@ -711,7 +712,7 @@ A development tool that writes the real UI's screens to PNG for the visual revie
 - The work is a PlayMode test (`UiScreenshotCaptureRun.Capture`) run by the Unity Test Framework. It is marked `[Explicit]`, so it runs only when named and never in a normal test run. It runs in batch mode as long as `-nographics` is not given.
 - There are two ways to run it:
   - The Unity menu "Virtual Vessel/UI/Capture Screenshots" (`UiScreenshotCapture`, Editor), which opens the output folder when done.
-  - `tools/ui/capture-ui.ps1`, which runs Unity in batch mode while the Editor is closed. `-Screens` limits the screens, and `-Quick` reduces the combinations. The settings screen is written page by page as `setup` (video), `setup-audio`, `setup-avatar`, `setup-output`, and `setup-app` (2026-11-22, so the Cards further down long pages are checked too). The avatar and lighting are shown with the tests' fakes.
+  - `tools/ui/capture-ui.ps1`, which runs Unity in batch mode while the Editor is closed. `-Screens` limits the screens, and `-Quick` reduces the combinations. The settings screen is written page by page as `setup-quick`, `setup` (video), `setup-audio`, `setup-avatar`, `setup-avatar-registration`, `setup-motions`, `setup-mascot`, `setup-output`, and `setup-app` (2026-11-22, so the Cards further down long pages are checked too; the avatar page's tabs each a page, 2026-12-26). The avatar and lighting are shown with the tests' fakes, with two sample avatars registered, the first in use, so the avatar pages show their rows.
 - `UiShotPlan.Create` (a pure function) decides the combinations. For each screen it writes (`ui-guidelines.md` chapter 5):
   - dark and light × Japanese and English (1600×900, UI size 100%, Lavender);
   - a palette with a bright accent (Lemon, light, Japanese);
@@ -762,7 +763,7 @@ A development tool that writes the real UI's screens to PNG for the visual revie
 | `fontSet` | `NotoSans` | |
 | `developerMode` | `false` | |
 | `lastScreen` | `live` | |
-| `lastSetupPage` | none (the first page) | The page last opened on the settings screen (`video`, `audio`, `avatar`, `output`, `app`) |
+| `lastSetupPage` | none (the first page) | The page last opened on the settings screen (`quick`, `video`, `audio`, `output`, `app`, and for the avatar page its tab: `avatar`, `avatar-registration`, `motions`, `mascot`) |
 | `noticeLevel` | `all` | Which notices show (7.8.1): `all`, `warnings`, `errors`. An unknown value is `all`, with a Warning logged |
 | `stageViewInvertX`, `stageViewInvertY` | false | Whether a drag in the stage view turns it the other way, left-right and up-down (UI `setup.md` 15.2). People find different directions natural (user's request, 2026-11-22) |
 
@@ -774,7 +775,7 @@ A development tool that writes the real UI's screens to PNG for the visual revie
   - `background`: `dark`, `light`. `reducedMotion`: `system`, `on`, `off`.
   - `uiScale`: only the steps in the table. Allowing any value would let an extreme value make the screen unusable.
   - `lastScreen`: one of the screens (`ScreenHost`, implementation step 7-2).
-  - `lastSetupPage`: one of the pages; any other value opens the first page (`SetupScreen.PageOf`, a pure function).
+  - `lastSetupPage`: one of the pages or avatar tabs; any other value opens the first page (`SetupScreen.PageOf` and `AvatarTabOf`, pure functions).
 - When there is no file, `language` is chosen from the OS language and stored in the settings (`Localizer.ChooseInitialLocale`).
 
 ### 8.2 FrameLayout
