@@ -9,6 +9,7 @@ using VirtualVessel.Application.Startup;
 using VirtualVessel.Core.Lifecycle;
 using VirtualVessel.Core.Threading;
 using VirtualVessel.Core.Time;
+using VirtualVessel.ProjectData.Credentials;
 using VirtualVessel.ProjectData.DataRoot;
 using VirtualVessel.UI;
 
@@ -82,6 +83,7 @@ namespace VirtualVessel.Application
                 _uiRoot,
                 _frameLoop,
                 _mainCamera);
+            _runtime.RemoveSecretsOnReset = () => new WindowsCredentialStore().RemoveAll().Status == CredentialStatus.Ok;
 
             UnityEngine.Application.wantsToQuit += OnWantsToQuit;
             if (_uiRoot != null)

@@ -97,6 +97,23 @@ DataRoot/
 - Every file keeps `schemaVersion`, and the formats of the moved files did not change, so their versions stay as they were (system design 6.14).
 - IDs are 32 lowercase hexadecimal digits, as for avatars (system design 6.6).
 
+### 6.1 Deleting and Resetting the Data
+
+The settings screen's danger zone (UI `setup.md` 19) deletes the logs and resets the app (user's request, 2026-12-30). `IAppStorage` (`VirtualVessel.ProjectData.Storage`) measures the space, deletes the logs, and asks for the reset; the composition makes an `AppStorage` and hands it to the screens. Voice Lab's environment is deleted by Voice Lab itself, `IVoiceLab.RemoveEnvironmentAsync` (Voice Lab detailed design 11).
+
+- **The reset is done at the next start**, as the logs and services hold files open while the app runs. Asking (`AppDataReset.Request`) writes `reset-pending.txt` in the app's data folder and ends the app the normal way. At the next start `ApplicationRuntime` calls `AppDataReset.RunPending` before it decides the Data Root. Settings saved when quitting are deleted there too.
+- **What is deleted** (`AppDataReset.Plan`, a pure function):
+  - The Data Root: the whole folder in the default place (`%LOCALAPPDATA%\VirtualVesselStudio\Data`); in a place the user chose, only the app's folders (those of `DataRootDirectory`), as the chosen folder may hold the user's own files.
+  - The files and folders of Config, but those the request names.
+  - `bootstrap.json`; the next start uses the default place.
+  - The stream keys (`WindowsCredentialStore.RemoveAll`): only those whose names start with the app's prefix `VirtualVesselStudio/stream/`. Tests do not pass it, so they never reach the user's credentials.
+- **What stays:** everything else in the app's data folder (Voice Lab's environment, `External`), and recorded files (in the Videos folder).
+- **Voice Lab's records stay:** while there is a Voice Lab environment, `voice-activation.json`, `voice-lab-environment.json`, and `voice-lab-environment.before-activation.json` are kept. Without them the app would no longer know it built the environment, nor where, and could not delete it. The composition decides what is kept when the reset is asked for.
+- **For safety:** links (junctions and symbolic links) are never followed: measuring counts none, deleting removes the link alone (`StorageFiles`). The request names only file names in Config; one with a path is neither written nor, when read, reset. A request that cannot be read resets nothing.
+- **Failures:** what cannot be deleted (such as a file another program has open) is left and the rest deleted; what was left goes to the developer log. The request is deleted last, so a start that stopped half way resets again at the next.
+- **Deleting the logs** is done at once. The log being written stays, which is not a failure.
+- **The sizes** are measured off the UI thread and can be cancelled. The reset's size is the total of what `Plan` lists, logs included.
+
 ## 7. State and Lifecycle
 
 `ProjectOpener.Open` runs once at startup, when the first service that keeps settings (Capture) is created.

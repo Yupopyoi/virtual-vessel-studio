@@ -10,6 +10,7 @@ using VirtualVessel.Core.Lifecycle;
 using VirtualVessel.Core.Threading;
 using VirtualVessel.Core.Time;
 using VirtualVessel.ProjectData.DataRoot;
+using VirtualVessel.ProjectData.Storage;
 using VirtualVessel.UI;
 
 namespace VirtualVessel.Application.Startup
@@ -70,6 +71,12 @@ namespace VirtualVessel.Application.Startup
 
         public ApplicationState State => Host?.State ?? _startupFailureState;
 
+        /// <summary>
+        /// Removes the app's secrets when a reset asked for runs at start (project data detailed design 6.1): the
+        /// Windows store in the app, nothing in tests, whose temporary folders must not reach the user's secrets.
+        /// </summary>
+        public Func<bool> RemoveSecretsOnReset { get; set; }
+
         public ApplicationHost Host { get; private set; }
 
         public IDataRoot DataRoot { get; private set; }
@@ -92,6 +99,8 @@ namespace VirtualVessel.Application.Startup
             _startupFailureState = ApplicationState.Starting;
             _log.Write(ApplicationLogLevel.Information, $"Starting {_buildInfo}.");
 
+            // First: nothing has opened a file of the app's yet.
+            RunPendingReset();
             if (!TryResolveDataRoot())
             {
                 _startupFailureState = ApplicationState.Failed;
@@ -132,6 +141,42 @@ namespace VirtualVessel.Application.Startup
         {
             Host?.Stop();
             EndSession();
+        }
+
+        private void RunPendingReset()
+        {
+            AppDataResetResult reset;
+            try
+            {
+                reset = AppDataReset.RunPending(_dataRootResolver, _options.DataRootOverride, RemoveSecretsOnReset);
+            }
+            catch (Exception exception) when (exception is IOException || exception is UnauthorizedAccessException)
+            {
+                _log.Write(ApplicationLogLevel.Error, "The reset asked for could not be done.", exception);
+                return;
+            }
+
+            if (!reset.Asked)
+            {
+                return;
+            }
+
+            if (!reset.Done)
+            {
+                _log.Write(ApplicationLogLevel.Warning, reset.Problem);
+                return;
+            }
+
+            _log.Write(ApplicationLogLevel.Information, "The app's settings and data were reset as asked.");
+            if (reset.Left.Count > 0)
+            {
+                _log.Write(ApplicationLogLevel.Warning, $"The reset left {reset.Left.Count} item(s) it could not delete, such as {reset.Left[0]}.");
+            }
+
+            if (!reset.SecretsRemoved)
+            {
+                _log.Write(ApplicationLogLevel.Warning, "The reset could not remove every stream key.");
+            }
         }
 
         private bool TryResolveDataRoot()

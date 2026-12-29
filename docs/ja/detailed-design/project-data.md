@@ -97,6 +97,23 @@ DataRoot/
 - どのファイルも`schemaVersion`を持つ。移したファイルの形式は変えていないため、版もそのままとする（方式設計6.14）。
 - IDは、アバターと同じく小文字の16進数32桁とする（方式設計6.6）。
 
+### 6.1 データの削除と初期化
+
+設定画面のDanger Zone（UI `setup.md` 19章）から、ログの削除とアプリの初期化を行う（利用者の要望、2026-12-30）。`IAppStorage`（`VirtualVessel.ProjectData.Storage`）が、容量の測定、ログの削除、初期化の依頼を受け持ち、Compositionが`AppStorage`を作って画面に渡す。Voice Labの環境は、Voice Lab自身の`IVoiceLab.RemoveEnvironmentAsync`で消す（Voice Lab詳細設計11章）。
+
+- **初期化は次の起動で行う。** 動いている間は、ログやサービスがファイルを開いているため。依頼（`AppDataReset.Request`）はアプリのデータのフォルダーに`reset-pending.txt`を書き、アプリを普通に終了する。次の起動で、`ApplicationRuntime`がData Rootを決める前に`AppDataReset.RunPending`を呼ぶ。終了のときに保存された設定も、ここで消える。
+- **消すもの**（`AppDataReset.Plan`、純粋関数）：
+  - Data Root。既定の場所（`%LOCALAPPDATA%\VirtualVesselStudio\Data`）ならフォルダーごと。利用者が選んだ場所なら、アプリのフォルダー（`DataRootDirectory`の各フォルダー）だけを消す。選んだフォルダーには利用者自身のファイルもありうるため。
+  - Configのファイルとフォルダー。ただし依頼に書いたファイルは残す。
+  - `bootstrap.json`。次の起動は既定の場所を使う。
+  - ストリームキー（`WindowsCredentialStore.RemoveAll`）。名前がこのアプリの接頭辞`VirtualVesselStudio/stream/`で始まるものだけ。テストでは渡さないため、利用者の資格情報に届かない。
+- **消さないもの：** アプリのデータのフォルダーのそれ以外（Voice Labの環境`External`など）、録画したファイル（ビデオのフォルダー）。
+- **Voice Labの記録を残す：** Voice Labの環境があるときは、`voice-activation.json`、`voice-lab-environment.json`、`voice-lab-environment.before-activation.json`を残す。消すと、アプリが環境を作ったことも場所も分からなくなり、環境を消せなくなるため。どれを残すかは依頼のときにCompositionが決める。
+- **安全のため：** リンク（ジャンクション、シンボリックリンク）はたどらない。測るときは数えず、消すときはリンクだけを消す（`StorageFiles`）。依頼に書くのはConfigの中のファイル名だけで、パスを含むものは書かず、読んだときも初期化しない。依頼を読めないときは初期化しない。
+- **失敗：** 消せなかったもの（ほかのプログラムが開いているファイルなど）は残して、残りを消す。何が残ったかは開発者向けのログに書く。依頼は最後に消すため、途中で止まった起動は次の起動でもう一度初期化する。
+- **ログの削除**はすぐに行う。書き込み中のログは消えずに残り、失敗にはしない。
+- **容量**は、画面のスレッドの外で測り、取り消せる。初期化の容量は`Plan`に挙がるものの合計（ログを含む）。
+
 ## 7. 状態とライフサイクル
 
 `ProjectOpener.Open`は起動時に1回、設定を持つ最初のService（Capture）を作るときに動く。
