@@ -10,6 +10,14 @@ namespace VirtualVessel.UI.Tests
     public sealed class InputControlTests
     {
         [Test]
+        public void ASelectBox_IsAsHighAsItsText_NeverBelowItsStyle()
+        {
+            Assert.That(SelectField.FittedHeight(60f, 10f, 32f), Is.EqualTo(70f), "Three lines and the padding.");
+            Assert.That(SelectField.FittedHeight(18f, 10f, 32f), Is.EqualTo(32f), "One line keeps the style's height.");
+            Assert.That(SelectField.FittedHeight(float.NaN, 10f, 32f), Is.EqualTo(32f), "Not measured yet.");
+        }
+
+        [Test]
         public void TextInput_HidesItsExample_WhenFocused()
         {
             // The first characters typed were shown as the example, with the caret where it ended (the user's report).
