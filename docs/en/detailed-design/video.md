@@ -142,13 +142,14 @@ public sealed class VideoSettings
     public int Width { get; set; } = 1920;
     public int Height { get; set; } = 1080;
     public int TargetFrameRate { get; set; } = 60;
+    public string QualityLevel { get; set; }     // The Unity quality level to draw with (6.3); null leaves it (tests)
     public Color BackgroundColor { get; set; }   // Background when there is no stage (dark navy by default)
     public Vector3? CameraPosition { get; set; } = (0, 1.25, -1.9);   // Where the Main Camera starts (7.5); null leaves it
     public float? CameraFieldOfView { get; set; } = 30;               // Vertical, degrees; null leaves it
 }
 ```
 
-- The resolution comes from the project's streaming profile (`width`, `height`) at startup (recording detailed design 10). The other values are not saved.
+- The resolution comes from the project's streaming profile (`width`, `height`) at startup (recording detailed design 10). At the light rendering quality it is brought down to 720 lines in the same shape (6.3). The other values are not saved.
 - The resolution need not be 16:9. The preview and the placement editor follow the aspect ratio of `Size`.
 
 ### 6.2 Stream Render Target
@@ -159,6 +160,22 @@ public sealed class VideoSettings
 | Depth | 24 bit | For 3D drawing of the stage and the avatar |
 | MSAA | None (at first) | Decided after measuring (chapter 17) |
 | Name | `StreamRenderTarget` | To tell it apart in the Frame Debugger and so on |
+
+### 6.3 Rendering Quality
+
+How heavily the video is drawn is one of two levels, to suit the PC's GPU. On a laptop with an integrated GPU (Intel UHD Graphics, Core i5-10210U, 8 GB of memory) the standard drawing took the GPU about 95 ms a frame, under 10 fps (the user's report, 2026-12-28).
+
+| Level | Unity `Quality Level` | Drawing | Stream video |
+|---|---|---|---|
+| Standard (`Standard`) | `PC` | `PC_RPAsset`, `PC_Renderer`: SSAO, shadows 2048, 4 cascades, soft, additional light shadows | As the streaming profile |
+| Light (`Light`) | `Light` | `Light_RPAsset`, `Light_Renderer`: no SSAO, shadows 1024, 1 cascade, not soft, no additional light shadows | 720 lines (same shape, even width); a smaller size stays |
+
+- What light leaves out was decided by turning each cost off on that laptop and measuring (a probe build, 2026-12-28). With nothing off, about 10 fps (GPU about 95 ms); 720p about 18 fps (about 50 ms); no SSAO about 25 fps (about 38 ms); light shadows about 12 fps (about 80 ms). The three together, with post-processing, HDR, and the depth and opaque copies also off, gave 60 fps (about 11 ms). Post-processing, HDR, the copies, and a 30 fps target made nothing faster, so light keeps them and the picture's look.
+- The level is switched with `QualitySettings.SetQualityLevel`, not by editing the pipeline assets: an asset edited during Play in the Editor would be saved into the project. `VideoService` switches at startup and gives the project's level back when it stops.
+- The choice is Automatic, Standard, or Light, saved as `quality` in `video-quality-settings.json` in this PC's settings folder (`VideoQualitySettings`; GPUs differ by PC, so it is not in a project). Automatic is saved as `null`. An unknown value reads as automatic.
+- Automatic makes it light when the GPU's name (`SystemInfo.graphicsDeviceName`) is an integrated GPU's (`VideoQuality.IsIntegratedGpu`). For Intel, everything but the discrete cards, whose Arc is followed by `A` or `B` and three digits (A770, B580). For AMD Radeon, everything but the discrete RX, Pro, R5-R9, and HD with four digits. Windows' software renderer (Microsoft Basic Render Driver) is light too. Other names (NVIDIA and unknown ones) stay standard. The GPU memory Unity reports includes an integrated GPU's shared memory (3961 MB on a PC with 8 GB), so memory does not tell them apart.
+- The quality is decided once at startup (`VideoQualityChoice.Active`), as the stream size is handed to recording and streaming then. A choice made on the settings screen is saved at once and applies from the next start (setup screen chapter 18).
+- The quality decided, and what automatic gives on this PC, are logged at startup.
 
 ---
 
@@ -235,7 +252,7 @@ The layers are drawn with the Universal Render Pipeline's camera stack.
 
 ## 10. Configuration
 
-`VideoSettings` (6.1) is passed when `VideoService` is created. Its resolution comes from the streaming profile (recording detailed design 10). A screen to change it comes later.
+`VideoSettings` (6.1) is passed when `VideoService` is created. Its resolution comes from the streaming profile (recording detailed design 10). A screen to change it comes later. The rendering quality (6.3) is read from the settings folder before `VideoService`, and sets the resolution and `QualityLevel`.
 
 ---
 
@@ -285,6 +302,7 @@ The layers are drawn with the Universal Render Pipeline's camera stack.
 
 - One more overlay camera pass. Flat videos are a few quads, so it is light.
 - The Stream Render Target is about 8 MB at 1920×1080 (color) plus depth.
+- On an integrated GPU, SSAO and the resolution cost the most (measured in 6.3). The light level itself has not been measured on that laptop yet (the 60 fps of 6.3 had post-processing and the rest off too).
 - The frame rate is measured by `Video/FrameInterval`. Falling below the target shows on the preview (a warning).
 
 ---
@@ -296,6 +314,7 @@ Assets/VirtualVessel/Video/
 ├─ Runtime/                         VirtualVessel.Video
 │  ├─ IStreamOutput.cs              IStreamOutput, IStreamScreenLayer, VideoSize
 │  ├─ VideoSettings.cs
+│  ├─ VideoQuality.cs               VideoQualityLevel, VideoQualitySettings, VideoQuality, IVideoQuality, VideoQualityChoice
 │  ├─ VideoService.cs
 │  ├─ Recording/                    Recording (recording detailed design 16)
 │  ├─ IStreamPreviewSource.cs        IStreamPreviewSource, PreviewStats
@@ -318,7 +337,7 @@ References: Core, Diagnostics, ProjectData (saving the streaming profile), URP.
 | Streaming | Done: [streaming detailed design](streaming.md) (the encoder and recording: recording detailed design) |
 | A screen to change the resolution and frame rate | With the stream settings design |
 | The avatar layer | Done: the Avatar Camera and the avatar layer (`AvatarLayer`, 7.2) |
-| MSAA, HDR | After measuring |
+| MSAA, HDR | After measuring. On a laptop with an integrated GPU, turning HDR off made nothing faster (6.3) |
 | Choosing front or back of the avatar per video | When it is asked for (7.2) |
 
 ---

@@ -11,6 +11,12 @@ namespace VirtualVessel.Video
 
         public int TargetFrameRate { get; set; } = 60;
 
+        /// <summary>
+        /// The Unity quality level to draw with (<see cref="VideoQuality.LevelNameOf"/>, video detailed design 6.3), which
+        /// carries its render pipeline asset; null leaves the project's level, as in tests.
+        /// </summary>
+        public string QualityLevel { get; set; }
+
         /// <summary>What shows where the stage draws nothing; stream content, so a fixed color rather than a UI token.</summary>
         public Color BackgroundColor { get; set; } = new Color(0.08f, 0.07f, 0.13f, 1f);
 

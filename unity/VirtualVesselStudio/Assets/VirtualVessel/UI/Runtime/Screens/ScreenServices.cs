@@ -78,6 +78,9 @@ namespace VirtualVessel.UI.Screens
         /// <summary>Windows' own settings pages, such as microphone access; null leaves out the buttons that open them.</summary>
         public ISystemSettings SystemSettings { get; set; }
 
+        /// <summary>The picture quality on this PC (Video); null leaves the rendering Card out.</summary>
+        public IVideoQuality VideoQuality { get; set; }
+
         /// <summary>Recording the stream (Video); null says recording is unavailable.</summary>
         public IRecordingService Recording { get; set; }
 

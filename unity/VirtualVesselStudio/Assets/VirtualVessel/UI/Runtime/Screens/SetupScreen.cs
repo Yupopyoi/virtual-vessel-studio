@@ -266,6 +266,12 @@ namespace VirtualVessel.UI.Screens
 
         private static void FillOutput(VisualElement page, ScreenServices services)
         {
+            // First: it sets the size of what the recording and streaming Cards below send (setup.md 18).
+            if (services.VideoQuality != null)
+            {
+                page.Add(new RenderingCard(services.VideoQuality));
+            }
+
             AddOr(page, services.Recording != null, () => new RecordingCard(services.Recording, services.FileDialog, services.Explorer), RecordingCardStrings.Unavailable);
             AddOr(page, services.Streaming != null, () => new StreamingCard(services.Streaming), StreamingCardStrings.Unavailable);
         }

@@ -59,6 +59,7 @@ namespace VirtualVessel.Video
         private Color _originalBackground;
         private Vector3 _originalPosition;
         private float _originalFieldOfView;
+        private int _originalQualityLevel = -1;
 
         public VideoService(VideoSettings settings, Camera mainCamera, IFrameLoop frameLoop, IMonotonicClock clock, IPerformanceMetrics metrics, ILog log)
         {
@@ -124,6 +125,7 @@ namespace VirtualVessel.Video
             _target = new RenderTexture(Size.Width, Size.Height, 24, RenderTextureFormat.ARGB32, RenderTextureReadWrite.sRGB) { name = "StreamRenderTarget" };
             _target.Create();
 
+            ApplyQualityLevel();
             UniversalAdditionalCameraData mainData = TakeMainCamera();
             mainData.cameraStack.Add(CreateScreenCamera());
             mainData.cameraStack.Add(CreateAvatarCamera());
@@ -140,8 +142,32 @@ namespace VirtualVessel.Video
             _meter = StreamFrameMeter.Start(_clock.GetTimestamp());
             _stats.Value = new PreviewStats(0, _settings.TargetFrameRate, Size.Width, Size.Height, null);
             _tick = _frameLoop.Register(Tick);
-            _log?.Information($"Video started: {Size} at {_settings.TargetFrameRate} fps, color space {QualitySettings.activeColorSpace}, target {_target.format} sRGB.");
+            _log?.Information($"Video started: {Size} at {_settings.TargetFrameRate} fps, quality level '{QualitySettings.names[QualitySettings.GetQualityLevel()]}', color space {QualitySettings.activeColorSpace}, target {_target.format} sRGB.");
             return Task.CompletedTask;
+        }
+
+        // The level is switched, not the pipeline asset edited: a change to the asset during Play in the Editor would be
+        // saved into the project. What the project had is given back when Video stops.
+        private void ApplyQualityLevel()
+        {
+            if (string.IsNullOrEmpty(_settings.QualityLevel))
+            {
+                return;
+            }
+
+            int index = Array.IndexOf(QualitySettings.names, _settings.QualityLevel);
+            if (index < 0)
+            {
+                _log?.Warning($"The quality level '{_settings.QualityLevel}' is missing from the project's quality settings; the video is drawn at '{QualitySettings.names[QualitySettings.GetQualityLevel()]}'.");
+                return;
+            }
+
+            int current = QualitySettings.GetQualityLevel();
+            if (current != index)
+            {
+                _originalQualityLevel = current;
+                QualitySettings.SetQualityLevel(index, true);
+            }
         }
 
         private static int RequireLayer(string name)
@@ -314,6 +340,12 @@ namespace VirtualVessel.Video
                 _target.Release();
                 DestroyObject(_target);
                 _target = null;
+            }
+
+            if (_originalQualityLevel >= 0)
+            {
+                QualitySettings.SetQualityLevel(_originalQualityLevel, true);
+                _originalQualityLevel = -1;
             }
         }
 

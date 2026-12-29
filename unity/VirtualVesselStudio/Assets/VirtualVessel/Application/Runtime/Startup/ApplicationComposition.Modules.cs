@@ -94,10 +94,32 @@ namespace VirtualVessel.Application.Startup
             return ((settings ?? new RecordingSettings()).Usable(), saves);
         }
 
-        /// <summary>The stream video in the streaming profile's size; the rest as Video's defaults. Pure.</summary>
-        public static VideoSettings VideoSettingsOf(RecordingSettings streaming)
+        /// <summary>
+        /// The stream video in the streaming profile's size, made smaller at the light picture quality, and drawn at
+        /// that quality's level (video detailed design 6.3); the rest as Video's defaults. Pure.
+        /// </summary>
+        public static VideoSettings VideoSettingsOf(RecordingSettings streaming, VideoQualityLevel quality)
         {
-            return new VideoSettings { Width = streaming.Width, Height = streaming.Height };
+            (int width, int height) = VideoQuality.SizeFor(quality, streaming.Width, streaming.Height);
+            return new VideoSettings { Width = width, Height = height, QualityLevel = VideoQuality.LevelNameOf(quality) };
+        }
+
+        /// <summary>
+        /// The picture quality chosen on this PC (video detailed design 6.3). Without a settings folder (tests)
+        /// it is automatic and not saved.
+        /// </summary>
+        private static VideoQualityChoice LoadVideoQuality(ApplicationCompositionContext context, ILog log)
+        {
+            string gpu = UnityEngine.SystemInfo.graphicsDeviceName;
+            if (context.ConfigDirectory == null)
+            {
+                return new VideoQualityChoice(null, null, gpu, log);
+            }
+
+            ConfigFileStore<VideoQualitySettings> store = VideoQualityChoice.CreateStore(context.ConfigDirectory, context.SystemClock);
+            ConfigLoadResult<VideoQualitySettings> loaded = store.Load();
+            log?.Information($"Picture quality settings {loaded.Status} from {store.FilePath}.");
+            return new VideoQualityChoice(loaded.Value, store, gpu, log);
         }
 
         private static AvatarService CreateAvatar(ApplicationCompositionContext context, OpenedProject project, VideoService video, StageService stage, TrackingService tracking, IPerformanceMetrics metrics, ILog log)

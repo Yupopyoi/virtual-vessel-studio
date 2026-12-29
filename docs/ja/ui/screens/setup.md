@@ -4,7 +4,7 @@
 
 配信の前に、使う機器や設定を整える画面。使っているソフトウェアのクレジットも、ここで見られる。
 
-クイック設定のCard（16章）、映像の取り込み（Capture）のCard、音声のCard（11章）、声の変換のCard（13章、設計中）、トラッキングのCard、アバターのCard、アバター登録のCard（5.5）、デスクトップマスコットのCard（デスクトップマスコット詳細設計）、おまかせモーションのCard（17章）、表情の調整のCard（9章）、録画のCard（10章）、アプリの設定のCard（UI基盤詳細設計7.7）、クレジットのCard 2枚（8章）を置く。ほかの設定は、それぞれの機能を作るときに加える。
+クイック設定のCard（16章）、映像の取り込み（Capture）のCard、音声のCard（11章）、声の変換のCard（13章、設計中）、トラッキングのCard、アバターのCard、アバター登録のCard（5.5）、デスクトップマスコットのCard（デスクトップマスコット詳細設計）、おまかせモーションのCard（17章）、表情の調整のCard（9章）、描画のCard（18章）、録画のCard（10章）、アプリの設定のCard（UI基盤詳細設計7.7）、クレジットのCard 2枚（8章）を置く。ほかの設定は、それぞれの機能を作るときに加える。
 
 - 画面の名前（ナビゲーションと見出し）は「設定」（英語 Settings）とする。機器の準備だけでなく、アプリの設定やクレジットも置くためである。
 - 画面の識別子（`setup`）、文字列のKey（`nav.setup`、`setup.*`）、文書の中の呼び方（セットアップ画面）は変えない。識別子は`ui-settings.json`の`lastScreen`に保存されているため、変えると前回の画面に戻れなくなる。
@@ -19,7 +19,7 @@ Cardを主題ごとのページに分け、画面の上のTab（`components.md` 
 | 映像 | `setup.page.video` | 映像の取り込み（ゲーム画面、サブモニター） |
 | 音声 | `setup.page.audio` | 音声（11章。音声を使えないときは「音声は使えません。」の一文）、BGM、効果音（14章）、声の変換（13章） |
 | アバター | `setup.page.avatar` | 自分の4つのTab（下） |
-| 配信・録画 | `setup.page.output` | 録画（10章。録画を使えないときは「録画は使えません。」の一文）、配信（12章） |
+| 配信・録画 | `setup.page.output` | 描画（18章）、録画（10章。録画を使えないときは「録画は使えません。」の一文）、配信（12章） |
 | アプリ | `setup.page.app` | アプリの設定、クレジットとライセンス（8章） |
 
 アバターのページは1つの主題に収まらなくなったため、画面のTabの下に自分のTabを持ち（利用者の要望、2026-12-26）、それぞれをほかのページと同じく1ページとする。
@@ -796,3 +796,24 @@ Card「配信」（`QuickStreamingCard`）。配信のCard（12章）と同じ�
 | `setup.avatar.motions.all.tip` | すべてのモーションの「使用」をオンにします | Turns Use on for every motion. |
 | `setup.avatar.motions.none-selected` | 全選択解除 | Deselect all |
 | `setup.avatar.motions.none-selected.tip` | すべてのモーションの「使用」をオフにします | Turns Use off for every motion. |
+
+## 18. 描画のCard
+
+このPCの描画の品質（Video詳細設計6.3）。配信・録画のページの先頭に置く。下のCardで録画し配信する映像の大きさが、これで決まるためである。内蔵GPU（Intel UHD Graphics）のノートPCでは10fpsも出なかった（利用者の報告、2026-12-28）。文言は下書きで、利用者の校正を待つ。
+
+- 1行「描画の品質」（Help Hint）に、Selectで「自動（このPCでは標準）」または「自動（このPCでは軽量）」、「標準」、「軽量」。自動の選択肢には、このPCで何になるかを書く。
+- 選んだ値はすぐ保存し、次の起動から反映する。映像の大きさは、起動時に録画と配信へ渡すためである。選んだ値が今の起動と違う品質になるあいだは、行の下に「次にアプリを起動したときから変わります。」と出す。
+- 配信映像がないときは、Cardを置かない。
+
+新しい文字列（下書き）：
+
+| Key | 日本語 | 英語 |
+|---|---|---|
+| `setup.rendering.title` | 描画 | Rendering |
+| `setup.rendering.quality` | 描画の品質 | Rendering quality |
+| `setup.rendering.quality.help` | 軽量にすると、配信と録画の映像が1280×720になり、物の陰と影が簡単になります。内蔵GPUのノートPCなどで動きが遅いときに選んでください。自動では、内蔵GPUのPCで軽量になります。 | Light makes the streamed and recorded video 1280×720 and simplifies shading and shadows. Choose it when the app runs slowly, such as on a laptop with an integrated GPU. Automatic chooses light on a PC with an integrated GPU. |
+| `setup.rendering.auto.standard` | 自動（このPCでは標準） | Automatic (standard on this PC) |
+| `setup.rendering.auto.light` | 自動（このPCでは軽量） | Automatic (light on this PC) |
+| `setup.rendering.standard` | 標準 | Standard |
+| `setup.rendering.light` | 軽量 | Light |
+| `setup.rendering.next-start` | 次にアプリを起動したときから変わります。 | This changes from the next start of the app. |
