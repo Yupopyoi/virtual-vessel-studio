@@ -820,7 +820,7 @@ New strings (draft):
 
 ## 19. Danger Zone Card
 
-The last Card of the app page, below the licenses (user's request, 2026-12-30; also for resetting in tests). What it deletes is split into parts, each chosen on its own with the space it uses, so a test can reset only the avatars, the BGM, or the sound effects (user's decision, 2026-12-30). It comes last to keep it apart from the everyday settings; every button that deletes is Danger and runs after a confirmation dialog (`components.md` 3.11, Danger). Shown to every user (user's decision). How it works is in the project data detailed design 6.1. The text is a draft awaiting the user's proofreading.
+The last Card of the app page, below the licenses (user's request, 2026-12-30; also for resetting in tests). What it deletes is split into parts, each chosen on its own with the space it uses, so a test can reset only the avatars, the BGM, or the sound effects (user's decision, 2026-12-30). It comes last to keep it apart from the everyday settings; every button that deletes is Danger and runs after a confirmation dialog (`components.md` 3.11, Danger). Shown to every user (user's decision). How it works is in the project data detailed design 6.1. The Card is collapsible and closed at first, so nothing in it is pressed by chance (user's request, 2026-12-30). The text is a draft awaiting the user's proofreading.
 
 | Row | Part | Content |
 |---|---|---|
