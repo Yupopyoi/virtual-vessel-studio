@@ -290,6 +290,7 @@ namespace VirtualVessel.UI.Screens
         private static void FillStage(VisualElement page, ScreenServices services, IStageViewPreferences viewPreferences)
         {
             AddOr(page, services.Lighting != null, () => new LightingCard(services.Lighting, services.StreamPreview, services.StageView, viewPreferences), LightingStrings.Unavailable);
+            AddOr(page, services.Backdrop != null, () => new BackdropCard(services.Backdrop, services.FileDialog), BackdropStrings.Unavailable);
         }
 
         // The desktop mascot, on a tab of its own (user's request, 2026-12-27), with the automatic motions it plays,

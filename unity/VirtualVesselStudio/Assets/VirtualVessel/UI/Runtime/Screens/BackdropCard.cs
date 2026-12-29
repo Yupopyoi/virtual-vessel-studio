@@ -1,0 +1,286 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using System.Threading.Tasks;
+using UnityEngine.UIElements;
+using VirtualVessel.Diagnostics.Logging;
+using VirtualVessel.ProjectData.Records;
+using VirtualVessel.Stage;
+using VirtualVessel.UI.Binding;
+using VirtualVessel.UI.Controls;
+using VirtualVessel.UI.Dialogs;
+using VirtualVessel.UI.Localization;
+
+namespace VirtualVessel.UI.Screens
+{
+    /// <summary>String table keys of the backdrop Card (docs/&lt;lang&gt;/ui/screens/setup.md 20).</summary>
+    [StringKeys]
+    public static class BackdropStrings
+    {
+        public const string Title = "setup.backdrop.title";
+        public const string Unavailable = "setup.backdrop.unavailable";
+        public const string Kind = "setup.backdrop.kind";
+        public const string KindHelp = "setup.backdrop.kind.help";
+        public const string KindDefault = "setup.backdrop.kind.default";
+        public const string KindImage = "setup.backdrop.kind.image";
+        public const string KindVideo = "setup.backdrop.kind.video";
+        public const string KindAnimated = "setup.backdrop.kind.animated";
+        public const string Image = "setup.backdrop.image";
+        public const string ImageHelp = "setup.backdrop.image.help";
+        public const string Video = "setup.backdrop.video";
+        public const string VideoHelp = "setup.backdrop.video.help";
+        public const string Choose = "setup.backdrop.choose";
+        public const string NoFile = "setup.backdrop.no-file";
+        public const string ImageFilter = "setup.backdrop.filter.image";
+        public const string VideoFilter = "setup.backdrop.filter.video";
+        public const string Animated = "setup.backdrop.animated";
+        public const string AnimatedHelp = "setup.backdrop.animated.help";
+        public const string ProblemUnreadable = "setup.backdrop.problem.unreadable";
+        public const string ProblemTooLarge = "setup.backdrop.problem.too-large";
+        public const string ProblemStorage = "setup.backdrop.problem.storage";
+
+        /// <summary>The string table key of a moving backdrop's name.</summary>
+        public static string AnimatedName(string id) => "setup.backdrop.animated." + id;
+    }
+
+    /// <summary>
+    /// What the stage shows behind the avatar (docs/&lt;lang&gt;/ui/screens/setup.md 20): the default picture, a
+    /// picture or a video the user picks, or a moving picture. Choosing a picture or video that was never picked
+    /// opens the file-picking screen; cancelling it goes back to what was shown.
+    /// </summary>
+    public sealed class BackdropCard : VisualElement
+    {
+        public const string UssClass = "vv-backdrop-card";
+        public const string FileClass = UssClass + "__file";
+        public const string FileRowClass = UssClass + "__file-row";
+
+        private static readonly BackdropKind[] s_kinds = { BackdropKind.Default, BackdropKind.Image, BackdropKind.Video, BackdropKind.Animated };
+
+        private readonly IStageBackdrop _backdrop;
+        private readonly IFileDialog _files;
+        private readonly SettingRow _imageRow;
+        private readonly SettingRow _videoRow;
+        private readonly SettingRow _animatedRow;
+        private readonly Label _imageName;
+        private readonly Label _imageNone;
+        private readonly Label _videoName;
+        private readonly Label _videoNone;
+        private bool _busy;
+
+        /// <param name="files">The file-picking screen; null leaves pictures and videos unpickable.</param>
+        public BackdropCard(IStageBackdrop backdrop, IFileDialog files)
+        {
+            _backdrop = backdrop ?? throw new ArgumentNullException(nameof(backdrop));
+            _files = files;
+            AddToClassList(UssClass);
+            Card card = Ui.Card(BackdropStrings.Title);
+            Add(card);
+
+            Kind = Ui.Select(null);
+            Kind.SetChoices(s_kinds.Select(kind => SelectChoice.FromKey(BackdropRules.KindId(kind), KindKey(kind))));
+            Kind.RegisterValueChangedCallback(evt => _ = ChooseKindAsync(BackdropRules.KindOf(evt.newValue)));
+            card.Add(Ui.ControlRow(BackdropStrings.Kind, Kind, helpKey: BackdropStrings.KindHelp));
+
+            ChooseImage = Ui.Button(BackdropStrings.Choose);
+            ChooseImage.clicked += () => _ = PickAsync(BackdropKind.Image);
+            _imageName = FileName();
+            _imageNone = Ui.Text(BackdropStrings.NoFile, FileClass, "vv-text-body");
+            _imageRow = Ui.ControlRow(BackdropStrings.Image, Controls(_imageName, _imageNone, ChooseImage), helpKey: BackdropStrings.ImageHelp);
+            _imageRow.AddToClassList(FileRowClass);
+            card.Add(_imageRow);
+
+            ChooseVideo = Ui.Button(BackdropStrings.Choose);
+            ChooseVideo.clicked += () => _ = PickAsync(BackdropKind.Video);
+            _videoName = FileName();
+            _videoNone = Ui.Text(BackdropStrings.NoFile, FileClass, "vv-text-body");
+            _videoRow = Ui.ControlRow(BackdropStrings.Video, Controls(_videoName, _videoNone, ChooseVideo), helpKey: BackdropStrings.VideoHelp);
+            _videoRow.AddToClassList(FileRowClass);
+            card.Add(_videoRow);
+
+            AnimatedChoice = Ui.Select(null);
+            AnimatedChoice.SetChoices(BackdropRules.AnimatedIds.Select(id => SelectChoice.FromKey(id, BackdropStrings.AnimatedName(id))));
+            AnimatedChoice.RegisterValueChangedCallback(evt => Report("Choosing a moving backdrop", _backdrop.UseAnimated(evt.newValue)));
+            _animatedRow = Ui.ControlRow(BackdropStrings.Animated, AnimatedChoice, helpKey: BackdropStrings.AnimatedHelp);
+            card.Add(_animatedRow);
+
+            Problem = Ui.Chip(StatusKind.Error, BackdropStrings.ProblemUnreadable);
+            card.Add(Problem);
+
+            Show(_backdrop.State.Value);
+            PanelLifetime.WhileAttached(this, _ => _backdrop.State.Subscribe(Show));
+        }
+
+        public SelectField Kind { get; }
+
+        public ActionButton ChooseImage { get; }
+
+        public ActionButton ChooseVideo { get; }
+
+        public SelectField AnimatedChoice { get; }
+
+        public StatusChip Problem { get; }
+
+        public Label ImageName => _imageName;
+
+        public SettingRow ImageRow => _imageRow;
+
+        public SettingRow VideoRow => _videoRow;
+
+        public SettingRow AnimatedRow => _animatedRow;
+
+        public static string KindKey(BackdropKind kind)
+        {
+            return kind switch
+            {
+                BackdropKind.Image => BackdropStrings.KindImage,
+                BackdropKind.Video => BackdropStrings.KindVideo,
+                BackdropKind.Animated => BackdropStrings.KindAnimated,
+                _ => BackdropStrings.KindDefault,
+            };
+        }
+
+        /// <summary>The text of a problem; null when there is none. Pure.</summary>
+        public static string ProblemKey(BackdropProblem problem)
+        {
+            return problem switch
+            {
+                BackdropProblem.Unreadable => BackdropStrings.ProblemUnreadable,
+                BackdropProblem.TooLarge => BackdropStrings.ProblemTooLarge,
+                BackdropProblem.StorageFailed => BackdropStrings.ProblemStorage,
+                _ => null,
+            };
+        }
+
+        /// <summary>Whether choosing a kind first needs a file picked: a picture or video that has none. Pure.</summary>
+        public static bool NeedsFile(BackdropState state, BackdropKind kind)
+        {
+            return kind switch
+            {
+                BackdropKind.Image => string.IsNullOrEmpty(state.ImageName),
+                BackdropKind.Video => string.IsNullOrEmpty(state.VideoName),
+                _ => false,
+            };
+        }
+
+        private static Label FileName()
+        {
+            Label label = QuietText.Of(new Label());
+            label.AddToClassList(FileClass);
+            label.AddToClassList("vv-text-body");
+            return label;
+        }
+
+        private static VisualElement Controls(params VisualElement[] children)
+        {
+            var controls = new VisualElement();
+            controls.AddToClassList(SettingRow.ControlsClass);
+            foreach (VisualElement child in children)
+            {
+                controls.Add(child);
+            }
+
+            return controls;
+        }
+
+        private async Task ChooseKindAsync(BackdropKind kind)
+        {
+            if (NeedsFile(_backdrop.State.Value, kind))
+            {
+                bool picked = await PickAsync(kind);
+                if (!picked)
+                {
+                    Show(_backdrop.State.Value);
+                }
+
+                return;
+            }
+
+            Report("Choosing the backdrop", _backdrop.Use(kind));
+        }
+
+        // True when a file was picked and shown.
+        private async Task<bool> PickAsync(BackdropKind kind)
+        {
+            if (_files == null || _busy)
+            {
+                return false;
+            }
+
+            ILocalizer localizer = UiServices.Find(this)?.Localizer;
+            bool image = kind == BackdropKind.Image;
+            string filterKey = image ? BackdropStrings.ImageFilter : BackdropStrings.VideoFilter;
+            IReadOnlyList<string> extensions = image ? BackdropRules.ImageExtensions : BackdropRules.VideoExtensions;
+            string path = await _files.OpenAsync(new FileDialogOptions { Filters = new[] { new FileFilter(localizer?.Get(filterKey) ?? filterKey, extensions) } });
+            if (path == null)
+            {
+                return false;
+            }
+
+            // A video may take some seconds to copy; the choices wait for it.
+            SetBusy(true);
+            try
+            {
+                CrudResult added = await _backdrop.AddFileAsync(kind, path);
+                Report("Adding a backdrop file", added);
+                return added.Ok;
+            }
+            finally
+            {
+                SetBusy(false);
+            }
+        }
+
+        private void SetBusy(bool busy)
+        {
+            _busy = busy;
+            Kind.SetEnabled(!busy);
+            ChooseImage.SetEnabled(!busy && _files != null);
+            ChooseVideo.SetEnabled(!busy && _files != null);
+            AnimatedChoice.SetEnabled(!busy);
+        }
+
+        private void Report(string what, CrudResult result)
+        {
+            if (!result.Ok)
+            {
+                // The state carries the problem the user sees; a wrong choice is a bug.
+                UiServices.Find(this)?.Log?.Warning($"{what} failed ({result.Error}): {result.Detail}");
+                Show(_backdrop.State.Value);
+            }
+        }
+
+        private void Show(BackdropState state)
+        {
+            Kind.SetValueWithoutNotify(BackdropRules.KindId(state.Kind));
+            AnimatedChoice.SetValueWithoutNotify(state.AnimatedId);
+            Shown(_imageRow, state.Kind == BackdropKind.Image);
+            Shown(_videoRow, state.Kind == BackdropKind.Video);
+            Shown(_animatedRow, state.Kind == BackdropKind.Animated);
+            SetFileName(_imageName, _imageNone, state.ImageName);
+            SetFileName(_videoName, _videoNone, state.VideoName);
+            ChooseImage.SetEnabled(!_busy && _files != null);
+            ChooseVideo.SetEnabled(!_busy && _files != null);
+
+            string problem = ProblemKey(state.Problem);
+            Shown(Problem, problem != null);
+            if (problem != null)
+            {
+                Problem.TextKey = problem;
+            }
+        }
+
+        // The picked file's name as the user named it; the user sees which file is shown without opening anything.
+        private static void SetFileName(Label name, Label none, string fileName)
+        {
+            bool picked = !string.IsNullOrEmpty(fileName);
+            name.text = picked ? fileName : string.Empty;
+            Shown(name, picked);
+            Shown(none, !picked);
+        }
+
+        private static void Shown(VisualElement element, bool shown)
+        {
+            element.style.display = shown ? DisplayStyle.Flex : DisplayStyle.None;
+        }
+    }
+}

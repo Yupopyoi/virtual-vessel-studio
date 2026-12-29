@@ -840,3 +840,19 @@
     align-self: flex-start;
     margin-top: var(--vv-space-m);
 }
+
+/* The file name and its button on one line: a wider control than the 260px of a row, and a name too long for it
+   ends in an ellipsis rather than wrapping a few characters onto a second line (setup.md 20). */
+.vv-backdrop-card__file-row > .vv-setting-row__control {
+    max-width: 480px;
+}
+
+.vv-backdrop-card__file {
+    flex-shrink: 1;
+    min-width: 0;
+    overflow: hidden;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+    -unity-text-align: middle-left;
+    color: var(--vv-color-text-2);
+}
