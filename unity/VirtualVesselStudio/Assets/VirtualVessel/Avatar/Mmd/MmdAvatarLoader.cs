@@ -185,7 +185,13 @@ namespace VirtualVessel.Avatar.Mmd
             Transform rightEye = Bone(bones, AvatarBone.RightEye);
             int bothEyes = BothEyesBone(result.model.bones, Array.IndexOf(result.bones, leftEye), Array.IndexOf(result.bones, rightEye));
             MmdExpressions expressions = MmdExpressions.Build(
-                renderers, rootTransform, Bone(bones, AvatarBone.Head), leftEye, rightEye, bothEyes >= 0 ? result.bones[bothEyes] : null);
+                renderers,
+                rootTransform,
+                Bone(bones, AvatarBone.Head),
+                leftEye,
+                rightEye,
+                bothEyes >= 0 ? result.bones[bothEyes] : null,
+                bothEyes >= 0 ? EyesShare(result.model.bones, Array.IndexOf(result.bones, leftEye), Array.IndexOf(result.bones, rightEye)) : 0f);
             var faceShapes = new BlendShapeFaceShapes(renderers);
             AvatarImportReport report = MmdReport.Build(
                 bones.Count,
@@ -256,6 +262,12 @@ namespace VirtualVessel.Avatar.Mmd
             return inherit && source == right.constraintTargetIndex && source >= 0 && source < bones.Count && source != leftEye && source != rightEye && left.constraintInfluence > 0f
                 ? source
                 : -1;
+        }
+
+        /// <summary>The share of the bone for both eyes that the eyes take, as their rotation grants say: their mean. Pure.</summary>
+        internal static float EyesShare(IReadOnlyList<PMXBone> bones, int leftEye, int rightEye)
+        {
+            return (bones[leftEye].constraintInfluence + bones[rightEye].constraintInfluence) * 0.5f;
         }
 
         private static Transform Bone(Dictionary<AvatarBone, Transform> bones, AvatarBone bone)

@@ -192,6 +192,32 @@ namespace VirtualVessel.Avatar.Tests
         }
 
         [Test]
+        public void TheBoneForBothEyes_TurnsOnlySoFarThatTheEyesStayInTheirRange()
+        {
+            float small = MmdExpressions.BothEyesTurn(MmdExpressions.LookYawDegrees, MmdExpressions.BothEyesYawDegrees, 0.15f);
+            Assert.That(small, Is.EqualTo(MmdExpressions.BothEyesYawDegrees), "A small share keeps today's turn.");
+
+            float whole = MmdExpressions.BothEyesTurn(MmdExpressions.LookYawDegrees, MmdExpressions.BothEyesYawDegrees, 1f);
+            Assert.That(whole, Is.EqualTo(MmdExpressions.LookYawDegrees), "Eyes that take the whole turn turn as far as eyes alone.");
+
+            float half = MmdExpressions.BothEyesTurn(MmdExpressions.LookPitchDegrees, MmdExpressions.BothEyesPitchDegrees, 0.5f);
+            Assert.That(half * 0.5f, Is.EqualTo(MmdExpressions.LookPitchDegrees).Within(1e-4f));
+
+            Assert.That(MmdExpressions.BothEyesTurn(12f, 50f, 0f), Is.EqualTo(50f), "An unknown share.");
+        }
+
+        [Test]
+        public void TheEyesShare_IsTheMeanOfTheirGrants()
+        {
+            var bones = new[]
+            {
+                new PMXBone { constraintInfluence = 1f },
+                new PMXBone { constraintInfluence = 0.5f },
+            };
+            Assert.That(MmdAvatarLoader.EyesShare(bones, 0, 1), Is.EqualTo(0.75f));
+        }
+
+        [Test]
         public void OnlyMaterialsWithAToon_AreShaded()
         {
             Assert.That(MmdMaterials.HasToon(new PMXMaterial { toonTextureReferenceFlag = false, toonTextureIndex = -1, builtinToonIndex = -1 }, 5), Is.False, "No toon: MMD's white toon.");
