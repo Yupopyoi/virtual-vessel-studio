@@ -72,7 +72,9 @@ namespace VirtualVessel.UI.Tests
         {
             _root.Shell.Open("setup");
             yield return null;
-            RenderingCard card = _root.Content.Q<RenderingCard>();
+
+            // The output page's: a Card elsewhere may show the quality alone.
+            RenderingCard card = _root.Content.Query<RenderingCard>().Where(c => c.Size != null).First();
             Assert.That(card.Size.value, Is.EqualTo("1920x1080"));
             Assert.That(card.SizeRow.DescriptionKey, Is.Null);
 
