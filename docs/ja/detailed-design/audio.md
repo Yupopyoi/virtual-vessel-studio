@@ -136,7 +136,7 @@ void vv_audio_clip_free(vv_audio_clip* clip);
 - エンジンは要らず、どのスレッドからでも呼べる。マネージドでは静的な`AudioFile.ReadMono`を、メインスレッドの外から呼ぶ。読めないときは`InvalidDataException`、プラグインがないか古いときは`AudioEngineException`。
 - 長さは`VV_AUDIO_MAX_FILE_SECONDS`（600秒）まで。誤って長いファイルを選んでも、メモリーを使い切らないためである。
 - Media Foundationは遅延読み込みにする。Media FoundationのないWindows（NエディションでMedia Feature Packがないとき）でもエンジンは動き、ファイルの読み込みだけが`VV_AUDIO_UNREADABLE`になる。
-- 今の使い道は、診断画面の声の変換（試作）の「音声ファイルを流す」（スマートフォンで録ったM4Aなど）。WAVはそこではVoiceの`WavFile`が読み、プラグインを通さない。BGMとSEのファイルの長さを調べるのにも使う（`AudioFile.Probe`）。
+- 診断画面の声の変換（試作）の「音声ファイルを流す」（スマートフォンで録ったM4Aなど）に使っていたが、そのCardは削除した（利用者の要望、2026-12-30）。Voiceの`PlayFileAsync`は、画面なしで残っている。WAVはそこではVoiceの`WavFile`が読み、プラグインを通さない。BGMとSEのファイルの長さを調べるのにも使う（`AudioFile.Probe`）。
 
 ### 5.5 ユーザーだけに聞かせる再生
 
