@@ -409,7 +409,7 @@ Under a row, only when there is a problem, what happened and what to do; when mi
 | `setup.streaming.codec.av1` | AV1 | AV1 |
 | `setup.streaming.codec.h264` | H.264 | H.264 |
 | `setup.streaming.bitrate` | 映像のビットレート | Video bitrate |
-| `setup.streaming.bitrate.help` | 1080p 30 fpsの場合は、6 Mbpsを推奨します。回線の上りの速度より低くしてください。高くするほどきれいに映りますが、回線に余裕がないと配信が途切れます。 | 6 Mbps is recommended for 1080p at 30 fps. Keep it below your connection's upload speed. Higher looks better, but without room on the connection the stream breaks up. |
+| `setup.streaming.bitrate.help` | 1920×1080・30 fpsの場合は6 Mbps、1280×720・30 fpsの場合は3 Mbpsを推奨します。60 fpsの場合は、その1.5倍が目安です。回線の上りの速度より低くしてください。高くするほどきれいに映りますが、回線に余裕がないと配信が途切れます。 | 6 Mbps is recommended for 1920×1080 at 30 fps, and 3 Mbps for 1280×720 at 30 fps. At 60 fps, about one and a half times that. Keep it below your connection's upload speed. Higher looks better, but without room on the connection the stream breaks up. |
 | `setup.streaming.test` | 接続テスト | Connection test |
 | `setup.streaming.test.help` | サーバーに接続できるかを確認します。配信は開始しません。 | Checks that the server can be reached. The stream does not start. |
 | `setup.streaming.test.run` | テスト | Test |
@@ -803,6 +803,7 @@ The picture quality on this PC (video detailed design 6.3), first on the streami
 
 - One row, "Rendering quality" (Help Hint), with a Select: "Automatic (standard on this PC)" or "Automatic (light on this PC)", "Standard", and "Light". The automatic choice names what it gives on this PC.
 - A choice is saved at once and applies from the next start: the stream size is handed to recording and streaming at startup. While the choice gives another quality than this run's, the row says "This changes from the next start of the app." under it.
+- A second row, "Resolution" (Help Hint), with a Select: 1280×720, 1600×900, 1920×1080, and 2560×1440; a third, "Frame rate" (Help Hint), with a Segmented: 30 fps and 60 fps. They are chosen from a list rather than typed, so a size a destination refuses cannot be entered (user's decision, 2026-12-30). The values are saved in the streaming profile's `width`, `height`, and `frameRate` and, like the quality, apply from the next start; while they differ from this run's, the row says "This changes from the next start of the app." under it. A size edited in the file to one not in the list is offered too. The light quality brings the chosen size down to 720 lines. Without the recording service these two rows are left out.
 - The Card is left out when there is no stream video.
 
 New strings (draft):
@@ -817,3 +818,9 @@ New strings (draft):
 | `setup.rendering.standard` | 標準 | Standard |
 | `setup.rendering.light` | 軽量 | Light |
 | `setup.rendering.next-start` | 次にアプリを起動したときから変わります。 | This changes from the next start of the app. |
+| `setup.rendering.size` | 解像度 | Resolution |
+| `setup.rendering.size.help` | 配信と録画の映像の大きさです。大きくするほどきれいに映りますが、PCの負荷と、必要なビットレートが増えます。描画の品質が軽量のときは、縦720の大きさになります。 | The size of the stream and recording video. Larger looks sharper, but needs more of the PC and a higher bitrate. With the light picture quality, it is 720 lines high. |
+| `setup.rendering.frame-rate` | フレームレート | Frame rate |
+| `setup.rendering.frame-rate.help` | 1秒あたりのコマ数です。60 fpsにすると動きがなめらかになりますが、PCの負荷と、必要なビットレートが増えます。 | Pictures per second. 60 fps moves more smoothly, but needs more of the PC and a higher bitrate. |
+| `setup.rendering.frame-rate.30` | 30 fps | 30 fps |
+| `setup.rendering.frame-rate.60` | 60 fps | 60 fps |

@@ -463,6 +463,7 @@ namespace VirtualVessel.Application.Startup
             {
                 StreamPreview = built.Video?.Preview,
                 VideoQuality = built.VideoQuality,
+                VideoFormat = built.Recording,
                 FrameSources = built.Stage?.Screens,
                 AvatarFrame = built.Stage?.AvatarFrameSource,
                 Captures = built.Capture,

@@ -409,7 +409,7 @@ Cardは2枚に分け、アプリの設定のページの最後に、次の順で
 | `setup.streaming.codec.av1` | AV1 | AV1 |
 | `setup.streaming.codec.h264` | H.264 | H.264 |
 | `setup.streaming.bitrate` | 映像のビットレート | Video bitrate |
-| `setup.streaming.bitrate.help` | 1080p 30 fpsの場合は、6 Mbpsを推奨します。回線の上りの速度より低くしてください。高くするほどきれいに映りますが、回線に余裕がないと配信が途切れます。 | 6 Mbps is recommended for 1080p at 30 fps. Keep it below your connection's upload speed. Higher looks better, but without room on the connection the stream breaks up. |
+| `setup.streaming.bitrate.help` | 1920×1080・30 fpsの場合は6 Mbps、1280×720・30 fpsの場合は3 Mbpsを推奨します。60 fpsの場合は、その1.5倍が目安です。回線の上りの速度より低くしてください。高くするほどきれいに映りますが、回線に余裕がないと配信が途切れます。 | 6 Mbps is recommended for 1920×1080 at 30 fps, and 3 Mbps for 1280×720 at 30 fps. At 60 fps, about one and a half times that. Keep it below your connection's upload speed. Higher looks better, but without room on the connection the stream breaks up. |
 | `setup.streaming.test` | 接続テスト | Connection test |
 | `setup.streaming.test.help` | サーバーに接続できるかを確認します。配信は開始しません。 | Checks that the server can be reached. The stream does not start. |
 | `setup.streaming.test.run` | テスト | Test |
@@ -803,6 +803,7 @@ Card「配信」（`QuickStreamingCard`）。配信のCard（12章）と同じ�
 
 - 1行「描画の品質」（Help Hint）に、Selectで「自動（このPCでは標準）」または「自動（このPCでは軽量）」、「標準」、「軽量」。自動の選択肢には、このPCで何になるかを書く。
 - 選んだ値はすぐ保存し、次の起動から反映する。映像の大きさは、起動時に録画と配信へ渡すためである。選んだ値が今の起動と違う品質になるあいだは、行の下に「次にアプリを起動したときから変わります。」と出す。
+- 2行目「解像度」（Help Hint）に、Selectで1280×720、1600×900、1920×1080、2560×1440。3行目「フレームレート」（Help Hint）に、Segmentedで30 fpsと60 fps。数字の入力でなく一覧から選ぶ。配信先が受け付けない大きさを入れられないため（利用者の決定、2026-12-30）。値は配信プロファイルの`width`、`height`、`frameRate`に保存し、品質と同じく次の起動から反映する。今の起動と違うあいだは、その行の下に「次にアプリを起動したときから変わります。」と出す。ファイルを直して一覧にない大きさになっているときは、その大きさも選択肢に出す。軽量の品質では、選んだ大きさを縦720に縮める。録画のサービスがないときは、この2行を置かない。
 - 配信映像がないときは、Cardを置かない。
 
 新しい文字列（下書き）：
@@ -817,3 +818,9 @@ Card「配信」（`QuickStreamingCard`）。配信のCard（12章）と同じ�
 | `setup.rendering.standard` | 標準 | Standard |
 | `setup.rendering.light` | 軽量 | Light |
 | `setup.rendering.next-start` | 次にアプリを起動したときから変わります。 | This changes from the next start of the app. |
+| `setup.rendering.size` | 解像度 | Resolution |
+| `setup.rendering.size.help` | 配信と録画の映像の大きさです。大きくするほどきれいに映りますが、PCの負荷と、必要なビットレートが増えます。描画の品質が軽量のときは、縦720の大きさになります。 | The size of the stream and recording video. Larger looks sharper, but needs more of the PC and a higher bitrate. With the light picture quality, it is 720 lines high. |
+| `setup.rendering.frame-rate` | フレームレート | Frame rate |
+| `setup.rendering.frame-rate.help` | 1秒あたりのコマ数です。60 fpsにすると動きがなめらかになりますが、PCの負荷と、必要なビットレートが増えます。 | Pictures per second. 60 fps moves more smoothly, but needs more of the PC and a higher bitrate. |
+| `setup.rendering.frame-rate.30` | 30 fps | 30 fps |
+| `setup.rendering.frame-rate.60` | 60 fps | 60 fps |
