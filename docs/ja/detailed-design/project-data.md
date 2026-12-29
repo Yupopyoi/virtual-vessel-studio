@@ -107,8 +107,8 @@ DataRoot/
   |---|---|---|
   | `avatars` | Data Rootの`Avatars`（衣装は各アバターのフォルダーの中にある） | |
   | `motions` | Data Rootの`Motions` | 組み込みのモーションの状態も中にあるため、もう一度追加される |
-  | `bgm` | Data Rootの`Audio`のBGMのフォルダー（`AudioClipLibrary.FolderOf`） | `BuiltInAudioClips.ForgetAdded`が、追加した組み込みのBGMを忘れ、もう一度追加されるようにする。効果音の記録は残す |
-  | `sound-effects` | Data Rootの`Audio`の効果音のフォルダー | 組み込みの効果音について同じ |
+  | `bgm` | Data Rootの`Audio`のBGMのフォルダー（`AudioClipLibrary.FolderOf`）。サンプルの記録（`Audio/built-in-audio.json`）は残す。その登録が消えるため、サンプルは足りないものとして数えられ、「サンプルを追加」で戻せる（BGM・効果音詳細設計6.3） | |
+  | `sound-effects` | Data Rootの`Audio`の効果音のフォルダー。同じように扱う | |
   | `voices` | Data Rootの`VoiceModels`のうち`voice-*`のフォルダーだけ（`VoiceModelStore.IdPrefix`）。Voice Labの有効化が置いた共有のモデル（`Shared`）と開発者用の試作は残す。環境を残す間、変換に前者が要るため | |
   | `voice-lab-records` | Data Rootの`VoiceLab` | |
   | `settings` | Configのファイルとフォルダー（残すものを除く）、Data Rootの`Profiles`と`Projects`。`bootstrap.json`は残し、利用者が移したData Rootを見失わないようにする | |

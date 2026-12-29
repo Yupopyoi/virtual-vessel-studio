@@ -66,6 +66,9 @@ namespace VirtualVessel.UI.Screens
         /// <summary>The registered BGM and SE (BGM and SE detailed design); null without them.</summary>
         public IAudioClipLibrary AudioClips { get; set; }
 
+        /// <summary>The BGM and SE that come with the app, added when the user asks; null leaves out "Add samples".</summary>
+        public IAudioSamples AudioSamples { get; set; }
+
         public IBgmPlayer Bgm { get; set; }
 
         public ISoundEffectPlayer SoundEffects { get; set; }

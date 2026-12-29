@@ -203,7 +203,7 @@ namespace VirtualVessel.UI.Screens
             AddOr(page, services.Audio != null, () => new AudioCard(services.Audio, services.SystemSettings, gameAudioOnVideo), AudioStrings.Unavailable);
             if (services.Audio != null && services.AudioClips != null)
             {
-                var bgm = new AudioClipCard(AudioClipKind.Bgm, services.AudioClips, services.Bgm, services.SoundEffects, services.FileDialog);
+                var bgm = new AudioClipCard(AudioClipKind.Bgm, services.AudioClips, services.Bgm, services.SoundEffects, services.FileDialog, samples: services.AudioSamples);
                 if (services.Audio != null)
                 {
                     // How BGM is mixed, under its list (setup.md 14.1).
@@ -211,7 +211,7 @@ namespace VirtualVessel.UI.Screens
                 }
 
                 page.Add(bgm);
-                page.Add(new AudioClipCard(AudioClipKind.SoundEffect, services.AudioClips, services.Bgm, services.SoundEffects, services.FileDialog, services.Shortcuts));
+                page.Add(new AudioClipCard(AudioClipKind.SoundEffect, services.AudioClips, services.Bgm, services.SoundEffects, services.FileDialog, services.Shortcuts, services.AudioSamples));
             }
 
             if (services.Audio != null && services.Voice != null)

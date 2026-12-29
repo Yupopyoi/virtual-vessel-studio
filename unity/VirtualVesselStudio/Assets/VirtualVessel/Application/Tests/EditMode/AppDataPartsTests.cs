@@ -4,7 +4,6 @@ using System.Linq;
 using NUnit.Framework;
 using VirtualVessel.Application.Startup;
 using VirtualVessel.Audio.Clips;
-using VirtualVessel.Core.Time;
 using VirtualVessel.ProjectData.Storage;
 
 namespace VirtualVessel.Application.Tests
@@ -15,7 +14,6 @@ namespace VirtualVessel.Application.Tests
         private string _temp;
         private string _data;
         private string _config;
-        private string _builtIn;
 
         [SetUp]
         public void SetUp()
@@ -23,7 +21,6 @@ namespace VirtualVessel.Application.Tests
             _temp = Path.Combine(Path.GetTempPath(), "VirtualVesselTests", Guid.NewGuid().ToString("N"));
             _data = Path.Combine(_temp, "Data");
             _config = Path.Combine(_temp, "Config");
-            _builtIn = Path.Combine(_temp, "BuiltIn");
             Directory.CreateDirectory(_temp);
         }
 
@@ -61,25 +58,20 @@ namespace VirtualVessel.Application.Tests
         }
 
         [Test]
-        public void Bgm_IsItsFolder_AndTheBuiltInBgmComesBack_ButNotTheSoundEffectsTheUserDeleted()
+        public void BgmAndSoundEffects_AreTheirFolders_AndTheSamplesRecordStays()
         {
-            Write(Path.Combine(_builtIn, BuiltInAudioClips.ManifestFile), "{ \"schemaVersion\": 1, \"clips\": [ { \"id\": \"bgm-a\", \"kind\": \"bgm\", \"file\": \"a.wav\" }, { \"id\": \"se-b\", \"kind\": \"soundEffect\", \"file\": \"b.wav\" } ] }");
             string audio = Path.Combine(_data, "Audio");
-            Write(Path.Combine(audio, BuiltInAudioClips.StateFile), "{ \"schemaVersion\": 1, \"added\": [ \"bgm-a\", \"se-b\" ] }");
-            AppDataPart bgm = Part(AppDataPartIds.Bgm);
 
-            Assert.That(bgm.Paths(Locations()), Is.EqualTo(new[] { AudioClipLibrary.FolderOf(audio, AudioClipKind.Bgm) }));
-            Assert.That(bgm.After(Locations()), Is.True);
-
-            string state = File.ReadAllText(Path.Combine(audio, BuiltInAudioClips.StateFile));
-            Assert.That(state, Does.Not.Contain("bgm-a"), "Added again at the next start.");
-            Assert.That(state, Does.Contain("se-b"), "Still deleted if the user deleted it.");
+            Assert.That(PathsOf(AppDataPartIds.Bgm), Is.EqualTo(new[] { AudioClipLibrary.FolderOf(audio, AudioClipKind.Bgm) }));
+            Assert.That(PathsOf(AppDataPartIds.SoundEffects), Is.EqualTo(new[] { AudioClipLibrary.FolderOf(audio, AudioClipKind.SoundEffect) }));
+            Assert.That(PathsOf(AppDataPartIds.Bgm).Concat(PathsOf(AppDataPartIds.SoundEffects)).Any(path => path.EndsWith(BuiltInAudioClips.StateFile, StringComparison.Ordinal)), Is.False,
+                "Its registrations are gone, so the samples count as missing and can be added again.");
         }
 
         [Test]
         public void EveryPart_HasAnId_TheScreenKnows()
         {
-            var ids = AppDataParts.Create(_builtIn, new UtcSystemClock(), null).Select(part => part.Id).ToList();
+            var ids = AppDataParts.Create(null).Select(part => part.Id).ToList();
 
             Assert.That(ids, Is.EqualTo(new[]
             {
@@ -91,7 +83,7 @@ namespace VirtualVessel.Application.Tests
 
         private AppDataPart Part(string id)
         {
-            return AppDataParts.Create(_builtIn, new UtcSystemClock(), null).Single(part => part.Id == id);
+            return AppDataParts.Create(null).Single(part => part.Id == id);
         }
 
         private string[] PathsOf(string id, params string[] keep)

@@ -504,6 +504,7 @@ GPUが足りないPCでは、この機能を使うべきでない（利用者の
 | 操作 | 「名前を変更」（名前のあった場所で入力欄に替わり、「保存」になる。1〜60文字）、「削除」（確認のダイアログの後。元のファイルは残る）。再生中のBGMの「削除」は無効にし、ツールチップで理由を出す |
 
 - Cardの下に「ファイルを追加…」を置く。ファイルの選択の画面ではWAVとMP3を選べる。選んだファイルを確かめ、登録できないときはCardの下にその理由を出す（形式が違う、読み込めない、効果音が30秒を超える、保存できない）。名前はファイルの名前で登録し、後から変更できる。
+- その隣に、Button（Secondary）「サンプルを追加」を置く。そのCardの種類のサンプルが一覧にないときだけ出す。アプリに付いているBGMと効果音は、最初の起動では追加せず、利用者が求めたときだけ追加する（利用者の決定、2026-12-30。`bgm-se.md` 6.3）。足りないものだけを追加し、同じものを2つ追加することはない。そのため、消したサンプルをもう一度追加できる。追加している間は無効にし、追加できないものがあったときはCardにそう出す（「保存できない」）。クイック設定のBGMのステップも、このCardを出すため、同じボタンがある。
 - 効果音のCardのタイトルの右端に「効果音を停止」を置き、鳴っている効果音をすべて止める。
 - 登録がないときは、何を追加すればよいかの一文を出す。
 - ミキサー（11章）には、BGMと効果音の行が加わる。機器を持たないので、デバイスの列は空ける。ノイズ除去の列も空ける。「聞く」は既定でオン。
@@ -523,6 +524,9 @@ GPUが足りないPCでは、この機能を使うべきでない（利用者の
 | `setup.clips.loop.help` | 曲の終わりで先頭に戻り、繰り返し再生します。変更は次の再生から反映されます。 | Plays again from the start at the end. A change applies from the next play. |
 | `setup.clips.gain` | 音量 | Volume |
 | `setup.clips.add` | ファイルを追加… | Add a file… |
+| `setup.clips.samples` | サンプルを追加 | Add samples |
+| `setup.bgm.samples.help` | アプリに付いているBGMを追加します。配信や動画で自由に使えます。消したものだけを、もう一度追加します。 | Adds the BGM that comes with the app, free to use in streams and videos. Only the ones deleted are added again. |
+| `setup.se.samples.help` | アプリに付いている効果音を追加します。配信や動画で自由に使えます。消したものだけを、もう一度追加します。 | Adds the sound effects that come with the app, free to use in streams and videos. Only the ones deleted are added again. |
 | `setup.clips.rename` | 名前を変更 | Rename |
 | `setup.clips.save` | 保存 | Save |
 | `setup.clips.delete` | 削除 | Delete |
@@ -831,7 +835,7 @@ Card「配信」（`QuickStreamingCard`）。配信のCard（12章）と同じ�
 | アプリの初期化 | 行「アプリの初期化」（Help Hint）、「{count}個を選択中（{size}）」（Text 2）、Button（Danger）「初期化…」 | 選んだ部分を削除する。確認のあとアプリを終了し、次の起動で、何かを読む前に削除する。何も選んでいないときはボタンを無効にし、ツールチップ「初期化するものを選んでください」を出す。そのとき個数の行は空にする |
 
 - **いつも残るもの：** 声の作成の環境（専用の行がある）、それが置いた共有の声のモデル、開発者用の試作の声のモデル、録画したファイル（ビデオのフォルダー）、Data Rootの場所（`bootstrap.json`）。
-- **戻ってくるもの：** アプリに付いているモーション、BGM、効果音は、次の起動でもう一度追加される。
+- **戻ってくるもの：** アプリに付いているモーションは、次の起動でもう一度追加される。アプリに付いているBGMと効果音は、それぞれのCardの「サンプルを追加」で追加できる（14章）。
 - 容量は、Cardが見えたときに測る（画面を作ったときではない）。ファイルの多い部分があり、数GBあると測るのに時間がかかるため。測っている間は「計算中」と出す。初期化は、容量を測れなかったときも行える。
 - 確認では、本文「アプリを終了し、次に起動したときに、次のものを削除します。元に戻すことはできません。」の下に、選んだ部分の名前を並べる。実行ボタンは「初期化して終了」。ログの確認は本文「これまでのログを削除します。書き込み中のログは残ります。」、ボタン「削除」。
 - 削除や初期化の依頼に失敗したときは、Cardの下に失敗のChip（Error「保存または削除に失敗しました。…」）を出し、アプリは終了しない。
@@ -865,9 +869,9 @@ Card「配信」（`QuickStreamingCard`）。配信のCard（12章）と同じ�
 | `setup.danger.part.motions` | おまかせモーション | Automatic motions |
 | `setup.danger.part.motions.help` | 追加したモーションです。アプリに付いているモーションは、次の起動でもう一度追加されます。 | The motions added. Those that come with the app are added again at the next start. |
 | `setup.danger.part.bgm` | BGM | BGM |
-| `setup.danger.part.bgm.help` | 登録したBGMです。アプリに付いているBGMは、次の起動でもう一度追加されます。 | The registered BGM. The BGM that comes with the app is added again at the next start. |
+| `setup.danger.part.bgm.help` | 登録したBGMです。アプリに付いているBGMは、BGMのCardの「サンプルを追加」でもう一度追加できます。 | The registered BGM. The BGM that comes with the app can be added again with Add samples on the BGM Card. |
 | `setup.danger.part.sound-effects` | 効果音 | Sound effects |
-| `setup.danger.part.sound-effects.help` | 登録した効果音とショートカットです。アプリに付いている効果音は、次の起動でもう一度追加されます。 | The registered sound effects and their shortcuts. Those that come with the app are added again at the next start. |
+| `setup.danger.part.sound-effects.help` | 登録した効果音とショートカットです。アプリに付いている効果音は、効果音のCardの「サンプルを追加」でもう一度追加できます。 | The registered sound effects and their shortcuts. Those that come with the app can be added again with Add samples on the sound effects Card. |
 | `setup.danger.part.voices` | 声 | Voices |
 | `setup.danger.part.voices.help` | Voice Labで作成して登録した声です。 | The voices made and registered in Voice Lab. |
 | `setup.danger.part.voice-lab-records` | 声の作成の記録 | Voice-making records |

@@ -504,6 +504,7 @@ Under the audio Card (chapter 11) on the Audio page are the BGM Card and the sou
 | Actions | Rename (the name turns into a field where it is, and the button into Save; 1 to 60 characters), Delete (after a confirmation; the original file stays). Delete is disabled for the BGM that plays, with the reason in its tooltip |
 
 - Add a file… is under the rows. The file dialog offers WAV and MP3. The chosen file is checked, and when it cannot be registered the Card says why (another format, unreadable, a sound effect over 30 seconds, cannot be saved). It is registered under its file name, which can be changed later.
+- Button (Secondary) "Add samples" is next to it, only while a sample of the Card's kind is not in the list: the BGM and sound effects that come with the app are added only when the user asks, not at the first start (user's decision, 2026-12-30; `bgm-se.md` 6.3). It adds only the missing ones, never one twice, so a deleted sample can be added again. While adding, it is disabled; when some cannot be added, the Card says so ("cannot be saved"). The quick settings' BGM step has it too, as it shows this Card.
 - The sound effects Card has Stop sound effects at the right of its title, stopping every sound effect that sounds.
 - With nothing registered, a line says what to add.
 - The mixer (chapter 11) gains BGM and sound effects rows. They have no device, so the Device column is blank, as is Noise removal. Hear is on by default.
@@ -523,6 +524,9 @@ Under the audio Card (chapter 11) on the Audio page are the BGM Card and the sou
 | `setup.clips.loop.help` | 曲の終わりで先頭に戻り、繰り返し再生します。変更は次の再生から反映されます。 | Plays again from the start at the end. A change applies from the next play. |
 | `setup.clips.gain` | 音量 | Volume |
 | `setup.clips.add` | ファイルを追加… | Add a file… |
+| `setup.clips.samples` | サンプルを追加 | Add samples |
+| `setup.bgm.samples.help` | アプリに付いているBGMを追加します。配信や動画で自由に使えます。消したものだけを、もう一度追加します。 | Adds the BGM that comes with the app, free to use in streams and videos. Only the ones deleted are added again. |
+| `setup.se.samples.help` | アプリに付いている効果音を追加します。配信や動画で自由に使えます。消したものだけを、もう一度追加します。 | Adds the sound effects that come with the app, free to use in streams and videos. Only the ones deleted are added again. |
 | `setup.clips.rename` | 名前を変更 | Rename |
 | `setup.clips.save` | 保存 | Save |
 | `setup.clips.delete` | 削除 | Delete |
@@ -831,7 +835,7 @@ The last Card of the app page, below the licenses (user's request, 2026-12-30; a
 | Reset the app | Row "Reset the app" (Help Hint), "{count} chosen ({size})" (Text 2), Button (Danger) "Reset…" | Deletes the parts chosen. After the confirmation the app ends, and the next start deletes them before reading anything. Disabled with nothing chosen, with the tooltip "Choose what to reset"; the count line is then empty |
 
 - **What always stays:** the voice-making environment (it has its own row), the shared voice models it placed, the developer's prototype voice models, recorded files (in the Videos folder), and where the Data Root is (`bootstrap.json`).
-- **What comes back:** the motions, BGM, and sound effects that come with the app are added again at the next start.
+- **What comes back:** the motions that come with the app are added again at the next start; the BGM and sound effects that come with it, with "Add samples" on their Card (14).
 - The sizes are measured when the Card comes into view, not when the screen is built: some parts have many files, and measuring several gigabytes takes time. While measuring, "Calculating" shows. A reset can be done even when a size could not be measured.
 - The confirmation lists the names of the parts chosen under the body "The app ends, and when it next starts, the following are deleted. This cannot be undone."; the action button is "Reset and quit". For the logs the body is "Deletes the logs so far. The log being written stays." and the button "Delete".
 - When deleting or asking for the reset fails, a failure Chip (Error "Saving or deleting failed. …") shows at the bottom of the Card, and the app does not end.
@@ -865,9 +869,9 @@ Strings (draft):
 | `setup.danger.part.motions` | おまかせモーション | Automatic motions |
 | `setup.danger.part.motions.help` | 追加したモーションです。アプリに付いているモーションは、次の起動でもう一度追加されます。 | The motions added. Those that come with the app are added again at the next start. |
 | `setup.danger.part.bgm` | BGM | BGM |
-| `setup.danger.part.bgm.help` | 登録したBGMです。アプリに付いているBGMは、次の起動でもう一度追加されます。 | The registered BGM. The BGM that comes with the app is added again at the next start. |
+| `setup.danger.part.bgm.help` | 登録したBGMです。アプリに付いているBGMは、BGMのCardの「サンプルを追加」でもう一度追加できます。 | The registered BGM. The BGM that comes with the app can be added again with Add samples on the BGM Card. |
 | `setup.danger.part.sound-effects` | 効果音 | Sound effects |
-| `setup.danger.part.sound-effects.help` | 登録した効果音とショートカットです。アプリに付いている効果音は、次の起動でもう一度追加されます。 | The registered sound effects and their shortcuts. Those that come with the app are added again at the next start. |
+| `setup.danger.part.sound-effects.help` | 登録した効果音とショートカットです。アプリに付いている効果音は、効果音のCardの「サンプルを追加」でもう一度追加できます。 | The registered sound effects and their shortcuts. Those that come with the app can be added again with Add samples on the sound effects Card. |
 | `setup.danger.part.voices` | 声 | Voices |
 | `setup.danger.part.voices.help` | Voice Labで作成して登録した声です。 | The voices made and registered in Voice Lab. |
 | `setup.danger.part.voice-lab-records` | 声の作成の記録 | Voice-making records |

@@ -107,8 +107,8 @@ The settings screen's danger zone (UI `setup.md` 19) deletes the logs and resets
   |---|---|---|
   | `avatars` | Data Root `Avatars` (outfits are inside each avatar's folder) | |
   | `motions` | Data Root `Motions` | The built-in motions' state is inside, so they are added again |
-  | `bgm` | The BGM folder of Data Root `Audio` (`AudioClipLibrary.FolderOf`) | `BuiltInAudioClips.ForgetAdded` forgets the built-in BGM added, so it is added again; the sound effects' entries stay |
-  | `sound-effects` | The sound effects folder of Data Root `Audio` | The same for the built-in sound effects |
+  | `bgm` | The BGM folder of Data Root `Audio` (`AudioClipLibrary.FolderOf`). The samples' record (`Audio/built-in-audio.json`) stays: its registrations are gone, so the samples count as missing and "Add samples" brings them back (BGM and SE detailed design 6.3) | |
+  | `sound-effects` | The sound effects folder of Data Root `Audio`, the same way | |
   | `voices` | Only the `voice-*` folders of Data Root `VoiceModels` (`VoiceModelStore.IdPrefix`). The shared models Voice Lab's activation placed (`Shared`) and the developer's prototypes stay: conversion needs the former while the environment stays | |
   | `voice-lab-records` | Data Root `VoiceLab` | |
   | `settings` | The files and folders of Config, but those to keep, and Data Root `Profiles` and `Projects`. `bootstrap.json` stays, so a Data Root the user moved stays known | |

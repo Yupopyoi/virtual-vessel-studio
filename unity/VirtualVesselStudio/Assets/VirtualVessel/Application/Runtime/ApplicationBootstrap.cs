@@ -83,10 +83,7 @@ namespace VirtualVessel.Application
                 _uiRoot,
                 _frameLoop,
                 _mainCamera);
-            _runtime.ResetParts = AppDataParts.Create(
-                ApplicationComposition.BuiltInAudioFolder,
-                systemClock,
-                () => new WindowsCredentialStore().RemoveAll().Status == CredentialStatus.Ok);
+            _runtime.ResetParts = AppDataParts.Create(() => new WindowsCredentialStore().RemoveAll().Status == CredentialStatus.Ok);
 
             UnityEngine.Application.wantsToQuit += OnWantsToQuit;
             if (_uiRoot != null)

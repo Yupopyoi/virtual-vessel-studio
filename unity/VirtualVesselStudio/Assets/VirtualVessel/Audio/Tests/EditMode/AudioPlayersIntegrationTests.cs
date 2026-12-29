@@ -113,7 +113,8 @@ namespace VirtualVessel.Audio.Tests
             using (var builtIn = new BuiltInAudioClips(library, folder, audio, "ja", new UtcSystemClock(), null))
             {
                 builtIn.InitializeAsync(CancellationToken.None).GetAwaiter().GetResult();
-                builtIn.Adding.GetAwaiter().GetResult();
+                builtIn.AddMissingAsync(AudioClipKind.Bgm, CancellationToken.None).GetAwaiter().GetResult();
+                builtIn.AddMissingAsync(AudioClipKind.SoundEffect, CancellationToken.None).GetAwaiter().GetResult();
             }
 
             var manifest = new ProjectData.Config.ConfigFileStore<BuiltInAudioManifest>(folder, BuiltInAudioClips.ManifestFile, BuiltInAudioManifest.SchemaVersion, () => new BuiltInAudioManifest(), new UtcSystemClock()).Load().Value;

@@ -31,6 +31,9 @@ namespace VirtualVessel.UI.Screens
         public const string LoopHelp = "setup.clips.loop.help";
         public const string Gain = "setup.clips.gain";
         public const string Add = "setup.clips.add";
+        public const string Samples = "setup.clips.samples";
+        public const string BgmSamplesHelp = "setup.bgm.samples.help";
+        public const string EffectSamplesHelp = "setup.se.samples.help";
         public const string Rename = "setup.clips.rename";
         public const string Save = "setup.clips.save";
         public const string Delete = "setup.clips.delete";
@@ -100,6 +103,8 @@ namespace VirtualVessel.UI.Screens
         private readonly ISoundEffectPlayer _effects;
         private readonly IFileDialog _files;
         private readonly IGlobalShortcuts _shortcuts;
+        private readonly IAudioSamples _samples;
+        private bool _addingSamples;
         private readonly VisualElement _rows = new VisualElement();
         private readonly Label _empty;
         private readonly StatusChip _problem;
@@ -113,8 +118,10 @@ namespace VirtualVessel.UI.Screens
         public Card Card { get; }
 
         /// <param name="shortcuts">SE only: the keys that play sound effects from any app; null leaves out their column.</param>
-        public AudioClipCard(AudioClipKind kind, IAudioClipLibrary library, IBgmPlayer bgm, ISoundEffectPlayer effects, IFileDialog files, IGlobalShortcuts shortcuts = null)
+        /// <param name="samples">The files that come with the app; null leaves out "Add samples".</param>
+        public AudioClipCard(AudioClipKind kind, IAudioClipLibrary library, IBgmPlayer bgm, ISoundEffectPlayer effects, IFileDialog files, IGlobalShortcuts shortcuts = null, IAudioSamples samples = null)
         {
+            _samples = samples;
             _shortcuts = kind == AudioClipKind.SoundEffect ? shortcuts : null;
             _kind = kind;
             _library = library ?? throw new ArgumentNullException(nameof(library));
@@ -155,11 +162,19 @@ namespace VirtualVessel.UI.Screens
             var actions = new VisualElement();
             actions.AddToClassList(ActionsClass);
             actions.Add(AddButton);
+            // Only while a sample is missing: the samples are added when the user asks (BGM and SE detailed design 6.3).
+            SamplesButton = Ui.Button(AudioClipStrings.Samples).WithTooltip(kind == AudioClipKind.Bgm ? AudioClipStrings.BgmSamplesHelp : AudioClipStrings.EffectSamplesHelp);
+            SamplesButton.clicked += () => _ = AddSamplesAsync();
+            SamplesButton.style.display = DisplayStyle.None;
+            actions.Add(SamplesButton);
             card.Add(actions);
             PanelLifetime.WhileAttached(this, Attach);
         }
 
         public ActionButton AddButton { get; }
+
+        /// <summary>Adds the samples of the Card's kind that are not in the library; shown only while one is missing.</summary>
+        public ActionButton SamplesButton { get; }
 
         /// <summary>SE only: stops every sound effect.</summary>
         public ActionButton StopAllButton { get; }
@@ -338,6 +353,8 @@ namespace VirtualVessel.UI.Screens
             _rows.Add(_drop);
 
             _empty.style.display = records.Count == 0 ? DisplayStyle.Flex : DisplayStyle.None;
+            SamplesButton.style.display = _samples != null && _samples.MissingCount(_kind) > 0 ? DisplayStyle.Flex : DisplayStyle.None;
+            SamplesButton.SetEnabled(!_addingSamples);
             ShowPlayers();
         }
 
@@ -443,6 +460,32 @@ namespace VirtualVessel.UI.Screens
             finally
             {
                 AddButton.SetEnabled(true);
+            }
+        }
+
+        private async Task AddSamplesAsync()
+        {
+            if (_samples == null || _addingSamples)
+            {
+                return;
+            }
+
+            _addingSamples = true;
+            SamplesButton.SetEnabled(false);
+            _problem.style.display = DisplayStyle.None;
+            try
+            {
+                CrudResult<int> added = await _samples.AddMissingAsync(_kind, CancellationToken.None);
+                // Busy: the other Card of the same samples, such as the quick settings', is adding them now.
+                if (!added.Ok && added.Error != CrudError.Busy)
+                {
+                    ShowFailure("Adding the samples", added.Error, added.Detail);
+                }
+            }
+            finally
+            {
+                _addingSamples = false;
+                Refresh();
             }
         }
 

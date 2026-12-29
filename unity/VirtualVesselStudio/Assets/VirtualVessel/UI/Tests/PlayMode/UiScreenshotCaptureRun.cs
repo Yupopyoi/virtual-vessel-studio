@@ -56,7 +56,8 @@ namespace VirtualVessel.UI.Tests
             RenderTexture target = null;
             try
             {
-                root.Build(new UiRootContext(config, new StopwatchMonotonicClock(), new UtcSystemClock(), null, null, false, "0.1.0", metrics, screens: new ScreenServices { Captures = new ScreenshotCaptureSources(), Streaming = new StreamPanelTests.FakeStreaming(), Credits = CreditFiles.ForRepository(Path.GetFullPath(Path.Combine(projectPath, "..", "..")), null), Avatars = SampleAvatars(), Lighting = new AvatarCardPanelTests.FakeLighting(), StageView = SampleStageView(), Audio = new AudioPanelTests.FakeAudio(), AudioClips = SampleClips(), Bgm = new AudioClipCardTests.FakeBgm(), SoundEffects = new AudioClipCardTests.FakeEffects(), Storage = new DangerZoneCardTests.FakeStorage() }));
+                AudioClipCardTests.FakeClips clips = SampleClips();
+                root.Build(new UiRootContext(config, new StopwatchMonotonicClock(), new UtcSystemClock(), null, null, false, "0.1.0", metrics, screens: new ScreenServices { Captures = new ScreenshotCaptureSources(), Streaming = new StreamPanelTests.FakeStreaming(), Credits = CreditFiles.ForRepository(Path.GetFullPath(Path.Combine(projectPath, "..", "..")), null), Avatars = SampleAvatars(), Lighting = new AvatarCardPanelTests.FakeLighting(), StageView = SampleStageView(), Audio = new AudioPanelTests.FakeAudio(), AudioClips = clips, AudioSamples = new AudioClipCardTests.FakeSamples(clips), Bgm = new AudioClipCardTests.FakeBgm(), SoundEffects = new AudioClipCardTests.FakeEffects(), Storage = new DangerZoneCardTests.FakeStorage() }));
 
                 // 96 DPI whatever the machine, so images have the same size everywhere; the UI size still applies.
                 root.Panel.scaleMode = PanelScaleMode.ConstantPixelSize;

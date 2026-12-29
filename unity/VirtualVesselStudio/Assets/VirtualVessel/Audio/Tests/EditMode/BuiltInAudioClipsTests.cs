@@ -7,6 +7,7 @@ using NUnit.Framework;
 using VirtualVessel.Audio.Clips;
 using VirtualVessel.Core.Time;
 using VirtualVessel.ProjectData.Config;
+using VirtualVessel.ProjectData.Records;
 
 namespace VirtualVessel.Audio.Tests
 {
@@ -63,6 +64,11 @@ namespace VirtualVessel.Audio.Tests
             return new BuiltInAudioClip { Id = id, Kind = kind, File = file, Names = names };
         }
 
+        private static AudioClipRecord Record(string id, IReadOnlyDictionary<string, string> names)
+        {
+            return new AudioClipRecord(id, AudioClipKind.Bgm, id, new AudioClipSettings(0f, true), default, names);
+        }
+
         private void Ship(params BuiltInAudioClip[] clips)
         {
             foreach (BuiltInAudioClip clip in clips)
@@ -76,14 +82,16 @@ namespace VirtualVessel.Audio.Tests
                 .Save(new BuiltInAudioManifest { Clips = clips.ToList() });
         }
 
-        private void Start(string language = "ja")
+        private BuiltInAudioClips Samples(string language = "ja")
         {
-            using (var builtIn = new BuiltInAudioClips(_library, _builtIn, _audio, language, new StepClock(), null))
-            {
-                builtIn.InitializeAsync(CancellationToken.None).GetAwaiter().GetResult();
-                builtIn.Adding.GetAwaiter().GetResult();
-                builtIn.ShutdownAsync(CancellationToken.None).GetAwaiter().GetResult();
-            }
+            var samples = new BuiltInAudioClips(_library, _builtIn, _audio, language, new StepClock(), null);
+            samples.InitializeAsync(CancellationToken.None).GetAwaiter().GetResult();
+            return samples;
+        }
+
+        private static CrudResult<int> Add(BuiltInAudioClips samples, AudioClipKind kind)
+        {
+            return samples.AddMissingAsync(kind, CancellationToken.None).GetAwaiter().GetResult();
         }
 
         private string[] Names(AudioClipKind kind)
@@ -91,56 +99,100 @@ namespace VirtualVessel.Audio.Tests
             return _library.List(kind).Value.Select(clip => clip.Name).ToArray();
         }
 
+        private ConfigFileStore<BuiltInAudioState> StateStore()
+        {
+            return new ConfigFileStore<BuiltInAudioState>(_audio, BuiltInAudioClips.StateFile, BuiltInAudioState.SchemaVersion, () => new BuiltInAudioState(), new StepClock());
+        }
+
         [Test]
-        public void OnTheFirstStart_EachIsAdded_InTheLanguage_InOrder()
+        public void AtStart_NothingIsAdded_TheSamplesWaitForTheUser()
+        {
+            Ship(Clip("bgm-pop", "bgm", "bgm/pop-30.wav", "ポップ", "Pop"), Clip("se-chime", "soundEffect", "se/chime-2.wav", "ピンポーン", "Chime"));
+
+            using (BuiltInAudioClips samples = Samples())
+            {
+                Assert.That(Names(AudioClipKind.Bgm), Is.Empty);
+                Assert.That(samples.MissingCount(AudioClipKind.Bgm), Is.EqualTo(1));
+                Assert.That(samples.MissingCount(AudioClipKind.SoundEffect), Is.EqualTo(1));
+            }
+        }
+
+        [Test]
+        public void Adding_AddsEachOfTheKind_InTheLanguage_InOrder()
         {
             Ship(Clip("bgm-pop", "bgm", "bgm/pop-30.wav", "ポップ", "Pop"),
                  Clip("bgm-waltz", "bgm", "bgm/waltz-36.wav", "ワルツ", "Waltz"),
                  Clip("se-chime", "soundEffect", "se/chime-2.wav", "ピンポーン", "Chime"));
 
-            Start();
+            using (BuiltInAudioClips samples = Samples())
+            {
+                CrudResult<int> added = Add(samples, AudioClipKind.Bgm);
+
+                Assert.That(added.Ok && added.Value == 2, Is.True);
+                Assert.That(Names(AudioClipKind.Bgm), Is.EqualTo(new[] { "ポップ", "ワルツ" }));
+                Assert.That(Names(AudioClipKind.SoundEffect), Is.Empty, "Only the kind asked for.");
+                Assert.That(_library.List(AudioClipKind.Bgm).Value.All(clip => clip.Settings.Loop), Is.True, "Built-in BGM loops, like any BGM.");
+                Assert.That(samples.MissingCount(AudioClipKind.Bgm), Is.Zero);
+            }
+        }
+
+        [Test]
+        public void AddingAgain_AddsOnlyWhatWasDeleted_NeverTwice()
+        {
+            Ship(Clip("bgm-pop", "bgm", "bgm/pop-30.wav", "ポップ", "Pop"), Clip("bgm-waltz", "bgm", "bgm/waltz-36.wav", "ワルツ", "Waltz"));
+            using (BuiltInAudioClips samples = Samples())
+            {
+                Add(samples, AudioClipKind.Bgm);
+                AudioClipRecord pop = _library.List(AudioClipKind.Bgm).Value.First();
+                Assert.That(_library.Update(pop.Id, new AudioClipChange(name: "My pop")).Ok, Is.True);
+                string waltz = _library.List(AudioClipKind.Bgm).Value.Last().Id;
+                Assert.That(_library.Delete(waltz).Ok, Is.True);
+                Assert.That(samples.MissingCount(AudioClipKind.Bgm), Is.EqualTo(1), "A renamed one is still there.");
+
+                Assert.That(Add(samples, AudioClipKind.Bgm).Value, Is.EqualTo(1));
+            }
+
+            using (BuiltInAudioClips samples = Samples())
+            {
+                Assert.That(Names(AudioClipKind.Bgm), Is.EqualTo(new[] { "My pop", "ワルツ" }));
+                Assert.That(samples.MissingCount(AudioClipKind.Bgm), Is.Zero, "Remembered across starts.");
+                Assert.That(Add(samples, AudioClipKind.Bgm).Value, Is.Zero);
+            }
+        }
+
+        [Test]
+        public void AFileFromBefore_FindsItsSamplesByTheirNames()
+        {
+            Ship(Clip("bgm-pop", "bgm", "bgm/pop-30.wav", "ポップ", "Pop"), Clip("bgm-waltz", "bgm", "bgm/waltz-36.wav", "ワルツ", "Waltz"));
+            var names = new Dictionary<string, string> { ["ja"] = "ポップ", ["en"] = "Pop" };
+            Assert.That(_library.AddAsync(AudioClipKind.Bgm, Path.Combine(_builtIn, "bgm/pop-30.wav"), "ポップ", names, CancellationToken.None).GetAwaiter().GetResult().Ok, Is.True);
+            // As written by a version that added the samples at start: both added, the waltz deleted since.
+            StateStore().Save(new BuiltInAudioState { Added = new List<string> { "bgm-pop", "bgm-waltz" }, Records = null });
+
+            using (BuiltInAudioClips samples = Samples())
+            {
+                Assert.That(samples.MissingCount(AudioClipKind.Bgm), Is.EqualTo(1));
+                Add(samples, AudioClipKind.Bgm);
+            }
 
             Assert.That(Names(AudioClipKind.Bgm), Is.EqualTo(new[] { "ポップ", "ワルツ" }));
-            Assert.That(Names(AudioClipKind.SoundEffect), Is.EqualTo(new[] { "ピンポーン" }));
-            Assert.That(_library.List(AudioClipKind.Bgm).Value.All(clip => clip.Settings.Loop), Is.True, "Built-in BGM loops, like any BGM.");
+            BuiltInAudioState state = StateStore().Load().Value;
+            Assert.That(state.Records.Keys, Is.EquivalentTo(new[] { "bgm-pop", "bgm-waltz" }), "Now remembered by registration.");
         }
 
         [Test]
-        public void TheNextStart_AddsNothingAgain_NorWhatTheUserDeleted()
-        {
-            Ship(Clip("bgm-pop", "bgm", "bgm/pop-30.wav", "ポップ", "Pop"), Clip("se-chime", "soundEffect", "se/chime-2.wav", "ピンポーン", "Chime"));
-            Start();
-            string chime = _library.List(AudioClipKind.SoundEffect).Value.Single().Id;
-            Assert.That(_library.Delete(chime).Ok, Is.True);
-
-            Start();
-
-            Assert.That(Names(AudioClipKind.Bgm), Is.EqualTo(new[] { "ポップ" }));
-            Assert.That(Names(AudioClipKind.SoundEffect), Is.Empty, "A deleted one does not come back.");
-        }
-
-        [Test]
-        public void ALaterVersion_AddsOnlyItsNewOnes()
-        {
-            Ship(Clip("bgm-pop", "bgm", "bgm/pop-30.wav", "ポップ", "Pop"));
-            Start();
-
-            Ship(Clip("bgm-pop", "bgm", "bgm/pop-30.wav", "ポップ", "Pop"), Clip("bgm-lofi", "bgm", "bgm/lofi-47.wav", "ローファイ", "Lo-fi"));
-            Start();
-
-            Assert.That(Names(AudioClipKind.Bgm), Is.EqualTo(new[] { "ポップ", "ローファイ" }));
-        }
-
-        [Test]
-        public void OneThatCannotBeAdded_IsLeftForTheNextStart()
+        public void OneThatCannotBeAdded_IsReported_AndTheOthersAdded()
         {
             Ship(Clip("bgm-broken", "bgm", "bgm/bad-30.wav", "壊れた", "Broken"), Clip("bgm-pop", "bgm", "bgm/pop-30.wav", "ポップ", "Pop"));
 
-            Start();
+            using (BuiltInAudioClips samples = Samples())
+            {
+                CrudResult<int> added = Add(samples, AudioClipKind.Bgm);
 
-            Assert.That(Names(AudioClipKind.Bgm), Is.EqualTo(new[] { "ポップ" }), "The others are still added.");
-            BuiltInAudioState state = new ConfigFileStore<BuiltInAudioState>(_audio, BuiltInAudioClips.StateFile, BuiltInAudioState.SchemaVersion, () => new BuiltInAudioState(), new StepClock()).Load().Value;
-            Assert.That(state.Added, Is.EqualTo(new[] { "bgm-pop" }));
+                Assert.That(added.Error, Is.EqualTo(CrudError.StorageFailed));
+                Assert.That(Names(AudioClipKind.Bgm), Is.EqualTo(new[] { "ポップ" }), "The others are still added.");
+                Assert.That(samples.MissingCount(AudioClipKind.Bgm), Is.EqualTo(1), "Tried again at the next press.");
+            }
         }
 
         [Test]
@@ -148,18 +200,39 @@ namespace VirtualVessel.Audio.Tests
         {
             Ship(Clip("bgm-pop", "bgm", "bgm/pop-30.wav", "ポップ", "Pop"));
 
-            Start("en");
+            using (BuiltInAudioClips samples = Samples("en"))
+            {
+                Add(samples, AudioClipKind.Bgm);
+            }
 
             Assert.That(Names(AudioClipKind.Bgm), Is.EqualTo(new[] { "Pop" }));
         }
 
         [Test]
-        public void WithoutTheFolder_NothingHappens()
+        public void WithoutTheFolder_NothingIsMissing()
         {
             Directory.Delete(_builtIn, true);
 
-            Assert.DoesNotThrow(() => Start());
+            using (BuiltInAudioClips samples = Samples())
+            {
+                Assert.That(samples.MissingCount(AudioClipKind.Bgm), Is.Zero);
+                Assert.That(Add(samples, AudioClipKind.Bgm).Value, Is.Zero);
+            }
+
             Assert.That(Names(AudioClipKind.Bgm), Is.Empty);
+        }
+
+        [Test]
+        public void Present_FollowsTheRegistrations_AndTakesEachOnce()
+        {
+            var clips = new[] { Clip("bgm-a", "bgm", "a.wav", "あ", "A"), Clip("bgm-b", "bgm", "b.wav", "あ", "A"), Clip("bgm-c", "bgm", "c.wav") };
+            var names = new Dictionary<string, string> { ["ja"] = "あ", ["en"] = "A" };
+            var records = new[] { Record("r1", names), Record("r2", null) };
+            var state = new BuiltInAudioState { Added = new List<string> { "bgm-a", "bgm-b", "bgm-c" }, Records = new Dictionary<string, string> { ["bgm-c"] = "gone" } };
+
+            Dictionary<string, string> present = BuiltInAudioClips.Present(clips, state, records);
+
+            Assert.That(present, Is.EquivalentTo(new Dictionary<string, string> { ["bgm-a"] = "r1" }), "b has the same names but r1 is taken; c's registration is gone.");
         }
 
         [Test]
