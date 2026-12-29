@@ -815,6 +815,22 @@
     color: var(--vv-color-text-2);
 }
 
+/* The check's camera and stream video side by side, M apart; they wrap on a narrow window (setup.md 16.3). */
+.vv-quick-motion__check-views {
+    flex-direction: row;
+    flex-wrap: wrap;
+}
+
+.vv-quick-motion__check-view {
+    margin-right: var(--vv-space-m);
+    margin-bottom: var(--vv-space-s);
+}
+
+.vv-quick-motion__check-view > .vv-text-caption {
+    margin-bottom: var(--vv-space-xs);
+    color: var(--vv-color-text-2);
+}
+
 .vv-quick-ready__message {
     color: var(--vv-color-text);
     white-space: normal;

@@ -24,6 +24,8 @@ namespace VirtualVessel.UI.Screens
         public const string Hands = "setup.quick.hands";
         public const string HandsHelp = "setup.quick.hands.help";
         public const string Check = "setup.quick.check";
+        public const string CheckCamera = "setup.quick.check.camera";
+        public const string CheckAvatar = "setup.quick.check.avatar";
         public const string ReadyWithout = "setup.quick.ready.without";
         public const string StreamingSet = "setup.quick.streaming.set";
         public const string StreamingNoKey = "setup.quick.streaming.no-key";

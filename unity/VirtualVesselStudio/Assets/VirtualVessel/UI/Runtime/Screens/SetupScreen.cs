@@ -175,7 +175,7 @@ namespace VirtualVessel.UI.Screens
             if (services.Tracking != null)
             {
                 ICaptureDeviceSource camera = services.Captures?.Find(CaptureService.TrackingCameraId) as ICaptureDeviceSource;
-                var motion = new QuickMotionCard(services.Avatars, services.Tracking, camera);
+                var motion = new QuickMotionCard(services.Avatars, services.Tracking, camera, services.StreamPreview);
                 AddStep(motion, motion.Step);
             }
 
@@ -189,6 +189,14 @@ namespace VirtualVessel.UI.Screens
             {
                 var microphone = new QuickMicrophoneCard(services.Audio);
                 AddStep(microphone, microphone.Step);
+            }
+
+            if (services.Audio != null && services.AudioClips != null)
+            {
+                // The audio page's own BGM Card: adding a file and playing it are what streaming starts with (user's
+                // request, 2026-12-29). How BGM is mixed stays on the audio page.
+                var bgm = new AudioClipCard(AudioClipKind.Bgm, services.AudioClips, services.Bgm, services.SoundEffects, services.FileDialog);
+                AddStep(bgm, new QuickStep(bgm.Card, null, QuickStepNeed.Optional));
             }
 
             if (services.Streaming != null)

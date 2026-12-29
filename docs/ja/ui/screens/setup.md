@@ -371,7 +371,7 @@ Cardは2枚に分け、アプリの設定のページの最後に、次の順で
 
 ## 12. 配信のCard
 
-`IStreamingService`（Streaming）を直接表示する（`StreamingCard`）。行と動きは配信詳細設計18.2。ストリームキーの値は表示せず、登録するダイアログは伏せ字で入力する。登録済みのときは「登録…」を「変更…」にし、ダイアログも「ストリームキーの変更」として、今のキーと置き換わることを示す（もう一度登録すると、保存したキーが新しいキーに置き換わるため。利用者の質問、2026-12-29。「変更」の文は下書きで、利用者が校正する）。配信中はどの行も変更できず、その理由を示す。
+`IStreamingService`（Streaming）を直接表示する（`StreamingCard`）。行と動きは配信詳細設計18.2。ストリームキーの値は表示せず、登録するダイアログは伏せ字で入力する。登録済みのときは「登録…」を「変更…」にし、ダイアログも「ストリームキーの変更」として、今のキーと置き換わることを示す（もう一度登録すると、保存したキーが新しいキーに置き換わるため。利用者の質問、2026-12-29。「変更」の文は利用者が校正した）。配信中はどの行も変更できず、その理由を示す。
 
 | Key | 日本語 | English |
 |---|---|---|
@@ -399,7 +399,7 @@ Cardは2枚に分け、アプリの設定のページの最後に、次の順で
 | `setup.streaming.key.dialog.confirm` | 登録 | Register |
 | `setup.streaming.key.change` | 変更… | Change… |
 | `setup.streaming.key.change.title` | ストリームキーの変更 | Change the stream key |
-| `setup.streaming.key.change.body` | 新しいストリームキーを入力してください。今登録しているキーと置き換わります。 | Enter the new stream key. It replaces the key registered now. |
+| `setup.streaming.key.change.body` | 新しいストリームキーを入力してください。今登録しているキーを上書きします。 | Enter the new stream key. It overwrites the key registered now. |
 | `setup.streaming.key.change.confirm` | 変更 | Change |
 | `setup.streaming.key.failed` | 登録できませんでした。もう一度試してください。 | It could not be registered. Please try again. |
 | `setup.streaming.key.remove.title` | ストリームキーを削除しますか？ | Remove the stream key? |
@@ -730,8 +730,9 @@ BGMのCardの一覧と「ファイルを追加…」の下に、区切りの線�
 | 2 動かし方 | `QuickMotionCard`（16.3） | 要る | おまかせ：Success「おまかせ」。トラッキング：トラッキングの状態。トラッキングのCard（4.1）と同じ |
 | 3 映像の取り込み（ゲーム画面） | `QuickCaptureCard`（16.4） | 要らない（任意） | 取り込みの状態。取り込みのCard（6章）と同じ |
 | 4 マイク | `QuickMicrophoneCard`（16.5） | なくても配信できる（推奨） | マイクの状態。音声のCard（11章）と同じ |
-| 5 配信 | `QuickStreamingCard`（16.6） | 要る | キーを登録済みで、他のサーバーならURLがRTMPのURLのときSuccess「設定済み」。そうでなければWarning「キー未登録」か「URL未設定」 |
-| 6 動作の軽さ | 描画のCard（18章）。ここではタイトルを「動作の軽さ」にする | 要らない（任意） | なし |
+| 5 BGM | 音声のページのBGMのCard（`AudioClipCard`、14章。16.9） | 要らない（任意） | なし |
+| 6 配信 | `QuickStreamingCard`（16.6） | 要る | キーを登録済みで、他のサーバーならURLがRTMPのURLのときSuccess「設定済み」。そうでなければWarning「キー未登録」か「URL未設定」 |
+| 7 動作の軽さ | 描画のCard（18章）。ここではタイトルを「動作の軽さ」にする | 要らない（任意） | なし |
 
 手順の要る度合い（`QuickStepNeed`）は3つ：要る（Required）、推奨（Recommended）、任意（Optional）。手順は、状態がSuccessのときに準備ができている（`QuickStep.IsReady`）：アバターを表示している、トラッキングが動いて人を見つけている（またはおまかせ）、マイクがオンでミュートしていない、配信先がある。要る手順ができていなければ「未完了」とする。推奨の手順は、できていなくても配信できるため、タイトル部分に「任意」と出すが、準備完了のCardで名前を挙げる（マイクなしでも警告にとどめて配信できるようにする。利用者の要望、2026-12-29）。任意の手順も「任意」と出し、足りないものとして挙げない。
 
@@ -754,7 +755,7 @@ BGMのCardの一覧と「ファイルを追加…」の下に、区切りの線�
 | トラッキングする | Switch | トラッキングのCardの「トラッキングする」と同じ |
 | 手指も動作させる | Switch | トラッキングのCardの「使う部分」の手。オフにすると手指は動かず、動作が軽くなる |
 | 鏡写しにする | Switch | トラッキングのCardの「鏡写しにする」と同じ（利用者の要望、2026-12-29） |
-| 動作の確認 | 折りたためるCard（Alternate）。最初は閉じている | カメラの映像と、取れている点と骨、部位ごとの検出（`TrackingPreview`。トラッキングのCardと同じ部品）。カメラとトラッキングが動くかを、開いて確かめる（利用者の要望、2026-12-29） |
+| 動作の確認 | 折りたためるCard（Alternate）。最初は閉じている | 「カメラ」：カメラの映像と、取れている点と骨、部位ごとの検出（`TrackingPreview`。トラッキングのCardと同じ部品）。その横に「アバター（配信の映像）」：配信の映像（`StreamVideoPreview`）で、アバターが人に合わせて動くかを見る。狭いときは下に回る。カメラとトラッキング、アバターの動きを、開いて確かめる（利用者の要望、2026-12-29） |
 
 トラッキングを使えるときだけ出す。カメラがないときは、カメラと動作の確認を出さない。
 
@@ -817,6 +818,8 @@ BGMのCardの一覧と「ファイルを追加…」の下に、区切りの線�
 | `setup.quick.motion.auto` | おまかせ | Automatic |
 | `setup.quick.hands` | 手指も動作させる | Move the hands and fingers |
 | `setup.quick.check` | 動作の確認 | Check it works |
+| `setup.quick.check.camera` | カメラ | Camera |
+| `setup.quick.check.avatar` | アバター（配信の映像） | Avatar (the stream) |
 | `setup.quick.hands.help` | 「オフ」にすると、手指は動きませんが、動作が軽くなります。 | Off leaves the hands and fingers still, but makes the app lighter. |
 | `setup.quick.streaming.set` | 設定済み | Set |
 | `setup.quick.streaming.no-key` | キー未登録 | No stream key |
@@ -830,6 +833,10 @@ BGMのCardの一覧と「ファイルを追加…」の下に、区切りの線�
 | `setup.quick.ready.without` | 配信の準備ができました。{steps} は設定していませんが、そのまま配信できます。 | You are ready to stream. {steps} is not set, but you can stream without it. |
 | `setup.quick.ready.separator` | 、 | ", "（カンマと空白） |
 | `setup.quick.ready.go` | ライブ画面へ | Go to the live screen |
+
+### 16.9 手順「BGM」
+
+音声のページのBGMのCard（14章、`AudioClipCard`）をそのまま置く。曲の取り込み（「ファイルを追加…」）と再生・停止、並べ替え、ループがここでできる。どちらで変えても両方に出る（同じ一覧と同じ再生）。配信を始めるときにBGMを用意して流すため（利用者の要望、2026-12-29）。BGMの混ぜ方（ダッキング、クロスフェード等、14.1）は音声のページにだけ置く。配信に要らないため任意（16.1）。音声とBGMの一覧があるときだけ出す。
 
 ## 17. おまかせモーションのCard
 

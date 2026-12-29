@@ -7,6 +7,7 @@ using VirtualVessel.Tracking;
 using VirtualVessel.UI.Binding;
 using VirtualVessel.UI.Controls;
 using VirtualVessel.UI.Localization;
+using VirtualVessel.Video;
 
 namespace VirtualVessel.UI.Screens
 {
@@ -20,6 +21,12 @@ namespace VirtualVessel.UI.Screens
     {
         public const string UssClass = "vv-quick-motion";
 
+        /// <summary>The check's two pictures, side by side.</summary>
+        public const string CheckViewsClass = UssClass + "__check-views";
+
+        /// <summary>A picture with its name above it.</summary>
+        public const string CheckViewClass = UssClass + "__check-view";
+
         private readonly IAvatarService _avatars;
         private readonly ITrackingSource _tracking;
         private readonly ICaptureDeviceSource _camera;
@@ -30,7 +37,8 @@ namespace VirtualVessel.UI.Screens
         /// <param name="avatars">The avatars, for whether the automatic motion moves them; null when tracking always does.</param>
         /// <param name="tracking">Tracking.</param>
         /// <param name="camera">The tracking camera; null leaves out choosing it.</param>
-        public QuickMotionCard(IAvatarService avatars, ITrackingSource tracking, ICaptureDeviceSource camera)
+        /// <param name="stream">The stream's video, shown in the check beside the camera; null leaves it out.</param>
+        public QuickMotionCard(IAvatarService avatars, ITrackingSource tracking, ICaptureDeviceSource camera, IStreamPreviewSource stream = null)
         {
             _avatars = avatars;
             _tracking = tracking ?? throw new ArgumentNullException(nameof(tracking));
@@ -80,7 +88,18 @@ namespace VirtualVessel.UI.Screens
                 // To see that the camera and tracking work when wanted; folded at first (user's request, 2026-12-29).
                 Check = Ui.Card(QuickSettingsStrings.Check, alternate: true, collapsible: true);
                 Check.Expanded = false;
-                Check.Add(new TrackingPreview(_tracking, _camera));
+                // The camera with what tracking finds, and the stream's video with the avatar moving by it (user's
+                // request, 2026-12-29), side by side, wrapping when narrow.
+                var views = new VisualElement();
+                views.AddToClassList(CheckViewsClass);
+                views.Add(Labeled(QuickSettingsStrings.CheckCamera, new TrackingPreview(_tracking, _camera)));
+                if (stream != null)
+                {
+                    StreamVideo = new StreamVideoPreview(stream);
+                    views.Add(Labeled(QuickSettingsStrings.CheckAvatar, StreamVideo));
+                }
+
+                Check.Add(views);
                 AddTrackingRow(card, Check);
             }
 
@@ -99,8 +118,11 @@ namespace VirtualVessel.UI.Screens
 
         public ActionButton RefreshButton { get; }
 
-        /// <summary>The camera image with the tracked points, folding; absent without the camera.</summary>
+        /// <summary>The camera image with the tracked points, and the stream's video, folding; absent without the camera.</summary>
         public Card Check { get; }
+
+        /// <summary>The stream's video in the check; absent without it.</summary>
+        public StreamVideoPreview StreamVideo { get; }
 
         /// <summary>Whether tracking runs, as <see cref="TrackingCard.Track"/>; absent without tracking.</summary>
         public SwitchToggle Track { get; }
@@ -141,6 +163,15 @@ namespace VirtualVessel.UI.Screens
             }
 
             return state.HasValue ? TrackingCard.Describe(state.Value, problem) : (StatusKind.Idle, TrackingStrings.Stopped, null);
+        }
+
+        private static VisualElement Labeled(string nameKey, VisualElement view)
+        {
+            var box = new VisualElement();
+            box.AddToClassList(CheckViewClass);
+            box.Add(Ui.Text(nameKey, "vv-text-caption"));
+            box.Add(view);
+            return box;
         }
 
         private void AddTrackingRow(Card card, VisualElement row)

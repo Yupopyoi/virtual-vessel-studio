@@ -55,6 +55,9 @@ namespace VirtualVessel.UI.Screens
         /// <summary>Opens the live screen; absent without a way there.</summary>
         public ActionButton GoLive { get; }
 
+        /// <summary>The steps it looks at, in the order shown.</summary>
+        public IReadOnlyList<QuickStep> Steps => _steps;
+
         /// <summary>The indexes of the steps of <paramref name="need"/> that are not ready, in order. Pure.</summary>
         public static IReadOnlyList<int> NotReady(IEnumerable<(QuickStepNeed Need, bool Ready)> steps, QuickStepNeed need)
         {

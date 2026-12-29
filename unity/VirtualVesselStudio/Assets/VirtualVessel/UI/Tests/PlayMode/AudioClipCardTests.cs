@@ -318,8 +318,11 @@ namespace VirtualVessel.UI.Tests
         private AudioClipCard Open(AudioClipKind kind)
         {
             _root.Shell.Open("setup");
-            ((SetupScreen)_root.Shell.Host.GetScreen("setup")).Tabs.value = SetupScreen.AudioPage;
-            return _root.Content.Query<AudioClipCard>().ToList()[kind == AudioClipKind.Bgm ? 0 : 1];
+            var screen = (SetupScreen)_root.Shell.Host.GetScreen("setup");
+            screen.Tabs.value = SetupScreen.AudioPage;
+
+            // The audio page's: the quick settings have a BGM Card too.
+            return screen.PageAt(SetupScreen.AudioPage).Query<AudioClipCard>().ToList()[kind == AudioClipKind.Bgm ? 0 : 1];
         }
 
         private static IEnumerator WaitFor(Func<bool> condition)

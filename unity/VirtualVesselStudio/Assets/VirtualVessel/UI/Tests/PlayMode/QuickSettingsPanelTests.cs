@@ -16,6 +16,8 @@ using VirtualVessel.Streaming;
 using VirtualVessel.Tracking;
 using VirtualVessel.UI.Controls;
 using VirtualVessel.UI.Screens;
+using VirtualVessel.Audio.Clips;
+using VirtualVessel.Video;
 using VirtualVessel.Video.Mascot;
 using Object = UnityEngine.Object;
 
@@ -34,6 +36,9 @@ namespace VirtualVessel.UI.Tests
         private LiveSetupPanelTests.FakeDeviceSource _camera;
         private AudioPanelTests.FakeAudio _audio;
         private StreamPanelTests.FakeStreaming _streaming;
+        private AudioClipCardTests.FakeClips _clips;
+        private AudioClipCardTests.FakeBgm _bgm;
+        private ObservableValue<Texture> _streamVideo;
 
         [UnitySetUp]
         public IEnumerator SetUp()
@@ -47,6 +52,10 @@ namespace VirtualVessel.UI.Tests
             _camera = new LiveSetupPanelTests.FakeDeviceSource(CaptureService.TrackingCameraId, CaptureSourceKind.Camera);
             _audio = new AudioPanelTests.FakeAudio();
             _streaming = new StreamPanelTests.FakeStreaming();
+            _clips = new AudioClipCardTests.FakeClips();
+            _clips.Add(AudioClipKind.Bgm, "bgm-1", "Fluffy afternoon", 95);
+            _bgm = new AudioClipCardTests.FakeBgm();
+            _streamVideo = new ObservableValue<Texture>(null);
             _host = new GameObject(nameof(QuickSettingsPanelTests));
             _host.AddComponent<UIDocument>();
             _root = _host.AddComponent<UiRoot>();
@@ -60,6 +69,9 @@ namespace VirtualVessel.UI.Tests
                 Audio = _audio,
                 Streaming = _streaming,
                 SampleAvatar = "C:\\app\\Samples\\sample.vrm",
+                AudioClips = _clips,
+                Bgm = _bgm,
+                StreamPreview = new FakePreview(_streamVideo),
             }));
             _root.Shell.Open("setup");
             yield return null;
@@ -311,18 +323,19 @@ namespace VirtualVessel.UI.Tests
                 screen.Q<QuickMotionCard>().Step,
                 screen.Q<QuickCaptureCard>().Step,
                 screen.Q<QuickMicrophoneCard>().Step,
+                BgmStep(screen),
                 screen.Q<QuickStreamingCard>().Step,
             };
-            Assert.That(steps.Select(step => step.NumberText), Is.EqualTo(new[] { "STEP 1", "STEP 2", "STEP 3", "STEP 4", "STEP 5" }), "Numbered as shown: the rendering step is not there without its service.");
+            Assert.That(steps.Select(step => step.NumberText), Is.EqualTo(new[] { "STEP 1", "STEP 2", "STEP 3", "STEP 4", "STEP 5", "STEP 6" }), "Numbered as shown: the rendering step is not there without its service.");
             Assert.That(
                 steps.Select(step => step.Need),
-                Is.EqualTo(new[] { QuickStepNeed.Required, QuickStepNeed.Required, QuickStepNeed.Optional, QuickStepNeed.Recommended, QuickStepNeed.Required }),
+                Is.EqualTo(new[] { QuickStepNeed.Required, QuickStepNeed.Required, QuickStepNeed.Optional, QuickStepNeed.Recommended, QuickStepNeed.Optional, QuickStepNeed.Required }),
                 "The game screen is optional; streaming goes on without the microphone (user's request, 2026-12-29).");
-            Assert.That(steps.Select(step => step.Card.Q<Label>(className: QuickStep.OptionalClass) != null), Is.EqualTo(new[] { false, false, true, true, false }), "Every step streaming goes on without says so.");
+            Assert.That(steps.Select(step => step.Card.Q<Label>(className: QuickStep.OptionalClass) != null), Is.EqualTo(new[] { false, false, true, true, true, false }), "Every step streaming goes on without says so.");
 
             QuickReadyCard ready = screen.Q<QuickReadyCard>();
             Assert.That(ready.Status.Status, Is.EqualTo(StatusKind.Warning));
-            Assert.That(ready.Message.text, Is.EqualTo("まだ設定していない手順：STEP 1 アバター、STEP 2 動かし方、STEP 5 配信"), "The microphone does not hold streaming back.");
+            Assert.That(ready.Message.text, Is.EqualTo("まだ設定していない手順：STEP 1 アバター、STEP 2 動かし方、STEP 6 配信"), "The microphone does not hold streaming back.");
 
             _avatars.Add("a", "A");
             _avatars.SetMotion(AvatarMotion.Auto);
@@ -393,6 +406,46 @@ namespace VirtualVessel.UI.Tests
             Assert.That(DesktopMascotCard.Labels(null).Leave, Is.EqualTo(DesktopMascotStrings.MenuLeave), "The keys without a localizer.");
         }
 
+        [UnityTest]
+        public IEnumerator Bgm_IsAddedAndPlayedHere_AsOnTheAudioPage()
+        {
+            var screen = (SetupScreen)_root.Shell.Host.GetScreen("setup");
+            AudioClipCard bgm = screen.PageAt(SetupScreen.QuickPage).Q<AudioClipCard>();
+            Assert.That(bgm, Is.Not.Null, "A step of the quick settings (user's request, 2026-12-29).");
+            Assert.That(bgm.AddButton, Is.Not.Null);
+            Assert.That(bgm.Q<BgmMixRows>(), Is.Null, "How BGM is mixed stays on the audio page.");
+
+            Submit(bgm.Rows.Single().PlayButton);
+            yield return null;
+            Assert.That(_bgm.Played, Is.EqualTo(("bgm-1", true)), "It plays from here.");
+        }
+
+        [UnityTest]
+        public IEnumerator TheCheck_ShowsTheStreamBesideTheCamera()
+        {
+            QuickMotionCard motion = _root.Content.Q<QuickMotionCard>();
+            yield return null;
+            Assert.That(motion.StreamVideo, Is.Not.Null, "The avatar moving, on the stream (user's request, 2026-12-29).");
+            Assert.That(motion.StreamVideo.Image.image, Is.Null);
+            var texture = new Texture2D(4, 4);
+            try
+            {
+                _streamVideo.Set(texture);
+                yield return null;
+                Assert.That(motion.StreamVideo.Image.image, Is.SameAs(texture));
+            }
+            finally
+            {
+                Object.Destroy(texture);
+            }
+        }
+
+        private static QuickStep BgmStep(SetupScreen screen)
+        {
+            Card card = screen.PageAt(SetupScreen.QuickPage).Q<AudioClipCard>().Card;
+            return screen.Q<QuickReadyCard>().Steps.Single(step => step.Card == card);
+        }
+
         private static void Submit(VisualElement target)
         {
             using (NavigationSubmitEvent submit = NavigationSubmitEvent.GetPooled())
@@ -400,6 +453,18 @@ namespace VirtualVessel.UI.Tests
                 submit.target = target;
                 target.SendEvent(submit);
             }
+        }
+
+        private sealed class FakePreview : IStreamPreviewSource
+        {
+            public FakePreview(IReadOnlyObservable<Texture> video)
+            {
+                Video = video;
+            }
+
+            public IReadOnlyObservable<Texture> Video { get; }
+
+            public IReadOnlyObservable<PreviewStats> Stats { get; } = new ObservableValue<PreviewStats>(default);
         }
 
         private sealed class FakeMascot : IDesktopMascot
