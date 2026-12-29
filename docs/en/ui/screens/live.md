@@ -81,7 +81,7 @@ Pressing Go live or Record while Voice Lab is making a voice shows, in place of 
 | `live.stream.reconnecting` | 再接続中 | Reconnecting |
 | `live.stream.failed` | 配信の問題 | Stream problem |
 | `live.stream.confirm-start.title` | 配信を開始しますか？ | Go live? |
-| `live.stream.confirm-start.body` | 配信先やその設定によっては、すぐに公開されます。 | Depending on the destination and its settings, it may go public immediately. |
+| `live.stream.confirm-start.body` | 配信先やその設定によっては、即座に公開されます。 | Depending on the destination and its settings, it may go public immediately. |
 | `live.stream.confirm-start.start` | 配信を開始 | Go live |
 | `live.stream.confirm-stop.title` | 配信を終了しますか？ | End the stream? |
 | `live.stream.confirm-stop.body` | 配信が停止します（録画は継続）。 | The stream stops (recording continues). |
