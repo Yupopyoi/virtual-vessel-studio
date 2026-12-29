@@ -19,7 +19,7 @@ The Cards are divided into pages by subject, switched by Tabs at the top of the 
 | Video | `setup.page.video` | Capture (game screen, sub monitor) |
 | Audio | `setup.page.audio` | Audio (chapter 11; without audio, the line "Audio is not available."), BGM, sound effects (chapter 14), voice conversion (chapter 13) |
 | Avatar | `setup.page.avatar` | Three tabs of its own (below) |
-| Stage | `setup.page.stage` | Lighting (chapter 15; without Stage, the line `setup.lighting.unavailable` 「照明は使用できません。」 / "Lighting is not available." (draft)). Moved off the avatar page (user's request, 2026-12-29); the stage (background) is added later |
+| Stage | `setup.page.stage` | Lighting (chapter 15; without Stage, the line `setup.lighting.unavailable` 「照明は使用できません。」 / "Lighting is not available." (draft)). Moved off the avatar page (user's request, 2026-12-29). The backdrop (chapter 20; without Stage, the line `setup.backdrop.unavailable`) |
 | Streaming and recording | `setup.page.output` | Rendering (chapter 18), recording (chapter 10; without recording, the line "Recording is not available."), streaming (chapter 12) |
 | App | `setup.page.app` | App settings, credits and licenses (chapter 8) |
 
@@ -890,3 +890,48 @@ New strings:
 | `setup.rendering.standard` | 標準 | Standard |
 | `setup.rendering.light` | 軽量 | Light |
 | `setup.rendering.next-start` | 次にアプリを起動したときから設定が適用されます。 | The setting applies from the next start of the app. |
+
+## 20. Backdrop Card
+
+Chooses the backdrop behind the avatar (Stage detailed design 7.5; the user's request, 2026-12-30). On the stage page, below the lighting. Without Stage, the line 「背景は使用できません。」 / "The backdrop is not available." takes the Card's place. The texts are drafts awaiting the user's proofreading.
+
+| Row | Part | Content |
+|---|---|---|
+| Backdrop | Select: Default, Picture, Video, Moving (help hint) | The stream's backdrop changes at once. Choosing a picture or video with no file chosen yet opens the file-picking screen; cancelling goes back to the earlier kind |
+| Picture file | The file name and a button (Secondary) "Choose file" (help hint) | Only when the kind is Picture. The name is the file's name as the user chose it; "None chosen" without one |
+| Video file | As above | Only when the kind is Video |
+| Pattern | Select: Aurora, Starry sky, Floating lights (help hint) | Only when the kind is Moving |
+| Problem | Status Chip (Error: a shape icon and a sentence) | Only when it cannot be shown (unreadable, too large, cannot be saved). Never by color alone |
+
+- The file name and "Choose file" share one line. This row's control may use up to 480px, and a long file name ends in an ellipsis rather than wrapping a few characters onto a second line (`BackdropCard.FileRowClass`; the user's remark, 2026-12-30).
+- While a file is copied (a video can take a few seconds), the kind, "Choose file", and the pattern cannot be changed.
+- Without a file-picking screen (in tests, for example), "Choose file" is disabled.
+
+New strings:
+
+| Key | Japanese | English |
+|---|---|---|
+| `setup.backdrop.title` | 背景 | Backdrop |
+| `setup.backdrop.unavailable` | 背景は使用できません。 | The backdrop is not available. |
+| `setup.backdrop.kind` | 背景の種類 | Backdrop |
+| `setup.backdrop.kind.help` | アバターの後ろに表示するものです。画像と動画は、選んだファイルのコピーをプロジェクトに保存するので、元のファイルを移動しても表示されます。 | What is shown behind the avatar. For a picture or a video, a copy of the chosen file is kept in the project, so it still shows after the original file is moved. |
+| `setup.backdrop.kind.default` | 標準 | Default |
+| `setup.backdrop.kind.image` | 画像 | Picture |
+| `setup.backdrop.kind.video` | 動画 | Video |
+| `setup.backdrop.kind.animated` | 動く背景 | Moving |
+| `setup.backdrop.image` | 画像ファイル | Picture file |
+| `setup.backdrop.image.help` | PNGまたはJPEGの画像です（64 MBまで）。画面からはみ出す部分は切り取られます。 | A PNG or JPEG picture, up to 64 MB. What does not fit the screen is cut off. |
+| `setup.backdrop.video` | 動画ファイル | Video file |
+| `setup.backdrop.video.help` | MP4、WebM、MOVの動画です（2 GBまで）。音は出さずに繰り返し再生します。画面からはみ出す部分は切り取られます。 | An MP4, WebM, or MOV video, up to 2 GB. It plays over and over without sound. What does not fit the screen is cut off. |
+| `setup.backdrop.choose` | ファイルを選ぶ | Choose file |
+| `setup.backdrop.no-file` | 未選択 | None chosen |
+| `setup.backdrop.filter.image` | 画像 | Pictures |
+| `setup.backdrop.filter.video` | 動画 | Videos |
+| `setup.backdrop.animated` | 模様 | Pattern |
+| `setup.backdrop.animated.help` | PCの負荷が少ない、ゆっくり動く模様です。 | Slowly moving patterns that put little load on the PC. |
+| `setup.backdrop.animated.aurora` | オーロラ | Aurora |
+| `setup.backdrop.animated.stars` | 星空 | Starry sky |
+| `setup.backdrop.animated.bokeh` | 光の粒 | Floating lights |
+| `setup.backdrop.problem.unreadable` | このファイルは表示できません。別のファイルを選んでください。 | This file cannot be shown. Choose another file. |
+| `setup.backdrop.problem.too-large` | ファイルが大きすぎます。画像は64 MB、動画は2 GBまでです。 | The file is too large. Pictures can be up to 64 MB, and videos up to 2 GB. |
+| `setup.backdrop.problem.storage` | ファイルを保存または読み込みできませんでした。もう一度選んでください。 | The file could not be saved or read. Choose it again. |
