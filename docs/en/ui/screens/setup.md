@@ -716,7 +716,7 @@ The picture's place switches between "Placement" and "Stream" Tabs (`components.
 
 ## 16. Quick Settings
 
-The first page of the settings screen (`setup.page.quick`) gathers what is needed to start streaming, as numbered steps: setting them from the top is enough to stream (user's request, 2026-12-29; first gathered 2026-12-26). Each setting is the same as on its own page, shown from the same service, so a change on either shows on both. A step whose service is not there is left out, the following steps move up, and its own page says why. The page starts with a Page Index, as the others do. The text is a draft awaiting the user's proofreading.
+The first page of the settings screen (`setup.page.quick`) gathers what is needed to start streaming, as numbered steps: setting them from the top is enough to stream (user's request, 2026-12-29; first gathered 2026-12-26). Each setting is the same as on its own page, shown from the same service, so a change on either shows on both. A step whose service is not there is left out, the following steps move up, and its own page says why. The page starts with a Page Index, as the others do. The user proofread the text (2026-12-29).
 
 ### 16.1 Steps
 
@@ -803,7 +803,7 @@ The last Card, "Ready" (`QuickReadyCard`), says whether the steps needed to stre
 
 ### 16.8 Strings
 
-New strings (draft):
+New strings:
 
 | Key | Japanese | English |
 |---|---|---|
@@ -821,7 +821,7 @@ New strings (draft):
 | `setup.quick.motion.title` | 動かし方 | How it moves |
 | `setup.quick.motion.auto` | おまかせ | Automatic |
 | `setup.quick.hands` | 手も動かす | Move the hands |
-| `setup.quick.hands.help` | オフにすると、手は動きませんが、動作が軽くなります。 | Off leaves the hands still and makes the app lighter. |
+| `setup.quick.hands.help` | 「オフ」にすると、手指は動きませんが、動作が軽くなります。 | Off leaves the hands and fingers still, but makes the app lighter. |
 | `setup.quick.streaming.set` | 設定済み | Set |
 | `setup.quick.streaming.no-key` | キー未登録 | No stream key |
 | `setup.quick.streaming.no-url` | URL未設定 | No server URL |
@@ -864,21 +864,21 @@ New strings (draft):
 
 ## 18. Rendering Card
 
-The picture quality on this PC (video detailed design 6.3), first on the streaming and recording page, since it sets the size of what the Cards below record and stream. On a laptop with an integrated GPU (Intel UHD Graphics) the app ran under 10 fps (the user's report, 2026-12-28). The text is a draft awaiting the user's proofreading.
+The picture quality on this PC (video detailed design 6.3), first on the streaming and recording page, since it sets the size of what the Cards below record and stream. On a laptop with an integrated GPU (Intel UHD Graphics) the app ran under 10 fps (the user's report, 2026-12-28). The user proofread the text (2026-12-29).
 
 - One row, "Rendering quality" (Help Hint), with a Select: "Automatic (standard on this PC)" or "Automatic (light on this PC)", "Standard", and "Light". The automatic choice names what it gives on this PC.
 - A choice is saved at once and applies from the next start: the stream size is handed to recording and streaming at startup. While the choice gives another quality than this run's, the row says "This changes from the next start of the app." under it.
 - The Card is left out when there is no stream video.
 
-New strings (draft):
+New strings:
 
 | Key | Japanese | English |
 |---|---|---|
 | `setup.rendering.title` | 描画 | Rendering |
 | `setup.rendering.quality` | 描画の品質 | Rendering quality |
-| `setup.rendering.quality.help` | 軽量にすると、配信と録画の映像が1280×720になり、物の陰と影が簡単になります。内蔵GPUのノートPCなどで動きが遅いときに選んでください。自動では、内蔵GPUのPCで軽量になります。 | Light makes the streamed and recorded video 1280×720 and simplifies shading and shadows. Choose it when the app runs slowly, such as on a laptop with an integrated GPU. Automatic chooses light on a PC with an integrated GPU. |
-| `setup.rendering.auto.standard` | 自動（このPCでは標準） | Automatic (standard on this PC) |
-| `setup.rendering.auto.light` | 自動（このPCでは軽量） | Automatic (light on this PC) |
+| `setup.rendering.quality.help` | 「軽量」とすると、配信と録画の映像が1280×720になり、シェーダの描画が簡易になります。<br>内蔵GPUのノートPCなどを使用しているなど、動きが遅いときに選択してください。<br>なお、「自動」とすると使用PCに応じて自動で選択します。 | Light makes the streamed and recorded video 1280×720 and draws with simpler shaders.<br>Choose it when the app runs slowly, such as on a laptop with an integrated GPU.<br>Automatic chooses for the PC in use. |
+| `setup.rendering.auto.standard` | 自動（このPCでは標準となります） | Automatic (standard on this PC) |
+| `setup.rendering.auto.light` | 自動（このPCでは軽量となります） | Automatic (light on this PC) |
 | `setup.rendering.standard` | 標準 | Standard |
 | `setup.rendering.light` | 軽量 | Light |
-| `setup.rendering.next-start` | 次にアプリを起動したときから変わります。 | This changes from the next start of the app. |
+| `setup.rendering.next-start` | 次にアプリを起動したときから設定が適用されます。 | The setting applies from the next start of the app. |

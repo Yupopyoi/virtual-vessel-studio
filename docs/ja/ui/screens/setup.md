@@ -716,7 +716,7 @@ BGMのCardの一覧と「ファイルを追加…」の下に、区切りの線�
 
 ## 16. クイック設定
 
-設定画面の先頭のページ（`setup.page.quick`）に、配信を始めるのに要るものを番号付きの手順として集める。上から順に設定すれば配信できる（利用者の要望、2026-12-29。最初に集めたのは2026-12-26）。どの設定もそれぞれのページの設定と同じもので、同じサービスを表示するため、どちらで変えても両方に出る。サービスがない手順は出さず、後の手順が繰り上がる。理由はそれぞれのページで示す。ほかのページと同じく、ページの上にPage Indexを置く。文章は下書きで、利用者の校正を待っている。
+設定画面の先頭のページ（`setup.page.quick`）に、配信を始めるのに要るものを番号付きの手順として集める。上から順に設定すれば配信できる（利用者の要望、2026-12-29。最初に集めたのは2026-12-26）。どの設定もそれぞれのページの設定と同じもので、同じサービスを表示するため、どちらで変えても両方に出る。サービスがない手順は出さず、後の手順が繰り上がる。理由はそれぞれのページで示す。ほかのページと同じく、ページの上にPage Indexを置く。文章は利用者が校正した（2026-12-29）。
 
 ### 16.1 手順
 
@@ -803,7 +803,7 @@ BGMのCardの一覧と「ファイルを追加…」の下に、区切りの線�
 
 ### 16.8 文字列
 
-新しい文字列（下書き）：
+新しい文字列：
 
 | Key | 日本語 | 英語 |
 |---|---|---|
@@ -821,7 +821,7 @@ BGMのCardの一覧と「ファイルを追加…」の下に、区切りの線�
 | `setup.quick.motion.title` | 動かし方 | How it moves |
 | `setup.quick.motion.auto` | おまかせ | Automatic |
 | `setup.quick.hands` | 手も動かす | Move the hands |
-| `setup.quick.hands.help` | オフにすると、手は動きませんが、動作が軽くなります。 | Off leaves the hands still and makes the app lighter. |
+| `setup.quick.hands.help` | 「オフ」にすると、手指は動きませんが、動作が軽くなります。 | Off leaves the hands and fingers still, but makes the app lighter. |
 | `setup.quick.streaming.set` | 設定済み | Set |
 | `setup.quick.streaming.no-key` | キー未登録 | No stream key |
 | `setup.quick.streaming.no-url` | URL未設定 | No server URL |
@@ -864,21 +864,21 @@ BGMのCardの一覧と「ファイルを追加…」の下に、区切りの線�
 
 ## 18. 描画のCard
 
-このPCの描画の品質（Video詳細設計6.3）。配信・録画のページの先頭に置く。下のCardで録画し配信する映像の大きさが、これで決まるためである。内蔵GPU（Intel UHD Graphics）のノートPCでは10fpsも出なかった（利用者の報告、2026-12-28）。文言は下書きで、利用者の校正を待つ。
+このPCの描画の品質（Video詳細設計6.3）。配信・録画のページの先頭に置く。下のCardで録画し配信する映像の大きさが、これで決まるためである。内蔵GPU（Intel UHD Graphics）のノートPCでは10fpsも出なかった（利用者の報告、2026-12-28）。文言は利用者が校正した（2026-12-29）。
 
 - 1行「描画の品質」（Help Hint）に、Selectで「自動（このPCでは標準）」または「自動（このPCでは軽量）」、「標準」、「軽量」。自動の選択肢には、このPCで何になるかを書く。
 - 選んだ値はすぐ保存し、次の起動から反映する。映像の大きさは、起動時に録画と配信へ渡すためである。選んだ値が今の起動と違う品質になるあいだは、行の下に「次にアプリを起動したときから変わります。」と出す。
 - 配信映像がないときは、Cardを置かない。
 
-新しい文字列（下書き）：
+新しい文字列：
 
 | Key | 日本語 | 英語 |
 |---|---|---|
 | `setup.rendering.title` | 描画 | Rendering |
 | `setup.rendering.quality` | 描画の品質 | Rendering quality |
-| `setup.rendering.quality.help` | 軽量にすると、配信と録画の映像が1280×720になり、物の陰と影が簡単になります。内蔵GPUのノートPCなどで動きが遅いときに選んでください。自動では、内蔵GPUのPCで軽量になります。 | Light makes the streamed and recorded video 1280×720 and simplifies shading and shadows. Choose it when the app runs slowly, such as on a laptop with an integrated GPU. Automatic chooses light on a PC with an integrated GPU. |
-| `setup.rendering.auto.standard` | 自動（このPCでは標準） | Automatic (standard on this PC) |
-| `setup.rendering.auto.light` | 自動（このPCでは軽量） | Automatic (light on this PC) |
+| `setup.rendering.quality.help` | 「軽量」とすると、配信と録画の映像が1280×720になり、シェーダの描画が簡易になります。<br>内蔵GPUのノートPCなどを使用しているなど、動きが遅いときに選択してください。<br>なお、「自動」とすると使用PCに応じて自動で選択します。 | Light makes the streamed and recorded video 1280×720 and draws with simpler shaders.<br>Choose it when the app runs slowly, such as on a laptop with an integrated GPU.<br>Automatic chooses for the PC in use. |
+| `setup.rendering.auto.standard` | 自動（このPCでは標準となります） | Automatic (standard on this PC) |
+| `setup.rendering.auto.light` | 自動（このPCでは軽量となります） | Automatic (light on this PC) |
 | `setup.rendering.standard` | 標準 | Standard |
 | `setup.rendering.light` | 軽量 | Light |
-| `setup.rendering.next-start` | 次にアプリを起動したときから変わります。 | This changes from the next start of the app. |
+| `setup.rendering.next-start` | 次にアプリを起動したときから設定が適用されます。 | The setting applies from the next start of the app. |
