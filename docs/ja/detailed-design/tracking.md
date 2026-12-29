@@ -489,7 +489,7 @@ public sealed class TrackingSettings
 - 利用者が選んだことは`TrackingOptions`として読み書きする（`GetOptions`、`With`）。保存は、選んだことか開始していたかが変わったときだけ行う。
 - ProjectのTracking Profileとして、Data Rootの`Profiles/Tracking/<ProfileId>.json`に保存する（`ConfigFileStore`、Project Data詳細設計6章）。形式は`tracking-settings.json`のままである。段階7の後のリファクタリングまでは設定のFolderの`tracking-settings.json`にあり、最初のProjectがその写しを取った（Project Data詳細設計8章）。
 - カメラの機器の選択は`capture-settings.json`（`camera` Source）に保存する。
-- トラッキングの設定をまだ保存していないProfileは、描画の品質が軽量のPC（Video詳細設計6.3）では、手を使わずに始める（`ApplicationComposition.FirstTrackingSettings`）。内蔵GPUのノートPCでは手の推論がいちばん遅く、平均100ms（体は68ms、顔は54ms）で、トラッキング中はメインスレッドが1フレームに約26msかかった（2026-12-29）。利用者はあとでオンにできる。保存した設定は変えない。
+- トラッキングの設定をまだ保存していないProfileは、トラッキングをオンにして始める（`ApplicationComposition.FirstTrackingSettings`）。カメラを選べば、そのままトラッキングが始まる。カメラを選ぶまでは何も開かない（「カメラを待っています」、セットアップ画面4.1。利用者の要望、2026-12-29）。描画の品質が軽量のPC（Video詳細設計6.3）では、手を使わずに始める。内蔵GPUのノートPCでは手の推論がいちばん遅く、平均100ms（体は68ms、顔は54ms）で、トラッキング中はメインスレッドが1フレームに約26msかかった（2026-12-29）。利用者はあとでオンにできる。保存した設定は変えない。
 - 鏡写し（利用者の決定、2026-10-19）：オンでは、セットアップ画面のカメラの映像と点を左右反転して、鏡のように見せる。アバターも同じ設定に従い、利用者の右手でアバターの左手が動く（Avatar詳細設計6.6）。プレビューとアバターで向きが食い違わないよう、1つの設定としてTrackingが持つ。`Current`の左右は、設定に関わらず本人の左右のままとする。
 - Poseのモデルは選択肢の1つとした（段階7）。LiteかFullとする。Heavyは出さない（`TrackingOptions.Available`）。利用者のカメラでは、遅いうえ、平滑化、外れ値の上限、奥行きの補正をすべてFullで調整しているため、Fullより悪くなった（2026-10-26）。保存されたHeavyはFullとして読む。Heavyのモデルのファイルは同梱しない（2026-10-27）。`tools/deps/mediapipe.json`から外し、取得のScriptは一覧にないモデルのファイルを消す。Providerは開始するときにモデルを読み込むため、トラッキング中に変えるとProviderを開始し直す。カメラは動かしたままにする。段階7より前はProviderを作るときに決まり、変えてもアプリを起動し直すまで反映されなかった。
 - 版2（段階4）：3段階の`smoothing`（0〜2）を、10段階の`smoothingLevel`（1〜10）に変えた。版1のファイルは読み込むときに移す。版1には段階を選ぶ画面がなく、標準（1）は利用者が選んだ値ではないため、既定（5）にする。なめらか（0）ときびきび（2）はファイルを手で変えたときだけのため、計測した値のまま3と7にする。ほかの値と知らない項目は残す。

@@ -207,20 +207,26 @@ namespace VirtualVessel.Application.Startup
         }
 
         /// <summary>
-        /// The tracking settings to start with: a profile that has none yet, on a PC drawing at the light quality,
-        /// starts without the hands, whose inference was the slowest on a laptop with an integrated GPU (100 ms on
-        /// average, against 68 for the body and 54 for the face; tracking detailed design 10). Saved settings stay as
-        /// they are. Pure.
+        /// The tracking settings to start with. A profile that has none yet starts tracking, so choosing a camera is
+        /// all it takes; nothing opens until one is chosen (user's request, 2026-12-29). On a PC drawing at the light
+        /// quality it starts without the hands, whose inference was the slowest on a laptop with an integrated GPU
+        /// (100 ms on average, against 68 for the body and 54 for the face; tracking detailed design 10). Saved
+        /// settings stay as they are. Pure.
         /// </summary>
         public static TrackingSettings FirstTrackingSettings(TrackingSettings settings, bool first, VideoQualityLevel quality)
         {
-            if (!first || quality != VideoQualityLevel.Light)
+            if (!first)
             {
                 return settings;
             }
 
             TrackingSettings next = settings.Clone();
-            next.Regions &= ~TrackingRegions.Hands;
+            next.Running = true;
+            if (quality == VideoQualityLevel.Light)
+            {
+                next.Regions &= ~TrackingRegions.Hands;
+            }
+
             return next;
         }
 
