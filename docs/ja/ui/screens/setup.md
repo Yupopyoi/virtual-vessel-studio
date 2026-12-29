@@ -15,7 +15,7 @@ Cardを主題ごとのページに分け、画面の上のTab（`components.md` 
 
 | ページ | Key | Card |
 |---|---|---|
-| クイック設定 | `setup.page.quick` | アバター、ゲーム画面、マイク、配信（16章。アバターもトラッキングも使えないときは、最初のCardの代わりに「アバターとトラッキングは使用できません。」の一文） |
+| クイック設定 | `setup.page.quick` | 配信を始める手順：アバター、動かし方、ゲーム画面、マイク、配信、動作の軽さと、すべての準備ができているか（16章。アバターもトラッキングも使えないときは、最初の2枚のCardの代わりに「アバターとトラッキングは使用できません。」の一文） |
 | 映像 | `setup.page.video` | 映像の取り込み（ゲーム画面、サブモニター） |
 | 音声 | `setup.page.audio` | 音声（11章。音声を使えないときは「音声は使えません。」の一文）、BGM、効果音（14章）、声の変換（13章） |
 | アバター | `setup.page.avatar` | 自分の4つのTab（下） |
@@ -216,7 +216,7 @@ Capture Sourceごとに1枚。`ICaptureDeviceSource`（Capture）を直接表示
 
 ## 7. 文字列
 
-Keyは、クイック設定のアバターのCardが`setup.quick.*`（クイック設定のほかのCardは、それぞれのCardのKeyを使う）、取り込みのCardが`setup.capture.*`、トラッキングのCardが`setup.tracking.*`、アバターのCardとアバター登録のCardが`setup.avatar.*`（自分のTabへ移ったモーションは`setup.avatar.motions.*`と`setup.motions.*`）、表情の調整のCardが`setup.face.*`、クレジットのCardが`setup.credits.*`とする。文言は3〜6章、8章、9章の表のとおり（英語は同じ意味で書く）。
+Keyは、クイック設定にだけあるものが`setup.quick.*`（クイック設定のほかの行は、それぞれのCardのKeyを使う）、取り込みのCardが`setup.capture.*`、トラッキングのCardが`setup.tracking.*`、アバターのCardとアバター登録のCardが`setup.avatar.*`（自分のTabへ移ったモーションは`setup.avatar.motions.*`と`setup.motions.*`）、表情の調整のCardが`setup.face.*`、クレジットのCardが`setup.credits.*`とする。文言は3〜6章、8章、9章の表のとおり（英語は同じ意味で書く）。
 
 ## 8. クレジットとライセンスのCard
 
@@ -716,18 +716,50 @@ BGMのCardの一覧と「ファイルを追加…」の下に、区切りの線�
 
 ## 16. クイック設定
 
-よく使う設定（アバター、ゲーム画面、マイク、配信先）を、設定画面の先頭のページ（`setup.page.quick`）に集める（利用者の要望、2026-12-26）。どれもそれぞれのページの設定と同じもので、同じサービスを表示するため、どちらで変えても両方に出る。サービスがないCardは出さない。理由はそれぞれのページで示す。ほかのページと同じく、ページの上にPage Indexを置く。文章は下書きで、利用者の校正を待っている。
+設定画面の先頭のページ（`setup.page.quick`）に、配信を始めるのに要るものを番号付きの手順として集める。上から順に設定すれば配信できる（利用者の要望、2026-12-29。最初に集めたのは2026-12-26）。どの設定もそれぞれのページの設定と同じもので、同じサービスを表示するため、どちらで変えても両方に出る。サービスがない手順は出さず、後の手順が繰り上がる。理由はそれぞれのページで示す。ほかのページと同じく、ページの上にPage Indexを置く。文章は下書きで、利用者の校正を待っている。
 
-Card「アバター」：
+### 16.1 手順
+
+手順はそれぞれ1つのCard（`QuickStep`）。タイトル部分には左から、番号「STEP n」（components.mdの3.26 Step Indicatorと同じ：等幅、キャプション、Radius S、背景はSurface 3。`common.step`）、タイトル、配信に要らない手順には「任意」（Text 2、キャプション）、右端に手順の状態（Status Indicator。形・色・文字を合わせ、色だけで示さない）を置く。番号は出している手順を数えるため、欠けない。
+
+| 手順 | Card | 配信に要る | 示す状態 |
+|---|---|---|---|
+| 1 アバター | `QuickAvatarCard`（16.2） | 要る | アバターの状態。アバターのCard（5.1）と同じ |
+| 2 動かし方 | `QuickMotionCard`（16.3） | 要る | おまかせ：Success「おまかせ」。トラッキング：トラッキングの状態。トラッキングのCard（4.1）と同じ |
+| 3 映像の取り込み（ゲーム画面） | `QuickCaptureCard`（16.4） | 要らない | 取り込みの状態。取り込みのCard（6章）と同じ |
+| 4 マイク | `QuickMicrophoneCard`（16.5） | 要る | マイクの状態。音声のCard（11章）と同じ |
+| 5 配信 | `QuickStreamingCard`（16.6） | 要る | キーを登録済みで、他のサーバーならURLがRTMPのURLのときSuccess「設定済み」。そうでなければWarning「キー未登録」か「URL未設定」 |
+| 6 動作の軽さ | 描画のCard（18章）。ここではタイトルを「動作の軽さ」にする | 要らない | なし |
+
+配信に要る手順は、状態がSuccessのときに準備ができている（`QuickStep.IsReady`）：アバターを表示している、トラッキングが動いて人を見つけている（またはおまかせ）、マイクがオンでミュートしていない、配信先がある。任意の手順は、足りないものとして挙げない。
+
+### 16.2 手順「アバター」
 
 | 行 | 部品 | 内容 |
 |---|---|---|
-| 使うアバター | Dropdown | アバターのCard（5章）の「使うアバター」と同じ。アバターを使えるときだけ出す |
+| 使うアバター | Dropdown | アバターのCard（5章）の「使うアバター」と同じ |
+| アバターを追加 | Button（Secondary）「アバターを追加」 | アバターのページの登録のタブ（5.5）を開く。アバターはそこで登録する |
 | アバターの表示先 | Segmented（アプリの画面、デスクトップ） | 「デスクトップ」で、デスクトップマスコットのCardの「デスクトップに出す」と同じく、デスクトップマスコットを出す（デスクトップマスコット詳細設計）。その間アプリの画面は最小化されるため、戻るのはマスコットの右クリックメニューの「アプリの画面に戻る」で、戻ると選択も「アプリの画面」に戻る。開けなかったときも「アプリの画面」のまま。アバターを表示するまで「デスクトップ」は選べず、Segmentedのツールチップで理由（「アバターを表示してから使えます。」）を示す。マスコットを出せるPCだけに出す |
-| アバターの動かし方 | Segmented（トラッキング、おまかせ） | トラッキングのCard（4章）と同じ。アバターを使えるときだけ出す |
-| トラッキングする | Status IndicatorとSwitch | トラッキングのCardの「トラッキングする」と同じ。「おまかせ」の間は出さない（おまかせはトラッキングを使わない）。カメラをまだ選んでいないときなどが分かるよう、Switchの前にトラッキングの状態（4.1のChip）を置く。トラッキングを使えるときだけ出す |
 
-Card「映像の取り込み（ゲーム画面）」（`QuickCaptureCard`）。取り込みのCard（3章）と同じく、状態をタイトル部分の右端に、問題の説明を本文の先頭に置く：
+アバターを使えるときだけ出す。
+
+### 16.3 手順「動かし方」
+
+トラッキングのCardと同じく、トラッキングの問題の説明を本文の先頭に置く。2行目以降は、トラッキングでアバターを動かすときだけ出す（おまかせはトラッキングを使わない。アバター詳細設計7.12）。
+
+| 行 | 部品 | 内容 |
+|---|---|---|
+| アバターの動かし方 | Segmented（トラッキング、おまかせ） | トラッキングのCard（4章）と同じ。アバターを使えるときだけ出す |
+| カメラ | Dropdown | トラッキングのカメラ。トラッキングのCardと同じ |
+| カメラの一覧 | Button（Secondary）「探し直す」 | トラッキングのCardと同じ |
+| トラッキングする | Switch | トラッキングのCardの「トラッキングする」と同じ |
+| 手も動かす | Switch | トラッキングのCardの「使う部分」の手。オフにすると手は動かず、動作が軽くなる |
+
+トラッキングかアバターを使えるときだけ出す。トラッキングがないときは1行目だけ。
+
+### 16.4 手順「映像の取り込み（ゲーム画面）」
+
+取り込みのCard（3章）と同じく、問題の説明を本文の先頭に置く：
 
 | 行 | 部品 | 内容 |
 |---|---|---|
@@ -738,7 +770,9 @@ Card「映像の取り込み（ゲーム画面）」（`QuickCaptureCard`）。�
 
 プレビュー、反転、ゲームの音声は、取り込みのCardにある。
 
-Card「マイク」（`QuickMicrophoneCard`）。音声のCard（11章）と同じく、状態をタイトル部分の右端に、問題の説明を本文の先頭に置く。音声にマイクがあるときだけ出す：
+### 16.5 手順「マイク」
+
+音声のCard（11章）と同じく、問題の説明を本文の先頭に置く。音声にマイクがあるときだけ出す：
 
 | 行 | 部品 | 内容 |
 |---|---|---|
@@ -747,7 +781,9 @@ Card「マイク」（`QuickMicrophoneCard`）。音声のCard（11章）と同�
 
 音量、聞く、ノイズ除去、レベルは、音声のCardにある。
 
-Card「配信」（`QuickStreamingCard`）。配信のCard（12章）と同じく、配信中はどれも変えられず、Cardでその理由を示す：
+### 16.6 手順「配信」
+
+配信のCard（12章）と同じく、配信中はどれも変えられず、Cardでその理由を示す：
 
 | 行 | 部品 | 内容 |
 |---|---|---|
@@ -757,6 +793,16 @@ Card「配信」（`QuickStreamingCard`）。配信のCard（12章）と同じ�
 
 形式、ビットレート、接続テスト、キーの削除は、配信のCardにある。
 
+### 16.7 準備完了
+
+最後のCard「準備完了」（`QuickReadyCard`）で、配信に要る手順の準備ができているかを示す：
+
+- すべてできている：タイトル部分の右端にSuccess「準備OK」、本文に「配信の準備ができました。ライブ画面で配信を始めてください。」
+- できていないものがある：Warning「未完了」、本文に「まだ設定していない手順：STEP 1 アバター、STEP 5 配信」のように、できていない手順を順に挙げる（`QuickReadyCard.MissingSteps`）。
+- Button（Primary）「ライブ画面へ」で、ライブ画面（`live`）を開く。すべてできていなくても開ける：ライブ画面は、設定してあるもので配信できるため。ページで唯一のPrimaryのButton。
+
+### 16.8 文字列
+
 新しい文字列（下書き）：
 
 | Key | 日本語 | 英語 |
@@ -764,10 +810,29 @@ Card「配信」（`QuickStreamingCard`）。配信のCard（12章）と同じ�
 | `setup.page.quick` | クイック設定 | Quick settings |
 | `setup.quick.title` | アバター | Avatar |
 | `setup.quick.unavailable` | アバターとトラッキングは使用できません。 | Avatars and tracking are not available. |
+| `setup.quick.optional` | 任意 | Optional |
+| `setup.quick.add` | アバターを追加 | Add an avatar |
+| `setup.quick.add.help` | 新しいアバターを登録するページを開きます。 | Opens the page for registering a new avatar. |
+| `setup.quick.add.button` | アバターを追加 | Add an avatar |
 | `setup.quick.where` | アバターの表示先 | Show the avatar in |
 | `setup.quick.where.help` | アバターを表示する場所です。「デスクトップ」では、アプリの画面を隠し、アバターだけをデスクトップに表示します。配信と録画は継続します。アプリに戻るときは、アバターかアイコンを右クリックして「アプリの画面に戻る」を選択してください。 | Where the avatar is shown. Desktop hides the app's window and shows only the avatar on the desktop. Streaming and recording continue. To go back to the app, right-click the avatar or the icon and choose "Back to the app". |
 | `setup.quick.where.app` | アプリの画面 | App window |
 | `setup.quick.where.desktop` | デスクトップ | Desktop |
+| `setup.quick.motion.title` | 動かし方 | How it moves |
+| `setup.quick.motion.auto` | おまかせ | Automatic |
+| `setup.quick.hands` | 手も動かす | Move the hands |
+| `setup.quick.hands.help` | オフにすると、手は動きませんが、動作が軽くなります。 | Off leaves the hands still and makes the app lighter. |
+| `setup.quick.streaming.set` | 設定済み | Set |
+| `setup.quick.streaming.no-key` | キー未登録 | No stream key |
+| `setup.quick.streaming.no-url` | URL未設定 | No server URL |
+| `setup.quick.rendering.title` | 動作の軽さ | Lightness |
+| `setup.quick.ready.title` | 準備完了 | Ready |
+| `setup.quick.ready.ready` | 準備OK | Ready |
+| `setup.quick.ready.not-ready` | 未完了 | Not ready |
+| `setup.quick.ready.ready.text` | 配信の準備ができました。ライブ画面で配信を始めてください。 | You are ready to stream. Start it on the live screen. |
+| `setup.quick.ready.missing` | まだ設定していない手順：{steps} | Not set yet: {steps} |
+| `setup.quick.ready.separator` | 、 | ", "（カンマと空白） |
+| `setup.quick.ready.go` | ライブ画面へ | Go to the live screen |
 
 ## 17. おまかせモーションのCard
 

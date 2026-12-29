@@ -15,7 +15,7 @@ The Cards are divided into pages by subject, switched by Tabs at the top of the 
 
 | Page | Key | Cards |
 |---|---|---|
-| Quick settings | `setup.page.quick` | Avatar, game screen, microphone, streaming (chapter 16; without avatars and tracking, the line "Avatars and tracking are not available." in place of the first) |
+| Quick settings | `setup.page.quick` | The steps to start streaming: avatar, how it moves, game screen, microphone, streaming, lightness, then whether all is ready (chapter 16; without avatars and tracking, the line "Avatars and tracking are not available." in place of the first two) |
 | Video | `setup.page.video` | Capture (game screen, sub monitor) |
 | Audio | `setup.page.audio` | Audio (chapter 11; without audio, the line "Audio is not available."), BGM, sound effects (chapter 14), voice conversion (chapter 13) |
 | Avatar | `setup.page.avatar` | Four tabs of its own (below) |
@@ -216,7 +216,7 @@ Shape, color, and text are always combined (`design-system.md` 3.4).
 
 ## 7. Strings
 
-Keys are `setup.quick.*` for the quick settings avatar Card (the other quick settings Cards use their own Cards' keys), `setup.capture.*` for the capture Cards, `setup.tracking.*` for the tracking Card, `setup.avatar.*` for the avatar Card and the avatar registration Card (and the motions, now on their own tab: `setup.avatar.motions.*`, `setup.motions.*`), `setup.face.*` for the face tuning Card, and `setup.credits.*` for the credits Card. The texts are those in the tables of chapters 3–6, 8, and 9 (Japanese with the same meaning).
+Keys are `setup.quick.*` for what only the quick settings have (their other rows use their own Cards' keys), `setup.capture.*` for the capture Cards, `setup.tracking.*` for the tracking Card, `setup.avatar.*` for the avatar Card and the avatar registration Card (and the motions, now on their own tab: `setup.avatar.motions.*`, `setup.motions.*`), `setup.face.*` for the face tuning Card, and `setup.credits.*` for the credits Card. The texts are those in the tables of chapters 3–6, 8, and 9 (Japanese with the same meaning).
 
 ## 8. Credits and Licenses Card
 
@@ -716,18 +716,50 @@ The picture's place switches between "Placement" and "Stream" Tabs (`components.
 
 ## 16. Quick Settings
 
-The settings used most, on the first page of the settings screen (`setup.page.quick`) (user's request, 2026-12-26): the avatar, the game screen, the microphone, and where the stream goes. Each is the same setting as on its own page, shown from the same service, so a change on either shows on both. A Card whose service is not there is left out; its own page says why. The page starts with a Page Index, as the others do. The text is a draft awaiting the user's proofreading.
+The first page of the settings screen (`setup.page.quick`) gathers what is needed to start streaming, as numbered steps: setting them from the top is enough to stream (user's request, 2026-12-29; first gathered 2026-12-26). Each setting is the same as on its own page, shown from the same service, so a change on either shows on both. A step whose service is not there is left out, the following steps move up, and its own page says why. The page starts with a Page Index, as the others do. The text is a draft awaiting the user's proofreading.
 
-Card "Avatar":
+### 16.1 Steps
+
+Each step is a Card (`QuickStep`). Its title band has, from the left, the number "STEP n" (as on the Step Indicator, 3.26 of components.md: monospace, caption, Radius S, Surface 3 behind it; `common.step`), the title, "Optional" (Text 2, caption) for steps not needed to stream, and at the right the step's state (a Status Indicator: shape, color, and text together, never color alone). The numbers count the steps shown, so they have no gaps.
+
+| Step | Card | Needed to stream | State shown |
+|---|---|---|---|
+| 1 Avatar | `QuickAvatarCard` (16.2) | Yes | The avatar's state, as on the avatar Card (5.1) |
+| 2 How it moves | `QuickMotionCard` (16.3) | Yes | Automatic: Success, "Automatic". Tracking: the tracking state, as on the tracking Card (4.1) |
+| 3 Capture (game screen) | `QuickCaptureCard` (16.4) | No | The capture state, as on the capture Card (chapter 6) |
+| 4 Microphone | `QuickMicrophoneCard` (16.5) | Yes | The microphone's state, as on the audio Card (chapter 11) |
+| 5 Streaming | `QuickStreamingCard` (16.6) | Yes | Success "Set" when the key is registered and, for another server, its URL is an RTMP URL; otherwise Warning "No stream key" or "No server URL" |
+| 6 Lightness | The rendering Card (chapter 18), titled "Lightness" here | No | None |
+
+A step needed to stream is ready when its state is Success (`QuickStep.IsReady`): an avatar shown, tracking running and finding the person (or the automatic motion), the microphone on and not muted, and somewhere to stream. Optional steps are never listed as missing.
+
+### 16.2 Step "Avatar"
 
 | Row | Part | Content |
 |---|---|---|
-| Avatar to use | Dropdown | As "Avatar to use" on the avatar Card (chapter 5). Only when avatars are available |
+| Avatar to use | Dropdown | As "Avatar to use" on the avatar Card (chapter 5) |
+| Add an avatar | Button (Secondary) "Add an avatar" | Opens the avatar page's registration tab (5.5), where avatars are registered |
 | Show the avatar in | Segmented (App window, Desktop) | Desktop puts out the desktop mascot (desktop mascot detailed design), as "Show on the desktop" on its Card does. The app's window is minimized meanwhile, so leaving is "Back to the app" in the mascot's right-click menu, after which the choice is App window again; it stays App window when the mascot could not open, too. Desktop cannot be chosen until an avatar is shown, and the Segmented's tooltip says why ("Available once an avatar is shown."). Only on a PC that can show the mascot |
-| Avatar motion | Segmented (Tracking, Automatic) | As on the tracking Card (chapter 4). Only when avatars are available |
-| Track | Status Indicator and Switch | As "Track" on the tracking Card. Not shown with Automatic, which does not track. The tracking state (the Chip of 4.1) sits before the Switch, so waiting for a camera not chosen yet shows. Only when tracking is available |
 
-Card "Capture (game screen)" (`QuickCaptureCard`), as on its capture Card (chapter 3), with the state at the right of the title band and the problem's explanation first:
+Only when avatars are available.
+
+### 16.3 Step "How it moves"
+
+The tracking problem's explanation comes first, as on the tracking Card. The rows after the first are shown only while tracking moves the avatar, as the automatic motion runs without it (avatar detailed design 7.12).
+
+| Row | Part | Content |
+|---|---|---|
+| Avatar motion | Segmented (Tracking, Automatic) | As on the tracking Card (chapter 4). Only when avatars are available |
+| Camera | Dropdown | The tracking camera, as on the tracking Card |
+| Camera list | Button (Secondary) "Search again" | As on the tracking Card |
+| Track | Switch | As "Track" on the tracking Card |
+| Move the hands | Switch | The hands part of "Parts to use" on the tracking Card. Off leaves the hands still and makes the app lighter |
+
+Only when tracking or avatars are available; without tracking, only the first row.
+
+### 16.4 Step "Capture (game screen)"
+
+As on its capture Card (chapter 3), with the problem's explanation first:
 
 | Row | Part | Content |
 |---|---|---|
@@ -738,7 +770,9 @@ Card "Capture (game screen)" (`QuickCaptureCard`), as on its capture Card (chapt
 
 The preview, the flips, and the game's sound are on the capture Card.
 
-Card "Microphone" (`QuickMicrophoneCard`), as on the audio Card (chapter 11), with the state at the right of the title band and the problem's explanation first. Only when audio has a microphone:
+### 16.5 Step "Microphone"
+
+As on the audio Card (chapter 11), with the problem's explanation first. Only when audio has a microphone:
 
 | Row | Part | Content |
 |---|---|---|
@@ -747,7 +781,9 @@ Card "Microphone" (`QuickMicrophoneCard`), as on the audio Card (chapter 11), wi
 
 The volume, hearing it, noise removal, and the level are on the audio Card.
 
-Card "Streaming" (`QuickStreamingCard`), as on the streaming Card (chapter 12). While streaming none can change, and the Card says why:
+### 16.6 Step "Streaming"
+
+As on the streaming Card (chapter 12). While streaming none can change, and the Card says why:
 
 | Row | Part | Content |
 |---|---|---|
@@ -757,6 +793,16 @@ Card "Streaming" (`QuickStreamingCard`), as on the streaming Card (chapter 12). 
 
 The format, the bitrate, the connection test, and removing the key are on the streaming Card.
 
+### 16.7 Ready
+
+The last Card, "Ready" (`QuickReadyCard`), says whether the steps needed to stream are ready:
+
+- All ready: Success "Ready" at the right of the title band, and "You are ready to stream. Start it on the live screen."
+- Some not: Warning "Not ready", and "Not set yet: STEP 1 Avatar, STEP 5 Streaming" naming each step not ready, in order (`QuickReadyCard.MissingSteps`).
+- Button (Primary) "Go to the live screen" opens the live screen (`live`), whether or not all are ready: the live screen can still stream with what is set. It is the page's only Primary button.
+
+### 16.8 Strings
+
 New strings (draft):
 
 | Key | Japanese | English |
@@ -764,10 +810,29 @@ New strings (draft):
 | `setup.page.quick` | クイック設定 | Quick settings |
 | `setup.quick.title` | アバター | Avatar |
 | `setup.quick.unavailable` | アバターとトラッキングは使用できません。 | Avatars and tracking are not available. |
+| `setup.quick.optional` | 任意 | Optional |
+| `setup.quick.add` | アバターを追加 | Add an avatar |
+| `setup.quick.add.help` | 新しいアバターを登録するページを開きます。 | Opens the page for registering a new avatar. |
+| `setup.quick.add.button` | アバターを追加 | Add an avatar |
 | `setup.quick.where` | アバターの表示先 | Show the avatar in |
 | `setup.quick.where.help` | アバターを表示する場所です。「デスクトップ」では、アプリの画面を隠し、アバターだけをデスクトップに表示します。配信と録画は継続します。アプリに戻るときは、アバターかアイコンを右クリックして「アプリの画面に戻る」を選択してください。 | Where the avatar is shown. Desktop hides the app's window and shows only the avatar on the desktop. Streaming and recording continue. To go back to the app, right-click the avatar or the icon and choose "Back to the app". |
 | `setup.quick.where.app` | アプリの画面 | App window |
 | `setup.quick.where.desktop` | デスクトップ | Desktop |
+| `setup.quick.motion.title` | 動かし方 | How it moves |
+| `setup.quick.motion.auto` | おまかせ | Automatic |
+| `setup.quick.hands` | 手も動かす | Move the hands |
+| `setup.quick.hands.help` | オフにすると、手は動きませんが、動作が軽くなります。 | Off leaves the hands still and makes the app lighter. |
+| `setup.quick.streaming.set` | 設定済み | Set |
+| `setup.quick.streaming.no-key` | キー未登録 | No stream key |
+| `setup.quick.streaming.no-url` | URL未設定 | No server URL |
+| `setup.quick.rendering.title` | 動作の軽さ | Lightness |
+| `setup.quick.ready.title` | 準備完了 | Ready |
+| `setup.quick.ready.ready` | 準備OK | Ready |
+| `setup.quick.ready.not-ready` | 未完了 | Not ready |
+| `setup.quick.ready.ready.text` | 配信の準備ができました。ライブ画面で配信を始めてください。 | You are ready to stream. Start it on the live screen. |
+| `setup.quick.ready.missing` | まだ設定していない手順：{steps} | Not set yet: {steps} |
+| `setup.quick.ready.separator` | 、 | ", " (a comma and a space) |
+| `setup.quick.ready.go` | ライブ画面へ | Go to the live screen |
 
 ## 17. Automatic Motions Card
 
