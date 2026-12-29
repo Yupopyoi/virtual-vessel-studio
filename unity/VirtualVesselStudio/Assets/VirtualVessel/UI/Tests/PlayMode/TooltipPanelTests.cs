@@ -95,6 +95,59 @@ namespace VirtualVessel.UI.Tests
             tooltips.Dispose();
         }
 
+        [UnityTest]
+        public IEnumerator ALongTooltip_SpreadsItsTextOverItsLines()
+        {
+            var tooltips = new TooltipService();
+            tooltips.Attach(_scope);
+            // As tooltip.uss lays it out; this panel has no style sheets.
+            tooltips.Element.style.position = Position.Absolute;
+            tooltips.Element.style.flexDirection = FlexDirection.Row;
+            tooltips.Element.style.maxWidth = 260f;
+            tooltips.Element.Q<Label>().style.whiteSpace = WhiteSpace.Normal;
+            var probe = new Label();
+            _scope.Add(probe);
+            yield return null;
+            float character = probe.MeasureTextSize("あ", 0f, VisualElement.MeasureMode.Undefined, 0f, VisualElement.MeasureMode.Undefined).x;
+            if (character <= 0f)
+            {
+                Assert.Ignore("No font to measure with on this panel.");
+            }
+
+            // One character more than a line holds: unbalanced, it would sit alone on the second line.
+            string text = new string('あ', (int)(260f / character) + 1);
+            var scope = new UiServicesScope(new UiServices(new Localizer(new[] { Table("ja", ("test.long", text)) }, "ja", null), null, null));
+            var source = new Source("test.long");
+            scope.Add(source);
+            _scope.Add(scope);
+            yield return null;
+
+            tooltips.Show(source);
+            yield return null;
+            yield return null;
+            Label label = tooltips.Element.Q<Label>();
+            Assert.That(tooltips.Element.resolvedStyle.visibility, Is.EqualTo(Visibility.Visible), "Placed after it was narrowed.");
+            Assert.That(label.layout.width, Is.LessThan(200f), "About half the width, so both lines are alike.");
+            Assert.That(tooltips.Element.layout.width, Is.LessThan(200f), "The box narrows with it.");
+            float line = label.MeasureTextSize("あ", 0f, VisualElement.MeasureMode.Undefined, 0f, VisualElement.MeasureMode.Undefined).y;
+            Assert.That(label.layout.height, Is.LessThan(line * 2.5f), "Still two lines.");
+            tooltips.Dispose();
+        }
+
+        private sealed class Source : VisualElement, ITooltipSource
+        {
+            public Source(string key)
+            {
+                CurrentTooltipKey = key;
+                style.width = 20f;
+                style.height = 20f;
+            }
+
+            public string CurrentTooltipKey { get; }
+
+            public string Shortcut => null;
+        }
+
         private static StringTable Table(string locale, params (string Key, string Value)[] strings)
         {
             var map = new Dictionary<string, string>();

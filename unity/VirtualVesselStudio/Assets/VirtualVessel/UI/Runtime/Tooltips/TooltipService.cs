@@ -133,12 +133,38 @@ namespace VirtualVessel.UI.Tooltips
             _shortcut.Keys = tooltip.Shortcut;
             _shortcut.style.display = string.IsNullOrEmpty(tooltip.Shortcut) ? DisplayStyle.None : DisplayStyle.Flex;
             _shownFor = source;
+            _text.style.width = StyleKeyword.Null;
+            Balance(!string.IsNullOrEmpty(tooltip.Shortcut));
 
             // Shown invisibly first so that its size is known before it is placed.
             _tooltip.style.visibility = Visibility.Hidden;
             _tooltip.style.display = DisplayStyle.Flex;
             _tooltip.BringToFront();
+
             Position();
+        }
+
+        /// <summary>
+        /// Narrows the text so that its lines come out alike (<see cref="TextBalance"/>), from the widest the
+        /// tooltip may be; known from its style before any layout. A tooltip with a shortcut stays as it is.
+        /// </summary>
+        private void Balance(bool hasShortcut)
+        {
+            IResolvedStyle box = _tooltip.resolvedStyle;
+            float most = box.maxWidth.keyword == StyleKeyword.Undefined ? box.maxWidth.value : float.NaN;
+            float room = most - box.paddingLeft - box.paddingRight - box.borderLeftWidth - box.borderRightWidth;
+            if (hasShortcut || float.IsNaN(room) || room <= 1f)
+            {
+                return;
+            }
+
+            float HeightAt(float width) => _text.MeasureTextSize(_text.text, width, VisualElement.MeasureMode.AtMost, 0f, VisualElement.MeasureMode.Undefined).y;
+            float line = _text.MeasureTextSize("あ", 0f, VisualElement.MeasureMode.Undefined, 0f, VisualElement.MeasureMode.Undefined).y;
+            float balanced = TextBalance.Width(HeightAt, room, line);
+            if (balanced < room - 1f)
+            {
+                _text.style.width = Mathf.Ceil(balanced) + 1f;
+            }
         }
 
         public void Hide()
