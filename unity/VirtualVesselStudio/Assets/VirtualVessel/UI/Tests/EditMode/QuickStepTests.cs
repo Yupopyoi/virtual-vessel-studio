@@ -23,6 +23,23 @@ namespace VirtualVessel.UI.Tests
         }
 
         [Test]
+        public void EveryStepStreamingGoesOnWithout_SaysOptional()
+        {
+            Assert.That(QuickStep.ShowsOptional(QuickStepNeed.Required), Is.False);
+            Assert.That(QuickStep.ShowsOptional(QuickStepNeed.Recommended), Is.True, "The microphone too (user's request, 2026-12-29).");
+            Assert.That(QuickStep.ShowsOptional(QuickStepNeed.Optional), Is.True);
+        }
+
+        [Test]
+        public void TheKeyButton_ChangesTheKey_OnceOneIsRegistered()
+        {
+            Assert.That(StreamingCard.KeyButtonOf(false), Is.EqualTo(StreamingCardStrings.KeyRegister));
+            Assert.That(StreamingCard.KeyButtonOf(true), Is.EqualTo(StreamingCardStrings.KeyChange));
+            Assert.That(StreamingCard.KeyDialogOf(true).Title, Is.EqualTo(StreamingCardStrings.KeyChangeTitle));
+            Assert.That(StreamingCard.KeyDialogOf(false).Confirm, Is.EqualTo(StreamingCardStrings.KeyDialogConfirm));
+        }
+
+        [Test]
         public void TheStepsNotReady_AreThoseOfTheNeedAsked_InOrder()
         {
             var steps = new List<(QuickStepNeed Need, bool Ready)>

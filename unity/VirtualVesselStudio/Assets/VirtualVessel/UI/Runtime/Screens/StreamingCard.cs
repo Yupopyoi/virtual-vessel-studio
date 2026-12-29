@@ -38,6 +38,10 @@ namespace VirtualVessel.UI.Screens
         public const string KeyDialogBody = "setup.streaming.key.dialog.body";
         public const string KeyDialogField = "setup.streaming.key.dialog.field";
         public const string KeyDialogConfirm = "setup.streaming.key.dialog.confirm";
+        public const string KeyChange = "setup.streaming.key.change";
+        public const string KeyChangeTitle = "setup.streaming.key.change.title";
+        public const string KeyChangeBody = "setup.streaming.key.change.body";
+        public const string KeyChangeConfirm = "setup.streaming.key.change.confirm";
         public const string KeyFailed = "setup.streaming.key.failed";
         public const string KeyRemoveTitle = "setup.streaming.key.remove.title";
         public const string KeyRemoveBody = "setup.streaming.key.remove.body";
@@ -217,6 +221,23 @@ namespace VirtualVessel.UI.Screens
         /// streaming Card or the quick settings (setup.md 16): null when nothing was entered (or there are no
         /// dialogs), otherwise whether it was registered. The key is never kept or shown here.
         /// </summary>
+        /// <summary>
+        /// The key button's text: "Change…" once a key is registered, as registering again replaces it (user's
+        /// question, 2026-12-29), otherwise "Register…". Pure.
+        /// </summary>
+        public static string KeyButtonOf(bool registered)
+        {
+            return registered ? StreamingCardStrings.KeyChange : StreamingCardStrings.KeyRegister;
+        }
+
+        /// <summary>The key dialog's title, text, and button: changing says the key in use is replaced. Pure.</summary>
+        public static (string Title, string Body, string Confirm) KeyDialogOf(bool registered)
+        {
+            return registered
+                ? (StreamingCardStrings.KeyChangeTitle, StreamingCardStrings.KeyChangeBody, StreamingCardStrings.KeyChangeConfirm)
+                : (StreamingCardStrings.KeyDialogTitle, StreamingCardStrings.KeyDialogBody, StreamingCardStrings.KeyDialogConfirm);
+        }
+
         public static async Task<bool?> RegisterKeyAsync(IStreamingService streaming, IDialogService dialogs, CancellationToken cancellationToken)
         {
             if (dialogs == null)
@@ -224,12 +245,8 @@ namespace VirtualVessel.UI.Screens
                 return null;
             }
 
-            string key = await dialogs.AskSecretAsync(
-                StreamingCardStrings.KeyDialogTitle,
-                StreamingCardStrings.KeyDialogBody,
-                StreamingCardStrings.KeyDialogField,
-                StreamingCardStrings.KeyDialogConfirm,
-                cancellationToken);
+            (string title, string body, string confirm) = KeyDialogOf(streaming.Options.Value.KeyRegistered);
+            string key = await dialogs.AskSecretAsync(title, body, StreamingCardStrings.KeyDialogField, confirm, cancellationToken);
             if (string.IsNullOrWhiteSpace(key))
             {
                 return null;
@@ -264,6 +281,7 @@ namespace VirtualVessel.UI.Screens
         {
             bool registered = _streaming.Options.Value.KeyRegistered;
             _keyText.Key = failureKey ?? (registered ? StreamingCardStrings.KeyRegistered : StreamingCardStrings.KeyNotRegistered);
+            RegisterButton.TextKey = KeyButtonOf(registered);
             RemoveButton.style.display = registered ? DisplayStyle.Flex : DisplayStyle.None;
         }
 

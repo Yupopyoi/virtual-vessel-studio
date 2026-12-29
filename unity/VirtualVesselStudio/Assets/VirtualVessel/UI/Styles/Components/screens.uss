@@ -568,7 +568,8 @@
 /* S between the buttons (user's report, 2026-11-22: they touched). USS has no :first-child, and a rule using it reached
    every button, so each button gets the space above it and the column is pulled up by the same amount. The buttons are
    named by their class: a rule with the universal selector (*) did not reach them. */
-.vv-avatar-registration .vv-avatar-registration__register-buttons {
+.vv-avatar-registration .vv-avatar-registration__register-buttons,
+.vv-quick-avatar .vv-avatar-registration__register-buttons {
     /* -S: USS has no calc(). */
     margin-top: -8px;
 }
@@ -795,21 +796,22 @@
     margin-right: var(--vv-space-m);
 }
 
-/* The number and "Optional" of a quick settings step (setup.md 16.1): as the Step Indicator's number (components.md 3.26). */
+/* The number and "Optional" of a quick settings step (setup.md 16.1): as the Step Indicator's number (components.md 3.26),
+   13px like the Card's title, as 11px was too small to read at a glance (user's request, 2026-12-29). */
 .vv-quick-step__number {
-    height: 20px;
+    height: 22px;
     padding: 0 8px;
     margin-right: var(--vv-space-s);
     border-radius: var(--vv-radius-s);
     background-color: var(--vv-color-surface-3);
     color: var(--vv-color-text);
-    font-size: 11px;
+    font-size: 13px;
     -unity-text-align: middle-center;
 }
 
 .vv-quick-step__optional {
     margin-left: var(--vv-space-s);
-    font-size: 11px;
+    font-size: 13px;
     color: var(--vv-color-text-2);
 }
 

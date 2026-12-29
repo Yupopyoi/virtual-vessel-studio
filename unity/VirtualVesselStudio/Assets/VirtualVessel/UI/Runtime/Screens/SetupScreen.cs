@@ -100,7 +100,7 @@ namespace VirtualVessel.UI.Screens
             // The game screen's device is chosen on its Card and in the quick settings, each showing the other's choice.
             ICaptureDeviceSource game = services.Captures?.Sources.FirstOrDefault(source => source.Kind == CaptureSourceKind.GameCapture) as ICaptureDeviceSource;
             CaptureDeviceChoice gameChoice = game == null ? null : new CaptureDeviceChoice(game, offersWindows: true, EmptyChoiceKey(game), GameSound(services.Audio));
-            FillQuick(_pages[QuickPage], services, avatarOperations, game, gameChoice, () => Open(IdOf(AvatarPage, AvatarRegistrationTab)), openLive);
+            FillQuick(_pages[QuickPage], services, avatarOperations, game, gameChoice, openLive);
             FillVideo(_pages[VideoPage], services, gameChoice);
             FillAudio(_pages[AudioPage], services, _pages[VideoPage].Q<GameAudioRow>() != null);
             FillAvatar(_avatarTabs[AvatarInUseTab], services, viewPreferences, avatarOperations);
@@ -151,7 +151,7 @@ namespace VirtualVessel.UI.Screens
         // The steps to start streaming, each also on its own page (user's request, 2026-12-29): set from the top,
         // they are enough to stream. A service that is not there leaves its step out, and the steps after it
         // move up; its own page says why.
-        private static void FillQuick(VisualElement page, ScreenServices services, AvatarOperations avatarOperations, ICaptureDeviceSource game, CaptureDeviceChoice gameChoice, Action openRegistration, Action openLive)
+        private static void FillQuick(VisualElement page, ScreenServices services, AvatarOperations avatarOperations, ICaptureDeviceSource game, CaptureDeviceChoice gameChoice, Action openLive)
         {
             var steps = new List<QuickStep>();
             void AddStep(VisualElement card, QuickStep step)
@@ -168,11 +168,11 @@ namespace VirtualVessel.UI.Screens
 
             if (services.Avatars != null)
             {
-                var avatar = new QuickAvatarCard(services.Avatars, openRegistration, avatarOperations);
+                var avatar = new QuickAvatarCard(services.Avatars, services.FileDialog, services.SampleAvatar, avatarOperations);
                 AddStep(avatar, avatar.Step);
             }
 
-            if (services.Avatars != null || services.Tracking != null)
+            if (services.Tracking != null)
             {
                 ICaptureDeviceSource camera = services.Captures?.Find(CaptureService.TrackingCameraId) as ICaptureDeviceSource;
                 var motion = new QuickMotionCard(services.Avatars, services.Tracking, camera);

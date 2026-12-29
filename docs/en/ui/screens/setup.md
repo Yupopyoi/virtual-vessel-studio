@@ -371,7 +371,7 @@ Under a row, only when there is a problem, what happened and what to do; when mi
 
 ## 12. The Streaming Card
 
-`IStreamingService` (Streaming) is shown directly (`StreamingCard`). The rows and their behavior are in the streaming detailed design 18.2. The stream key's value is never shown, and the dialog that registers it uses a masked field. While streaming no row can change, and the Card says why.
+`IStreamingService` (Streaming) is shown directly (`StreamingCard`). The rows and their behavior are in the streaming detailed design 18.2. The stream key's value is never shown, and the dialog that registers it uses a masked field. Once a key is registered, "Register…" reads "Change…" and the dialog "Change the stream key", saying the key in use is replaced: registering again replaces the saved key with the new one (user's question, 2026-12-29; the "Change" texts are drafts for the user to proofread). While streaming no row can change, and the Card says why.
 
 | Key | 日本語 | English |
 |---|---|---|
@@ -397,6 +397,10 @@ Under a row, only when there is a problem, what happened and what to do; when mi
 | `setup.streaming.key.dialog.body` | YouTube Studioのストリームキーを入力してください。 | Enter the stream key from YouTube Studio. |
 | `setup.streaming.key.dialog.field` | ストリームキー | Stream key |
 | `setup.streaming.key.dialog.confirm` | 登録 | Register |
+| `setup.streaming.key.change` | 変更… | Change… |
+| `setup.streaming.key.change.title` | ストリームキーの変更 | Change the stream key |
+| `setup.streaming.key.change.body` | 新しいストリームキーを入力してください。今登録しているキーと置き換わります。 | Enter the new stream key. It replaces the key registered now. |
+| `setup.streaming.key.change.confirm` | 変更 | Change |
 | `setup.streaming.key.failed` | 登録できませんでした。もう一度試してください。 | It could not be registered. Please try again. |
 | `setup.streaming.key.remove.title` | ストリームキーを削除しますか？ | Remove the stream key? |
 | `setup.streaming.key.remove.body` | 配信するには、もう一度登録が必要です。 | You will need to register it again to stream. |
@@ -718,7 +722,7 @@ The first page of the settings screen (`setup.page.quick`) gathers what is neede
 
 ### 16.1 Steps
 
-Each step is a Card (`QuickStep`). Its title band has, from the left, the number "STEP n" (as on the Step Indicator, 3.26 of components.md: monospace, caption, Radius S, Surface 3 behind it; `common.step`), the title, "Optional" (Text 2, caption) for steps not needed to stream, and at the right the step's state (a Status Indicator: shape, color, and text together, never color alone). The numbers count the steps shown, so they have no gaps.
+Each step is a Card (`QuickStep`). Its title band has, from the left, the number "STEP n" (as on the Step Indicator, 3.26 of components.md: monospace, 13px, Radius S, Surface 3 behind it; `common.step`), the title, "Optional" (Text 2, 13px: 11px was too small; user's request, 2026-12-29) for steps streaming goes on without (optional and recommended), and at the right the step's state (a Status Indicator: shape, color, and text together, never color alone). The numbers count the steps shown, so they have no gaps.
 
 | Step | Card | Needed to stream | State shown |
 |---|---|---|---|
@@ -729,30 +733,30 @@ Each step is a Card (`QuickStep`). Its title band has, from the left, the number
 | 5 Streaming | `QuickStreamingCard` (16.6) | Yes | Success "Set" when the key is registered and, for another server, its URL is an RTMP URL; otherwise Warning "No stream key" or "No server URL" |
 | 6 Lightness | The rendering Card (chapter 18), titled "Lightness" here | No (optional) | None |
 
-How much a step is needed (`QuickStepNeed`) is one of three: required, recommended, or optional. A step is ready when its state is Success (`QuickStep.IsReady`): an avatar shown, tracking running and finding the person (or the automatic motion), the microphone on and not muted, and somewhere to stream. A required step not ready makes it "Not ready". A recommended step not ready does not stop streaming, but the ready Card names it (streaming without a microphone is only warned about; user's request, 2026-12-29). An optional step says "Optional" in its title band and is never listed as missing.
+How much a step is needed (`QuickStepNeed`) is one of three: required, recommended, or optional. A step is ready when its state is Success (`QuickStep.IsReady`): an avatar shown, tracking running and finding the person (or the automatic motion), the microphone on and not muted, and somewhere to stream. A required step not ready makes it "Not ready". A recommended step not ready does not stop streaming, so it says "Optional" in its title band, but the ready Card names it (streaming without a microphone is only warned about; user's request, 2026-12-29). An optional step says "Optional" too and is never listed as missing.
 
 ### 16.2 Step "Avatar"
 
 | Row | Part | Content |
 |---|---|---|
-| Add an avatar | Button (Secondary) "Add an avatar" | Opens the avatar page's registration tab (5.5), where avatars are registered. First, as it is what a new user does first |
+| Add an avatar | Button (Secondary) "Register an avatar…", Button (Secondary) "Use the sample avatar" (`AvatarRegistering`) | Registers here, with the same buttons and confirmation as "Register" on the registration tab (5.5), without moving to another page (user's request, 2026-12-29). The file button is Secondary, as the page's one Primary is "Go to the live screen". As on the registration tab, the avatar registered becomes the one in use only when none is (user's decision, 2026-12-29). First, as it is what a new user does first |
 | Avatar to use | Dropdown | As "Avatar to use" on the avatar Card (chapter 5) |
 
 Only when avatars are available. Where the avatar is shown (the desktop mascot) does not change the stream, so it is not here, only on the avatar page's desktop mascot tab (user's request, 2026-12-29).
 
 ### 16.3 Step "How it moves"
 
-The tracking problem's explanation comes first, as on the tracking Card. The rows after the first are shown only while tracking moves the avatar, as the automatic motion runs without it (avatar detailed design 7.12).
+The tracking problem's explanation comes first, as on the tracking Card. What moves the avatar (tracking or automatic) is not chosen here but on the tracking Card (chapter 4) (user's request, 2026-12-29). While the automatic motion is chosen, the state says "Automatic" and no rows are shown, as it runs without tracking (avatar detailed design 7.12).
 
 | Row | Part | Content |
 |---|---|---|
-| Avatar motion | Segmented (Tracking, Automatic) | As on the tracking Card (chapter 4). Only when avatars are available |
 | Camera | Dropdown, with Button (Secondary) "Search again" beside it | The tracking camera, as on the tracking Card |
 | Track | Switch | As "Track" on the tracking Card |
 | Move the hands and fingers | Switch | The hands part of "Parts to use" on the tracking Card. Off leaves the hands and fingers still and makes the app lighter |
-| Check it works | Folding Card (Alternate), open at first | The camera's picture with the points and bones found, and what each part tracks (`TrackingPreview`, the tracking Card's own part), to see at once that the camera and tracking work, then fold it away (user's request, 2026-12-29) |
+| Mirror | Switch | As "Mirror" on the tracking Card (user's request, 2026-12-29) |
+| Check it works | Folding Card (Alternate), folded at first | The camera's picture with the points and bones found, and what each part tracks (`TrackingPreview`, the tracking Card's own part), opened to see that the camera and tracking work (user's request, 2026-12-29) |
 
-Only when tracking or avatars are available; without tracking, only the first row. Without the camera, neither the camera nor the check.
+Only when tracking is available. Without the camera, neither the camera nor the check.
 
 ### 16.4 Step "Capture (game screen)"
 
@@ -775,7 +779,7 @@ As on the audio Card (chapter 11), with the problem's explanation first. Only wh
 | Device | Dropdown | "None" first, then the input devices; one chosen but not connected stays listed |
 | Mute | Switch | As on the audio Card |
 
-The volume, hearing it, noise removal, and the level are on the audio Card. The step is recommended (16.1): streaming goes on without a microphone, and the ready Card names it.
+The volume, hearing it, noise removal, and the level are on the audio Card. The step is recommended (16.1): streaming goes on without a microphone, so it says "Optional", and the ready Card names it.
 
 ### 16.6 Step "Streaming"
 
@@ -785,7 +789,7 @@ As on the streaming Card (chapter 12). While streaming none can change, and the 
 |---|---|---|
 | Destination | Segmented (YouTube, Other server) | As on the streaming Card |
 | Server URL | Text input | Only for another server: YouTube's is already set. As on the streaming Card, with what is wrong with the URL and the warning that rtmp:// is not encrypted (`StreamUrlRow`) |
-| Stream key | "Registered" or "Not registered", Buttons "Register…" and "Remove" | The same masked dialog as on the streaming Card; the key's value is never shown. "Remove" shows only while a key is registered, and removes it after the streaming Card's confirmation dialog (user's request, 2026-12-29) |
+| Stream key | "Registered" or "Not registered", Buttons "Register…" ("Change…" once registered) and "Remove" | The same masked dialog as on the streaming Card; the key's value is never shown. "Remove" shows only while a key is registered, and removes it after the streaming Card's confirmation dialog (user's request, 2026-12-29) |
 
 The format, the bitrate, and the connection test are on the streaming Card.
 
@@ -809,8 +813,6 @@ New strings:
 | `setup.quick.unavailable` | アバターとトラッキングは使用できません。 | Avatars and tracking are not available. |
 | `setup.quick.optional` | 任意 | Optional |
 | `setup.quick.add` | アバターを追加 | Add an avatar |
-| `setup.quick.add.help` | 新しいアバターを登録するページを開きます。 | Opens the page for registering a new avatar. |
-| `setup.quick.add.button` | アバターを追加 | Add an avatar |
 | `setup.quick.motion.title` | 動かし方 | How it moves |
 | `setup.quick.motion.auto` | おまかせ | Automatic |
 | `setup.quick.hands` | 手指も動作させる | Move the hands and fingers |

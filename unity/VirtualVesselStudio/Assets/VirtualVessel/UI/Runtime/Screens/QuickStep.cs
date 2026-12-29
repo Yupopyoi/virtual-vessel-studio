@@ -12,7 +12,7 @@ namespace VirtualVessel.UI.Screens
         /// <summary>Streaming waits for it: the ready Card says it is not ready.</summary>
         Required,
 
-        /// <summary>Streaming goes on without it, and the ready Card warns (the microphone, user's request, 2026-12-29).</summary>
+        /// <summary>Marked "Optional" as streaming goes on without it, but the ready Card names it (the microphone, user's request, 2026-12-29).</summary>
         Recommended,
 
         /// <summary>Marked "Optional" and never named by the ready Card.</summary>
@@ -21,7 +21,7 @@ namespace VirtualVessel.UI.Screens
 
     /// <summary>
     /// One numbered step of the quick settings (setup.md 16.1): it puts "STEP n" before its Card's title, says
-    /// "Optional" after it for an optional step, and tells the ready Card when its state changes.
+    /// "Optional" after it for a step streaming goes on without, and tells the ready Card when its state changes.
     /// </summary>
     public sealed class QuickStep
     {
@@ -44,7 +44,7 @@ namespace VirtualVessel.UI.Screens
             _number.AddToClassList(NumberClass);
             _number.AddToClassList("vv-mono");
             card.Header.Insert(1, _number);
-            if (need == QuickStepNeed.Optional)
+            if (ShowsOptional(need))
             {
                 Label optional = Ui.Text(QuickSettingsStrings.Optional, OptionalClass);
                 card.Header.Insert(3, optional);
@@ -63,6 +63,12 @@ namespace VirtualVessel.UI.Screens
         public StatusChip Status { get; }
 
         public QuickStepNeed Need { get; }
+
+        /// <summary>Whether the title band says "Optional": for every step streaming goes on without. Pure.</summary>
+        public static bool ShowsOptional(QuickStepNeed need)
+        {
+            return need != QuickStepNeed.Required;
+        }
 
         /// <summary>The step's place among those shown, from 0; shown as "STEP 1" for 0.</summary>
         public int Index

@@ -252,7 +252,7 @@ A "Streaming" Card:
 |---|---|
 | Destination | Segmented: YouTube, Another RTMP(S) server |
 | Server URL | For YouTube, the default URL (can be changed); otherwise entered. With `rtmp://`, a warning that it is not encrypted |
-| Stream key | "Registered" or "Not registered". "Register…" opens a dialog with a masked field to paste it into; "Remove". The key's value is never shown |
+| Stream key | "Registered" or "Not registered". "Register…" opens a dialog with a masked field to paste it into ("Change…" once registered, which replaces the saved key); "Remove". The key's value is never shown |
 | Format | Segmented: AV1, H.264 (one the destination or the GPU does not support cannot be chosen) |
 | Video bitrate | Slider, 2 to 12 Mbit/s, with the destination's recommendation in the description |
 | Connection test | Button: connects to the server and checks up to RTMP `connect` (no `publish`, so no stream starts) |

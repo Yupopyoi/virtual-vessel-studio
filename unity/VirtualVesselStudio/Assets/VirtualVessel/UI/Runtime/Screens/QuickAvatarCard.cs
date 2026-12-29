@@ -6,6 +6,7 @@ using UnityEngine.UIElements;
 using VirtualVessel.Avatar;
 using VirtualVessel.UI.Binding;
 using VirtualVessel.UI.Controls;
+using VirtualVessel.UI.Dialogs;
 using VirtualVessel.UI.Localization;
 
 namespace VirtualVessel.UI.Screens
@@ -18,8 +19,6 @@ namespace VirtualVessel.UI.Screens
         public const string Unavailable = "setup.quick.unavailable";
         public const string Optional = "setup.quick.optional";
         public const string Add = "setup.quick.add";
-        public const string AddHelp = "setup.quick.add.help";
-        public const string AddButton = "setup.quick.add.button";
         public const string MotionTitle = "setup.quick.motion.title";
         public const string MotionAuto = "setup.quick.motion.auto";
         public const string Hands = "setup.quick.hands";
@@ -40,8 +39,9 @@ namespace VirtualVessel.UI.Screens
     }
 
     /// <summary>
-    /// Step "Avatar" of the quick settings (setup.md 16.2): a way to the registration tab to add an avatar,
-    /// first as it is what a new user does first, and the avatar to use, the same setting as on the avatar page.
+    /// Step "Avatar" of the quick settings (setup.md 16.2): adding an avatar from a file or the sample, as on the
+    /// registration tab, first as it is what a new user does first, and the avatar to use, the same setting as on
+    /// the avatar page.
     /// Where it is shown is left to the desktop mascot's tab, as it does not change the stream.
     /// </summary>
     public sealed class QuickAvatarCard : VisualElement
@@ -50,14 +50,16 @@ namespace VirtualVessel.UI.Screens
 
         private readonly IAvatarService _avatars;
         private readonly AvatarOperations _operations;
+        private readonly AvatarRegistering _registering;
         private readonly KeyedText _problemText;
         private readonly Label _problem;
         private UiServices _services;
 
         /// <param name="avatars">The avatars.</param>
-        /// <param name="openRegistration">Opens the avatar registration tab; null leaves out adding an avatar.</param>
+        /// <param name="files">The file screen; null disables adding a model file.</param>
+        /// <param name="sample">The sample model shipped with the application; null hides "Use the sample avatar".</param>
         /// <param name="operations">Runs avatar operations one at a time with the screen's other Cards; null for this Card's own.</param>
-        public QuickAvatarCard(IAvatarService avatars, Action openRegistration = null, AvatarOperations operations = null)
+        public QuickAvatarCard(IAvatarService avatars, IFileDialog files = null, string sample = null, AvatarOperations operations = null)
         {
             _avatars = avatars ?? throw new ArgumentNullException(nameof(avatars));
             _operations = operations ?? new AvatarOperations();
@@ -78,12 +80,10 @@ namespace VirtualVessel.UI.Screens
             });
             card.Add(_problem);
 
-            if (openRegistration != null)
-            {
-                AddButton = Ui.Button(QuickSettingsStrings.AddButton);
-                AddButton.clicked += openRegistration;
-                card.Add(Ui.ControlRow(QuickSettingsStrings.Add, AddButton, helpKey: QuickSettingsStrings.AddHelp));
-            }
+            // Added here, as on the registration tab, rather than on another page (user's request, 2026-12-29). The
+            // file button is Secondary: the page's one Primary is "Go to the live screen".
+            _registering = new AvatarRegistering(avatars, files, sample, _operations, ButtonVariant.Secondary);
+            card.Add(Ui.ControlRow(QuickSettingsStrings.Add, _registering.Buttons, helpKey: AvatarStrings.RegisterHelp));
 
             Choice = Ui.Select(null);
             Choice.RegisterValueChangedCallback(evt => _ = SelectAsync(string.IsNullOrEmpty(evt.newValue) ? null : evt.newValue));
@@ -102,12 +102,16 @@ namespace VirtualVessel.UI.Screens
         /// <summary>The avatar to use.</summary>
         public SelectField Choice { get; }
 
-        /// <summary>Opens the registration tab; absent without a way there.</summary>
-        public ActionButton AddButton { get; }
+        /// <summary>Registers a model file, as on the registration tab.</summary>
+        public ActionButton FileButton => _registering.FileButton;
+
+        /// <summary>Registers the shipped sample; hidden without one.</summary>
+        public ActionButton SampleButton => _registering.SampleButton;
 
         private IDisposable Attach(UiServices services)
         {
             _services = services;
+            _registering.Attach(services);
             var subscriptions = new List<IDisposable>
             {
                 _avatars.Avatars.Subscribe(_ => Show()),
@@ -129,6 +133,7 @@ namespace VirtualVessel.UI.Screens
             Choice.SetChoices(AvatarCard.Choices(_avatars.Avatars.Value));
             Choice.SetValueWithoutNotify(_avatars.CurrentAvatarId.Value ?? string.Empty);
             Choice.SetEnabled(!_operations.Busy);
+            _registering.Show();
 
             Step.Notify();
         }

@@ -138,6 +138,7 @@ namespace VirtualVessel.UI.Screens
         {
             bool registered = _streaming.Options.Value.KeyRegistered;
             _keyText.Key = failureKey ?? (registered ? StreamingCardStrings.KeyRegistered : StreamingCardStrings.KeyNotRegistered);
+            RegisterButton.TextKey = StreamingCard.KeyButtonOf(registered);
             RemoveButton.style.display = registered ? DisplayStyle.Flex : DisplayStyle.None;
         }
 

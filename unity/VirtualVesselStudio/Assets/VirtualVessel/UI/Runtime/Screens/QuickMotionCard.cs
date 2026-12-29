@@ -11,9 +11,10 @@ using VirtualVessel.UI.Localization;
 namespace VirtualVessel.UI.Screens
 {
     /// <summary>
-    /// Step "How it moves" of the quick settings (setup.md 16.3): tracking or the automatic motion, and for
-    /// tracking its camera, whether it runs, whether the hands move, and the camera image with the tracked
-    /// points. Each is the same setting as on the tracking Card, shown from the same service.
+    /// Step "How it moves" of the quick settings (setup.md 16.3): tracking's camera, whether it runs, whether the
+    /// hands move, mirroring, and the camera image with the tracked points. Each is the same setting as on the
+    /// tracking Card, shown from the same service. The choice of the automatic motion is left to the tracking Card
+    /// (user's request, 2026-12-29); while it moves the avatar, the step says so and offers nothing.
     /// </summary>
     public sealed class QuickMotionCard : VisualElement
     {
@@ -26,19 +27,14 @@ namespace VirtualVessel.UI.Screens
         private readonly Label _problem;
         private readonly List<VisualElement> _trackingRows = new List<VisualElement>();
 
-        /// <param name="avatars">The avatars; null leaves out the choice of motion, and tracking always moves the avatar.</param>
-        /// <param name="tracking">Tracking; null leaves only the choice of motion.</param>
+        /// <param name="avatars">The avatars, for whether the automatic motion moves them; null when tracking always does.</param>
+        /// <param name="tracking">Tracking.</param>
         /// <param name="camera">The tracking camera; null leaves out choosing it.</param>
         public QuickMotionCard(IAvatarService avatars, ITrackingSource tracking, ICaptureDeviceSource camera)
         {
-            if (avatars == null && tracking == null)
-            {
-                throw new ArgumentException("The step needs avatars or tracking.", nameof(tracking));
-            }
-
             _avatars = avatars;
-            _tracking = tracking;
-            _camera = tracking != null ? camera : null;
+            _tracking = tracking ?? throw new ArgumentNullException(nameof(tracking));
+            _camera = camera;
             AddToClassList(UssClass);
             Card card = Ui.Card(QuickSettingsStrings.MotionTitle);
             Add(card);
@@ -55,13 +51,6 @@ namespace VirtualVessel.UI.Screens
                 _problem.style.display = string.IsNullOrEmpty(text) ? DisplayStyle.None : DisplayStyle.Flex;
             });
             card.Add(_problem);
-
-            if (_avatars != null)
-            {
-                Motion = Ui.Segmented(TrackingStrings.MotionTracking, TrackingStrings.MotionAuto);
-                Motion.RegisterValueChangedCallback(evt => _avatars.SetMotion(TrackingCard.MotionAt(evt.newValue)));
-                card.Add(Ui.ControlRow(TrackingStrings.Motion, Motion, helpKey: TrackingStrings.MotionHelp));
-            }
 
             if (_camera != null)
             {
@@ -80,13 +69,17 @@ namespace VirtualVessel.UI.Screens
                 Hands = new SwitchToggle();
                 Hands.RegisterValueChangedCallback(evt => _tracking.SetOptions(_tracking.Options.Value.WithRegions(WithHands(_tracking.Options.Value.Regions, evt.newValue))));
                 AddTrackingRow(card, Ui.ControlRow(QuickSettingsStrings.Hands, Hands, helpKey: QuickSettingsStrings.HandsHelp));
+
+                Mirror = new SwitchToggle();
+                Mirror.RegisterValueChangedCallback(evt => _tracking.SetOptions(_tracking.Options.Value.WithMirror(evt.newValue)));
+                AddTrackingRow(card, Ui.ControlRow(TrackingStrings.Mirror, Mirror, helpKey: TrackingStrings.MirrorHelp));
             }
 
             if (_camera != null)
             {
-                // To see at once that the camera and tracking work; it folds away once they do (user's request, 2026-12-29).
+                // To see that the camera and tracking work when wanted; folded at first (user's request, 2026-12-29).
                 Check = Ui.Card(QuickSettingsStrings.Check, alternate: true, collapsible: true);
-                Check.Expanded = true;
+                Check.Expanded = false;
                 Check.Add(new TrackingPreview(_tracking, _camera));
                 AddTrackingRow(card, Check);
             }
@@ -101,9 +94,6 @@ namespace VirtualVessel.UI.Screens
         /// <summary>The problem's explanation as shown, for tests.</summary>
         public string ProblemKey => _problemText.Key;
 
-        /// <summary>What moves the avatar, as <see cref="TrackingCard.Motion"/>; absent without the avatars.</summary>
-        public Segmented Motion { get; }
-
         /// <summary>The tracking camera; absent without it.</summary>
         public SelectField Devices { get; }
 
@@ -117,6 +107,9 @@ namespace VirtualVessel.UI.Screens
 
         /// <summary>Whether the hands are tracked, as the hands of <see cref="TrackingCard.HandsToggle"/>; absent without tracking.</summary>
         public SwitchToggle Hands { get; }
+
+        /// <summary>Mirroring, as <see cref="TrackingCard.MirrorToggle"/>; absent without tracking.</summary>
+        public SwitchToggle Mirror { get; }
 
         /// <summary>The rows shown only while tracking moves the avatar.</summary>
         public IReadOnlyList<VisualElement> TrackingRows => _trackingRows;
@@ -195,11 +188,11 @@ namespace VirtualVessel.UI.Screens
             Status.Status = kind;
             Status.TextKey = stateKey;
             _problemText.Key = problemKey;
-            Motion?.SetValueWithoutNotify(TrackingCard.MotionIndex(motion ?? AvatarMotion.Tracking));
             if (_tracking != null)
             {
                 Track.SetValueWithoutNotify(_tracking.State.Value != TrackingState.Stopped);
                 Hands.SetValueWithoutNotify((_tracking.Options.Value.Regions & TrackingRegions.Hands) != 0);
+                Mirror.SetValueWithoutNotify(_tracking.Options.Value.Mirror);
             }
 
             Devices?.SetValueWithoutNotify(_camera.SelectedDeviceId ?? string.Empty);

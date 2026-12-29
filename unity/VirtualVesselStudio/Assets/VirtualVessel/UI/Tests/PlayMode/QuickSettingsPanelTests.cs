@@ -59,6 +59,7 @@ namespace VirtualVessel.UI.Tests
                 Captures = new LiveSetupPanelTests.FakeSources(_game, _camera),
                 Audio = _audio,
                 Streaming = _streaming,
+                SampleAvatar = "C:\\app\\Samples\\sample.vrm",
             }));
             _root.Shell.Open("setup");
             yield return null;
@@ -113,17 +114,21 @@ namespace VirtualVessel.UI.Tests
             yield return null;
             Assert.That(_tracking.State.Value, Is.EqualTo(TrackingState.Stopped));
 
-            // The automatic motion moves the avatar without tracking, so there is nothing to turn on.
-            card.Motion.value = 1;
+            card.Mirror.value = !_tracking.Options.Value.Mirror;
             yield return null;
-            Assert.That(_avatars.Motion.Value, Is.EqualTo(AvatarMotion.Auto));
+            Assert.That(_tracking.Options.Value.Mirror, Is.EqualTo(card.Mirror.value), "Mirroring, as on the tracking Card.");
+
+            // The automatic motion is chosen on the tracking Card, not here (user's request, 2026-12-29); while it
+            // moves the avatar, there is nothing to turn on.
+            Assert.That(card.Q<Segmented>(), Is.Null, "No choice of the motion here.");
+            _avatars.SetMotion(AvatarMotion.Auto);
+            yield return null;
             Assert.That(card.TrackingRows.All(row => row.resolvedStyle.display == DisplayStyle.None), Is.True);
             Assert.That(card.Status.TextKey, Is.EqualTo(QuickSettingsStrings.MotionAuto));
             Assert.That(card.Step.Ready, Is.True, "The automatic motion needs nothing more.");
 
             _avatars.SetMotion(AvatarMotion.Tracking);
             yield return null;
-            Assert.That(card.Motion.value, Is.EqualTo(0), "It follows a change made elsewhere.");
             Assert.That(card.TrackingRows.All(row => row.resolvedStyle.display == DisplayStyle.Flex), Is.True);
         }
 
@@ -291,6 +296,7 @@ namespace VirtualVessel.UI.Tests
             Assert.That(motion.RefreshButton.TextKey, Is.EqualTo(CaptureStrings.RefreshButton));
 
             Assert.That(motion.Check.Collapsible, Is.True);
+            Assert.That(motion.Check.Expanded, Is.False, "Folded at first (user's request, 2026-12-29).");
             Assert.That(motion.Check.Q<TrackingPreview>(), Is.Not.Null, "The camera's picture and what tracking finds, as on the tracking Card.");
             Assert.That(motion.TrackingRows, Has.Member(motion.Check), "Hidden with the other tracking rows for the automatic motion.");
         }
@@ -312,7 +318,7 @@ namespace VirtualVessel.UI.Tests
                 steps.Select(step => step.Need),
                 Is.EqualTo(new[] { QuickStepNeed.Required, QuickStepNeed.Required, QuickStepNeed.Optional, QuickStepNeed.Recommended, QuickStepNeed.Required }),
                 "The game screen is optional; streaming goes on without the microphone (user's request, 2026-12-29).");
-            Assert.That(steps.Select(step => step.Card.Q<Label>(className: QuickStep.OptionalClass) != null), Is.EqualTo(new[] { false, false, true, false, false }), "Only the optional step says so.");
+            Assert.That(steps.Select(step => step.Card.Q<Label>(className: QuickStep.OptionalClass) != null), Is.EqualTo(new[] { false, false, true, true, false }), "Every step streaming goes on without says so.");
 
             QuickReadyCard ready = screen.Q<QuickReadyCard>();
             Assert.That(ready.Status.Status, Is.EqualTo(StatusKind.Warning));
@@ -339,13 +345,34 @@ namespace VirtualVessel.UI.Tests
         }
 
         [UnityTest]
-        public IEnumerator AddingAnAvatar_OpensTheRegistrationTab()
+        public IEnumerator AnAvatar_IsAddedHere_WithoutLeavingThePage()
         {
             var screen = (SetupScreen)_root.Shell.Host.GetScreen("setup");
-            Submit(screen.Q<QuickAvatarCard>().AddButton);
+            QuickAvatarCard card = screen.Q<QuickAvatarCard>();
+            Assert.That(card.SampleButton.resolvedStyle.display, Is.EqualTo(DisplayStyle.Flex), "The sample, as on the registration tab.");
+            Assert.That(card.FileButton.Variant, Is.EqualTo(ButtonVariant.Secondary), "The page's one Primary is the way to the live screen.");
+
+            Submit(card.SampleButton);
             yield return null;
-            Assert.That(screen.Tabs.value, Is.EqualTo(SetupScreen.AvatarPage));
-            Assert.That(screen.AvatarTabs.value, Is.EqualTo(SetupScreen.AvatarRegistrationTab));
+            yield return null;
+            Assert.That(_root.Dialogs.Current, Is.Not.Null, "Its terms are asked about as for any model.");
+            Submit(_root.Dialogs.Current.Confirm);
+            yield return null;
+            yield return null;
+
+            Assert.That(_avatars.Imported, Is.EqualTo(new[] { "C:\\app\\Samples\\sample.vrm" }));
+            Assert.That(screen.Tabs.value, Is.EqualTo(SetupScreen.QuickPage), "Still on the quick settings (user's request, 2026-12-29).");
+        }
+
+        [UnityTest]
+        public IEnumerator TheKeyButton_SaysChange_OnceAKeyIsRegistered()
+        {
+            QuickStreamingCard card = _root.Content.Q<QuickStreamingCard>();
+            Assert.That(card.RegisterButton.TextKey, Is.EqualTo(StreamingCardStrings.KeyRegister));
+            _streaming.SetStreamKey("key");
+            yield return null;
+            Assert.That(card.RegisterButton.TextKey, Is.EqualTo(StreamingCardStrings.KeyChange), "Registering again replaces the key.");
+            Assert.That(_root.Content.Q<StreamingCard>().RegisterButton.TextKey, Is.EqualTo(StreamingCardStrings.KeyChange), "On the streaming Card too.");
         }
 
         [Test]
