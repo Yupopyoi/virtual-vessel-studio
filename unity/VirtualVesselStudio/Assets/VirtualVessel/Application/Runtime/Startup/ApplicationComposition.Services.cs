@@ -20,6 +20,7 @@ using VirtualVessel.ProjectData.Config;
 using VirtualVessel.ProjectData.Credentials;
 using VirtualVessel.ProjectData.DataRoot;
 using VirtualVessel.ProjectData.Projects;
+using VirtualVessel.ProjectData.Storage;
 using VirtualVessel.Stage;
 using VirtualVessel.Streaming;
 using VirtualVessel.Tracking;
@@ -56,6 +57,7 @@ namespace VirtualVessel.Application.Startup
             public CaptureService Capture;
             public AudioService Audio;
             public AudioClipLibrary Clips;
+            public BuiltInAudioClips Samples;
             public BgmPlayer Bgm;
             public SoundEffectPlayer SoundEffects;
             public SoundEffectShortcuts EffectShortcuts;
@@ -198,11 +200,11 @@ namespace VirtualVessel.Application.Startup
                     new[] { LoggingService.ServiceName, SoundEffectPlayer.ServiceName });
             }
 
-            // The BGM and SE that come with the app, added once to the library in the system's language.
+            // The BGM and SE that come with the app, added to the library in the system's language when the user asks.
             yield return new ApplicationServiceDescriptor(
                 BuiltInAudioClips.ServiceName,
                 ServiceCriticality.Optional,
-                () => new BuiltInAudioClips(
+                () => built.Samples = new BuiltInAudioClips(
                     built.Clips,
                     Path.Combine(UnityEngine.Application.streamingAssetsPath, BuiltInAudioClips.Folder),
                     context.DataRoot.GetDirectory(DataRootDirectory.Audio),
@@ -474,6 +476,7 @@ namespace VirtualVessel.Application.Startup
                 VoiceLabSetup = PauseWhileLive(CreateVoiceLabSetup(context, voiceLab, built.Log("VoiceLab", "Activation")), built.Streaming, built.Recording),
                 AudioPreview = built.Audio,
                 AudioClips = built.Clips,
+                AudioSamples = built.Samples,
                 Bgm = built.Bgm,
                 SoundEffects = built.SoundEffects,
                 Shortcuts = built.EffectShortcuts?.Keys,
@@ -490,7 +493,17 @@ namespace VirtualVessel.Application.Startup
                 Credits = CreateCreditFiles(context.Environment, UnityEngine.Application.dataPath, built.Log("UI", "Credits")),
                 Lighting = built.Stage,
                 StageView = built.Stage?.View,
+                Storage = new AppStorage(context.ConfigDirectory, context.DataRoot, AppDataParts.Create(null), () => ResetKeeps(voiceLab), () => context.UiRoot?.QuitWithoutAsking()),
             };
+        }
+
+        // Voice Lab's environment has a row of its own and is not reset (user's decision, 2026-12-30): its records stay
+        // while it is there, or the app would no longer know it built it, nor where, and could not delete it.
+        private static IReadOnlyCollection<string> ResetKeeps(IVoiceLab voiceLab)
+        {
+            return voiceLab.EnvironmentState == VoiceLabEnvironmentState.None
+                ? Array.Empty<string>()
+                : new[] { VoiceActivationRecord.FileName, VoiceLabService.EnvironmentFile, VoiceLabActivation.DeveloperBackupFile };
         }
 
         // A clone without the sample (or a package built without it) shows no sample button.

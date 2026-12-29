@@ -17,6 +17,7 @@ using VirtualVessel.Video;
 using VirtualVessel.Video.Mascot;
 using VirtualVessel.Video.Recording;
 using VirtualVessel.Voice;
+using VirtualVessel.ProjectData.Storage;
 using VirtualVessel.VoiceLab;
 
 namespace VirtualVessel.UI.Screens
@@ -64,6 +65,9 @@ namespace VirtualVessel.UI.Screens
 
         /// <summary>The registered BGM and SE (BGM and SE detailed design); null without them.</summary>
         public IAudioClipLibrary AudioClips { get; set; }
+
+        /// <summary>The BGM and SE that come with the app, added when the user asks; null leaves out "Add samples".</summary>
+        public IAudioSamples AudioSamples { get; set; }
 
         public IBgmPlayer Bgm { get; set; }
 
@@ -116,5 +120,8 @@ namespace VirtualVessel.UI.Screens
 
         /// <summary>The 3D view for placing the lights (Stage detailed design 7.4); null without Stage.</summary>
         public IStageView StageView { get; set; }
+
+        /// <summary>The space the app's data uses, deleting its logs, and resetting it; null leaves that Card out.</summary>
+        public IAppStorage Storage { get; set; }
     }
 }

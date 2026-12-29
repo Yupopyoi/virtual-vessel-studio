@@ -4,7 +4,7 @@
 
 The screen for preparing devices and settings before streaming. It also shows the credits of the software in use.
 
-It has the quick settings Cards (chapter 16), the capture Cards, the audio Card (chapter 11), the voice conversion Cards (chapter 13, being designed), the tracking Card, the avatar Card, the avatar registration Card (5.5), the desktop mascot Card (desktop mascot detailed design), the automatic motions Card (chapter 17), the face tuning Card (chapter 9), the rendering Card (chapter 18), the recording Card (chapter 10), the app settings Card (UI foundation detailed design 7.7), and the two credits Cards (chapter 8). Other settings are added with their features.
+It has the quick settings Cards (chapter 16), the capture Cards, the audio Card (chapter 11), the voice conversion Cards (chapter 13, being designed), the tracking Card, the avatar Card, the avatar registration Card (5.5), the desktop mascot Card (desktop mascot detailed design), the automatic motions Card (chapter 17), the face tuning Card (chapter 9), the rendering Card (chapter 18), the recording Card (chapter 10), the app settings Card (UI foundation detailed design 7.7), the two credits Cards (chapter 8), and the danger zone Card (chapter 19). Other settings are added with their features.
 
 - The screen is named "Settings" (Japanese 設定) in the navigation and its heading, since it holds the app settings and the credits as well as device setup.
 - Its identifier (`setup`), its string keys (`nav.setup`, `setup.*`), and its name in the documents (the setup screen) stay. The identifier is saved as `lastScreen` in `ui-settings.json`, so changing it would lose the screen to return to.
@@ -21,7 +21,7 @@ The Cards are divided into pages by subject, switched by Tabs at the top of the 
 | Avatar | `setup.page.avatar` | Three tabs of its own (below) |
 | Stage | `setup.page.stage` | Lighting (chapter 15; without Stage, the line `setup.lighting.unavailable` 「照明は使用できません。」 / "Lighting is not available." (draft)). Moved off the avatar page (user's request, 2026-12-29); the stage (background) is added later |
 | Streaming and recording | `setup.page.output` | Rendering (chapter 18), recording (chapter 10; without recording, the line "Recording is not available."), streaming (chapter 12) |
-| App | `setup.page.app` | App settings, credits and licenses (chapter 8) |
+| App | `setup.page.app` | App settings, credits and licenses (chapter 8), danger zone (chapter 19) |
 
 The avatar page grew past one subject, so it has Tabs of its own under the screen's (user's request, 2026-12-26), each a page as the others are:
 
@@ -509,6 +509,7 @@ Under the audio Card (chapter 11) on the Audio page are the BGM Card and the sou
 | Actions | Rename (the name turns into a field where it is, and the button into Save; 1 to 60 characters), Delete (after a confirmation; the original file stays). Delete is disabled for the BGM that plays, with the reason in its tooltip |
 
 - Add a file… is under the rows. The file dialog offers WAV and MP3. The chosen file is checked, and when it cannot be registered the Card says why (another format, unreadable, a sound effect over 30 seconds, cannot be saved). It is registered under its file name, which can be changed later.
+- Button (Secondary) "Add samples" is next to it, only while a sample of the Card's kind is not in the list: the BGM and sound effects that come with the app are added only when the user asks, not at the first start (user's decision, 2026-12-30; `bgm-se.md` 6.3). It adds only the missing ones, never one twice, so a deleted sample can be added again. While adding, it is disabled; when some cannot be added, the Card says so ("cannot be saved"). The quick settings' BGM step has it too, as it shows this Card.
 - The sound effects Card has Stop sound effects at the right of its title, stopping every sound effect that sounds.
 - With nothing registered, a line says what to add.
 - The mixer (chapter 11) gains BGM and sound effects rows. They have no device, so the Device column is blank, as is Noise removal. Hear is on by default.
@@ -528,6 +529,9 @@ Under the audio Card (chapter 11) on the Audio page are the BGM Card and the sou
 | `setup.clips.loop.help` | 曲の終わりで先頭に戻り、繰り返し再生します。変更は次の再生から反映されます。 | Plays again from the start at the end. A change applies from the next play. |
 | `setup.clips.gain` | 音量 | Volume |
 | `setup.clips.add` | ファイルを追加… | Add a file… |
+| `setup.clips.samples` | サンプルを追加 | Add samples |
+| `setup.bgm.samples.help` | アプリに付いているBGMを追加します。配信や動画で自由に使えます。消したものだけを、もう一度追加します。 | Adds the BGM that comes with the app, free to use in streams and videos. Only the ones deleted are added again. |
+| `setup.se.samples.help` | アプリに付いている効果音を追加します。配信や動画で自由に使えます。消したものだけを、もう一度追加します。 | Adds the sound effects that come with the app, free to use in streams and videos. Only the ones deleted are added again. |
 | `setup.clips.rename` | 名前を変更 | Rename |
 | `setup.clips.save` | 保存 | Save |
 | `setup.clips.delete` | 削除 | Delete |
@@ -890,3 +894,66 @@ New strings:
 | `setup.rendering.standard` | 標準 | Standard |
 | `setup.rendering.light` | 軽量 | Light |
 | `setup.rendering.next-start` | 次にアプリを起動したときから設定が適用されます。 | The setting applies from the next start of the app. |
+
+## 19. Danger Zone Card
+
+The last Card of the app page, below the licenses (user's request, 2026-12-30; also for resetting in tests). What it deletes is split into parts, each chosen on its own with the space it uses, so a test can reset only the avatars, the BGM, or the sound effects (user's decision, 2026-12-30). It comes last to keep it apart from the everyday settings; every button that deletes is Danger and runs after a confirmation dialog (`components.md` 3.11, Danger). Shown to every user (user's decision). How it works is in the project data detailed design 6.1. The text is a draft awaiting the user's proofreading.
+
+| Row | Part | Content |
+|---|---|---|
+| Logs | Row "Logs" (Help Hint), the size (Text 2), Button (Danger) "Delete logs…" | Deletes the Data Root's Logs at once. The log being written stays, which is not a failure. Disabled when there are no logs |
+| Voice-making environment (Python) | The same row as on the Voice Lab screen (Voice Lab detailed design 11) | The size of the environment the app built, and "Delete". Not shown without an environment; left out without Voice Lab |
+| What to reset | Row "What to reset" (Help Hint), Button (Secondary) "Select all" and "Deselect all" | Turns every part's Switch on or off |
+| One row per part | The part's name (Help Hint), the size (Text 2), Switch "Reset" | In this order: avatars (with their outfits), automatic motions, BGM, sound effects (with their shortcuts), voices, voice-making records, settings, stream keys, cache, logs. Every Switch is off at first, so what is deleted is always chosen. The stream keys have no size, as they are not files |
+| Reset the app | Row "Reset the app" (Help Hint), "{count} chosen ({size})" (Text 2), Button (Danger) "Reset…" | Deletes the parts chosen. After the confirmation the app ends, and the next start deletes them before reading anything. Disabled with nothing chosen, with the tooltip "Choose what to reset"; the count line is then empty |
+
+- **What always stays:** the voice-making environment (it has its own row), the shared voice models it placed, the developer's prototype voice models, recorded files (in the Videos folder), and where the Data Root is (`bootstrap.json`).
+- **What comes back:** the motions that come with the app are added again at the next start; the BGM and sound effects that come with it, with "Add samples" on their Card (14).
+- The sizes are measured when the Card comes into view, not when the screen is built: some parts have many files, and measuring several gigabytes takes time. While measuring, "Calculating" shows. A reset can be done even when a size could not be measured.
+- The confirmation lists the names of the parts chosen under the body "The app ends, and when it next starts, the following are deleted. This cannot be undone."; the action button is "Reset and quit". For the logs the body is "Deletes the logs so far. The log being written stays." and the button "Delete".
+- When deleting or asking for the reset fails, a failure Chip (Error "Saving or deleting failed. …") shows at the bottom of the Card, and the app does not end.
+
+Strings (draft):
+
+| Key | Japanese | English |
+|---|---|---|
+| `setup.danger.title` | Danger Zone | Danger zone |
+| `setup.danger.logs` | ログ | Logs |
+| `setup.danger.logs.help` | 問題が起きたときに原因を調べるための記録です。削除しても、設定やデータには影響しません。 | Records for finding the cause when something goes wrong. Deleting them does not change any settings or data. |
+| `setup.danger.logs.delete` | ログを削除… | Delete logs… |
+| `setup.danger.logs.confirm` | ログを削除しますか？ | Delete the logs? |
+| `setup.danger.logs.confirm.body` | これまでのログを削除します。書き込み中のログは残ります。 | Deletes the logs so far. The log being written stays. |
+| `setup.danger.delete` | 削除 | Delete |
+| `setup.danger.parts` | 初期化するもの | What to reset |
+| `setup.danger.parts.help` | 初期化するものをオンにして、下の「初期化…」を押します。声の作成の環境と、録画したファイルは、どれを選んでも残ります。 | Turn on what to reset, then press Reset… below. The voice-making environment and recorded files stay, whatever is chosen. |
+| `setup.danger.parts.all` | すべて選択 | Select all |
+| `setup.danger.parts.none` | 選択を解除 | Deselect all |
+| `setup.danger.parts.include` | 初期化する | Reset |
+| `setup.danger.reset` | アプリの初期化 | Reset the app |
+| `setup.danger.reset.help` | 選んだものを削除して、インストールした直後の状態に戻します。アプリを終了し、次に起動したときに削除します。 | Deletes what is chosen, back to the state right after installing. The app ends, and they are deleted when it next starts. |
+| `setup.danger.reset.chosen` | {count}個を選択中（{size}） | {count} chosen ({size}) |
+| `setup.danger.reset.button` | 初期化… | Reset… |
+| `setup.danger.reset.none` | 初期化するものを選んでください | Choose what to reset |
+| `setup.danger.reset.confirm` | 選んだものを初期化しますか？ | Reset what is chosen? |
+| `setup.danger.reset.confirm.body` | アプリを終了し、次に起動したときに、次のものを削除します。元に戻すことはできません。 | The app ends, and when it next starts, the following are deleted. This cannot be undone. |
+| `setup.danger.reset.confirm.button` | 初期化して終了 | Reset and quit |
+| `setup.danger.part.avatars` | アバター | Avatars |
+| `setup.danger.part.avatars.help` | 登録したアバターと、その衣装です。 | The registered avatars and their outfits. |
+| `setup.danger.part.motions` | おまかせモーション | Automatic motions |
+| `setup.danger.part.motions.help` | 追加したモーションです。アプリに付いているモーションは、次の起動でもう一度追加されます。 | The motions added. Those that come with the app are added again at the next start. |
+| `setup.danger.part.bgm` | BGM | BGM |
+| `setup.danger.part.bgm.help` | 登録したBGMです。アプリに付いているBGMは、BGMのCardの「サンプルを追加」でもう一度追加できます。 | The registered BGM. The BGM that comes with the app can be added again with Add samples on the BGM Card. |
+| `setup.danger.part.sound-effects` | 効果音 | Sound effects |
+| `setup.danger.part.sound-effects.help` | 登録した効果音とショートカットです。アプリに付いている効果音は、効果音のCardの「サンプルを追加」でもう一度追加できます。 | The registered sound effects and their shortcuts. Those that come with the app can be added again with Add samples on the sound effects Card. |
+| `setup.danger.part.voices` | 声 | Voices |
+| `setup.danger.part.voices.help` | Voice Labで作成して登録した声です。 | The voices made and registered in Voice Lab. |
+| `setup.danger.part.voice-lab-records` | 声の作成の記録 | Voice-making records |
+| `setup.danger.part.voice-lab-records.help` | Voice Labでの作成の記録、声の候補、サンプルです。 | Voice Lab's making records, voice candidates, and samples. |
+| `setup.danger.part.settings` | 設定 | Settings |
+| `setup.danger.part.settings.help` | 画面、機器、トラッキング、配信などの設定です。 | The settings of the screens, devices, tracking, streaming, and so on. |
+| `setup.danger.part.stream-keys` | ストリームキー | Stream keys |
+| `setup.danger.part.stream-keys.help` | 登録したストリームキーです。Windowsの資格情報から削除します。 | The registered stream keys, deleted from Windows' credentials. |
+| `setup.danger.part.cache` | キャッシュ | Cache |
+| `setup.danger.part.cache.help` | 作り直せる一時的なデータです。開発者向けのトラッキングの録画も含みます。 | Temporary data that can be made again, including the developer tracking recordings. |
+| `setup.danger.part.logs` | ログ | Logs |
+| `setup.danger.part.logs.help` | 問題が起きたときに原因を調べるための記録です。 | Records for finding the cause when something goes wrong. |

@@ -97,6 +97,34 @@ DataRoot/
 - どのファイルも`schemaVersion`を持つ。移したファイルの形式は変えていないため、版もそのままとする（方式設計6.14）。
 - IDは、アバターと同じく小文字の16進数32桁とする（方式設計6.6）。
 
+### 6.1 データの削除と初期化
+
+設定画面のDanger Zone（UI `setup.md` 19章）から、ログの削除と、利用者が選んだ部分のアプリのデータの初期化を行う（利用者の要望、2026-12-30）。`IAppStorage`（`VirtualVessel.ProjectData.Storage`）が、部分の一覧、部分ごとの容量の測定、ログの削除、初期化の依頼を受け持ち、Compositionが`AppStorage`を作って画面に渡す。Voice Labの環境は、Voice Lab自身の`IVoiceLab.RemoveEnvironmentAsync`で消す（Voice Lab詳細設計11章）。
+
+- **部分**は`AppDataPart`である。ID（`AppDataPartIds`）、`AppDataLocations`（アプリのデータのフォルダー、Config、Data Root、残すConfigのファイル）から消すパス、削除のあとの処理（任意）を持つ。ProjectDataはほかのModuleのフォルダーを知らないため、一覧はApplication Moduleが作り（`AppDataParts.Create`）、`AppStorage`と`ApplicationRuntime.ResetParts`の両方に渡す：
+
+  | ID | 消すもの | 削除のあと |
+  |---|---|---|
+  | `avatars` | Data Rootの`Avatars`（衣装は各アバターのフォルダーの中にある） | |
+  | `motions` | Data Rootの`Motions` | 組み込みのモーションの状態も中にあるため、もう一度追加される |
+  | `bgm` | Data Rootの`Audio`のBGMのフォルダー（`AudioClipLibrary.FolderOf`）。サンプルの記録（`Audio/built-in-audio.json`）は残す。その登録が消えるため、サンプルは足りないものとして数えられ、「サンプルを追加」で戻せる（BGM・効果音詳細設計6.3） | |
+  | `sound-effects` | Data Rootの`Audio`の効果音のフォルダー。同じように扱う | |
+  | `voices` | Data Rootの`VoiceModels`のうち`voice-*`のフォルダーだけ（`VoiceModelStore.IdPrefix`）。Voice Labの有効化が置いた共有のモデル（`Shared`）と開発者用の試作は残す。環境を残す間、変換に前者が要るため | |
+  | `voice-lab-records` | Data Rootの`VoiceLab` | |
+  | `settings` | Configのファイルとフォルダー（残すものを除く）、Data Rootの`Profiles`と`Projects`。`bootstrap.json`は残し、利用者が移したData Rootを見失わないようにする | |
+  | `stream-keys` | ファイルはない | `WindowsCredentialStore.RemoveAll`。名前がこのアプリの接頭辞`VirtualVesselStudio/stream/`で始まるものだけ。画面用にCompositionが作る一覧とテストでは渡さないため、利用者の資格情報に届かない |
+  | `cache` | Data Rootの`Cache`（開発者向けのトラッキングの録画も含む） | |
+  | `logs` | Data Rootの`Logs` | |
+
+- **初期化は次の起動で行う。** 動いている間は、ログやサービスがファイルを開いているため。依頼（`AppDataReset.Request`）はアプリのデータのフォルダーに`reset-pending.txt`を書き（選んだ部分ごとに`part <id>`、残すConfigのファイルごとに`keep <file>`の行）、アプリを普通に終了する。次の起動で、`ApplicationRuntime`がData Rootを決める前に`AppDataReset.RunPending`を呼ぶ。終了のときに保存された設定も、ここで消える。
+- **Data Root**は、次の起動が使うもの（`DataRootResolver.Choose`）である。利用者が移したData Rootは、その場所で初期化する。消すのは部分のフォルダーだけで、フォルダーごとは消さない。選んだフォルダーには利用者自身のファイルもありうるため。
+- **Voice Labの記録を残す：** Voice Labの環境があるときは、`voice-activation.json`、`voice-lab-environment.json`、`voice-lab-environment.before-activation.json`を残す。消すと、アプリが環境を作ったことも場所も分からなくなり、環境を消せなくなるため。どれを残すかは依頼のときにCompositionが決める。
+- **いつも残るもの：** アプリのデータのフォルダーのそれ以外（Voice Labの環境`External`など）、`bootstrap.json`、録画したファイル（ビデオのフォルダー）。
+- **安全のため：** リンク（ジャンクション、シンボリックリンク）はたどらない。測るときは数えず、消すときはリンクだけを消す（`StorageFiles`）。依頼に書くのは、知っている部分のIDと、Configの中のパスを含まないファイル名だけである。それ以外は書かず（`Invalid`）、読んだときも初期化しない。依頼を読めないとき、部分が1つもないときは初期化しない。
+- **失敗：** 消せなかったもの（ほかのプログラムが開いているファイルなど）は残して、残りを消す。削除のあとの処理に失敗した部分は`FailedParts`に入る。何が残ったかは開発者向けのログに書く。依頼は最後に消すため、途中で止まった起動は次の起動でもう一度初期化する。
+- **ログの削除**はすぐに行う。書き込み中のログは消えずに残り、失敗にはしない。
+- **容量**は、部分ごとに画面のスレッドの外で測り、取り消せる。画面は選んだ部分の合計を出す。
+
 ## 7. 状態とライフサイクル
 
 `ProjectOpener.Open`は起動時に1回、設定を持つ最初のService（Capture）を作るときに動く。

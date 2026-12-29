@@ -36,22 +36,26 @@ namespace VirtualVessel.Audio.Clips
     }
 
     /// <summary>
-    /// built-in-audio.json in the Data Root's Audio folder: which built-in files were added. A file is added once; one
-    /// the user deleted does not come back.
+    /// built-in-audio.json in the Data Root's Audio folder: which built-in files were added, and as which registration,
+    /// so the ones the user deleted can be told from those still there.
     /// </summary>
     public sealed class BuiltInAudioState
     {
+        // Records is optional, so the version stays: a file without it is read as before (see Present).
         public const int SchemaVersion = 1;
 
+        /// <summary>Every built-in file ever added, by its ID.</summary>
         public List<string> Added { get; set; } = new List<string>();
+
+        /// <summary>The registration each built-in file was added as, by the built-in ID; empty in files written before it.</summary>
+        public Dictionary<string, string> Records { get; set; } = new Dictionary<string, string>();
     }
 
     /// <summary>
-    /// Adds the BGM and sound effects that come with the app to the library, as ordinary registrations the user can
-    /// rename and delete (BGM and SE detailed design 6.3). Runs after startup without holding it up, and adds only what
-    /// it has not added before, so a later version can bring new ones.
+    /// The BGM and sound effects that come with the app (BGM and SE detailed design 6.3), added to the library as
+    /// ordinary registrations the user can rename and delete, only when the user asks (<see cref="IAudioSamples"/>).
     /// </summary>
-    public sealed class BuiltInAudioClips : IApplicationService
+    public sealed class BuiltInAudioClips : IApplicationService, IAudioSamples
     {
         public const string ServiceName = "BuiltInAudio";
 
@@ -69,6 +73,10 @@ namespace VirtualVessel.Audio.Clips
         private readonly ConfigFileStore<BuiltInAudioManifest> _manifest;
         private readonly ConfigFileStore<BuiltInAudioState> _state;
         private readonly CancellationTokenSource _stop = new CancellationTokenSource();
+        private readonly SemaphoreSlim _adding = new SemaphoreSlim(1, 1);
+        private readonly object _gate = new object();
+        private IReadOnlyList<BuiltInAudioClip> _clips;
+        private BuiltInAudioState _current;
 
         /// <param name="builtInFolder">The folder with the files and <see cref="ManifestFile"/>.</param>
         /// <param name="audioFolder">The Data Root's Audio folder, where <see cref="StateFile"/> is kept.</param>
@@ -85,27 +93,18 @@ namespace VirtualVessel.Audio.Clips
 
         public string Name => ServiceName;
 
-        /// <summary>The adding that runs now, for tests.</summary>
-        public Task Adding { get; private set; } = Task.CompletedTask;
-
+        // Nothing is added at start any more: the samples come only when the user asks (user's decision, 2026-12-30).
         public Task InitializeAsync(CancellationToken cancellationToken)
         {
-            // Not awaited: copying the files on the first start must not hold up the app. The Cards follow the
-            // library's Changed event as each one is added. Runs off the main thread, as the library's adding does.
-            Adding = AddMissingAsync(_stop.Token);
             return Task.CompletedTask;
         }
 
         public async Task ShutdownAsync(CancellationToken cancellationToken)
         {
             _stop.Cancel();
-            try
-            {
-                await Adding.ConfigureAwait(false);
-            }
-            catch (OperationCanceledException)
-            {
-            }
+            // Waits for an adding that runs, which stops at its next file; the state is saved after each one.
+            await _adding.WaitAsync(cancellationToken).ConfigureAwait(false);
+            _adding.Release();
         }
 
         public void Dispose()
@@ -114,10 +113,116 @@ namespace VirtualVessel.Audio.Clips
             _stop.Dispose();
         }
 
-        /// <summary>The built-in files not added yet, in the list's order. Pure.</summary>
-        public static IReadOnlyList<BuiltInAudioClip> Missing(IEnumerable<BuiltInAudioClip> clips, IEnumerable<string> added)
+        public int MissingCount(AudioClipKind kind)
         {
-            var done = new HashSet<string>(added ?? Enumerable.Empty<string>(), StringComparer.Ordinal);
+            CrudResult<IReadOnlyList<AudioClipRecord>> records = _library.List(kind);
+            if (!records.Ok)
+            {
+                return 0;
+            }
+
+            try
+            {
+                IReadOnlyList<BuiltInAudioClip> clips = OfKind(Clips(), kind);
+                return Missing(clips, Present(clips, State(), records.Value).Keys).Count;
+            }
+            catch (Exception exception) when (exception is IOException || exception is UnauthorizedAccessException)
+            {
+                return 0;
+            }
+        }
+
+        public Task<CrudResult<int>> AddMissingAsync(AudioClipKind kind, CancellationToken cancellationToken)
+        {
+            if (!_adding.Wait(0))
+            {
+                return Task.FromResult(CrudResult<int>.Fail(CrudError.Busy, "The samples are being added."));
+            }
+
+            // Off the main thread: the files are copied and decoded, a few megabytes each.
+            return Task.Run(async () =>
+            {
+                try
+                {
+                    using (var linked = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken, _stop.Token))
+                    {
+                        return await AddAsync(kind, linked.Token).ConfigureAwait(false);
+                    }
+                }
+                catch (Exception exception) when (exception is IOException || exception is UnauthorizedAccessException)
+                {
+                    _log?.Warning("The samples could not be added.", exception);
+                    return CrudResult<int>.Fail(CrudError.StorageFailed, exception.Message);
+                }
+                finally
+                {
+                    _adding.Release();
+                }
+            });
+        }
+
+        /// <summary>The well-formed built-in files of a kind, in the list's order. Pure.</summary>
+        public static IReadOnlyList<BuiltInAudioClip> OfKind(IEnumerable<BuiltInAudioClip> clips, AudioClipKind kind)
+        {
+            return (clips ?? Enumerable.Empty<BuiltInAudioClip>()).Where(clip => clip != null && KindOf(clip.Kind) == kind).ToList();
+        }
+
+        /// <summary>
+        /// The built-in files still in the library, by built-in ID, with the registration each is. One added with its
+        /// registration remembered is there while that registration is. One added before registrations were remembered
+        /// is taken to be the registration with its names (a built-in file keeps them until it is renamed); a renamed
+        /// one is then not found and counts as missing. Pure.
+        /// </summary>
+        public static Dictionary<string, string> Present(IEnumerable<BuiltInAudioClip> clips, BuiltInAudioState state, IEnumerable<AudioClipRecord> records)
+        {
+            var present = new Dictionary<string, string>(StringComparer.Ordinal);
+            List<AudioClipRecord> registered = (records ?? Enumerable.Empty<AudioClipRecord>()).Where(record => record != null).ToList();
+            var ids = new HashSet<string>(registered.Select(record => record.Id), StringComparer.Ordinal);
+            var taken = new HashSet<string>(StringComparer.Ordinal);
+            Dictionary<string, string> remembered = state?.Records ?? new Dictionary<string, string>();
+            var added = new HashSet<string>(state?.Added ?? new List<string>(), StringComparer.Ordinal);
+            foreach (BuiltInAudioClip clip in (clips ?? Enumerable.Empty<BuiltInAudioClip>()).Where(clip => clip?.Id != null))
+            {
+                if (remembered.TryGetValue(clip.Id, out string recordId))
+                {
+                    if (recordId != null && ids.Contains(recordId) && taken.Add(recordId))
+                    {
+                        present[clip.Id] = recordId;
+                    }
+
+                    continue;
+                }
+
+                if (!added.Contains(clip.Id))
+                {
+                    continue;
+                }
+
+                AudioClipRecord same = registered.FirstOrDefault(record => !taken.Contains(record.Id) && SameNames(record.Names, clip.Names));
+                if (same != null)
+                {
+                    taken.Add(same.Id);
+                    present[clip.Id] = same.Id;
+                }
+            }
+
+            return present;
+        }
+
+        private static bool SameNames(IReadOnlyDictionary<string, string> registered, Dictionary<string, string> builtIn)
+        {
+            if (registered == null || builtIn == null || builtIn.Count == 0 || registered.Count != builtIn.Count)
+            {
+                return false;
+            }
+
+            return builtIn.All(pair => registered.TryGetValue(pair.Key, out string name) && name == pair.Value);
+        }
+
+        /// <summary>The built-in files not in <paramref name="present"/>, in the list's order, leaving out malformed ones. Pure.</summary>
+        public static IReadOnlyList<BuiltInAudioClip> Missing(IEnumerable<BuiltInAudioClip> clips, IEnumerable<string> present)
+        {
+            var done = new HashSet<string>(present ?? Enumerable.Empty<string>(), StringComparer.Ordinal);
             return (clips ?? Enumerable.Empty<BuiltInAudioClip>())
                 .Where(clip => clip != null && !string.IsNullOrEmpty(clip.Id) && !done.Contains(clip.Id) && KindOf(clip.Kind) != null && IsInside(clip.File))
                 .ToList();
@@ -166,59 +271,85 @@ namespace VirtualVessel.Audio.Clips
             return file.Split('/', '\\').All(part => part.Length > 0 && part != "." && part != "..");
         }
 
-        private async Task AddMissingAsync(CancellationToken cancellationToken)
+        private IReadOnlyList<BuiltInAudioClip> Clips()
         {
-            try
+            lock (_gate)
             {
-                await AddAsync(cancellationToken).ConfigureAwait(false);
-            }
-            catch (OperationCanceledException)
-            {
-            }
-            catch (Exception exception)
-            {
-                // The Data Root may be unwritable; the user's own files still work, and the next start tries again.
-                _log?.Warning("The built-in audio files could not be added.", exception);
+                // The list ships with the app and does not change while it runs.
+                if (_clips == null)
+                {
+                    _clips = Directory.Exists(_builtInFolder) ? (IReadOnlyList<BuiltInAudioClip>)_manifest.Load().Value.Clips ?? Array.Empty<BuiltInAudioClip>() : Array.Empty<BuiltInAudioClip>();
+                }
+
+                return _clips;
             }
         }
 
-        private async Task AddAsync(CancellationToken cancellationToken)
+        private BuiltInAudioState State()
         {
-            if (!Directory.Exists(_builtInFolder))
+            lock (_gate)
             {
-                _log?.Information("There are no built-in audio files to add.");
-                return;
+                return _current ?? (_current = _state.Load().Value);
+            }
+        }
+
+        private void Remember(BuiltInAudioState state)
+        {
+            lock (_gate)
+            {
+                _state.Save(state);
+                _current = state;
+            }
+        }
+
+        private async Task<CrudResult<int>> AddAsync(AudioClipKind kind, CancellationToken cancellationToken)
+        {
+            CrudResult<IReadOnlyList<AudioClipRecord>> records = _library.List(kind);
+            if (!records.Ok)
+            {
+                return CrudResult<int>.Fail(records.Error, records.Detail);
             }
 
-            ConfigLoadResult<BuiltInAudioManifest> manifest = _manifest.Load();
-            ConfigLoadResult<BuiltInAudioState> state = _state.Load();
-            List<string> added = state.Value.Added ?? new List<string>();
-            IReadOnlyList<BuiltInAudioClip> missing = Missing(manifest.Value.Clips, added);
-            if (missing.Count == 0)
+            IReadOnlyList<BuiltInAudioClip> clips = OfKind(Clips(), kind);
+            BuiltInAudioState state = State();
+            Dictionary<string, string> present = Present(clips, state, records.Value);
+            IReadOnlyList<BuiltInAudioClip> missing = Missing(clips, present.Keys);
+            var remembered = new Dictionary<string, string>(state.Records ?? new Dictionary<string, string>(), StringComparer.Ordinal);
+            foreach (KeyValuePair<string, string> pair in present)
             {
-                return;
+                remembered[pair.Key] = pair.Value;
             }
 
+            var added = new List<string>(state.Added ?? new List<string>());
+            int done = 0;
             int failed = 0;
             foreach (BuiltInAudioClip clip in missing)
             {
                 cancellationToken.ThrowIfCancellationRequested();
                 string path = Path.Combine(_builtInFolder, clip.File);
-                CrudResult<AudioClipRecord> result = await _library.AddAsync(KindOf(clip.Kind).Value, path, NameFor(clip, _language), clip.Names, cancellationToken).ConfigureAwait(false);
+                CrudResult<AudioClipRecord> result = await _library.AddAsync(kind, path, NameFor(clip, _language), clip.Names, cancellationToken).ConfigureAwait(false);
                 if (!result.Ok)
                 {
-                    // Not remembered, so it is tried again on the next start.
                     failed++;
-                    _log?.Warning($"Built-in audio {clip.Id} could not be added ({result.Error}): {result.Detail}");
+                    _log?.Warning($"Sample {clip.Id} could not be added ({result.Error}): {result.Detail}");
                     continue;
                 }
 
                 // Remembered after each one, so a stop part way does not add the same file twice.
-                added = new List<string>(added) { clip.Id };
-                _state.Save(new BuiltInAudioState { Added = added });
+                done++;
+                remembered[clip.Id] = result.Value.Id;
+                if (!added.Contains(clip.Id))
+                {
+                    added.Add(clip.Id);
+                }
+
+                Remember(new BuiltInAudioState { Added = new List<string>(added), Records = new Dictionary<string, string>(remembered) });
             }
 
-            _log?.Information($"Added {missing.Count - failed} built-in audio files; {failed} could not be added.");
+            _log?.Information($"Added {done} {kind} samples; {failed} could not be added.");
+            return failed > 0
+                ? CrudResult<int>.Fail(CrudError.StorageFailed, $"{failed} of {missing.Count} samples could not be added.")
+                : CrudResult<int>.Success(done);
         }
     }
 }

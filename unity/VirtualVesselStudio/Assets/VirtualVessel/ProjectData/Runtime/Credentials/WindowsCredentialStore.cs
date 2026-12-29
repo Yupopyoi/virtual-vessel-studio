@@ -122,6 +122,54 @@ namespace VirtualVessel.ProjectData.Credentials
             return CredDelete(TargetName(credentialId), CredTypeGeneric, 0) ? new CredentialResult(CredentialStatus.Ok) : FromLastError();
         }
 
+        /// <summary>
+        /// Deletes every stream key this app stored, as when the app is reset (project data detailed design 6.1).
+        /// Only this app's: the names start with its prefix. Ok when none is left, also when there was none.
+        /// </summary>
+        public CredentialResult RemoveAll()
+        {
+            if (!CredEnumerate(TargetPrefix + "*", 0, out int count, out IntPtr list))
+            {
+                CredentialResult none = FromLastError();
+                return none.Status == CredentialStatus.NotFound ? new CredentialResult(CredentialStatus.Ok) : none;
+            }
+
+            var names = new string[count];
+            try
+            {
+                for (int i = 0; i < count; i++)
+                {
+                    IntPtr item = Marshal.ReadIntPtr(list, i * IntPtr.Size);
+                    names[i] = Marshal.PtrToStructure<NativeCredential>(item).TargetName;
+                }
+            }
+            finally
+            {
+                CredFree(list);
+            }
+
+            CredentialResult result = new CredentialResult(CredentialStatus.Ok);
+            foreach (string name in names)
+            {
+                // The filter also matches by case; deleting checks the prefix itself, so nothing else is ever removed.
+                if (name == null || !name.StartsWith(TargetPrefix, StringComparison.OrdinalIgnoreCase))
+                {
+                    continue;
+                }
+
+                if (!CredDelete(name, CredTypeGeneric, 0))
+                {
+                    CredentialResult failed = FromLastError();
+                    if (failed.Status != CredentialStatus.NotFound)
+                    {
+                        result = failed;
+                    }
+                }
+            }
+
+            return result;
+        }
+
         private static CredentialResult FromLastError()
         {
             int error = Marshal.GetLastWin32Error();
@@ -158,6 +206,10 @@ namespace VirtualVessel.ProjectData.Credentials
         [DllImport("advapi32.dll", EntryPoint = "CredDeleteW", CharSet = CharSet.Unicode, SetLastError = true)]
         [return: MarshalAs(UnmanagedType.Bool)]
         private static extern bool CredDelete(string targetName, int type, int flags);
+
+        [DllImport("advapi32.dll", EntryPoint = "CredEnumerateW", CharSet = CharSet.Unicode, SetLastError = true)]
+        [return: MarshalAs(UnmanagedType.Bool)]
+        private static extern bool CredEnumerate(string filter, int flags, out int count, out IntPtr credentials);
 
         [DllImport("advapi32.dll", EntryPoint = "CredFree")]
         private static extern void CredFree(IntPtr buffer);
