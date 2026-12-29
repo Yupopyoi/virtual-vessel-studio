@@ -20,6 +20,7 @@ Shader "VirtualVessel/Backdrop/Stars"
             #pragma vertex Vertex
             #pragma fragment Fragment
             #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Core.hlsl"
+            #include "Packages/com.unity.render-pipelines.core/ShaderLibrary/Color.hlsl"
 
             CBUFFER_START(UnityPerMaterial)
                 float _Aspect;
@@ -81,7 +82,9 @@ Shader "VirtualVessel/Backdrop/Stars"
                 float2 offset = float2(Hash(cell + 7.1), Hash(cell + 3.3)) - 0.5;
                 float d = length(local - offset * 0.7);
                 float twinkle = 0.5 + 0.5 * sin(t * (1.5 + h * 3) + h * 40);
-                return smoothstep(0.08, 0.0, d) * twinkle + smoothstep(0.02, 0.0, d);
+                // A soft glow that twinkles around a small steady core, so stars still show on a 720-line stream.
+                float glow = smoothstep(0.16, 0.0, d);
+                return glow * glow * (0.35 + 0.65 * twinkle) + smoothstep(0.04, 0.0, d);
             }
 
             half4 Fragment(Varyings input) : SV_Target
@@ -95,8 +98,13 @@ Shader "VirtualVessel/Backdrop/Stars"
                 float near = StarLayer(p * 18 + float2(t * 0.010, 0), t, 0.18);
                 float far = StarLayer(p * 34 + float2(t * 0.004, 0), t * 0.7, 0.25) * 0.5;
                 float3 starColor = lerp(float3(0.80, 0.78, 1.00), float3(1.00, 0.95, 0.70), Hash(floor(p * 18)));
-                color += starColor * (near + far) * 0.55 * (1 - 0.7 * Calm(uv));
+                color += starColor * (near + far) * 0.8 * (1 - 0.6 * Calm(uv));
                 color = lerp(color, Gradient(uv.y) + float3(0.09, 0.08, 0.13), 0.35 * Calm(uv));
+                // The colors are DefaultBackdrop's, which are sRGB values in an sRGB texture; in the project's linear
+                // color space they are converted, or they come out pale.
+                #if !defined(UNITY_COLORSPACE_GAMMA)
+                color = SRGBToLinear(saturate(color));
+                #endif
                 return half4(color, 1);
             }
             ENDHLSL

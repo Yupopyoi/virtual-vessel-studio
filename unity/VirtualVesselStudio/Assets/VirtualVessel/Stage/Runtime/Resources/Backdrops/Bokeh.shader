@@ -20,6 +20,7 @@ Shader "VirtualVessel/Backdrop/Bokeh"
             #pragma vertex Vertex
             #pragma fragment Fragment
             #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Core.hlsl"
+            #include "Packages/com.unity.render-pipelines.core/ShaderLibrary/Color.hlsl"
 
             CBUFFER_START(UnityPerMaterial)
                 float _Aspect;
@@ -91,6 +92,11 @@ Shader "VirtualVessel/Backdrop/Bokeh"
                 }
 
                 color = lerp(color, Gradient(uv.y) + float3(0.09, 0.08, 0.13), 0.5 * Calm(uv));
+                // The colors are DefaultBackdrop's, which are sRGB values in an sRGB texture; in the project's linear
+                // color space they are converted, or they come out pale.
+                #if !defined(UNITY_COLORSPACE_GAMMA)
+                color = SRGBToLinear(saturate(color));
+                #endif
                 return half4(color, 1);
             }
             ENDHLSL
