@@ -10,7 +10,7 @@ using VirtualVessel.UI.Localization;
 namespace VirtualVessel.UI.Screens
 {
     /// <summary>
-    /// The microphone on the quick settings (setup.md 16): its device and muting, as on the audio Card
+    /// Step "Microphone" of the quick settings (setup.md 16.5): its device and muting, as on the audio Card
     /// (setup.md 11), with its state and what to do about a problem. The gain, the meter, hearing it, and the
     /// noise reduction are on the audio Card.
     /// </summary>
@@ -35,6 +35,7 @@ namespace VirtualVessel.UI.Screens
 
             Status = Ui.Chip(StatusKind.Idle, AudioStrings.Off);
             card.HeaderEnd.Add(Status);
+            Step = new QuickStep(card, Status, required: true);
             _problem = new Label();
             _problem.AddToClassList(CaptureSourceCard.ProblemClass);
             _problem.AddToClassList("vv-text-body");
@@ -56,6 +57,8 @@ namespace VirtualVessel.UI.Screens
             PanelLifetime.WhileAttached(this, Attach);
             PanelLifetime.OnLocaleChanged(this, Show);
         }
+
+        public QuickStep Step { get; }
 
         public StatusChip Status { get; }
 
@@ -97,6 +100,7 @@ namespace VirtualVessel.UI.Screens
             Devices.SetChoices(AudioCard.Choices(_audio.InputDevices.Value, options.DeviceId, AudioCard.UnlistedName(_localizer, options.DeviceId)));
             Devices.SetValueWithoutNotify(options.DeviceId ?? string.Empty);
             Mute.SetValueWithoutNotify(options.Muted);
+            Step.Notify();
         }
     }
 }

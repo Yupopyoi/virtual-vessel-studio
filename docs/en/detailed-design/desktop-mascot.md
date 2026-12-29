@@ -14,7 +14,7 @@ Decisions (the user, 2026-11-30): the window is controlled by a small in-house n
 | `DesktopMascotService` | Video | The Mascot Camera, reading back what it draws and handing it to the window, and handling the menu's commands |
 | `DesktopMascotMath` | Video | The window's sizes, where the camera stands, and where the window first appears (pure functions) |
 | `IDesktopMascot`, `MascotLabels` | Video | What the screens use (the UI references Video; system design 2.5) |
-| `DesktopMascotCard` | UI | "Show on the desktop" on its own tab of the avatar page of the setup screen (2026-12-27); the quick settings offer the same as "Show the avatar in" (`QuickSettingsCard`, setup screen 16) |
+| `DesktopMascotCard` | UI | "Show on the desktop" on its own tab of the avatar page of the setup screen (2026-12-27); the quick settings offer the same as "Show the avatar in" (`QuickAvatarCard`, setup screen 16.2) |
 
 - The Mascot Camera is never the stream output (system design 10.3). The stream video is a separate render target (10.5), so streaming and recording go on during the mascot view.
 - Where the avatar stands and its height come from the composition root (Application), from Stage's spawn point and Avatar's height (`MascotSubject`). Video references neither Avatar nor Stage.

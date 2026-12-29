@@ -9,7 +9,7 @@ using VirtualVessel.UI.Localization;
 namespace VirtualVessel.UI.Screens
 {
     /// <summary>
-    /// The game screen's capture on the quick settings (setup.md 16): whether it captures, the input, and the
+    /// Step "Capture (game screen)" of the quick settings (setup.md 16.4), which streaming does not need: whether it captures, the input, and the
     /// device, as on its own Card (setup.md 3), with the state, what to do about a problem, and refreshing the
     /// devices. The preview, the flips, and the sound are on its own Card. A device chosen here brings its sound
     /// with it, as there.
@@ -35,6 +35,7 @@ namespace VirtualVessel.UI.Screens
 
             Status = Ui.Chip(StatusKind.Idle, CaptureStrings.Stopped);
             card.HeaderEnd.Add(Status);
+            Step = new QuickStep(card, Status, required: false);
             _problem = new Label();
             _problem.AddToClassList(CaptureSourceCard.ProblemClass);
             _problem.AddToClassList("vv-text-body");
@@ -76,6 +77,8 @@ namespace VirtualVessel.UI.Screens
             PanelLifetime.WhileAttached(this, _ => Attach());
         }
 
+        public QuickStep Step { get; }
+
         public StatusChip Status { get; }
 
         /// <summary>The problem's explanation as shown, for tests.</summary>
@@ -116,6 +119,7 @@ namespace VirtualVessel.UI.Screens
             _problemText.Key = problemKey;
             Capture.SetValueWithoutNotify(_source.State.Value != CaptureState.Stopped);
             _choice.ShowDevices(Devices);
+            Step.Notify();
         }
     }
 }

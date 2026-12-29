@@ -81,7 +81,7 @@ namespace VirtualVessel.UI.Tests
             var screen = (SetupScreen)_root.Shell.Host.GetScreen("setup");
             CaptureSourceCard capture = screen.Q<CaptureSourceCard>();
             Assert.That(screen.Tabs.value, Is.EqualTo(SetupScreen.QuickPage), "The quick settings first (user's request, 2026-12-26).");
-            Assert.That(screen.Q<QuickSettingsCard>().parent.resolvedStyle.display, Is.EqualTo(DisplayStyle.Flex));
+            Assert.That(screen.PageAt(SetupScreen.QuickPage).resolvedStyle.display, Is.EqualTo(DisplayStyle.Flex));
             Assert.That(capture.parent.resolvedStyle.display, Is.EqualTo(DisplayStyle.None));
 
             screen.Tabs.value = SetupScreen.VideoPage;

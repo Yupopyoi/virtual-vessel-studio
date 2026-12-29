@@ -12,7 +12,7 @@ using VirtualVessel.UI.Localization;
 namespace VirtualVessel.UI.Screens
 {
     /// <summary>
-    /// Where the stream goes on the quick settings (setup.md 16): the destination, the server URL of another
+    /// Step "Streaming" of the quick settings (setup.md 16.6): the destination, the server URL of another
     /// server, and registering the stream key, as on the streaming Card (setup.md 12). While streaming none can
     /// change, and the Card says why. The format, the bitrate, the connection test, and removing the key are on
     /// the streaming Card.
@@ -34,6 +34,9 @@ namespace VirtualVessel.UI.Screens
             AddToClassList(UssClass);
             Card card = Ui.Card(StreamingCardStrings.Title);
             Add(card);
+            Status = Ui.Chip(StatusKind.Warning, QuickSettingsStrings.StreamingNoKey);
+            card.HeaderEnd.Add(Status);
+            Step = new QuickStep(card, Status, required: true);
 
             Locked = StreamingCard.Note(card);
             _lockedText = new KeyedText(Locked, text => Locked.text = text);
@@ -63,6 +66,10 @@ namespace VirtualVessel.UI.Screens
             PanelLifetime.WhileAttached(this, Attach);
         }
 
+        public QuickStep Step { get; }
+
+        public StatusChip Status { get; }
+
         /// <summary>Why nothing can change, while streaming.</summary>
         public Label Locked { get; }
 
@@ -81,6 +88,20 @@ namespace VirtualVessel.UI.Screens
         public static bool AsksUrl(StreamDestinationKind destination)
         {
             return destination == StreamDestinationKind.CustomRtmp;
+        }
+
+        /// <summary>
+        /// The step's state (setup.md 16.1): Success once the key is registered and, for another server, its URL
+        /// is an RTMP URL. The URL is told first, as the key is registered for a server. Pure.
+        /// </summary>
+        public static (StatusKind Kind, string StateKey) Describe(StreamingOptions options)
+        {
+            if (AsksUrl(options.Destination) && !StreamingOptions.IsRtmpUrl(options.ServerUrl))
+            {
+                return (StatusKind.Warning, QuickSettingsStrings.StreamingNoUrl);
+            }
+
+            return options.KeyRegistered ? (StatusKind.Success, QuickSettingsStrings.StreamingSet) : (StatusKind.Warning, QuickSettingsStrings.StreamingNoKey);
         }
 
         private IDisposable Attach(UiServices services)
@@ -123,6 +144,10 @@ namespace VirtualVessel.UI.Screens
             _url.Show(options);
             _url.Row.style.display = AsksUrl(options.Destination) ? DisplayStyle.Flex : DisplayStyle.None;
             ShowKey(null);
+            (StatusKind kind, string stateKey) = Describe(options);
+            Status.Status = kind;
+            Status.TextKey = stateKey;
+            Step.Notify();
         }
     }
 }

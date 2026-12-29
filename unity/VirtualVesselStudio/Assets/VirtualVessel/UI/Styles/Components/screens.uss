@@ -779,3 +779,31 @@
 .vv-lighting-card__view-options > .vv-switch {
     margin-right: var(--vv-space-m);
 }
+
+/* The number and "Optional" of a quick settings step (setup.md 16.1): as the Step Indicator's number (components.md 3.26). */
+.vv-quick-step__number {
+    height: 20px;
+    padding: 0 8px;
+    margin-right: var(--vv-space-s);
+    border-radius: var(--vv-radius-s);
+    background-color: var(--vv-color-surface-3);
+    color: var(--vv-color-text);
+    font-size: 11px;
+    -unity-text-align: middle-center;
+}
+
+.vv-quick-step__optional {
+    margin-left: var(--vv-space-s);
+    font-size: 11px;
+    color: var(--vv-color-text-2);
+}
+
+.vv-quick-ready__message {
+    color: var(--vv-color-text);
+    white-space: normal;
+}
+
+.vv-quick-ready .vv-button {
+    align-self: flex-start;
+    margin-top: var(--vv-space-m);
+}

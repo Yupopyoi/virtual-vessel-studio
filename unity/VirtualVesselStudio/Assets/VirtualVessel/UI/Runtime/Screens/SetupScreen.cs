@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.Linq;
 using UnityEngine.UIElements;
 using VirtualVessel.Audio;
@@ -68,7 +69,8 @@ namespace VirtualVessel.UI.Screens
         /// <param name="pageId">The page to open with: the one saved last time, or null for the first.</param>
         /// <param name="pageChanged">Called with the id of a page the user opens.</param>
         /// <param name="viewPreferences">Which way a drag turns the lighting's stage view (setup.md 15.2); null shows no choice.</param>
-        public SetupScreen(ScreenServices services, VisualElement appSettings, string pageId = null, Action<string> pageChanged = null, IStageViewPreferences viewPreferences = null)
+        /// <param name="openLive">Opens the live screen, from the end of the quick settings (setup.md 16.7); null leaves out the button.</param>
+        public SetupScreen(ScreenServices services, VisualElement appSettings, string pageId = null, Action<string> pageChanged = null, IStageViewPreferences viewPreferences = null, Action openLive = null)
         {
             services ??= new ScreenServices();
             AddToClassList(UssClass);
@@ -98,7 +100,7 @@ namespace VirtualVessel.UI.Screens
             // The game screen's device is chosen on its Card and in the quick settings, each showing the other's choice.
             ICaptureDeviceSource game = services.Captures?.Sources.FirstOrDefault(source => source.Kind == CaptureSourceKind.GameCapture) as ICaptureDeviceSource;
             CaptureDeviceChoice gameChoice = game == null ? null : new CaptureDeviceChoice(game, offersWindows: true, EmptyChoiceKey(game), GameSound(services.Audio));
-            FillQuick(_pages[QuickPage], services, avatarOperations, game, gameChoice);
+            FillQuick(_pages[QuickPage], services, avatarOperations, game, gameChoice, () => Open(IdOf(AvatarPage, AvatarRegistrationTab)), openLive);
             FillVideo(_pages[VideoPage], services, gameChoice);
             FillAudio(_pages[AudioPage], services, _pages[VideoPage].Q<GameAudioRow>() != null);
             FillAvatar(_avatarTabs[AvatarInUseTab], services, viewPreferences, avatarOperations);
@@ -146,26 +148,64 @@ namespace VirtualVessel.UI.Screens
             page.Add(available ? card() : Ui.Text(unavailableKey, PlaceholderScreen.NoteClass, "vv-text-body"));
         }
 
-        // The settings used most, each also on its own page (user's request, 2026-12-26): the avatar, the game
-        // screen, the microphone, and where the stream goes. A service that is not there leaves its Card out;
-        // its own page says why.
-        private static void FillQuick(VisualElement page, ScreenServices services, AvatarOperations avatarOperations, ICaptureDeviceSource game, CaptureDeviceChoice gameChoice)
+        // The steps to start streaming, each also on its own page (user's request, 2026-12-29): set from the top,
+        // they are enough to stream. A service that is not there leaves its step out, and the steps after it
+        // move up; its own page says why.
+        private static void FillQuick(VisualElement page, ScreenServices services, AvatarOperations avatarOperations, ICaptureDeviceSource game, CaptureDeviceChoice gameChoice, Action openRegistration, Action openLive)
         {
-            AddOr(page, services.Avatars != null || services.Tracking != null, () => new QuickSettingsCard(services.Avatars, services.Mascot, services.Tracking, avatarOperations), QuickSettingsStrings.Unavailable);
+            var steps = new List<QuickStep>();
+            void AddStep(VisualElement card, QuickStep step)
+            {
+                step.Index = steps.Count;
+                steps.Add(step);
+                page.Add(card);
+            }
+
+            if (services.Avatars == null && services.Tracking == null)
+            {
+                page.Add(Ui.Text(QuickSettingsStrings.Unavailable, PlaceholderScreen.NoteClass, "vv-text-body"));
+            }
+
+            if (services.Avatars != null)
+            {
+                var avatar = new QuickAvatarCard(services.Avatars, services.Mascot, openRegistration, avatarOperations);
+                AddStep(avatar, avatar.Step);
+            }
+
+            if (services.Avatars != null || services.Tracking != null)
+            {
+                ICaptureDeviceSource camera = services.Captures?.Find(CaptureService.TrackingCameraId) as ICaptureDeviceSource;
+                var motion = new QuickMotionCard(services.Avatars, services.Tracking, camera);
+                AddStep(motion, motion.Step);
+            }
+
             if (game != null)
             {
-                page.Add(new QuickCaptureCard(game, gameChoice));
+                var capture = new QuickCaptureCard(game, gameChoice);
+                AddStep(capture, capture.Step);
             }
 
             if (QuickMicrophoneCard.CanShow(services.Audio))
             {
-                page.Add(new QuickMicrophoneCard(services.Audio));
+                var microphone = new QuickMicrophoneCard(services.Audio);
+                AddStep(microphone, microphone.Step);
             }
 
             if (services.Streaming != null)
             {
-                page.Add(new QuickStreamingCard(services.Streaming));
+                var streaming = new QuickStreamingCard(services.Streaming);
+                AddStep(streaming, streaming.Step);
             }
+
+            if (services.VideoQuality != null)
+            {
+                // The same Card as on the output page, under the name the step goes by here.
+                var rendering = new RenderingCard(services.VideoQuality);
+                rendering.Card.TitleKey = QuickSettingsStrings.RenderingTitle;
+                AddStep(rendering, new QuickStep(rendering.Card, null, required: false));
+            }
+
+            page.Add(new QuickReadyCard(steps, openLive));
         }
 
         // The game audio follows the game screen's device chosen, where the audio has it.

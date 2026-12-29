@@ -77,7 +77,7 @@ namespace VirtualVessel.UI.Tests
             _avatars.Add("a", "A");
             _avatars.Add("b", "B");
             yield return null;
-            QuickSettingsCard card = _root.Content.Q<QuickSettingsCard>();
+            QuickAvatarCard card = _root.Content.Q<QuickAvatarCard>();
             Assert.That(card.parent.resolvedStyle.display, Is.EqualTo(DisplayStyle.Flex), "The first page.");
             Assert.That(card.Choice.value, Is.EqualTo("a"));
 
@@ -91,13 +91,20 @@ namespace VirtualVessel.UI.Tests
         [UnityTest]
         public IEnumerator Tracking_IsTurnedOnAndOffHere_OnlyWhileTrackingMovesTheAvatar()
         {
-            QuickSettingsCard card = _root.Content.Q<QuickSettingsCard>();
-            Assert.That(card.TrackRow.resolvedStyle.display, Is.EqualTo(DisplayStyle.Flex));
+            QuickMotionCard card = _root.Content.Q<QuickMotionCard>();
+            Assert.That(card.TrackingRows.All(row => row.resolvedStyle.display == DisplayStyle.Flex), Is.True);
+            Assert.That(card.Step.Ready, Is.False, "Tracking not running yet.");
 
             card.Track.value = true;
             yield return null;
             Assert.That(_tracking.State.Value, Is.EqualTo(TrackingState.Running));
-            Assert.That(card.TrackStatus.TextKey, Is.EqualTo(TrackingCard.Describe(TrackingState.Running, TrackingProblem.None).StateKey), "Its state beside the switch.");
+            Assert.That(card.Status.TextKey, Is.EqualTo(TrackingCard.Describe(TrackingState.Running, TrackingProblem.None).StateKey), "Its state in the title band.");
+            Assert.That(card.Step.Ready, Is.True);
+
+            card.Hands.value = false;
+            yield return null;
+            Assert.That(_tracking.Options.Value.Regions & TrackingRegions.Hands, Is.EqualTo(TrackingRegions.None), "The hands left out.");
+            Assert.That(_tracking.Options.Value.Regions & TrackingRegions.Face, Is.EqualTo(TrackingRegions.Face), "The other parts kept.");
 
             card.Track.value = false;
             yield return null;
@@ -107,48 +114,50 @@ namespace VirtualVessel.UI.Tests
             card.Motion.value = 1;
             yield return null;
             Assert.That(_avatars.Motion.Value, Is.EqualTo(AvatarMotion.Auto));
-            Assert.That(card.TrackRow.resolvedStyle.display, Is.EqualTo(DisplayStyle.None));
+            Assert.That(card.TrackingRows.All(row => row.resolvedStyle.display == DisplayStyle.None), Is.True);
+            Assert.That(card.Status.TextKey, Is.EqualTo(QuickSettingsStrings.MotionAuto));
+            Assert.That(card.Step.Ready, Is.True, "The automatic motion needs nothing more.");
 
             _avatars.SetMotion(AvatarMotion.Tracking);
             yield return null;
             Assert.That(card.Motion.value, Is.EqualTo(0), "It follows a change made elsewhere.");
-            Assert.That(card.TrackRow.resolvedStyle.display, Is.EqualTo(DisplayStyle.Flex));
+            Assert.That(card.TrackingRows.All(row => row.resolvedStyle.display == DisplayStyle.Flex), Is.True);
         }
 
         [UnityTest]
         public IEnumerator TheDesktop_CanBeChosenOnceAnAvatarIsShown_AndTheChoiceFollowsTheMascot()
         {
-            QuickSettingsCard card = _root.Content.Q<QuickSettingsCard>();
-            Assert.That(card.Where.IsItemEnabled(QuickSettingsCard.Desktop), Is.False, "No avatar shown yet.");
+            QuickAvatarCard card = _root.Content.Q<QuickAvatarCard>();
+            Assert.That(card.Where.IsItemEnabled(QuickAvatarCard.Desktop), Is.False, "No avatar shown yet.");
             Assert.That(card.Where.TooltipKey, Is.EqualTo(DesktopMascotStrings.NeedsAvatar), "Its tooltip tells why.");
 
             _avatars.Add("a", "A");
             yield return null;
-            Assert.That(card.Where.IsItemEnabled(QuickSettingsCard.Desktop), Is.True);
+            Assert.That(card.Where.IsItemEnabled(QuickAvatarCard.Desktop), Is.True);
             Assert.That(card.Where.TooltipKey, Is.Null);
 
-            card.Where.value = QuickSettingsCard.Desktop;
+            card.Where.value = QuickAvatarCard.Desktop;
             yield return null;
             Assert.That(_mascot.Entered, Is.EqualTo(1));
             Assert.That(_mascot.Labels.Leave, Is.Not.Null.And.Not.Empty, "The mascot's menu text.");
-            Assert.That(card.Where.value, Is.EqualTo(QuickSettingsCard.Desktop));
+            Assert.That(card.Where.value, Is.EqualTo(QuickAvatarCard.Desktop));
 
             // Leaving from the mascot's own menu puts the choice back.
             _mascot.Leave();
             yield return null;
-            Assert.That(card.Where.value, Is.EqualTo(QuickSettingsCard.AppWindow));
+            Assert.That(card.Where.value, Is.EqualTo(QuickAvatarCard.AppWindow));
 
-            card.Where.value = QuickSettingsCard.Desktop;
+            card.Where.value = QuickAvatarCard.Desktop;
             yield return null;
-            card.Where.value = QuickSettingsCard.AppWindow;
+            card.Where.value = QuickAvatarCard.AppWindow;
             yield return null;
             Assert.That(_mascot.Active.Value, Is.False, "The app's screen takes the mascot away.");
 
             // A mascot that could not open leaves the choice on the app's screen.
             _mascot.Fails = true;
-            card.Where.value = QuickSettingsCard.Desktop;
+            card.Where.value = QuickAvatarCard.Desktop;
             yield return null;
-            Assert.That(card.Where.value, Is.EqualTo(QuickSettingsCard.AppWindow));
+            Assert.That(card.Where.value, Is.EqualTo(QuickAvatarCard.AppWindow));
         }
 
         [UnityTest]
@@ -248,12 +257,69 @@ namespace VirtualVessel.UI.Tests
             yield return null;
             Assert.That(_streaming.Key, Is.EqualTo("abcd"));
             Assert.That(card.KeyText.text, Is.EqualTo("登録済み"));
+            Assert.That(card.Status.TextKey, Is.EqualTo(QuickSettingsStrings.StreamingSet), "The key, and the server's URL kept from YouTube.");
+
+            _streaming.SetOptions(_streaming.Options.Value.WithServerUrl(string.Empty));
+            yield return null;
+            Assert.That(card.Status.TextKey, Is.EqualTo(QuickSettingsStrings.StreamingNoUrl), "Another server needs its URL.");
+            Assert.That(card.Step.Ready, Is.False);
+
+            card.Destination.value = (int)StreamDestinationKind.YouTube;
+            yield return null;
+            Assert.That(card.Status.TextKey, Is.EqualTo(QuickSettingsStrings.StreamingSet));
+            Assert.That(card.Step.Ready, Is.True);
 
             _streaming.SetState(StreamingState.Live);
             yield return null;
             Assert.That(card.Locked.resolvedStyle.display, Is.EqualTo(DisplayStyle.Flex), "While streaming, nothing can change, and it says why.");
             Assert.That(card.RegisterButton.enabledInHierarchy, Is.False);
             Assert.That(card.Destination.enabledInHierarchy, Is.False);
+        }
+
+        [UnityTest]
+        public IEnumerator TheSteps_AreNumbered_AndTheLastCardNamesTheOnesNotReady()
+        {
+            var screen = (SetupScreen)_root.Shell.Host.GetScreen("setup");
+            QuickStep[] steps =
+            {
+                screen.Q<QuickAvatarCard>().Step,
+                screen.Q<QuickMotionCard>().Step,
+                screen.Q<QuickCaptureCard>().Step,
+                screen.Q<QuickMicrophoneCard>().Step,
+                screen.Q<QuickStreamingCard>().Step,
+            };
+            Assert.That(steps.Select(step => step.NumberText), Is.EqualTo(new[] { "STEP 1", "STEP 2", "STEP 3", "STEP 4", "STEP 5" }), "Numbered as shown: the rendering step is not there without its service.");
+            Assert.That(steps.Select(step => step.Required), Is.EqualTo(new[] { true, true, false, true, true }), "Only the game screen is optional here.");
+
+            QuickReadyCard ready = screen.Q<QuickReadyCard>();
+            Assert.That(ready.Status.Status, Is.EqualTo(StatusKind.Warning));
+            Assert.That(ready.Message.text, Is.EqualTo("まだ設定していない手順：STEP 1 アバター、STEP 2 動かし方、STEP 4 マイク、STEP 5 配信"));
+
+            _avatars.Add("a", "A");
+            _avatars.SetMotion(AvatarMotion.Auto);
+            _audio.Microphone.Report(AudioSourceState.Running, AudioProblem.None);
+            StreamingOptions options = _streaming.Options.Value;
+            _streaming.SetOptions(new StreamingOptions(options.Destination, options.ServerUrl, keyRegistered: true, options.Codec, options.Av1Available, options.VideoBitrate));
+            yield return null;
+            Assert.That(ready.Status.Status, Is.EqualTo(StatusKind.Success), "Every step needed is ready; the game screen is not needed.");
+            Assert.That(ready.Status.TextKey, Is.EqualTo(QuickSettingsStrings.Ready));
+            Assert.That(ready.Message.text, Is.EqualTo("配信の準備ができました。ライブ画面で配信を始めてください。"));
+
+            string opened = null;
+            _root.Shell.Opened += id => opened = id;
+            Submit(ready.GoLive);
+            yield return null;
+            Assert.That(opened, Is.EqualTo("live"));
+        }
+
+        [UnityTest]
+        public IEnumerator AddingAnAvatar_OpensTheRegistrationTab()
+        {
+            var screen = (SetupScreen)_root.Shell.Host.GetScreen("setup");
+            Submit(screen.Q<QuickAvatarCard>().AddButton);
+            yield return null;
+            Assert.That(screen.Tabs.value, Is.EqualTo(SetupScreen.AvatarPage));
+            Assert.That(screen.AvatarTabs.value, Is.EqualTo(SetupScreen.AvatarRegistrationTab));
         }
 
         [Test]
@@ -266,9 +332,9 @@ namespace VirtualVessel.UI.Tests
         [Test]
         public void Tracking_IsOffered_UnlessTheAutomaticMotionMovesTheAvatar()
         {
-            Assert.That(QuickSettingsCard.OffersTrack(AvatarMotion.Tracking), Is.True);
-            Assert.That(QuickSettingsCard.OffersTrack(AvatarMotion.Auto), Is.False);
-            Assert.That(QuickSettingsCard.OffersTrack(null), Is.True, "Without avatars, tracking still runs.");
+            Assert.That(QuickMotionCard.OffersTracking(AvatarMotion.Tracking), Is.True);
+            Assert.That(QuickMotionCard.OffersTracking(AvatarMotion.Auto), Is.False);
+            Assert.That(QuickMotionCard.OffersTracking(null), Is.True, "Without avatars, tracking still runs.");
             Assert.That(TrackingCard.MotionAt(TrackingCard.MotionIndex(AvatarMotion.Auto)), Is.EqualTo(AvatarMotion.Auto));
             Assert.That(TrackingCard.MotionAt(TrackingCard.MotionIndex(AvatarMotion.Tracking)), Is.EqualTo(AvatarMotion.Tracking));
             Assert.That(DesktopMascotCard.Labels(null).Leave, Is.EqualTo(DesktopMascotStrings.MenuLeave), "The keys without a localizer.");
