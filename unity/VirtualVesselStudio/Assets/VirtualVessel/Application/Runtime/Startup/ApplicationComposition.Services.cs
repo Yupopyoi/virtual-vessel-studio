@@ -258,9 +258,8 @@ namespace VirtualVessel.Application.Startup
                     // The picture quality is this PC's, read before Video starts, as it sets the stream size (video
                     // detailed design 6.3).
                     ILog log = built.Log("Video", "Stream");
-                    built.VideoQuality = LoadVideoQuality(context, log);
                     return built.Video = new VideoService(
-                        VideoSettingsOf(streaming.Value.Value, built.VideoQuality.Active),
+                        VideoSettingsOf(streaming.Value.Value, VideoQualityOf(context, built).Active),
                         context.MainCamera,
                         context.FrameLoop,
                         context.MonotonicClock,
@@ -330,6 +329,12 @@ namespace VirtualVessel.Application.Startup
         // without it the avatar keeps its rest pose and everything else runs. The developers' recordings of tracking
         // (tracking detailed design 12) come after it, in the Data Root's Cache, so they stop first and close a
         // recording in progress.
+        // Read once, by whichever needs it first: Video for its size and level, Tracking for its first parts.
+        private static VideoQualityChoice VideoQualityOf(ApplicationCompositionContext context, Built built)
+        {
+            return built.VideoQuality ??= LoadVideoQuality(context, built.Log("Video", "Stream"));
+        }
+
         private static IEnumerable<ApplicationServiceDescriptor> TrackingDescriptors(ApplicationCompositionContext context, Built built)
         {
             if (context.FrameLoop == null || context.ConfigDirectory == null)
@@ -340,7 +345,7 @@ namespace VirtualVessel.Application.Startup
             yield return new ApplicationServiceDescriptor(
                 TrackingService.ServiceName,
                 ServiceCriticality.Optional,
-                () => built.Tracking = CreateTracking(context, built.Project.Value, built.Capture, built.Metrics, built.Log("Tracking", "Source")),
+                () => built.Tracking = CreateTracking(context, built.Project.Value, built.Capture, VideoQualityOf(context, built).Active, built.Metrics, built.Log("Tracking", "Source")),
                 new[] { LoggingService.ServiceName, CaptureService.ServiceName });
             yield return new ApplicationServiceDescriptor(
                 TrackingRecordings.ServiceName,
