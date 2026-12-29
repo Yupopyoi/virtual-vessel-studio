@@ -72,10 +72,10 @@ namespace VirtualVessel.Application.Startup
         public ApplicationState State => Host?.State ?? _startupFailureState;
 
         /// <summary>
-        /// Removes the app's secrets when a reset asked for runs at start (project data detailed design 6.1): the
-        /// Windows store in the app, nothing in tests, whose temporary folders must not reach the user's secrets.
+        /// The parts of the data a reset asked for deletes at start (project data detailed design 6.1); none in tests
+        /// unless they set them, so a test's folders never reach the user's secrets.
         /// </summary>
-        public Func<bool> RemoveSecretsOnReset { get; set; }
+        public IReadOnlyList<AppDataPart> ResetParts { get; set; }
 
         public ApplicationHost Host { get; private set; }
 
@@ -148,7 +148,7 @@ namespace VirtualVessel.Application.Startup
             AppDataResetResult reset;
             try
             {
-                reset = AppDataReset.RunPending(_dataRootResolver, _options.DataRootOverride, RemoveSecretsOnReset);
+                reset = AppDataReset.RunPending(_dataRootResolver, _options.DataRootOverride, ResetParts);
             }
             catch (Exception exception) when (exception is IOException || exception is UnauthorizedAccessException)
             {
@@ -167,15 +167,15 @@ namespace VirtualVessel.Application.Startup
                 return;
             }
 
-            _log.Write(ApplicationLogLevel.Information, "The app's settings and data were reset as asked.");
+            _log.Write(ApplicationLogLevel.Information, $"Reset as asked: {string.Join(", ", reset.Parts)}.");
             if (reset.Left.Count > 0)
             {
                 _log.Write(ApplicationLogLevel.Warning, $"The reset left {reset.Left.Count} item(s) it could not delete, such as {reset.Left[0]}.");
             }
 
-            if (!reset.SecretsRemoved)
+            if (reset.FailedParts.Count > 0)
             {
-                _log.Write(ApplicationLogLevel.Warning, "The reset could not remove every stream key.");
+                _log.Write(ApplicationLogLevel.Warning, $"The reset could not finish {string.Join(", ", reset.FailedParts)}.");
             }
         }
 

@@ -15,49 +15,52 @@ namespace VirtualVessel.ProjectData.Storage
         private readonly string _applicationDataDirectory;
         private readonly string _configDirectory;
         private readonly IDataRoot _dataRoot;
+        private readonly IReadOnlyList<AppDataPart> _parts;
         private readonly Func<IReadOnlyCollection<string>> _keepConfigFiles;
         private readonly Action _quit;
 
         /// <param name="configDirectory">The Config folder; the application data folder is the one it is in.</param>
+        /// <param name="parts">The parts, the same the next start resets with.</param>
         /// <param name="keepConfigFiles">
         /// The Config files a reset keeps, asked when it is asked for: another module's record of what it keeps elsewhere,
         /// such as Voice Lab's environment, which would be left behind unknown without it.
         /// </param>
         /// <param name="quit">Ends the app the normal way, without asking.</param>
-        public AppStorage(string configDirectory, IDataRoot dataRoot, Func<IReadOnlyCollection<string>> keepConfigFiles, Action quit)
+        public AppStorage(string configDirectory, IDataRoot dataRoot, IReadOnlyList<AppDataPart> parts, Func<IReadOnlyCollection<string>> keepConfigFiles, Action quit)
         {
             _configDirectory = configDirectory ?? throw new ArgumentNullException(nameof(configDirectory));
             _applicationDataDirectory = Path.GetDirectoryName(Path.GetFullPath(configDirectory).TrimEnd(Path.DirectorySeparatorChar));
             _dataRoot = dataRoot ?? throw new ArgumentNullException(nameof(dataRoot));
+            _parts = parts ?? throw new ArgumentNullException(nameof(parts));
             _keepConfigFiles = keepConfigFiles ?? (() => Array.Empty<string>());
             _quit = quit ?? throw new ArgumentNullException(nameof(quit));
         }
 
-        private string Logs => _dataRoot.GetDirectory(DataRootDirectory.Logs);
+        public IReadOnlyList<string> Parts => _parts.Select(part => part.Id).ToList();
 
-        public Task<long> DataSizeAsync(CancellationToken cancellationToken)
-        {
-            return Task.Run(() =>
-            {
-                IEnumerable<string> config = Directory.Exists(_configDirectory) ? Directory.EnumerateFileSystemEntries(_configDirectory) : Enumerable.Empty<string>();
-                return AppDataReset.Plan(_applicationDataDirectory, _dataRoot.RootPath, config.ToList(), _keepConfigFiles())
-                    .Sum(path => StorageFiles.SizeOf(path, cancellationToken));
-            }, cancellationToken);
-        }
+        private AppDataLocations Locations => new AppDataLocations(_applicationDataDirectory, _configDirectory, _dataRoot.RootPath, _keepConfigFiles());
 
-        public Task<long> LogSizeAsync(CancellationToken cancellationToken)
+        public Task<long> SizeOfAsync(string partId, CancellationToken cancellationToken)
         {
-            return Task.Run(() => StorageFiles.SizeOf(Logs, cancellationToken), cancellationToken);
+            AppDataLocations locations = Locations;
+            return Task.Run(() => AppDataReset.Plan(_parts, new[] { partId }, locations).Sum(path => StorageFiles.SizeOf(path, cancellationToken)), cancellationToken);
         }
 
         public Task<CrudResult> DeleteLogsAsync()
         {
-            return Task.Run(() => CrudResult.Run(() => StorageFiles.DeleteContents(Logs), "Deleting the logs"));
+            string logs = _dataRoot.GetDirectory(DataRootDirectory.Logs);
+            return Task.Run(() => CrudResult.Run(() => StorageFiles.DeleteContents(logs), "Deleting the logs"));
         }
 
-        public CrudResult ResetAndQuit()
+        public CrudResult ResetAndQuit(IEnumerable<string> partIds)
         {
-            CrudResult asked = AppDataReset.Request(_applicationDataDirectory, _keepConfigFiles());
+            List<string> chosen = (partIds ?? Enumerable.Empty<string>()).ToList();
+            if (chosen.Any(id => _parts.All(part => part.Id != id)))
+            {
+                return CrudResult.Fail(CrudError.Invalid, "A part not known was chosen.");
+            }
+
+            CrudResult asked = AppDataReset.Request(_applicationDataDirectory, chosen, _keepConfigFiles());
             if (asked.Ok)
             {
                 _quit();

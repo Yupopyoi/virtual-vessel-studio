@@ -99,20 +99,31 @@ DataRoot/
 
 ### 6.1 Deleting and Resetting the Data
 
-The settings screen's danger zone (UI `setup.md` 19) deletes the logs and resets the app (user's request, 2026-12-30). `IAppStorage` (`VirtualVessel.ProjectData.Storage`) measures the space, deletes the logs, and asks for the reset; the composition makes an `AppStorage` and hands it to the screens. Voice Lab's environment is deleted by Voice Lab itself, `IVoiceLab.RemoveEnvironmentAsync` (Voice Lab detailed design 11).
+The settings screen's danger zone (UI `setup.md` 19) deletes the logs and resets the parts of the app's data the user chooses (user's request, 2026-12-30). `IAppStorage` (`VirtualVessel.ProjectData.Storage`) lists the parts, measures each, deletes the logs, and asks for the reset; the composition makes an `AppStorage` and hands it to the screens. Voice Lab's environment is deleted by Voice Lab itself, `IVoiceLab.RemoveEnvironmentAsync` (Voice Lab detailed design 11).
 
-- **The reset is done at the next start**, as the logs and services hold files open while the app runs. Asking (`AppDataReset.Request`) writes `reset-pending.txt` in the app's data folder and ends the app the normal way. At the next start `ApplicationRuntime` calls `AppDataReset.RunPending` before it decides the Data Root. Settings saved when quitting are deleted there too.
-- **What is deleted** (`AppDataReset.Plan`, a pure function):
-  - The Data Root: the whole folder in the default place (`%LOCALAPPDATA%\VirtualVesselStudio\Data`); in a place the user chose, only the app's folders (those of `DataRootDirectory`), as the chosen folder may hold the user's own files.
-  - The files and folders of Config, but those the request names.
-  - `bootstrap.json`; the next start uses the default place.
-  - The stream keys (`WindowsCredentialStore.RemoveAll`): only those whose names start with the app's prefix `VirtualVesselStudio/stream/`. Tests do not pass it, so they never reach the user's credentials.
-- **What stays:** everything else in the app's data folder (Voice Lab's environment, `External`), and recorded files (in the Videos folder).
+- **The parts** are `AppDataPart`s: an id (`AppDataPartIds`), the paths it deletes from `AppDataLocations` (the app's data folder, Config, the Data Root, the Config files to keep), and an optional step after deleting. ProjectData does not know the other modules' folders, so the Application module makes the list (`AppDataParts.Create`) and hands it both to `AppStorage` and to `ApplicationRuntime.ResetParts`:
+
+  | Id | Deletes | After |
+  |---|---|---|
+  | `avatars` | Data Root `Avatars` (outfits are inside each avatar's folder) | |
+  | `motions` | Data Root `Motions` | The built-in motions' state is inside, so they are added again |
+  | `bgm` | The BGM folder of Data Root `Audio` (`AudioClipLibrary.FolderOf`) | `BuiltInAudioClips.ForgetAdded` forgets the built-in BGM added, so it is added again; the sound effects' entries stay |
+  | `sound-effects` | The sound effects folder of Data Root `Audio` | The same for the built-in sound effects |
+  | `voices` | Only the `voice-*` folders of Data Root `VoiceModels` (`VoiceModelStore.IdPrefix`). The shared models Voice Lab's activation placed (`Shared`) and the developer's prototypes stay: conversion needs the former while the environment stays | |
+  | `voice-lab-records` | Data Root `VoiceLab` | |
+  | `settings` | The files and folders of Config, but those to keep, and Data Root `Profiles` and `Projects`. `bootstrap.json` stays, so a Data Root the user moved stays known | |
+  | `stream-keys` | No files | `WindowsCredentialStore.RemoveAll`: only names starting with the app's prefix `VirtualVesselStudio/stream/`. The composition's list for the screen and tests pass none, so they never reach the user's credentials |
+  | `cache` | Data Root `Cache` (the developer tracking recordings too) | |
+  | `logs` | Data Root `Logs` | |
+
+- **The reset is done at the next start**, as the logs and services hold files open while the app runs. Asking (`AppDataReset.Request`) writes `reset-pending.txt` in the app's data folder, one line `part <id>` per part chosen and `keep <file>` per Config file to keep, and ends the app the normal way. At the next start `ApplicationRuntime` calls `AppDataReset.RunPending` before it decides the Data Root. Settings saved when quitting are deleted there too.
+- **The Data Root** is the one the next start would use (`DataRootResolver.Choose`), so a Data Root the user moved is reset in its place. Only the parts' folders are deleted, never the whole folder, as the chosen folder may hold the user's own files.
 - **Voice Lab's records stay:** while there is a Voice Lab environment, `voice-activation.json`, `voice-lab-environment.json`, and `voice-lab-environment.before-activation.json` are kept. Without them the app would no longer know it built the environment, nor where, and could not delete it. The composition decides what is kept when the reset is asked for.
-- **For safety:** links (junctions and symbolic links) are never followed: measuring counts none, deleting removes the link alone (`StorageFiles`). The request names only file names in Config; one with a path is neither written nor, when read, reset. A request that cannot be read resets nothing.
-- **Failures:** what cannot be deleted (such as a file another program has open) is left and the rest deleted; what was left goes to the developer log. The request is deleted last, so a start that stopped half way resets again at the next.
+- **What always stays:** everything else in the app's data folder (Voice Lab's environment, `External`), `bootstrap.json`, and recorded files (in the Videos folder).
+- **For safety:** links (junctions and symbolic links) are never followed: measuring counts none, deleting removes the link alone (`StorageFiles`). The request names only known part ids and plain file names in Config; any other is neither written (`Invalid`) nor, when read, reset. A request that cannot be read, or that names no part, resets nothing.
+- **Failures:** what cannot be deleted (such as a file another program has open) is left and the rest deleted; a part whose step after deleting fails is reported in `FailedParts`. What was left goes to the developer log. The request is deleted last, so a start that stopped half way resets again at the next.
 - **Deleting the logs** is done at once. The log being written stays, which is not a failure.
-- **The sizes** are measured off the UI thread and can be cancelled. The reset's size is the total of what `Plan` lists, logs included.
+- **The sizes** are measured per part off the UI thread and can be cancelled. The screen shows the total of the parts chosen.
 
 ## 7. State and Lifecycle
 

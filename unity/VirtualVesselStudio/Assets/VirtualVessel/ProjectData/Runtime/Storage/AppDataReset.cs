@@ -8,74 +8,56 @@ using VirtualVessel.ProjectData.Records;
 namespace VirtualVessel.ProjectData.Storage
 {
     /// <summary>
-    /// Resets the app to its state after installing (project data detailed design 6.1). Asked for while running, it is
-    /// done at the next start, before anything opens a file: while the app runs, its logs and services hold files open.
+    /// Resets the parts of the app's data the user chose (project data detailed design 6.1). Asked for while running, it
+    /// is done at the next start, before anything opens a file: while the app runs, its logs and services hold files open.
     /// </summary>
     public static class AppDataReset
     {
-        /// <summary>In the application data folder; one line per settings file to keep.</summary>
+        /// <summary>In the application data folder: a line "part &lt;id&gt;" per part, and "keep &lt;file&gt;" per Config file kept.</summary>
         public const string MarkerFileName = "reset-pending.txt";
+
+        private const string PartLine = "part ";
+        private const string KeepLine = "keep ";
 
         public static string MarkerPath(string applicationDataDirectory)
         {
             return Path.Combine(applicationDataDirectory, MarkerFileName);
         }
 
-        /// <summary>Asks for a reset at the next start, keeping these files of the Config folder.</summary>
-        public static CrudResult Request(string applicationDataDirectory, IEnumerable<string> keepConfigFiles)
+        /// <summary>Asks for these parts to be reset at the next start, keeping these files of the Config folder.</summary>
+        public static CrudResult Request(string applicationDataDirectory, IEnumerable<string> partIds, IEnumerable<string> keepConfigFiles)
         {
+            List<string> parts = (partIds ?? Enumerable.Empty<string>()).Distinct(StringComparer.Ordinal).ToList();
             List<string> keep = (keepConfigFiles ?? Enumerable.Empty<string>()).ToList();
-            if (keep.Any(name => !IsPlainFileName(name)))
+            if (parts.Count == 0)
             {
-                return CrudResult.Fail(CrudError.Invalid, "A file to keep must be a file name in the Config folder.");
+                return CrudResult.Fail(CrudError.Invalid, "No part of the data was chosen.");
+            }
+
+            if (parts.Any(id => !IsPlainName(id)) || keep.Any(name => !IsPlainName(name)))
+            {
+                return CrudResult.Fail(CrudError.Invalid, "A part or a file to keep must be a plain name.");
             }
 
             return CrudResult.Run(() =>
             {
                 Directory.CreateDirectory(applicationDataDirectory);
-                File.WriteAllLines(MarkerPath(applicationDataDirectory), keep);
+                File.WriteAllLines(MarkerPath(applicationDataDirectory), parts.Select(id => PartLine + id).Concat(keep.Select(name => KeepLine + name)));
             }, "Asking for a reset");
         }
 
-        /// <summary>
-        /// What a reset deletes: the Data Root (the folder itself only when it is the default one, as a folder the user
-        /// chose may hold their own files too), every file and folder of Config but those kept, and bootstrap.json.
-        /// Never the application data folder itself, nor what else is in it, such as Voice Lab's environment. Pure.
-        /// </summary>
-        public static IReadOnlyList<string> Plan(string applicationDataDirectory, string dataRootPath, IEnumerable<string> configEntries, IReadOnlyCollection<string> keepConfigFiles)
+        /// <summary>The paths of the chosen parts, in the parts' order; may read folders, as the parts' paths may.</summary>
+        public static IReadOnlyList<string> Plan(IEnumerable<AppDataPart> parts, IEnumerable<string> chosen, AppDataLocations locations)
         {
-            var paths = new List<string>();
-            string defaultRoot = Path.Combine(applicationDataDirectory, DataRootResolver.DefaultDataFolderName);
-            if (SamePath(dataRootPath, defaultRoot))
-            {
-                paths.Add(defaultRoot);
-            }
-            else
-            {
-                foreach (DataRootDirectory folder in (DataRootDirectory[])Enum.GetValues(typeof(DataRootDirectory)))
-                {
-                    paths.Add(Path.Combine(dataRootPath, folder.ToString()));
-                }
-            }
-
-            foreach (string entry in configEntries)
-            {
-                string name = Path.GetFileName(entry);
-                if (!keepConfigFiles.Any(keep => string.Equals(keep, name, StringComparison.OrdinalIgnoreCase)))
-                {
-                    paths.Add(entry);
-                }
-            }
-
-            paths.Add(Path.Combine(applicationDataDirectory, BootstrapSettings.FileName));
-            return paths;
+            var wanted = new HashSet<string>(chosen ?? Enumerable.Empty<string>(), StringComparer.Ordinal);
+            return parts.Where(part => wanted.Contains(part.Id)).SelectMany(part => part.Paths(locations)).ToList();
         }
 
         /// <summary>
-        /// Does a reset asked for, if any: the files, then the secrets through <paramref name="removeSecrets"/>, then
-        /// the request. Not done when the request cannot be read, so a file it would keep is never lost by mistake.
+        /// Does a reset asked for, if any: each chosen part's files, then what has to change with them, then the request.
+        /// Not done when the request cannot be read or is not valid, so a file it would keep is never lost by mistake.
         /// </summary>
-        public static AppDataResetResult RunPending(DataRootResolver resolver, string dataRootOverride, Func<bool> removeSecrets)
+        public static AppDataResetResult RunPending(DataRootResolver resolver, string dataRootOverride, IReadOnlyList<AppDataPart> parts)
         {
             string marker = MarkerPath(resolver.ApplicationDataDirectory);
             if (!File.Exists(marker))
@@ -83,68 +65,106 @@ namespace VirtualVessel.ProjectData.Storage
                 return AppDataResetResult.NotAsked;
             }
 
-            string[] keep;
+            string[] lines;
             try
             {
-                keep = File.ReadAllLines(marker).Where(line => line.Length > 0).ToArray();
+                lines = File.ReadAllLines(marker).Where(line => line.Length > 0).ToArray();
             }
             catch (Exception exception) when (exception is IOException || exception is UnauthorizedAccessException)
             {
-                return new AppDataResetResult(true, false, new[] { marker }, false, "The reset request could not be read: " + exception.Message);
+                return AppDataResetResult.Failed(new[] { marker }, "The reset request could not be read: " + exception.Message);
             }
 
-            if (keep.Any(name => !IsPlainFileName(name)))
+            (IReadOnlyList<string> chosen, IReadOnlyList<string> keep) = Parse(lines);
+            if (chosen == null)
             {
-                return new AppDataResetResult(true, false, StorageFiles.Delete(marker), false, "The reset request was not valid, so nothing was reset.");
+                return AppDataResetResult.Failed(StorageFiles.Delete(marker), "The reset request was not valid, so nothing was reset.");
             }
 
-            (string dataRoot, _, _) = DataRootResolver.Choose(dataRootOverride, BootstrapSettings.Read(resolver.BootstrapFilePath), resolver.DefaultDataRootPath);
-            try
-            {
-                dataRoot = Path.GetFullPath(dataRoot);
-            }
-            catch (Exception exception) when (exception is ArgumentException || exception is NotSupportedException || exception is PathTooLongException)
-            {
-                // The Data Root's own folders cannot be found; the rest is still reset, and the start reports the path.
-                dataRoot = resolver.DefaultDataRootPath;
-            }
-
-            IEnumerable<string> config = Directory.Exists(resolver.ConfigDirectory) ? Directory.EnumerateFileSystemEntries(resolver.ConfigDirectory) : Enumerable.Empty<string>();
+            var locations = new AppDataLocations(resolver.ApplicationDataDirectory, resolver.ConfigDirectory, DataRootOf(resolver, dataRootOverride), keep);
             var left = new List<string>();
-            foreach (string path in Plan(resolver.ApplicationDataDirectory, dataRoot, config.ToList(), keep))
+            var failed = new List<string>();
+            foreach (AppDataPart part in (parts ?? Array.Empty<AppDataPart>()).Where(part => chosen.Contains(part.Id)))
             {
-                left.AddRange(StorageFiles.Delete(path));
-            }
+                foreach (string path in part.Paths(locations))
+                {
+                    left.AddRange(StorageFiles.Delete(path));
+                }
 
-            bool secretsRemoved = removeSecrets == null || removeSecrets();
+                if (part.After != null && !part.After(locations))
+                {
+                    failed.Add(part.Id);
+                }
+            }
 
             // Last, so a start that stopped half way resets again; a file that cannot be deleted at all is reported once.
             left.AddRange(StorageFiles.Delete(marker));
-            return new AppDataResetResult(true, true, left, secretsRemoved, null);
+            return new AppDataResetResult(true, true, chosen, left, failed, null);
         }
 
-        private static bool IsPlainFileName(string name)
+        /// <summary>The parts and the kept files of a request; null parts when it is not valid. Pure.</summary>
+        public static (IReadOnlyList<string> Parts, IReadOnlyList<string> Keep) Parse(IEnumerable<string> lines)
+        {
+            var parts = new List<string>();
+            var keep = new List<string>();
+            foreach (string line in lines)
+            {
+                if (line.StartsWith(PartLine, StringComparison.Ordinal) && IsPlainName(line.Substring(PartLine.Length)))
+                {
+                    parts.Add(line.Substring(PartLine.Length));
+                }
+                else if (line.StartsWith(KeepLine, StringComparison.Ordinal) && IsPlainName(line.Substring(KeepLine.Length)))
+                {
+                    keep.Add(line.Substring(KeepLine.Length));
+                }
+                else
+                {
+                    return (null, null);
+                }
+            }
+
+            return parts.Count == 0 ? (null, null) : (parts, keep);
+        }
+
+        /// <summary>Whether a reset of the settings deletes this Config entry: all but those kept, by name in any case. Pure.</summary>
+        public static bool IsDeletedConfig(string entry, IReadOnlyCollection<string> keep)
+        {
+            string name = Path.GetFileName(entry);
+            return !keep.Any(kept => string.Equals(kept, name, StringComparison.OrdinalIgnoreCase));
+        }
+
+        private static string DataRootOf(DataRootResolver resolver, string dataRootOverride)
+        {
+            (string dataRoot, _, _) = DataRootResolver.Choose(dataRootOverride, BootstrapSettings.Read(resolver.BootstrapFilePath), resolver.DefaultDataRootPath);
+            try
+            {
+                return Path.GetFullPath(dataRoot);
+            }
+            catch (Exception exception) when (exception is ArgumentException || exception is NotSupportedException || exception is PathTooLongException)
+            {
+                // Its folders cannot be found; the rest is still reset, and the start reports the path.
+                return resolver.DefaultDataRootPath;
+            }
+        }
+
+        private static bool IsPlainName(string name)
         {
             return !string.IsNullOrWhiteSpace(name) && name.IndexOfAny(Path.GetInvalidFileNameChars()) < 0 && name != "." && name != "..";
-        }
-
-        private static bool SamePath(string a, string b)
-        {
-            return string.Equals(Path.GetFullPath(a).TrimEnd(Path.DirectorySeparatorChar), Path.GetFullPath(b).TrimEnd(Path.DirectorySeparatorChar), StringComparison.OrdinalIgnoreCase);
         }
     }
 
     /// <summary>How a reset at start went; <see cref="Problem"/> is for developers.</summary>
     public readonly struct AppDataResetResult
     {
-        public static readonly AppDataResetResult NotAsked = new AppDataResetResult(false, false, Array.Empty<string>(), true, null);
+        public static readonly AppDataResetResult NotAsked = new AppDataResetResult(false, false, Array.Empty<string>(), Array.Empty<string>(), Array.Empty<string>(), null);
 
-        public AppDataResetResult(bool asked, bool done, IReadOnlyList<string> left, bool secretsRemoved, string problem)
+        public AppDataResetResult(bool asked, bool done, IReadOnlyList<string> parts, IReadOnlyList<string> left, IReadOnlyList<string> failedParts, string problem)
         {
             Asked = asked;
             Done = done;
+            Parts = parts;
             Left = left;
-            SecretsRemoved = secretsRemoved;
+            FailedParts = failedParts;
             Problem = problem;
         }
 
@@ -154,11 +174,20 @@ namespace VirtualVessel.ProjectData.Storage
         /// <summary>It was done, perhaps leaving <see cref="Left"/>.</summary>
         public bool Done { get; }
 
+        /// <summary>The parts asked for.</summary>
+        public IReadOnlyList<string> Parts { get; }
+
         /// <summary>What could not be deleted.</summary>
         public IReadOnlyList<string> Left { get; }
 
-        public bool SecretsRemoved { get; }
+        /// <summary>The parts whose change after deleting failed, such as stream keys not removed.</summary>
+        public IReadOnlyList<string> FailedParts { get; }
 
         public string Problem { get; }
+
+        public static AppDataResetResult Failed(IReadOnlyList<string> left, string problem)
+        {
+            return new AppDataResetResult(true, false, Array.Empty<string>(), left, Array.Empty<string>(), problem);
+        }
     }
 }

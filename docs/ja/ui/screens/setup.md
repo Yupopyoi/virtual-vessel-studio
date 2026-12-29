@@ -820,20 +820,23 @@ Card「配信」（`QuickStreamingCard`）。配信のCard（12章）と同じ�
 
 ## 19. Danger ZoneのCard
 
-アプリのページの最後、ライセンスの下に置く（利用者の要望、2026-12-30。テストでの初期化にも使う）。消すものごとに行を分け、それぞれに使っている容量を出す（利用者の決定、2026-12-30）。普段の設定から離すため最後に置き、どのボタンもDangerで、確認のダイアログ（`components.md` 3.11、Danger）を経てから実行する。すべての利用者に出す（利用者の決定）。中身はProjectData詳細設計6.1。文章は下書きで、利用者の校正を待っている。
+アプリのページの最後、ライセンスの下に置く（利用者の要望、2026-12-30。テストでの初期化にも使う）。消すものを部分に分け、それぞれを使っている容量とともに個別に選べるようにする。テストで、アバターだけ、BGMだけ、効果音だけを初期化できるようにするため（利用者の決定、2026-12-30）。普段の設定から離すため最後に置き、削除するボタンはどれもDangerで、確認のダイアログ（`components.md` 3.11、Danger）を経てから実行する。すべての利用者に出す（利用者の決定）。中身はProjectData詳細設計6.1。文章は下書きで、利用者の校正を待っている。
 
 | 行 | 部品 | 内容 |
 |---|---|---|
-| ログ | 行「ログ」（Help Hint）、容量（Text 2）、Button（Danger）「ログを削除…」 | Data RootのLogsを削除する。書き込み中のログは残り、失敗にはしない。ログがないときはボタンを無効にする |
+| ログ | 行「ログ」（Help Hint）、容量（Text 2）、Button（Danger）「ログを削除…」 | Data RootのLogsをすぐに削除する。書き込み中のログは残り、失敗にはしない。ログがないときはボタンを無効にする |
 | 声の作成の環境（Python） | Voice Labの画面と同じ行（Voice Lab詳細設計11章） | アプリが構築した環境の容量と「消す」。環境がないときは出さない。Voice Labがないときは置かない |
-| アプリの初期化 | 行「アプリの初期化」（Help Hint）、容量（Text 2）、Button（Danger）「初期化…」 | 設定、データ（アバター、モーション、BGM・効果音、声など）、ログ、ストリームキーを削除して、インストールした直後に戻す。声の作成の環境と、録画したファイル（ビデオのフォルダー）は残す。確認のあとアプリを終了し、次の起動で、何かを読む前に削除する |
+| 初期化するもの | 行「初期化するもの」（Help Hint）、Button（Secondary）「すべて選択」「選択を解除」 | すべての部分のSwitchをオンまたはオフにする |
+| 部分ごとの行 | 部分の名前（Help Hint）、容量（Text 2）、Switch「初期化する」 | 順に、アバター（衣装を含む）、おまかせモーション、BGM、効果音（ショートカットを含む）、声、声の作成の記録、設定、ストリームキー、キャッシュ、ログ。Switchは最初はすべてオフで、消すものは必ず利用者が選ぶ。ストリームキーはファイルではないため容量を出さない |
+| アプリの初期化 | 行「アプリの初期化」（Help Hint）、「{count}個を選択中（{size}）」（Text 2）、Button（Danger）「初期化…」 | 選んだ部分を削除する。確認のあとアプリを終了し、次の起動で、何かを読む前に削除する。何も選んでいないときはボタンを無効にし、ツールチップ「初期化するものを選んでください」を出す。そのとき個数の行は空にする |
 
-- 容量は、Cardが見えたときに測る（画面を作ったときではない）。声の作成の環境は小さなファイルが多く、数GBあると測るのに時間がかかるため。測っている間は「計算中」と出し、ボタンを無効にする。初期化は、容量を測れなかったときも行える。
-- アプリの初期化の容量は、初期化で削除するものの合計で、ログを含む。
+- **いつも残るもの：** 声の作成の環境（専用の行がある）、それが置いた共有の声のモデル、開発者用の試作の声のモデル、録画したファイル（ビデオのフォルダー）、Data Rootの場所（`bootstrap.json`）。
+- **戻ってくるもの：** アプリに付いているモーション、BGM、効果音は、次の起動でもう一度追加される。
+- 容量は、Cardが見えたときに測る（画面を作ったときではない）。ファイルの多い部分があり、数GBあると測るのに時間がかかるため。測っている間は「計算中」と出す。初期化は、容量を測れなかったときも行える。
+- 確認では、本文「アプリを終了し、次に起動したときに、次のものを削除します。元に戻すことはできません。」の下に、選んだ部分の名前を並べる。実行ボタンは「初期化して終了」。ログの確認は本文「これまでのログを削除します。書き込み中のログは残ります。」、ボタン「削除」。
 - 削除や初期化の依頼に失敗したときは、Cardの下に失敗のChip（Error「保存または削除に失敗しました。…」）を出し、アプリは終了しない。
-- 確認の本文：ログは「これまでのログを削除します。書き込み中のログは残ります。」、初期化は「アプリを終了し、次に起動したときに、設定とデータをすべて削除します。元に戻すことはできません。」、実行ボタンは「削除」と「初期化して終了」。
 
-新しい文字列（下書き）：
+文字列（下書き）：
 
 | Key | 日本語 | 英語 |
 |---|---|---|
@@ -844,9 +847,36 @@ Card「配信」（`QuickStreamingCard`）。配信のCard（12章）と同じ�
 | `setup.danger.logs.confirm` | ログを削除しますか？ | Delete the logs? |
 | `setup.danger.logs.confirm.body` | これまでのログを削除します。書き込み中のログは残ります。 | Deletes the logs so far. The log being written stays. |
 | `setup.danger.delete` | 削除 | Delete |
+| `setup.danger.parts` | 初期化するもの | What to reset |
+| `setup.danger.parts.help` | 初期化するものをオンにして、下の「初期化…」を押します。声の作成の環境と、録画したファイルは、どれを選んでも残ります。 | Turn on what to reset, then press Reset… below. The voice-making environment and recorded files stay, whatever is chosen. |
+| `setup.danger.parts.all` | すべて選択 | Select all |
+| `setup.danger.parts.none` | 選択を解除 | Deselect all |
+| `setup.danger.parts.include` | 初期化する | Reset |
 | `setup.danger.reset` | アプリの初期化 | Reset the app |
-| `setup.danger.reset.help` | 設定と、登録したアバター、モーション、BGM・効果音、声、ログ、ストリームキーを削除して、インストールした直後の状態に戻します。声の作成の環境と、録画したファイルは残ります。 | Deletes the settings and the registered avatars, motions, BGM and sound effects, voices, logs, and stream keys, back to the state right after installing. The voice-making environment and recorded files stay. |
+| `setup.danger.reset.help` | 選んだものを削除して、インストールした直後の状態に戻します。アプリを終了し、次に起動したときに削除します。 | Deletes what is chosen, back to the state right after installing. The app ends, and they are deleted when it next starts. |
+| `setup.danger.reset.chosen` | {count}個を選択中（{size}） | {count} chosen ({size}) |
 | `setup.danger.reset.button` | 初期化… | Reset… |
-| `setup.danger.reset.confirm` | アプリを初期化しますか？ | Reset the app? |
-| `setup.danger.reset.confirm.body` | アプリを終了し、次に起動したときに、設定とデータをすべて削除します。元に戻すことはできません。 | The app ends, and when it next starts, all settings and data are deleted. This cannot be undone. |
+| `setup.danger.reset.none` | 初期化するものを選んでください | Choose what to reset |
+| `setup.danger.reset.confirm` | 選んだものを初期化しますか？ | Reset what is chosen? |
+| `setup.danger.reset.confirm.body` | アプリを終了し、次に起動したときに、次のものを削除します。元に戻すことはできません。 | The app ends, and when it next starts, the following are deleted. This cannot be undone. |
 | `setup.danger.reset.confirm.button` | 初期化して終了 | Reset and quit |
+| `setup.danger.part.avatars` | アバター | Avatars |
+| `setup.danger.part.avatars.help` | 登録したアバターと、その衣装です。 | The registered avatars and their outfits. |
+| `setup.danger.part.motions` | おまかせモーション | Automatic motions |
+| `setup.danger.part.motions.help` | 追加したモーションです。アプリに付いているモーションは、次の起動でもう一度追加されます。 | The motions added. Those that come with the app are added again at the next start. |
+| `setup.danger.part.bgm` | BGM | BGM |
+| `setup.danger.part.bgm.help` | 登録したBGMです。アプリに付いているBGMは、次の起動でもう一度追加されます。 | The registered BGM. The BGM that comes with the app is added again at the next start. |
+| `setup.danger.part.sound-effects` | 効果音 | Sound effects |
+| `setup.danger.part.sound-effects.help` | 登録した効果音とショートカットです。アプリに付いている効果音は、次の起動でもう一度追加されます。 | The registered sound effects and their shortcuts. Those that come with the app are added again at the next start. |
+| `setup.danger.part.voices` | 声 | Voices |
+| `setup.danger.part.voices.help` | Voice Labで作成して登録した声です。 | The voices made and registered in Voice Lab. |
+| `setup.danger.part.voice-lab-records` | 声の作成の記録 | Voice-making records |
+| `setup.danger.part.voice-lab-records.help` | Voice Labでの作成の記録、声の候補、サンプルです。 | Voice Lab's making records, voice candidates, and samples. |
+| `setup.danger.part.settings` | 設定 | Settings |
+| `setup.danger.part.settings.help` | 画面、機器、トラッキング、配信などの設定です。 | The settings of the screens, devices, tracking, streaming, and so on. |
+| `setup.danger.part.stream-keys` | ストリームキー | Stream keys |
+| `setup.danger.part.stream-keys.help` | 登録したストリームキーです。Windowsの資格情報から削除します。 | The registered stream keys, deleted from Windows' credentials. |
+| `setup.danger.part.cache` | キャッシュ | Cache |
+| `setup.danger.part.cache.help` | 作り直せる一時的なデータです。開発者向けのトラッキングの録画も含みます。 | Temporary data that can be made again, including the developer tracking recordings. |
+| `setup.danger.part.logs` | ログ | Logs |
+| `setup.danger.part.logs.help` | 問題が起きたときに原因を調べるための記録です。 | Records for finding the cause when something goes wrong. |

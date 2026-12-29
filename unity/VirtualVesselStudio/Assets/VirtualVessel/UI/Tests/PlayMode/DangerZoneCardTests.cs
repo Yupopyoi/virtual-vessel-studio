@@ -1,6 +1,8 @@
 using System;
 using System.Collections;
+using System.Collections.Generic;
 using System.IO;
+using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
 using NUnit.Framework;
@@ -63,7 +65,8 @@ namespace VirtualVessel.UI.Tests
             yield return null;
             Assert.That(_storage.Measured, Is.EqualTo(1));
             Assert.That(TextOf(card.LogRow), Does.Contain("2.0 MB"), "The space each one uses.");
-            Assert.That(TextOf(card.ResetRow), Does.Contain("3.0 GB"));
+            Assert.That(card.PartSizes[AppDataPartIds.Avatars].text, Is.EqualTo("3.0 GB"));
+            Assert.That(card.PartSizes[AppDataPartIds.StreamKeys].text, Is.Empty, "Not files.");
             Assert.That(card.LogButton.enabledSelf, Is.True);
             Assert.That(card.ResetButton.Variant, Is.EqualTo(ButtonVariant.Danger));
             Assert.That(card.EnvironmentRow, Is.Null, "Without Voice Lab, no environment row.");
@@ -74,6 +77,42 @@ namespace VirtualVessel.UI.Tests
             yield return null;
             yield return null;
             Assert.That(_storage.Measured, Is.EqualTo(2), "Again each time it is opened.");
+        }
+
+        [UnityTest]
+        public IEnumerator EachPart_IsChosenOnItsOwn_AndNothingIsChosenAtFirst()
+        {
+            var screen = (SetupScreen)_root.Shell.Host.GetScreen("setup");
+            screen.Tabs.value = SetupScreen.AppPage;
+            yield return null;
+            yield return null;
+            DangerZoneCard card = screen.PageAt(SetupScreen.AppPage).Q<DangerZoneCard>();
+            Assert.That(card.Includes.Keys, Is.EqualTo(_storage.Parts), "A switch per part, in order.");
+            Assert.That(card.Chosen, Is.Empty);
+            Assert.That(card.ResetButton.enabledSelf, Is.False, "Nothing to reset yet.");
+            Assert.That(card.ResetButton.TooltipKey, Is.EqualTo(DangerZoneStrings.ResetNone));
+            foreach (string part in _storage.Parts)
+            {
+                Assert.That(DangerZoneCard.KeysOf(part).Name, Does.StartWith("setup.danger.part."), part + " has a name.");
+            }
+
+            card.Includes[AppDataPartIds.Bgm].value = true;
+            card.Includes[AppDataPartIds.Avatars].value = true;
+            Assert.That(card.Chosen, Is.EqualTo(new[] { AppDataPartIds.Avatars, AppDataPartIds.Bgm }), "In the order shown.");
+            Assert.That(card.ResetButton.enabledSelf, Is.True);
+            Assert.That(TextOf(card.ResetRow), Does.Contain("6.0 GB"), "The total of what is chosen.");
+
+            Submit(card.ResetButton);
+            yield return null;
+            Assert.That(_root.Dialogs.IsOpen, Is.True, "Asks first.");
+            Submit(_root.Dialogs.Current.Confirm);
+            yield return null;
+            Assert.That(_storage.ResetParts, Is.EqualTo(new[] { AppDataPartIds.Avatars, AppDataPartIds.Bgm }));
+
+            Submit(card.SelectAllButton);
+            Assert.That(card.Chosen, Is.EqualTo(_storage.Parts));
+            Submit(card.DeselectAllButton);
+            Assert.That(card.Chosen, Is.Empty);
         }
 
         [UnityTest]
@@ -98,25 +137,25 @@ namespace VirtualVessel.UI.Tests
             yield return null;
             yield return null;
             Assert.That(_storage.LogsDeleted, Is.EqualTo(1));
-            Assert.That(_storage.Resets, Is.Zero, "Only the logs.");
+            Assert.That(_storage.ResetParts, Is.Null, "Only the logs.");
         }
 
         [UnityTest]
-        public IEnumerator Resetting_AsksFirst_AndAFailureIsShown()
+        public IEnumerator AResetThatCannotBeAskedFor_IsShown()
         {
             var screen = (SetupScreen)_root.Shell.Host.GetScreen("setup");
             screen.Tabs.value = SetupScreen.AppPage;
             yield return null;
             yield return null;
             DangerZoneCard card = screen.PageAt(SetupScreen.AppPage).Q<DangerZoneCard>();
+            card.Includes[AppDataPartIds.Settings].value = true;
 
             _storage.ResetResult = CrudResult.Fail(CrudError.StorageFailed, "disk full");
             Submit(card.ResetButton);
             yield return null;
-            Assert.That(_root.Dialogs.IsOpen, Is.True);
             Submit(_root.Dialogs.Current.Confirm);
             yield return null;
-            Assert.That(_storage.Resets, Is.EqualTo(1));
+            Assert.That(_storage.ResetParts, Is.EqualTo(new[] { AppDataPartIds.Settings }));
             Assert.That(card.Q<StatusChip>().resolvedStyle.display, Is.EqualTo(DisplayStyle.Flex), "The app keeps running, and says it failed.");
         }
 
@@ -138,18 +177,24 @@ namespace VirtualVessel.UI.Tests
         {
             public int Measured;
             public int LogsDeleted;
-            public int Resets;
+            public List<string> ResetParts;
             public CrudResult ResetResult = CrudResult.Success;
 
-            public Task<long> DataSizeAsync(CancellationToken cancellationToken)
+            public IReadOnlyList<string> Parts { get; } = new[]
             {
-                return Task.FromResult(3L * 1024 * 1024 * 1024);
-            }
+                AppDataPartIds.Avatars, AppDataPartIds.Motions, AppDataPartIds.Bgm, AppDataPartIds.SoundEffects, AppDataPartIds.Voices,
+                AppDataPartIds.VoiceLabRecords, AppDataPartIds.Settings, AppDataPartIds.StreamKeys, AppDataPartIds.Cache, AppDataPartIds.Logs,
+            };
 
-            public Task<long> LogSizeAsync(CancellationToken cancellationToken)
+            public Task<long> SizeOfAsync(string partId, CancellationToken cancellationToken)
             {
-                Measured++;
-                return Task.FromResult(2L * 1024 * 1024);
+                if (partId == AppDataPartIds.Logs)
+                {
+                    Measured++;
+                    return Task.FromResult(2L * 1024 * 1024);
+                }
+
+                return Task.FromResult(partId == AppDataPartIds.StreamKeys ? 0L : 3L * 1024 * 1024 * 1024);
             }
 
             public Task<CrudResult> DeleteLogsAsync()
@@ -158,9 +203,9 @@ namespace VirtualVessel.UI.Tests
                 return Task.FromResult(CrudResult.Success);
             }
 
-            public CrudResult ResetAndQuit()
+            public CrudResult ResetAndQuit(IEnumerable<string> partIds)
             {
-                Resets++;
+                ResetParts = partIds.ToList();
                 return ResetResult;
             }
         }

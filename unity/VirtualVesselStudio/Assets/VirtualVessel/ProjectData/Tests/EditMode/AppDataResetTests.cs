@@ -9,7 +9,7 @@ using VirtualVessel.ProjectData.Storage;
 
 namespace VirtualVessel.ProjectData.Tests
 {
-    /// <summary>Resetting the app and deleting its folders (project data detailed design 6.1).</summary>
+    /// <summary>Resetting parts of the app's data and deleting its folders (project data detailed design 6.1).</summary>
     public sealed class AppDataResetTests
     {
         private string _temp;
@@ -41,87 +41,100 @@ namespace VirtualVessel.ProjectData.Tests
         }
 
         [Test]
-        public void Plan_DeletesTheDefaultDataRootWhole_AndConfigButWhatIsKept()
-        {
-            string app = Path.Combine("C:\\", "AppData", "VirtualVesselStudio");
-            string[] config = { Path.Combine(app, "Config", "ui-settings.json"), Path.Combine(app, "Config", "voice-activation.json") };
-
-            var plan = AppDataReset.Plan(app, Path.Combine(app, "Data"), config, new[] { "VOICE-activation.json" });
-
-            Assert.That(plan, Is.EqualTo(new[] { Path.Combine(app, "Data"), config[0], Path.Combine(app, "bootstrap.json") }), "Kept by name, whatever its case.");
-        }
-
-        [Test]
-        public void Plan_InAFolderTheUserChose_DeletesOnlyTheAppsOwnFolders()
-        {
-            string app = Path.Combine("C:\\", "AppData", "VirtualVesselStudio");
-            string chosen = Path.Combine("D:\\", "Mine");
-
-            var plan = AppDataReset.Plan(app, chosen, Array.Empty<string>(), Array.Empty<string>());
-
-            Assert.That(plan, Does.Not.Contain(chosen), "The folder itself may hold the user's own files.");
-            Assert.That(plan, Does.Contain(Path.Combine(chosen, "Avatars")));
-            Assert.That(plan, Does.Contain(Path.Combine(chosen, "Logs")));
-            Assert.That(plan.Count(path => path.StartsWith(chosen, StringComparison.Ordinal)), Is.EqualTo(Enum.GetValues(typeof(DataRootDirectory)).Length));
-        }
-
-        [Test]
-        public void AReset_IsDoneAtTheNextStart_KeepingWhatWasAskedAndWhatIsNotTheApps()
+        public void OnlyTheChosenParts_AreReset_AtTheNextStart()
         {
             string data = _resolver.DefaultDataRootPath;
             Write(Path.Combine(data, "Avatars", "a", "model.vrm"));
-            Write(Path.Combine(data, "Logs", "app.log"));
-            Write(Path.Combine(_resolver.ConfigDirectory, "ui-settings.json"));
-            Write(Path.Combine(_resolver.ConfigDirectory, "voice-activation.json"));
-            Write(Path.Combine(_app, "External", "VoiceLab", "env.bin"));
-            bool secretsRemoved = false;
+            Write(Path.Combine(data, "Motions", "m.vmd"));
+            int afterRuns = 0;
+            var parts = new[]
+            {
+                new AppDataPart("avatars", at => new[] { Path.Combine(at.DataRoot, "Avatars") }, _ => ++afterRuns > 0),
+                new AppDataPart("motions", at => new[] { Path.Combine(at.DataRoot, "Motions") }),
+            };
 
-            Assert.That(AppDataReset.RunPending(_resolver, null, () => secretsRemoved = true).Asked, Is.False, "Nothing until asked.");
-            Assert.That(secretsRemoved, Is.False);
-            Assert.That(AppDataReset.Request(_app, new[] { "voice-activation.json" }).Ok, Is.True);
+            Assert.That(AppDataReset.RunPending(_resolver, null, parts).Asked, Is.False, "Nothing until asked.");
+            Assert.That(AppDataReset.Request(_app, new[] { "avatars" }, Array.Empty<string>()).Ok, Is.True);
             Assert.That(File.Exists(Path.Combine(data, "Avatars", "a", "model.vrm")), Is.True, "Asking deletes nothing yet.");
 
-            AppDataResetResult reset = AppDataReset.RunPending(_resolver, null, () => secretsRemoved = true);
+            AppDataResetResult reset = AppDataReset.RunPending(_resolver, null, parts);
 
             Assert.That(reset.Done, Is.True);
+            Assert.That(reset.Parts, Is.EqualTo(new[] { "avatars" }));
             Assert.That(reset.Left, Is.Empty);
-            Assert.That(Directory.Exists(data), Is.False);
-            Assert.That(File.Exists(Path.Combine(_resolver.ConfigDirectory, "ui-settings.json")), Is.False);
-            Assert.That(File.Exists(Path.Combine(_resolver.ConfigDirectory, "voice-activation.json")), Is.True, "Kept as asked.");
-            Assert.That(File.Exists(Path.Combine(_app, "External", "VoiceLab", "env.bin")), Is.True, "Voice Lab's environment has its own row.");
-            Assert.That(secretsRemoved, Is.True);
+            Assert.That(Directory.Exists(Path.Combine(data, "Avatars")), Is.False);
+            Assert.That(File.Exists(Path.Combine(data, "Motions", "m.vmd")), Is.True, "Not chosen.");
+            Assert.That(afterRuns, Is.EqualTo(1), "What changes with the part runs after it.");
             Assert.That(File.Exists(AppDataReset.MarkerPath(_app)), Is.False, "Once.");
         }
 
         [Test]
-        public void AResetInAFolderTheUserChose_LeavesTheirOwnFiles()
+        public void ThePartsFindTheirFiles_WhereTheUserMovedTheDataRoot_WithTheFilesToKeep()
         {
             string chosen = Path.Combine(_temp, "Chosen");
             Write(Path.Combine(chosen, "Avatars", "model.vrm"));
-            Write(Path.Combine(chosen, "my-notes.txt"));
             File.WriteAllText(_resolver.BootstrapFilePath, "{ \"schemaVersion\": 1, \"dataRoot\": \"" + chosen.Replace("\\", "\\\\") + "\" }");
-            AppDataReset.Request(_app, Array.Empty<string>());
+            AppDataLocations seen = default;
+            var parts = new[]
+            {
+                new AppDataPart("avatars", at =>
+                {
+                    seen = at;
+                    return new[] { Path.Combine(at.DataRoot, "Avatars") };
+                }),
+            };
+            AppDataReset.Request(_app, new[] { "avatars" }, new[] { "voice-activation.json" });
 
-            AppDataReset.RunPending(_resolver, null, null);
+            AppDataReset.RunPending(_resolver, null, parts);
 
             Assert.That(Directory.Exists(Path.Combine(chosen, "Avatars")), Is.False);
-            Assert.That(File.Exists(Path.Combine(chosen, "my-notes.txt")), Is.True);
-            Assert.That(File.Exists(_resolver.BootstrapFilePath), Is.False, "The next start uses the default place.");
+            Assert.That(seen.DataRoot, Is.EqualTo(Path.GetFullPath(chosen)));
+            Assert.That(seen.Config, Is.EqualTo(_resolver.ConfigDirectory));
+            Assert.That(seen.KeepConfigFiles, Is.EqualTo(new[] { "voice-activation.json" }));
+            Assert.That(File.Exists(_resolver.BootstrapFilePath), Is.True, "The Data Root stays where the user put it.");
         }
 
         [Test]
-        public void ARequestThatIsNotValid_ResetsNothing()
+        public void ARequest_IsReadBackAsWritten_AndOneNotValidResetsNothing()
         {
-            Write(Path.Combine(_resolver.ConfigDirectory, "ui-settings.json"));
-            File.WriteAllText(AppDataReset.MarkerPath(_app), "..\\..\\elsewhere\n");
+            var read = AppDataReset.Parse(new[] { "part avatars", "part bgm", "keep a.json" });
+            Assert.That(read.Parts, Is.EqualTo(new[] { "avatars", "bgm" }));
+            Assert.That(read.Keep, Is.EqualTo(new[] { "a.json" }));
+            Assert.That(AppDataReset.Parse(new[] { "keep a.json" }).Parts, Is.Null, "No part.");
+            Assert.That(AppDataReset.Parse(new[] { "part ..\\x" }).Parts, Is.Null);
+            Assert.That(AppDataReset.Parse(new[] { "something" }).Parts, Is.Null);
 
-            AppDataResetResult reset = AppDataReset.RunPending(_resolver, null, null);
+            Write(Path.Combine(_resolver.DefaultDataRootPath, "Avatars", "model.vrm"));
+            File.WriteAllText(AppDataReset.MarkerPath(_app), "part avatars\nkeep ..\\..\\elsewhere\n");
+            var parts = new[] { new AppDataPart("avatars", at => new[] { Path.Combine(at.DataRoot, "Avatars") }) };
+
+            AppDataResetResult reset = AppDataReset.RunPending(_resolver, null, parts);
 
             Assert.That(reset.Asked, Is.True);
             Assert.That(reset.Done, Is.False);
-            Assert.That(File.Exists(Path.Combine(_resolver.ConfigDirectory, "ui-settings.json")), Is.True);
+            Assert.That(File.Exists(Path.Combine(_resolver.DefaultDataRootPath, "Avatars", "model.vrm")), Is.True);
             Assert.That(File.Exists(AppDataReset.MarkerPath(_app)), Is.False);
-            Assert.That(AppDataReset.Request(_app, new[] { "..\\x" }).Ok, Is.False, "Never written either.");
+            Assert.That(AppDataReset.Request(_app, new[] { "avatars" }, new[] { "..\\x" }).Ok, Is.False, "Never written either.");
+            Assert.That(AppDataReset.Request(_app, Array.Empty<string>(), Array.Empty<string>()).Ok, Is.False, "Nothing chosen.");
+        }
+
+        [Test]
+        public void APartWhoseChangeFails_IsReported()
+        {
+            AppDataReset.Request(_app, new[] { "stream-keys" }, null);
+
+            AppDataResetResult reset = AppDataReset.RunPending(_resolver, null, new[] { new AppDataPart("stream-keys", null, _ => false) });
+
+            Assert.That(reset.FailedParts, Is.EqualTo(new[] { "stream-keys" }));
+        }
+
+        [Test]
+        public void TheSettingsKeep_TheFilesAskedFor_InAnyCase()
+        {
+            string[] keep = { "VOICE-activation.json" };
+
+            Assert.That(AppDataReset.IsDeletedConfig(Path.Combine("C:\\", "Config", "voice-activation.json"), keep), Is.False);
+            Assert.That(AppDataReset.IsDeletedConfig(Path.Combine("C:\\", "Config", "ui-settings.json"), keep), Is.True);
         }
 
         [Test]

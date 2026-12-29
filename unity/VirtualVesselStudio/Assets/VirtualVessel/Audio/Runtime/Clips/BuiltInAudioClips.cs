@@ -123,6 +123,40 @@ namespace VirtualVessel.Audio.Clips
                 .ToList();
         }
 
+        /// <summary>
+        /// The built-in files still remembered as added once those of <paramref name="kind"/> are forgotten, as when all
+        /// of that kind were deleted at a reset (UI setup.md 19): those come back, the others the user deleted stay deleted. Pure.
+        /// </summary>
+        public static List<string> Without(IEnumerable<BuiltInAudioClip> clips, IEnumerable<string> added, AudioClipKind kind)
+        {
+            var ofKind = new HashSet<string>((clips ?? Enumerable.Empty<BuiltInAudioClip>()).Where(clip => clip != null && KindOf(clip.Kind) == kind).Select(clip => clip.Id), StringComparer.Ordinal);
+            return (added ?? Enumerable.Empty<string>()).Where(id => !ofKind.Contains(id)).ToList();
+        }
+
+        /// <summary>
+        /// Forgets that the built-in files of <paramref name="kind"/> were added, so the next start adds them again. Run
+        /// after a reset deleted that kind's folder, before this service starts. False when the record cannot be saved.
+        /// </summary>
+        public static bool ForgetAdded(string builtInFolder, string audioFolder, AudioClipKind kind, ISystemClock clock)
+        {
+            var state = new ConfigFileStore<BuiltInAudioState>(audioFolder, StateFile, BuiltInAudioState.SchemaVersion, () => new BuiltInAudioState(), clock);
+            if (!File.Exists(Path.Combine(audioFolder, StateFile)))
+            {
+                return true;
+            }
+
+            var manifest = new ConfigFileStore<BuiltInAudioManifest>(builtInFolder, ManifestFile, BuiltInAudioManifest.SchemaVersion, () => new BuiltInAudioManifest(), clock);
+            try
+            {
+                state.Save(new BuiltInAudioState { Added = Without(manifest.Load().Value.Clips, state.Load().Value.Added, kind) });
+                return true;
+            }
+            catch (Exception exception) when (exception is IOException || exception is UnauthorizedAccessException)
+            {
+                return false;
+            }
+        }
+
         /// <summary>The clip's name in <paramref name="language"/>, else in English, else its ID. Pure.</summary>
         public static string NameFor(BuiltInAudioClip clip, string language)
         {

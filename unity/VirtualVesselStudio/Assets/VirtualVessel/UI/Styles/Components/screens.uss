@@ -239,6 +239,14 @@
     margin-left: var(--vv-space-s);
 }
 
+.vv-danger-zone__part-buttons {
+    flex-direction: row;
+}
+
+.vv-danger-zone__part-buttons > * {
+    margin-left: var(--vv-space-s);
+}
+
 .vv-recording-card__value {
     color: var(--vv-color-text);
 }

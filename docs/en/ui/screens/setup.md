@@ -820,20 +820,23 @@ New strings (draft):
 
 ## 19. Danger Zone Card
 
-The last Card of the app page, below the licenses (user's request, 2026-12-30; also for resetting in tests). Each thing deleted has its own row with the space it uses (user's decision, 2026-12-30). It comes last to keep it apart from the everyday settings; every button is Danger and runs after a confirmation dialog (`components.md` 3.11, Danger). Shown to every user (user's decision). How it works is in the project data detailed design 6.1. The text is a draft awaiting the user's proofreading.
+The last Card of the app page, below the licenses (user's request, 2026-12-30; also for resetting in tests). What it deletes is split into parts, each chosen on its own with the space it uses, so a test can reset only the avatars, the BGM, or the sound effects (user's decision, 2026-12-30). It comes last to keep it apart from the everyday settings; every button that deletes is Danger and runs after a confirmation dialog (`components.md` 3.11, Danger). Shown to every user (user's decision). How it works is in the project data detailed design 6.1. The text is a draft awaiting the user's proofreading.
 
 | Row | Part | Content |
 |---|---|---|
-| Logs | Row "Logs" (Help Hint), the size (Text 2), Button (Danger) "Delete logs…" | Deletes the Data Root's Logs. The log being written stays, which is not a failure. Disabled when there are no logs |
+| Logs | Row "Logs" (Help Hint), the size (Text 2), Button (Danger) "Delete logs…" | Deletes the Data Root's Logs at once. The log being written stays, which is not a failure. Disabled when there are no logs |
 | Voice-making environment (Python) | The same row as on the Voice Lab screen (Voice Lab detailed design 11) | The size of the environment the app built, and "Delete". Not shown without an environment; left out without Voice Lab |
-| Reset the app | Row "Reset the app" (Help Hint), the size (Text 2), Button (Danger) "Reset…" | Deletes the settings, the data (avatars, motions, BGM and sound effects, voices, and so on), the logs, and the stream keys, back to right after installing. The voice-making environment and recorded files (in the Videos folder) stay. After the confirmation the app ends, and the next start deletes them before reading anything |
+| What to reset | Row "What to reset" (Help Hint), Button (Secondary) "Select all" and "Deselect all" | Turns every part's Switch on or off |
+| One row per part | The part's name (Help Hint), the size (Text 2), Switch "Reset" | In this order: avatars (with their outfits), automatic motions, BGM, sound effects (with their shortcuts), voices, voice-making records, settings, stream keys, cache, logs. Every Switch is off at first, so what is deleted is always chosen. The stream keys have no size, as they are not files |
+| Reset the app | Row "Reset the app" (Help Hint), "{count} chosen ({size})" (Text 2), Button (Danger) "Reset…" | Deletes the parts chosen. After the confirmation the app ends, and the next start deletes them before reading anything. Disabled with nothing chosen, with the tooltip "Choose what to reset"; the count line is then empty |
 
-- The sizes are measured when the Card comes into view, not when the screen is built: the voice-making environment has many small files, and measuring several gigabytes takes time. While measuring, "Calculating" shows and the buttons are disabled. A reset can be done even when its size could not be measured.
-- The reset's size is the total of what it deletes, logs included.
+- **What always stays:** the voice-making environment (it has its own row), the shared voice models it placed, the developer's prototype voice models, recorded files (in the Videos folder), and where the Data Root is (`bootstrap.json`).
+- **What comes back:** the motions, BGM, and sound effects that come with the app are added again at the next start.
+- The sizes are measured when the Card comes into view, not when the screen is built: some parts have many files, and measuring several gigabytes takes time. While measuring, "Calculating" shows. A reset can be done even when a size could not be measured.
+- The confirmation lists the names of the parts chosen under the body "The app ends, and when it next starts, the following are deleted. This cannot be undone."; the action button is "Reset and quit". For the logs the body is "Deletes the logs so far. The log being written stays." and the button "Delete".
 - When deleting or asking for the reset fails, a failure Chip (Error "Saving or deleting failed. …") shows at the bottom of the Card, and the app does not end.
-- The confirmation bodies: for the logs "Deletes the logs so far. The log being written stays.", for the reset "The app ends, and when it next starts, all settings and data are deleted. This cannot be undone."; the action buttons are "Delete" and "Reset and quit".
 
-New strings (draft):
+Strings (draft):
 
 | Key | Japanese | English |
 |---|---|---|
@@ -844,9 +847,36 @@ New strings (draft):
 | `setup.danger.logs.confirm` | ログを削除しますか？ | Delete the logs? |
 | `setup.danger.logs.confirm.body` | これまでのログを削除します。書き込み中のログは残ります。 | Deletes the logs so far. The log being written stays. |
 | `setup.danger.delete` | 削除 | Delete |
+| `setup.danger.parts` | 初期化するもの | What to reset |
+| `setup.danger.parts.help` | 初期化するものをオンにして、下の「初期化…」を押します。声の作成の環境と、録画したファイルは、どれを選んでも残ります。 | Turn on what to reset, then press Reset… below. The voice-making environment and recorded files stay, whatever is chosen. |
+| `setup.danger.parts.all` | すべて選択 | Select all |
+| `setup.danger.parts.none` | 選択を解除 | Deselect all |
+| `setup.danger.parts.include` | 初期化する | Reset |
 | `setup.danger.reset` | アプリの初期化 | Reset the app |
-| `setup.danger.reset.help` | 設定と、登録したアバター、モーション、BGM・効果音、声、ログ、ストリームキーを削除して、インストールした直後の状態に戻します。声の作成の環境と、録画したファイルは残ります。 | Deletes the settings and the registered avatars, motions, BGM and sound effects, voices, logs, and stream keys, back to the state right after installing. The voice-making environment and recorded files stay. |
+| `setup.danger.reset.help` | 選んだものを削除して、インストールした直後の状態に戻します。アプリを終了し、次に起動したときに削除します。 | Deletes what is chosen, back to the state right after installing. The app ends, and they are deleted when it next starts. |
+| `setup.danger.reset.chosen` | {count}個を選択中（{size}） | {count} chosen ({size}) |
 | `setup.danger.reset.button` | 初期化… | Reset… |
-| `setup.danger.reset.confirm` | アプリを初期化しますか？ | Reset the app? |
-| `setup.danger.reset.confirm.body` | アプリを終了し、次に起動したときに、設定とデータをすべて削除します。元に戻すことはできません。 | The app ends, and when it next starts, all settings and data are deleted. This cannot be undone. |
+| `setup.danger.reset.none` | 初期化するものを選んでください | Choose what to reset |
+| `setup.danger.reset.confirm` | 選んだものを初期化しますか？ | Reset what is chosen? |
+| `setup.danger.reset.confirm.body` | アプリを終了し、次に起動したときに、次のものを削除します。元に戻すことはできません。 | The app ends, and when it next starts, the following are deleted. This cannot be undone. |
 | `setup.danger.reset.confirm.button` | 初期化して終了 | Reset and quit |
+| `setup.danger.part.avatars` | アバター | Avatars |
+| `setup.danger.part.avatars.help` | 登録したアバターと、その衣装です。 | The registered avatars and their outfits. |
+| `setup.danger.part.motions` | おまかせモーション | Automatic motions |
+| `setup.danger.part.motions.help` | 追加したモーションです。アプリに付いているモーションは、次の起動でもう一度追加されます。 | The motions added. Those that come with the app are added again at the next start. |
+| `setup.danger.part.bgm` | BGM | BGM |
+| `setup.danger.part.bgm.help` | 登録したBGMです。アプリに付いているBGMは、次の起動でもう一度追加されます。 | The registered BGM. The BGM that comes with the app is added again at the next start. |
+| `setup.danger.part.sound-effects` | 効果音 | Sound effects |
+| `setup.danger.part.sound-effects.help` | 登録した効果音とショートカットです。アプリに付いている効果音は、次の起動でもう一度追加されます。 | The registered sound effects and their shortcuts. Those that come with the app are added again at the next start. |
+| `setup.danger.part.voices` | 声 | Voices |
+| `setup.danger.part.voices.help` | Voice Labで作成して登録した声です。 | The voices made and registered in Voice Lab. |
+| `setup.danger.part.voice-lab-records` | 声の作成の記録 | Voice-making records |
+| `setup.danger.part.voice-lab-records.help` | Voice Labでの作成の記録、声の候補、サンプルです。 | Voice Lab's making records, voice candidates, and samples. |
+| `setup.danger.part.settings` | 設定 | Settings |
+| `setup.danger.part.settings.help` | 画面、機器、トラッキング、配信などの設定です。 | The settings of the screens, devices, tracking, streaming, and so on. |
+| `setup.danger.part.stream-keys` | ストリームキー | Stream keys |
+| `setup.danger.part.stream-keys.help` | 登録したストリームキーです。Windowsの資格情報から削除します。 | The registered stream keys, deleted from Windows' credentials. |
+| `setup.danger.part.cache` | キャッシュ | Cache |
+| `setup.danger.part.cache.help` | 作り直せる一時的なデータです。開発者向けのトラッキングの録画も含みます。 | Temporary data that can be made again, including the developer tracking recordings. |
+| `setup.danger.part.logs` | ログ | Logs |
+| `setup.danger.part.logs.help` | 問題が起きたときに原因を調べるための記録です。 | Records for finding the cause when something goes wrong. |
