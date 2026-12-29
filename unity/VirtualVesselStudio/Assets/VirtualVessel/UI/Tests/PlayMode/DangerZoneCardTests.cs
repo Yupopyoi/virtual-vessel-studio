@@ -12,8 +12,10 @@ using UnityEngine.UIElements;
 using VirtualVessel.Core.Time;
 using VirtualVessel.ProjectData.Records;
 using VirtualVessel.ProjectData.Storage;
+using VirtualVessel.Streaming;
 using VirtualVessel.UI.Controls;
 using VirtualVessel.UI.Screens;
+using VirtualVessel.Video.Recording;
 using Object = UnityEngine.Object;
 
 namespace VirtualVessel.UI.Tests
@@ -25,17 +27,21 @@ namespace VirtualVessel.UI.Tests
         private GameObject _host;
         private UiRoot _root;
         private FakeStorage _storage;
+        private StreamPanelTests.FakeStreaming _streaming;
+        private RecordPanelTests.FakeRecording _recording;
 
         [UnitySetUp]
         public IEnumerator SetUp()
         {
             _directory = Path.Combine(Path.GetTempPath(), "VirtualVesselTests", Guid.NewGuid().ToString("N"));
             _storage = new FakeStorage();
+            _streaming = new StreamPanelTests.FakeStreaming();
+            _recording = new RecordPanelTests.FakeRecording();
             _host = new GameObject(nameof(DangerZoneCardTests));
             _host.AddComponent<UIDocument>();
             _root = _host.AddComponent<UiRoot>();
             _root.SetAssets(UnityEditor.AssetDatabase.LoadAssetAtPath<UiAssets>("Assets/VirtualVessel/UI/UiAssets.asset"));
-            _root.Build(new UiRootContext(_directory, new StopwatchMonotonicClock(), new UtcSystemClock(), null, null, false, screens: new ScreenServices { Storage = _storage }));
+            _root.Build(new UiRootContext(_directory, new StopwatchMonotonicClock(), new UtcSystemClock(), null, null, false, screens: new ScreenServices { Storage = _storage, Streaming = _streaming, Recording = _recording }));
             _root.Shell.Open("setup");
             yield return null;
         }
@@ -116,6 +122,54 @@ namespace VirtualVessel.UI.Tests
         }
 
         [UnityTest]
+        public IEnumerator NothingCanBeUsed_WhileAStreamOrARecordingRuns()
+        {
+            var screen = (SetupScreen)_root.Shell.Host.GetScreen("setup");
+            screen.Tabs.value = SetupScreen.AppPage;
+            yield return null;
+            yield return null;
+            DangerZoneCard card = screen.PageAt(SetupScreen.AppPage).Q<DangerZoneCard>();
+            card.Includes[AppDataPartIds.Avatars].value = true;
+            Assert.That(card.LiveChip.style.display.value, Is.EqualTo(DisplayStyle.None));
+            Assert.That(card.ResetButton.enabledInHierarchy, Is.True);
+
+            _streaming.SetState(StreamingState.Live);
+            yield return null;
+            Assert.That(card.LiveChip.style.display.value, Is.EqualTo(DisplayStyle.Flex), "Says why, with its icon and text.");
+            Assert.That(card.ResetButton.enabledInHierarchy, Is.False);
+            Assert.That(card.LogButton.enabledInHierarchy, Is.False);
+            Assert.That(card.Includes[AppDataPartIds.Avatars].enabledInHierarchy, Is.False);
+
+            _streaming.SetState(StreamingState.Idle);
+            _recording.SetState(RecordingState.Recording);
+            yield return null;
+            Assert.That(card.ResetButton.enabledInHierarchy, Is.False, "Recording too.");
+
+            _recording.SetState(RecordingState.Idle);
+            yield return null;
+            Assert.That(card.ResetButton.enabledInHierarchy, Is.True);
+            Assert.That(card.LiveChip.style.display.value, Is.EqualTo(DisplayStyle.None));
+        }
+
+        [UnityTest]
+        public IEnumerator AStreamStartedWhileAsking_StopsTheReset()
+        {
+            var screen = (SetupScreen)_root.Shell.Host.GetScreen("setup");
+            screen.Tabs.value = SetupScreen.AppPage;
+            yield return null;
+            yield return null;
+            DangerZoneCard card = screen.PageAt(SetupScreen.AppPage).Q<DangerZoneCard>();
+            card.Includes[AppDataPartIds.Avatars].value = true;
+
+            Submit(card.ResetButton);
+            yield return null;
+            _streaming.SetState(StreamingState.Live);
+            Submit(_root.Dialogs.Current.Confirm);
+            yield return null;
+            Assert.That(_storage.ResetParts, Is.Null, "The stream is not ended by a reset.");
+        }
+
+        [UnityTest]
         public IEnumerator DeletingTheLogs_AsksFirst()
         {
             var screen = (SetupScreen)_root.Shell.Host.GetScreen("setup");
@@ -156,7 +210,7 @@ namespace VirtualVessel.UI.Tests
             Submit(_root.Dialogs.Current.Confirm);
             yield return null;
             Assert.That(_storage.ResetParts, Is.EqualTo(new[] { AppDataPartIds.Settings }));
-            Assert.That(card.Q<StatusChip>().resolvedStyle.display, Is.EqualTo(DisplayStyle.Flex), "The app keeps running, and says it failed.");
+            Assert.That(card.Failure.resolvedStyle.display, Is.EqualTo(DisplayStyle.Flex), "The app keeps running, and says it failed.");
         }
 
         private static string TextOf(VisualElement element)

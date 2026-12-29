@@ -839,12 +839,14 @@ Card「配信」（`QuickStreamingCard`）。配信のCard（12章）と同じ�
 - 容量は、Cardが見えたときに測る（画面を作ったときではない）。ファイルの多い部分があり、数GBあると測るのに時間がかかるため。測っている間は「計算中」と出す。初期化は、容量を測れなかったときも行える。
 - 確認では、本文「アプリを終了し、次に起動したときに、次のものを削除します。元に戻すことはできません。」の下に、選んだ部分の名前を並べる。実行ボタンは「初期化して終了」。ログの確認は本文「これまでのログを削除します。書き込み中のログは残ります。」、ボタン「削除」。
 - 削除や初期化の依頼に失敗したときは、Cardの下に失敗のChip（Error「保存または削除に失敗しました。…」）を出し、アプリは終了しない。
+- **配信中・録画中は操作できない**（利用者の要望、2026-12-30）。初期化はアプリを終了し、終了のときのいつもの確認なしに配信や録画も終わるため。配信（接続中、配信中、再接続中）か録画（開始中、録画中、停止中）の間は、すべての行を無効にし、Cardの上にChip（Warning「配信中・録画中は操作できません。…」）を出す。Voice Labと同じ判定（`VoiceLabView.IsLive`）を使う。行は見えたままにする。確認のダイアログを開いている間に配信が始まったときも、削除しない。
 
 文字列（下書き）：
 
 | Key | 日本語 | 英語 |
 |---|---|---|
 | `setup.danger.title` | Danger Zone | Danger zone |
+| `setup.danger.live` | 配信中・録画中は操作できません。配信・録画の終了後に操作できるようになります。 | Not available while streaming or recording. It can be used once they end. |
 | `setup.danger.logs` | ログ | Logs |
 | `setup.danger.logs.help` | 問題が起きたときに原因を調べるための記録です。削除しても、設定やデータには影響しません。 | Records for finding the cause when something goes wrong. Deleting them does not change any settings or data. |
 | `setup.danger.logs.delete` | ログを削除… | Delete logs… |

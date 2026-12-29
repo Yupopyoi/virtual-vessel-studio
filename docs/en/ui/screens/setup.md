@@ -839,12 +839,14 @@ The last Card of the app page, below the licenses (user's request, 2026-12-30; a
 - The sizes are measured when the Card comes into view, not when the screen is built: some parts have many files, and measuring several gigabytes takes time. While measuring, "Calculating" shows. A reset can be done even when a size could not be measured.
 - The confirmation lists the names of the parts chosen under the body "The app ends, and when it next starts, the following are deleted. This cannot be undone."; the action button is "Reset and quit". For the logs the body is "Deletes the logs so far. The log being written stays." and the button "Delete".
 - When deleting or asking for the reset fails, a failure Chip (Error "Saving or deleting failed. …") shows at the bottom of the Card, and the app does not end.
+- **Not while streaming or recording** (user's request, 2026-12-30): a reset ends the app, and with it the stream or the recording, without the usual question when quitting. While a stream (connecting, live, reconnecting) or a recording (starting, recording, stopping) runs, every row is disabled and a Chip (Warning "Not available while streaming or recording. …") shows at the top of the Card, as Voice Lab does (`VoiceLabView.IsLive`). The rows stay in sight. A stream started while a confirmation is open stops the deletion too.
 
 Strings (draft):
 
 | Key | Japanese | English |
 |---|---|---|
 | `setup.danger.title` | Danger Zone | Danger zone |
+| `setup.danger.live` | 配信中・録画中は操作できません。配信・録画の終了後に操作できるようになります。 | Not available while streaming or recording. It can be used once they end. |
 | `setup.danger.logs` | ログ | Logs |
 | `setup.danger.logs.help` | 問題が起きたときに原因を調べるための記録です。削除しても、設定やデータには影響しません。 | Records for finding the cause when something goes wrong. Deleting them does not change any settings or data. |
 | `setup.danger.logs.delete` | ログを削除… | Delete logs… |

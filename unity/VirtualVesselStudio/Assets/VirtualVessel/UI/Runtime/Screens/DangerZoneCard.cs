@@ -6,10 +6,13 @@ using UnityEngine.UIElements;
 using VirtualVessel.Diagnostics.Logging;
 using VirtualVessel.ProjectData.Records;
 using VirtualVessel.ProjectData.Storage;
+using VirtualVessel.Streaming;
+using VirtualVessel.UI.Binding;
 using VirtualVessel.UI.Controls;
 using VirtualVessel.UI.Dialogs;
 using VirtualVessel.UI.Localization;
 using VirtualVessel.UI.VoiceLab;
+using VirtualVessel.Video.Recording;
 using VirtualVessel.VoiceLab;
 
 namespace VirtualVessel.UI.Screens
@@ -58,6 +61,7 @@ namespace VirtualVessel.UI.Screens
         public const string PartStreamKeysHelp = "setup.danger.part.stream-keys.help";
         public const string PartCacheHelp = "setup.danger.part.cache.help";
         public const string PartLogsHelp = "setup.danger.part.logs.help";
+        public const string Live = "setup.danger.live";
     }
 
     /// <summary>
@@ -77,14 +81,28 @@ namespace VirtualVessel.UI.Screens
         private readonly Dictionary<string, long> _sizes = new Dictionary<string, long>();
         private readonly Dictionary<string, SwitchToggle> _includes = new Dictionary<string, SwitchToggle>();
         private readonly StatusChip _failed;
+        private readonly IStreamingService _streaming;
+        private readonly IRecordingService _recording;
+        private readonly VisualElement _body = new VisualElement();
         private CancellationTokenSource _measuring;
         private bool _shown;
         private bool _measured;
 
-        public DangerZoneCard(IAppStorage storage, IVoiceLab voiceLab = null)
+        /// <param name="streaming">Locks the Card while a stream runs; null when there is no streaming.</param>
+        /// <param name="recording">Locks the Card while a recording runs; null when there is no recording.</param>
+        public DangerZoneCard(IAppStorage storage, IVoiceLab voiceLab = null, IStreamingService streaming = null, IRecordingService recording = null)
             : base(DangerZoneStrings.Title)
         {
             _storage = storage ?? throw new ArgumentNullException(nameof(storage));
+            _streaming = streaming;
+            _recording = recording;
+
+            // Nothing here can be used while a stream or a recording runs (user's request, 2026-12-30): a reset ends
+            // the app, and with it the stream, without the usual question. The rows stay in sight, disabled.
+            LiveChip = Ui.Chip(StatusKind.Warning, DangerZoneStrings.Live);
+            LiveChip.style.display = DisplayStyle.None;
+            Add(LiveChip);
+            Add(_body);
 
             LogRow = Ui.SettingRow(DangerZoneStrings.Logs);
             LogRow.HelpKey = DangerZoneStrings.LogsHelp;
@@ -93,7 +111,7 @@ namespace VirtualVessel.UI.Screens
             LogButton = Ui.Button(DangerZoneStrings.LogsDelete, ButtonVariant.Danger);
             LogButton.clicked += DeleteLogs;
             LogRow.Add(LogButton);
-            Add(LogRow);
+            _body.Add(LogRow);
 
             // Voice Lab's own row, as on its screen: it measures and deletes the environment the app built.
             if (voiceLab != null)
@@ -113,10 +131,10 @@ namespace VirtualVessel.UI.Screens
             partButtons.Add(SelectAllButton);
             partButtons.Add(DeselectAllButton);
             PartsRow.Add(partButtons);
-            Add(PartsRow);
+            _body.Add(PartsRow);
             foreach (string part in storage.Parts)
             {
-                Add(PartRow(part));
+                _body.Add(PartRow(part));
             }
 
             ResetRow = Ui.SettingRow(DangerZoneStrings.Reset);
@@ -126,13 +144,14 @@ namespace VirtualVessel.UI.Screens
             ResetButton = Ui.Button(DangerZoneStrings.ResetButton, ButtonVariant.Danger);
             ResetButton.clicked += Reset;
             ResetRow.Add(ResetButton);
-            Add(ResetRow);
+            _body.Add(ResetRow);
 
             _failed = Ui.Chip(StatusKind.Error, VoiceLabStrings.CrudStorageFailed);
             _failed.style.display = DisplayStyle.None;
             Add(_failed);
 
             ShowChosen();
+            PanelLifetime.WhileAttached(this, _ => WatchLive());
             RegisterCallback<GeometryChangedEvent>(OnGeometryChanged);
             RegisterCallback<DetachFromPanelEvent>(_ =>
             {
@@ -142,6 +161,15 @@ namespace VirtualVessel.UI.Screens
         }
 
         public SettingRow LogRow { get; }
+
+        /// <summary>Shown when deleting or asking for a reset failed.</summary>
+        public StatusChip Failure => _failed;
+
+        /// <summary>Says why nothing can be used while a stream or a recording runs.</summary>
+        public StatusChip LiveChip { get; }
+
+        /// <summary>Whether a stream or a recording runs now, when nothing here can be used.</summary>
+        public bool IsLive => VoiceLabView.IsLive(_streaming?.State.Value ?? StreamingState.Idle, _recording?.State.Value ?? RecordingState.Idle);
 
         public ActionButton LogButton { get; }
 
@@ -306,7 +334,7 @@ namespace VirtualVessel.UI.Screens
                 if (EnvironmentRow != null && EnvironmentRow.parent == null)
                 {
                     // Attaching it starts its own measuring.
-                    Insert(IndexOf(PartsRow), EnvironmentRow);
+                    _body.Insert(_body.IndexOf(PartsRow), EnvironmentRow);
                 }
                 else
                 {
@@ -319,10 +347,40 @@ namespace VirtualVessel.UI.Screens
             _shown = inView;
         }
 
+        private IDisposable WatchLive()
+        {
+            var subscriptions = new List<IDisposable>();
+            if (_streaming != null)
+            {
+                subscriptions.Add(_streaming.State.Subscribe(_ => ShowLive()));
+            }
+
+            if (_recording != null)
+            {
+                subscriptions.Add(_recording.State.Subscribe(_ => ShowLive()));
+            }
+
+            ShowLive();
+            return new DisposeAction(() => subscriptions.ForEach(subscription => subscription.Dispose()));
+        }
+
+        private void ShowLive()
+        {
+            bool live = IsLive;
+            _body.SetEnabled(!live);
+            LiveChip.style.display = live ? DisplayStyle.Flex : DisplayStyle.None;
+        }
+
         private async void DeleteLogs()
         {
+            if (IsLive)
+            {
+                return;
+            }
+
             var dialogs = UiServices.Find(this)?.Dialogs;
-            if (dialogs != null && !await dialogs.ConfirmAsync(DangerZoneStrings.LogsConfirm, DangerZoneStrings.LogsConfirmBody, DangerZoneStrings.Delete, ConfirmStyle.Danger))
+            // Asked again after the question: a stream may have started while it was open.
+            if (dialogs != null && !await dialogs.ConfirmAsync(DangerZoneStrings.LogsConfirm, DangerZoneStrings.LogsConfirmBody, DangerZoneStrings.Delete, ConfirmStyle.Danger) || IsLive)
             {
                 return;
             }
@@ -341,7 +399,7 @@ namespace VirtualVessel.UI.Screens
         private async void Reset()
         {
             IReadOnlyList<string> chosen = Chosen;
-            if (chosen.Count == 0)
+            if (chosen.Count == 0 || IsLive)
             {
                 return;
             }
@@ -354,7 +412,7 @@ namespace VirtualVessel.UI.Screens
             }
 
             var dialogs = UiServices.Find(this)?.Dialogs;
-            if (dialogs != null && !await dialogs.ConfirmAsync(DangerZoneStrings.ResetConfirm, DangerZoneStrings.ResetConfirmBody, DangerZoneStrings.ResetConfirmButton, ConfirmStyle.Danger, details: list))
+            if (dialogs != null && !await dialogs.ConfirmAsync(DangerZoneStrings.ResetConfirm, DangerZoneStrings.ResetConfirmBody, DangerZoneStrings.ResetConfirmButton, ConfirmStyle.Danger, details: list) || IsLive)
             {
                 return;
             }
