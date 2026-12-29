@@ -113,7 +113,7 @@ public interface IAvatarSpawnPoints
 
 - The composition passes `Screens` to the UI. The UI sees only `IFrameSource`.
 - The composition passes `SpawnPoints.Default` to Avatar as part of `AvatarPlacement` (Avatar detailed design 3).
-- The composition passes `StageService` to the UI as `IStageLighting`. The lighting Card on the settings screen's avatar page changes it (UI `setup.md` 15).
+- The composition passes `StageService` to the UI as `IStageLighting`. The lighting Card on the settings screen's stage page changes it (UI `setup.md` 15).
 
 ---
 

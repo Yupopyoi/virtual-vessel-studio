@@ -18,7 +18,8 @@ The Cards are divided into pages by subject, switched by Tabs at the top of the 
 | Quick settings | `setup.page.quick` | The steps to start streaming: avatar, how it moves, game screen, microphone, streaming, lightness, then whether all is ready (chapter 16; without avatars and tracking, the line "Avatars and tracking are not available." in place of the first two) |
 | Video | `setup.page.video` | Capture (game screen, sub monitor) |
 | Audio | `setup.page.audio` | Audio (chapter 11; without audio, the line "Audio is not available."), BGM, sound effects (chapter 14), voice conversion (chapter 13) |
-| Avatar | `setup.page.avatar` | Four tabs of its own (below) |
+| Avatar | `setup.page.avatar` | Three tabs of its own (below) |
+| Stage | `setup.page.stage` | Lighting (chapter 15; without Stage, the line `setup.lighting.unavailable` 「照明は使用できません。」 / "Lighting is not available." (draft)). Moved off the avatar page (user's request, 2026-12-29); the stage (background) is added later |
 | Streaming and recording | `setup.page.output` | Rendering (chapter 18), recording (chapter 10; without recording, the line "Recording is not available."), streaming (chapter 12) |
 | App | `setup.page.app` | App settings, credits and licenses (chapter 8) |
 
@@ -26,12 +27,13 @@ The avatar page grew past one subject, so it has Tabs of its own under the scree
 
 | Tab | Key | Cards |
 |---|---|---|
-| Avatar | `setup.page.avatar` | Avatar (chapter 5), tracking (chapter 4), face tuning (chapter 9; only when avatars are available), lighting (chapter 15; only with Stage) |
 | Registration | `setup.page.avatar.registration` | Avatar registration (5.5) |
-| Automatic motions | `setup.page.motions` | Automatic motions (chapter 17; without them, the line "Automatic motions are not available.") |
-| Desktop mascot | `setup.page.mascot` | Desktop mascot (desktop mascot detailed design; moved off the avatar tab, user's request, 2026-12-27). On a PC that cannot show it, or without avatars, the line `setup.mascot.unavailable` 「デスクトップマスコットは使用できません。」 / "The desktop mascot is not available." (draft) |
+| Avatar settings | `setup.page.avatar.settings` | Avatar (chapter 5), tracking (chapter 4), face tuning (chapter 9; only when avatars are available) |
+| Desktop mascot | `setup.page.mascot` | Desktop mascot (desktop mascot detailed design; moved off the avatar tab, user's request, 2026-12-27). On a PC that cannot show it, or without avatars, the line `setup.mascot.unavailable` 「デスクトップマスコットは使用できません。」 / "The desktop mascot is not available." (draft). Then the automatic motions (chapter 17; without them, the line "Automatic motions are not available.") |
 
-- The page last opened is saved as `lastSetupPage` in `ui-settings.json` and opens next time (UI foundation detailed design 8.1): `quick`, `video`, `audio`, `output`, `app`, and for the avatar page its tab, `avatar`, `avatar-registration`, `motions`, or `mascot`. A value not known opens the first page, and so does nothing saved: the quick settings open first, and a page saved before they came (such as `video`) still opens that page (2026-12-26). `motions`, saved while the automatic motions were a page, opens their tab.
+Registration is the first tab, as an avatar is registered before it is set up, then "Avatar settings" (the former "Avatar"). The automatic motions no longer have a tab of their own: they are on the desktop mascot's (user's request, 2026-12-29).
+
+- The page last opened is saved as `lastSetupPage` in `ui-settings.json` and opens next time (UI foundation detailed design 8.1): `quick`, `video`, `audio`, `stage`, `output`, `app`, and for the avatar page its tab, `avatar-registration`, `avatar` (avatar settings), or `mascot`. A value not known opens the first page, and so does nothing saved: the quick settings open first, and a page saved before they came (such as `video`) still opens that page (2026-12-26). `motions`, saved while the automatic motions were a page or a tab, opens the desktop mascot's tab (2026-12-29). The avatar page opened with no tab saved opens at its first, Registration.
 - Each page starts with links to its Cards (Page Index, `components.md` 3.29) (user's request, 2026-11-22); the avatar page's are in each of its tabs.
 - All pages are built, and only the open one shows. Switching pages loses no Card's state.
 - The tracking camera has no capture Card; it is chosen in the tracking Card.
@@ -163,7 +165,7 @@ The screen of the separately sold outfits detailed design (`avatar-outfits.md`).
 
 ### 5.4 Motion Section
 
-Moved to the automatic motions tab (chapter 17, 2026-12-26): motions belong to the whole app rather than to an avatar, and come many at a time.
+Moved to the automatic motions Card (chapter 17, 2026-12-26; that Card is on the desktop mascot's tab now): motions belong to the whole app rather than to an avatar, and come many at a time.
 
 ### 5.5 Avatar Registration Card
 
@@ -184,6 +186,7 @@ New strings (draft):
 | Key | Japanese | English |
 |---|---|---|
 | `setup.page.avatar.registration` | アバター登録 | Registration |
+| `setup.page.avatar.settings` | アバター設定 | Avatar settings |
 | `setup.avatar.registration.title` | アバター登録 | Avatar registration |
 | `setup.avatar.registered` | 登録済みのアバター | Registered avatars |
 | `setup.avatar.registered.help` | このアプリに登録したアバターです。登録を解除すると、アプリに保存したモデルの複製を削除します。元のファイルは残ります。 | The avatars registered in this app. Unregistering one deletes the copy of its model saved in the app; the original file stays. |
@@ -589,7 +592,7 @@ The user proofread the Japanese text (2026-11-23).
 
 ## 15. Lighting Card
 
-Builds the stage's lights (Stage detailed design 7.3). It replaces the provisional brightness slider, which was in the face tuning Card (2026-10-21) (user's request, 2026-11-22). On the avatar page, under the face tuning, since both are judged by looking at the face on the stream. Left out without Stage.
+Builds the stage's lights (Stage detailed design 7.3). It replaces the provisional brightness slider, which was in the face tuning Card (2026-10-21) (user's request, 2026-11-22). On the stage page (user's request, 2026-12-29; before, on the avatar page under the face tuning): the lighting belongs to the stage rather than to the avatar, and the stage's settings join it on this page later. Without Stage, the line "Lighting is not available." in place of the Card.
 
 | Row | Component | Content |
 |---|---|---|
@@ -621,6 +624,8 @@ Builds the stage's lights (Stage detailed design 7.3). It replaces the provision
 | Key | 日本語 | English |
 |---|---|---|
 | `setup.lighting.title` | 照明 | Lighting |
+| `setup.lighting.unavailable` | 照明は使用できません。 | Lighting is not available. |
+| `setup.page.stage` | ステージ | Stage |
 | `setup.lighting.light` | ライト | Light |
 | `setup.lighting.light.help` | 下の設定を変えるライトを選択します。ライトは4つまで追加できます。 | Choose the light the settings below change. Up to four lights can be added. |
 | `setup.lighting.light.1` | 1 | 1 |
@@ -840,7 +845,7 @@ The audio page's BGM Card (chapter 14, `AudioClipCard`) as it is: adding tracks 
 
 ## 17. Automatic Motions Card
 
-The motions Automatic plays (chapter 4, "Avatar motion"; Avatar detailed design 6.9, 7.12), on a tab of their own on the avatar page (`setup.page.motions`): they belong to the whole app rather than to an avatar, and come many at a time from one zip (user's request, 2026-12-26). The Card is "Automatic motions". The text is a draft awaiting the user's proofreading.
+The motions Automatic plays (chapter 4, "Avatar motion"; Avatar detailed design 6.9, 7.12), on the avatar page's desktop mascot tab, under the desktop mascot Card (user's request, 2026-12-29; from 2026-12-26 on a tab of their own, `setup.page.motions`). They belong to the whole app rather than to an avatar, and come many at a time from one zip; the desktop mascot moves by Automatic too, so they share its tab. The Card is "Automatic motions". The text is a draft awaiting the user's proofreading.
 
 - The first row, "Motions" (Help Hint), has Button "Add motion". It opens a file dialog offering VMD, VRMA, zip, and unitypackage only ("Choose a motion file", file type "Motions (VMD, VRMA, zip, unitypackage)").
 - A confirmation ("Add the motions?") comes before adding. The body is "Adds {count} motions." with a reminder to check the author's terms of use, because motion files do not state their conditions of use. When some files cannot be read, their count follows (such as camera-only or face-only motions). When the zip has files that look like terms of use (such as a readme), their names are listed. The action button is "Add".
@@ -856,7 +861,6 @@ New strings (draft):
 
 | Key | Japanese | English |
 |---|---|---|
-| `setup.page.motions` | おまかせモーション | Automatic motions |
 | `setup.motions.title` | おまかせモーション | Automatic motions |
 | `setup.motions.unavailable` | おまかせモーションは使用できません。 | Automatic motions are not available. |
 | `setup.avatar.motions.list` | モーション一覧 | Motion list |
