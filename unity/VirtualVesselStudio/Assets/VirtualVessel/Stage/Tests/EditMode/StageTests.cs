@@ -233,7 +233,7 @@ namespace VirtualVessel.Stage.Tests
             Assert.That(light.type, Is.EqualTo(LightType.Directional));
             Assert.That(light.transform.forward.z, Is.GreaterThan(0.2f), "Lights the avatar's front, not its back.");
             Assert.That(light.transform.forward.y, Is.LessThan(-0.9f), "From high above (75°, the user's choice).");
-            GameObject backdrop = _stage.Backdrop;
+            GameObject backdrop = _stage.BackdropObject;
             Assert.That(backdrop, Is.Not.Null);
             Assert.That(backdrop.transform.position.z, Is.GreaterThan(0f), "Behind the avatar, away from the camera.");
             Material material = backdrop.GetComponent<MeshRenderer>().sharedMaterial;

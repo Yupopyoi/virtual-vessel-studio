@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.IO;
 using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
@@ -45,9 +46,7 @@ namespace VirtualVessel.Stage
         private StageSettings _settings = new StageSettings();
         private StageLightRig _lights;
         private readonly StageView _view;
-        private GameObject _backdrop;
-        private Material _backdropMaterial;
-        private Texture2D _backdropTexture;
+        private StageBackdrop _backdrop;
         private IDisposable _tick;
 
         /// <param name="avatarCamera">Shoots the avatar to fit its frame; with <paramref name="avatarHeight"/>, the placement editor gets the frame (7.2).</param>
@@ -88,7 +87,14 @@ namespace VirtualVessel.Stage
         /// <summary>The first light, which the stage always has; for tests.</summary>
         internal Light DefaultLight => Lights.Count > 0 ? Lights[0] : null;
 
-        internal GameObject Backdrop => _backdrop;
+        /// <summary>The backdrop behind the avatar (7.5); null before the service starts.</summary>
+        public IStageBackdrop Backdrop => _backdrop;
+
+        /// <summary>The backdrop's quad; for tests.</summary>
+        internal GameObject BackdropObject => _backdrop?.Object;
+
+        /// <summary>The material on the backdrop's quad; for tests.</summary>
+        internal Material BackdropMaterial => _backdrop?.Material;
 
         /// <summary>Creates the store of stage-settings.json in <paramref name="directory"/>, the project's folder (project data detailed design 6).</summary>
         public static ConfigFileStore<StageSettings> CreateStore(string directory, ISystemClock clock)
@@ -155,7 +161,8 @@ namespace VirtualVessel.Stage
             _lights.Apply(_lighting.Value);
 
 
-            CreateBackdrop(quad, shader);
+            // Until a Stage Scene brings its own (7.1, 7.5). Its files are in the project's folder, beside this file.
+            _backdrop = new StageBackdrop(quad, shader, Path.GetDirectoryName(_store.FilePath), _settings.Backdrop, SaveBackdrop, _log);
             _tick = _frameLoop.Register(_saves.Tick);
             _log?.Information($"Stage started with {_screens.Count} stream screens{(_avatarFrame != null ? " and the avatar frame" : string.Empty)}; placements {loaded.Status} from {_store.FilePath}.");
             return Task.CompletedTask;
@@ -226,41 +233,19 @@ namespace VirtualVessel.Stage
             _avatarFrame?.Dispose();
             _avatarFrame = null;
             _frames.Clear();
-            StageObjects.Destroy(_backdrop);
-            StageObjects.Destroy(_backdropMaterial);
-            StageObjects.Destroy(_backdropTexture);
+            _backdrop?.Dispose();
             _backdrop = null;
-            _backdropMaterial = null;
-            _backdropTexture = null;
             _view.Dispose();
             _lights?.Dispose();
             _lights = null;
         }
 
-        /// <summary>
-        /// The provisional backdrop behind the avatar, until a Stage Scene brings its own (Stage
-        /// detailed design 7.1). The Main Camera draws it, under the flat videos and the avatar; it is
-        /// unlit, with the stream screens' shader.
-        /// </summary>
-        private void CreateBackdrop(Mesh quad, Shader shader)
+        private void SaveBackdrop(BackdropSettings backdrop)
         {
-            var watch = System.Diagnostics.Stopwatch.StartNew();
-            _backdropTexture = new Texture2D(DefaultBackdrop.Width, DefaultBackdrop.Height, TextureFormat.RGBA32, mipChain: true, linear: false)
-            {
-                name = "StageBackdrop",
-                wrapMode = TextureWrapMode.Clamp,
-                filterMode = FilterMode.Trilinear,
-            };
-            _backdropTexture.SetPixels32(DefaultBackdrop.Render(DefaultBackdrop.Width, DefaultBackdrop.Height));
-            _backdropTexture.Apply(updateMipmaps: true, makeNoLongerReadable: true);
-            _backdropMaterial = new Material(shader) { name = "StageBackdrop", mainTexture = _backdropTexture };
-            _backdrop = new GameObject("StageBackdrop");
-            _backdrop.transform.SetPositionAndRotation(StageDefaults.BackdropPosition, Quaternion.identity);
-            Vector2 size = StageDefaults.BackdropSize;
-            _backdrop.transform.localScale = new Vector3(size.x, size.y, 1f);
-            _backdrop.AddComponent<MeshFilter>().sharedMesh = quad;
-            _backdrop.AddComponent<MeshRenderer>().sharedMaterial = _backdropMaterial;
-            _log?.Information($"Stage backdrop drawn in {watch.Elapsed.TotalMilliseconds:F0} ms.");
+            StageSettings next = _settings.Clone();
+            next.Backdrop = backdrop;
+            _settings = next;
+            _saves.Changed(next.Clone());
         }
 
         private void OnCommitted(IFrameSource screen)
