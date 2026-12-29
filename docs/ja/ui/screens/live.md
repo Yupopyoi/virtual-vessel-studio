@@ -81,7 +81,7 @@ Voice Labで声を作っている間に「配信を開始」か「録画を開�
 | `live.stream.reconnecting` | 再接続中 | Reconnecting |
 | `live.stream.failed` | 配信の問題 | Stream problem |
 | `live.stream.confirm-start.title` | 配信を開始しますか？ | Go live? |
-| `live.stream.confirm-start.body` | YouTubeの設定によっては、即座に公開されます。 | Depending on your YouTube settings, it may go public immediately. |
+| `live.stream.confirm-start.body` | 配信先やその設定によっては、すぐに公開されます。 | Depending on the destination and its settings, it may go public immediately. |
 | `live.stream.confirm-start.start` | 配信を開始 | Go live |
 | `live.stream.confirm-stop.title` | 配信を終了しますか？ | End the stream? |
 | `live.stream.confirm-stop.body` | 配信が停止します（録画は継続）。 | The stream stops (recording continues). |
@@ -90,7 +90,7 @@ Voice Labで声を作っている間に「配信を開始」か「録画を開�
 | `live.stream.slow` | 回線速度が追いついていません。設定のビットレートを下げてください。 | The connection speed cannot keep up. Lower the bitrate in the settings. |
 | `live.stream.problem.no-key` | ストリームキーが登録されていません。セットアップ画面の「配信」で登録してください。 | No stream key is registered. Register it under Streaming on the setup screen. |
 | `live.stream.problem.unreachable` | サーバーに接続できません。インターネット接続とURLを確認してください。 | The server cannot be reached. Check the internet connection and the URL. |
-| `live.stream.problem.rejected` | 配信が拒否されました。YouTube Studioでストリームキーを確認してください。 | The stream was refused. Check the stream key in YouTube Studio. |
+| `live.stream.problem.rejected` | 配信が拒否されました。配信先のサイトで、ストリームキーを確認してください。 | The stream was refused. Check the stream key on the destination's site. |
 | `live.stream.problem.lost` | 接続が切れました。自動で再接続しています。録画は続きます。 | The connection was lost. Reconnecting automatically. Recording goes on. |
 | `live.stream.problem.encoder` | エンコーダーを使えません。もう一度試すか、診断画面のログを確認してください。 | The encoder cannot be used. Try again, or check the log on the Diagnostics screen. |
 | `live.stream.problem.audio` | 音声なしで配信しています。 | Streaming without audio. |

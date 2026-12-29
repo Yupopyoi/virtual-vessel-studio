@@ -90,7 +90,7 @@ namespace VirtualVessel.Video.Recording
     /// </summary>
     public sealed class StreamSettings
     {
-        /// <summary>"youtube" or "custom".</summary>
+        /// <summary>"youtube", "twitch", or "custom"; a value not known is YouTube.</summary>
         public string Destination { get; set; } = "youtube";
 
         /// <summary>Null for the destination's default URL.</summary>
