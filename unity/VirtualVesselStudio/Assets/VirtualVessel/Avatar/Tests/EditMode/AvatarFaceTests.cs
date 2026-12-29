@@ -24,7 +24,8 @@ namespace VirtualVessel.Avatar.Tests
         }
 
         [TestCase(1f, 0.8f, true, 0.9f, 0.9f, true)]
-        [TestCase(1f, 0.2f, true, 1f, 0.2f, false)]
+        [TestCase(1f, 0.2f, true, 1f, 0f, false)]
+        [TestCase(0.4f, 1f, true, 0f, 1f, false)]
         [TestCase(1f, 0.8f, false, 1f, 0.8f, false)]
         public void Eyes_CloseTogether_UnlessOneClearlyWinks(float left, float right, bool sync, float expectedLeft, float expectedRight, bool together)
         {
@@ -33,6 +34,28 @@ namespace VirtualVessel.Avatar.Tests
             Assert.That(l, Is.EqualTo(expectedLeft).Within(Tolerance));
             Assert.That(r, Is.EqualTo(expectedRight).Within(Tolerance));
             Assert.That(t, Is.EqualTo(together));
+        }
+
+        [Test]
+        public void AWink_IsToldBeforeTheBlinkCurveTopsOut_AndTheOtherEyeStaysOpen()
+        {
+            // Both eyes show fully closed after the curve, but the tracked closing differs clearly.
+            (float l, float r, bool t) = ExpressionMapping.Eyes(1f, 1f, 0.95f, 0.6f, true, 0.3f);
+            Assert.That(t, Is.False);
+            Assert.That(l, Is.EqualTo(1f));
+            Assert.That(r, Is.EqualTo(0f), "The squint a wink brings to the other eye does not close it.");
+
+            var face = new FacePose();
+            var target = new FaceTarget();
+            face[FaceShape.EyeBlinkLeft] = 0.95f;
+            face[FaceShape.EyeBlinkRight] = 0.6f;
+            ExpressionMapping.For(new FaceTuning().WithWinks(true)).Evaluate(face, false, target);
+            Assert.That(target[AvatarExpression.BlinkLeft], Is.EqualTo(1f).Within(Tolerance));
+            Assert.That(target[AvatarExpression.BlinkRight], Is.EqualTo(0f).Within(Tolerance));
+            Assert.That(target[AvatarExpression.Blink], Is.EqualTo(0f), "Not a blink of both eyes.");
+
+            ExpressionMapping.For(new FaceTuning()).Evaluate(face, false, target);
+            Assert.That(target[AvatarExpression.Blink], Is.EqualTo(1f).Within(Tolerance), "Winks not allowed: both eyes close alike.");
         }
 
         [Test]

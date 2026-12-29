@@ -178,9 +178,11 @@ namespace VirtualVessel.Avatar
                 return face[avatarLeft != mirror ? personLeft : personRight];
             }
 
-            float lidLeft = Blink.Evaluate(Side(FaceShape.EyeBlinkLeft, FaceShape.EyeBlinkRight, avatarLeft: true));
-            float lidRight = Blink.Evaluate(Side(FaceShape.EyeBlinkLeft, FaceShape.EyeBlinkRight, avatarLeft: false));
-            (float left, float right, bool together) = Eyes(lidLeft, lidRight, SyncBlink, WinkDifference);
+            float rawLeft = Side(FaceShape.EyeBlinkLeft, FaceShape.EyeBlinkRight, avatarLeft: true);
+            float rawRight = Side(FaceShape.EyeBlinkLeft, FaceShape.EyeBlinkRight, avatarLeft: false);
+            float lidLeft = Blink.Evaluate(rawLeft);
+            float lidRight = Blink.Evaluate(rawRight);
+            (float left, float right, bool together) = Eyes(lidLeft, lidRight, rawLeft, rawRight, SyncBlink, WinkDifference);
             float smile = Mean(face, FaceShape.MouthSmileLeft, FaceShape.MouthSmileRight);
             float stretch = Mean(face, FaceShape.MouthStretchLeft, FaceShape.MouthStretchRight);
             float browUp = BrowInnerUp.Evaluate(face[FaceShape.BrowInnerUp]);
@@ -317,13 +319,30 @@ namespace VirtualVessel.Avatar
         /// </summary>
         public static (float Left, float Right, bool Together) Eyes(float left, float right, bool sync, float winkDifference)
         {
-            if (sync && Mathf.Abs(left - right) < winkDifference)
+            return Eyes(left, right, left, right, sync, winkDifference);
+        }
+
+        /// <summary>
+        /// The eyes' closing from their shown values (<paramref name="left"/>, <paramref name="right"/>) and the
+        /// tracked ones before the blink curve: a wink is told by either difference. The curve tops out early, so
+        /// a wink, which squints the other eye too, showed both eyes fully closed and read as a blink
+        /// (2026-12-30). In a wink the other eye opens as far as the winking one closes, hiding that squint. Pure.
+        /// </summary>
+        public static (float Left, float Right, bool Together) Eyes(float left, float right, float rawLeft, float rawRight, bool sync, float winkDifference)
+        {
+            if (sync && Mathf.Abs(left - right) < winkDifference && Mathf.Abs(rawLeft - rawRight) < winkDifference)
             {
                 float both = (left + right) * 0.5f;
                 return (both, both, true);
             }
 
-            return (left, right, false);
+            if (!sync)
+            {
+                return (left, right, false);
+            }
+
+            bool leftWinks = rawLeft > rawRight || (rawLeft == rawRight && left >= right);
+            return leftWinks ? (left, right * (1f - left), false) : (left * (1f - right), right, false);
         }
 
         /// <summary>

@@ -611,7 +611,7 @@ DataRoot/Motions/motion-<Id>/
 
 | 表情 | 元の値 | 方法 |
 |---|---|---|
-| `Blink`（両目）、`BlinkLeft`、`BlinkRight` | `EyeBlinkLeft/Right` | 両目を一緒に。ウインクを許すとき（表情の調整、既定はオフ）だけ、曲線の後で両目の差が0.3以上なら片目 |
+| `Blink`（両目）、`BlinkLeft`、`BlinkRight` | `EyeBlinkLeft/Right` | 両目を一緒に。ウインクを許すとき（表情の調整、既定はオフ）だけ、曲線の前か後で両目の差が0.3以上なら片目。曲線は早く上限に届くので、反対の目も細めるウインクが、曲線の後では両目とも閉じて見えたため（2026-12-30）。片目のとき、もう一方の目は、閉じた目の分だけ開く |
 | `Aa` | `JawOpen` | 口の開き。`MouthFunnel`の分は`Oh`へ |
 | `Oh` | `JawOpen`と`MouthFunnel` | 丸く開く |
 | `Ou` | `MouthPucker`、`MouthFunnel` | すぼめた唇。口が開いている分だけ |

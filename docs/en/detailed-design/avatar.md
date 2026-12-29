@@ -611,7 +611,7 @@ Conversion from expression values (`FaceShape`, 0–1) to the avatar's expressio
 
 | Expression | Source values | How |
 |---|---|---|
-| `Blink` (both), `BlinkLeft`, `BlinkRight` | `EyeBlinkLeft/Right` | Both eyes together. Only when winks are allowed (face tuning, off by default), one eye when the eyes differ by 0.3 or more after the curve |
+| `Blink` (both), `BlinkLeft`, `BlinkRight` | `EyeBlinkLeft/Right` | Both eyes together. Only when winks are allowed (face tuning, off by default), one eye when the eyes differ by 0.3 or more before or after the curve: the curve tops out early, so a wink, which squints the other eye too, showed both eyes closed after it (2026-12-30). In a wink the other eye opens as far as the winking one closes |
 | `Aa` | `JawOpen` | Mouth opening; the `MouthFunnel` share goes to `Oh` |
 | `Oh` | `JawOpen` and `MouthFunnel` | Rounded and open |
 | `Ou` | `MouthPucker`, `MouthFunnel` | Pursed lips, as far as the mouth is open |
