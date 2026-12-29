@@ -290,6 +290,12 @@ namespace VirtualVessel.UI.Screens
                     page.Add(credits);
                 }
             }
+
+            // Last, below the licenses, apart from the everyday settings (user's request, 2026-12-30).
+            if (services.Storage != null)
+            {
+                page.Add(new DangerZoneCard(services.Storage, services.VoiceLab));
+            }
         }
 
         /// <summary>The tabs; the value is the open page.</summary>

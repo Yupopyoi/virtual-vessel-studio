@@ -4,7 +4,7 @@
 
 The screen for preparing devices and settings before streaming. It also shows the credits of the software in use.
 
-It has the quick settings Cards (chapter 16), the capture Cards, the audio Card (chapter 11), the voice conversion Cards (chapter 13, being designed), the tracking Card, the avatar Card, the avatar registration Card (5.5), the desktop mascot Card (desktop mascot detailed design), the automatic motions Card (chapter 17), the face tuning Card (chapter 9), the rendering Card (chapter 18), the recording Card (chapter 10), the app settings Card (UI foundation detailed design 7.7), and the two credits Cards (chapter 8). Other settings are added with their features.
+It has the quick settings Cards (chapter 16), the capture Cards, the audio Card (chapter 11), the voice conversion Cards (chapter 13, being designed), the tracking Card, the avatar Card, the avatar registration Card (5.5), the desktop mascot Card (desktop mascot detailed design), the automatic motions Card (chapter 17), the face tuning Card (chapter 9), the rendering Card (chapter 18), the recording Card (chapter 10), the app settings Card (UI foundation detailed design 7.7), the two credits Cards (chapter 8), and the danger zone Card (chapter 19). Other settings are added with their features.
 
 - The screen is named "Settings" (Japanese 設定) in the navigation and its heading, since it holds the app settings and the credits as well as device setup.
 - Its identifier (`setup`), its string keys (`nav.setup`, `setup.*`), and its name in the documents (the setup screen) stay. The identifier is saved as `lastScreen` in `ui-settings.json`, so changing it would lose the screen to return to.
@@ -20,7 +20,7 @@ The Cards are divided into pages by subject, switched by Tabs at the top of the 
 | Audio | `setup.page.audio` | Audio (chapter 11; without audio, the line "Audio is not available."), BGM, sound effects (chapter 14), voice conversion (chapter 13) |
 | Avatar | `setup.page.avatar` | Four tabs of its own (below) |
 | Streaming and recording | `setup.page.output` | Rendering (chapter 18), recording (chapter 10; without recording, the line "Recording is not available."), streaming (chapter 12) |
-| App | `setup.page.app` | App settings, credits and licenses (chapter 8) |
+| App | `setup.page.app` | App settings, credits and licenses (chapter 8), danger zone (chapter 19) |
 
 The avatar page grew past one subject, so it has Tabs of its own under the screen's (user's request, 2026-12-26), each a page as the others are:
 
@@ -817,3 +817,36 @@ New strings (draft):
 | `setup.rendering.standard` | 標準 | Standard |
 | `setup.rendering.light` | 軽量 | Light |
 | `setup.rendering.next-start` | 次にアプリを起動したときから変わります。 | This changes from the next start of the app. |
+
+## 19. Danger Zone Card
+
+The last Card of the app page, below the licenses (user's request, 2026-12-30; also for resetting in tests). Each thing deleted has its own row with the space it uses (user's decision, 2026-12-30). It comes last to keep it apart from the everyday settings; every button is Danger and runs after a confirmation dialog (`components.md` 3.11, Danger). Shown to every user (user's decision). How it works is in the project data detailed design 6.1. The text is a draft awaiting the user's proofreading.
+
+| Row | Part | Content |
+|---|---|---|
+| Logs | Row "Logs" (Help Hint), the size (Text 2), Button (Danger) "Delete logs…" | Deletes the Data Root's Logs. The log being written stays, which is not a failure. Disabled when there are no logs |
+| Voice-making environment (Python) | The same row as on the Voice Lab screen (Voice Lab detailed design 11) | The size of the environment the app built, and "Delete". Not shown without an environment; left out without Voice Lab |
+| Reset the app | Row "Reset the app" (Help Hint), the size (Text 2), Button (Danger) "Reset…" | Deletes the settings, the data (avatars, motions, BGM and sound effects, voices, and so on), the logs, and the stream keys, back to right after installing. The voice-making environment and recorded files (in the Videos folder) stay. After the confirmation the app ends, and the next start deletes them before reading anything |
+
+- The sizes are measured when the Card comes into view, not when the screen is built: the voice-making environment has many small files, and measuring several gigabytes takes time. While measuring, "Calculating" shows and the buttons are disabled. A reset can be done even when its size could not be measured.
+- The reset's size is the total of what it deletes, logs included.
+- When deleting or asking for the reset fails, a failure Chip (Error "Saving or deleting failed. …") shows at the bottom of the Card, and the app does not end.
+- The confirmation bodies: for the logs "Deletes the logs so far. The log being written stays.", for the reset "The app ends, and when it next starts, all settings and data are deleted. This cannot be undone."; the action buttons are "Delete" and "Reset and quit".
+
+New strings (draft):
+
+| Key | Japanese | English |
+|---|---|---|
+| `setup.danger.title` | Danger Zone | Danger zone |
+| `setup.danger.logs` | ログ | Logs |
+| `setup.danger.logs.help` | 問題が起きたときに原因を調べるための記録です。削除しても、設定やデータには影響しません。 | Records for finding the cause when something goes wrong. Deleting them does not change any settings or data. |
+| `setup.danger.logs.delete` | ログを削除… | Delete logs… |
+| `setup.danger.logs.confirm` | ログを削除しますか？ | Delete the logs? |
+| `setup.danger.logs.confirm.body` | これまでのログを削除します。書き込み中のログは残ります。 | Deletes the logs so far. The log being written stays. |
+| `setup.danger.delete` | 削除 | Delete |
+| `setup.danger.reset` | アプリの初期化 | Reset the app |
+| `setup.danger.reset.help` | 設定と、登録したアバター、モーション、BGM・効果音、声、ログ、ストリームキーを削除して、インストールした直後の状態に戻します。声の作成の環境と、録画したファイルは残ります。 | Deletes the settings and the registered avatars, motions, BGM and sound effects, voices, logs, and stream keys, back to the state right after installing. The voice-making environment and recorded files stay. |
+| `setup.danger.reset.button` | 初期化… | Reset… |
+| `setup.danger.reset.confirm` | アプリを初期化しますか？ | Reset the app? |
+| `setup.danger.reset.confirm.body` | アプリを終了し、次に起動したときに、設定とデータをすべて削除します。元に戻すことはできません。 | The app ends, and when it next starts, all settings and data are deleted. This cannot be undone. |
+| `setup.danger.reset.confirm.button` | 初期化して終了 | Reset and quit |

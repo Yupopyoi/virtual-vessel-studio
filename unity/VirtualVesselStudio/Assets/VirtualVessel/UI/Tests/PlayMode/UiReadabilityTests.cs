@@ -57,6 +57,7 @@ namespace VirtualVessel.UI.Tests
                 VoiceLabLibrary = new FakeLibrary(),
                 Avatars = Avatars(),
                 Tracking = new LiveSetupPanelTests.FakeTracking(),
+                Storage = new DangerZoneCardTests.FakeStorage(),
             }));
             yield return null;
         }

@@ -17,6 +17,7 @@ using VirtualVessel.Video;
 using VirtualVessel.Video.Mascot;
 using VirtualVessel.Video.Recording;
 using VirtualVessel.Voice;
+using VirtualVessel.ProjectData.Storage;
 using VirtualVessel.VoiceLab;
 
 namespace VirtualVessel.UI.Screens
@@ -116,5 +117,8 @@ namespace VirtualVessel.UI.Screens
 
         /// <summary>The 3D view for placing the lights (Stage detailed design 7.4); null without Stage.</summary>
         public IStageView StageView { get; set; }
+
+        /// <summary>The space the app's data uses, deleting its logs, and resetting it; null leaves that Card out.</summary>
+        public IAppStorage Storage { get; set; }
     }
 }

@@ -4,7 +4,7 @@
 
 配信の前に、使う機器や設定を整える画面。使っているソフトウェアのクレジットも、ここで見られる。
 
-クイック設定のCard（16章）、映像の取り込み（Capture）のCard、音声のCard（11章）、声の変換のCard（13章、設計中）、トラッキングのCard、アバターのCard、アバター登録のCard（5.5）、デスクトップマスコットのCard（デスクトップマスコット詳細設計）、おまかせモーションのCard（17章）、表情の調整のCard（9章）、描画のCard（18章）、録画のCard（10章）、アプリの設定のCard（UI基盤詳細設計7.7）、クレジットのCard 2枚（8章）を置く。ほかの設定は、それぞれの機能を作るときに加える。
+クイック設定のCard（16章）、映像の取り込み（Capture）のCard、音声のCard（11章）、声の変換のCard（13章、設計中）、トラッキングのCard、アバターのCard、アバター登録のCard（5.5）、デスクトップマスコットのCard（デスクトップマスコット詳細設計）、おまかせモーションのCard（17章）、表情の調整のCard（9章）、描画のCard（18章）、録画のCard（10章）、アプリの設定のCard（UI基盤詳細設計7.7）、クレジットのCard 2枚（8章）、Danger ZoneのCard（19章）を置く。ほかの設定は、それぞれの機能を作るときに加える。
 
 - 画面の名前（ナビゲーションと見出し）は「設定」（英語 Settings）とする。機器の準備だけでなく、アプリの設定やクレジットも置くためである。
 - 画面の識別子（`setup`）、文字列のKey（`nav.setup`、`setup.*`）、文書の中の呼び方（セットアップ画面）は変えない。識別子は`ui-settings.json`の`lastScreen`に保存されているため、変えると前回の画面に戻れなくなる。
@@ -20,7 +20,7 @@ Cardを主題ごとのページに分け、画面の上のTab（`components.md` 
 | 音声 | `setup.page.audio` | 音声（11章。音声を使えないときは「音声は使えません。」の一文）、BGM、効果音（14章）、声の変換（13章） |
 | アバター | `setup.page.avatar` | 自分の4つのTab（下） |
 | 配信・録画 | `setup.page.output` | 描画（18章）、録画（10章。録画を使えないときは「録画は使えません。」の一文）、配信（12章） |
-| アプリ | `setup.page.app` | アプリの設定、クレジットとライセンス（8章） |
+| アプリ | `setup.page.app` | アプリの設定、クレジットとライセンス（8章）、Danger Zone（19章） |
 
 アバターのページは1つの主題に収まらなくなったため、画面のTabの下に自分のTabを持ち（利用者の要望、2026-12-26）、それぞれをほかのページと同じく1ページとする。
 
@@ -817,3 +817,36 @@ Card「配信」（`QuickStreamingCard`）。配信のCard（12章）と同じ�
 | `setup.rendering.standard` | 標準 | Standard |
 | `setup.rendering.light` | 軽量 | Light |
 | `setup.rendering.next-start` | 次にアプリを起動したときから変わります。 | This changes from the next start of the app. |
+
+## 19. Danger ZoneのCard
+
+アプリのページの最後、ライセンスの下に置く（利用者の要望、2026-12-30。テストでの初期化にも使う）。消すものごとに行を分け、それぞれに使っている容量を出す（利用者の決定、2026-12-30）。普段の設定から離すため最後に置き、どのボタンもDangerで、確認のダイアログ（`components.md` 3.11、Danger）を経てから実行する。すべての利用者に出す（利用者の決定）。中身はProjectData詳細設計6.1。文章は下書きで、利用者の校正を待っている。
+
+| 行 | 部品 | 内容 |
+|---|---|---|
+| ログ | 行「ログ」（Help Hint）、容量（Text 2）、Button（Danger）「ログを削除…」 | Data RootのLogsを削除する。書き込み中のログは残り、失敗にはしない。ログがないときはボタンを無効にする |
+| 声の作成の環境（Python） | Voice Labの画面と同じ行（Voice Lab詳細設計11章） | アプリが構築した環境の容量と「消す」。環境がないときは出さない。Voice Labがないときは置かない |
+| アプリの初期化 | 行「アプリの初期化」（Help Hint）、容量（Text 2）、Button（Danger）「初期化…」 | 設定、データ（アバター、モーション、BGM・効果音、声など）、ログ、ストリームキーを削除して、インストールした直後に戻す。声の作成の環境と、録画したファイル（ビデオのフォルダー）は残す。確認のあとアプリを終了し、次の起動で、何かを読む前に削除する |
+
+- 容量は、Cardが見えたときに測る（画面を作ったときではない）。声の作成の環境は小さなファイルが多く、数GBあると測るのに時間がかかるため。測っている間は「計算中」と出し、ボタンを無効にする。初期化は、容量を測れなかったときも行える。
+- アプリの初期化の容量は、初期化で削除するものの合計で、ログを含む。
+- 削除や初期化の依頼に失敗したときは、Cardの下に失敗のChip（Error「保存または削除に失敗しました。…」）を出し、アプリは終了しない。
+- 確認の本文：ログは「これまでのログを削除します。書き込み中のログは残ります。」、初期化は「アプリを終了し、次に起動したときに、設定とデータをすべて削除します。元に戻すことはできません。」、実行ボタンは「削除」と「初期化して終了」。
+
+新しい文字列（下書き）：
+
+| Key | 日本語 | 英語 |
+|---|---|---|
+| `setup.danger.title` | Danger Zone | Danger zone |
+| `setup.danger.logs` | ログ | Logs |
+| `setup.danger.logs.help` | 問題が起きたときに原因を調べるための記録です。削除しても、設定やデータには影響しません。 | Records for finding the cause when something goes wrong. Deleting them does not change any settings or data. |
+| `setup.danger.logs.delete` | ログを削除… | Delete logs… |
+| `setup.danger.logs.confirm` | ログを削除しますか？ | Delete the logs? |
+| `setup.danger.logs.confirm.body` | これまでのログを削除します。書き込み中のログは残ります。 | Deletes the logs so far. The log being written stays. |
+| `setup.danger.delete` | 削除 | Delete |
+| `setup.danger.reset` | アプリの初期化 | Reset the app |
+| `setup.danger.reset.help` | 設定と、登録したアバター、モーション、BGM・効果音、声、ログ、ストリームキーを削除して、インストールした直後の状態に戻します。声の作成の環境と、録画したファイルは残ります。 | Deletes the settings and the registered avatars, motions, BGM and sound effects, voices, logs, and stream keys, back to the state right after installing. The voice-making environment and recorded files stay. |
+| `setup.danger.reset.button` | 初期化… | Reset… |
+| `setup.danger.reset.confirm` | アプリを初期化しますか？ | Reset the app? |
+| `setup.danger.reset.confirm.body` | アプリを終了し、次に起動したときに、設定とデータをすべて削除します。元に戻すことはできません。 | The app ends, and when it next starts, all settings and data are deleted. This cannot be undone. |
+| `setup.danger.reset.confirm.button` | 初期化して終了 | Reset and quit |
