@@ -869,9 +869,9 @@ Card「配信」（`QuickStreamingCard`）。配信のCard（12章）と同じ�
 | `setup.danger.part.motions` | おまかせモーション | Automatic motions |
 | `setup.danger.part.motions.help` | 追加したモーションです。アプリに付いているモーションは、次の起動でもう一度追加されます。 | The motions added. Those that come with the app are added again at the next start. |
 | `setup.danger.part.bgm` | BGM | BGM |
-| `setup.danger.part.bgm.help` | 登録したBGMです。アプリに付いているBGMは、BGMのCardの「サンプルを追加」でもう一度追加できます。 | The registered BGM. The BGM that comes with the app can be added again with Add samples on the BGM Card. |
+| `setup.danger.part.bgm.help` | 登録したBGMです。アプリに付いているBGMは、「音声」のページの「サンプルを追加」でもう一度追加できます。 | The registered BGM. The BGM that comes with the app can be added again with Add samples on the Audio page. |
 | `setup.danger.part.sound-effects` | 効果音 | Sound effects |
-| `setup.danger.part.sound-effects.help` | 登録した効果音とショートカットです。アプリに付いている効果音は、効果音のCardの「サンプルを追加」でもう一度追加できます。 | The registered sound effects and their shortcuts. Those that come with the app can be added again with Add samples on the sound effects Card. |
+| `setup.danger.part.sound-effects.help` | 登録した効果音とショートカットです。アプリに付いている効果音は、「音声」のページの「サンプルを追加」でもう一度追加できます。 | The registered sound effects and their shortcuts. Those that come with the app can be added again with Add samples on the Audio page. |
 | `setup.danger.part.voices` | 声 | Voices |
 | `setup.danger.part.voices.help` | Voice Labで作成して登録した声です。 | The voices made and registered in Voice Lab. |
 | `setup.danger.part.voice-lab-records` | 声の作成の記録 | Voice-making records |
