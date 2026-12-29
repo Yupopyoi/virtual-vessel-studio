@@ -28,6 +28,9 @@ namespace VirtualVessel.UI.Screens
     /// </summary>
     public sealed class RenderingCard : VisualElement
     {
+        /// <summary>The quality's row, whose choice "Automatic (light on this PC)" takes more than a control's 260px.</summary>
+        public const string QualityClass = "vv-rendering-card__quality";
+
         private readonly IVideoQuality _quality;
 
         public RenderingCard(IVideoQuality quality)
@@ -45,6 +48,7 @@ namespace VirtualVessel.UI.Screens
             });
             Choice.RegisterValueChangedCallback(evt => _quality.Choose(evt.newValue));
             Row = Ui.ControlRow(RenderingCardStrings.Quality, Choice, helpKey: RenderingCardStrings.QualityHelp);
+            Row.AddToClassList(QualityClass);
             Card.Add(Row);
 
             PanelLifetime.WhileAttached(this, _ => _quality.Chosen.Subscribe(_ => Show()));

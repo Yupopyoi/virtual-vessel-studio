@@ -35,7 +35,7 @@ namespace VirtualVessel.UI.Screens
 
             Status = Ui.Chip(StatusKind.Idle, AudioStrings.Off);
             card.HeaderEnd.Add(Status);
-            Step = new QuickStep(card, Status, required: true);
+            Step = new QuickStep(card, Status, QuickStepNeed.Recommended);
             _problem = new Label();
             _problem.AddToClassList(CaptureSourceCard.ProblemClass);
             _problem.AddToClassList("vv-text-body");

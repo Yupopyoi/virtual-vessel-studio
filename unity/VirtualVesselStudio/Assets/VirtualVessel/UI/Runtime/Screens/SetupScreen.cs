@@ -168,7 +168,7 @@ namespace VirtualVessel.UI.Screens
 
             if (services.Avatars != null)
             {
-                var avatar = new QuickAvatarCard(services.Avatars, services.Mascot, openRegistration, avatarOperations);
+                var avatar = new QuickAvatarCard(services.Avatars, openRegistration, avatarOperations);
                 AddStep(avatar, avatar.Step);
             }
 
@@ -202,7 +202,7 @@ namespace VirtualVessel.UI.Screens
                 // The same Card as on the output page, under the name the step goes by here.
                 var rendering = new RenderingCard(services.VideoQuality);
                 rendering.Card.TitleKey = QuickSettingsStrings.RenderingTitle;
-                AddStep(rendering, new QuickStep(rendering.Card, null, required: false));
+                AddStep(rendering, new QuickStep(rendering.Card, null, QuickStepNeed.Optional));
             }
 
             page.Add(new QuickReadyCard(steps, openLive));

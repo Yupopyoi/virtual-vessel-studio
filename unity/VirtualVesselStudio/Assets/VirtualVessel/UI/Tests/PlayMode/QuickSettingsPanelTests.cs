@@ -1,5 +1,6 @@
 using System;
 using System.Collections;
+using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using NUnit.Framework;
@@ -30,6 +31,7 @@ namespace VirtualVessel.UI.Tests
         private LiveSetupPanelTests.FakeTracking _tracking;
         private FakeMascot _mascot;
         private LiveSetupPanelTests.FakeDeviceSource _game;
+        private LiveSetupPanelTests.FakeDeviceSource _camera;
         private AudioPanelTests.FakeAudio _audio;
         private StreamPanelTests.FakeStreaming _streaming;
 
@@ -42,6 +44,7 @@ namespace VirtualVessel.UI.Tests
             _mascot = new FakeMascot();
             _game = new LiveSetupPanelTests.FakeDeviceSource("game", CaptureSourceKind.GameCapture);
             _game.Devices = new[] { new CaptureDevice("Board A", "Board A"), new CaptureDevice(CaptureWindow.IdOf("game.exe"), "Game") };
+            _camera = new LiveSetupPanelTests.FakeDeviceSource(CaptureService.TrackingCameraId, CaptureSourceKind.Camera);
             _audio = new AudioPanelTests.FakeAudio();
             _streaming = new StreamPanelTests.FakeStreaming();
             _host = new GameObject(nameof(QuickSettingsPanelTests));
@@ -53,7 +56,7 @@ namespace VirtualVessel.UI.Tests
                 Avatars = _avatars,
                 Tracking = _tracking,
                 Mascot = _mascot,
-                Captures = new LiveSetupPanelTests.FakeSources(_game),
+                Captures = new LiveSetupPanelTests.FakeSources(_game, _camera),
                 Audio = _audio,
                 Streaming = _streaming,
             }));
@@ -125,39 +128,16 @@ namespace VirtualVessel.UI.Tests
         }
 
         [UnityTest]
-        public IEnumerator TheDesktop_CanBeChosenOnceAnAvatarIsShown_AndTheChoiceFollowsTheMascot()
+        public IEnumerator AddingAnAvatar_ComesFirst_AndWhereItIsShownIsNotAskedHere()
         {
-            QuickAvatarCard card = _root.Content.Q<QuickAvatarCard>();
-            Assert.That(card.Where.IsItemEnabled(QuickAvatarCard.Desktop), Is.False, "No avatar shown yet.");
-            Assert.That(card.Where.TooltipKey, Is.EqualTo(DesktopMascotStrings.NeedsAvatar), "Its tooltip tells why.");
-
             _avatars.Add("a", "A");
             yield return null;
-            Assert.That(card.Where.IsItemEnabled(QuickAvatarCard.Desktop), Is.True);
-            Assert.That(card.Where.TooltipKey, Is.Null);
+            QuickAvatarCard card = _root.Content.Q<QuickAvatarCard>();
+            List<SettingRow> rows = card.Query<SettingRow>().ToList();
 
-            card.Where.value = QuickAvatarCard.Desktop;
-            yield return null;
-            Assert.That(_mascot.Entered, Is.EqualTo(1));
-            Assert.That(_mascot.Labels.Leave, Is.Not.Null.And.Not.Empty, "The mascot's menu text.");
-            Assert.That(card.Where.value, Is.EqualTo(QuickAvatarCard.Desktop));
-
-            // Leaving from the mascot's own menu puts the choice back.
-            _mascot.Leave();
-            yield return null;
-            Assert.That(card.Where.value, Is.EqualTo(QuickAvatarCard.AppWindow));
-
-            card.Where.value = QuickAvatarCard.Desktop;
-            yield return null;
-            card.Where.value = QuickAvatarCard.AppWindow;
-            yield return null;
-            Assert.That(_mascot.Active.Value, Is.False, "The app's screen takes the mascot away.");
-
-            // A mascot that could not open leaves the choice on the app's screen.
-            _mascot.Fails = true;
-            card.Where.value = QuickAvatarCard.Desktop;
-            yield return null;
-            Assert.That(card.Where.value, Is.EqualTo(QuickAvatarCard.AppWindow));
+            // User's request, 2026-12-29: an avatar is added before one is chosen, and the desktop is not about streaming.
+            Assert.That(rows.Select(row => row.NameKey), Is.EqualTo(new[] { QuickSettingsStrings.Add, AvatarStrings.Use }));
+            Assert.That(card.Query<Segmented>().ToList(), Is.Empty, "No choice of where the avatar is shown.");
         }
 
         [UnityTest]
@@ -277,6 +257,45 @@ namespace VirtualVessel.UI.Tests
         }
 
         [UnityTest]
+        public IEnumerator TheKey_CanBeRemovedHere_AfterAConfirmation()
+        {
+            QuickStreamingCard card = _root.Content.Q<QuickStreamingCard>();
+            Assert.That(card.RemoveButton.resolvedStyle.display, Is.EqualTo(DisplayStyle.None), "Nothing to remove yet.");
+
+            _streaming.SetStreamKey("key");
+            yield return null;
+            Assert.That(card.RemoveButton.resolvedStyle.display, Is.EqualTo(DisplayStyle.Flex));
+
+            Submit(card.RemoveButton);
+            yield return null;
+            Assert.That(_root.Dialogs.Current, Is.Not.Null, "Removing is confirmed first.");
+            Assert.That(_streaming.Options.Value.KeyRegistered, Is.True, "Not yet removed.");
+            Submit(_root.Dialogs.Current.Confirm);
+            yield return null;
+            yield return null;
+            Assert.That(_streaming.Options.Value.KeyRegistered, Is.False);
+            Assert.That(card.RemoveButton.resolvedStyle.display, Is.EqualTo(DisplayStyle.None));
+            Assert.That(card.Status.TextKey, Is.EqualTo(QuickSettingsStrings.StreamingNoKey));
+        }
+
+        [UnityTest]
+        public IEnumerator TheDevices_AreSearchedAgain_BesideTheirChoice_AndTheTrackingCanBeChecked()
+        {
+            QuickMotionCard motion = _root.Content.Q<QuickMotionCard>();
+            QuickCaptureCard capture = _root.Content.Q<QuickCaptureCard>();
+            yield return null;
+
+            // User's request, 2026-12-29: no row of its own named "Device list"; the button sits by the device.
+            Assert.That(motion.RefreshButton.parent, Is.SameAs(motion.Devices.parent));
+            Assert.That(capture.RefreshButton.parent, Is.SameAs(capture.Devices.parent));
+            Assert.That(motion.RefreshButton.TextKey, Is.EqualTo(CaptureStrings.RefreshButton));
+
+            Assert.That(motion.Check.Collapsible, Is.True);
+            Assert.That(motion.Check.Q<TrackingPreview>(), Is.Not.Null, "The camera's picture and what tracking finds, as on the tracking Card.");
+            Assert.That(motion.TrackingRows, Has.Member(motion.Check), "Hidden with the other tracking rows for the automatic motion.");
+        }
+
+        [UnityTest]
         public IEnumerator TheSteps_AreNumbered_AndTheLastCardNamesTheOnesNotReady()
         {
             var screen = (SetupScreen)_root.Shell.Host.GetScreen("setup");
@@ -289,20 +308,27 @@ namespace VirtualVessel.UI.Tests
                 screen.Q<QuickStreamingCard>().Step,
             };
             Assert.That(steps.Select(step => step.NumberText), Is.EqualTo(new[] { "STEP 1", "STEP 2", "STEP 3", "STEP 4", "STEP 5" }), "Numbered as shown: the rendering step is not there without its service.");
-            Assert.That(steps.Select(step => step.Required), Is.EqualTo(new[] { true, true, false, true, true }), "Only the game screen is optional here.");
+            Assert.That(
+                steps.Select(step => step.Need),
+                Is.EqualTo(new[] { QuickStepNeed.Required, QuickStepNeed.Required, QuickStepNeed.Optional, QuickStepNeed.Recommended, QuickStepNeed.Required }),
+                "The game screen is optional; streaming goes on without the microphone (user's request, 2026-12-29).");
+            Assert.That(steps.Select(step => step.Card.Q<Label>(className: QuickStep.OptionalClass) != null), Is.EqualTo(new[] { false, false, true, false, false }), "Only the optional step says so.");
 
             QuickReadyCard ready = screen.Q<QuickReadyCard>();
             Assert.That(ready.Status.Status, Is.EqualTo(StatusKind.Warning));
-            Assert.That(ready.Message.text, Is.EqualTo("まだ設定していない手順：STEP 1 アバター、STEP 2 動かし方、STEP 4 マイク、STEP 5 配信"));
+            Assert.That(ready.Message.text, Is.EqualTo("まだ設定していない手順：STEP 1 アバター、STEP 2 動かし方、STEP 5 配信"), "The microphone does not hold streaming back.");
 
             _avatars.Add("a", "A");
             _avatars.SetMotion(AvatarMotion.Auto);
-            _audio.Microphone.Report(AudioSourceState.Running, AudioProblem.None);
             StreamingOptions options = _streaming.Options.Value;
             _streaming.SetOptions(new StreamingOptions(options.Destination, options.ServerUrl, keyRegistered: true, options.Codec, options.Av1Available, options.VideoBitrate));
             yield return null;
-            Assert.That(ready.Status.Status, Is.EqualTo(StatusKind.Success), "Every step needed is ready; the game screen is not needed.");
+            Assert.That(ready.Status.Status, Is.EqualTo(StatusKind.Success), "Every step needed is ready; the game screen and the microphone are not needed.");
             Assert.That(ready.Status.TextKey, Is.EqualTo(QuickSettingsStrings.Ready));
+            Assert.That(ready.Message.text, Is.EqualTo("配信の準備ができました。STEP 4 マイク は設定していませんが、そのまま配信できます。"), "The microphone is still named.");
+
+            _audio.Microphone.Report(AudioSourceState.Running, AudioProblem.None);
+            yield return null;
             Assert.That(ready.Message.text, Is.EqualTo("配信の準備ができました。ライブ画面で配信を始めてください。"));
 
             string opened = null;
@@ -357,22 +383,8 @@ namespace VirtualVessel.UI.Tests
 
             public IReadOnlyObservable<bool> Active => _active;
 
-            public int Entered { get; private set; }
-
-            public MascotLabels Labels { get; private set; }
-
-            /// <summary>Whether entering fails, as when the window could not open.</summary>
-            public bool Fails { get; set; }
-
             public bool Enter(MascotLabels labels)
             {
-                Entered++;
-                Labels = labels;
-                if (Fails)
-                {
-                    return false;
-                }
-
                 _active.Value = true;
                 return true;
             }

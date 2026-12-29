@@ -23,21 +23,34 @@ namespace VirtualVessel.UI.Tests
         }
 
         [Test]
-        public void TheMissingSteps_AreTheNeededOnesNotReady_InOrder()
+        public void TheStepsNotReady_AreThoseOfTheNeedAsked_InOrder()
         {
-            var steps = new List<(bool Required, bool Ready)> { (true, true), (true, false), (false, false), (true, false), (false, true) };
-            Assert.That(QuickReadyCard.MissingSteps(steps), Is.EqualTo(new[] { 1, 3 }));
-            Assert.That(QuickReadyCard.MissingSteps(new List<(bool, bool)> { (true, true), (false, false) }), Is.Empty, "An optional step never holds streaming back.");
+            var steps = new List<(QuickStepNeed Need, bool Ready)>
+            {
+                (QuickStepNeed.Required, true),
+                (QuickStepNeed.Required, false),
+                (QuickStepNeed.Optional, false),
+                (QuickStepNeed.Recommended, false),
+                (QuickStepNeed.Required, false),
+                (QuickStepNeed.Recommended, true),
+            };
+            Assert.That(QuickReadyCard.NotReady(steps, QuickStepNeed.Required), Is.EqualTo(new[] { 1, 4 }));
+            Assert.That(QuickReadyCard.NotReady(steps, QuickStepNeed.Recommended), Is.EqualTo(new[] { 3 }));
+            Assert.That(QuickReadyCard.NotReady(new List<(QuickStepNeed, bool)> { (QuickStepNeed.Required, true) }, QuickStepNeed.Required), Is.Empty);
         }
 
         [Test]
         public void TheMessage_NamesTheStepsNotReady_OrSaysAllIsReady()
         {
             Func<string, (string Name, object Value)[], string> text = (key, args) => args.Length == 0 ? key : key + "(" + args[0].Value + ")";
-            Assert.That(QuickReadyCard.MessageOf(new List<(string, string)>(), text), Is.EqualTo(QuickSettingsStrings.ReadyText));
+            var none = new List<(string, string)>();
+            var recommended = new List<(string, string)> { ("STEP 4", "m") };
+            Assert.That(QuickReadyCard.MessageOf(none, none, text), Is.EqualTo(QuickSettingsStrings.ReadyText));
             Assert.That(
-                QuickReadyCard.MessageOf(new List<(string, string)> { ("STEP 1", "a"), ("STEP 5", "b") }, text),
-                Is.EqualTo(QuickSettingsStrings.Missing + "(STEP 1 a" + QuickSettingsStrings.Separator + "STEP 5 b)"));
+                QuickReadyCard.MessageOf(new List<(string, string)> { ("STEP 1", "a"), ("STEP 5", "b") }, recommended, text),
+                Is.EqualTo(QuickSettingsStrings.Missing + "(STEP 1 a" + QuickSettingsStrings.Separator + "STEP 5 b)"),
+                "Only the required steps while one is not ready.");
+            Assert.That(QuickReadyCard.MessageOf(none, recommended, text), Is.EqualTo(QuickSettingsStrings.ReadyWithout + "(STEP 4 m)"), "Ready, naming what it goes on without.");
         }
 
         [Test]

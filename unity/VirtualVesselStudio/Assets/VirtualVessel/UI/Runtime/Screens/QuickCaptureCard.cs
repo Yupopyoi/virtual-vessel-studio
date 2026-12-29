@@ -35,7 +35,7 @@ namespace VirtualVessel.UI.Screens
 
             Status = Ui.Chip(StatusKind.Idle, CaptureStrings.Stopped);
             card.HeaderEnd.Add(Status);
-            Step = new QuickStep(card, Status, required: false);
+            Step = new QuickStep(card, Status, QuickStepNeed.Optional);
             _problem = new Label();
             _problem.AddToClassList(CaptureSourceCard.ProblemClass);
             _problem.AddToClassList("vv-text-body");
@@ -67,12 +67,9 @@ namespace VirtualVessel.UI.Screens
 
             Devices = Ui.Select(null);
             Devices.RegisterValueChangedCallback(evt => _choice.Choose(evt.previousValue, evt.newValue));
-            card.Add(Ui.ControlRow(CaptureStrings.Device, Devices, helpKey: CaptureStrings.DeviceHelp));
-
-            // A game's window is often opened after the settings are.
-            ActionButton refresh = Ui.Button(CaptureStrings.RefreshButton);
-            refresh.clicked += RefreshDevices;
-            card.Add(Ui.ControlRow(CaptureStrings.Refresh, refresh, helpKey: CaptureStrings.RefreshHelp));
+            // Searching again beside the choice: a game's window is often opened after the settings are.
+            card.Add(DeviceRow.Build(CaptureStrings.Device, CaptureStrings.DeviceHelp, Devices, CaptureStrings.RefreshHelp, RefreshDevices, out ActionButton refresh));
+            RefreshButton = refresh;
 
             PanelLifetime.WhileAttached(this, _ => Attach());
         }
@@ -90,6 +87,8 @@ namespace VirtualVessel.UI.Screens
         public SelectField Input { get; }
 
         public SelectField Devices { get; }
+
+        public ActionButton RefreshButton { get; }
 
         private IDisposable Attach()
         {

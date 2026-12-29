@@ -1,6 +1,5 @@
 using System;
 using System.Collections.Generic;
-using System.Linq;
 using UnityEngine.UIElements;
 using VirtualVessel.Avatar;
 using VirtualVessel.Capture;
@@ -13,8 +12,8 @@ namespace VirtualVessel.UI.Screens
 {
     /// <summary>
     /// Step "How it moves" of the quick settings (setup.md 16.3): tracking or the automatic motion, and for
-    /// tracking its camera, whether it runs, and whether the hands move. Each is the same setting as on the
-    /// tracking Card, shown from the same service.
+    /// tracking its camera, whether it runs, whether the hands move, and the camera image with the tracked
+    /// points. Each is the same setting as on the tracking Card, shown from the same service.
     /// </summary>
     public sealed class QuickMotionCard : VisualElement
     {
@@ -45,7 +44,7 @@ namespace VirtualVessel.UI.Screens
             Add(card);
             Status = Ui.Chip(StatusKind.Idle, TrackingStrings.Stopped);
             card.HeaderEnd.Add(Status);
-            Step = new QuickStep(card, Status, required: true);
+            Step = new QuickStep(card, Status, QuickStepNeed.Required);
 
             _problem = new Label();
             _problem.AddToClassList(CaptureSourceCard.ProblemClass);
@@ -68,11 +67,8 @@ namespace VirtualVessel.UI.Screens
             {
                 Devices = Ui.Select(null);
                 Devices.RegisterValueChangedCallback(evt => _camera.SelectDevice(string.IsNullOrEmpty(evt.newValue) ? null : evt.newValue));
-                AddTrackingRow(card, Ui.ControlRow(TrackingStrings.Camera, Devices, helpKey: TrackingStrings.CameraHelp));
-
-                ActionButton refresh = Ui.Button(CaptureStrings.RefreshButton);
-                refresh.clicked += RefreshDevices;
-                AddTrackingRow(card, Ui.ControlRow(CaptureStrings.Refresh, refresh, helpKey: TrackingStrings.RefreshHelp));
+                AddTrackingRow(card, DeviceRow.Build(TrackingStrings.Camera, TrackingStrings.CameraHelp, Devices, TrackingStrings.RefreshHelp, RefreshDevices, out ActionButton refresh));
+                RefreshButton = refresh;
             }
 
             if (_tracking != null)
@@ -84,6 +80,15 @@ namespace VirtualVessel.UI.Screens
                 Hands = new SwitchToggle();
                 Hands.RegisterValueChangedCallback(evt => _tracking.SetOptions(_tracking.Options.Value.WithRegions(WithHands(_tracking.Options.Value.Regions, evt.newValue))));
                 AddTrackingRow(card, Ui.ControlRow(QuickSettingsStrings.Hands, Hands, helpKey: QuickSettingsStrings.HandsHelp));
+            }
+
+            if (_camera != null)
+            {
+                // To see at once that the camera and tracking work; it folds away once they do (user's request, 2026-12-29).
+                Check = Ui.Card(QuickSettingsStrings.Check, alternate: true, collapsible: true);
+                Check.Expanded = true;
+                Check.Add(new TrackingPreview(_tracking, _camera));
+                AddTrackingRow(card, Check);
             }
 
             PanelLifetime.WhileAttached(this, _ => Attach());
@@ -101,6 +106,11 @@ namespace VirtualVessel.UI.Screens
 
         /// <summary>The tracking camera; absent without it.</summary>
         public SelectField Devices { get; }
+
+        public ActionButton RefreshButton { get; }
+
+        /// <summary>The camera image with the tracked points, folding; absent without the camera.</summary>
+        public Card Check { get; }
 
         /// <summary>Whether tracking runs, as <see cref="TrackingCard.Track"/>; absent without tracking.</summary>
         public SwitchToggle Track { get; }
@@ -174,10 +184,7 @@ namespace VirtualVessel.UI.Screens
         private void RefreshDevices()
         {
             _camera.RefreshDevices();
-            IReadOnlyList<CaptureDevice> devices = _camera.Devices;
-            Devices.SetChoices(devices.Count > 0
-                ? new[] { SelectChoice.FromKey(string.Empty, CaptureStrings.ChooseCamera) }.Concat(devices.Select(device => SelectChoice.FromText(device.Id, device.DisplayName)))
-                : new[] { SelectChoice.FromKey(string.Empty, CaptureStrings.NoDevice) });
+            Devices.SetChoices(TrackingCard.CameraChoices(_camera.Devices));
             Devices.SetValueWithoutNotify(_camera.SelectedDeviceId ?? string.Empty);
         }
 

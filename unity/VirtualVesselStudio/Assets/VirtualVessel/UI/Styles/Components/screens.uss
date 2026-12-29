@@ -231,6 +231,21 @@
     margin-top: var(--vv-space-xs);
 }
 
+/* A device's choice with "Search again" beside it (setup.md 3): the choice may take a control's 260px and the button
+   comes on top, rather than the pair sharing 260px and the device's name wrapping a word a line. */
+.vv-device-row > .vv-setting-row__control {
+    max-width: none;
+}
+
+.vv-device-row .vv-select {
+    max-width: 260px;
+}
+
+/* "自動（このPCでは軽量となります）" on one line rather than its last character alone on a second (setup.md 18). */
+.vv-rendering-card__quality > .vv-setting-row__control {
+    max-width: 300px;
+}
+
 .vv-streaming-card__buttons {
     flex-direction: row;
 }

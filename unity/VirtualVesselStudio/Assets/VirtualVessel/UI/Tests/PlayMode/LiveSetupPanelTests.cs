@@ -127,10 +127,7 @@ namespace VirtualVessel.UI.Tests
             yield return null;
             var screen = (SetupScreen)_root.Shell.Host.GetScreen("setup");
 
-            // The tracking camera's search is the one row whose help is not written yet.
-            List<SettingRow> rows = screen.Query<SettingRow>().ToList()
-                .Where(row => !(row.NameKey == CaptureStrings.Refresh && row.GetFirstAncestorOfType<TrackingCard>() != null))
-                .ToList();
+            List<SettingRow> rows = screen.Query<SettingRow>().ToList();
             Assert.That(rows.Count, Is.GreaterThan(10));
             Assert.That(rows.Where(row => string.IsNullOrEmpty(row.HelpKey)).Select(row => row.NameKey), Is.Empty);
             Assert.That(rows.Where(row => !string.IsNullOrEmpty(row.DescriptionKey)).Select(row => row.NameKey), Is.Empty, "Only notes for a situation go under a row.");

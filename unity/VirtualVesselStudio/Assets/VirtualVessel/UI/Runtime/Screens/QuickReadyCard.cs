@@ -55,26 +55,34 @@ namespace VirtualVessel.UI.Screens
         /// <summary>Opens the live screen; absent without a way there.</summary>
         public ActionButton GoLive { get; }
 
-        /// <summary>The indexes of the steps needed to stream that are not ready, in order. Pure.</summary>
-        public static IReadOnlyList<int> MissingSteps(IEnumerable<(bool Required, bool Ready)> steps)
+        /// <summary>The indexes of the steps of <paramref name="need"/> that are not ready, in order. Pure.</summary>
+        public static IReadOnlyList<int> NotReady(IEnumerable<(QuickStepNeed Need, bool Ready)> steps, QuickStepNeed need)
         {
-            return steps.Select((step, index) => (step, index)).Where(s => s.step.Required && !s.step.Ready).Select(s => s.index).ToList();
+            return steps.Select((step, index) => (step, index)).Where(s => s.step.Need == need && !s.step.Ready).Select(s => s.index).ToList();
         }
 
         /// <summary>
-        /// The message: that all is ready, or "Not set yet: STEP 1 Avatar, STEP 5 Streaming". <paramref name="text"/>
-        /// gives a string's text, with its values; without one the keys and numbers stand as they are. Pure.
+        /// The message: "Not set yet: STEP 1 Avatar, STEP 5 Streaming" while a required step is not ready; that all is
+        /// ready, naming the recommended steps streaming goes on without, if any; or only that all is ready.
+        /// <paramref name="text"/> gives a string's text, with its values; without one the keys and numbers stand as
+        /// they are. Pure.
         /// </summary>
-        public static string MessageOf(IReadOnlyList<(string Number, string TitleKey)> missing, Func<string, (string Name, object Value)[], string> text)
+        public static string MessageOf(IReadOnlyList<(string Number, string TitleKey)> missing, IReadOnlyList<(string Number, string TitleKey)> without, Func<string, (string Name, object Value)[], string> text)
         {
-            if (missing.Count == 0)
+            if (missing.Count > 0)
             {
-                return text(QuickSettingsStrings.ReadyText, Array.Empty<(string, object)>());
+                return text(QuickSettingsStrings.Missing, new (string, object)[] { ("steps", StepsOf(missing, text)) });
             }
 
+            return without.Count > 0
+                ? text(QuickSettingsStrings.ReadyWithout, new (string, object)[] { ("steps", StepsOf(without, text)) })
+                : text(QuickSettingsStrings.ReadyText, Array.Empty<(string, object)>());
+        }
+
+        private static string StepsOf(IReadOnlyList<(string Number, string TitleKey)> steps, Func<string, (string Name, object Value)[], string> text)
+        {
             string separator = text(QuickSettingsStrings.Separator, Array.Empty<(string, object)>());
-            string steps = string.Join(separator, missing.Select(step => step.Number + " " + text(step.TitleKey, Array.Empty<(string, object)>())));
-            return text(QuickSettingsStrings.Missing, new (string, object)[] { ("steps", steps) });
+            return string.Join(separator, steps.Select(step => step.Number + " " + text(step.TitleKey, Array.Empty<(string, object)>())));
         }
 
         private IDisposable Attach(UiServices services)
@@ -97,11 +105,17 @@ namespace VirtualVessel.UI.Screens
 
         private void Show()
         {
-            IReadOnlyList<int> missing = MissingSteps(_steps.Select(step => (step.Required, step.Ready)));
+            var steps = _steps.Select(step => (step.Need, step.Ready)).ToList();
+            IReadOnlyList<int> missing = NotReady(steps, QuickStepNeed.Required);
+            IReadOnlyList<int> without = NotReady(steps, QuickStepNeed.Recommended);
             Status.Status = missing.Count == 0 ? StatusKind.Success : StatusKind.Warning;
             Status.TextKey = missing.Count == 0 ? QuickSettingsStrings.Ready : QuickSettingsStrings.NotReady;
+            Message.text = MessageOf(Named(missing), Named(without), Text);
+        }
 
-            Message.text = MessageOf(missing.Select(index => (StepIndicator.NumberText(_localizer, _steps[index].Index), _steps[index].Card.TitleKey)).ToList(), Text);
+        private List<(string Number, string TitleKey)> Named(IReadOnlyList<int> indexes)
+        {
+            return indexes.Select(index => (StepIndicator.NumberText(_localizer, _steps[index].Index), _steps[index].Card.TitleKey)).ToList();
         }
 
         private string Text(string key, (string Name, object Value)[] args)

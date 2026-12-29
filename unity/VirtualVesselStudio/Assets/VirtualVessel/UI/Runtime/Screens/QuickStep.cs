@@ -6,9 +6,22 @@ using VirtualVessel.UI.Localization;
 
 namespace VirtualVessel.UI.Screens
 {
+    /// <summary>How much streaming needs a step (setup.md 16.1).</summary>
+    public enum QuickStepNeed
+    {
+        /// <summary>Streaming waits for it: the ready Card says it is not ready.</summary>
+        Required,
+
+        /// <summary>Streaming goes on without it, and the ready Card warns (the microphone, user's request, 2026-12-29).</summary>
+        Recommended,
+
+        /// <summary>Marked "Optional" and never named by the ready Card.</summary>
+        Optional,
+    }
+
     /// <summary>
     /// One numbered step of the quick settings (setup.md 16.1): it puts "STEP n" before its Card's title, says
-    /// "Optional" after it for a step not needed to stream, and tells the ready Card when its state changes.
+    /// "Optional" after it for an optional step, and tells the ready Card when its state changes.
     /// </summary>
     public sealed class QuickStep
     {
@@ -20,18 +33,18 @@ namespace VirtualVessel.UI.Screens
 
         /// <param name="card">The step's Card, whose title band gets the number.</param>
         /// <param name="status">The step's state at the right of the title band; null for a step without one.</param>
-        /// <param name="required">Whether streaming needs the step ready.</param>
-        public QuickStep(Card card, StatusChip status, bool required)
+        /// <param name="need">How much streaming needs the step.</param>
+        public QuickStep(Card card, StatusChip status, QuickStepNeed need)
         {
             Card = card ?? throw new ArgumentNullException(nameof(card));
             Status = status;
-            Required = required;
+            Need = need;
 
             _number = new Label();
             _number.AddToClassList(NumberClass);
             _number.AddToClassList("vv-mono");
             card.Header.Insert(1, _number);
-            if (!required)
+            if (need == QuickStepNeed.Optional)
             {
                 Label optional = Ui.Text(QuickSettingsStrings.Optional, OptionalClass);
                 card.Header.Insert(3, optional);
@@ -49,7 +62,7 @@ namespace VirtualVessel.UI.Screens
 
         public StatusChip Status { get; }
 
-        public bool Required { get; }
+        public QuickStepNeed Need { get; }
 
         /// <summary>The step's place among those shown, from 0; shown as "STEP 1" for 0.</summary>
         public int Index

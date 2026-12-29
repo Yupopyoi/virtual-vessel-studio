@@ -49,9 +49,8 @@ One per capture source, showing `ICaptureDeviceSource` (Capture) directly.
 | Video | Image (256×144, fitted to 16:9) | The captured video, small, to check that the chosen device is the right one; "No video" when there is none |
 | Capture | Toggle | On starts, off stops. Whether it was started is saved and restored at the next start |
 | Input (game screen only) | Dropdown (Capture board, A window on this PC) | What the game screen is taken from (Capture detailed design 8.6). With "A window on this PC", Device lists the windows open on this PC, one per program (its largest). A chosen device shows its kind. Changing the kind lets go of a device of the other kind. |
-| Device | Dropdown | The devices found. The game screen starts with "Choose a camera" ("Choose the game's window" for windows), the sub monitor with "Automatic (not the main monitor)". A window shows as "Title (program)". With none found, "No device found" ("No window found" for windows) |
+| Device | Dropdown, with Button (Secondary) "Search again" beside it (`DeviceRow`) | The devices found. The game screen starts with "Choose a camera" ("Choose the game's window" for windows), the sub monitor with "Automatic (not the main monitor)". A window shows as "Title (program)". With none found, "No device found" ("No window found" for windows). "Search again" lists the devices again. Not a row of its own, so the devices are searched again where one is chosen (user's request, 2026-12-29) |
 | Audio (game screen only) | Dropdown | The audio device the game's sound comes from (`GameAudioRow`). The same setting as the game audio's device on the Audio Card (section 11); either place changes it. Choosing a video device chooses the audio device whose name matches. Choosing a window chooses only that game's sound ("Sound of game.exe", Audio detailed design 8.7) whatever audio device was chosen before, and lists it among the choices while a window is chosen, and does not send it to the monitor: the PC plays the game's sound already, so it would be heard twice. Back on a capture board it is sent to the monitor again. Left out when audio is not available |
-| Device list | Button (Secondary) "Search again" | Lists the devices again |
 | Flip left and right | Toggle | Corrects the video's orientation |
 | Flip top and bottom | Toggle | Corrects the video's orientation |
 | Show the mouse cursor (sub monitor only) | Toggle | On by default |
@@ -78,8 +77,7 @@ Shows `ITrackingSource` (Tracking) and the tracking camera (Capture's `camera`) 
 | Body movement | Segmented (3D, 2D) | 3D by default. 2D moves the avatar only by the movement seen from the front, without the body's depth (Tracking detailed design 8.6). A change applies at once and is saved |
 | Movement speed | Slider (1 to 10, steps of 1) | The smoothing level (Tracking detailed design 8.2). 5 by default (on 2026-10-24 the levels moved two steps and then four more, making a level steady within about 300 ms lag the new 5). A change applies at once and is saved |
 | Body detection | Segmented (Light, Standard) | The Pose model (Tracking detailed design chapter 10), Standard by default. A change while tracking restarts it with the new model, and is saved. Heavy ("Precise") is not offered: on the user's camera it tracked worse than standard (2026-10-26) |
-| Camera | Dropdown | The devices found, with "Choose a camera" first. The camera is not opened until one is chosen |
-| Device list | Button (Secondary) "Search again" | Lists the devices again |
+| Camera | Dropdown, with Button (Secondary) "Search again" beside it (`DeviceRow`) | The devices found, with "Choose a camera" first. The camera is not opened until one is chosen. "Search again" lists the devices again; not a row of its own, as on the capture Card |
 
 ### 4.1 Tracking State Display
 
@@ -726,22 +724,21 @@ Each step is a Card (`QuickStep`). Its title band has, from the left, the number
 |---|---|---|---|
 | 1 Avatar | `QuickAvatarCard` (16.2) | Yes | The avatar's state, as on the avatar Card (5.1) |
 | 2 How it moves | `QuickMotionCard` (16.3) | Yes | Automatic: Success, "Automatic". Tracking: the tracking state, as on the tracking Card (4.1) |
-| 3 Capture (game screen) | `QuickCaptureCard` (16.4) | No | The capture state, as on the capture Card (chapter 6) |
-| 4 Microphone | `QuickMicrophoneCard` (16.5) | Yes | The microphone's state, as on the audio Card (chapter 11) |
+| 3 Capture (game screen) | `QuickCaptureCard` (16.4) | No (optional) | The capture state, as on the capture Card (chapter 6) |
+| 4 Microphone | `QuickMicrophoneCard` (16.5) | Streaming goes on without it (recommended) | The microphone's state, as on the audio Card (chapter 11) |
 | 5 Streaming | `QuickStreamingCard` (16.6) | Yes | Success "Set" when the key is registered and, for another server, its URL is an RTMP URL; otherwise Warning "No stream key" or "No server URL" |
-| 6 Lightness | The rendering Card (chapter 18), titled "Lightness" here | No | None |
+| 6 Lightness | The rendering Card (chapter 18), titled "Lightness" here | No (optional) | None |
 
-A step needed to stream is ready when its state is Success (`QuickStep.IsReady`): an avatar shown, tracking running and finding the person (or the automatic motion), the microphone on and not muted, and somewhere to stream. Optional steps are never listed as missing.
+How much a step is needed (`QuickStepNeed`) is one of three: required, recommended, or optional. A step is ready when its state is Success (`QuickStep.IsReady`): an avatar shown, tracking running and finding the person (or the automatic motion), the microphone on and not muted, and somewhere to stream. A required step not ready makes it "Not ready". A recommended step not ready does not stop streaming, but the ready Card names it (streaming without a microphone is only warned about; user's request, 2026-12-29). An optional step says "Optional" in its title band and is never listed as missing.
 
 ### 16.2 Step "Avatar"
 
 | Row | Part | Content |
 |---|---|---|
+| Add an avatar | Button (Secondary) "Add an avatar" | Opens the avatar page's registration tab (5.5), where avatars are registered. First, as it is what a new user does first |
 | Avatar to use | Dropdown | As "Avatar to use" on the avatar Card (chapter 5) |
-| Add an avatar | Button (Secondary) "Add an avatar" | Opens the avatar page's registration tab (5.5), where avatars are registered |
-| Show the avatar in | Segmented (App window, Desktop) | Desktop puts out the desktop mascot (desktop mascot detailed design), as "Show on the desktop" on its Card does. The app's window is minimized meanwhile, so leaving is "Back to the app" in the mascot's right-click menu, after which the choice is App window again; it stays App window when the mascot could not open, too. Desktop cannot be chosen until an avatar is shown, and the Segmented's tooltip says why ("Available once an avatar is shown."). Only on a PC that can show the mascot |
 
-Only when avatars are available.
+Only when avatars are available. Where the avatar is shown (the desktop mascot) does not change the stream, so it is not here, only on the avatar page's desktop mascot tab (user's request, 2026-12-29).
 
 ### 16.3 Step "How it moves"
 
@@ -750,12 +747,12 @@ The tracking problem's explanation comes first, as on the tracking Card. The row
 | Row | Part | Content |
 |---|---|---|
 | Avatar motion | Segmented (Tracking, Automatic) | As on the tracking Card (chapter 4). Only when avatars are available |
-| Camera | Dropdown | The tracking camera, as on the tracking Card |
-| Camera list | Button (Secondary) "Search again" | As on the tracking Card |
+| Camera | Dropdown, with Button (Secondary) "Search again" beside it | The tracking camera, as on the tracking Card |
 | Track | Switch | As "Track" on the tracking Card |
-| Move the hands | Switch | The hands part of "Parts to use" on the tracking Card. Off leaves the hands still and makes the app lighter |
+| Move the hands and fingers | Switch | The hands part of "Parts to use" on the tracking Card. Off leaves the hands and fingers still and makes the app lighter |
+| Check it works | Folding Card (Alternate), open at first | The camera's picture with the points and bones found, and what each part tracks (`TrackingPreview`, the tracking Card's own part), to see at once that the camera and tracking work, then fold it away (user's request, 2026-12-29) |
 
-Only when tracking or avatars are available; without tracking, only the first row.
+Only when tracking or avatars are available; without tracking, only the first row. Without the camera, neither the camera nor the check.
 
 ### 16.4 Step "Capture (game screen)"
 
@@ -765,8 +762,7 @@ As on its capture Card (chapter 3), with the problem's explanation first:
 |---|---|---|
 | Capture | Switch | On starts, off stops, as on the capture Card |
 | Input | Dropdown (Capture board, A window on this PC) | As on the capture Card |
-| Device | Dropdown | The devices of the input. A device chosen brings its sound, as on the capture Card. The choice is one for both places: a source stopped tells nothing when a device is chosen, so each shows the other's choice through it (`CaptureDeviceChoice`), and both show the same input while no device is chosen |
-| Device list | Button (Secondary) "Search again" | As on the capture Card: a game's window is often opened after the settings are |
+| Device | Dropdown, with Button (Secondary) "Search again" beside it | The devices of the input. A device chosen brings its sound, as on the capture Card. The choice is one for both places: a source stopped tells nothing when a device is chosen, so each shows the other's choice through it (`CaptureDeviceChoice`), and both show the same input while no device is chosen. "Search again" as on the capture Card: a game's window is often opened after the settings are |
 
 The preview, the flips, and the game's sound are on the capture Card.
 
@@ -779,7 +775,7 @@ As on the audio Card (chapter 11), with the problem's explanation first. Only wh
 | Device | Dropdown | "None" first, then the input devices; one chosen but not connected stays listed |
 | Mute | Switch | As on the audio Card |
 
-The volume, hearing it, noise removal, and the level are on the audio Card.
+The volume, hearing it, noise removal, and the level are on the audio Card. The step is recommended (16.1): streaming goes on without a microphone, and the ready Card names it.
 
 ### 16.6 Step "Streaming"
 
@@ -789,16 +785,17 @@ As on the streaming Card (chapter 12). While streaming none can change, and the 
 |---|---|---|
 | Destination | Segmented (YouTube, Other server) | As on the streaming Card |
 | Server URL | Text input | Only for another server: YouTube's is already set. As on the streaming Card, with what is wrong with the URL and the warning that rtmp:// is not encrypted (`StreamUrlRow`) |
-| Stream key | "Registered" or "Not registered", Button "Register…" | The same masked dialog as on the streaming Card; the key's value is never shown |
+| Stream key | "Registered" or "Not registered", Buttons "Register…" and "Remove" | The same masked dialog as on the streaming Card; the key's value is never shown. "Remove" shows only while a key is registered, and removes it after the streaming Card's confirmation dialog (user's request, 2026-12-29) |
 
-The format, the bitrate, the connection test, and removing the key are on the streaming Card.
+The format, the bitrate, and the connection test are on the streaming Card.
 
 ### 16.7 Ready
 
 The last Card, "Ready" (`QuickReadyCard`), says whether the steps needed to stream are ready:
 
 - All ready: Success "Ready" at the right of the title band, and "You are ready to stream. Start it on the live screen."
-- Some not: Warning "Not ready", and "Not set yet: STEP 1 Avatar, STEP 5 Streaming" naming each step not ready, in order (`QuickReadyCard.MissingSteps`).
+- A required step not ready: Warning "Not ready", and "Not set yet: STEP 1 Avatar, STEP 5 Streaming" naming each required step not ready, in order (`QuickReadyCard.NotReady`).
+- The required steps ready and a recommended one not: Success "Ready", and "You are ready to stream. STEP 4 Microphone is not set, but you can stream without it." naming it.
 - Button (Primary) "Go to the live screen" opens the live screen (`live`), whether or not all are ready: the live screen can still stream with what is set. It is the page's only Primary button.
 
 ### 16.8 Strings
@@ -814,13 +811,10 @@ New strings:
 | `setup.quick.add` | アバターを追加 | Add an avatar |
 | `setup.quick.add.help` | 新しいアバターを登録するページを開きます。 | Opens the page for registering a new avatar. |
 | `setup.quick.add.button` | アバターを追加 | Add an avatar |
-| `setup.quick.where` | アバターの表示先 | Show the avatar in |
-| `setup.quick.where.help` | アバターを表示する場所です。「デスクトップ」では、アプリの画面を隠し、アバターだけをデスクトップに表示します。配信と録画は継続します。アプリに戻るときは、アバターかアイコンを右クリックして「アプリの画面に戻る」を選択してください。 | Where the avatar is shown. Desktop hides the app's window and shows only the avatar on the desktop. Streaming and recording continue. To go back to the app, right-click the avatar or the icon and choose "Back to the app". |
-| `setup.quick.where.app` | アプリの画面 | App window |
-| `setup.quick.where.desktop` | デスクトップ | Desktop |
 | `setup.quick.motion.title` | 動かし方 | How it moves |
 | `setup.quick.motion.auto` | おまかせ | Automatic |
-| `setup.quick.hands` | 手も動かす | Move the hands |
+| `setup.quick.hands` | 手指も動作させる | Move the hands and fingers |
+| `setup.quick.check` | 動作の確認 | Check it works |
 | `setup.quick.hands.help` | 「オフ」にすると、手指は動きませんが、動作が軽くなります。 | Off leaves the hands and fingers still, but makes the app lighter. |
 | `setup.quick.streaming.set` | 設定済み | Set |
 | `setup.quick.streaming.no-key` | キー未登録 | No stream key |
@@ -831,6 +825,7 @@ New strings:
 | `setup.quick.ready.not-ready` | 未完了 | Not ready |
 | `setup.quick.ready.ready.text` | 配信の準備ができました。ライブ画面で配信を始めてください。 | You are ready to stream. Start it on the live screen. |
 | `setup.quick.ready.missing` | まだ設定していない手順：{steps} | Not set yet: {steps} |
+| `setup.quick.ready.without` | 配信の準備ができました。{steps} は設定していませんが、そのまま配信できます。 | You are ready to stream. {steps} is not set, but you can stream without it. |
 | `setup.quick.ready.separator` | 、 | ", " (a comma and a space) |
 | `setup.quick.ready.go` | ライブ画面へ | Go to the live screen |
 
@@ -866,7 +861,7 @@ New strings (draft):
 
 The picture quality on this PC (video detailed design 6.3), first on the streaming and recording page, since it sets the size of what the Cards below record and stream. On a laptop with an integrated GPU (Intel UHD Graphics) the app ran under 10 fps (the user's report, 2026-12-28). The user proofread the text (2026-12-29).
 
-- One row, "Rendering quality" (Help Hint), with a Select: "Automatic (standard on this PC)" or "Automatic (light on this PC)", "Standard", and "Light". The automatic choice names what it gives on this PC.
+- One row, "Rendering quality" (Help Hint), with a Select: "Automatic (standard on this PC)" or "Automatic (light on this PC)", "Standard", and "Light". The automatic choice names what it gives on this PC. It did not fit a control's 260px and its last character went to a second line, so this row's control takes up to 300px (`RenderingCard.QualityClass`, 2026-12-29).
 - A choice is saved at once and applies from the next start: the stream size is handed to recording and streaming at startup. While the choice gives another quality than this run's, the row says "This changes from the next start of the app." under it.
 - The Card is left out when there is no stream video.
 

@@ -7,7 +7,6 @@ using VirtualVessel.Avatar;
 using VirtualVessel.UI.Binding;
 using VirtualVessel.UI.Controls;
 using VirtualVessel.UI.Localization;
-using VirtualVessel.Video.Mascot;
 
 namespace VirtualVessel.UI.Screens
 {
@@ -17,10 +16,6 @@ namespace VirtualVessel.UI.Screens
     {
         public const string Title = "setup.quick.title";
         public const string Unavailable = "setup.quick.unavailable";
-        public const string Where = "setup.quick.where";
-        public const string WhereHelp = "setup.quick.where.help";
-        public const string WhereApp = "setup.quick.where.app";
-        public const string WhereDesktop = "setup.quick.where.desktop";
         public const string Optional = "setup.quick.optional";
         public const string Add = "setup.quick.add";
         public const string AddHelp = "setup.quick.add.help";
@@ -29,6 +24,8 @@ namespace VirtualVessel.UI.Screens
         public const string MotionAuto = "setup.quick.motion.auto";
         public const string Hands = "setup.quick.hands";
         public const string HandsHelp = "setup.quick.hands.help";
+        public const string Check = "setup.quick.check";
+        public const string ReadyWithout = "setup.quick.ready.without";
         public const string StreamingSet = "setup.quick.streaming.set";
         public const string StreamingNoKey = "setup.quick.streaming.no-key";
         public const string StreamingNoUrl = "setup.quick.streaming.no-url";
@@ -43,41 +40,33 @@ namespace VirtualVessel.UI.Screens
     }
 
     /// <summary>
-    /// Step "Avatar" of the quick settings (setup.md 16.2): the avatar to use, a way to the registration tab to
-    /// add one, and where it is shown. Each is the same setting as on its own page, shown from the same service,
-    /// so a change on either shows on both.
+    /// Step "Avatar" of the quick settings (setup.md 16.2): a way to the registration tab to add an avatar,
+    /// first as it is what a new user does first, and the avatar to use, the same setting as on the avatar page.
+    /// Where it is shown is left to the desktop mascot's tab, as it does not change the stream.
     /// </summary>
     public sealed class QuickAvatarCard : VisualElement
     {
         public const string UssClass = "vv-quick-avatar";
 
-        /// <summary>Where the avatar is shown: the app's own screen (0) or the desktop (1).</summary>
-        public const int AppWindow = 0;
-        public const int Desktop = 1;
-
         private readonly IAvatarService _avatars;
-        private readonly IDesktopMascot _mascot;
         private readonly AvatarOperations _operations;
         private readonly KeyedText _problemText;
         private readonly Label _problem;
-        private ILocalizer _localizer;
         private UiServices _services;
 
         /// <param name="avatars">The avatars.</param>
-        /// <param name="mascot">The desktop mascot; null (a PC that cannot show it) leaves out where the avatar is shown.</param>
         /// <param name="openRegistration">Opens the avatar registration tab; null leaves out adding an avatar.</param>
         /// <param name="operations">Runs avatar operations one at a time with the screen's other Cards; null for this Card's own.</param>
-        public QuickAvatarCard(IAvatarService avatars, IDesktopMascot mascot, Action openRegistration = null, AvatarOperations operations = null)
+        public QuickAvatarCard(IAvatarService avatars, Action openRegistration = null, AvatarOperations operations = null)
         {
             _avatars = avatars ?? throw new ArgumentNullException(nameof(avatars));
-            _mascot = mascot;
             _operations = operations ?? new AvatarOperations();
             AddToClassList(UssClass);
             Card card = Ui.Card(QuickSettingsStrings.Title);
             Add(card);
             Status = Ui.Chip(StatusKind.Idle, AvatarStrings.StateNone);
             card.HeaderEnd.Add(Status);
-            Step = new QuickStep(card, Status, required: true);
+            Step = new QuickStep(card, Status, QuickStepNeed.Required);
 
             _problem = new Label();
             _problem.AddToClassList(CaptureSourceCard.ProblemClass);
@@ -89,10 +78,6 @@ namespace VirtualVessel.UI.Screens
             });
             card.Add(_problem);
 
-            Choice = Ui.Select(null);
-            Choice.RegisterValueChangedCallback(evt => _ = SelectAsync(string.IsNullOrEmpty(evt.newValue) ? null : evt.newValue));
-            card.Add(Ui.ControlRow(AvatarStrings.Use, Choice, helpKey: AvatarStrings.UseHelp));
-
             if (openRegistration != null)
             {
                 AddButton = Ui.Button(QuickSettingsStrings.AddButton);
@@ -100,13 +85,9 @@ namespace VirtualVessel.UI.Screens
                 card.Add(Ui.ControlRow(QuickSettingsStrings.Add, AddButton, helpKey: QuickSettingsStrings.AddHelp));
             }
 
-            if (_mascot != null)
-            {
-                // Leaving is also in the mascot's own menu, as the app's window is minimized while it is out.
-                Where = Ui.Segmented(QuickSettingsStrings.WhereApp, QuickSettingsStrings.WhereDesktop);
-                Where.RegisterValueChangedCallback(evt => ShowOn(evt.newValue));
-                card.Add(Ui.ControlRow(QuickSettingsStrings.Where, Where, helpKey: QuickSettingsStrings.WhereHelp));
-            }
+            Choice = Ui.Select(null);
+            Choice.RegisterValueChangedCallback(evt => _ = SelectAsync(string.IsNullOrEmpty(evt.newValue) ? null : evt.newValue));
+            card.Add(Ui.ControlRow(AvatarStrings.Use, Choice, helpKey: AvatarStrings.UseHelp));
 
             PanelLifetime.WhileAttached(this, Attach);
         }
@@ -124,13 +105,9 @@ namespace VirtualVessel.UI.Screens
         /// <summary>Opens the registration tab; absent without a way there.</summary>
         public ActionButton AddButton { get; }
 
-        /// <summary>Where the avatar is shown (<see cref="AppWindow"/>, <see cref="Desktop"/>); absent without the mascot.</summary>
-        public Segmented Where { get; }
-
         private IDisposable Attach(UiServices services)
         {
             _services = services;
-            _localizer = services?.Localizer;
             var subscriptions = new List<IDisposable>
             {
                 _avatars.Avatars.Subscribe(_ => Show()),
@@ -139,11 +116,6 @@ namespace VirtualVessel.UI.Screens
                 _avatars.Problem.Subscribe(_ => Show()),
                 _operations.Follow(Show),
             };
-            if (_mascot != null)
-            {
-                subscriptions.Add(_mascot.Active.Subscribe(_ => Show()));
-            }
-
             Show();
             return new DisposeAll(subscriptions);
         }
@@ -158,31 +130,7 @@ namespace VirtualVessel.UI.Screens
             Choice.SetValueWithoutNotify(_avatars.CurrentAvatarId.Value ?? string.Empty);
             Choice.SetEnabled(!_operations.Busy);
 
-            if (_mascot != null)
-            {
-                bool active = _mascot.Active.Value;
-                bool canEnter = DesktopMascotCard.CanEnter(_avatars.State.Value, active);
-                Where.SetValueWithoutNotify(active ? Desktop : AppWindow);
-                Where.SetItemEnabled(Desktop, canEnter || active);
-                Where.TooltipKey = canEnter || active ? null : DesktopMascotStrings.NeedsAvatar;
-            }
-
             Step.Notify();
-        }
-
-        private void ShowOn(int where)
-        {
-            if (where == Desktop && DesktopMascotCard.CanEnter(_avatars.State.Value, _mascot.Active.Value))
-            {
-                // False when it could not open; the choice then goes back to the app's screen.
-                _mascot.Enter(DesktopMascotCard.Labels(_localizer));
-            }
-            else if (where == AppWindow)
-            {
-                _mascot.Leave();
-            }
-
-            Show();
         }
 
         private Task SelectAsync(string avatarId)

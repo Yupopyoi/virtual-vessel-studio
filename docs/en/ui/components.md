@@ -74,7 +74,7 @@ For each component, the following states are defined:
 ### 3.6 Dropdown
 
 - Background Background, 1px border, Radius S, a down arrow at the right end.
-- Long option text is wrapped or the width grows; it is not truncated.
+- Long option text is wrapped or the width grows; it is not truncated. Wrapped text makes the field taller. UI Toolkit kept a narrowed field one line high and the wrapped text ran out of it (2026-12-29), so once the width is known the height the text needs is measured and kept as the field's minimum (`SelectField.FittedHeight`).
 - The field is as wide as its longest option, whatever is selected, so it keeps its width when the choice changes and the list opens as wide as the field.
 - The list opens below the field, above it when there is no room below, and right-aligned with the field when it would pass the right edge of the window; it never leaves the window.
 - When it fits neither below nor above, it opens on the side with more room, as high as the window allows, and its options scroll (Scroll Bar, 3.22). It opens scrolled to the selected value, and scrolls to the row the keyboard moves to. With many options, the list ran out of the window and the lower options could not be chosen (user report, 2026-12-05).
@@ -103,7 +103,7 @@ For each component, the following states are defined:
 - The control fits in 260px. Segmented items have short names ("Standard", "AV1"), and anything more goes in the description. A value too long for it, such as a folder's path, goes under the description (`SettingRow.TextArea`) instead of on the right, and wraps there, so every row's control lines up.
 - Values are in Text, more readable than the description.
 - A setting is explained in a Help Hint after its name (3.28, `SettingRow.HelpKey`), not in the description line. The description line is for a note that shows in a situation (not encrypted, AV1 not available, and so on) (user decision, 2026-11-22).
-- More than one control on a row (a button and a toggle, for example) has the S space (8px) between them (`SettingRow.ControlsClass`).
+- More than one control on a row (a button and a toggle, for example) has the S space (8px) between them (`SettingRow.ControlsClass`). A device's Dropdown with its "Search again" Button (`DeviceRow`) gives the Dropdown up to 260px and puts the Button beside it: sharing 260px, the device's name wrapped a word a line. The rendering quality's row takes up to 300px too, to fit its choice (`screens/setup.md` chapter 18).
 - On narrow screens the control moves below the description. The name and description keep at least 240px: UI Toolkit breaks the line by the minimum width, not by the basis alone, so without it the text was squeezed beside the control, one character a line.
 
 ### 3.10 Card

@@ -13,8 +13,8 @@ namespace VirtualVessel.UI.Screens
 {
     /// <summary>
     /// Step "Streaming" of the quick settings (setup.md 16.6): the destination, the server URL of another
-    /// server, and registering the stream key, as on the streaming Card (setup.md 12). While streaming none can
-    /// change, and the Card says why. The format, the bitrate, the connection test, and removing the key are on
+    /// server, and registering the stream key, as on the streaming Card (setup.md 12), and removing the key after a confirmation. While
+    /// streaming none can change, and the Card says why. The format, the bitrate, and the connection test are on
     /// the streaming Card.
     /// </summary>
     public sealed class QuickStreamingCard : VisualElement
@@ -36,7 +36,7 @@ namespace VirtualVessel.UI.Screens
             Add(card);
             Status = Ui.Chip(StatusKind.Warning, QuickSettingsStrings.StreamingNoKey);
             card.HeaderEnd.Add(Status);
-            Step = new QuickStep(card, Status, required: true);
+            Step = new QuickStep(card, Status, QuickStepNeed.Required);
 
             Locked = StreamingCard.Note(card);
             _lockedText = new KeyedText(Locked, text => Locked.text = text);
@@ -57,9 +57,16 @@ namespace VirtualVessel.UI.Screens
             KeyText.AddToClassList("vv-text-body");
             _keyText = new KeyedText(KeyText, text => KeyText.text = text);
             RegisterButton = Ui.Button(StreamingCardStrings.KeyRegister).Bind(new UiCommand(RegisterAsync));
+            RemoveButton = Ui.Button(StreamingCardStrings.KeyRemove).Bind(new DangerCommand(
+                new UiCommand(() => _streaming.SetStreamKey(string.Empty)),
+                new ConfirmationRequest(StreamingCardStrings.KeyRemoveTitle, StreamingCardStrings.KeyRemoveBody, StreamingCardStrings.KeyRemoveConfirm)));
+            var keyButtons = new VisualElement();
+            keyButtons.AddToClassList(StreamingCard.ButtonsClass);
+            keyButtons.Add(RegisterButton);
+            keyButtons.Add(RemoveButton);
             SettingRow key = Ui.SettingRow(StreamingCardStrings.Key, helpKey: StreamingCardStrings.KeyHelp);
             key.TextArea.Add(KeyText);
-            key.Add(RegisterButton);
+            key.Add(keyButtons);
             card.Add(key);
             _rows.Add(key);
 
@@ -83,6 +90,9 @@ namespace VirtualVessel.UI.Screens
         public Label KeyText { get; }
 
         public ActionButton RegisterButton { get; }
+
+        /// <summary>Removes the registered key after a confirmation; shown only while one is registered.</summary>
+        public ActionButton RemoveButton { get; }
 
         /// <summary>Whether the server URL is asked for here: only for another server, as YouTube's is set. Pure.</summary>
         public static bool AsksUrl(StreamDestinationKind destination)
@@ -126,7 +136,9 @@ namespace VirtualVessel.UI.Screens
 
         private void ShowKey(string failureKey)
         {
-            _keyText.Key = failureKey ?? (_streaming.Options.Value.KeyRegistered ? StreamingCardStrings.KeyRegistered : StreamingCardStrings.KeyNotRegistered);
+            bool registered = _streaming.Options.Value.KeyRegistered;
+            _keyText.Key = failureKey ?? (registered ? StreamingCardStrings.KeyRegistered : StreamingCardStrings.KeyNotRegistered);
+            RemoveButton.style.display = registered ? DisplayStyle.Flex : DisplayStyle.None;
         }
 
         private void Show()
