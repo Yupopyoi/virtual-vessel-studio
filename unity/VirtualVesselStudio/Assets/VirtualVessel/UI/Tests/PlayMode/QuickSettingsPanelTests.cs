@@ -70,6 +70,7 @@ namespace VirtualVessel.UI.Tests
                 Streaming = _streaming,
                 SampleAvatar = "C:\\app\\Samples\\sample.vrm",
                 AudioClips = _clips,
+                AudioSamples = new AudioClipCardTests.FakeSamples(_clips),
                 Bgm = _bgm,
                 StreamPreview = new FakePreview(_streamVideo),
             }));
@@ -418,6 +419,11 @@ namespace VirtualVessel.UI.Tests
             Submit(bgm.Rows.Single().PlayButton);
             yield return null;
             Assert.That(_bgm.Played, Is.EqualTo(("bgm-1", true)), "It plays from here.");
+
+            Assert.That(bgm.SamplesButton.style.display.value, Is.EqualTo(DisplayStyle.Flex), "The samples are added from here too (user's decision, 2026-12-30).");
+            Submit(bgm.SamplesButton);
+            yield return null;
+            Assert.That(bgm.Rows, Has.Count.EqualTo(3));
         }
 
         [UnityTest]

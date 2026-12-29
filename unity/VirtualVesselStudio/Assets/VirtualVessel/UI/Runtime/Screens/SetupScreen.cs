@@ -200,8 +200,9 @@ namespace VirtualVessel.UI.Screens
             if (services.Audio != null && services.AudioClips != null)
             {
                 // The audio page's own BGM Card: adding a file and playing it are what streaming starts with (user's
-                // request, 2026-12-29). How BGM is mixed stays on the audio page.
-                var bgm = new AudioClipCard(AudioClipKind.Bgm, services.AudioClips, services.Bgm, services.SoundEffects, services.FileDialog);
+                // request, 2026-12-29). How BGM is mixed stays on the audio page. The samples are offered here too, as
+                // nothing is registered at the first start (user's decision, 2026-12-30).
+                var bgm = new AudioClipCard(AudioClipKind.Bgm, services.AudioClips, services.Bgm, services.SoundEffects, services.FileDialog, samples: services.AudioSamples);
                 AddStep(bgm, new QuickStep(bgm.Card, null, QuickStepNeed.Optional));
             }
 
