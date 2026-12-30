@@ -58,6 +58,7 @@ namespace VirtualVessel.Application.Startup
             public AudioClipLibrary Clips;
             public BgmPlayer Bgm;
             public SoundEffectPlayer SoundEffects;
+            public SoundCuePlayer SoundCues;
             public SoundEffectShortcuts EffectShortcuts;
             public VoiceService Voice;
             public VideoService Video;
@@ -182,6 +183,13 @@ namespace VirtualVessel.Application.Startup
                 ServiceCriticality.Optional,
                 () => built.SoundEffects = new SoundEffectPlayer(() => built.Audio?.PlayerEngine, built.Clips, built.Log("Audio", "SoundEffects"), built.Metrics),
                 new[] { LoggingService.ServiceName, AudioService.ServiceName, BgmPlayer.ServiceName });
+
+            // Sounds other modules bring, such as a scene transition's: before Stage, so it closes after it.
+            yield return new ApplicationServiceDescriptor(
+                SoundCuePlayer.ServiceName,
+                ServiceCriticality.Optional,
+                () => built.SoundCues = new SoundCuePlayer(() => built.Audio?.PlayerEngine, built.Log("Audio", "SoundCues")),
+                new[] { LoggingService.ServiceName, AudioService.ServiceName });
 
             // Keys that play sound effects from any app, so they work while the user is in a game (BGM and SE detailed
             // design 8.3). Windows only; without it, the sound effects still play from their buttons.
@@ -322,7 +330,8 @@ namespace VirtualVessel.Application.Startup
                         built.Log("Stage", "Screens"),
                         built.Video,
                         built.AvatarHeight,
-                        new StreamPartInputs(context.SystemClock, () => built.Streaming == null ? default : LiveStateOf(built.Streaming.State.Value, built.Streaming.Elapsed), context.DataRoot.GetDirectory(DataRootDirectory.StreamParts))),
+                        new StreamPartInputs(context.SystemClock, () => built.Streaming == null ? default : LiveStateOf(built.Streaming.State.Value, built.Streaming.Elapsed), context.DataRoot.GetDirectory(DataRootDirectory.StreamParts)),
+                        new StageTransitionInputs(context.SystemClock, context.DataRoot.GetDirectory(DataRootDirectory.Transitions), built.SoundCues == null ? null : new TransitionSounds(built.SoundCues))),
                     new[] { LoggingService.ServiceName, CaptureService.ServiceName, VideoService.ServiceName });
             }
         }
@@ -468,6 +477,7 @@ namespace VirtualVessel.Application.Startup
                 AvatarFrame = built.Stage?.AvatarFrameSource,
                 StreamParts = built.Stage?.Parts,
                 Scenes = built.Stage?.Scenes,
+                Transitions = built.Stage?.Transitions,
                 Captures = built.Capture,
                 Audio = built.Audio,
                 Voice = built.Voice,

@@ -135,6 +135,7 @@ namespace VirtualVessel.Application.Tests
                     "Audio Optional [Logging]",
                     "BGM Optional [Logging,Audio]",
                     "SoundEffects Optional [Logging,Audio,BGM]",
+                    "SoundCues Optional [Logging,Audio]",
                     "SoundEffectShortcuts Optional [Logging,SoundEffects]",
                     "BuiltInAudio Optional [Logging,BGM,SoundEffects]",
                     "Voice Optional [Logging,Audio]",
