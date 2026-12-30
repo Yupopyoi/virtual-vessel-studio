@@ -75,6 +75,12 @@ namespace VirtualVessel.Stage
         {
         }
 
+        /// <summary>
+        /// Whether dragging a side keeps the shape, as a video would be distorted otherwise. False for what is laid out
+        /// again in any shape: there a side moves alone, and a corner still changes the size (the user's request, 2026-12-30).
+        /// </summary>
+        bool KeepsShape => true;
+
         /// <summary>Whether it can be flipped left to right.</summary>
         bool CanFlip => true;
 

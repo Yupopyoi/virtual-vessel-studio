@@ -45,7 +45,7 @@ Status: built up to step 2 of chapter 11. The design editor (chapter 7) and the 
 | `saved` | The id of its registration (3.6) |
 
 - There can be up to 32 parts, as each has a render target of its own. The kind cannot change later.
-- A new part goes in front of everything else, the avatar too, at its own size (pixels on a stream 1920 wide): a clock top left, the elapsed time top right, a telop bottom center, a picture in the middle of the screen. What is larger than the screen is made to fit it in its shape. It goes a little aside when one of its kind is there already. When a change of design changes the shape, the top left corner and the size of the texts stay.
+- A new part goes in front of everything else, the avatar too, at its own size (pixels on a stream 1920 wide): a clock top left, the elapsed time top right, a telop bottom center, a picture in the middle of the screen. What is larger than the screen is made to fit it in its shape. It goes a little aside when one of its kind is there already. When a change of design changes the shape, the top left corner and the size of the texts stay (and a telop's width).
 
 ### 3.2 Design
 
@@ -114,6 +114,7 @@ A part is registered and then shown on the stream screen (the user's decision, 2
 - A picture is copied once, when it is read, with its colors multiplied by their opacity (`StreamPicture`). That is done before it is made smaller, so that colors hidden in clear pixels do not show at the edges. The copy's long side is at most 2048 px, with mipmaps. Startup does not wait for the reading; the picture shows when it is read.
 - The drawing has its colors multiplied by their opacity, so a shader that lays it over as it is (`StreamPart`) is used. It tests the depth of the opaque videos and writes none.
 - The target's size is the design's size times its scale on the stream screen, so that text stays sharp when enlarged. While being resized it is not remade; it is remade once the size is confirmed. The long side is at most 2048 px.
+- A telop takes any shape: its height decides the scale, and its width is room for the text. Widening it changes neither the text's size nor the height, and the text wraps less (the user's request, 2026-12-30). While being resized it is drawn in the new shape as soon as the drawing before is finished: stretching the earlier one would make the text look wider.
 - A part is drawn again only when its strings differ from before: once a second for a clock design with seconds, once a minute for one without.
 - The panel stays while the part shows, and when only texts change, only they are replaced. Making the panel for each drawing took up to about 15 ms in that frame, leaving it about 5 ms (three parts, 1080p, about 3 ms for a frame that does not draw, 2026-12-30).
 - A flowing text is two copies of the same text, whose positions alone move each frame (`FlowingText`): the text is not laid out again and no target is made again.

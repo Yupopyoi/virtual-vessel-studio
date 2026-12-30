@@ -202,7 +202,7 @@ namespace VirtualVessel.UI.Frames
                     SnapLines snap = snapOff ? SnapLines.None : FrameEditMath.CreateSnapLines(OtherPlacements(_gesture.Frame), SnapDistance / size.x, SnapDistance / size.y);
                     FrameEditResult result = _gesture.Kind == GestureKind.Move
                         ? FrameEditMath.MoveWithSnap(s.Placement, dx, dy, s.AllowOutside, snap)
-                        : FrameEditMath.Resize(s.Placement, _gesture.Handle, dx, dy, new ResizeOptions(keepAspect: !evt.shiftKey, fromCenter: evt.altKey), OutputSize, s.AllowOutside, snap);
+                        : FrameEditMath.Resize(s.Placement, _gesture.Handle, dx, dy, new ResizeOptions(keepAspect: FrameCanvasMath.KeepsAspect(_gesture.Handle, _gesture.Frame.Source.KeepsShape, evt.shiftKey), fromCenter: evt.altKey), OutputSize, s.AllowOutside, snap);
                     next = s.WithPlacement(result.Rect);
                     guideX = result.GuideX;
                     guideY = result.GuideY;

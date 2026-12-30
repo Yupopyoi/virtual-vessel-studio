@@ -58,7 +58,7 @@ A clock, the elapsed time, telops, and pictures laid over the stream (system des
 - The Delete key works wherever the focus is on this screen, except while text is typed (the user's request, 2026-12-30). It does not on the live screen.
 - Changing anything from the name to the colors changes the registered part too (4.2).
 - From the name to "Take off the stream screen", they show only while a part is selected, on the preview or in the stacking order list.
-- Position, size, stacking, and showing or hiding work as for the other videos. Parts are not flipped or cropped.
+- Position, size, stacking, and showing or hiding work as for the other videos. Parts are not flipped or cropped. Dragging a telop's left or right side changes only its width, and its top or bottom side its height and text size; a corner changes the whole size in its shape.
 - Parts are in the live screen's placement editing too. They are added and set only here.
 
 - Picture opens the file-picking screen (PNG, JPEG). While the file is copied, another cannot be added.

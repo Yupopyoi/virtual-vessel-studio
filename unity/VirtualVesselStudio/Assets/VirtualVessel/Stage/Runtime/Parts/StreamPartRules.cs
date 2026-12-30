@@ -234,23 +234,46 @@ namespace VirtualVessel.Stage
         }
 
         /// <summary>
-        /// The placement after a part changes its design from one <paramref name="oldWidth"/> wide: the same corner, in the
-        /// new shape, with texts as large as before.
+        /// Whether a part of the kind takes any shape: a telop's text has more room in a wider box. The others show in their
+        /// design's or picture's shape.
         /// </summary>
-        public static FrameLayout Reshaped(FrameLayout layout, double oldWidth, (double Width, double Height) size, double streamAspect)
+        public static bool TakesAnyShape(StreamPartKind kind)
+        {
+            return kind == StreamPartKind.Telop;
+        }
+
+        /// <summary>
+        /// The placement after a part changes its design from one of <paramref name="oldSize"/>: the same corner, with texts
+        /// as large as before, in the new shape, or as wide as before for a kind that takes any shape.
+        /// </summary>
+        public static FrameLayout Reshaped(FrameLayout layout, StreamPartKind kind, (double Width, double Height) oldSize, (double Width, double Height) size, double streamAspect)
         {
             NormalizedRect p = layout.Placement;
-            double width = p.Width * size.Width / oldWidth;
+            if (TakesAnyShape(kind))
+            {
+                return layout.WithPlacement(new NormalizedRect(p.X, p.Y, p.Width, p.Height * size.Height / oldSize.Height));
+            }
+
+            double width = p.Width * size.Width / oldSize.Width;
             return layout.WithPlacement(new NormalizedRect(p.X, p.Y, width, HeightFor(width, size, streamAspect)));
         }
 
         /// <summary>
         /// The pixels to draw a design with, for its place on the stream: one of its units per pixel times the scale it is
-        /// shown at, at most <paramref name="longest"/> on the long side.
+        /// shown at, at most <paramref name="longest"/> on the long side. A kind that takes any shape is as large as its
+        /// height says, and its width is room.
         /// </summary>
-        public static (int Width, int Height, float Scale) PixelsFor(FrameLayout layout, PartDesign design, int streamWidth, int longest)
+        public static (int Width, int Height, float Scale) PixelsFor(FrameLayout layout, PartDesign design, (int Width, int Height) stream, int longest)
         {
-            double scale = layout.Placement.Width * streamWidth / design.Width;
+            if (TakesAnyShape(design.Kind))
+            {
+                double boxWidth = layout.Placement.Width * stream.Width;
+                double boxHeight = layout.Placement.Height * stream.Height;
+                double shrink = Math.Min(1, longest / Math.Max(boxWidth, boxHeight));
+                return (Math.Max(1, (int)Math.Round(boxWidth * shrink)), Math.Max(1, (int)Math.Round(boxHeight * shrink)), (float)(boxHeight * shrink / design.Height));
+            }
+
+            double scale = layout.Placement.Width * stream.Width / design.Width;
             scale = Math.Min(scale, longest / Math.Max(design.Width, design.Height));
             int width = Math.Max(1, (int)Math.Round(design.Width * scale));
             int height = Math.Max(1, (int)Math.Round(design.Height * scale));

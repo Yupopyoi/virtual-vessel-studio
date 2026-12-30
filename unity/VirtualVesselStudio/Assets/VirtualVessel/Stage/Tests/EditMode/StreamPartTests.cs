@@ -252,9 +252,24 @@ namespace VirtualVessel.Stage.Tests
         public void TheDrawing_HasThePixelsItShowsAt_UpToALimit()
         {
             FrameLayout At(double width) => FrameLayout.Create(new NormalizedRect(0, 0, width, 0.1));
-            Assert.That(StreamPartRules.PixelsFor(At(0.25), s_design, 1920, 2048), Is.EqualTo((480, 135, 1f)));
-            Assert.That(StreamPartRules.PixelsFor(At(0.5), s_design, 1920, 2048), Is.EqualTo((960, 270, 2f)));
-            Assert.That(StreamPartRules.PixelsFor(At(3), s_design, 1920, 2048).Width, Is.EqualTo(2048));
+            Assert.That(StreamPartRules.PixelsFor(At(0.25), s_design, (1920, 1080), 2048), Is.EqualTo((480, 135, 1f)));
+            Assert.That(StreamPartRules.PixelsFor(At(0.5), s_design, (1920, 1080), 2048), Is.EqualTo((960, 270, 2f)));
+            Assert.That(StreamPartRules.PixelsFor(At(3), s_design, (1920, 1080), 2048).Width, Is.EqualTo(2048));
+        }
+
+        [Test]
+        public void ATelop_IsAsLargeAsItsHeight_AndItsWidthIsRoom()
+        {
+            PartDesign telop = PartDesignReader.Read("t", "{\"schemaVersion\":1,\"kind\":\"telop\",\"width\":1200,\"height\":108,\"root\":{\"type\":\"box\"}}", out _);
+            FrameLayout At(double width, double height) => FrameLayout.Create(new NormalizedRect(0.1, 0.2, width, height));
+            Assert.That(StreamPartRules.PixelsFor(At(0.25, 0.1), telop, (1920, 1080), 2048), Is.EqualTo((480, 108, 1f)));
+            Assert.That(StreamPartRules.PixelsFor(At(0.75, 0.1), telop, (1920, 1080), 2048), Is.EqualTo((1440, 108, 1f)), "Wider, with the same text size.");
+            Assert.That(StreamPartRules.PixelsFor(At(0.25, 0.2), telop, (1920, 1080), 2048), Is.EqualTo((480, 216, 2f)));
+            Assert.That(StreamPartRules.PixelsFor(At(1, 0.1), telop, (3840, 2160), 1920), Is.EqualTo((1920, 108, 1f)), "The limit makes all of it coarser.");
+
+            NormalizedRect reshaped = StreamPartRules.Reshaped(At(0.7, 0.1), StreamPartKind.Telop, (1200, 100), (600, 200), 16.0 / 9).Placement;
+            Assert.That((reshaped.X, reshaped.Y, reshaped.Width, reshaped.Height), Is.EqualTo((0.1, 0.2, 0.7, 0.2)), "Another design keeps the width given to it.");
+            Assert.That(StreamPartRules.Reshaped(At(0.2, 0.1), StreamPartKind.Clock, (400, 100), (200, 100), 2).Placement.Width, Is.EqualTo(0.1).Within(1e-9));
         }
     }
 

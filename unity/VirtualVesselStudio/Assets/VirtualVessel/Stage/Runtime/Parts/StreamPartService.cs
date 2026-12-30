@@ -319,12 +319,11 @@ namespace VirtualVessel.Stage
             screen.Update(next);
             if (looks && screen.Look is DesignLook look)
             {
-                double aspect = screen.SourceAspect;
-                double width = look.Design.Width;
+                (double Width, double Height) size = look.Design.Size;
                 look.Design = PartRecoloring.Apply(_designs.For(next), next.Colors);
-                if (screen.SourceAspect != aspect)
+                if (look.Design.Size != size)
                 {
-                    screen.CommitLayoutAsync(StreamPartRules.Reshaped(screen.Layout.Value, width, look.Design.Size, StreamAspect), default);
+                    screen.CommitLayoutAsync(StreamPartRules.Reshaped(screen.Layout.Value, next.Kind, size, look.Design.Size, StreamAspect), default);
                 }
             }
         }
@@ -475,7 +474,7 @@ namespace VirtualVessel.Stage
 
         private StreamPart AddDesigned(SavedPart saved, PartDesign design)
         {
-            return AddShown(saved, null, new DesignLook(PartRecoloring.Apply(design, saved.Part.Colors), new PartRenderer(saved.Part.Kind.ToString(), _assets), _output.Size.Width), design.Size);
+            return AddShown(saved, null, new DesignLook(PartRecoloring.Apply(design, saved.Part.Colors), new PartRenderer(saved.Part.Kind.ToString(), _assets), (_output.Size.Width, _output.Size.Height)), design.Size);
         }
 
         // Puts a registered part in front of everything: where it was last, or at its kind's place.
@@ -510,7 +509,7 @@ namespace VirtualVessel.Stage
             }
             else
             {
-                look = new DesignLook(PartRecoloring.Apply(_designs.For(part), part.Colors), new PartRenderer(part.Id, _assets), _output.Size.Width);
+                look = new DesignLook(PartRecoloring.Apply(_designs.For(part), part.Colors), new PartRenderer(part.Id, _assets), (_output.Size.Width, _output.Size.Height));
             }
 
             Show(part, look, _placements.Saved(part.Id) ?? StreamPartRules.DefaultLayout(part.Kind, look.Size ?? (PartDesign.StreamWidth / 4, PartDesign.StreamWidth / 4), StreamAspect, 0, _placements.FrontOrder + 1));

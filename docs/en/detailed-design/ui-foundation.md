@@ -867,7 +867,7 @@ flowchart LR
 **Resizing**
 
 - Corner handles: keep the aspect ratio and fix the opposite corner.
-- Edge handles: move only that edge while keeping the aspect ratio (the center of the opposite edge stays fixed).
+- Edge handles: move only that edge while keeping the aspect ratio (the center of the opposite edge stays fixed). For what takes any shape (`IFrameSource.KeepsShape` is `false`: a telop), a left or right edge changes only the width and a top or bottom edge only the height (the user's request, 2026-12-30).
 - With `Shift`: do not keep the aspect ratio.
 - With `Alt`: resize around the fixed center.
 

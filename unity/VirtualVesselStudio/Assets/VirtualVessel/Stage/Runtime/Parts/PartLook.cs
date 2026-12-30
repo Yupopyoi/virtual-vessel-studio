@@ -16,6 +16,9 @@ namespace VirtualVessel.Stage
         /// <summary>Its size on a 1920 wide stream; null while it is not known.</summary>
         (double Width, double Height)? Size { get; }
 
+        /// <summary>Whether a drawing is under way.</summary>
+        bool Drawing { get; }
+
         /// <summary>Draws it again if it would look different from its last drawing.</summary>
         /// <returns>False when it could not be drawn.</returns>
         bool Refresh(StreamPart part, FrameLayout layout, DateTime local, StreamLiveState live);
@@ -28,18 +31,18 @@ namespace VirtualVessel.Stage
     /// <summary>The look of a clock, an elapsed time, or a telop: its design with what it says now.</summary>
     internal sealed class DesignLook : IPartLook
     {
-        private readonly int _streamWidth;
+        private readonly (int Width, int Height) _stream;
         private PartDesign _design;
         private string _signature;
         private (int, int, float) _pixels;
         private bool _flow;
         private int _flowSpeed;
 
-        public DesignLook(PartDesign design, PartRenderer renderer, int streamWidth)
+        public DesignLook(PartDesign design, PartRenderer renderer, (int Width, int Height) stream)
         {
             _design = design;
             Renderer = renderer;
-            _streamWidth = streamWidth;
+            _stream = stream;
         }
 
         public event Action<Texture> TextureChanged
@@ -51,6 +54,8 @@ namespace VirtualVessel.Stage
         public Texture Texture => Renderer.Texture;
 
         public (double Width, double Height)? Size => _design.Size;
+
+        public bool Drawing => Renderer.Drawing;
 
         /// <summary>With the part's colors; another one is drawn at the next refresh.</summary>
         public PartDesign Design
@@ -80,7 +85,7 @@ namespace VirtualVessel.Stage
 
             PartValues values = PartContent.Values(part, local, live.Elapsed);
             string signature = PartContent.Signature(_design, values, live.Live);
-            (int Width, int Height, float Scale) pixels = StreamPartRules.PixelsFor(layout, _design, _streamWidth, StreamPartService.LongestDrawing);
+            (int Width, int Height, float Scale) pixels = StreamPartRules.PixelsFor(layout, _design, _stream, StreamPartService.LongestDrawing);
             bool flow = part.Kind == StreamPartKind.Telop && part.TextMode == PartTextMode.Flow;
             if (signature == _signature && pixels == _pixels && flow == _flow)
             {
@@ -119,6 +124,8 @@ namespace VirtualVessel.Stage
         public Texture Texture => _texture;
 
         public (double Width, double Height)? Size => _size;
+
+        public bool Drawing => false;
 
         internal bool Disposed { get; private set; }
 
