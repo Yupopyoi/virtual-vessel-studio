@@ -248,9 +248,9 @@ button, input, select { font: inherit; color: inherit; }
   border: 1px solid var(--border);
 }
 .preview canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
-/* On a Surface pill so it reads on any video (components.md 3.17). */
-.preview-meta { position: absolute; left: 12px; bottom: 10px; font-size: 11px; color: var(--text-2); background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius-s); padding: 2px 8px; }
-.preview-tag { position: absolute; right: 12px; top: 10px; }
+/* Under the preview, never over the video (components.md 3.17). */
+.preview-info { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-s); margin-top: var(--space-s); }
+.preview-meta { font-size: 11px; color: var(--text-2); }
 
 /* Accent decoration (design-system 3.6): top line, title bar, and a wash behind the title; every other card uses Secondary. */
 .card {
@@ -591,14 +591,18 @@ input[type="range"]::-moz-range-thumb { width: 14px; height: 14px; border-radius
           <span class="chip" data-tip="tip.rec"><span class="dot"></span>REC <span class="num">00:42:10</span></span>
         </div>
 
+        <div>
         <div class="preview" id="preview">
           <canvas id="avatar" aria-hidden="true"></canvas>
-          <span class="chip ok preview-tag" data-tip="tip.fps"><span class="num">60.0 fps</span></span>
-          <span class="preview-meta mono"><span data-i18n="live.preview">配信プレビュー</span> · 1920×1080 · 6,000 kbps</span>
           <span class="fs-hint" hidden data-i18n="fs.hint">Esc で全画面を終了</span>
           <button class="fs-btn" id="fs-btn" data-tip="tip.fs" aria-label="Full screen">
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" id="fs-ico"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg>
           </button>
+        </div>
+        <div class="preview-info">
+          <span class="chip ok" data-tip="tip.fps"><span class="num">60.0 fps</span></span>
+          <span class="preview-meta mono"><span data-i18n="live.preview">配信プレビュー</span> · 1920×1080 · 6,000 kbps</span>
+        </div>
         </div>
 
         <div class="side">

@@ -492,6 +492,7 @@ namespace VirtualVessel.UI.Tests
             Assert.That(preview.worldBound.width, Is.EqualTo(preview.parent.worldBound.width).Within(1f), "As wide as its column.");
             Assert.That(preview.worldBound.height, Is.EqualTo(preview.worldBound.width * 9f / 16f).Within(1f));
             Assert.That(editor.UndoButton.enabledSelf, Is.False);
+            Assert.That(preview.Info.parent, Is.SameAs(preview.parent), "The numbers are under the video, not over it.");
 
             FrameCanvas canvas = editor.Placement.Canvas;
             canvas.Select(game);

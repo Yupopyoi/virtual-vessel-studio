@@ -42,6 +42,7 @@ namespace VirtualVessel.UI.Screens
             _placement = new StreamPlacement(services.StreamPreview, services.FrameSources, services.StreamParts);
             Preview.AddToClassList(PreviewClass);
             Add(Preview);
+            Add(Preview.Info);
 
             // Under the stream, so recording starts and stops from here (recording detailed design 18.1).
             if (services.Recording != null)

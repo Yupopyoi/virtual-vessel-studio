@@ -46,6 +46,7 @@ namespace VirtualVessel.UI.Screens
             var main = new VisualElement();
             main.AddToClassList(MainClass);
             main.Add(Placement.Preview);
+            main.Add(Placement.Preview.Info);
             main.Add(CreateToolbar());
             main.Add(Ui.Text(LiveStrings.Hint, HintClass, "vv-text-body"));
             Add(main);
