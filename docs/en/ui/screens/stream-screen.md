@@ -25,6 +25,7 @@ Arranges everything placed flat on the stream video (the game screen, the sub mo
 | Stacking order | Layer List (3.20) in a Card | In the right column. The same as on the live screen; the eye Button shows or hides |
 | Stream parts | Card. `StreamPartsCard` | In the right column, under the stacking order. Adds parts and sets the selected one (chapter 4) |
 | Backdrop | Card. `BackdropCard` (`setup.md` chapter 20) | In the right column, under the stream parts. Changes the backdrop while looking at the stream (the user's request, 2026-12-30) |
+| Transitions | Card. `TransitionsCard` | In the right column, under the backdrop. Chooses what covers the stream while scenes change, and registers pictures and videos (chapter 7) |
 
 - The content is at most 1520px wide. The right column is 320px wide. When the whole is narrower than 880px, the right column goes under the preview and both take the whole width.
 - The screen as a whole does not scroll; only the right column does, so that settings can be changed while looking at the stream (the user's request, 2026-12-30). In a low window the preview shrinks to fit. With the column under the preview, the whole screen scrolls.
@@ -181,13 +182,66 @@ Arrangements of the stream screen to switch between (system design 11.18, Stage 
 
 | Part | Component | Content |
 |---|---|---|
-| Scene Buttons | A Button (3.1) for each scene (`SceneButtons`) | Changes the stream to that scene at once. The current one is Primary with a check mark, so it is not told by color alone. They wrap when they do not fit |
+| Scene Buttons | A Button (3.1) for each scene (`SceneButtons`) | Changes the stream to that scene with its transition (chapter 7). The mark moves at the press, without waiting for the transition. The current one is Primary with a check mark, so it is not told by color alone. They wrap when they do not fit |
 | Add a scene | Button (3.1) | Makes a copy of the current scene and goes to it, named with a number not taken, such as "Scene 2". Disabled with 20 scenes |
 | Scene name | Text Field (3.7) | The current scene's name, up to 50 characters. Empty shows "Scene 1" |
 | Move earlier, Move later | Two Buttons (3.1) | Change the current scene's place in the order. Disabled at the ends |
+| The transition for coming to this scene | Dropdown (3.6) | The usual one (the first setting), none, the fade, or a registered one (chapter 7) |
 | Delete scene | Button (3.1) | Deletes the current scene after a confirmation and goes to the one next to it |
 
 - From the name to "Delete scene", they show only with two or more scenes.
 - Changes to the placement, the parts shown, and the backdrop go into the current scene only. A part's name, colors, and so on are its registration's, so they change in every scene.
 - Going to another scene clears the placement's undo steps.
 - The live screen has the scene Buttons too, only with two or more scenes (`live.md` 2).
+
+## 7. Transitions
+
+Chooses and registers what covers the stream while scenes change (system design 11.18, Stage detailed design 7.8).
+
+| Part | Component | Content |
+|---|---|---|
+| Usual transition | Dropdown (3.6) | None, the fade (the first setting), or a registered one. Used for scenes without their own choice (chapter 6) |
+| Register a picture or video | Button (3.1) | Registers a chosen file. Disabled while registering, with a sentence saying it takes time |
+| What came of it | Status Chip (3.13) | Why the file cannot be used, or that its sound cannot. Stays until the next operation |
+| Registered transition | Dropdown (3.6) | This and what is below show only when something is registered. The one chosen is changed below |
+| Name | Text Field (3.7) | Up to 50 characters. Empty shows "Picture" or "Video" |
+| How long it stays | Slider (3.8) | Pictures only: 0.5 to 5 seconds |
+| When the scenes change places | Slider (3.8) | Videos only: from 0 seconds to the video's length |
+| Volume | Slider (3.8) | Videos with sound only, in dB |
+| Try | Button (3.1) | Plays only the transition, without changing the scene. It is on the stream and in recordings too |
+| Delete | Button (3.1) | Deletes it after a confirmation |
+
+| Key | 日本語 | English |
+|---|---|---|
+| `transitions.title` | 切り替えの演出 | Transitions |
+| `transitions.usual` | いつもの演出 | Usual transition |
+| `transitions.usual.tip` | シーンを切り替えるときに、画面をおおう演出です。シーンごとに変えることもできます | Covers the screen while the scene changes. Each scene can have its own |
+| `transitions.none` | なし（すぐ切り替え） | None (change at once) |
+| `transitions.fade` | フェード | Fade |
+| `transitions.register` | 画像・動画を登録 | Register a picture or video |
+| `transitions.register.tip` | シーンを切り替えるときに出す画像や動画を登録します。PNG、JPEG、MP4、WebMが使えます | Registers a picture or video to show while the scene changes: PNG, JPEG, MP4, or WebM |
+| `transitions.registering` | 登録しています。動画は、再生するのと同じくらい時間がかかります。 | Registering. A video takes about as long as playing it. |
+| `transitions.filter` | 画像・動画 | Pictures and videos |
+| `transitions.item` | 登録した演出 | Registered transition |
+| `transitions.name` | 名前 | Name |
+| `transitions.unnamed.picture` | 画像 | Picture |
+| `transitions.unnamed.video` | 動画 | Video |
+| `transitions.length` | 出しておく長さ | How long it stays |
+| `transitions.swap-at` | シーンが入れ替わる時刻 | When the scenes change places |
+| `transitions.swap-at.tip` | 動画が画面全体をおおう時刻に合わせます。この時刻に、動画の裏でシーンが入れ替わります | Set it to when the video covers the whole screen. The scenes change places behind it then |
+| `transitions.volume` | 音量 | Volume |
+| `transitions.volume.tip` | 動画の音は、効果音として出ます。設定の「音声」の効果音の音量にも従います | The sound of the video plays as a sound effect, and also follows the sound effect volume in the Audio settings |
+| `transitions.try` | 試す | Try it |
+| `transitions.try.tip` | シーンを変えずに、演出だけを出します。配信中や録画中は、配信や録画にも映ります | Plays only the transition, without changing the scene. While streaming or recording, it shows there too |
+| `transitions.delete` | 登録を削除 | Delete |
+| `transitions.delete.title` | 登録した演出を削除しますか？ | Delete this transition? |
+| `transitions.delete.body` | 「{name}」の登録を削除します。使っているシーンは、いつもの演出かフェードに変わります。元に戻せません。 | \"{name}\" is deleted. Scenes that use it change to the usual transition or the fade. This cannot be undone. |
+| `transitions.delete-failed` | 登録した演出の削除に失敗しました。もう一度お試しください。 | The transition could not be deleted. Try again. |
+| `transitions.sound-lost` | 登録しましたが、この動画の音は使えません。音も出すには、MP4か、音がVorbisのWebMにしてください。 | Registered, but the sound of this video cannot be used. For sound, make it an MP4, or a WebM with Vorbis sound. |
+| `transitions.problem.unreadable` | このファイルは使えません。画像はPNGかJPEG、動画はMP4かWebM（VP8）にしてください。WebMのVP9は使えません。 | This file cannot be used. Choose a PNG or JPEG picture, or an MP4 or WebM (VP8) video. WebM in VP9 cannot be used. |
+| `transitions.problem.too-large` | ファイルが大きすぎます。画像は64 MB、動画は2 GBまでです。 | The file is too large. Pictures can be up to 64 MB, and videos up to 2 GB. |
+| `transitions.problem.too-long` | 動画が長すぎます。30秒までの動画を選んでください。 | The video is too long. Choose one of up to 30 seconds. |
+| `transitions.problem.storage` | ファイルを保存できませんでした。もう一度お試しください。 | The file could not be saved. Try again. |
+| `transitions.of-scene` | このシーンになるときの演出 | Transition to this scene |
+| `transitions.of-scene.tip` | 別のシーンから、このシーンに切り替えるときの演出です | Used when changing from another scene to this one |
+| `transitions.of-scene.usual` | いつもの演出 | Usual transition |

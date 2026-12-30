@@ -48,6 +48,7 @@
 | `IBgmPlayer` | Interface | BGMの再生、停止、今の状態（`BgmStatus`：`BgmPlayState`と曲のID） |
 | `IBgmSequence` | Interface | 次に流す曲を決める。最初の版は`SingleTrack`（1曲、ループするかしないか） |
 | `ISoundEffectPlayer` | Interface | SEを鳴らす、全部止める |
+| `SoundCuePlayer` | Class（Service） | ほかのModuleが持つ音のファイルを、SEとして鳴らす（8.6） |
 | `AudioSourceRole.Music`、`SoundEffect` | Enumの値 | ミキサーの行になる音の元（Audio詳細設計4章で予定していたもの） |
 | ネイティブのBGMのデッキ | C++ | デコード用のスレッドがファイルを先読みし、リングへ書く。混ぜ合わせのスレッドがそこから読む |
 | ネイティブのSEのボイス | C++ | メモリーに置いたSEを、決まった数まで重ねて鳴らす |
@@ -266,6 +267,18 @@ StreamingAssets/Audio/BuiltIn/
 - ネイティブのAPI：`vv_audio_bgm_set_crossfade(engine, milliseconds)`（API version 13）。次の切り替えから効く。
 - 2つ目のデッキのぶん、リング（約1.6 MB）とデコード用のスレッドが1つ増える。使っていない間、スレッドは待つだけである。
 
+### 8.6 ほかのModuleが持つ音を鳴らす
+
+シーンの切り替えの演出の動画の音（Stage詳細設計7.8）のように、ライブラリーに登録しない音のファイルを鳴らす。`SoundCuePlayer`が、ファイルのパスを受け取る。
+
+1. `Load(path)`で、メインスレッドの外でデコードし、SEと同じくメモリーに置く。`Play(path, gainDb)`は、頭からすぐ鳴らす。`Unload(path)`で手放す。頼まれた順に行う。
+2. 鳴らす先は、SEの音の元とする。SEの音量とミュートに従い、配信、録画、モニターへSEと同じように届く。SEをすべて止めると、この音も止まる。
+3. 読み込んでいない音の`Play`は、何もせず`false`を返す。
+
+- 音の元を新しく作らずにSEの音の元を使うのは、ネイティブの変更が要らず、利用者が合わせる音量が増えないためである。別の音量が必要になったら、音の元を分ける。
+- 音は、ネイティブのSEの置き場所を1つ使う。長さは、頼む側が抑える（切り替えの演出は30秒まで。48 kHzのfloatのステレオで約11 MB）。
+- `VirtualVessel.Audio`はほかのModuleを知らない。つなぐのはApplicationの`TransitionSounds`である。
+
 ## 9. Threadと非同期
 
 - 混ぜ合わせのスレッド（既存）：デッキのリングとSEのボイスを読むだけ。ダッキング（8.4）の計算もここで行う。Allocation、待つ間のLock、ファイルの読み込みはしない（Audio詳細設計9章）。
@@ -330,7 +343,7 @@ native/audio/include/    vv_audio.h（API version 13）
 Audio/Runtime/Clips/     IAudioClipLibrary、AudioClipLibrary、AudioClipRecord、BuiltInAudioClips
 StreamingAssets/Audio/BuiltIn/  同梱のBGMとSE（6.3）
 tools/audio/             同梱の音源を作るスクリプト
-Audio/Runtime/Playback/  IBgmPlayer、BgmPlayer、IBgmSequence、SingleTrack、ISoundEffectPlayer
+Audio/Runtime/Playback/  IBgmPlayer、BgmPlayer、IBgmSequence、SingleTrack、ISoundEffectPlayer、SoundCuePlayer
 UI/Runtime/Shortcuts/    KeyChord、IGlobalShortcuts、WindowsGlobalShortcuts、SoundEffectShortcuts、ShortcutButton
 UI/Runtime/Commands/     PlaySoundEffectCommand
 UI/Runtime/Screens/      BGMとSEのCard（設定画面）、ライブ画面の操作

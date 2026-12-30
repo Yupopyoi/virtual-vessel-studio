@@ -48,6 +48,7 @@ A crossfade when switching tracks (8.5) and ducking, lowering BGM only while the
 | `IBgmPlayer` | Interface | Plays and stops BGM, and its current state (`BgmStatus`: a `BgmPlayState` and the track ID) |
 | `IBgmSequence` | Interface | Decides the next track. The first version has `SingleTrack` (one track, looped or not) |
 | `ISoundEffectPlayer` | Interface | Plays an SE, stops them all |
+| `SoundCuePlayer` | Class (service) | Plays sound files that other modules hold, as sound effects (8.6) |
 | `AudioSourceRole.Music`, `SoundEffect` | Enum values | Sources that become mixer rows (planned in audio detailed design chapter 4) |
 | The native BGM deck | C++ | A decoding thread reads the file ahead into a ring; the mix thread reads from it |
 | The native SE voices | C++ | Play SE held in memory, overlapped up to a fixed number |
@@ -266,6 +267,18 @@ Playing another track while one plays brings the old one down while the new one 
 - Native API: `vv_audio_bgm_set_crossfade(engine, milliseconds)` (API version 13). It applies from the next switch.
 - The second deck adds a ring (about 1.6 MB) and a decoding thread. While unused, the thread only waits.
 
+### 8.6 Playing Sounds Other Modules Hold
+
+Plays sound files that are not registered in the library, such as the sound of a scene transition's video (Stage detailed design 7.8). `SoundCuePlayer` takes the file's path.
+
+1. `Load(path)` decodes it off the main thread and keeps it in memory, as an SE. `Play(path, gainDb)` plays it at once from its start, and `Unload(path)` lets go of it. They run in the order asked.
+2. It plays from the SE source: it follows the SE volume and mute, and reaches the stream, recordings, and the monitor as an SE does. Stopping all SE stops it too.
+3. `Play` for a sound that is not loaded does nothing and returns `false`.
+
+- It uses the SE source rather than a new one because that needs no native change and gives the user no further volume to set. If a separate volume is needed, the source is split.
+- Each sound takes one of the native places for SE. Whoever asks keeps it short (a transition is at most 30 seconds, about 11 MB as 48 kHz float stereo).
+- `VirtualVessel.Audio` does not know the other modules. The application's `TransitionSounds` connects them.
+
 ## 9. Threads and Asynchrony
 
 - The mix thread (existing): only reads the deck's ring and the SE voices. Ducking (8.4) is worked out here too. No allocation, waiting locks, or file reads (audio detailed design chapter 9).
@@ -330,7 +343,7 @@ native/audio/include/    vv_audio.h (API version 13)
 Audio/Runtime/Clips/     IAudioClipLibrary, AudioClipLibrary, AudioClipRecord, BuiltInAudioClips
 StreamingAssets/Audio/BuiltIn/  the built-in BGM and SE (6.3)
 tools/audio/             the scripts that render them
-Audio/Runtime/Playback/  IBgmPlayer, BgmPlayer, IBgmSequence, SingleTrack, ISoundEffectPlayer
+Audio/Runtime/Playback/  IBgmPlayer, BgmPlayer, IBgmSequence, SingleTrack, ISoundEffectPlayer, SoundCuePlayer
 UI/Runtime/Shortcuts/    KeyChord, IGlobalShortcuts, WindowsGlobalShortcuts, SoundEffectShortcuts, ShortcutButton
 UI/Runtime/Commands/     PlaySoundEffectCommand
 UI/Runtime/Screens/      the BGM and SE Cards (settings screen), the live screen's controls
