@@ -69,9 +69,9 @@ namespace VirtualVessel.Application.Tests
         }
 
         [Test]
-        public void RegisteredStreamParts_AreOutsideTheProjects_SoTheyAreAPartOfTheirOwn()
+        public void RegisteredStreamPartsAndTransitions_AreOutsideTheProjects_SoTheyAreAPartOfTheirOwn()
         {
-            Assert.That(PathsOf(AppDataPartIds.StreamParts), Is.EqualTo(new[] { Path.Combine(_data, "StreamParts") }));
+            Assert.That(PathsOf(AppDataPartIds.StreamParts), Is.EqualTo(new[] { Path.Combine(_data, "StreamParts"), Path.Combine(_data, "Transitions") }));
         }
 
         [Test]
