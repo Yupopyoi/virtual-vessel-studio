@@ -504,6 +504,17 @@ namespace VirtualVessel.UI.Tests
             Submit(editor.RedoButton);
             Assert.That(game.Layout.Value.FlipHorizontal, Is.True);
 
+            VisualElement side = editor.Q(className: StreamScreenEditor.SideClass);
+            foreach (float width in new[] { StreamScreenEditor.StackedWidth + 1f, StreamScreenEditor.StackedWidth - 1f, StreamScreenEditor.StackedWidth + 1f })
+            {
+                editor.style.width = width;
+                yield return null;
+                yield return null;
+                bool stacked = width < StreamScreenEditor.StackedWidth;
+                Assert.That(side.worldBound.y >= preview.parent.worldBound.yMax, Is.EqualTo(stacked), $"At {width}, the column is under the preview only when both do not fit.");
+                Assert.That(side.worldBound.xMax, Is.EqualTo(editor.worldBound.xMax).Within(1f), $"At {width}, it ends where the screen does.");
+            }
+
             _root.Shell.Open("setup");
             Assert.That(canvas.History.CanUndo, Is.False);
             Assert.That(editor.UndoButton.enabledSelf, Is.False);

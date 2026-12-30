@@ -28,28 +28,39 @@
 
 /*
  * The stream screen editor (stream-screen.md): the preview with its buttons, and a column beside it. Too narrow for
- * both, the column goes under the preview; the lopsided grow then lets it take the whole width.
+ * both, the column goes under the preview (StreamScreenEditor.StackedWidth).
  */
 .vv-stream-screen {
     flex-direction: row;
-    flex-wrap: wrap;
     align-items: flex-start;
-    /* -L: USS has no calc(). */
-    margin-right: -24px;
+}
+
+.vv-stream-screen--stacked {
+    flex-direction: column;
+    align-items: stretch;
 }
 
 .vv-stream-screen__main {
-    flex-grow: 100;
+    flex-grow: 1;
     flex-shrink: 1;
-    flex-basis: 560px;
+    flex-basis: 0;
     margin: 0 var(--vv-space-l) var(--vv-space-m) 0;
 }
 
+.vv-stream-screen--stacked > .vv-stream-screen__main {
+    flex-grow: 0;
+    flex-shrink: 0;
+    flex-basis: auto;
+    margin-right: 0;
+}
+
 .vv-stream-screen__side {
-    flex-grow: 1;
-    flex-shrink: 1;
-    flex-basis: 300px;
-    margin-right: var(--vv-space-l);
+    flex-shrink: 0;
+    width: 320px;
+}
+
+.vv-stream-screen--stacked > .vv-stream-screen__side {
+    width: auto;
 }
 
 .vv-stream-screen__toolbar {
