@@ -15,6 +15,10 @@ namespace VirtualVessel.Stage
         {
             "builtin-clock-dark",
             "builtin-clock-light",
+            "builtin-clock-time-above-dark",
+            "builtin-clock-time-above-light",
+            "builtin-clock-date-above-dark",
+            "builtin-clock-date-above-light",
             "builtin-elapsed-dark",
             "builtin-elapsed-light",
             "builtin-telop-dark",

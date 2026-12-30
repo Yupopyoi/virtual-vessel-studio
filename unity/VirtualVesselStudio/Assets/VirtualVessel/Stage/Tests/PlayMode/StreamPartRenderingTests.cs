@@ -104,6 +104,32 @@ namespace VirtualVessel.Stage.Tests
         }
 
         [UnityTest]
+        public IEnumerator TheTimeAndTheDate_AreAboveEachOther_InEitherOrder()
+        {
+            // The accent color stands for the date's line: LIVE is on it.
+            _live = new StreamLiveState(true, TimeSpan.FromSeconds(5));
+            StreamPart clock = _stage.Parts.Add(new StreamPart(null, StreamPartKind.Clock, "builtin-clock-time-above-dark")).Value;
+            var place = new NormalizedRect(0.1, 0.1, 0.5, 0.5333);
+            yield return Place(clock, place);
+            Color32[] pixels = Read();
+            Assert.That(Rows(pixels, Red).Min(), Is.GreaterThan(place.Y + (place.Height / 2)), "The date at the bottom.");
+            double time = Rows(pixels, White).Average();
+            Assert.That(time, Is.LessThan(Rows(pixels, Red).Average()));
+            Assert.That(Rows(pixels, Red).Max(), Is.LessThan(place.Y + (place.Height * 0.97)), "Inside the box.");
+
+            _stage.Parts.Update(clock.WithDesign("builtin-clock-date-above-dark"));
+            yield return Frames(4);
+            pixels = Read();
+            Assert.That(Rows(pixels, Red).Max(), Is.LessThan(place.Y + (place.Height / 2)), "The date at the top.");
+            Assert.That(Rows(pixels, White).Average(), Is.GreaterThan(time));
+        }
+
+        private static double[] Rows(Color32[] pixels, Func<Color32, bool> which)
+        {
+            return Enumerable.Range(0, pixels.Length).Where(i => which(pixels[i])).Select(i => At(i).Y).ToArray();
+        }
+
+        [UnityTest]
         public IEnumerator APart_IsDrawnAgain_OnlyWhenItLooksDifferent()
         {
             StreamPart clock = _stage.Parts.Add(new StreamPart(null, StreamPartKind.Clock)).Value;

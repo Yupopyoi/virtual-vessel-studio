@@ -308,10 +308,11 @@ namespace VirtualVessel.Stage
             if (looks && screen.Look is DesignLook look)
             {
                 double aspect = screen.SourceAspect;
+                double width = look.Design.Width;
                 look.Design = PartRecoloring.Apply(_designs.For(next), next.Colors);
                 if (screen.SourceAspect != aspect)
                 {
-                    screen.CommitLayoutAsync(StreamPartRules.Reshaped(screen.Layout.Value, look.Design.Size, StreamAspect), default);
+                    screen.CommitLayoutAsync(StreamPartRules.Reshaped(screen.Layout.Value, width, look.Design.Size, StreamAspect), default);
                 }
             }
         }

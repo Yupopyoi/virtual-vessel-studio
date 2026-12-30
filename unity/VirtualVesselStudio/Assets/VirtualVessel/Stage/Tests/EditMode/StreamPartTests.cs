@@ -534,6 +534,15 @@ namespace VirtualVessel.Stage.Tests
             Assert.That(parts.Update(part.WithId("part-none")).Error, Is.EqualTo(CrudError.NotFound));
             Assert.That(parts.Update(part.WithDesign("builtin-clock-light")).Ok, Is.True);
             Assert.That(parts.Parts.Value.Single().DesignId, Is.EqualTo("builtin-clock-light"));
+
+            NormalizedRect wide = screen.Layout.Value.Placement;
+            Assert.That(parts.Update(part.WithDesign("builtin-clock-time-above-dark")).Ok, Is.True);
+            NormalizedRect stacked = screen.Layout.Value.Placement;
+            Assert.That((stacked.X, stacked.Y), Is.EqualTo((wide.X, wide.Y)));
+            Assert.That(stacked.Width, Is.EqualTo(300.0 / 1920).Within(1e-9), "Its texts stay as large.");
+            Assert.That(parts.Update(part.WithDesign("builtin-clock-dark")).Ok, Is.True);
+            Assert.That(screen.Layout.Value.Placement.Width, Is.EqualTo(wide.Width).Within(1e-9));
+            Assert.That(screen.Layout.Value.Placement.Height, Is.EqualTo(wide.Height).Within(1e-9));
         }
 
         [Test]

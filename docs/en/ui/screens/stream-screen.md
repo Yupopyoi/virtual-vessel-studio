@@ -118,8 +118,12 @@ Stream parts (drafts, waiting for proofreading):
 | `stream.parts.name` | 名前 | Name |
 | `stream.parts.name.tip` | 重なり順の一覧に出る名前です。配信には映りません | Shown in the stacking order list. It is not on the stream |
 | `stream.parts.design` | デザイン | Design |
-| `stream.parts.design.builtin-clock-dark` | ダーク | Dark |
-| `stream.parts.design.builtin-clock-light` | ライト | Light |
+| `stream.parts.design.builtin-clock-dark` | ダーク（横並び） | Dark, side by side |
+| `stream.parts.design.builtin-clock-light` | ライト（横並び） | Light, side by side |
+| `stream.parts.design.builtin-clock-time-above-dark` | ダーク（時刻が上） | Dark, time above |
+| `stream.parts.design.builtin-clock-time-above-light` | ライト（時刻が上） | Light, time above |
+| `stream.parts.design.builtin-clock-date-above-dark` | ダーク（日付が上） | Dark, date above |
+| `stream.parts.design.builtin-clock-date-above-light` | ライト（日付が上） | Light, date above |
 | `stream.parts.design.builtin-elapsed-dark` | ダーク | Dark |
 | `stream.parts.design.builtin-elapsed-light` | ライト | Light |
 | `stream.parts.design.builtin-telop-dark` | ダーク | Dark |

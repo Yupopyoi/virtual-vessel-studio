@@ -45,7 +45,7 @@ Status: built up to step 2 of chapter 11. The design editor (chapter 7) and the 
 | `saved` | The id of its registration (3.6) |
 
 - There can be up to 32 parts, as each has a render target of its own. The kind cannot change later.
-- A new part goes in front of everything else, the avatar too, at its own size (pixels on a stream 1920 wide): a clock top left, the elapsed time top right, a telop bottom center, a picture in the middle of the screen. What is larger than the screen is made to fit it in its shape. It goes a little aside when one of its kind is there already. When a change of design changes the shape, the top left corner and the width stay.
+- A new part goes in front of everything else, the avatar too, at its own size (pixels on a stream 1920 wide): a clock top left, the elapsed time top right, a telop bottom center, a picture in the middle of the screen. What is larger than the screen is made to fit it in its shape. It goes a little aside when one of its kind is there already. When a change of design changes the shape, the top left corner and the size of the texts stay.
 
 ### 3.2 Design
 
@@ -62,6 +62,7 @@ A tree of nested elements. A design has at most 64 elements, 8 levels, and 256 K
 - There are six insertions: `{time}` (`9:05`), `{seconds}` (`07`), `{date}` (`12/31`), `{weekday}`, `{elapsed}`, `{text}`. An unknown one is shown as it is written.
 - A `{` in the user's text is not read as an insertion: values are inserted once only. Markup tags (rich text) are off as well.
 - A font is chosen by id (`sans`, `mono`). A design cannot point to outside files or URLs.
+- The clock has a dark and a light design for each arrangement of the time and the date: side by side, time above, date above. The arrangement is chosen in the Design dropdown (the user's request, 2026-12-30). In the ones above each other, LIVE is beside the date.
 
 ### 3.3 Pictures
 

@@ -183,11 +183,15 @@ namespace VirtualVessel.Stage
             return new FrameLayout(new NormalizedRect(x, Math.Max(0, Math.Min(1 - height, y)), width, height), NormalizedRect.Full, order: order);
         }
 
-        /// <summary>The placement after a part changes its design: the same corner and width, the height of the new shape.</summary>
-        public static FrameLayout Reshaped(FrameLayout layout, (double Width, double Height) size, double streamAspect)
+        /// <summary>
+        /// The placement after a part changes its design from one <paramref name="oldWidth"/> wide: the same corner, in the
+        /// new shape, with texts as large as before.
+        /// </summary>
+        public static FrameLayout Reshaped(FrameLayout layout, double oldWidth, (double Width, double Height) size, double streamAspect)
         {
             NormalizedRect p = layout.Placement;
-            return layout.WithPlacement(new NormalizedRect(p.X, p.Y, p.Width, HeightFor(p.Width, size, streamAspect)));
+            double width = p.Width * size.Width / oldWidth;
+            return layout.WithPlacement(new NormalizedRect(p.X, p.Y, width, HeightFor(width, size, streamAspect)));
         }
 
         /// <summary>
