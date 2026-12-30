@@ -69,13 +69,19 @@ namespace VirtualVessel.Application.Tests
         }
 
         [Test]
+        public void RegisteredStreamParts_AreOutsideTheProjects_SoTheyAreAPartOfTheirOwn()
+        {
+            Assert.That(PathsOf(AppDataPartIds.StreamParts), Is.EqualTo(new[] { Path.Combine(_data, "StreamParts") }));
+        }
+
+        [Test]
         public void EveryPart_HasAnId_TheScreenKnows()
         {
             var ids = AppDataParts.Create(null).Select(part => part.Id).ToList();
 
             Assert.That(ids, Is.EqualTo(new[]
             {
-                AppDataPartIds.Avatars, AppDataPartIds.Motions, AppDataPartIds.Bgm, AppDataPartIds.SoundEffects, AppDataPartIds.Voices,
+                AppDataPartIds.Avatars, AppDataPartIds.Motions, AppDataPartIds.Bgm, AppDataPartIds.SoundEffects, AppDataPartIds.StreamParts, AppDataPartIds.Voices,
                 AppDataPartIds.VoiceLabRecords, AppDataPartIds.Settings, AppDataPartIds.StreamKeys, AppDataPartIds.Cache, AppDataPartIds.Logs,
             }));
             Assert.That(Part(AppDataPartIds.StreamKeys).After(Locations()), Is.True, "Without a store, as in tests, nothing to remove.");

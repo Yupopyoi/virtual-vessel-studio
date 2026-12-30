@@ -45,6 +45,7 @@ namespace VirtualVessel.UI.Screens
         public const string PartMotions = "setup.danger.part.motions";
         public const string PartBgm = "setup.danger.part.bgm";
         public const string PartSoundEffects = "setup.danger.part.sound-effects";
+        public const string PartStreamParts = "setup.danger.part.stream-parts";
         public const string PartVoices = "setup.danger.part.voices";
         public const string PartVoiceLabRecords = "setup.danger.part.voice-lab-records";
         public const string PartSettings = "setup.danger.part.settings";
@@ -55,6 +56,7 @@ namespace VirtualVessel.UI.Screens
         public const string PartMotionsHelp = "setup.danger.part.motions.help";
         public const string PartBgmHelp = "setup.danger.part.bgm.help";
         public const string PartSoundEffectsHelp = "setup.danger.part.sound-effects.help";
+        public const string PartStreamPartsHelp = "setup.danger.part.stream-parts.help";
         public const string PartVoicesHelp = "setup.danger.part.voices.help";
         public const string PartVoiceLabRecordsHelp = "setup.danger.part.voice-lab-records.help";
         public const string PartSettingsHelp = "setup.danger.part.settings.help";
@@ -216,6 +218,8 @@ namespace VirtualVessel.UI.Screens
                     return (DangerZoneStrings.PartBgm, DangerZoneStrings.PartBgmHelp);
                 case AppDataPartIds.SoundEffects:
                     return (DangerZoneStrings.PartSoundEffects, DangerZoneStrings.PartSoundEffectsHelp);
+                case AppDataPartIds.StreamParts:
+                    return (DangerZoneStrings.PartStreamParts, DangerZoneStrings.PartStreamPartsHelp);
                 case AppDataPartIds.Voices:
                     return (DangerZoneStrings.PartVoices, DangerZoneStrings.PartVoicesHelp);
                 case AppDataPartIds.VoiceLabRecords:

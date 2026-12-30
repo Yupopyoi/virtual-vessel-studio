@@ -238,7 +238,7 @@ namespace VirtualVessel.UI.Tests
 
             public IReadOnlyList<string> Parts { get; } = new[]
             {
-                AppDataPartIds.Avatars, AppDataPartIds.Motions, AppDataPartIds.Bgm, AppDataPartIds.SoundEffects, AppDataPartIds.Voices,
+                AppDataPartIds.Avatars, AppDataPartIds.Motions, AppDataPartIds.Bgm, AppDataPartIds.SoundEffects, AppDataPartIds.StreamParts, AppDataPartIds.Voices,
                 AppDataPartIds.VoiceLabRecords, AppDataPartIds.Settings, AppDataPartIds.StreamKeys, AppDataPartIds.Cache, AppDataPartIds.Logs,
             };
 

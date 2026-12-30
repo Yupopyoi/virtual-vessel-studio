@@ -915,7 +915,7 @@ BGMのCardの一覧と「ファイルを追加…」の下に、区切りの線�
 | ログ | 行「ログ」（Help Hint）、容量（Text 2）、Button（Danger）「ログを削除…」 | Data RootのLogsをすぐに削除する。書き込み中のログは残り、失敗にはしない。ログがないときはボタンを無効にする |
 | 声の作成の環境（Python） | Voice Labの画面と同じ行（Voice Lab詳細設計11章） | アプリが構築した環境の容量と「消す」。環境がないときは出さない。Voice Labがないときは置かない |
 | 初期化するもの | 行「初期化するもの」（Help Hint）、Button（Secondary）「すべて選択」「選択を解除」 | すべての部分のSwitchをオンまたはオフにする |
-| 部分ごとの行 | 部分の名前（Help Hint）、容量（Text 2）、Switch「初期化する」 | 順に、アバター（衣装を含む）、おまかせモーション、BGM、効果音（ショートカットを含む）、声、声の作成の記録、設定、ストリームキー、キャッシュ、ログ。Switchは最初はすべてオフで、消すものは必ず利用者が選ぶ。ストリームキーはファイルではないため容量を出さない |
+| 部分ごとの行 | 部分の名前（Help Hint）、容量（Text 2）、Switch「初期化する」 | 順に、アバター（衣装を含む）、おまかせモーション、BGM、効果音（ショートカットを含む）、登録した部品、声、声の作成の記録、設定、ストリームキー、キャッシュ、ログ。Switchは最初はすべてオフで、消すものは必ず利用者が選ぶ。ストリームキーはファイルではないため容量を出さない |
 | アプリの初期化 | 行「アプリの初期化」（Help Hint）、「{count}個を選択中（{size}）」（Text 2）、Button（Danger）「初期化…」 | 選んだ部分を削除する。確認のあとアプリを終了し、次の起動で、何かを読む前に削除する。何も選んでいないときはボタンを無効にし、ツールチップ「初期化するものを選んでください」を出す。そのとき個数の行は空にする |
 
 - **いつも残るもの：** 声の作成の環境（専用の行がある）、それが置いた共有の声のモデル、開発者用の試作の声のモデル、録画したファイル（ビデオのフォルダー）、Data Rootの場所（`bootstrap.json`）。
@@ -958,6 +958,8 @@ BGMのCardの一覧と「ファイルを追加…」の下に、区切りの線�
 | `setup.danger.part.bgm.help` | 登録したBGMです。アプリに付いているBGMは、「音声」のページの「サンプルを追加」で追加できます。 | The registered BGM. The BGM that comes with the app can be added with Add samples on the Audio page. |
 | `setup.danger.part.sound-effects` | 効果音 | Sound effects |
 | `setup.danger.part.sound-effects.help` | 登録した効果音とショートカットです。アプリに付いている効果音は、「音声」のページの「サンプルを追加」で追加できます。 | The registered sound effects and their shortcuts. Those that come with the app can be added with Add samples on the Audio page. |
+| `setup.danger.part.stream-parts` | 登録した部品 | Registered parts |
+| `setup.danger.part.stream-parts.help` | 「配信画面編集」で登録した部品です。配信画面に置いた部品は「設定」に含みます。 | The parts registered on the Stream screen. Parts placed on it belong to Settings. |
 | `setup.danger.part.voices` | 声 | Voices |
 | `setup.danger.part.voices.help` | Voice Labで作成して登録した声です。 | The voices made and registered in Voice Lab. |
 | `setup.danger.part.voice-lab-records` | 声の作成の記録 | Voice-making records |

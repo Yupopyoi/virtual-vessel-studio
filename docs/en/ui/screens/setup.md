@@ -915,7 +915,7 @@ The last Card of the app page, below the licenses (user's request, 2026-12-30; a
 | Logs | Row "Logs" (Help Hint), the size (Text 2), Button (Danger) "Delete logs…" | Deletes the Data Root's Logs at once. The log being written stays, which is not a failure. Disabled when there are no logs |
 | Voice-making environment (Python) | The same row as on the Voice Lab screen (Voice Lab detailed design 11) | The size of the environment the app built, and "Delete". Not shown without an environment; left out without Voice Lab |
 | What to reset | Row "What to reset" (Help Hint), Button (Secondary) "Select all" and "Deselect all" | Turns every part's Switch on or off |
-| One row per part | The part's name (Help Hint), the size (Text 2), Switch "Reset" | In this order: avatars (with their outfits), automatic motions, BGM, sound effects (with their shortcuts), voices, voice-making records, settings, stream keys, cache, logs. Every Switch is off at first, so what is deleted is always chosen. The stream keys have no size, as they are not files |
+| One row per part | The part's name (Help Hint), the size (Text 2), Switch "Reset" | In this order: avatars (with their outfits), automatic motions, BGM, sound effects (with their shortcuts), registered parts, voices, voice-making records, settings, stream keys, cache, logs. Every Switch is off at first, so what is deleted is always chosen. The stream keys have no size, as they are not files |
 | Reset the app | Row "Reset the app" (Help Hint), "{count} chosen ({size})" (Text 2), Button (Danger) "Reset…" | Deletes the parts chosen. After the confirmation the app ends, and the next start deletes them before reading anything. Disabled with nothing chosen, with the tooltip "Choose what to reset"; the count line is then empty |
 
 - **What always stays:** the voice-making environment (it has its own row), the shared voice models it placed, the developer's prototype voice models, recorded files (in the Videos folder), and where the Data Root is (`bootstrap.json`).
@@ -958,6 +958,8 @@ Strings (draft):
 | `setup.danger.part.bgm.help` | 登録したBGMです。アプリに付いているBGMは、「音声」のページの「サンプルを追加」で追加できます。 | The registered BGM. The BGM that comes with the app can be added with Add samples on the Audio page. |
 | `setup.danger.part.sound-effects` | 効果音 | Sound effects |
 | `setup.danger.part.sound-effects.help` | 登録した効果音とショートカットです。アプリに付いている効果音は、「音声」のページの「サンプルを追加」で追加できます。 | The registered sound effects and their shortcuts. Those that come with the app can be added with Add samples on the Audio page. |
+| `setup.danger.part.stream-parts` | 登録した部品 | Registered parts |
+| `setup.danger.part.stream-parts.help` | 「配信画面編集」で登録した部品です。配信画面に置いた部品は「設定」に含みます。 | The parts registered on the Stream screen. Parts placed on it belong to Settings. |
 | `setup.danger.part.voices` | 声 | Voices |
 | `setup.danger.part.voices.help` | Voice Labで作成して登録した声です。 | The voices made and registered in Voice Lab. |
 | `setup.danger.part.voice-lab-records` | 声の作成の記録 | Voice-making records |
