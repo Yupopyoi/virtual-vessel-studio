@@ -956,7 +956,7 @@
         "setup.danger.part.sound-effects": "効果音",
         "setup.danger.part.sound-effects.help": "登録した効果音とショートカットです。アプリに付いている効果音は、「音声」のページの「サンプルを追加」で追加できます。",
         "setup.danger.part.stream-parts": "登録した部品",
-        "setup.danger.part.stream-parts.help": "「配信画面編集」で登録した部品です。配信画面に出ている部品は残り、次の起動でもう一度登録されます。",
+        "setup.danger.part.stream-parts.help": "「配信画面編集」で登録した部品です。配信画面に出ている部品は残ります。",
         "setup.danger.part.voices": "声",
         "setup.danger.part.voices.help": "Voice Labで作成して登録した声です。",
         "setup.danger.part.voice-lab-records": "声の作成の記録",

@@ -959,7 +959,7 @@ Strings (draft):
 | `setup.danger.part.sound-effects` | 効果音 | Sound effects |
 | `setup.danger.part.sound-effects.help` | 登録した効果音とショートカットです。アプリに付いている効果音は、「音声」のページの「サンプルを追加」で追加できます。 | The registered sound effects and their shortcuts. Those that come with the app can be added with Add samples on the Audio page. |
 | `setup.danger.part.stream-parts` | 登録した部品 | Registered parts |
-| `setup.danger.part.stream-parts.help` | 「配信画面編集」で登録した部品です。配信画面に出ている部品は残り、次の起動でもう一度登録されます。 | The parts registered on the Stream screen. Those shown on it stay, and are registered again at the next start. |
+| `setup.danger.part.stream-parts.help` | 「配信画面編集」で登録した部品です。配信画面に出ている部品は残ります。 | The parts registered on the Stream screen. Those shown on it stay. |
 | `setup.danger.part.voices` | 声 | Voices |
 | `setup.danger.part.voices.help` | Voice Labで作成して登録した声です。 | The voices made and registered in Voice Lab. |
 | `setup.danger.part.voice-lab-records` | 声の作成の記録 | Voice-making records |
