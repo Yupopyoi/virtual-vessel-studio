@@ -33,13 +33,14 @@ namespace VirtualVessel.Stage
         };
 
         // Pastel shapes vanish on a pastel background (the user could not find the hearts, 2026-12-30), so the light
-        // sample has deeper candy colors, still soft once blended.
+        // sample has deeper candy colors, with white ones that show on its pink. In this order most hearts come out pink.
         private static readonly Color[] s_candyShapeColors =
         {
-            new Color(0.96f, 0.50f, 0.70f),
-            new Color(0.42f, 0.64f, 0.95f),
-            new Color(0.30f, 0.76f, 0.60f),
-            new Color(0.64f, 0.50f, 0.92f),
+            new Color(0.40f, 0.84f, 0.72f),
+            new Color(1.00f, 1.00f, 1.00f),
+            new Color(1.00f, 0.84f, 0.36f),
+            new Color(1.00f, 0.42f, 0.68f),
+            new Color(0.60f, 0.46f, 0.96f),
         };
 
         /// <summary>The default colors: plum through indigo to navy.</summary>
@@ -50,9 +51,12 @@ namespace VirtualVessel.Stage
         public static readonly BackdropPalette Sunset = new BackdropPalette(
             new Color(0.20f, 0.11f, 0.24f), new Color(0.36f, 0.15f, 0.26f), new Color(0.52f, 0.26f, 0.22f), new Color(0.56f, 0.30f, 0.34f), new Color(0.95f, 0.70f, 0.62f), 0.40f, s_warmShapeColors);
 
-        /// <summary>Light pastels, for a bright stream; the shapes in deeper candy colors so they show on it.</summary>
+        /// <summary>
+        /// Candy pastels, for a bright stream: pink above, lavender, baby blue below, and a pink glow rather than a
+        /// white one, which left the picture whitish (2026-12-30); the shapes in deeper candy colors and white.
+        /// </summary>
         public static readonly BackdropPalette Pastel = new BackdropPalette(
-            new Color(0.86f, 0.80f, 0.93f), new Color(0.90f, 0.87f, 0.96f), new Color(0.82f, 0.90f, 0.94f), new Color(0.97f, 0.95f, 0.99f), new Color(1.00f, 1.00f, 1.00f), 0.80f, s_candyShapeColors);
+            new Color(0.98f, 0.68f, 0.84f), new Color(0.84f, 0.71f, 0.97f), new Color(0.64f, 0.79f, 0.98f), new Color(1.00f, 0.84f, 0.92f), new Color(1.00f, 1.00f, 1.00f), 0.85f, s_candyShapeColors);
 
         /// <summary>The colors of each picture sample, by its id (BackdropRules.ImageSampleIds); the first is the default.</summary>
         public static BackdropPalette Palettes(string sampleId)
