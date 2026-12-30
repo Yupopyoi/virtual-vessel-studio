@@ -893,19 +893,21 @@ New strings:
 
 ## 20. Backdrop Card
 
-Chooses the backdrop behind the avatar (Stage detailed design 7.5; the user's request, 2026-12-30). On the stage page, below the lighting. Without Stage, the line 「背景は使用できません。」 / "The backdrop is not available." takes the Card's place. The texts are drafts awaiting the user's proofreading.
+Chooses the backdrop behind the avatar (Stage detailed design 7.5; the user's request, 2026-12-30). On the stage page, above the lighting (the user's request, 2026-12-30). Without Stage, the line 「背景は使用できません。」 / "The backdrop is not available." takes the Card's place. The texts are drafts awaiting the user's proofreading.
 
 | Row | Part | Content |
 |---|---|---|
-| Backdrop | Select: Default, Picture, Video, Moving (help hint) | The stream's backdrop changes at once. Choosing a picture or video with no file chosen yet opens the file-picking screen; cancelling goes back to the earlier kind |
-| Picture file | The file name and a button (Secondary) "Choose file" (help hint) | Only when the kind is Picture. The name is the file's name as the user chose it; "None chosen" without one |
+| Backdrop | Select: Sample picture, Sample video, Picture, Video (help hint) | The stream's backdrop changes at once. Choosing a picture or video with no file chosen yet opens the file-picking screen; cancelling goes back to the earlier kind |
+| Sample (picture) | Select: Night (default), Sunset, Pastel (help hint) | Only when the kind is Sample picture |
+| Sample (video) | Select: Aurora, Starry sky, Floating lights (help hint) | Only when the kind is Sample video |
+| Picture file | The file name and buttons (Secondary) "Choose file" and "Remove" (help hint) | Only when the kind is Picture. The name is the file's name as the user chose it; "None chosen" without one. "Remove" works only when there is a file; it deletes the project's copy and goes back to the picture sample. The original file stays |
 | Video file | As above | Only when the kind is Video |
-| Pattern | Select: Aurora, Starry sky, Floating lights (help hint) | Only when the kind is Moving |
 | Problem | Status Chip (Error: a shape icon and a sentence) | Only when it cannot be shown (unreadable, too large, cannot be saved). Never by color alone |
 
-- The file name and "Choose file" share one line. This row's control may use up to 480px, and a long file name ends in an ellipsis rather than wrapping a few characters onto a second line (`BackdropCard.FileRowClass`; the user's remark, 2026-12-30).
-- While a file is copied (a video can take a few seconds), the kind, "Choose file", and the pattern cannot be changed.
+- The file name and the buttons share one line. This row's control may use up to 480px, and a long file name ends in an ellipsis rather than wrapping a few characters onto a second line (`BackdropCard.FileRowClass`; the user's remark, 2026-12-30).
+- While a file is copied (a video can take a few seconds), the kind, the samples, "Choose file", and "Remove" cannot be changed.
 - Without a file-picking screen (in tests, for example), "Choose file" is disabled.
+- The first demo's Default and Moving read as Sample picture and Sample video (Stage detailed design 6.3).
 
 New strings:
 
@@ -914,24 +916,30 @@ New strings:
 | `setup.backdrop.title` | 背景 | Backdrop |
 | `setup.backdrop.unavailable` | 背景は使用できません。 | The backdrop is not available. |
 | `setup.backdrop.kind` | 背景の種類 | Backdrop |
-| `setup.backdrop.kind.help` | アバターの後ろに表示するものです。画像と動画は、選んだファイルのコピーをプロジェクトに保存するので、元のファイルを移動しても表示されます。 | What is shown behind the avatar. For a picture or a video, a copy of the chosen file is kept in the project, so it still shows after the original file is moved. |
-| `setup.backdrop.kind.default` | 標準 | Default |
+| `setup.backdrop.kind.help` | アバターの後ろに表示するものです。サンプルはアプリに入っている背景です。画像と動画は、選んだファイルのコピーをプロジェクトに保存するので、元のファイルを移動しても表示されます。 | What is shown behind the avatar. Samples come with the app. For a picture or a video, a copy of the chosen file is kept in the project, so it still shows after the original file is moved. |
+| `setup.backdrop.kind.image-sample` | 画像サンプル | Sample picture |
+| `setup.backdrop.kind.video-sample` | 動画サンプル | Sample video |
 | `setup.backdrop.kind.image` | 画像 | Picture |
 | `setup.backdrop.kind.video` | 動画 | Video |
-| `setup.backdrop.kind.animated` | 動く背景 | Moving |
+| `setup.backdrop.image-sample` | サンプル | Sample |
+| `setup.backdrop.image-sample.help` | アプリに入っている背景の画像です。 | Backdrop pictures that come with the app. |
+| `setup.backdrop.image-sample.night` | 夜（標準） | Night (default) |
+| `setup.backdrop.image-sample.sunset` | 夕焼け | Sunset |
+| `setup.backdrop.image-sample.pastel` | パステル | Pastel |
+| `setup.backdrop.video-sample` | サンプル | Sample |
+| `setup.backdrop.video-sample.help` | PCの負荷が少ない、ゆっくり動く背景です。 | Slowly moving backdrops that put little load on the PC. |
+| `setup.backdrop.video-sample.aurora` | オーロラ | Aurora |
+| `setup.backdrop.video-sample.stars` | 星空 | Starry sky |
+| `setup.backdrop.video-sample.bokeh` | 光の粒 | Floating lights |
 | `setup.backdrop.image` | 画像ファイル | Picture file |
-| `setup.backdrop.image.help` | PNGまたはJPEGの画像です（64 MBまで）。画面からはみ出す部分は切り取られます。 | A PNG or JPEG picture, up to 64 MB. What does not fit the screen is cut off. |
+| `setup.backdrop.image.help` | PNGまたはJPEGの画像です（64 MBまで）。画面からはみ出す部分は切り取られます。「削除」で消えるのはプロジェクト内のコピーだけで、元のファイルは残ります。 | A PNG or JPEG picture, up to 64 MB. What does not fit the screen is cut off. Remove deletes only the copy in the project; the original file stays. |
 | `setup.backdrop.video` | 動画ファイル | Video file |
-| `setup.backdrop.video.help` | MP4、WebM、MOVの動画です（2 GBまで）。音は出さずに繰り返し再生します。画面からはみ出す部分は切り取られます。 | An MP4, WebM, or MOV video, up to 2 GB. It plays over and over without sound. What does not fit the screen is cut off. |
+| `setup.backdrop.video.help` | MP4、WebM、MOVの動画です（2 GBまで）。音は出さずに繰り返し再生します。画面からはみ出す部分は切り取られます。「削除」で消えるのはプロジェクト内のコピーだけで、元のファイルは残ります。 | An MP4, WebM, or MOV video, up to 2 GB. It plays over and over without sound. What does not fit the screen is cut off. Remove deletes only the copy in the project; the original file stays. |
 | `setup.backdrop.choose` | ファイルを選ぶ | Choose file |
+| `setup.backdrop.remove` | 削除 | Remove |
 | `setup.backdrop.no-file` | 未選択 | None chosen |
 | `setup.backdrop.filter.image` | 画像 | Pictures |
 | `setup.backdrop.filter.video` | 動画 | Videos |
-| `setup.backdrop.animated` | 模様 | Pattern |
-| `setup.backdrop.animated.help` | PCの負荷が少ない、ゆっくり動く模様です。 | Slowly moving patterns that put little load on the PC. |
-| `setup.backdrop.animated.aurora` | オーロラ | Aurora |
-| `setup.backdrop.animated.stars` | 星空 | Starry sky |
-| `setup.backdrop.animated.bokeh` | 光の粒 | Floating lights |
 | `setup.backdrop.problem.unreadable` | このファイルは表示できません。別のファイルを選んでください。 | This file cannot be shown. Choose another file. |
 | `setup.backdrop.problem.too-large` | ファイルが大きすぎます。画像は64 MB、動画は2 GBまでです。 | The file is too large. Pictures can be up to 64 MB, and videos up to 2 GB. |
 | `setup.backdrop.problem.storage` | ファイルを保存または読み込みできませんでした。もう一度選んでください。 | The file could not be saved or read. Choose it again. |

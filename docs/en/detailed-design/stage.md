@@ -69,9 +69,10 @@ flowchart LR
 | `StageSettings` | Class | What is saved (a placement per video, the lights, the ambient light) |
 | `ScreenPlacementMath` | Static class | The quad's position, size, and UVs from a placement (pure functions) |
 | `StageDefaults` | Static class | Placements for the first use, the default avatar spawn point, and the backdrop's place and size |
-| `DefaultBackdrop` | Static class | The provisional backdrop's picture, drawn in code (pure function, 7.1) |
-| `IStageBackdrop`, `BackdropState` | Interface, struct | The backdrop's interface, and the kind shown, the file names, the moving backdrop, and the problem (7.5) |
-| `StageBackdrop` | Class (internal) | The backdrop's quad. Shows the default picture, a picture, a video, or a moving backdrop, and copies files into the project (7.5) |
+| `DefaultBackdrop`, `BackdropPalette` | Static class, struct | The provisional backdrop's picture, drawn in code; the picture samples are the same picture in other colors (pure functions, 7.1, 7.5) |
+| `IStageBackdrop`, `BackdropState` | Interface, struct | The backdrop's interface, and the kind shown, the file names, the samples, and the problem (7.5) |
+| `StageBackdrop` | Class (internal) | The backdrop's quad. Shows a picture sample, a video sample, a picture, or a video, copies files into the project, and removes them (7.5) |
+| `BackdropVideo` | Class (internal) | Plays the backdrop's video (`VideoPlayer` and `RenderTexture`, 7.5) |
 | `BackdropRules`, `BackdropSettings` | Static class, class | The backdrop's rules (accepted files, copy names, the kind shown, the cut; pure functions) and what is saved |
 | `IAvatarSpawnPoints` | Interface | Where avatars stand (7.1) |
 | `AvatarFrame` | Class (the UI's `IFrameSource`) | The avatar frame; sets the Avatar Camera's framing from its placement (7.2) |
@@ -119,7 +120,8 @@ public interface IStageBackdrop   // From the main thread
     IReadOnlyObservable<BackdropState> State { get; }
     Task<CrudResult> AddFileAsync(BackdropKind kind, string path);   // Copies a picture or video into the project and shows it
     CrudResult Use(BackdropKind kind);                               // Chooses a kind; a picture or video without a file is NotFound
-    CrudResult UseAnimated(string id);                               // Chooses a moving backdrop
+    CrudResult UseSample(BackdropKind kind, string id);              // Chooses a picture sample or a video sample
+    CrudResult RemoveFile(BackdropKind kind);                        // Deletes the picture's or video's copy; if shown, the first picture sample shows
 }
 ```
 
@@ -166,7 +168,7 @@ public interface IStageBackdrop   // From the main thread
     { "kind": "spot", "yaw": 45, "pitch": 15, "distance": 2, "intensity": 1, "color": "pink", "temperature": 6500, "spotAngle": 50 }
   ],
   "ambientLight": 1,
-  "backdrop": { "kind": "image", "image": "image-3f2a….png", "imageName": "sky.png", "video": null, "videoName": null, "animated": null }
+  "backdrop": { "kind": "image", "image": "image-3f2a….png", "imageName": "sky.png", "video": null, "videoName": null, "imageSample": null, "videoSample": null }
 }
 ```
 
@@ -175,7 +177,7 @@ public interface IStageBackdrop   // From the main thread
 - After each confirmation (`LayoutCommitted`), the file is saved 0.5 seconds after the last one. Anything unsaved is saved at shutdown.
 - `lights` is the list of lights and `ambientLight` the ambient light's scale (7.3). They are `null` until changed, and the defaults are used, so a better default reaches users who never changed them. A value outside the range (a hand-edited file, for example) is read as the nearest end; a value that is not a number, a missing field, and an unknown kind or color take the default light's value. Lights after the fourth are not read. While a slider keeps changing them, nothing is saved; they are saved 0.5 seconds after the last change.
 - `lightIntensity` is the brightness of the one light of the versions up to 0.3. While `lights` is missing, it is read as the first light's brightness. When the lights are saved it is written as `null`; the brightness is then in `lights`, so nothing is lost.
-- `backdrop` is the backdrop (7.5). It is `null` until changed, which shows the default picture. `kind` is `default`, `image`, `video`, or `animated`; an unknown kind reads as the default. `image` and `video` are the copies' names in `Backdrops/`, `imageName` and `videoName` the file names to show, and `animated` the moving backdrop's id (`aurora`, `stars`, `bokeh`; an unknown id reads as the first).
+- `backdrop` is the backdrop (7.5). It is `null` until changed, which shows the first picture sample. `kind` is `image-sample`, `video-sample`, `image`, or `video`; an unknown kind reads as a picture sample. `image` and `video` are the copies' names in `Backdrops/`, `imageName` and `videoName` the file names to show, `imageSample` the picture sample's id (`night`, `sunset`, `pastel`), and `videoSample` the video sample's id (`aurora`, `stars`, `bokeh`). An unknown id reads as the first. The kinds `default` and `animated` and the id `animated`, written by the first demo, read as samples.
 - Fields were only added and older files read as they are, so the version (`schemaVersion`) stays 1.
 
 ### 6.4 Translating Names
@@ -204,7 +206,7 @@ public interface IStageBackdrop   // From the main thread
 - Until Stage Scenes provide their own (system design 11.6), there is one spawn point: the origin, turned 180° to face the Main Camera on -Z (Video detailed design 7.5).
 - The persistent scene has no light, and lit avatar materials (MToon) would be dark without one. At start Stage creates the lights. By default there is one directional light, `StageDefaultLight`: from the front, high above (left-right 0°, up-down 75°; rotation 75°, 0°, 0°), at 70%, no shadows (the user's decision after trying it, 2026-11-22; before, from above the camera and a little to its left, rotation 35°, 15°, 0°, at 100%). The user can add lights and change their direction, brightness, and color (7.3). A Stage Scene with its own lights will replace them.
 - In system design 11.7, Stage manages the lighting. Stage also owns the light settings and saves them in `stage-settings.json` (6.3). They change the stream too, so unlike the picture's height and zoom, which are only for looking (UI `setup.md` 9), they are saved.
-- Until a Stage Scene brings its own backdrop, Stage puts up a provisional one behind the avatar (the user's request, 2026-10-24). The picture is a dark gradient from plum through indigo to navy, with a soft glow behind the avatar, faint polka dots, and pastel stars and hearts in the side bands, away from the avatar. A pastel version was tried first; the user preferred a dark one. `DefaultBackdrop` (pure) draws it in code at 1600 × 900, so no image file is bundled; this takes about 0.37 s once at start in the Editor. It sits on a quad (`StageBackdrop`) 2 m behind the avatar at the camera's height. The quad is 4.27 × 2.4 m, the default camera's view (video detailed design 7.5) with about 15% to spare. The Main Camera draws it, under the flat videos and the avatar. It is unlit, with the stream screens' shader. It is removed with the default light. The user can change the backdrop to a picture, a video, or a moving backdrop (7.5).
+- Until a Stage Scene brings its own backdrop, Stage puts up a provisional one behind the avatar (the user's request, 2026-10-24). The picture is a dark gradient from plum through indigo to navy, with a soft glow behind the avatar, faint polka dots, and pastel stars and hearts in the side bands, away from the avatar. A pastel version was tried first; the user preferred a dark one. `DefaultBackdrop` (pure) draws it in code at 1600 × 900, so no image file is bundled; this takes about 0.37 s once at start in the Editor. It sits on a quad (`StageBackdrop`) 2 m behind the avatar at the camera's height. The quad is 4.27 × 2.4 m, the default camera's view (video detailed design 7.5) with about 15% to spare. The Main Camera draws it, under the flat videos and the avatar. It is unlit, with the stream screens' shader. It is removed with the default light. The user can change the backdrop to another sample, a picture, or a video (7.5).
 
 ### 7.2 The Avatar Frame (placement editor)
 
@@ -337,15 +339,17 @@ public readonly struct StageViewMarker
 
 The user can change the backdrop behind the avatar (the quad of 7.1). It is the backdrop until 3D stages (Stage Scenes) come; 3D stages are designed separately on top of it (17).
 
-- Four kinds: Default (the `DefaultBackdrop` picture of 7.1), Picture, Video, and Moving. `StageBackdrop` (internal, implementing `IStageBackdrop`) owns the quad of 7.1 and shows the chosen one on it.
+- Four kinds: Picture sample, Video sample, Picture, and Video (the user's request, 2026-12-30). `StageBackdrop` (internal, implementing `IStageBackdrop`) owns the quad of 7.1 and shows the chosen one on it.
+- The picture samples are the picture of 7.1 in three colors: Night (that of 7.1, the default), Sunset (purple to rose with a warm glow low down; the stars and hearts are warm, because mint and lavender looked gray on rose), and Pastel (light colors, faint shapes). `DefaultBackdrop.Palettes` returns the colors (`BackdropPalette`). Night is drawn at start and kept, and is also used when nothing else can be shown; the others are drawn when chosen, one kept at a time.
 - Pictures are PNG and JPEG, up to 64 MB: they are read whole into memory and decoded with Unity's `ImageConversion`, so their size is kept down. Mipmaps are made so that a picture drawn smaller stays smooth.
-- Videos are MP4, WebM, and MOV, up to 2 GB. Unity's `VideoPlayer` (from a URL into a `RenderTexture`) plays them over and over without sound; the sound is not mixed into the stream's audio (Audio). The default picture shows until the video is ready.
+- Videos are MP4, WebM, and MOV, up to 2 GB. Unity's `VideoPlayer` (from a URL into a `RenderTexture`) plays them over and over without sound; the sound is not mixed into the stream's audio (Audio). The Night picture shows until the video is ready. `BackdropVideo` does the playing.
 - Pictures and videos cover the quad (4.27 × 2.4, near 16:9), cut centered (as CSS's `cover`; `BackdropRules.Cover`, pure). They are never stretched.
-- Moving backdrops are drawn by the shaders in Resources/Backdrops (aurora, starry sky, floating lights). They move with time (`_Time`) alone and use no texture, so they put little load on the PC. The quad's aspect is passed in `_Aspect`.
+- Video samples are drawn by the shaders in Resources/Backdrops (aurora, starry sky, floating lights). They move with time (`_Time`) alone and use no texture, so they put little load on the PC. The quad's aspect is passed in `_Aspect`.
 - A chosen file is copied into the project's folder, `Backdrops/` (`<kind>-<GUID>.<extension>`), so that moving or deleting the original does not change the backdrop (as system design 11.10 keeps the user's stages as managed units). The copy runs on another thread and does not hold the screen. Choosing a new file deletes the old copy of that kind. The user's original file is never touched.
-- The picture and video files are kept when the kind changes: going to Default and back to Picture shows the earlier picture without choosing it again.
-- `backdrop` in `stage-settings.json` (6.3) keeps the kind, the copies' names, the file names as the user chose them (to show), and the moving backdrop's id. A copy's name is accepted only as a name inside `Backdrops/` (`BackdropRules.IsCopyName`), so that a hand-edited file cannot make the app read files elsewhere.
-- When it cannot be shown (the copy is missing, unreadable, or cannot be played), the default picture shows and the state (`BackdropState.Problem`) carries the reason. The chosen kind stays saved, so the file shows again at the next start once it is back.
+- The picture and video files are kept when the kind changes: going to a sample and back to Picture shows the earlier picture without choosing it again.
+- Pictures and videos can be removed (`RemoveFile`). The project's copy is deleted, and if it was shown the first picture sample shows. The user's original file is never touched. A playing video holds its file open, so it is stopped first. A copy that still cannot be deleted is deleted at the next start as a copy the settings do not point to (only names the app gives; `StageBackdrop.PruneAsync`, `BackdropRules.Orphans`). The list is made on the main thread at start, so a file added later is never deleted.
+- `backdrop` in `stage-settings.json` (6.3) keeps the kind, the copies' names, the file names as the user chose them (to show), and the samples' ids. A copy's name is accepted only as a name inside `Backdrops/` (`BackdropRules.IsCopyName`), so that a hand-edited file cannot make the app read files elsewhere.
+- When it cannot be shown (the copy is missing, unreadable, or cannot be played), the Night picture shows and the state (`BackdropState.Problem`) carries the reason. The chosen kind stays saved, so the file shows again at the next start once it is back.
 - It can be changed while streaming (system design 11.9): only the quad's material changes, and the stream's video goes on.
 
 ---
@@ -396,7 +400,8 @@ The user can change the backdrop behind the avatar (the quad of 7.1). It is the 
 | An invalid placement is confirmed | Rejected; the UI goes back (8.2) |
 | There are no capture sources or no Video | StageService is not registered. The placement editor shows nothing |
 | A backdrop file cannot be read, is too large, or cannot be copied | A failed `CrudResult` is returned and the state carries the reason. The earlier backdrop stays. An unreadable copy is deleted |
-| A backdrop's copy is missing, or its video cannot be played | The default picture shows and the state carries the reason (7.5) |
+| A backdrop's copy is missing, or its video cannot be played | The Night picture shows and the state carries the reason (7.5) |
+| A backdrop's copy cannot be deleted | A warning is recorded and it is deleted at the next start (7.5) |
 
 ---
 
@@ -419,7 +424,7 @@ The user can change the backdrop behind the avatar (the quad of 7.1). It is the 
 | PlayMode | A placed video is drawn at the decided place in the Stream Render Target (pixels read back) |
 | EditMode | `StageViewMath`: the viewpoint's position, the orbit direction, rays, positions on the view, the handle on a sphere (hit and miss). `StageView`: opening creates the camera and a render target apart from the stream's and outside the stack, closing destroys them, dragging a light changes the lighting |
 | PlayMode | The stage view's guides are not drawn into the stream render target (reading pixels back, 7.4.8) |
-| EditMode | `BackdropRules`: the cut, accepted files, copy names (never pointing elsewhere), the kind shown, files kept when the kind changes. `StageBackdrop`: a picture is copied, shown, and read back at the next start; the old copy is deleted; an unreadable file is refused and leaves no copy; the moving backdrops' shaders; the default picture when a copy is missing |
+| EditMode | `BackdropRules`: the cut, accepted files, copy names (never pointing elsewhere), the kind shown, how the first demo's kinds read, files kept when the kind changes, removal going back to a picture sample, what is left over, the picture samples' colors. `StageBackdrop`: a picture is copied, shown, and read back at the next start; the old copy is deleted; an unreadable file is refused and leaves no copy; the picture samples and the video samples (shaders); removal; leftovers deleted at the next start; the Night picture when a copy is missing |
 
 ---
 
@@ -427,7 +432,7 @@ The user can change the backdrop behind the avatar (the quad of 7.1). It is the 
 
 - One material per quad. Updating the video only swaps a texture; there is no per-frame work.
 - Showing an edit only changes the quad's `Transform` and material values.
-- A backdrop picture is read once when chosen and once at start. `VideoPlayer` decodes videos on its own, with no per-frame work here. Moving backdrops are shaders only, with no CPU work.
+- A backdrop picture is read once when chosen and once at start. `VideoPlayer` decodes videos on its own, with no per-frame work here. Video samples are shaders only, with no CPU work. A picture sample is drawn once when chosen (about 0.4 s, as Night).
 
 ---
 
@@ -444,9 +449,9 @@ Assets/VirtualVessel/Stage/
 │  ├─ StageViewGuides.cs             The guides' line meshes
 │  ├─ Resources/StageGuide.shader    The guides' shader (unlit)
 │  ├─ ScreenPlacementMath.cs        ScreenPlacementMath, StageDefaults
-│  ├─ DefaultBackdrop.cs             The provisional backdrop's picture
-│  ├─ Backdrop/                      IStageBackdrop, BackdropState, BackdropRules, BackdropSettings, StageBackdrop (7.5)
-│  ├─ Resources/Backdrops/          The moving backdrops' shaders (Aurora, Stars, Bokeh)
+│  ├─ DefaultBackdrop.cs             The provisional backdrop's picture and colors (BackdropPalette)
+│  ├─ Backdrop/                      IStageBackdrop, BackdropState, BackdropRules, BackdropSettings, StageBackdrop, BackdropVideo (7.5)
+│  ├─ Resources/Backdrops/          The video samples' shaders (Aurora, Stars, Bokeh)
 │  ├─ IAvatarSpawnPoints.cs
 │  ├─ IFrameSource.cs                The placement editor's interface (UI foundation detailed design 9.8)
 │  ├─ IStageLighting.cs              IStageLighting, StageLight, StageLighting, StageLightColors (7.3)

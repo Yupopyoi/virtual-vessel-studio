@@ -69,9 +69,10 @@ flowchart LR
 | `StageSettings` | Class | 保存する内容（映像ごとの配置、ライト、環境光） |
 | `ScreenPlacementMath` | Static Class | 配置から板の位置、大きさ、UVを求める（純粋関数） |
 | `StageDefaults` | Static Class | 初めて使うときの配置、アバターの既定のSpawn Point、背景の位置と大きさ |
-| `DefaultBackdrop` | Static Class | 仮の背景の画像をコードで描く（純粋関数、7.1） |
-| `IStageBackdrop`、`BackdropState` | Interface、Struct | 背景の窓口と、表示している種類、ファイル名、動く背景、問題（7.5） |
-| `StageBackdrop` | Class（internal） | 背景の板。標準の画像、画像、動画、動く背景を表示し、ファイルをProjectへ複製する（7.5） |
+| `DefaultBackdrop`、`BackdropPalette` | Static Class、Struct | 仮の背景の画像をコードで描く。画像サンプルは同じ絵の色違い（純粋関数、7.1、7.5） |
+| `IStageBackdrop`、`BackdropState` | Interface、Struct | 背景の窓口と、表示している種類、ファイル名、サンプル、問題（7.5） |
+| `StageBackdrop` | Class（internal） | 背景の板。画像サンプル、動画サンプル、画像、動画を表示し、ファイルをProjectへ複製し、削除する（7.5） |
+| `BackdropVideo` | Class（internal） | 背景の動画の再生（`VideoPlayer`と`RenderTexture`、7.5） |
 | `BackdropRules`、`BackdropSettings` | Static Class、Class | 背景の規則（受け付けるファイル、複製の名前、表示する種類、切り取り。純粋関数）と保存する内容 |
 | `IAvatarSpawnPoints` | Interface | アバターの立つ位置（7.1） |
 | `AvatarFrame` | Class（UIの`IFrameSource`） | アバターの枠。配置からAvatar Cameraの写し方を決める（7.2） |
@@ -119,7 +120,8 @@ public interface IStageBackdrop   // Main Threadから
     IReadOnlyObservable<BackdropState> State { get; }
     Task<CrudResult> AddFileAsync(BackdropKind kind, string path);   // 画像か動画をProjectへ複製し、表示する
     CrudResult Use(BackdropKind kind);                               // 種類を選ぶ。ファイルのない画像と動画はNotFound
-    CrudResult UseAnimated(string id);                               // 動く背景を選ぶ
+    CrudResult UseSample(BackdropKind kind, string id);              // 画像サンプルか動画サンプルを選ぶ
+    CrudResult RemoveFile(BackdropKind kind);                        // 画像か動画の複製を消す。表示中なら画像サンプルの最初へ
 }
 ```
 
@@ -166,7 +168,7 @@ public interface IStageBackdrop   // Main Threadから
     { "kind": "spot", "yaw": 45, "pitch": 15, "distance": 2, "intensity": 1, "color": "pink", "temperature": 6500, "spotAngle": 50 }
   ],
   "ambientLight": 1,
-  "backdrop": { "kind": "image", "image": "image-3f2a….png", "imageName": "sky.png", "video": null, "videoName": null, "animated": null }
+  "backdrop": { "kind": "image", "image": "image-3f2a….png", "imageName": "sky.png", "video": null, "videoName": null, "imageSample": null, "videoSample": null }
 }
 ```
 
@@ -175,7 +177,7 @@ public interface IStageBackdrop   // Main Threadから
 - 確定（`LayoutCommitted`）のたびに、最後の確定から0.5秒後に保存する。終了時に未保存の分を保存する。
 - `lights`はライトの一覧、`ambientLight`は環境光の倍率（7.3）。変えるまでは`null`で、既定を使う。既定を良くしたとき、変えていない利用者にも届くようにするため。範囲の外の値（手で書き換えたファイル等）は近い端として、数でない値、ない項目、知らない種類と色は既定のライトの値として読む。5つ目からのライトは読まない。Sliderで続けて変えている間は保存せず、最後の変更から0.5秒後に保存する。
 - `lightIntensity`は、ライトが1つだった版（0.3まで）の強さである。`lights`がないときに、1つ目のライトの強さとして読む。ライトを保存するときは`null`にする。強さは`lights`に移っているため、値は失われない。
-- `backdrop`は背景（7.5）。変えるまでは`null`で、標準の画像を出す。`kind`は`default`、`image`、`video`、`animated`で、知らない種類は標準として読む。`image`と`video`は`Backdrops/`の中の複製の名前、`imageName`と`videoName`は表示するファイル名、`animated`は動く背景のId（`aurora`、`stars`、`bokeh`。知らないIdは最初のもの）。
+- `backdrop`は背景（7.5）。変えるまでは`null`で、画像サンプルの最初を出す。`kind`は`image-sample`、`video-sample`、`image`、`video`で、知らない種類は画像サンプルとして読む。`image`と`video`は`Backdrops/`の中の複製の名前、`imageName`と`videoName`は表示するファイル名、`imageSample`は画像サンプルのId（`night`、`sunset`、`pastel`）、`videoSample`は動画サンプルのId（`aurora`、`stars`、`bokeh`）。知らないIdは最初のもの。最初のデモが書いた`default`と`animated`（種類）、`animated`（Id）は、サンプルとして読む。
 - 項目を足しただけで、古いファイルもそのまま読めるため、版（`schemaVersion`）は1のままとする。
 
 ### 6.4 名前の翻訳
@@ -204,7 +206,7 @@ public interface IStageBackdrop   // Main Threadから
 - Stage Sceneが自分のSpawn Pointを持つまでは（方式設計11.6）、Spawn Pointを1つだけ出す：原点で、-ZにあるMain Camera（Video詳細設計7.5）の方へ180°向ける。
 - Persistent Sceneにはライトがなく、光を受けるアバターの材質（MToon）が暗くなる。そのため、Stageは起動時にライトを作る。既定は平行光の`StageDefaultLight`1つ：正面の高い所から（左右0°、上下75°。回転75°、0°、0°）、明るさ70%、影なし（試したあとの利用者の決定、2026-11-22。それまではカメラの上の少し左から、回転35°、15°、0°、100%）。利用者は、ライトを足し、向き、強さ、色を変えられる（7.3）。自分のライトを持つStage Sceneができたら、それに置き換える。
 - 方式設計11.7では、照明はStageが管理する。ライトの設定もStageが持ち、`stage-settings.json`に保存する（6.3）。配信の映像も変わるため、表示を見るためだけの映像の高さや拡大（UI `setup.md` 9章）とは違い、保存する。
-- Stage Sceneが自分の背景を持つまでは、Stageがアバターの後ろに仮の背景を置く（利用者の要望、2026-10-24）。画像は、紫から藍、紺への暗いグラデーションに、アバターの後ろのやわらかな明るさ、淡い水玉、アバターから離れた左右の帯のパステル色の星とハートを描く。最初にパステル調を試したが、利用者は暗いものを選んだ。`DefaultBackdrop`（純粋関数）がコードで1600×900に描くため、画像ファイルは同梱しない。描くのにEditorで起動時に1回、約0.37秒かかる。画像は、アバターの2m後ろ、カメラの高さに置いた板（`StageBackdrop`）に貼る。板は4.27×2.4mで、既定のカメラの視野（Video詳細設計7.5）に約15%の余裕を足した大きさとする。Main Cameraが、平面の映像とアバターの下に描く。光を受けず、Stream Screenと同じShaderを使う。既定のライトとともに破棄する。利用者は、背景を画像、動画、動く背景に変えられる（7.5）。
+- Stage Sceneが自分の背景を持つまでは、Stageがアバターの後ろに仮の背景を置く（利用者の要望、2026-10-24）。画像は、紫から藍、紺への暗いグラデーションに、アバターの後ろのやわらかな明るさ、淡い水玉、アバターから離れた左右の帯のパステル色の星とハートを描く。最初にパステル調を試したが、利用者は暗いものを選んだ。`DefaultBackdrop`（純粋関数）がコードで1600×900に描くため、画像ファイルは同梱しない。描くのにEditorで起動時に1回、約0.37秒かかる。画像は、アバターの2m後ろ、カメラの高さに置いた板（`StageBackdrop`）に貼る。板は4.27×2.4mで、既定のカメラの視野（Video詳細設計7.5）に約15%の余裕を足した大きさとする。Main Cameraが、平面の映像とアバターの下に描く。光を受けず、Stream Screenと同じShaderを使う。既定のライトとともに破棄する。利用者は、背景をほかのサンプルや、画像、動画に変えられる（7.5）。
 
 ### 7.2 アバターの枠（配置編集）
 
@@ -337,15 +339,17 @@ public readonly struct StageViewMarker
 
 アバターの後ろの背景（7.1の板）を、利用者が変えられるようにする。3Dの舞台（Stage Scene）ができるまでの背景で、3Dの舞台はこの上に別に設計する（17章）。
 
-- 種類は4つ：「標準」（7.1の`DefaultBackdrop`の画像）、「画像」、「動画」、「動く背景」。`StageBackdrop`（internal、`IStageBackdrop`を実装）が7.1の板を持ち、選んだものを板に表示する。
+- 種類は4つ：「画像サンプル」「動画サンプル」「画像」「動画」（利用者の指示、2026-12-30）。`StageBackdrop`（internal、`IStageBackdrop`を実装）が7.1の板を持ち、選んだものを板に表示する。
+- 画像サンプルは、7.1の絵を3つの色で描いたもの：夜（7.1のもの、既定）、夕焼け（紫からばら色、低いところに暖かい明るさ。星とハートは暖色。ミントや藤色はばら色の上で灰色に見えたため）、パステル（明るい色。図形は淡く）。`DefaultBackdrop.Palettes`が色（`BackdropPalette`）を返す。夜は起動時に描いて持ち続け、表示できないときにも使う。ほかは選んだときに描き、1つだけ持つ。
 - 画像はPNGとJPEG（64 MBまで）。メモリーに全部読んでからUnityの`ImageConversion`で読むため、大きさを抑える。ミップマップを作り、縮めて描いても粗くしない。
-- 動画はMP4、WebM、MOV（2 GBまで）。Unityの`VideoPlayer`（URLから、`RenderTexture`へ）で、音を出さずに繰り返し再生する。音は配信の音（Audio）に混ぜない。準備ができるまでは標準の画像を出す。
+- 動画はMP4、WebM、MOV（2 GBまで）。Unityの`VideoPlayer`（URLから、`RenderTexture`へ）で、音を出さずに繰り返し再生する。音は配信の音（Audio）に混ぜない。準備ができるまでは夜の画像を出す。再生は`BackdropVideo`が受け持つ。
 - 画像と動画は、板（16:9に近い4.27×2.4）を覆うように中央で切り取る（CSSの`cover`。`BackdropRules.Cover`、純粋関数）。伸び縮みさせない。
-- 動く背景は、Resources/BackdropsのShader（オーロラ、星空、光の粒）で描く。時間（`_Time`）だけで動き、Textureを使わないため、PCの負荷が少ない。板の縦横比を`_Aspect`で渡す。
+- 動画サンプルは、Resources/BackdropsのShader（オーロラ、星空、光の粒）で描く。時間（`_Time`）だけで動き、Textureを使わないため、PCの負荷が少ない。板の縦横比を`_Aspect`で渡す。
 - 選んだファイルは、Projectのフォルダーの`Backdrops/`へ複製する（`<種類>-<GUID>.<拡張子>`）。元のファイルを移したり消したりしても背景が変わらないようにするため（方式設計11.10の、利用者の舞台を管理する単位として持つ考え方）。複製は別のThreadで行い、画面を止めない。新しいファイルを選ぶと、同じ種類の古い複製を消す。利用者の元のファイルには触れない。
-- 画像と動画のファイルは、種類を変えても残す。「標準」に戻してから「画像」に戻すと、選び直さずに前の画像が出る。
-- `stage-settings.json`の`backdrop`（6.3）に、種類、複製の名前、利用者が選んだときのファイル名（表示用）、動く背景のIdを保存する。複製の名前は`Backdrops/`の中の名前だけを受け付ける（`BackdropRules.IsCopyName`）。手で書き換えたファイルで、ほかの場所のファイルを読ませないため。
-- 表示できないとき（複製がない、読めない、再生できない）は、標準の画像を出し、状態（`BackdropState.Problem`）に理由を持つ。選んだ種類は保存したまま残す。ファイルが戻れば次の起動で出る。
+- 画像と動画のファイルは、種類を変えても残す。サンプルに戻してから「画像」に戻すと、選び直さずに前の画像が出る。
+- 画像と動画は削除できる（`RemoveFile`）。Projectの複製を消し、表示中だったときは画像サンプルの最初を出す。利用者の元のファイルには触れない。再生中の動画はファイルを開いているため、先に止めてから消す。それでも消せなかった複製は、次の起動で、設定が指していない複製（アプリが付けた名前のものだけ）として消す（`StageBackdrop.PruneAsync`、`BackdropRules.Orphans`）。一覧は起動時にMain Threadで作るため、その後に加えたファイルを消すことはない。
+- `stage-settings.json`の`backdrop`（6.3）に、種類、複製の名前、利用者が選んだときのファイル名（表示用）、サンプルのIdを保存する。複製の名前は`Backdrops/`の中の名前だけを受け付ける（`BackdropRules.IsCopyName`）。手で書き換えたファイルで、ほかの場所のファイルを読ませないため。
+- 表示できないとき（複製がない、読めない、再生できない）は、夜の画像を出し、状態（`BackdropState.Problem`）に理由を持つ。選んだ種類は保存したまま残す。ファイルが戻れば次の起動で出る。
 - 配信中も変えられる（方式設計11.9）。板の材質を替えるだけで、配信の映像の流れは止めない。
 
 ---
@@ -396,7 +400,8 @@ public readonly struct StageViewMarker
 | 不正な配置の確定 | 拒否し、UIは元に戻す（8.2） |
 | Capture SourceやVideoがない | StageServiceを登録しない。配置編集には何も出ない |
 | 背景のファイルが読めない、大きすぎる、複製できない | `CrudResult`で失敗を返し、状態に理由を持つ。前の背景のまま。読めない複製は消す |
-| 背景の複製がない、動画を再生できない | 標準の画像を出し、状態に理由を持つ（7.5） |
+| 背景の複製がない、動画を再生できない | 夜の画像を出し、状態に理由を持つ（7.5） |
+| 背景の複製を消せない | 警告を記録し、次の起動で消す（7.5） |
 
 ---
 
@@ -419,7 +424,7 @@ public readonly struct StageViewMarker
 | PlayMode | 置いた映像が、Stream Render Targetの決めた位置に描かれること（画素を読み戻す） |
 | EditMode | `StageViewMath`：視点の位置、回す向き、光線、画面上の位置、球の上の取っ手（当たる、外れる）。`StageView`：開くとカメラと描画先を作り、配信の描画先と別でStackに入らない、閉じると破棄する、ライトのドラッグが照明の設定を変える |
 | PlayMode | ステージビューの案内の線が、配信の描画先に描かれないこと（画素を読み戻す、7.4.8） |
-| EditMode | `BackdropRules`：切り取り、受け付けるファイル、複製の名前（ほかの場所を指さない）、表示する種類、種類を変えてもファイルを残すこと。`StageBackdrop`：画像を複製して表示し、次の起動で読み戻す、古い複製を消す、読めないファイルを拒んで複製を残さない、動く背景のShader、複製がないときの標準の画像 |
+| EditMode | `BackdropRules`：切り取り、受け付けるファイル、複製の名前（ほかの場所を指さない）、表示する種類、最初のデモの種類の読み方、種類を変えてもファイルを残すこと、削除で画像サンプルに戻ること、消し残しの判定、画像サンプルの色。`StageBackdrop`：画像を複製して表示し、次の起動で読み戻す、古い複製を消す、読めないファイルを拒んで複製を残さない、画像サンプルと動画サンプル（Shader）、削除、消し残しを次の起動で消す、複製がないときの夜の画像 |
 
 ---
 
@@ -427,7 +432,7 @@ public readonly struct StageViewMarker
 
 - 板1枚に材質1つ。映像の更新はTextureの差し替えだけで、毎Frameの処理はない。
 - 編集中の反映は板の`Transform`と材質の値の変更だけである。
-- 背景の画像は選んだときと起動時に1回読む。動画は`VideoPlayer`が別に復号し、毎Frameの処理はない。動く背景はShaderだけで、CPUの処理はない。
+- 背景の画像は選んだときと起動時に1回読む。動画は`VideoPlayer`が別に復号し、毎Frameの処理はない。動画サンプルはShaderだけで、CPUの処理はない。画像サンプルは選んだときに1回描く（夜と同じく約0.4秒）。
 
 ---
 
@@ -444,9 +449,9 @@ Assets/VirtualVessel/Stage/
 │  ├─ StageViewGuides.cs             案内の線のMesh
 │  ├─ Resources/StageGuide.shader    案内の線のShader（光を受けない）
 │  ├─ ScreenPlacementMath.cs        ScreenPlacementMath, StageDefaults
-│  ├─ DefaultBackdrop.cs             仮の背景の画像
-│  ├─ Backdrop/                      IStageBackdrop, BackdropState, BackdropRules, BackdropSettings, StageBackdrop（7.5）
-│  ├─ Resources/Backdrops/          動く背景のShader（Aurora, Stars, Bokeh）
+│  ├─ DefaultBackdrop.cs             仮の背景の画像と色（BackdropPalette）
+│  ├─ Backdrop/                      IStageBackdrop, BackdropState, BackdropRules, BackdropSettings, StageBackdrop, BackdropVideo（7.5）
+│  ├─ Resources/Backdrops/          動画サンプルのShader（Aurora, Stars, Bokeh）
 │  ├─ IAvatarSpawnPoints.cs
 │  ├─ IFrameSource.cs                配置編集の窓口（UI基盤詳細設計9.8）
 │  ├─ IStageLighting.cs              IStageLighting, StageLight, StageLighting, StageLightColors（7.3）

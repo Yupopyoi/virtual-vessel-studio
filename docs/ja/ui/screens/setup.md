@@ -893,19 +893,21 @@ BGMのCardの一覧と「ファイルを追加…」の下に、区切りの線�
 
 ## 20. 背景のCard
 
-アバターの後ろの背景を選ぶ（Stage詳細設計7.5、利用者の要望、2026-12-30）。ステージのページの照明の下に置く。Stageがないときは、Cardの代わりに「背景は使用できません。」の一文を置く。文言は下書きで、利用者の校正を待つ。
+アバターの後ろの背景を選ぶ（Stage詳細設計7.5、利用者の要望、2026-12-30）。ステージのページの照明の上に置く（利用者の指示、2026-12-30）。Stageがないときは、Cardの代わりに「背景は使用できません。」の一文を置く。文言は下書きで、利用者の校正を待つ。
 
 | 行 | 部品 | 内容 |
 |---|---|---|
-| 背景の種類 | Select「標準」「画像」「動画」「動く背景」（Help Hint） | 選ぶとすぐに配信の背景が変わる。まだファイルを選んでいない画像か動画を選ぶと、ファイルを選ぶ画面を開く。取り消すと、前の種類に戻る |
-| 画像ファイル | ファイル名と、Button（Secondary）「ファイルを選ぶ」（Help Hint） | 種類が画像のときだけ出す。ファイル名は、利用者が選んだときの名前。未選択なら「未選択」 |
+| 背景の種類 | Select「画像サンプル」「動画サンプル」「画像」「動画」（Help Hint） | 選ぶとすぐに配信の背景が変わる。まだファイルを選んでいない画像か動画を選ぶと、ファイルを選ぶ画面を開く。取り消すと、前の種類に戻る |
+| サンプル（画像） | Select「夜（標準）」「夕焼け」「パステル」（Help Hint） | 種類が画像サンプルのときだけ出す |
+| サンプル（動画） | Select「オーロラ」「星空」「光の粒」（Help Hint） | 種類が動画サンプルのときだけ出す |
+| 画像ファイル | ファイル名と、Button（Secondary）「ファイルを選ぶ」「削除」（Help Hint） | 種類が画像のときだけ出す。ファイル名は、利用者が選んだときの名前。未選択なら「未選択」。「削除」はファイルがあるときだけ押せ、Projectの複製を消して画像サンプルに戻す。元のファイルは残す |
 | 動画ファイル | 同上 | 種類が動画のときだけ出す |
-| 模様 | Select「オーロラ」「星空」「光の粒」（Help Hint） | 種類が動く背景のときだけ出す |
 | 問題 | Status Chip（Error：形のIconと文） | 表示できないとき（読めない、大きすぎる、保存できない）だけ出す。色だけで伝えない |
 
-- ファイル名と「ファイルを選ぶ」は1行に置く。この行の操作部品は480pxまで使い、長いファイル名は数文字だけを次の行に回さず、末尾を「…」で省略する（`BackdropCard.FileRowClass`、利用者の指摘、2026-12-30）。
-- ファイルの複製の間（動画は数秒かかることがある）は、種類、ファイルを選ぶ、模様を操作できなくする。
+- ファイル名とButtonは1行に置く。この行の操作部品は480pxまで使い、長いファイル名は数文字だけを次の行に回さず、末尾を「…」で省略する（`BackdropCard.FileRowClass`、利用者の指摘、2026-12-30）。
+- ファイルの複製の間（動画は数秒かかることがある）は、種類、サンプル、「ファイルを選ぶ」、「削除」を操作できなくする。
 - ファイルを選ぶ画面がないとき（テスト等）は、「ファイルを選ぶ」を無効にする。
+- 最初のデモの「標準」「動く背景」は、それぞれ画像サンプル、動画サンプルとして読む（Stage詳細設計6.3）。
 
 新しい文字列：
 
@@ -914,24 +916,30 @@ BGMのCardの一覧と「ファイルを追加…」の下に、区切りの線�
 | `setup.backdrop.title` | 背景 | Backdrop |
 | `setup.backdrop.unavailable` | 背景は使用できません。 | The backdrop is not available. |
 | `setup.backdrop.kind` | 背景の種類 | Backdrop |
-| `setup.backdrop.kind.help` | アバターの後ろに表示するものです。画像と動画は、選んだファイルのコピーをプロジェクトに保存するので、元のファイルを移動しても表示されます。 | What is shown behind the avatar. For a picture or a video, a copy of the chosen file is kept in the project, so it still shows after the original file is moved. |
-| `setup.backdrop.kind.default` | 標準 | Default |
+| `setup.backdrop.kind.help` | アバターの後ろに表示するものです。サンプルはアプリに入っている背景です。画像と動画は、選んだファイルのコピーをプロジェクトに保存するので、元のファイルを移動しても表示されます。 | What is shown behind the avatar. Samples come with the app. For a picture or a video, a copy of the chosen file is kept in the project, so it still shows after the original file is moved. |
+| `setup.backdrop.kind.image-sample` | 画像サンプル | Sample picture |
+| `setup.backdrop.kind.video-sample` | 動画サンプル | Sample video |
 | `setup.backdrop.kind.image` | 画像 | Picture |
 | `setup.backdrop.kind.video` | 動画 | Video |
-| `setup.backdrop.kind.animated` | 動く背景 | Moving |
+| `setup.backdrop.image-sample` | サンプル | Sample |
+| `setup.backdrop.image-sample.help` | アプリに入っている背景の画像です。 | Backdrop pictures that come with the app. |
+| `setup.backdrop.image-sample.night` | 夜（標準） | Night (default) |
+| `setup.backdrop.image-sample.sunset` | 夕焼け | Sunset |
+| `setup.backdrop.image-sample.pastel` | パステル | Pastel |
+| `setup.backdrop.video-sample` | サンプル | Sample |
+| `setup.backdrop.video-sample.help` | PCの負荷が少ない、ゆっくり動く背景です。 | Slowly moving backdrops that put little load on the PC. |
+| `setup.backdrop.video-sample.aurora` | オーロラ | Aurora |
+| `setup.backdrop.video-sample.stars` | 星空 | Starry sky |
+| `setup.backdrop.video-sample.bokeh` | 光の粒 | Floating lights |
 | `setup.backdrop.image` | 画像ファイル | Picture file |
-| `setup.backdrop.image.help` | PNGまたはJPEGの画像です（64 MBまで）。画面からはみ出す部分は切り取られます。 | A PNG or JPEG picture, up to 64 MB. What does not fit the screen is cut off. |
+| `setup.backdrop.image.help` | PNGまたはJPEGの画像です（64 MBまで）。画面からはみ出す部分は切り取られます。「削除」で消えるのはプロジェクト内のコピーだけで、元のファイルは残ります。 | A PNG or JPEG picture, up to 64 MB. What does not fit the screen is cut off. Remove deletes only the copy in the project; the original file stays. |
 | `setup.backdrop.video` | 動画ファイル | Video file |
-| `setup.backdrop.video.help` | MP4、WebM、MOVの動画です（2 GBまで）。音は出さずに繰り返し再生します。画面からはみ出す部分は切り取られます。 | An MP4, WebM, or MOV video, up to 2 GB. It plays over and over without sound. What does not fit the screen is cut off. |
+| `setup.backdrop.video.help` | MP4、WebM、MOVの動画です（2 GBまで）。音は出さずに繰り返し再生します。画面からはみ出す部分は切り取られます。「削除」で消えるのはプロジェクト内のコピーだけで、元のファイルは残ります。 | An MP4, WebM, or MOV video, up to 2 GB. It plays over and over without sound. What does not fit the screen is cut off. Remove deletes only the copy in the project; the original file stays. |
 | `setup.backdrop.choose` | ファイルを選ぶ | Choose file |
+| `setup.backdrop.remove` | 削除 | Remove |
 | `setup.backdrop.no-file` | 未選択 | None chosen |
 | `setup.backdrop.filter.image` | 画像 | Pictures |
 | `setup.backdrop.filter.video` | 動画 | Videos |
-| `setup.backdrop.animated` | 模様 | Pattern |
-| `setup.backdrop.animated.help` | PCの負荷が少ない、ゆっくり動く模様です。 | Slowly moving patterns that put little load on the PC. |
-| `setup.backdrop.animated.aurora` | オーロラ | Aurora |
-| `setup.backdrop.animated.stars` | 星空 | Starry sky |
-| `setup.backdrop.animated.bokeh` | 光の粒 | Floating lights |
 | `setup.backdrop.problem.unreadable` | このファイルは表示できません。別のファイルを選んでください。 | This file cannot be shown. Choose another file. |
 | `setup.backdrop.problem.too-large` | ファイルが大きすぎます。画像は64 MB、動画は2 GBまでです。 | The file is too large. Pictures can be up to 64 MB, and videos up to 2 GB. |
 | `setup.backdrop.problem.storage` | ファイルを保存または読み込みできませんでした。もう一度選んでください。 | The file could not be saved or read. Choose it again. |
