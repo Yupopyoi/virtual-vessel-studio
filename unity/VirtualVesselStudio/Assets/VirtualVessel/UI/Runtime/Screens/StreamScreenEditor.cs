@@ -22,10 +22,14 @@ namespace VirtualVessel.UI.Screens
     public sealed class StreamScreenEditor : VisualElement, IScreen
     {
         public const string UssClass = "vv-stream-screen";
+        public const string StackedClass = UssClass + "--stacked";
         public const string MainClass = UssClass + "__main";
         public const string SideClass = UssClass + "__side";
         public const string ToolbarClass = UssClass + "__toolbar";
         public const string HintClass = UssClass + "__hint";
+
+        /// <summary>Narrower than this, the column goes under the preview, which would get too small to arrange on.</summary>
+        public const float StackedWidth = 880f;
 
         /// <param name="services">The stream preview and Stage's videos to place; without them a line says so.</param>
         public StreamScreenEditor(ScreenServices services)
@@ -53,6 +57,7 @@ namespace VirtualVessel.UI.Screens
             side.Add(layers);
             Add(side);
             Placement.ClearSelectionOutside(this);
+            RegisterCallback<GeometryChangedEvent>(e => EnableInClassList(StackedClass, e.newRect.width < StackedWidth));
         }
 
         /// <summary>The placement editor; null when there is nothing to edit.</summary>

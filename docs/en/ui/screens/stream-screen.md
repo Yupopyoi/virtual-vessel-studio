@@ -23,7 +23,7 @@ Arranges everything placed flat on the stream video (the game screen, the sub mo
 | How to operate it | Text | The same as on the live screen (`live.hint`) |
 | Stacking order | Layer List (3.20) in a Card | In the right column. The same as on the live screen; the eye Button shows or hides |
 
-- The content is at most 1520px wide. When there is no room for 560px on the left and 300px on the right, the right column goes under the preview and takes the whole width.
+- The content is at most 1520px wide. The right column is 320px wide. When the whole is narrower than 880px, the right column goes under the preview and both take the whole width.
 - Without the stream video or anything to place, only the line `stream.editor.unavailable` shows.
 
 ## 3. Behavior
