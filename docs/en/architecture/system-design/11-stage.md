@@ -464,3 +464,57 @@ UI (settings screen)
 The positions and directions of 3D things are hard to grasp from numbers alone (user's remark, 2026-11-22). Once Stage Scenes are handled, the kinds of things to place grow. Rather than a dedicated screen per kind, a shared view and operation like the Scene View, prepared first, means adding a kind only adds an "editable thing".
 
 A camera and render target separate from the stream structurally prevent Setup's view or markers from mixing into the stream (CLAUDE.md chapter 7: a diagnostic camera must not become the stream output).
+
+---
+
+## 11.16 Editing the Stream Screen
+
+Everything placed flat on the stream video (the game screen, the sub monitor, the avatar's frame, the stream parts) is arranged on one screen. It is the "Stream screen" page of Settings, where the user edits while seeing the same video as the stream, large (user's decision, 2026-12-30).
+
+```text
+Setup: the Stream screen page     Live: placement editing on the preview
+(building it with care)           (quick fixes while streaming)
+          └──── the same placement editor ────┘
+                      ↓ placement (position, size, stacking, shown/hidden)
+Stage ── flat video layer ──→ stream video (preview, stream, recording)
+```
+
+- Only Stage holds and saves the placements. The two screens edit the same placements with the same component and keep no saved state of their own.
+- There is one stacking order whatever the kind of thing placed. The avatar is always frontmost (10.23, Stage detailed design 7.2).
+- Each thing placed can be shown or hidden. Hidden means it is not on the stream video; its capture, or the avatar's motion, goes on. It is saved in the project like the placement.
+- Editing works while streaming too, and the flow of the stream video does not stop (11.9).
+
+### Rationale
+
+As the kinds of things to place grow, building the screen between the live screen's controls (streaming, recording, sound) becomes cramped. It is built in Settings with room, and the live screen's placement editing stays for fixing things at once while streaming. With one way of operating, the user learns it once.
+
+---
+
+## 11.17 Stream Parts
+
+Small displays, mostly text, laid over the stream video are stream parts. The first kinds are three: a clock and date (with a LIVE sign), the stream's elapsed time, and a telop (any text) (user's decision, 2026-12-30).
+
+```text
+Part = kind + design + placement (11.16)
+
+Design (data) ─┐
+               ├→ Stage: draws each part to an image → flat video layer
+Content ───────┘
+ (time and date: the PC's clock; live or not and elapsed time: Streaming; text: the user)
+```
+
+- **A design is data only**: boxes, texts, and lines nested in each other, with no program in it. If other people's designs can be loaded one day, loading one must not be able to do harm. Its size and number of elements are limited.
+- The built-in designs are data of the same form as the user's. A built-in design never changes; editing one makes a copy.
+- Designs are changed in a design editor inside the application.
+- **Stage draws them**, with UI Toolkit, each part into a render target of its own. They are drawn apart from the application's screens, so those screens and their colors never appear in the stream. A part is drawn again only when its content or design changes.
+- "LIVE" shows only while streaming, not while only recording.
+- Stage does not reference Streaming. Application passes whether the stream is live and the elapsed time as values.
+- A part's text is content the user makes, kept apart from the application's own texts (string tables, 14.6). Its font is chosen from the fonts bundled with the application, whose licenses have been checked.
+- Parts and the user's designs are saved in the project's folder with a format version.
+
+The data's form, how parts are drawn, and the editor's layout are decided in the stream parts detailed design (`detailed-design/stream-parts.md`).
+
+### Rationale
+
+- Loading web (HTML) designs is freer, but needs an embedded browser, and what is loaded is hard to keep safe.
+- Handled as one of Stage's videos, a part uses placement, stacking, streaming, and recording as they are.
