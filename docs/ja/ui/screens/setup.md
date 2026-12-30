@@ -530,8 +530,8 @@ GPUが足りないPCでは、この機能を使うべきでない（利用者の
 | `setup.clips.gain` | 音量 | Volume |
 | `setup.clips.add` | ファイルを追加… | Add a file… |
 | `setup.clips.samples` | サンプルを追加 | Add samples |
-| `setup.bgm.samples.help` | アプリに付いているBGMを追加します。配信や動画で自由に使えます。消したものだけを、もう一度追加します。 | Adds the BGM that comes with the app, free to use in streams and videos. Only the ones deleted are added again. |
-| `setup.se.samples.help` | アプリに付いている効果音を追加します。配信や動画で自由に使えます。消したものだけを、もう一度追加します。 | Adds the sound effects that come with the app, free to use in streams and videos. Only the ones deleted are added again. |
+| `setup.bgm.samples.help` | アプリに付いているBGMを追加します。配信や動画で自由に使えます。 | Adds the BGM that comes with the app, free to use in streams and videos. |
+| `setup.se.samples.help` | アプリに付いている効果音を追加します。配信や動画で自由に使えます。 | Adds the sound effects that come with the app, free to use in streams and videos. |
 | `setup.clips.rename` | 名前を変更 | Rename |
 | `setup.clips.save` | 保存 | Save |
 | `setup.clips.delete` | 削除 | Delete |
@@ -897,7 +897,7 @@ BGMのCardの一覧と「ファイルを追加…」の下に、区切りの線�
 
 ## 19. Danger ZoneのCard
 
-アプリのページの最後、ライセンスの下に置く（利用者の要望、2026-12-30。テストでの初期化にも使う）。消すものを部分に分け、それぞれを使っている容量とともに個別に選べるようにする。テストで、アバターだけ、BGMだけ、効果音だけを初期化できるようにするため（利用者の決定、2026-12-30）。普段の設定から離すため最後に置き、削除するボタンはどれもDangerで、確認のダイアログ（`components.md` 3.11、Danger）を経てから実行する。すべての利用者に出す（利用者の決定）。中身はProjectData詳細設計6.1。文章は下書きで、利用者の校正を待っている。
+アプリのページの最後、ライセンスの下に置く（利用者の要望、2026-12-30。テストでの初期化にも使う）。消すものを部分に分け、それぞれを使っている容量とともに個別に選べるようにする。テストで、アバターだけ、BGMだけ、効果音だけを初期化できるようにするため（利用者の決定、2026-12-30）。普段の設定から離すため最後に置き、削除するボタンはどれもDangerで、確認のダイアログ（`components.md` 3.11、Danger）を経てから実行する。すべての利用者に出す（利用者の決定）。中身はProjectData詳細設計6.1。折りたためるCardで、最初は閉じている。安全のため、たまたま押すことがないように（利用者の要望、2026-12-30）。文章は下書きで、利用者の校正を待っている。
 
 | 行 | 部品 | 内容 |
 |---|---|---|
@@ -918,7 +918,7 @@ BGMのCardの一覧と「ファイルを追加…」の下に、区切りの線�
 
 | Key | 日本語 | 英語 |
 |---|---|---|
-| `setup.danger.title` | Danger Zone | Danger zone |
+| `setup.danger.title` | Danger Zone（データの削除） | Danger zone (deleting data) |
 | `setup.danger.live` | 配信中・録画中は操作できません。配信・録画の終了後に操作できるようになります。 | Not available while streaming or recording. It can be used once they end. |
 | `setup.danger.logs` | ログ | Logs |
 | `setup.danger.logs.help` | 問題が起きたときに原因を調べるための記録です。削除しても、設定やデータには影響しません。 | Records for finding the cause when something goes wrong. Deleting them does not change any settings or data. |
@@ -944,9 +944,9 @@ BGMのCardの一覧と「ファイルを追加…」の下に、区切りの線�
 | `setup.danger.part.motions` | おまかせモーション | Automatic motions |
 | `setup.danger.part.motions.help` | 追加したモーションです。アプリに付いているモーションは、次の起動でもう一度追加されます。 | The motions added. Those that come with the app are added again at the next start. |
 | `setup.danger.part.bgm` | BGM | BGM |
-| `setup.danger.part.bgm.help` | 登録したBGMです。アプリに付いているBGMは、「音声」のページの「サンプルを追加」でもう一度追加できます。 | The registered BGM. The BGM that comes with the app can be added again with Add samples on the Audio page. |
+| `setup.danger.part.bgm.help` | 登録したBGMです。アプリに付いているBGMは、「音声」のページの「サンプルを追加」で追加できます。 | The registered BGM. The BGM that comes with the app can be added with Add samples on the Audio page. |
 | `setup.danger.part.sound-effects` | 効果音 | Sound effects |
-| `setup.danger.part.sound-effects.help` | 登録した効果音とショートカットです。アプリに付いている効果音は、「音声」のページの「サンプルを追加」でもう一度追加できます。 | The registered sound effects and their shortcuts. Those that come with the app can be added again with Add samples on the Audio page. |
+| `setup.danger.part.sound-effects.help` | 登録した効果音とショートカットです。アプリに付いている効果音は、「音声」のページの「サンプルを追加」で追加できます。 | The registered sound effects and their shortcuts. Those that come with the app can be added with Add samples on the Audio page. |
 | `setup.danger.part.voices` | 声 | Voices |
 | `setup.danger.part.voices.help` | Voice Labで作成して登録した声です。 | The voices made and registered in Voice Lab. |
 | `setup.danger.part.voice-lab-records` | 声の作成の記録 | Voice-making records |

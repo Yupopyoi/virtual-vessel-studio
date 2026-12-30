@@ -63,6 +63,8 @@ namespace VirtualVessel.UI.Tests
             DangerZoneCard card = screen.PageAt(SetupScreen.AppPage).Q<DangerZoneCard>();
             Assert.That(card, Is.Not.Null);
             Assert.That(card.parent.IndexOf(card), Is.EqualTo(card.parent.childCount - 1), "Below the licenses.");
+            Assert.That(card.Collapsible, Is.True);
+            Assert.That(card.Expanded, Is.False, "Closed at first, for safety.");
             yield return null;
             Assert.That(_storage.Measured, Is.Zero, "Not while another page is open.");
 
