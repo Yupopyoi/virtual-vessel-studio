@@ -59,6 +59,88 @@ namespace VirtualVessel.Avatar.Tests
         }
 
         [Test]
+        public void AWinkAsTheUsersCameraReadsIt_IsTold_AndHeldWhileItFlickers()
+        {
+            // From the user's recording (2026-12-30): a closed eye read about 0.65 and the open one about 0.4.
+            float wink = ExpressionMapping.Default.WinkDifference;
+            (_, float open, bool together) = ExpressionMapping.Eyes(1f, 0.6f, 0.65f, 0.42f, true, wink, 0, out int side);
+            Assert.That(together, Is.False);
+            Assert.That(side, Is.EqualTo(-1));
+            Assert.That(open, Is.EqualTo(0f), "The open eye stays open.");
+
+            // The difference dips below it for a frame: the wink is held.
+            (_, _, together) = ExpressionMapping.Eyes(1f, 1f, 0.66f, 0.55f, true, wink, side, out int held);
+            Assert.That(together, Is.False);
+            Assert.That(held, Is.EqualTo(-1));
+
+            // A blink with the eyes a little apart, before and after the curve, is no wink.
+            (_, _, together) = ExpressionMapping.Eyes(0.7f, 1f, 0.45f, 0.55f, true, wink, 0, out int none);
+            Assert.That(together, Is.True);
+            Assert.That(none, Is.Zero);
+
+            // Nor is it held for the other eye.
+            (_, _, together) = ExpressionMapping.Eyes(1f, 1f, 0.5f, 0.6f, true, wink, -1, out _);
+            Assert.That(together, Is.True);
+        }
+
+        [Test]
+        public void TheGazeCenter_FollowsQuicklyAtFirst_ThenOnlyALittle()
+        {
+            Vector2 center = Vector2.zero;
+            float learned = 0f;
+            var screen = new Vector2(-0.15f, -0.5f);
+            for (int i = 0; i < 60; i++)
+            {
+                (center, learned) = ExpressionMapping.NextGazeCenter(center, learned, screen, 1f / 30f);
+            }
+
+            Assert.That(Vector2.Distance(center, screen), Is.LessThan(0.03f), "Two seconds of looking at the screen.");
+            while (learned < ExpressionMapping.GazeCenterLearnSeconds)
+            {
+                (center, learned) = ExpressionMapping.NextGazeCenter(center, learned, screen, 1f / 30f);
+            }
+
+            Vector2 before = center;
+            for (int i = 0; i < 300; i++)
+            {
+                (center, learned) = ExpressionMapping.NextGazeCenter(center, learned, new Vector2(-0.6f, -0.5f), 1f / 30f);
+            }
+
+            Assert.That(before.x - center.x, Is.EqualTo(ExpressionMapping.GazeCenterRate * 10f).Within(1e-3f), "A glance of ten seconds moves it this far.");
+            Assert.That(ExpressionMapping.NextGazeCenter(center, learned, screen, 0f).Center, Is.EqualTo(center), "No time, no change.");
+        }
+
+        [Test]
+        public void LookingAtTheScreen_KeepsTheEyesAtRest_WhateverTheGazeSetting()
+        {
+            var face = new FacePose();
+            face[FaceShape.EyeLookDownLeft] = 0.5f;
+            face[FaceShape.EyeLookDownRight] = 0.5f;
+            var target = new FaceTarget();
+            foreach (float gaze in new[] { 0.5f, 1f, 3f })
+            {
+                ExpressionMapping mapping = ExpressionMapping.For(new FaceTuning { Gaze = gaze });
+                FaceMemory memory = FaceMemory.None;
+                for (int i = 0; i < 90; i++)
+                {
+                    memory = mapping.Evaluate(face, false, memory, 1f / 30f, target);
+                }
+
+                Assert.That(target.LookPitch, Is.EqualTo(0f).Within(0.02f), $"Gaze {gaze}: at rest looking at the screen.");
+
+                face[FaceShape.EyeLookDownLeft] = 0.3f;
+                face[FaceShape.EyeLookDownRight] = 0.3f;
+                mapping.Evaluate(face, false, memory, 1f / 30f, target);
+                Assert.That(target.LookPitch, Is.GreaterThan(0f), $"Gaze {gaze}: looking up from there.");
+                face[FaceShape.EyeLookDownLeft] = 0.5f;
+                face[FaceShape.EyeLookDownRight] = 0.5f;
+            }
+
+            ExpressionMapping.Motion.Evaluate(face, false, FaceMemory.None, 1f, target);
+            Assert.That(target.LookPitch, Is.LessThan(-0.5f), "The automatic motion's gaze is taken as it is.");
+        }
+
+        [Test]
         public void ClosedEyes_Blink_AndAWink_ClosesTheMirroredEye()
         {
             var face = new FacePose();

@@ -23,6 +23,8 @@ namespace VirtualVessel.Avatar
         private readonly FaceTarget _shown = new FaceTarget();
         private readonly FaceTarget _neutral = new FaceTarget();
         private readonly ObservationClock _clock = new ObservationClock();
+        private FaceMemory _memory;
+        private double _lastObserved = double.NaN;
 
         public FaceMotion(ExpressionMapping mapping)
         {
@@ -62,7 +64,11 @@ namespace VirtualVessel.Avatar
 
         private void Observe(FacePose face, bool mirror, double now)
         {
-            _mapping.Evaluate(face, mirror, _observed);
+            // Seconds since the last observation, at most half a second: a face lost for long starts the
+            // center's slow steps again from where it was, not with one big one.
+            float elapsed = double.IsNaN(_lastObserved) ? 0f : (float)System.Math.Min(0.5, System.Math.Max(0.0, face.Timestamp - _lastObserved));
+            _lastObserved = face.Timestamp;
+            _memory = _mapping.Evaluate(face, mirror, _memory, elapsed, _observed);
             _observed.Head = HeadPose.FromTracking(face.HeadRotation, mirror);
 
             // Starting from nothing shown, there is no earlier face to move from: begin at the observation

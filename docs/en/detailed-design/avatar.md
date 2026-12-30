@@ -611,7 +611,7 @@ Conversion from expression values (`FaceShape`, 0–1) to the avatar's expressio
 
 | Expression | Source values | How |
 |---|---|---|
-| `Blink` (both), `BlinkLeft`, `BlinkRight` | `EyeBlinkLeft/Right` | Both eyes together. Only when winks are allowed (face tuning, off by default), one eye when the eyes differ by 0.3 or more before or after the curve: the curve tops out early, so a wink, which squints the other eye too, showed both eyes closed after it (2026-12-30). In a wink the other eye opens as far as the winking one closes |
+| `Blink` (both), `BlinkLeft`, `BlinkRight` | `EyeBlinkLeft/Right` | Both eyes together. Only when winks are allowed (face tuning, off by default), one eye when the tracked values, before the curve, differ by 0.15 or more: the curve tops out early, so a wink, which squints the other eye too, showed both eyes closed after it. On the user's recording (2026-12-30) a closed eye read about 0.65 and the open one about 0.4: a difference of 0.3 told 0–2% of a wink's frames, 0.15 told 82% and none of the blinks. The difference after the curve is not used (a blink with the eyes a little apart differed by 0.3 after it). Once a wink is told, it holds while the same eye stays closed by half the difference (0.075) or more (the values swing around the threshold, which closed both eyes for a frame). In a wink the other eye opens as far as the winking one closes. Looking far down, the lids' difference can show one eye |
 | `Aa` | `JawOpen` | Mouth opening; the `MouthFunnel` share goes to `Oh` |
 | `Oh` | `JawOpen` and `MouthFunnel` | Rounded and open |
 | `Ou` | `MouthPucker`, `MouthFunnel` | Pursed lips, as far as the mouth is open |
@@ -621,7 +621,7 @@ Conversion from expression values (`FaceShape`, 0–1) to the avatar's expressio
 | `Surprised` | `BrowInnerUp`, `EyeWideLeft/Right` | Raised brows alone give half, wide eyes the rest; at most 0.8 |
 | `Angry` | `BrowDownLeft/Right` | At most 0.8 |
 | `Sad` | `BrowInnerUp` and `MouthFrownLeft/Right` | When both show; at most 0.8 |
-| Gaze | `EyeLookIn/Out/Up/Down` (mean of both eyes) | A share of the model's eye range (-1 to 1), reaching the end at a value of 0.5. Up and down are weakened as far as the lids are closed |
+| Gaze | `EyeLookIn/Out/Up/Down` (mean of both eyes) | The difference from where the person usually looks (the center), as a share of the model's eye range (-1 to 1), reaching the end at a difference of 0.5. Up and down are weakened as far as the lids are closed. The center is learned from the gaze while the eyes are open (`ExpressionMapping.NextGazeCenter`, `FaceMemory`): quickly for the first 2 seconds of tracking with the eyes open (time constant 0.5 s), then 0.02 a second. A fixed step tends to where the person looks longest (the median), so a glance away of ten seconds moves it by 0.2 at most. On the user's camera the values read about 0.5 down and 0.15 aside looking at the screen, which the gaze setting made larger with the gaze, so the irises moved at rest (user's remark, 2026-12-30). The automatic motion's gaze is made up and has no offset, so it is taken as it is |
 
 - Whether the mouth is open (`JawOpen` from 0.04 to 0.12) gates `Ou`, `Ee`, and `Ih`: a closed mouth shows none of them.
 - The smile is the corner value less the sideways pull, so saying "i" does not smile. Raised cheeks (`CheekSquint`) still make a smile on their own.
@@ -671,7 +671,7 @@ How much a face moves differs from person to person, so the user can change the 
 | Winking | The difference between the eyes that counts as a wink (only with winks on) |
 | Brows | The curves of the brows, wide eyes, and the frown (surprise, anger, sadness) |
 | Mouth | The curves of the mouth opening and shapes |
-| Gaze | The value at which the eyes reach the end of their range |
+| Gaze | The difference from the center at which the eyes reach the end of their range; the irises at rest stay where they are |
 | Smile | The smile curve |
 
 - Winks are off by default: both eyes always close together, as winks are easily misread.

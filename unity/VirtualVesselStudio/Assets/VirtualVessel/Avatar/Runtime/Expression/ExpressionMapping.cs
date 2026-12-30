@@ -33,6 +33,7 @@ namespace VirtualVessel.Avatar
         {
             Happy = new ExpressionCurve(1f, 2f),
             CheekSquint = new ExpressionCurve(0.15f, 0.5f),
+            CenterGaze = false,
         };
 
         /// <summary>Eye closing: below the lower end the eye is open, above the upper end closed.</summary>
@@ -42,10 +43,13 @@ namespace VirtualVessel.Avatar
         public bool SyncBlink { get; set; } = true;
 
         /// <summary>
-        /// Closing one eye squints the other a little, so a wink shows as a difference rather than one
-        /// eye alone; this is the difference, after <see cref="Blink"/>, that counts as one.
+        /// Closing one eye squints the other, so a wink shows as a difference rather than one eye alone; this
+        /// is the difference in the tracked values that counts as one. On the
+        /// user's recording (2026-12-30) a closed eye read only about 0.65 and the open one about 0.4: 0.3 told
+        /// 0-2% of the frames of a wink, 0.15 told 82% and none of the blinks. Once a wink is told, half of
+        /// this keeps it (<see cref="Eyes(float, float, float, float, bool, float, int, out int)"/>).
         /// </summary>
-        public float WinkDifference { get; set; } = 0.3f;
+        public float WinkDifference { get; set; } = 0.15f;
 
         public ExpressionCurve JawOpen { get; set; } = new ExpressionCurve(0.03f, 0.57f);
 
@@ -98,6 +102,29 @@ namespace VirtualVessel.Avatar
         public float MaxLook { get; set; } = 1f;
 
         /// <summary>
+        /// Whether the gaze is taken from where the person usually looks (<see cref="NextGazeCenter"/>) rather
+        /// than from the tracked values' zero. Off for the automatic motion, whose made-up gaze has no offset.
+        /// </summary>
+        public bool CenterGaze { get; set; } = true;
+
+        /// <summary>
+        /// How long, in seconds with the eyes open, the gaze's center follows the tracked gaze quickly when
+        /// tracking starts, assuming the person looks at their screen then.
+        /// </summary>
+        public const float GazeCenterLearnSeconds = 2f;
+
+        /// <summary>How fast the center follows at first, the time constant in seconds.</summary>
+        public const float GazeCenterFastSeconds = 0.5f;
+
+        /// <summary>
+        /// How fast the center moves afterward, in tracked units a second, toward where the person looks; a
+        /// fixed step either way tends to the median, so a glance away of ten seconds moves it by at most 0.2.
+        /// Tried on the user's recording (2026-12-30): 0.015 left the center off for long after a start that
+        /// looked aside, 0.03 followed a glance almost all the way.
+        /// </summary>
+        public const float GazeCenterRate = 0.02f;
+
+        /// <summary>
         /// The mapping for the user's <paramref name="tuning"/>: each part's curves made that many times
         /// as sensitive, and a wink told apart by a difference that many times smaller, or never when
         /// the user does not allow winks. Pure.
@@ -119,6 +146,7 @@ namespace VirtualVessel.Avatar
                 Blink = d.Blink.Sensitive(eyes),
                 SyncBlink = d.SyncBlink,
                 WinkDifference = tuning.Winks ? d.WinkDifference / tuning.Get(FaceTuningPart.Wink) : float.PositiveInfinity,
+                CenterGaze = d.CenterGaze,
                 JawOpen = d.JawOpen.Sensitive(mouth),
                 LipsApart = d.LipsApart.Sensitive(mouth),
                 Funnel = d.Funnel.Sensitive(mouth),
@@ -151,12 +179,22 @@ namespace VirtualVessel.Avatar
         /// </summary>
         public void Evaluate(FacePose face, bool mirror, FaceTarget into)
         {
+            Evaluate(face, mirror, FaceMemory.None, 0f, into);
+        }
+
+        /// <summary>
+        /// As <see cref="Evaluate(FacePose, bool, FaceTarget)"/>, from what earlier observations left
+        /// (<paramref name="memory"/>, <paramref name="elapsed"/> seconds ago): the gaze's center and a wink
+        /// being held. Returns what this observation leaves for the next. Pure apart from writing the caller's buffer.
+        /// </summary>
+        public FaceMemory Evaluate(FacePose face, bool mirror, FaceMemory memory, float elapsed, FaceTarget into)
+        {
             if (face == null)
             {
                 throw new ArgumentNullException(nameof(face));
             }
 
-            FaceFeatures features = Read(face, mirror);
+            FaceFeatures features = Read(face, mirror, memory, elapsed, out FaceMemory next);
             Array.Clear(into.Weights, 0, into.Weights.Length);
             Array.Clear(into.Parts, 0, into.Parts.Length);
             WriteExpressions(features, IhFromSmile, into);
@@ -164,6 +202,7 @@ namespace VirtualVessel.Avatar
             WriteSignals(features, into);
             into.LookYaw = features.LookYaw;
             into.LookPitch = features.LookPitch;
+            return next;
         }
 
         /// <summary>
@@ -171,6 +210,12 @@ namespace VirtualVessel.Avatar
         /// sides. Pure.
         /// </summary>
         internal FaceFeatures Read(FacePose face, bool mirror)
+        {
+            return Read(face, mirror, FaceMemory.None, 0f, out _);
+        }
+
+        /// <summary>As <see cref="Read(FacePose, bool)"/>, from what earlier observations left; <paramref name="next"/> is what this one leaves. Pure.</summary>
+        internal FaceFeatures Read(FacePose face, bool mirror, FaceMemory memory, float elapsed, out FaceMemory next)
         {
             // The avatar's own side: the person's same side, or the other side when mirrored.
             float Side(FaceShape personLeft, FaceShape personRight, bool avatarLeft)
@@ -182,7 +227,7 @@ namespace VirtualVessel.Avatar
             float rawRight = Side(FaceShape.EyeBlinkLeft, FaceShape.EyeBlinkRight, avatarLeft: false);
             float lidLeft = Blink.Evaluate(rawLeft);
             float lidRight = Blink.Evaluate(rawRight);
-            (float left, float right, bool together) = Eyes(lidLeft, lidRight, rawLeft, rawRight, SyncBlink, WinkDifference);
+            (float left, float right, bool together) = Eyes(lidLeft, lidRight, rawLeft, rawRight, SyncBlink, WinkDifference, memory.WinkSide, out int winkSide);
             float smile = Mean(face, FaceShape.MouthSmileLeft, FaceShape.MouthSmileRight);
             float stretch = Mean(face, FaceShape.MouthStretchLeft, FaceShape.MouthStretchRight);
             float browUp = BrowInnerUp.Evaluate(face[FaceShape.BrowInnerUp]);
@@ -193,6 +238,25 @@ namespace VirtualVessel.Avatar
             // Gaze: both eyes together. Looking in is toward the nose, the person's right for the left eye.
             float yaw = ((face[FaceShape.EyeLookInLeft] - face[FaceShape.EyeLookOutLeft]) + (face[FaceShape.EyeLookOutRight] - face[FaceShape.EyeLookInRight])) * 0.5f;
             float pitch = ((face[FaceShape.EyeLookUpLeft] - face[FaceShape.EyeLookDownLeft]) + (face[FaceShape.EyeLookUpRight] - face[FaceShape.EyeLookDownRight])) * 0.5f;
+
+            // The gaze is taken from where the person usually looks: on the user's camera the values read about
+            // 0.5 down and 0.15 aside looking at the screen, which the gaze setting made larger along with the
+            // gaze, moving the eyes at rest (user's remark, 2026-12-30). Closing eyes read as looking down, so the
+            // center learns only while they are open.
+            Vector2 center = memory.GazeCenter;
+            float learned = memory.GazeCenterSeconds;
+            if (CenterGaze && Mathf.Max(lidLeft, lidRight) < 0.5f)
+            {
+                (center, learned) = NextGazeCenter(center, learned, new Vector2(yaw, pitch), elapsed);
+            }
+
+            if (CenterGaze)
+            {
+                yaw -= center.x;
+                pitch -= center.y;
+            }
+
+            next = new FaceMemory(center, learned, winkSide);
 
             return new FaceFeatures
             {
@@ -324,25 +388,73 @@ namespace VirtualVessel.Avatar
 
         /// <summary>
         /// The eyes' closing from their shown values (<paramref name="left"/>, <paramref name="right"/>) and the
-        /// tracked ones before the blink curve: a wink is told by either difference. The curve tops out early, so
-        /// a wink, which squints the other eye too, showed both eyes fully closed and read as a blink
-        /// (2026-12-30). In a wink the other eye opens as far as the winking one closes, hiding that squint. Pure.
+        /// tracked ones before the blink curve, which tell a wink: the curve tops out early, so a wink, which
+        /// squints the other eye too, showed both eyes fully closed and read as a blink (2026-12-30). In a wink
+        /// the other eye opens as far as the winking one closes, hiding that squint. Pure.
         /// </summary>
         public static (float Left, float Right, bool Together) Eyes(float left, float right, float rawLeft, float rawRight, bool sync, float winkDifference)
         {
-            if (sync && Mathf.Abs(left - right) < winkDifference && Mathf.Abs(rawLeft - rawRight) < winkDifference)
-            {
-                float both = (left + right) * 0.5f;
-                return (both, both, true);
-            }
+            return Eyes(left, right, rawLeft, rawRight, sync, winkDifference, 0, out _);
+        }
 
+        /// <summary>
+        /// As <see cref="Eyes(float, float, float, float, bool, float)"/>, holding a wink told before
+        /// (<paramref name="heldSide"/>: -1 the left eye, 1 the right, 0 none) while the same eye stays closed by
+        /// at least half the difference: the tracked values flicker around the difference during a wink, which
+        /// otherwise showed a blink of both eyes for a frame. <paramref name="side"/> is the wink now. Pure.
+        /// </summary>
+        public static (float Left, float Right, bool Together) Eyes(float left, float right, float rawLeft, float rawRight, bool sync, float winkDifference, int heldSide, out int side)
+        {
+            side = 0;
             if (!sync)
             {
                 return (left, right, false);
             }
 
-            bool leftWinks = rawLeft > rawRight || (rawLeft == rawRight && left >= right);
+            // Told from the tracked values only: after the curve, a blink with the eyes a little apart (0.45 and
+            // 0.55) differed by 0.3 and read as a wink.
+            bool told = Mathf.Abs(rawLeft - rawRight) >= winkDifference;
+            bool held = heldSide != 0
+                && (heldSide < 0 ? rawLeft > rawRight : rawRight > rawLeft)
+                && Mathf.Abs(rawLeft - rawRight) >= winkDifference * 0.5f;
+            if (!told && !held)
+            {
+                float both = (left + right) * 0.5f;
+                return (both, both, true);
+            }
+
+            bool leftWinks = told
+                ? rawLeft > rawRight || (rawLeft == rawRight && left >= right)
+                : heldSide < 0;
+            side = leftWinks ? -1 : 1;
             return leftWinks ? (left, right * (1f - left), false) : (left * (1f - right), right, false);
+        }
+
+        /// <summary>
+        /// The gaze's center after an observation of <paramref name="gaze"/> (yaw and pitch as tracked) with the eyes
+        /// open, <paramref name="elapsed"/> seconds after the last; <paramref name="learned"/> counts the seconds
+        /// learned so far. For the first <see cref="GazeCenterLearnSeconds"/> it follows quickly; then it steps
+        /// toward the gaze at <see cref="GazeCenterRate"/>, which tends to where the person looks most and lets a
+        /// glance away move it little. Pure.
+        /// </summary>
+        public static (Vector2 Center, float Learned) NextGazeCenter(Vector2 center, float learned, Vector2 gaze, float elapsed)
+        {
+            if (!(elapsed > 0f) || float.IsNaN(gaze.x) || float.IsNaN(gaze.y))
+            {
+                return (center, learned);
+            }
+
+            if (learned < GazeCenterLearnSeconds)
+            {
+                float share = 1f - Mathf.Exp(-elapsed / GazeCenterFastSeconds);
+                return (Vector2.Lerp(center, gaze, share), learned + elapsed);
+            }
+
+            float step = GazeCenterRate * elapsed;
+            var next = new Vector2(
+                center.x + Mathf.Clamp(gaze.x - center.x, -step, step),
+                center.y + Mathf.Clamp(gaze.y - center.y, -step, step));
+            return (next, learned + elapsed);
         }
 
         /// <summary>
