@@ -4,6 +4,7 @@ using System.IO;
 using System.Linq;
 using System.Text;
 using System.Threading;
+using System.Threading.Tasks;
 using NUnit.Framework;
 using UnityEngine;
 using VirtualVessel.Core.Geometry;
@@ -87,7 +88,7 @@ namespace VirtualVessel.Stage.Tests
             }
 
             PartDesignLibrary library = PartDesignLibrary.LoadBuiltIn(null);
-            foreach (StreamPartKind kind in Enum.GetValues(typeof(StreamPartKind)))
+            foreach (StreamPartKind kind in new[] { StreamPartKind.Clock, StreamPartKind.Elapsed, StreamPartKind.Telop })
             {
                 Assert.That(library.For(new StreamPart(null, kind))?.Kind, Is.EqualTo(kind));
                 Assert.That(library.For(new StreamPart(null, kind, "gone"))?.Kind, Is.EqualTo(kind), "A design that is not there.");
@@ -168,7 +169,7 @@ namespace VirtualVessel.Stage.Tests
         [Test]
         public void APart_ComesBackFromItsForm()
         {
-            var part = new StreamPart("part-1", StreamPartKind.Telop, "builtin-telop-light", "Name", "Text", PartWeekday.English);
+            var part = new StreamPart("part-1", StreamPartKind.Telop, "builtin-telop-light", "Name", "Text", PartWeekday.English).WithColors(new PartColors("#102030", 40, null, "#FFFFFF"));
             StreamPartsSettings settings = StreamPartRules.With(new StreamPartsSettings(), part);
             Assert.That(StreamPartRules.ToParts(settings), Is.EqualTo(new[] { part }));
             Assert.That(StreamPartRules.ToParts(StreamPartRules.Without(settings, "part-1")), Is.Empty);
@@ -193,14 +194,52 @@ namespace VirtualVessel.Stage.Tests
             Assert.That(cut.Name, Is.EqualTo(new string('n', StreamPartRules.MaxNameLength)));
         }
 
+        [TestCase(1920, 1080, 0, 0, 1, 1)]
+        [TestCase(480, 270, 0.375, 0.375, 0.25, 0.25)]
+        [TestCase(3840, 1080, 0, 0.25, 1, 0.5)]
+        [TestCase(1000, 4000, 0.4297, 0, 0.1406, 1)]
+        public void ANewPicture_IsInTheMiddle_WholeOnTheScreen(double pictureWidth, double pictureHeight, double x, double y, double width, double height)
+        {
+            NormalizedRect p = StreamPartRules.DefaultLayout(StreamPartKind.Picture, (pictureWidth, pictureHeight), 16.0 / 9, 0, 0).Placement;
+            Assert.That(new[] { p.X, p.Y, p.Width, p.Height }, Is.EqualTo(new[] { x, y, width, height }).Within(1e-4));
+        }
+
+        [Test]
+        public void OnlyTheAppsCopies_AreNamedByAPart_OrDeleted()
+        {
+            string name = StreamPartRules.PictureCopyName("C:/art/Frame.PNG", Guid.NewGuid());
+            Assert.That(name, Does.EndWith(".png"));
+            Assert.That(StreamPartRules.IsPictureCopy(name), Is.True);
+            foreach (string other in new[] { null, "", "picture-", "picture-/a.png", "../" + name, "frame.png", "picture-1.png", name + ".exe", "picture-" + new string('g', 32) + ".png" })
+            {
+                Assert.That(StreamPartRules.IsPictureCopy(other), Is.False, other);
+            }
+
+            StreamPart part = StreamPartRules.Normalized(new StreamPart("part-1", StreamPartKind.Picture).WithPicture("../secret.png"));
+            Assert.That(part.Picture, Is.Null);
+
+            string orphan = StreamPartRules.PictureCopyName("a.jpg", Guid.NewGuid());
+            var settings = new StreamPartsSettings { Parts = { null, new StreamPartSettings { Id = "part-9", Kind = "slideshow", Picture = name } } };
+            Assert.That(StreamPartRules.OrphanPictures(settings, new[] { name, orphan, "notes.txt" }), Is.EqualTo(new[] { orphan }), "A picture a newer version's part names is kept.");
+        }
+
+        [Test]
+        public void ALargePicture_IsMadeSmaller_InItsShape()
+        {
+            Assert.That(StreamPartRules.WithinLongest(1920, 1080, 2048), Is.EqualTo((1920, 1080)));
+            Assert.That(StreamPartRules.WithinLongest(4096, 1024, 2048), Is.EqualTo((2048, 512)));
+            Assert.That(StreamPartRules.WithinLongest(1, 9000, 2048), Is.EqualTo((1, 2048)));
+        }
+
         [TestCase(StreamPartKind.Clock)]
         [TestCase(StreamPartKind.Elapsed)]
         [TestCase(StreamPartKind.Telop)]
+        [TestCase(StreamPartKind.Picture)]
         public void NewParts_AreOnTheScreen_InTheDesignsShape(StreamPartKind kind)
         {
             for (int sameKind = 0; sameKind < StreamPartRules.MaxParts; sameKind++)
             {
-                FrameLayout layout = StreamPartRules.DefaultLayout(kind, s_design, 16.0 / 9, sameKind, 7);
+                FrameLayout layout = StreamPartRules.DefaultLayout(kind, s_design.Size, 16.0 / 9, sameKind, 7);
                 NormalizedRect p = layout.Placement;
                 Assert.That(p.Left >= 0 && p.Top >= 0 && p.Right <= 1 && p.Bottom <= 1, Is.True, $"{sameKind}: {p}");
                 Assert.That(p.Width, Is.EqualTo(0.25).Within(1e-9));
@@ -216,6 +255,58 @@ namespace VirtualVessel.Stage.Tests
             Assert.That(StreamPartRules.PixelsFor(At(0.25), s_design, 1920, 2048), Is.EqualTo((480, 135, 1f)));
             Assert.That(StreamPartRules.PixelsFor(At(0.5), s_design, 1920, 2048), Is.EqualTo((960, 270, 2f)));
             Assert.That(StreamPartRules.PixelsFor(At(3), s_design, 1920, 2048).Width, Is.EqualTo(2048));
+        }
+    }
+
+    /// <summary>The user's colors on a design (stream parts detailed design 3.4).</summary>
+    public sealed class PartRecoloringTests
+    {
+        private static readonly PartDesign s_design = PartDesignReader.Read("d", "{\"schemaVersion\":1,\"kind\":\"clock\",\"width\":10,\"height\":10,\"root\":{\"type\":\"box\",\"background\":\"#10203080\",\"colorRole\":\"background\",\"children\":[{\"type\":\"text\",\"color\":\"#FFFFFF\",\"colorRole\":\"text\"},{\"type\":\"line\",\"color\":\"#FFFFFF40\",\"colorRole\":\"text\"},{\"type\":\"box\",\"background\":\"#D92D3A\",\"colorRole\":\"accent\",\"children\":[{\"type\":\"text\",\"color\":\"#FFFFFF\",\"colorRole\":\"on-accent\"}]},{\"type\":\"line\",\"color\":\"#123456\"}]}}", out _);
+
+        [Test]
+        public void EachColor_GoesToItsElements_WithTheDesignsOpacity()
+        {
+            PartElement root = PartRecoloring.Apply(s_design, new PartColors("#FF0000", null, "#00FF00", "#FFFF00")).Root;
+            Assert.That(root.Background, Is.EqualTo(new Color32(255, 0, 0, 0x80)));
+            Assert.That(root.Children[0].Color, Is.EqualTo(new Color32(0, 255, 0, 255)));
+            Assert.That(root.Children[1].Color, Is.EqualTo(new Color32(0, 255, 0, 0x40)), "A faint line stays faint.");
+            Assert.That(root.Children[2].Background, Is.EqualTo(new Color32(255, 255, 0, 255)));
+            Assert.That(root.Children[2].Children[0].Color, Is.EqualTo(new Color32(0, 0, 0, 255)), "Readable on yellow.");
+            Assert.That(root.Children[3].Color, Is.EqualTo(new Color32(0x12, 0x34, 0x56, 255)), "Without a role, the design's.");
+            Assert.That(s_design.Root.Children[0].Color, Is.EqualTo(new Color32(255, 255, 255, 255)), "The design itself is as it was.");
+        }
+
+        [Test]
+        public void OnlyWhatIsSet_Changes()
+        {
+            Assert.That(PartRecoloring.Apply(s_design, PartColors.None), Is.SameAs(s_design));
+            PartElement root = PartRecoloring.Apply(s_design, new PartColors(backgroundOpacity: 0)).Root;
+            Assert.That(root.Background, Is.EqualTo(new Color32(0x10, 0x20, 0x30, 0)));
+            Assert.That(root.Children[2].Children[0].Color, Is.EqualTo(new Color32(255, 255, 255, 255)));
+        }
+
+        [Test]
+        public void TheDesignsColors_AreFound_AndFillInForThoseNotSet()
+        {
+            PartColors own = PartRecoloring.ColorsOf(s_design);
+            Assert.That(own, Is.EqualTo(new PartColors("#102030", 50, "#FFFFFF", "#D92D3A")));
+            Assert.That(new PartColors(text: "#000000").Or(own), Is.EqualTo(new PartColors("#102030", 50, "#000000", "#D92D3A")));
+        }
+
+        [Test]
+        public void EveryBuiltInDesign_HasAllTheColors()
+        {
+            foreach (PartDesignInfo design in PartDesignLibrary.LoadBuiltIn(null).Infos)
+            {
+                PartColors colors = design.Colors;
+                Assert.That(new object[] { colors.Background, colors.BackgroundOpacity, colors.Text, colors.Accent }, Has.None.Null, design.Id);
+            }
+        }
+
+        [Test]
+        public void WhatIsNoColor_IsTheDesigns()
+        {
+            Assert.That(new PartColors("red", 300, "#12", "ff8800"), Is.EqualTo(new PartColors(null, 100, null, "#FF8800")));
         }
     }
 
@@ -295,6 +386,98 @@ namespace VirtualVessel.Stage.Tests
         }
 
         [Test]
+        public async Task APicture_IsCopied_ComesBack_AndIsDeletedWithItsPart()
+        {
+            string folder = Path.Combine(_directory, StreamPartRules.PictureFolder);
+            string file = Picture("My frame.png");
+            string id;
+            using (StageService stage = Start())
+            {
+                CrudResult<StreamPart> added = await stage.Parts.AddPictureAsync(file);
+                Assert.That(added.Ok, Is.True, added.ToString());
+                id = added.Value.Id;
+                Assert.That(added.Value.Name, Is.EqualTo("My frame"));
+                IFrameSource screen = stage.Parts.Screens.Value.Single();
+                Assert.That((screen.Video.width, screen.Video.height, screen.SourceAspect), Is.EqualTo((40, 20, 2.0)));
+                Assert.That(Directory.GetFiles(folder).Select(Path.GetFileName), Is.EqualTo(new[] { added.Value.Picture }));
+
+                Assert.That(stage.Parts.Update(added.Value.WithName("Frame").WithPicture(null)).Ok, Is.True);
+                Assert.That(stage.Parts.Parts.Value.Single().Picture, Is.EqualTo(added.Value.Picture), "Its picture stays.");
+                stage.ShutdownAsync(CancellationToken.None).Wait();
+            }
+
+            File.WriteAllText(Path.Combine(folder, "notes.txt"), "the user's");
+            File.WriteAllText(Path.Combine(folder, StreamPartRules.PictureCopyName("a.png", Guid.NewGuid())), "no part has it");
+            using (StageService stage = Start())
+            {
+                await ((StreamPartService)stage.Parts).PruneTask;
+                Assert.That(Directory.GetFiles(folder), Has.Length.EqualTo(2));
+                IFrameSource screen = stage.Parts.Screens.Value.Single();
+                for (int i = 0; i < 200 && screen.Video == null; i++)
+                {
+                    await Task.Delay(10);
+                }
+
+                Assert.That(screen.Video, Is.Not.Null);
+                Assert.That(stage.Parts.Remove(id).Ok, Is.True);
+                Assert.That(Directory.GetFiles(folder).Select(Path.GetFileName), Is.EqualTo(new[] { "notes.txt" }));
+                Assert.That(File.Exists(file), Is.True, "The user's own file is never touched.");
+            }
+        }
+
+        [Test]
+        public async Task WhatIsNoPicture_IsRefused_AndLeavesNoCopy()
+        {
+            using StageService stage = Start();
+            Directory.CreateDirectory(_directory);
+            string broken = Path.Combine(_directory, "broken.png");
+            File.WriteAllText(broken, "not a picture");
+            Assert.That((await stage.Parts.AddPictureAsync(broken)).Error, Is.EqualTo(CrudError.Invalid));
+            Assert.That((await stage.Parts.AddPictureAsync(Path.Combine(_directory, "a.gif"))).Error, Is.EqualTo(CrudError.Invalid));
+            Assert.That((await stage.Parts.AddPictureAsync(Path.Combine(_directory, "none.png"))).Error, Is.EqualTo(CrudError.StorageFailed));
+            Assert.That(Directory.GetFiles(Path.Combine(_directory, StreamPartRules.PictureFolder)), Is.Empty);
+            Assert.That(stage.Parts.Parts.Value, Is.Empty);
+        }
+
+        [Test]
+        public async Task AfterADamagedFile_PicturesAreKept()
+        {
+            string folder = Path.Combine(_directory, StreamPartRules.PictureFolder);
+            Directory.CreateDirectory(folder);
+            File.WriteAllText(Path.Combine(folder, StreamPartRules.PictureCopyName("a.png", Guid.NewGuid())), "of a part in the damaged file");
+            File.WriteAllText(Path.Combine(_directory, StreamPartsSettings.FileName), "{ damaged");
+            using StageService stage = Start();
+            await ((StreamPartService)stage.Parts).PruneTask;
+            Assert.That(Directory.GetFiles(folder), Has.Length.EqualTo(1));
+        }
+
+        [Test]
+        public void TheDesignsColors_ComeBack_AfterARestartToo()
+        {
+            string id;
+            using (StageService stage = Start())
+            {
+                StreamPart part = stage.Parts.Add(new StreamPart(null, StreamPartKind.Clock)).Value;
+                id = part.Id;
+                Assert.That(stage.Parts.Update(part.WithColors(new PartColors("#FF0000", 30))).Ok, Is.True);
+                stage.ShutdownAsync(CancellationToken.None).Wait();
+            }
+
+            using (StageService stage = Start())
+            {
+                StreamPart part = stage.Parts.Parts.Value.Single();
+                Assert.That(part.Colors, Is.EqualTo(new PartColors("#FF0000", 30)));
+                Assert.That(stage.Parts.Update(part.WithColors(PartColors.None)).Ok, Is.True);
+                stage.ShutdownAsync(CancellationToken.None).Wait();
+            }
+
+            using (StageService stage = Start())
+            {
+                Assert.That(stage.Parts.Parts.Value.Single(part => part.Id == id).Colors, Is.EqualTo(PartColors.None));
+            }
+        }
+
+        [Test]
         public void WhatAnotherVersionWrote_IsKept()
         {
             Directory.CreateDirectory(_directory);
@@ -342,6 +525,16 @@ namespace VirtualVessel.Stage.Tests
             }
 
             Assert.That(stage.Parts.Add(new StreamPart(null, StreamPartKind.Clock)).Error, Is.EqualTo(CrudError.Invalid));
+        }
+
+        private string Picture(string name)
+        {
+            Directory.CreateDirectory(_directory);
+            var texture = new Texture2D(40, 20, TextureFormat.RGBA32, false);
+            string path = Path.Combine(_directory, name);
+            File.WriteAllBytes(path, texture.EncodeToPNG());
+            UnityEngine.Object.DestroyImmediate(texture);
+            return path;
         }
 
         private StageService Start()

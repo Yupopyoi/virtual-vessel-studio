@@ -91,6 +91,7 @@ namespace VirtualVessel.Stage
             var element = new PartElement
             {
                 ShowWhen = Choice(json, "showWhen", ("always", PartShowWhen.Always), ("live", PartShowWhen.Live), ("not-live", PartShowWhen.NotLive)),
+                ColorRole = Choice(json, "colorRole", ("none", PartColorRole.None), ("background", PartColorRole.Background), ("text", PartColorRole.Text), ("accent", PartColorRole.Accent), ("on-accent", PartColorRole.OnAccent)),
             };
             switch (type)
             {

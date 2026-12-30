@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.IO;
 using System.Linq;
 using VirtualVessel.Core.Geometry;
 
@@ -17,6 +18,10 @@ namespace VirtualVessel.Stage
 
         public const int MaxNameLength = 50;
 
+        /// <summary>The folder in the project's folder that keeps the copies of the picture parts' files.</summary>
+        public const string PictureFolder = "PartPictures";
+
+        private const string PicturePrefix = "picture-";
         private const double DefaultMargin = 0.02;
         private const double Cascade = 0.03;
 
@@ -31,6 +36,7 @@ namespace VirtualVessel.Stage
             {
                 StreamPartKind.Elapsed => "elapsed",
                 StreamPartKind.Telop => "telop",
+                StreamPartKind.Picture => "picture",
                 _ => "clock",
             };
         }
@@ -43,6 +49,7 @@ namespace VirtualVessel.Stage
                 "clock" => StreamPartKind.Clock,
                 "elapsed" => StreamPartKind.Elapsed,
                 "telop" => StreamPartKind.Telop,
+                "picture" => StreamPartKind.Picture,
                 _ => (StreamPartKind?)null,
             };
         }
@@ -56,7 +63,9 @@ namespace VirtualVessel.Stage
                 return null;
             }
 
-            return Normalized(new StreamPart(saved.Id, kind.Value, saved.DesignId, saved.Name, saved.Text, saved.Weekday == "en" ? PartWeekday.English : PartWeekday.Japanese));
+            return Normalized(new StreamPart(saved.Id, kind.Value, saved.DesignId, saved.Name, saved.Text, saved.Weekday == "en" ? PartWeekday.English : PartWeekday.Japanese)
+                .WithColors(new PartColors(saved.BackgroundColor, saved.BackgroundOpacity, saved.TextColor, saved.AccentColor))
+                .WithPicture(saved.Picture));
         }
 
         /// <summary>The parts of the file this version can show, in order; of entries with the same id, the first.</summary>
@@ -86,6 +95,11 @@ namespace VirtualVessel.Stage
             entry.DesignId = part.DesignId;
             entry.Text = part.Text;
             entry.Weekday = part.Weekday == PartWeekday.English ? "en" : "ja";
+            entry.BackgroundColor = part.Colors.Background;
+            entry.BackgroundOpacity = part.Colors.BackgroundOpacity;
+            entry.TextColor = part.Colors.Text;
+            entry.AccentColor = part.Colors.Accent;
+            entry.Picture = part.Picture;
             return next;
         }
 
@@ -96,35 +110,71 @@ namespace VirtualVessel.Stage
             return next;
         }
 
-        /// <summary>The part with its texts cut to the limits.</summary>
+        /// <summary>The part with its texts cut to the limits, and no picture that is not a copy's name.</summary>
         public static StreamPart Normalized(StreamPart part)
         {
-            return part.WithName(Cut(part.Name.Trim(), MaxNameLength)).WithText(Cut(part.Text, MaxTextLength));
+            return part.WithName(Cut(part.Name.Trim(), MaxNameLength))
+                .WithText(Cut(part.Text, MaxTextLength))
+                .WithPicture(part.Kind == StreamPartKind.Picture && IsPictureCopy(part.Picture) ? part.Picture : null);
+        }
+
+        /// <summary>A new name for a picture's copy.</summary>
+        public static string PictureCopyName(string sourcePath, Guid id)
+        {
+            return PicturePrefix + id.ToString("N") + Path.GetExtension(sourcePath).ToLowerInvariant();
         }
 
         /// <summary>
-        /// Where a new part goes: the clock top left, the elapsed time top right, a telop at the bottom, at the design's
-        /// own size on a 1920 wide stream. <paramref name="sameKind"/> parts of its kind there already move it a little.
+        /// Whether a name is one <see cref="PictureCopyName"/> gives: a hand-edited file must not point the app at other
+        /// files, and nothing else in the folder is ever deleted.
         /// </summary>
-        public static FrameLayout DefaultLayout(StreamPartKind kind, PartDesign design, double streamAspect, int sameKind, int order)
+        public static bool IsPictureCopy(string name)
         {
-            double width = Math.Min(1, design.Width / PartDesign.StreamWidth);
-            double height = Math.Min(1, HeightFor(width, design, streamAspect));
+            return name != null
+                && Path.GetFileName(name) == name
+                && name.StartsWith(PicturePrefix, StringComparison.Ordinal)
+                && BackdropRules.Accepts(BackdropKind.Image, name)
+                && Guid.TryParseExact(Path.GetFileNameWithoutExtension(name).Substring(PicturePrefix.Length), "N", out _);
+        }
+
+        /// <summary>The copies no entry of the file names, whatever the entry's kind.</summary>
+        public static IReadOnlyList<string> OrphanPictures(StreamPartsSettings settings, IEnumerable<string> fileNames)
+        {
+            var kept = new HashSet<string>(settings.Parts.Where(part => part?.Picture != null).Select(part => part.Picture), StringComparer.OrdinalIgnoreCase);
+            return fileNames.Where(name => IsPictureCopy(name) && !kept.Contains(name)).ToArray();
+        }
+
+        /// <summary>
+        /// Where a new part goes: the clock top left, the elapsed time top right, a telop at the bottom, a picture in the
+        /// middle, at its own size on a 1920 wide stream but whole on the screen. <paramref name="sameKind"/> parts of its
+        /// kind there already move it a little.
+        /// </summary>
+        public static FrameLayout DefaultLayout(StreamPartKind kind, (double Width, double Height) size, double streamAspect, int sameKind, int order)
+        {
+            double width = Math.Min(1, size.Width / PartDesign.StreamWidth);
+            double height = HeightFor(width, size, streamAspect);
+            if (height > 1)
+            {
+                width /= height;
+                height = 1;
+            }
+
             double shift = Cascade * sameKind;
             (double x, double y) = kind switch
             {
                 StreamPartKind.Elapsed => (1 - width - DefaultMargin, DefaultMargin + shift),
                 StreamPartKind.Telop => ((1 - width) / 2, 1 - height - DefaultMargin - shift),
+                StreamPartKind.Picture => ((1 - width) / 2, ((1 - height) / 2) + shift),
                 _ => (DefaultMargin, DefaultMargin + shift),
             };
             return new FrameLayout(new NormalizedRect(x, Math.Max(0, Math.Min(1 - height, y)), width, height), NormalizedRect.Full, order: order);
         }
 
         /// <summary>The placement after a part changes its design: the same corner and width, the height of the new shape.</summary>
-        public static FrameLayout Reshaped(FrameLayout layout, PartDesign design, double streamAspect)
+        public static FrameLayout Reshaped(FrameLayout layout, (double Width, double Height) size, double streamAspect)
         {
             NormalizedRect p = layout.Placement;
-            return new FrameLayout(new NormalizedRect(p.X, p.Y, p.Width, HeightFor(p.Width, design, streamAspect)), layout.Crop, layout.FlipHorizontal, layout.Locked, layout.AllowOutside, layout.Order, layout.Hidden);
+            return layout.WithPlacement(new NormalizedRect(p.X, p.Y, p.Width, HeightFor(p.Width, size, streamAspect)));
         }
 
         /// <summary>
@@ -140,9 +190,16 @@ namespace VirtualVessel.Stage
             return (width, height, (float)scale);
         }
 
-        private static double HeightFor(double width, PartDesign design, double streamAspect)
+        /// <summary>A size made smaller, in its shape, until its long side is at most <paramref name="longest"/>.</summary>
+        public static (int Width, int Height) WithinLongest(int width, int height, int longest)
         {
-            return width * streamAspect * design.Height / design.Width;
+            double scale = Math.Min(1, (double)longest / Math.Max(width, height));
+            return (Math.Max(1, (int)Math.Round(width * scale)), Math.Max(1, (int)Math.Round(height * scale)));
+        }
+
+        private static double HeightFor(double width, (double Width, double Height) size, double streamAspect)
+        {
+            return width * streamAspect * size.Height / size.Width;
         }
 
         // Not between the two halves of a character such as an emoji, which would leave a broken one.

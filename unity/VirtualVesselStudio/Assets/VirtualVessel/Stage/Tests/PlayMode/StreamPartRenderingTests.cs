@@ -4,6 +4,7 @@ using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using System.Threading;
+using System.Threading.Tasks;
 using NUnit.Framework;
 using UnityEngine;
 using UnityEngine.TestTools;
@@ -11,6 +12,7 @@ using VirtualVessel.Capture;
 using VirtualVessel.Core.Geometry;
 using VirtualVessel.Core.Lifecycle;
 using VirtualVessel.Core.Time;
+using VirtualVessel.ProjectData.Records;
 using VirtualVessel.Video;
 
 namespace VirtualVessel.Stage.Tests
@@ -107,25 +109,25 @@ namespace VirtualVessel.Stage.Tests
             StreamPart clock = _stage.Parts.Add(new StreamPart(null, StreamPartKind.Clock)).Value;
             yield return Frames(4);
             StreamPartScreen screen = Screen(clock);
-            Assert.That(screen.Renderer.Drawings, Is.EqualTo(1));
+            Assert.That(Renderer(clock).Drawings, Is.EqualTo(1));
 
             _clock.UtcNow += TimeSpan.FromSeconds(1);
             yield return Frames(4);
-            Assert.That(screen.Renderer.Drawings, Is.EqualTo(1), "It has no seconds.");
+            Assert.That(Renderer(clock).Drawings, Is.EqualTo(1), "It has no seconds.");
 
             _clock.UtcNow += TimeSpan.FromMinutes(1);
             yield return Frames(4);
-            Assert.That(screen.Renderer.Drawings, Is.EqualTo(2));
+            Assert.That(Renderer(clock).Drawings, Is.EqualTo(2));
 
             screen.CommitLayoutAsync(screen.Layout.Value.WithHidden(true), CancellationToken.None).Wait();
             _clock.UtcNow += TimeSpan.FromMinutes(1);
             yield return Frames(4);
-            Assert.That(screen.Renderer.Drawings, Is.EqualTo(2), "Hidden.");
+            Assert.That(Renderer(clock).Drawings, Is.EqualTo(2), "Hidden.");
             Assert.That(screen.QuadShown, Is.False);
 
             screen.CommitLayoutAsync(screen.Layout.Value.WithHidden(false), CancellationToken.None).Wait();
             yield return Frames(4);
-            Assert.That(screen.Renderer.Drawings, Is.EqualTo(3), "Shown again, at once with the time now.");
+            Assert.That(Renderer(clock).Drawings, Is.EqualTo(3), "Shown again, at once with the time now.");
             Assert.That(screen.QuadShown, Is.True);
         }
 
@@ -163,6 +165,64 @@ namespace VirtualVessel.Stage.Tests
 
             Assert.That((screen.Video.width, screen.Video.height), Is.EqualTo((960, 96)));
         }
+
+        [UnityTest]
+        public IEnumerator TheUsersColors_ReplaceTheDesigns_AndAClearBackgroundLeavesTheText()
+        {
+            yield return Frames(4);
+            Color32[] before = Read();
+            _live = new StreamLiveState(true, TimeSpan.FromSeconds(5));
+            StreamPart clock = _stage.Parts.Add(new StreamPart(null, StreamPartKind.Clock).WithColors(new PartColors("#00FF00", 100, "#0000FF", "#FFFF00"))).Value;
+            yield return Place(clock, new NormalizedRect(0.1, 0.1, 0.4, 0.2667));
+            Color32[] colored = Read();
+            Assert.That(Count(colored, c => c.g > 215 && c.r < 60 && c.b < 60), Is.GreaterThan(5000), "The background.");
+            Assert.That(Count(colored, c => c.b > 190 && c.r < 60 && c.g < 80), Is.GreaterThan(200), "The text.");
+            Assert.That(Count(colored, c => c.r > 215 && c.g > 215 && c.b < 60), Is.GreaterThan(100), "The LIVE sign.");
+
+            _live = default;
+            _stage.Parts.Update(clock.WithColors(new PartColors(backgroundOpacity: 0, text: "#0000FF")));
+            yield return Frames(5);
+            Color32[] clear = Read();
+            int changed = Enumerable.Range(0, clear.Length).Count(i => Math.Abs(clear[i].r - before[i].r) + Math.Abs(clear[i].g - before[i].g) + Math.Abs(clear[i].b - before[i].b) > 6);
+            Assert.That(changed, Is.InRange(200, (int)(Width * Height * 0.4 * 0.2667 * 0.4)), "Only the text and the line.");
+        }
+
+        [UnityTest]
+        public IEnumerator APicture_ShowsWithItsOpacity_AndNoTraceOfItsClearPixelsColor()
+        {
+            // Left half opaque red, right half clear but white underneath, as pictures from drawing tools often are.
+            string file = Path.Combine(_directory, "frame.png");
+            Directory.CreateDirectory(_directory);
+            var source = new Texture2D(64, 32, TextureFormat.RGBA32, false);
+            source.SetPixels32(Enumerable.Range(0, 64 * 32).Select(i => i % 64 < 32 ? new Color32(220, 20, 40, 255) : new Color32(255, 255, 255, 0)).ToArray());
+            File.WriteAllBytes(file, source.EncodeToPNG());
+            UnityEngine.Object.Destroy(source);
+            yield return Frames(4);
+            Color32[] before = Read();
+
+            Task<CrudResult<StreamPart>> adding = _stage.Parts.AddPictureAsync(file);
+            yield return new WaitUntil(() => adding.IsCompleted);
+            Assert.That(adding.Result.Ok, Is.True, adding.Result.ToString());
+            yield return Place(adding.Result.Value, new NormalizedRect(0.25, 0.25, 0.5, 0.5));
+            Color32[] after = Read();
+            for (int i = 0; i < after.Length; i++)
+            {
+                (double x, double y) = At(i);
+                bool rows = y > 0.26 && y < 0.74;
+                if (rows && x > 0.26 && x < 0.48)
+                {
+                    Assert.That(Math.Abs(after[i].r - 220) + Math.Abs(after[i].g - 20) + Math.Abs(after[i].b - 40), Is.LessThan(12), $"The picture's color at {x}, {y}: {after[i]}");
+                }
+                else if (rows && x > 0.52 && x < 0.74)
+                {
+                    Assert.That(Math.Abs(after[i].r - before[i].r) + Math.Abs(after[i].g - before[i].g) + Math.Abs(after[i].b - before[i].b), Is.LessThan(6), $"Clear at {x}, {y}.");
+                }
+            }
+
+            Assert.That(Count(after, White), Is.LessThanOrEqualTo(Count(before, White)), "No white edge.");
+        }
+
+        private PartRenderer Renderer(StreamPart part) => ((DesignLook)Screen(part).Look).Renderer;
 
         private static bool White(Color32 c) => c.r > 215 && c.g > 215 && c.b > 215;
 

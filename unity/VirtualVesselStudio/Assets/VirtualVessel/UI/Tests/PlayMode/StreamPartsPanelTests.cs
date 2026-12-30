@@ -3,6 +3,7 @@ using System.Collections;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
+using System.Threading.Tasks;
 using NUnit.Framework;
 using UnityEngine;
 using UnityEngine.TestTools;
@@ -13,6 +14,7 @@ using VirtualVessel.Core.Time;
 using VirtualVessel.ProjectData.Records;
 using VirtualVessel.Stage;
 using VirtualVessel.UI.Controls;
+using VirtualVessel.UI.Dialogs;
 using VirtualVessel.UI.Frames;
 using VirtualVessel.UI.Localization;
 using VirtualVessel.UI.Screens;
@@ -26,17 +28,19 @@ namespace VirtualVessel.UI.Tests
         private GameObject _host;
         private UiRoot _root;
         private FakeStreamParts _parts;
+        private PickedFile _files;
 
         [UnitySetUp]
         public IEnumerator SetUp()
         {
             _directory = Path.Combine(Path.GetTempPath(), "VirtualVesselTests", Guid.NewGuid().ToString("N"));
             _parts = new FakeStreamParts();
+            _files = new PickedFile();
             _host = new GameObject(nameof(StreamPartsPanelTests));
             _host.AddComponent<UIDocument>();
             _root = _host.AddComponent<UiRoot>();
             _root.SetAssets(UnityEditor.AssetDatabase.LoadAssetAtPath<UiAssets>("Assets/VirtualVessel/UI/UiAssets.asset"));
-            _root.Build(new UiRootContext(_directory, new StopwatchMonotonicClock(), new UtcSystemClock(), null, null, false, screens: new ScreenServices { StreamPreview = new LiveSetupPanelTests.BlankPreview(), StreamParts = _parts }));
+            _root.Build(new UiRootContext(_directory, new StopwatchMonotonicClock(), new UtcSystemClock(), null, null, false, screens: new ScreenServices { StreamPreview = new LiveSetupPanelTests.BlankPreview(), StreamParts = _parts, FileDialog = _files }));
             _root.Settings.SetLanguage("ja");
             _root.Shell.Open("live");
             _root.Shell.Open("stream-screen");
@@ -65,7 +69,7 @@ namespace VirtualVessel.UI.Tests
             yield return null;
 
             StreamPart telop = _parts.Parts.Value.Single();
-            Assert.That((telop.Kind, telop.Text), Is.EqualTo((StreamPartKind.Telop, "Ç±Ç±Ç…ï∂éöÇì¸óÕ")));
+            Assert.That((telop.Kind, telop.Text), Is.EqualTo((StreamPartKind.Telop, "„Åì„Åì„Å´ÊñáÂ≠ó„ÇíÂÖ•Âäõ")));
             Assert.That(Editor.Placement.Canvas.Selected.Id, Is.EqualTo(telop.Id));
             Assert.That((Shown(Card.NameInput), Shown(Card.TextInput), Shown(Card.WeekdayChoice)), Is.EqualTo((true, true, false)));
             Assert.That(Card.TextInput.value, Is.EqualTo(telop.Text));
@@ -106,6 +110,61 @@ namespace VirtualVessel.UI.Tests
         }
 
         [UnityTest]
+        public IEnumerator Colors_AreSetOneAtATime_AndGoBackToTheDesigns()
+        {
+            Press(Card.AddClock);
+            yield return null;
+            PartColorsPanel colors = Card.Colors;
+            Assert.That(Shown(colors), Is.True);
+            Assert.That(colors.Input.CodeField.value, Is.EqualTo("#14121C"), "The design's color to start from.");
+            Assert.That((colors.Opacity.value, colors.ResetButton.enabledSelf), Is.EqualTo((80f, false)));
+
+            colors.Opacity.value = 0f;
+            colors.Target.value = 1;
+            yield return null;
+            Assert.That(Shown(colors.Opacity), Is.False, "Only the background has one.");
+            colors.Input.FirstSlider.value = 16f;
+            colors.Target.value = 2;
+            colors.Input.ThirdSlider.value = 255f;
+            Assert.That(_parts.Parts.Value.Single().Colors, Is.EqualTo(new PartColors(null, 0, "#10FFFF", "#D92DFF")));
+            Assert.That(colors.Swatch.style.backgroundColor.value, Is.EqualTo((Color)new Color32(0xD9, 0x2D, 0xFF, 255)));
+
+            Press(colors.ResetButton);
+            yield return null;
+            Assert.That(_parts.Parts.Value.Single().Colors, Is.EqualTo(PartColors.None));
+            Assert.That(colors.Input.CodeField.value, Is.EqualTo("#D92D3A"));
+        }
+
+        [UnityTest]
+        public IEnumerator APickedPicture_IsAddedAndSelected_AndHasNoDesign()
+        {
+            _files.Path = null;
+            Press(Card.AddPicture);
+            yield return null;
+            Assert.That(_parts.Parts.Value, Is.Empty, "Cancelled.");
+
+            _files.Path = "C:/art/frame.png";
+            Press(Card.AddPicture);
+            yield return null;
+            Assert.That(_files.Extensions, Is.EquivalentTo(BackdropRules.ImageExtensions));
+            Assert.That((Card.Selected.Kind, Card.Selected.Name), Is.EqualTo((StreamPartKind.Picture, "frame")));
+            Assert.That((Shown(Card.NameInput), Shown(Card.DesignChoice), Shown(Card.Colors), Shown(Card.TextInput), Shown(Card.Problem)), Is.EqualTo((true, false, false, false, false)));
+
+            _parts.PictureError = CrudError.Invalid;
+            Press(Card.AddPicture);
+            yield return null;
+            Assert.That(Shown(Card.Problem), Is.True);
+            Assert.That(Card.Problem.TextKey, Is.EqualTo(StreamPartsStrings.PictureInvalid));
+            Assert.That(StreamPartsCard.ProblemKey(CrudError.StorageFailed), Is.EqualTo(StreamPartsStrings.PictureStorage));
+            Assert.That(Card.AddPicture.enabledSelf, Is.True, "Another one can be tried.");
+
+            _parts.PictureError = CrudError.None;
+            Press(Card.AddPicture);
+            yield return null;
+            Assert.That(Shown(Card.Problem), Is.False);
+        }
+
+        [UnityTest]
         public IEnumerator Deleting_IsConfirmedFirst_AndForgetsTheUndo()
         {
             Press(Card.AddElapsed);
@@ -134,7 +193,7 @@ namespace VirtualVessel.UI.Tests
             }
 
             yield return null;
-            Assert.That(new[] { Card.AddClock, Card.AddElapsed, Card.AddTelop }.Any(button => button.enabledSelf), Is.False);
+            Assert.That(new[] { Card.AddClock, Card.AddElapsed, Card.AddTelop, Card.AddPicture }.Any(button => button.enabledSelf), Is.False);
         }
 
         [Test]
@@ -144,6 +203,21 @@ namespace VirtualVessel.UI.Tests
             TextAsset[] designs = Resources.LoadAll<TextAsset>("StreamParts/Designs");
             Assert.That(designs.Length, Is.GreaterThan(2));
             Assert.That(designs.Select(design => StreamPartsStrings.DesignName(design.name)).Where(key => !file.Contains("\"" + key + "\"")), Is.Empty);
+        }
+
+        private sealed class PickedFile : IFileDialog
+        {
+            public string Path { get; set; }
+
+            public IReadOnlyList<string> Extensions { get; private set; }
+
+            public Task<string> OpenAsync(FileDialogOptions options)
+            {
+                Extensions = options.Filters.Single().Extensions;
+                return Task.FromResult(Path);
+            }
+
+            public Task<string> PickFolderAsync(string title) => Task.FromResult<string>(null);
         }
 
         private static bool Shown(VisualElement element)
@@ -179,10 +253,10 @@ namespace VirtualVessel.UI.Tests
 
         public IReadOnlyList<PartDesignInfo> Designs { get; } = new[]
         {
-            new PartDesignInfo("builtin-clock-dark", StreamPartKind.Clock),
+            new PartDesignInfo("builtin-clock-dark", StreamPartKind.Clock, new PartColors("#14121C", 80, "#FFFFFF", "#D92D3A")),
             new PartDesignInfo("builtin-clock-light", StreamPartKind.Clock),
             new PartDesignInfo("builtin-elapsed-dark", StreamPartKind.Elapsed),
-            new PartDesignInfo("builtin-telop-dark", StreamPartKind.Telop),
+            new PartDesignInfo("builtin-telop-dark", StreamPartKind.Telop, new PartColors("#14121C", 80, "#FFFFFF", "#D92D3A")),
             new PartDesignInfo("builtin-telop-light", StreamPartKind.Telop),
         };
 
@@ -191,7 +265,7 @@ namespace VirtualVessel.UI.Tests
         {
             var parts = new FakeStreamParts();
             parts.Add(new StreamPart(null, StreamPartKind.Clock));
-            parts.Add(new StreamPart(null, StreamPartKind.Telop, text: "ç°ì˙ÇÃÇ®ëËÅFéGíkÇµÇ»Ç™ÇÁÇ®äGÇ©Ç´"));
+            parts.Add(new StreamPart(null, StreamPartKind.Telop, text: "‰ªäÊó•„ÅÆ„ÅäÈ°åÔºöÈõëË´á„Åó„Å™„Åå„Çâ„ÅäÁµµ„Åã„Åç"));
             return parts;
         }
 
@@ -201,6 +275,16 @@ namespace VirtualVessel.UI.Tests
             _parts.Value = _parts.Value.Append(added).ToArray();
             _screens.Value = _screens.Value.Append(new LiveSetupPanelTests.PlacedSource(added.Id, "stage.part." + StreamPartRules.KindId(part.Kind), new FrameLayout(new NormalizedRect(0.02, 0.02 + (0.2 * _screens.Value.Count), 0.25, 0.14), NormalizedRect.Full, order: 5 + _screens.Value.Count))).ToArray();
             return CrudResult<StreamPart>.Success(added);
+        }
+
+        /// <summary>What adding a picture fails with; None adds it.</summary>
+        public CrudError PictureError { get; set; }
+
+        public Task<CrudResult<StreamPart>> AddPictureAsync(string path)
+        {
+            return Task.FromResult(PictureError == CrudError.None
+                ? Add(new StreamPart(null, StreamPartKind.Picture, name: Path.GetFileNameWithoutExtension(path)))
+                : CrudResult<StreamPart>.Fail(PictureError, "test"));
         }
 
         public CrudResult Update(StreamPart part)

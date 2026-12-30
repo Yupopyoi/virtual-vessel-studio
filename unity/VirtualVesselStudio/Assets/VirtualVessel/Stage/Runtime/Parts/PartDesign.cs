@@ -32,6 +32,21 @@ namespace VirtualVessel.Stage
         Mono,
     }
 
+    /// <summary>Which of a part's colors an element takes, so that the user can change them (stream parts detailed design 3.4).</summary>
+    public enum PartColorRole
+    {
+        /// <summary>The design's own, whatever the user chooses.</summary>
+        None,
+        Background,
+        Text,
+
+        /// <summary>What stands out: the LIVE sign, a telop's line.</summary>
+        Accent,
+
+        /// <summary>Text on the accent color: black or white, whichever can be read on it.</summary>
+        OnAccent,
+    }
+
     /// <summary>
     /// A design of a stream part: data only, made by <see cref="PartDesignReader"/>, which checks it (stream parts
     /// detailed design 3.2). Read-only once read.
@@ -58,6 +73,9 @@ namespace VirtualVessel.Stage
 
         public double Height { get; }
 
+        /// <summary>Its size on a stream <see cref="StreamWidth"/> wide.</summary>
+        public (double Width, double Height) Size => (Width, Height);
+
         public PartElement Root { get; }
     }
 
@@ -67,6 +85,9 @@ namespace VirtualVessel.Stage
         public PartElementType Type { get; internal set; }
 
         public PartShowWhen ShowWhen { get; internal set; }
+
+        /// <summary>For a box's background and for a text's or line's color.</summary>
+        public PartColorRole ColorRole { get; internal set; }
 
         // Boxes.
         public bool Row { get; internal set; }
@@ -123,5 +144,11 @@ namespace VirtualVessel.Stage
         public float Length { get; internal set; }
 
         public float Thickness { get; internal set; }
+
+        /// <summary>A copy to change; its children are the same ones.</summary>
+        internal PartElement Clone()
+        {
+            return (PartElement)MemberwiseClone();
+        }
     }
 }

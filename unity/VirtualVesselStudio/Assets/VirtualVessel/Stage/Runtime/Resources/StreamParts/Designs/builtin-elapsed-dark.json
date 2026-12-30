@@ -30,17 +30,21 @@
             "content": "LIVE",
             "size": 26,
             "color": "#FFFFFF",
-            "bold": true
+            "bold": true,
+            "colorRole": "on-accent"
           }
-        ]
+        ],
+        "colorRole": "accent"
       },
       {
         "type": "text",
         "content": "{elapsed}",
         "size": 46,
         "color": "#FFFFFF",
-        "bold": true
+        "bold": true,
+        "colorRole": "text"
       }
-    ]
+    ],
+    "colorRole": "background"
   }
 }

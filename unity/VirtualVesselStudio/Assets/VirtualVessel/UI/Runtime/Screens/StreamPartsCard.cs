@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using System.Threading.Tasks;
 using UnityEngine.UIElements;
 using VirtualVessel.Diagnostics.Logging;
 using VirtualVessel.ProjectData.Records;
@@ -21,6 +22,11 @@ namespace VirtualVessel.UI.Screens
         public const string AddClock = "stream.parts.add-clock";
         public const string AddElapsed = "stream.parts.add-elapsed";
         public const string AddTelop = "stream.parts.add-telop";
+        public const string AddPicture = "stream.parts.add-picture";
+        public const string AddPictureTip = "stream.parts.add-picture.tip";
+        public const string PictureInvalid = "stream.parts.picture.invalid";
+        public const string PictureStorage = "stream.parts.picture.storage";
+        public const string PictureFilter = "stream.parts.picture.filter";
         public const string Hint = "stream.parts.hint";
         public const string Full = "stream.parts.full";
         public const string Name = "stream.parts.name";
@@ -41,13 +47,14 @@ namespace VirtualVessel.UI.Screens
         public const string Clock = "stage.part.clock";
         public const string Elapsed = "stage.part.elapsed";
         public const string Telop = "stage.part.telop";
+        public const string Picture = "stage.part.picture";
 
         /// <summary>The string table key of a built-in design's name.</summary>
         public static string DesignName(string id) => "stream.parts.design." + id;
     }
 
     /// <summary>
-    /// The clock, elapsed time, and telops over the stream (docs/&lt;lang&gt;/ui/screens/stream-screen.md 4): adds them, and
+    /// The clock, elapsed time, telops, and pictures over the stream (docs/&lt;lang&gt;/ui/screens/stream-screen.md 4): adds them, and
     /// changes the one selected in the placement editor beside it.
     /// </summary>
     public sealed class StreamPartsCard : VisualElement
@@ -62,16 +69,20 @@ namespace VirtualVessel.UI.Screens
 
         private readonly IStreamParts _parts;
         private readonly FrameCanvas _canvas;
+        private readonly IFileDialog _files;
         private readonly Label _hint;
         private readonly Label _full;
         private readonly VisualElement _settings;
         private string _shownId;
+        private bool _busy;
 
         /// <param name="canvas">The placement editor the parts are selected in; it must already follow the parts.</param>
-        public StreamPartsCard(IStreamParts parts, FrameCanvas canvas)
+        /// <param name="files">The file-picking screen for pictures; null disables adding them.</param>
+        public StreamPartsCard(IStreamParts parts, FrameCanvas canvas, IFileDialog files = null)
         {
             _parts = parts ?? throw new ArgumentNullException(nameof(parts));
             _canvas = canvas ?? throw new ArgumentNullException(nameof(canvas));
+            _files = files;
             AddToClassList(UssClass);
             Card card = Ui.Card(StreamPartsStrings.Title);
             Add(card);
@@ -82,12 +93,18 @@ namespace VirtualVessel.UI.Screens
             AddElapsed.clicked += () => AddPart(StreamPartKind.Elapsed);
             AddTelop = Ui.Button(StreamPartsStrings.AddTelop);
             AddTelop.clicked += () => AddPart(StreamPartKind.Telop);
+            AddPicture = Ui.Button(StreamPartsStrings.AddPicture).WithTooltip(StreamPartsStrings.AddPictureTip);
+            AddPicture.clicked += () => _ = PickPictureAsync();
             var add = new VisualElement();
             add.AddToClassList(AddClass);
             add.Add(AddClock);
             add.Add(AddElapsed);
             add.Add(AddTelop);
+            add.Add(AddPicture);
             card.Add(add);
+            Problem = Ui.Chip(StatusKind.Error, StreamPartsStrings.PictureInvalid);
+            Shown(Problem, false);
+            card.Add(Problem);
             _full = Ui.Text(StreamPartsStrings.Full, HintClass, "vv-text-body");
             card.Add(_full);
             _hint = Ui.Text(StreamPartsStrings.Hint, HintClass, "vv-text-body");
@@ -114,6 +131,9 @@ namespace VirtualVessel.UI.Screens
             WeekdayChoice.SetChoices(new[] { SelectChoice.FromKey(Japanese, StreamPartsStrings.WeekdayJapanese), SelectChoice.FromKey(English, StreamPartsStrings.WeekdayEnglish) });
             WeekdayChoice.RegisterValueChangedCallback(evt => Change(part => part.WithWeekday(evt.newValue == English ? PartWeekday.English : PartWeekday.Japanese)));
             _settings.Add(WeekdayChoice);
+            Colors = new PartColorsPanel();
+            Colors.Changed += colors => Change(part => part.WithColors(colors));
+            _settings.Add(Colors);
             RemoveButton = Ui.Button(StreamPartsStrings.Remove, ButtonVariant.Danger);
             RemoveButton.clicked += Remove;
             _settings.Add(RemoveButton);
@@ -132,6 +152,11 @@ namespace VirtualVessel.UI.Screens
 
         public ActionButton AddTelop { get; }
 
+        public ActionButton AddPicture { get; }
+
+        /// <summary>Why the picture just picked was not added.</summary>
+        public StatusChip Problem { get; }
+
         public TextInput NameInput { get; }
 
         public TextInput TextInput { get; }
@@ -139,6 +164,9 @@ namespace VirtualVessel.UI.Screens
         public SelectField DesignChoice { get; }
 
         public SelectField WeekdayChoice { get; }
+
+        /// <summary>The colors, for the parts drawn from a design.</summary>
+        public PartColorsPanel Colors { get; }
 
         public ActionButton RemoveButton { get; }
 
@@ -163,7 +191,56 @@ namespace VirtualVessel.UI.Screens
                 return;
             }
 
-            _canvas.Select(_parts.Screens.Value.FirstOrDefault(screen => screen.Id == added.Value.Id));
+            Select(added.Value);
+        }
+
+        private void Select(StreamPart part)
+        {
+            _canvas.Select(_parts.Screens.Value.FirstOrDefault(screen => screen.Id == part.Id));
+        }
+
+        private async Task PickPictureAsync()
+        {
+            if (_files == null || _busy)
+            {
+                return;
+            }
+
+            string filter = UiServices.Find(this)?.Localizer?.Get(StreamPartsStrings.PictureFilter) ?? StreamPartsStrings.PictureFilter;
+            string path = await _files.OpenAsync(new FileDialogOptions { Filters = new[] { new FileFilter(filter, BackdropRules.ImageExtensions) } });
+            if (path == null)
+            {
+                return;
+            }
+
+            // A large picture takes a moment to copy; a second one waits for it.
+            _busy = true;
+            Show();
+            try
+            {
+                CrudResult<StreamPart> added = await _parts.AddPictureAsync(path);
+                Shown(Problem, !added.Ok);
+                if (added.Ok)
+                {
+                    Select(added.Value);
+                }
+                else
+                {
+                    Problem.TextKey = ProblemKey(added.Error);
+                    Report("Adding a picture", added.WithoutValue);
+                }
+            }
+            finally
+            {
+                _busy = false;
+                Show();
+            }
+        }
+
+        /// <summary>What to tell the user about a picture that was not added. Pure.</summary>
+        public static string ProblemKey(CrudError error)
+        {
+            return error == CrudError.Invalid ? StreamPartsStrings.PictureInvalid : StreamPartsStrings.PictureStorage;
         }
 
         private void Change(Func<StreamPart, StreamPart> change)
@@ -203,6 +280,7 @@ namespace VirtualVessel.UI.Screens
             AddClock.SetEnabled(!full);
             AddElapsed.SetEnabled(!full);
             AddTelop.SetEnabled(!full);
+            AddPicture.SetEnabled(!full && !_busy && _files != null);
             Shown(_full, full);
 
             StreamPart part = Selected;
@@ -225,6 +303,10 @@ namespace VirtualVessel.UI.Screens
 
             DesignChoice.SetValueWithoutNotify(ShownDesign(_parts.Designs, part));
             WeekdayChoice.SetValueWithoutNotify(part.Weekday == PartWeekday.English ? English : Japanese);
+            bool designed = part.Kind != StreamPartKind.Picture;
+            Shown(DesignChoice, designed);
+            Shown(Colors, designed);
+            Colors.Show(part.Colors, _parts.Designs.FirstOrDefault(design => design.Id == DesignChoice.value).Colors ?? PartColors.None);
             Shown(TextInput, part.Kind == StreamPartKind.Telop);
             Shown(WeekdayChoice, part.Kind == StreamPartKind.Clock);
         }

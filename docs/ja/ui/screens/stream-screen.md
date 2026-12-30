@@ -36,21 +36,36 @@
 
 ## 4. 配信用の部品
 
-時計、経過時間、テロップを配信に重ねる（方式設計11.17、配信用の部品詳細設計）。
+時計、経過時間、テロップ、画像を配信に重ねる（方式設計11.17、配信用の部品詳細設計）。
 
 | 部分 | 部品 | 内容 |
 |---|---|---|
-| 追加 | Button（3.1）3つ | 時計、経過時間、テロップ。押すとすぐ配信の映像に出て、選んだ状態になる。16個あるときは押せず、理由の一文を出す |
+| 追加 | Button（3.1）4つ | 時計、経過時間、テロップ、画像。追加するとすぐ配信の映像に出て、選んだ状態になる。16個あるときは押せず、理由の一文を出す |
 | 説明 | 文 | 部品があり、どれも選んでいないときだけ出す |
+| 画像を追加できない理由 | Status Chip（3.13）のエラー | ボタンの下。次に画像を追加できるまで出す |
 | 名前 | Text Field（3.7） | 重なり順の一覧に出る。空なら種類の名前を出す |
 | 表示する文字 | Text Field（3.7）、複数行 | テロップのみ。入力するそばから配信に映る。500文字まで |
-| デザイン | Dropdown（3.6） | その種類のデザインだけを並べる |
+| デザイン | Dropdown（3.6） | その種類のデザインだけを並べる。画像にはない |
 | 曜日の書き方 | Dropdown（3.6） | 時計のみ。追加したときの値は、アプリの言語に合わせる |
+| 色 | 4.1 | 画像にはない |
 | 削除 | Button（3.1）の危険 | 確認してから消す。元に戻せないため、配置の「元に戻す」の記録も消す |
 
 - 名前から削除までは、プレビューか重なり順の一覧で部品を選んでいるときだけ出す。
 - 置き場所、大きさ、重なり、表示と非表示は、ほかの映像と同じ操作で変える。部品は左右反転と切り抜きをしない。
 - 部品はライブ画面の配置編集にも出る。追加と設定はこの画面だけで行う。
+
+- 「画像を追加」は、ファイルを選ぶ画面（PNG、JPEG）を開く。ファイルを複製している間は、次の画像を追加できない。
+
+### 4.1 色
+
+| 部分 | 部品 | 内容 |
+|---|---|---|
+| どの色か | Segmented（3.18）と、その横の色の見本 | 背景、文字、アクセント。下の操作は、選んだ色を変える |
+| 背景の濃さ | Slider（3.8） | 背景を選んでいるときだけ出す。0〜100% |
+| カラーコード、色の指定、3つのSlider | `ColorInput`。照明のCard（`setup.md` 15章）と共通 | 決めていない色は、デザインの色を出す |
+| デザインの色に戻す | Button（3.1） | ここで決めた色と濃さをすべて外す。何も決めていなければ無効 |
+
+- 変えるとすぐに配信へ映る。
 
 ## 5. 文字列
 
@@ -74,10 +89,16 @@
 | `stage.part.clock` | 時計 | Clock |
 | `stage.part.elapsed` | 経過時間 | Elapsed time |
 | `stage.part.telop` | テロップ | Telop |
+| `stage.part.picture` | 画像 | Picture |
 | `stream.parts.title` | 配信用の部品 | Stream parts |
 | `stream.parts.add-clock` | 時計を追加 | Add clock |
 | `stream.parts.add-elapsed` | 経過時間を追加 | Add elapsed time |
 | `stream.parts.add-telop` | テロップを追加 | Add telop |
+| `stream.parts.add-picture` | 画像を追加 | Add picture |
+| `stream.parts.add-picture.tip` | PNGまたはJPEGの画像を選びます（64 MBまで）。透明な部分には、後ろの映像が見えます | Choose a PNG or JPEG picture, up to 64 MB. What is behind shows through its clear parts |
+| `stream.parts.picture.filter` | 画像 | Pictures |
+| `stream.parts.picture.invalid` | この画像は使えません。64 MBまでのPNGまたはJPEGの画像を選んでください。 | This picture cannot be used. Choose a PNG or JPEG picture up to 64 MB. |
+| `stream.parts.picture.storage` | 画像を保存または読み込みできませんでした。もう一度選んでください。 | The picture could not be saved or read. Choose it again. |
 | `stream.parts.hint` | 部品を選ぶと、ここで名前やデザインを変えられます。隠している部品は、目のボタンで表示してから選んでください。 | Select a part to change its name or design here. Show a hidden part with the eye button before selecting it. |
 | `stream.parts.full` | 部品は16個まで置けます。追加するには、使わない部品を削除してください。 | There can be up to 16 parts. To add one, delete a part you do not use. |
 | `stream.parts.name` | 名前 | Name |
@@ -95,6 +116,15 @@
 | `stream.parts.weekday` | 曜日の書き方 | Day of the week |
 | `stream.parts.weekday.ja` | 日本語（木） | Japanese (木) |
 | `stream.parts.weekday.en` | 英語（Thu） | English (Thu) |
+| `stream.parts.color` | 色 | Color |
+| `stream.parts.color.help` | 「アクセント」は、LIVEの表示やテロップの線の色です。 | Accent is the color of the LIVE sign and of a telop's line. |
+| `stream.parts.color.background` | 背景 | Background |
+| `stream.parts.color.text` | 文字 | Text |
+| `stream.parts.color.accent` | アクセント | Accent |
+| `stream.parts.opacity` | 背景の濃さ | Background opacity |
+| `stream.parts.opacity.help` | 0%にすると背景が消え、文字だけになります。画像の上に文字をのせるときに使えます。 | At 0% the background is gone and only the text is left, such as to put text on a picture. |
+| `stream.parts.color.reset` | デザインの色に戻す | Use the design's colors |
+| `stream.parts.color.reset.tip` | 背景、文字、アクセントの色と背景の濃さを、選んでいるデザインのものに戻します | Set the background, text, and accent colors and the background opacity back to the chosen design's |
 | `stream.parts.remove` | この部品を削除 | Delete this part |
 | `stream.parts.remove.title` | 部品を削除しますか？ | Delete this part? |
 | `stream.parts.remove.body` | 部品が配信画面から消えます。名前や文字の設定も消え、元に戻せません。 | The part disappears from the stream screen. Its name and text are deleted too, and this cannot be undone. |

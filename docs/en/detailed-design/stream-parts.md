@@ -2,7 +2,7 @@
 
 ## 1. Purpose
 
-Designs the parts laid over the stream video (clock and date, elapsed time, telop) and their designs (system design 11.17). Editing where they go is in Stage detailed design 7.6 and UI `stream-screen.md`.
+Designs the parts laid over the stream video (clock and date, elapsed time, telop, picture) and their designs (system design 11.17). Editing where they go is in Stage detailed design 7.6 and UI `stream-screen.md`.
 
 Status: built up to step 2 of chapter 11. The design editor (chapter 7) and the user's own designs are step 3.
 
@@ -14,6 +14,8 @@ Status: built up to step 2 of chapter 11. The design editor (chapter 7) and the 
 | `StreamPartScreen` | Stage | One part's `IFrameSource`: its quad (`StreamQuad`, shared with the captured videos) and its drawing |
 | `PartDesign`, `PartElement` | Stage | A design's data (boxes, texts, lines). `PartDesignReader` reads it from JSON and checks the limits and ranges |
 | `PartContent` | Stage | Makes the strings from the inserted values (pure functions) |
+| `PartColors`, `PartRecoloring` | Stage | The user's colors, and making a copy of a design with them (pure functions) |
+| `IPartLook` | Stage | What a part looks like: `DesignLook` draws a design, `PictureLook` shows a picture |
 | `PartRenderer` | Stage | Builds UI Toolkit elements from a design and draws them into the part's target |
 | `StreamLiveState` | Stage | Whether the stream is live, and the elapsed time. Application makes it from Streaming's state and passes it |
 | `StreamPartInputs` | Stage | The clock and the `StreamLiveState` Application passes. Without them there are no parts, and the rest of Stage works as it does |
@@ -29,14 +31,17 @@ Status: built up to step 2 of chapter 11. The design editor (chapter 7) and the 
 | Item | Value |
 |---|---|
 | `id` | `part-<GUID>`. Also the key in `screens` of `stage-settings.json`, so the placement is saved in the same form as the other videos' |
-| `kind` | `clock`, `elapsed`, `telop` |
+| `kind` | `clock`, `elapsed`, `telop`, `picture` |
 | `name` | The user's name for it. Empty means the kind's name |
 | `designId` | The design's id |
 | `text` | The telop's text (up to 500 characters) |
 | `weekday` | How the weekday is written: `ja` (木), `en` (Thu) |
+| `backgroundColor`, `textColor`, `accentColor` | The user's colors (`#RRGGBB`). Without one, the design's (3.4) |
+| `backgroundOpacity` | The background's opacity (0 to 100%). Without it, the design's |
+| `picture` | A picture part's copy, by its file name (3.3) |
 
 - There can be up to 16 parts, as each has a render target of its own. The kind cannot change later.
-- A new part goes in front of the other videos at its design's own size: a clock top left, the elapsed time top right, a telop bottom center, a little aside when one of its kind is there already. When a change of design changes the shape, the top left corner and the width stay.
+- A new part goes in front of everything else, the avatar too, at its own size (pixels on a stream 1920 wide): a clock top left, the elapsed time top right, a telop bottom center, a picture in the middle of the screen. What is larger than the screen is made to fit it in its shape. It goes a little aside when one of its kind is there already. When a change of design changes the shape, the top left corner and the width stay.
 
 ### 3.2 Design
 
@@ -48,10 +53,26 @@ A tree of nested elements. A design has at most 64 elements, 8 levels, and 256 K
 | Text (`text`) | String (with insertions), font, size, weight, color, alignment, `grow`, whether it wraps and gets smaller to fit its box (`fit`, down to 35%) |
 | Line (`line`) | Direction, length, thickness, color |
 
+- `colorRole` (`none`, `background`, `text`, `accent`, `on-accent`) says which of the user's colors an element takes (3.4): a box's background, a text's or line's color.
 - Every element has `showWhen` (`always`, `live`, `not-live`). The LIVE sign is a box with `live`.
 - There are six insertions: `{time}` (`9:05`), `{seconds}` (`07`), `{date}` (`12/31`), `{weekday}`, `{elapsed}`, `{text}`. An unknown one is shown as it is written.
 - A `{` in the user's text is not read as an insertion: values are inserted once only. Markup tags (rich text) are off as well.
 - A font is chosen by id (`sans`, `mono`). A design cannot point to outside files or URLs.
+
+### 3.3 Pictures
+
+- PNG and JPEG files up to 64 MB can be chosen (as for the backdrop's pictures, Stage detailed design 7.5).
+- The chosen file is copied into `PartPictures/` in the project's folder as `picture-<GUID>.<extension>`. Moving or deleting the original changes nothing.
+- The part's name is the file's name at first, so that it can be told apart in the stacking order list.
+- Deleting the part deletes the copy. Copies no part uses are deleted at startup; only files with a name of the form the application gives are. None are deleted at a startup where `stream-parts.json` was damaged and could not be read.
+- A picture has no design, colors, or text. With its background at 0%, a clock over a picture is a clock in a frame of the user's own.
+
+### 3.4 Colors
+
+- The background, text, and accent colors and the background's opacity can be changed for each part (the user's request, 2026-12-30). A color not set is the design's, so one alone can be changed.
+- The design does not change: a copy with the colors is made and drawn. The opacity of texts, lines, and the accent stays the design's.
+- The accent is the color of the LIVE sign and of a telop's line. When it is changed, the text on it (`on-accent`) becomes black or white, whichever reads better (WCAG 2 contrast ratio).
+- The user's colors stay when another design is chosen. "Use the design's colors" takes them all away.
 
 ## 4. Saving
 
@@ -65,6 +86,7 @@ A tree of nested elements. A design has at most 64 elements, 8 levels, and 256 K
 ## 5. Drawing
 
 - Each part has a `PanelSettings` with a transparent background and a `RenderTexture`, put on a quad of the `StreamScreens` layer (like the quads of Stage detailed design 6.2).
+- A picture is copied once, when it is read, with its colors multiplied by their opacity (`StreamPicture`). That is done before it is made smaller, so that colors hidden in clear pixels do not show at the edges. The copy's long side is at most 2048 px, with mipmaps. Startup does not wait for the reading; the picture shows when it is read.
 - The drawing has its colors multiplied by their opacity, so a shader that lays it over as it is (`StreamPart`) is used. It tests the depth of the opaque videos and writes none.
 - The target's size is the design's size times its scale on the stream screen, so that text stays sharp when enlarged. While being resized it is not remade; it is remade once the size is confirmed. The long side is at most 2048 px.
 - A part is drawn again only when its strings differ from before: once a second for a clock design with seconds, once a minute for one without.
@@ -90,21 +112,24 @@ A tree of nested elements. A design has at most 64 elements, 8 levels, and 256 K
 |---|---|
 | `stream-parts.json` is damaged | Set aside, start empty, log a warning |
 | A design cannot be read or is over the limits | Not used; the built-in design shows instead. The stream does not stop |
+| A picture cannot be read (its copy is missing or damaged) | The part stays and shows nothing, and a warning is logged |
+| The chosen file is too large or no picture | No part is added, the screen says why, and no copy is left |
 | The render target cannot be made | That part keeps its earlier picture, and a warning is logged |
 
 ## 9. Security and Privacy
 
 - A design is treated as data that may come from outside. It cannot hold a program, a URL, or a file path; its size, number of elements, and ranges of numbers are checked when it is loaded.
-- The telop's text is not logged.
+- The telop's text and the original name of a picture's file are not logged.
+- Only names of the form the application gives are accepted for `picture` in the saved file: editing it cannot make the application read a file outside the folder.
 
 ## 10. Testing
 
-- EditMode: insertions (unknown names, `{` in the text), date and weekday, elapsed time, limits, saving and loading, the built-in design when one is missing.
-- PlayMode: a part is drawn at its place in the stream's target, its background is transparent, and there is no LIVE while not streaming (read back from pixels).
+- EditMode: insertions (unknown names, `{` in the text), date and weekday, elapsed time, limits, saving and loading, the built-in design when one is missing, a copy with the user's colors, copying, reading back, and deleting pictures, and the files refused.
+- PlayMode: a part is drawn at its place in the stream's target, its background is transparent, and there is no LIVE while not streaming, the user's colors and a clear background, and no color at the edges of a picture's clear parts (read back from pixels).
 - Performance, measured with three parts at 1080p (2026-12-30, in the Editor, medians): a frame that does not draw takes 3.3 ms against about 3.0 ms with the panels taken away, one that draws 3.9 to 4.0 ms (at most 4.9 ms).
 
 ## 11. Order of Implementation
 
 1. The Stream screen (no parts yet; Stage detailed design 7.6, UI `stream-screen.md`)
-2. The parts themselves, with built-in designs for the clock, elapsed time, and telop
+2. The parts themselves, with built-in designs for the clock, elapsed time, and telop; then the user's colors and pictures
 3. The design editor

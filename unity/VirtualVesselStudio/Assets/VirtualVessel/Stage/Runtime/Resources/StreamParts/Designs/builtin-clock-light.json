@@ -19,14 +19,16 @@
         "content": "{time}",
         "size": 76,
         "color": "#221F2E",
-        "bold": true
+        "bold": true,
+        "colorRole": "text"
       },
       {
         "type": "line",
         "direction": "column",
         "length": 76,
         "thickness": 2,
-        "color": "#221F2E40"
+        "color": "#221F2E40",
+        "colorRole": "text"
       },
       {
         "type": "box",
@@ -38,7 +40,8 @@
             "type": "text",
             "content": "{date} ({weekday})",
             "size": 30,
-            "color": "#4A4560"
+            "color": "#4A4560",
+            "colorRole": "text"
           },
           {
             "type": "box",
@@ -56,12 +59,15 @@
                 "content": "LIVE",
                 "size": 24,
                 "color": "#FFFFFF",
-                "bold": true
+                "bold": true,
+                "colorRole": "on-accent"
               }
-            ]
+            ],
+            "colorRole": "accent"
           }
         ]
       }
-    ]
+    ],
+    "colorRole": "background"
   }
 }

@@ -13,6 +13,9 @@ namespace VirtualVessel.Stage
 
         /// <summary>Text the user writes.</summary>
         Telop,
+
+        /// <summary>A picture file of the user's.</summary>
+        Picture,
     }
 
     /// <summary>The language a clock writes the day of the week in; the stream's viewers need not read the app's language.</summary>
@@ -36,34 +39,44 @@ namespace VirtualVessel.Stage
         }
 
         /// <summary><c>part-</c> and a GUID; null for a part not added yet.</summary>
-        public string Id { get; }
+        public string Id { get; private set; }
 
         public StreamPartKind Kind { get; }
 
         /// <summary>The design's id; null for the kind's first built-in one.</summary>
-        public string DesignId { get; }
+        public string DesignId { get; private set; }
 
         /// <summary>The user's name for it; empty shows the kind's name.</summary>
-        public string Name { get; }
+        public string Name { get; private set; }
 
         /// <summary>The telop's text.</summary>
-        public string Text { get; }
+        public string Text { get; private set; }
 
-        public PartWeekday Weekday { get; }
+        public PartWeekday Weekday { get; private set; }
 
-        public StreamPart WithId(string id) => new StreamPart(id, Kind, DesignId, Name, Text, Weekday);
+        /// <summary>The user's colors; those not set are the design's.</summary>
+        public PartColors Colors { get; private set; } = PartColors.None;
 
-        public StreamPart WithDesign(string designId) => new StreamPart(Id, Kind, designId, Name, Text, Weekday);
+        /// <summary>A picture's copy, by its file name in the project's folder for them; null for the other kinds.</summary>
+        public string Picture { get; private set; }
 
-        public StreamPart WithName(string name) => new StreamPart(Id, Kind, DesignId, name, Text, Weekday);
+        public StreamPart WithId(string id) => With(part => part.Id = id);
 
-        public StreamPart WithText(string text) => new StreamPart(Id, Kind, DesignId, Name, text, Weekday);
+        public StreamPart WithDesign(string designId) => With(part => part.DesignId = designId);
 
-        public StreamPart WithWeekday(PartWeekday weekday) => new StreamPart(Id, Kind, DesignId, Name, Text, weekday);
+        public StreamPart WithName(string name) => With(part => part.Name = name ?? string.Empty);
+
+        public StreamPart WithText(string text) => With(part => part.Text = text ?? string.Empty);
+
+        public StreamPart WithWeekday(PartWeekday weekday) => With(part => part.Weekday = weekday);
+
+        public StreamPart WithColors(PartColors colors) => With(part => part.Colors = colors ?? PartColors.None);
+
+        public StreamPart WithPicture(string picture) => With(part => part.Picture = picture);
 
         public bool Equals(StreamPart other)
         {
-            return other != null && Id == other.Id && Kind == other.Kind && DesignId == other.DesignId && Name == other.Name && Text == other.Text && Weekday == other.Weekday;
+            return other != null && Id == other.Id && Kind == other.Kind && DesignId == other.DesignId && Name == other.Name && Text == other.Text && Weekday == other.Weekday && Colors.Equals(other.Colors) && Picture == other.Picture;
         }
 
         public override bool Equals(object obj)
@@ -73,7 +86,15 @@ namespace VirtualVessel.Stage
 
         public override int GetHashCode()
         {
-            return HashCode.Combine(Id, Kind, DesignId, Name, Text, Weekday);
+            return HashCode.Combine(Id, Kind, DesignId, Name, Text, Weekday, Colors, Picture);
+        }
+
+        // Changes the copy only, before anyone else has it.
+        private StreamPart With(Action<StreamPart> change)
+        {
+            var copy = (StreamPart)MemberwiseClone();
+            change(copy);
+            return copy;
         }
     }
 

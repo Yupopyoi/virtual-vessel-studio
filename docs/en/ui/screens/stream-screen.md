@@ -36,21 +36,36 @@ Arranges everything placed flat on the stream video (the game screen, the sub mo
 
 ## 4. Stream Parts
 
-A clock, the elapsed time, and telops laid over the stream (system design 11.17, stream parts detailed design).
+A clock, the elapsed time, telops, and pictures laid over the stream (system design 11.17, stream parts detailed design).
 
 | Part | Component | Content |
 |---|---|---|
-| Add | Three Buttons (3.1) | Clock, elapsed time, telop. The part is on the stream video at once, and selected. With 16 parts they are disabled and a line says why |
+| Add | Four Buttons (3.1) | Clock, elapsed time, telop, picture. The part is on the stream video at once, and selected. With 16 parts they are disabled and a line says why |
 | Explanation | Text | Only when there are parts and none is selected |
+| Why a picture was not added | Status Chip (3.13), error | Under the buttons, until another picture is added |
 | Name | Text Field (3.7) | Shown in the stacking order list. Empty shows the kind's name |
 | Text to show | Text Field (3.7), multiline | Telop only. On the stream as it is typed. Up to 500 characters |
-| Design | Dropdown (3.6) | Only the designs of the part's kind |
+| Design | Dropdown (3.6) | Only the designs of the part's kind. Not for pictures |
 | Day of the week | Dropdown (3.6) | Clock only. A new clock follows the application's language |
+| Color | Chapter 4.1 | Not for pictures |
 | Delete | Danger Button (3.1) | After a confirmation. It cannot be undone, so the placement's undo steps are cleared too |
 
 - From the name to Delete, they show only while a part is selected, on the preview or in the stacking order list.
 - Position, size, stacking, and showing or hiding work as for the other videos. Parts are not flipped or cropped.
 - Parts are in the live screen's placement editing too. They are added and set only here.
+
+- Add picture opens the file-picking screen (PNG, JPEG). While the file is copied, another cannot be added.
+
+### 4.1 Colors
+
+| Part | Component | Content |
+|---|---|---|
+| Which color | Segmented (3.18) with a swatch of the color beside it | Background, text, accent. The controls below change the chosen one |
+| Background opacity | Slider (3.8) | Only while the background is chosen. 0 to 100% |
+| Color code, color by, three Sliders | `ColorInput`, the same as the lighting Card's (`setup.md` 15) | A color not set shows the design's |
+| Use the design's colors | Button (3.1) | Takes away all the colors and the opacity set here. Disabled when none is |
+
+- A change is on the stream at once.
 
 ## 5. Strings
 
@@ -74,10 +89,16 @@ Stream parts (drafts, waiting for proofreading):
 | `stage.part.clock` | 時計 | Clock |
 | `stage.part.elapsed` | 経過時間 | Elapsed time |
 | `stage.part.telop` | テロップ | Telop |
+| `stage.part.picture` | 画像 | Picture |
 | `stream.parts.title` | 配信用の部品 | Stream parts |
 | `stream.parts.add-clock` | 時計を追加 | Add clock |
 | `stream.parts.add-elapsed` | 経過時間を追加 | Add elapsed time |
 | `stream.parts.add-telop` | テロップを追加 | Add telop |
+| `stream.parts.add-picture` | 画像を追加 | Add picture |
+| `stream.parts.add-picture.tip` | PNGまたはJPEGの画像を選びます（64 MBまで）。透明な部分には、後ろの映像が見えます | Choose a PNG or JPEG picture, up to 64 MB. What is behind shows through its clear parts |
+| `stream.parts.picture.filter` | 画像 | Pictures |
+| `stream.parts.picture.invalid` | この画像は使えません。64 MBまでのPNGまたはJPEGの画像を選んでください。 | This picture cannot be used. Choose a PNG or JPEG picture up to 64 MB. |
+| `stream.parts.picture.storage` | 画像を保存または読み込みできませんでした。もう一度選んでください。 | The picture could not be saved or read. Choose it again. |
 | `stream.parts.hint` | 部品を選ぶと、ここで名前やデザインを変えられます。隠している部品は、目のボタンで表示してから選んでください。 | Select a part to change its name or design here. Show a hidden part with the eye button before selecting it. |
 | `stream.parts.full` | 部品は16個まで置けます。追加するには、使わない部品を削除してください。 | There can be up to 16 parts. To add one, delete a part you do not use. |
 | `stream.parts.name` | 名前 | Name |
@@ -95,6 +116,15 @@ Stream parts (drafts, waiting for proofreading):
 | `stream.parts.weekday` | 曜日の書き方 | Day of the week |
 | `stream.parts.weekday.ja` | 日本語（木） | Japanese (木) |
 | `stream.parts.weekday.en` | 英語（Thu） | English (Thu) |
+| `stream.parts.color` | 色 | Color |
+| `stream.parts.color.help` | 「アクセント」は、LIVEの表示やテロップの線の色です。 | Accent is the color of the LIVE sign and of a telop's line. |
+| `stream.parts.color.background` | 背景 | Background |
+| `stream.parts.color.text` | 文字 | Text |
+| `stream.parts.color.accent` | アクセント | Accent |
+| `stream.parts.opacity` | 背景の濃さ | Background opacity |
+| `stream.parts.opacity.help` | 0%にすると背景が消え、文字だけになります。画像の上に文字をのせるときに使えます。 | At 0% the background is gone and only the text is left, such as to put text on a picture. |
+| `stream.parts.color.reset` | デザインの色に戻す | Use the design's colors |
+| `stream.parts.color.reset.tip` | 背景、文字、アクセントの色と背景の濃さを、選んでいるデザインのものに戻します | Set the background, text, and accent colors and the background opacity back to the chosen design's |
 | `stream.parts.remove` | この部品を削除 | Delete this part |
 | `stream.parts.remove.title` | 部品を削除しますか？ | Delete this part? |
 | `stream.parts.remove.body` | 部品が配信画面から消えます。名前や文字の設定も消え、元に戻せません。 | The part disappears from the stream screen. Its name and text are deleted too, and this cannot be undone. |

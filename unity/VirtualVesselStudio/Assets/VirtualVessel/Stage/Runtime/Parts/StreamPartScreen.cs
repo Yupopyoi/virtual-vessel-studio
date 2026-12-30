@@ -10,36 +10,37 @@ using VirtualVessel.Video;
 namespace VirtualVessel.Stage
 {
     /// <summary>
-    /// One part on the stream screen (stream parts detailed design 5): its quad on the flat video layer, its drawing,
+    /// One part on the stream screen (stream parts detailed design 5): its quad on the flat video layer, its look,
     /// and the placement editor's view of it. Main thread only.
     /// </summary>
     internal sealed class StreamPartScreen : IFrameSource, IDisposable
     {
         private readonly StreamQuad _quad;
-        private readonly PartRenderer _renderer;
-        private readonly int _streamWidth;
+        private readonly IPartLook _look;
+        private readonly double _streamAspect;
         private readonly Action<IFrameSource> _committed;
         private readonly ObservableValue<FrameLayout> _layout;
         private readonly ObservableValue<bool> _visible;
         private readonly ObservableValue<string> _name;
         private StreamPart _part;
-        private PartDesign _design;
-        private string _signature;
-        private (int, int, float) _pixels;
 
-        /// <param name="quad">The part's own quad, disposed with it.</param>
-        public StreamPartScreen(StreamPart part, PartDesign design, FrameLayout layout, StreamQuad quad, PartRenderer renderer, int streamWidth, Action<IFrameSource> committed)
+        /// <param name="quad">The part's own quad, disposed with it, as is <paramref name="look"/>.</param>
+        public StreamPartScreen(StreamPart part, IPartLook look, FrameLayout layout, StreamQuad quad, double streamAspect, Action<IFrameSource> committed)
         {
             _part = part;
-            _design = design;
+            _look = look;
             _quad = quad;
-            _renderer = renderer;
-            _streamWidth = streamWidth;
+            _streamAspect = streamAspect;
             _committed = committed;
             _layout = new ObservableValue<FrameLayout>(Usable(layout));
             _visible = new ObservableValue<bool>(!layout.Hidden);
             _name = new ObservableValue<string>(part.Name);
-            _renderer.TextureChanged += _quad.SetTexture;
+            _look.TextureChanged += _quad.SetTexture;
+            if (_look.Texture != null)
+            {
+                _quad.SetTexture(_look.Texture);
+            }
+
             _quad.Place(_layout.Value);
             _quad.Shown = false;
         }
@@ -54,24 +55,23 @@ namespace VirtualVessel.Stage
         /// <summary>From the start, before the first drawing: a part just added is selected at once.</summary>
         public IReadOnlyObservable<bool> Visible => _visible;
 
-        public double SourceAspect => _design.Width / _design.Height;
+        /// <summary>The shape of its place while a picture is not read, or cannot be.</summary>
+        public double SourceAspect => _look.Size is (double width, double height) ? width / height : _layout.Value.Placement.Width * _streamAspect / _layout.Value.Placement.Height;
 
-        public Texture Video => _renderer.Texture;
+        public Texture Video => _look.Texture;
 
         public IReadOnlyObservable<FrameLayout> Layout => _layout;
 
-        /// <summary>Mirrored text cannot be read.</summary>
+        /// <summary>Mirrored text cannot be read; pictures are as the others.</summary>
         public bool CanFlip => false;
 
         public bool CanCrop => false;
 
         public StreamPart Part => _part;
 
-        public PartDesign Design => _design;
+        internal IPartLook Look => _look;
 
         /// <summary>For tests.</summary>
-        internal PartRenderer Renderer => _renderer;
-
         internal bool QuadShown => _quad.Shown;
 
         /// <summary>The string table key of a kind's name.</summary>
@@ -80,48 +80,24 @@ namespace VirtualVessel.Stage
             return "stage.part." + StreamPartRules.KindId(kind);
         }
 
-        public void Update(StreamPart part, PartDesign design)
+        public void Update(StreamPart part)
         {
             _part = part;
             _name.Value = part.Name;
-            if (design != _design)
-            {
-                _design = design;
-                _signature = null;
-            }
         }
 
         /// <summary>Draws the part again if it would look different from its last drawing.</summary>
         /// <returns>False when it could not be drawn.</returns>
         public bool Refresh(DateTime local, StreamLiveState live)
         {
-            FrameLayout layout = _layout.Value;
-            if (layout.Hidden)
-            {
-                _renderer.Stop();
-                _signature = null;
-                return true;
-            }
-
-            PartValues values = PartContent.Values(_part, local, live.Elapsed);
-            string signature = PartContent.Signature(_design, values, live.Live);
-            (int Width, int Height, float Scale) pixels = StreamPartRules.PixelsFor(layout, _design, _streamWidth, StreamPartService.LongestDrawing);
-            if (signature == _signature && pixels == _pixels)
-            {
-                return true;
-            }
-
-            // Remembered even when it fails, so that a drawing that cannot be made is not tried every second.
-            _signature = signature;
-            _pixels = pixels;
-            return _renderer.Draw(_design, values, live.Live, pixels);
+            return _look.Refresh(_part, _layout.Value, local, live);
         }
 
         /// <summary>Once a frame: finishes a drawing under way.</summary>
         public void Tick()
         {
-            _renderer.Tick();
-            _quad.Shown = _renderer.Texture != null && !_layout.Value.Hidden;
+            _look.Tick();
+            _quad.Shown = _look.Texture != null && !_layout.Value.Hidden;
         }
 
         public void PreviewLayout(FrameLayout layout)
@@ -151,8 +127,8 @@ namespace VirtualVessel.Stage
 
         public void Dispose()
         {
-            _renderer.TextureChanged -= _quad.SetTexture;
-            _renderer.Dispose();
+            _look.TextureChanged -= _quad.SetTexture;
+            _look.Dispose();
             _quad.Dispose();
         }
 

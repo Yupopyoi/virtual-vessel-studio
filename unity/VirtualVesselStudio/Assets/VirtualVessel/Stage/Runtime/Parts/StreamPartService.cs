@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.IO;
 using System.Linq;
 using System.Threading.Tasks;
 using UnityEngine;
@@ -60,6 +61,8 @@ namespace VirtualVessel.Stage
         private readonly ILog _log;
         private readonly Mesh _mesh;
         private readonly Shader _shader;
+        private readonly Shader _pictureShader;
+        private readonly string _pictureFolder;
         private readonly PartAssets _assets;
         private readonly PartDesignLibrary _designs;
         private readonly ConfigSaveScheduler<StreamPartsSettings> _saves;
@@ -68,6 +71,7 @@ namespace VirtualVessel.Stage
         private readonly List<StreamPartScreen> _shown = new List<StreamPartScreen>();
         private StreamPartsSettings _settings;
         private (long Second, long Elapsed, bool Live) _drawnFor = (-1, -1, false);
+        private bool _disposed;
 
         public StreamPartService(StreamPartInputs inputs, IStreamOutput output, IPartPlacements placements, string projectDirectory, IMonotonicClock clock, Mesh mesh, ILog log)
         {
@@ -77,6 +81,8 @@ namespace VirtualVessel.Stage
             _mesh = mesh;
             _log = log;
             _shader = Load<Shader>(ShaderPath);
+            _pictureShader = Load<Shader>(PictureLook.ShaderPath);
+            _pictureFolder = Path.Combine(projectDirectory, StreamPartRules.PictureFolder);
             _assets = Load<PartAssets>(PartAssets.ResourcePath);
             _designs = PartDesignLibrary.LoadBuiltIn(log);
             ConfigFileStore<StreamPartsSettings> store = CreateStore(projectDirectory, inputs.Clock);
@@ -90,8 +96,13 @@ namespace VirtualVessel.Stage
             _settings = loaded.Value?.Clone() ?? new StreamPartsSettings();
             foreach (StreamPart part in StreamPartRules.ToParts(_settings))
             {
-                Show(part, null);
+                ShowSaved(part);
             }
+
+            // Not after a file that could not be read: its pictures belong to parts the user may still get back.
+            PruneTask = loaded.Status == ConfigLoadStatus.Recovered
+                ? Task.CompletedTask
+                : PictureFiles.PruneAsync(_pictureFolder, names => StreamPartRules.OrphanPictures(_settings, names), log);
 
             _parts = new ObservableValue<IReadOnlyList<StreamPart>>(ListParts());
             _screens = new ObservableValue<IReadOnlyList<IFrameSource>>(_shown.ToArray());
@@ -104,7 +115,9 @@ namespace VirtualVessel.Stage
 
         public IReadOnlyList<PartDesignInfo> Designs => _designs.Infos;
 
-        /// <summary>For tests.</summary>
+        /// <summary>Deleting the pictures no part has; for tests.</summary>
+        internal Task PruneTask { get; }
+
         internal IReadOnlyList<StreamPartScreen> Shown => _shown;
 
         private double StreamAspect => (double)_output.Size.Width / _output.Size.Height;
@@ -121,9 +134,9 @@ namespace VirtualVessel.Stage
                 throw new ArgumentNullException(nameof(part));
             }
 
-            if (_shown.Count >= StreamPartRules.MaxParts)
+            if (IsFull(out CrudResult<StreamPart> full))
             {
-                return CrudResult<StreamPart>.Fail(CrudError.Invalid, $"There are {StreamPartRules.MaxParts} parts already.");
+                return full;
             }
 
             PartDesign design = _designs.For(part);
@@ -132,14 +145,56 @@ namespace VirtualVessel.Stage
                 return CrudResult<StreamPart>.Fail(CrudError.NotFound, $"There is no design for {part.Kind}.");
             }
 
-            StreamPart added = StreamPartRules.Normalized(part.WithId(StreamPartRules.NewId(Guid.NewGuid())).WithDesign(design.Id));
-            int order = _shown.Select(screen => screen.Layout.Value.Order).Append(_placements.FrontOrder).Max() + 1;
-            int sameKind = _shown.Count(screen => screen.Part.Kind == part.Kind);
-            StreamPartScreen screen = Show(added, StreamPartRules.DefaultLayout(added.Kind, design, StreamAspect, sameKind, order));
-            _placements.Save(screen);
-            Save(StreamPartRules.With(_settings, added));
-            Changed(screens: true);
-            return CrudResult<StreamPart>.Success(added);
+            StreamPart added = part.WithDesign(design.Id);
+            return CrudResult<StreamPart>.Success(AddShown(added, new DesignLook(PartRecoloring.Apply(design, part.Colors), new PartRenderer(part.Kind.ToString(), _assets), _output.Size.Width), design.Size));
+        }
+
+        public async Task<CrudResult<StreamPart>> AddPictureAsync(string path)
+        {
+            if (IsFull(out CrudResult<StreamPart> full))
+            {
+                return full;
+            }
+
+            if (!BackdropRules.Accepts(BackdropKind.Image, path))
+            {
+                return CrudResult<StreamPart>.Fail(CrudError.Invalid, "Not a picture file.");
+            }
+
+            CrudResult<long> length = PictureFiles.LengthOf(path);
+            if (!length.Ok)
+            {
+                return CrudResult<StreamPart>.From(length.WithoutValue);
+            }
+
+            if (length.Value > BackdropRules.MaxImageBytes)
+            {
+                return CrudResult<StreamPart>.Fail(CrudError.Invalid, $"The file is {length.Value} bytes, more than {BackdropRules.MaxImageBytes}.");
+            }
+
+            string name = StreamPartRules.PictureCopyName(path, Guid.NewGuid());
+            string copy = Path.Combine(_pictureFolder, name);
+            CrudResult copied = await PictureFiles.CopyAsync(path, copy);
+            Texture2D picture = copied.Ok ? await PictureFiles.ReadAsync(copy, name) : null;
+
+            // Looked at again: this may have shut down, or filled up, while the file was copied.
+            CrudResult<StreamPart> failed = !copied.Ok ? CrudResult<StreamPart>.From(copied)
+                : _disposed ? CrudResult<StreamPart>.Fail(CrudError.Busy, "The stage shut down while the file was copied.")
+                : picture == null ? CrudResult<StreamPart>.Fail(CrudError.Invalid, "The file is not a picture Unity can read.")
+                : IsFull(out full) ? full
+                : default;
+            if (!failed.Ok)
+            {
+                StageObjects.Destroy(picture);
+                PictureFiles.Delete(copy, _log);
+                return failed;
+            }
+
+            var look = new PictureLook();
+            look.Show(picture, _pictureShader);
+            StreamPart part = new StreamPart(null, StreamPartKind.Picture, name: Path.GetFileNameWithoutExtension(path)).WithPicture(name);
+            _log?.Information($"A picture part was added: {length.Value / 1024} KB copied to the project.");
+            return CrudResult<StreamPart>.Success(AddShown(part, look, look.Size.Value));
         }
 
         public CrudResult Update(StreamPart part)
@@ -155,19 +210,24 @@ namespace VirtualVessel.Stage
                 return CrudResult.Fail(CrudError.Invalid, "A part's kind cannot change.");
             }
 
-            StreamPart next = StreamPartRules.Normalized(part);
+            // Its picture is the copy made when it was added.
+            StreamPart next = StreamPartRules.Normalized(part.WithPicture(screen.Part.Picture));
             if (next.Equals(screen.Part))
             {
                 return CrudResult.Success;
             }
 
             bool nameKind = next.Name.Length == 0 != (screen.Part.Name.Length == 0);
-            PartDesign design = _designs.For(next);
-            double aspect = screen.SourceAspect;
-            screen.Update(next, design);
-            if (screen.SourceAspect != aspect)
+            bool looks = next.DesignId != screen.Part.DesignId || !next.Colors.Equals(screen.Part.Colors);
+            screen.Update(next);
+            if (looks && screen.Look is DesignLook look)
             {
-                screen.CommitLayoutAsync(StreamPartRules.Reshaped(screen.Layout.Value, design, StreamAspect), default);
+                double aspect = screen.SourceAspect;
+                look.Design = PartRecoloring.Apply(_designs.For(next), next.Colors);
+                if (screen.SourceAspect != aspect)
+                {
+                    screen.CommitLayoutAsync(StreamPartRules.Reshaped(screen.Layout.Value, look.Design.Size, StreamAspect), default);
+                }
             }
 
             Save(StreamPartRules.With(_settings, next));
@@ -188,6 +248,11 @@ namespace VirtualVessel.Stage
             Save(StreamPartRules.Without(_settings, id));
             Changed(screens: true);
             screen.Dispose();
+            if (screen.Part.Picture != null)
+            {
+                PictureFiles.Delete(Path.Combine(_pictureFolder, screen.Part.Picture), _log);
+            }
+
             return CrudResult.Success;
         }
 
@@ -223,6 +288,7 @@ namespace VirtualVessel.Stage
 
         public void Dispose()
         {
+            _disposed = true;
             foreach (StreamPartScreen screen in _shown)
             {
                 screen.Dispose();
@@ -238,12 +304,65 @@ namespace VirtualVessel.Stage
             return asset != null ? asset : throw new InvalidOperationException($"'{path}' is missing from Resources.");
         }
 
-        private StreamPartScreen Show(StreamPart part, FrameLayout? layout)
+        private bool IsFull(out CrudResult<StreamPart> failure)
         {
-            PartDesign design = _designs.For(part);
-            FrameLayout placed = layout ?? _placements.Saved(part.Id) ?? StreamPartRules.DefaultLayout(part.Kind, design, StreamAspect, 0, _placements.FrontOrder + 1);
+            bool full = _shown.Count >= StreamPartRules.MaxParts;
+            failure = full ? CrudResult<StreamPart>.Fail(CrudError.Invalid, $"There are {StreamPartRules.MaxParts} parts already.") : default;
+            return full;
+        }
+
+        // Gives a new part its id and its place, in front of everything.
+        private StreamPart AddShown(StreamPart part, IPartLook look, (double Width, double Height) size)
+        {
+            StreamPart added = StreamPartRules.Normalized(part.WithId(StreamPartRules.NewId(Guid.NewGuid())));
+            int order = _shown.Select(screen => screen.Layout.Value.Order).Append(_placements.FrontOrder).Max() + 1;
+            int sameKind = _shown.Count(screen => screen.Part.Kind == part.Kind);
+            StreamPartScreen shown = Show(added, look, StreamPartRules.DefaultLayout(added.Kind, size, StreamAspect, sameKind, order));
+            _placements.Save(shown);
+            Save(StreamPartRules.With(_settings, added));
+            Changed(screens: true);
+            return added;
+        }
+
+        private void ShowSaved(StreamPart part)
+        {
+            IPartLook look;
+            if (part.Kind == StreamPartKind.Picture)
+            {
+                var picture = new PictureLook();
+                look = picture;
+                _ = LoadPictureAsync(part, picture);
+            }
+            else
+            {
+                look = new DesignLook(PartRecoloring.Apply(_designs.For(part), part.Colors), new PartRenderer(part.Id, _assets), _output.Size.Width);
+            }
+
+            Show(part, look, _placements.Saved(part.Id) ?? StreamPartRules.DefaultLayout(part.Kind, look.Size ?? (PartDesign.StreamWidth / 4, PartDesign.StreamWidth / 4), StreamAspect, 0, _placements.FrontOrder + 1));
+        }
+
+        // The stage does not wait for it: the picture comes to its place when it is read.
+        private async Task LoadPictureAsync(StreamPart part, PictureLook look)
+        {
+            Texture2D picture = part.Picture == null ? null : await PictureFiles.ReadAsync(Path.Combine(_pictureFolder, part.Picture), part.Picture);
+            if (look.Disposed)
+            {
+                StageObjects.Destroy(picture);
+            }
+            else if (picture == null)
+            {
+                _log?.Warning($"The picture of the stream part {part.Id} could not be read; nothing shows in its place.");
+            }
+            else
+            {
+                look.Show(picture, _pictureShader);
+            }
+        }
+
+        private StreamPartScreen Show(StreamPart part, IPartLook look, FrameLayout layout)
+        {
             var quad = new StreamQuad(part.Id, _output.Screens, _mesh, _shader);
-            var screen = new StreamPartScreen(part, design, placed, quad, new PartRenderer(part.Id, _assets), _output.Size.Width, OnCommitted);
+            var screen = new StreamPartScreen(part, look, layout, quad, StreamAspect, OnCommitted);
             _shown.Add(screen);
             return screen;
         }

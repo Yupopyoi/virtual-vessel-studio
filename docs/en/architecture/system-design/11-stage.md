@@ -492,7 +492,7 @@ As the kinds of things to place grow, building the screen between the live scree
 
 ## 11.17 Stream Parts
 
-Small displays, mostly text, laid over the stream video are stream parts. The first kinds are three: a clock and date (with a LIVE sign), the stream's elapsed time, and a telop (any text) (user's decision, 2026-12-30).
+Small displays, mostly text, laid over the stream video are stream parts. The first kinds are three: a clock and date (with a LIVE sign), the stream's elapsed time, and a telop (any text) (user's decision, 2026-12-30). A picture the user chooses can be a part too; it has no design (the user's request, 2026-12-30).
 
 ```text
 Part = kind + design + placement (11.16)
@@ -504,6 +504,7 @@ Content ───────┘
 ```
 
 - **A design is data only**: boxes, texts, and lines nested in each other, with no program in it. If other people's designs can be loaded one day, loading one must not be able to do harm. Its size and number of elements are limited.
+- The user can change a design's colors for each part. The design's data does not change.
 - The built-in designs are data of the same form as the user's. A built-in design never changes; editing one makes a copy.
 - Designs are changed in a design editor inside the application.
 - **Stage draws them**, with UI Toolkit, each part into a render target of its own. They are drawn apart from the application's screens, so those screens and their colors never appear in the stream. A part is drawn again only when its content or design changes.

@@ -19,7 +19,8 @@
         "direction": "column",
         "length": 64,
         "thickness": 6,
-        "color": "#D92D3A"
+        "color": "#D92D3A",
+        "colorRole": "accent"
       },
       {
         "type": "text",
@@ -28,8 +29,10 @@
         "color": "#FFFFFF",
         "bold": true,
         "grow": true,
-        "fit": true
+        "fit": true,
+        "colorRole": "text"
       }
-    ]
+    ],
+    "colorRole": "background"
   }
 }

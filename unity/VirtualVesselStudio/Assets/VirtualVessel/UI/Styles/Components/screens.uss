@@ -108,6 +108,59 @@
     align-self: flex-start;
 }
 
+/* A part's colors (stream-screen.md 4.1): the swatch beside the choice of which one, then its controls. */
+.vv-part-colors {
+    margin-top: var(--vv-space-m);
+}
+
+.vv-part-colors__target {
+    flex-direction: row;
+    align-items: center;
+    margin-top: var(--vv-space-s);
+}
+
+.vv-part-colors__target > .vv-segmented {
+    flex-grow: 1;
+    margin-left: var(--vv-space-s);
+}
+
+/* In the narrow column the code and the choice of RGB or HSV share a line, each under its name. */
+.vv-part-colors .vv-color-input__how {
+    flex-direction: row;
+    margin-top: var(--vv-space-s);
+}
+
+.vv-part-colors .vv-color-input__how > .vv-setting-row {
+    flex-direction: column;
+    flex-wrap: nowrap;
+    align-items: flex-start;
+    flex-grow: 1;
+    flex-shrink: 1;
+    flex-basis: 0;
+    padding: 0;
+    border-bottom-width: 0;
+}
+
+.vv-part-colors .vv-color-input__how .vv-setting-row__text {
+    flex-grow: 0;
+    flex-basis: auto;
+    min-width: 0;
+    margin-right: 0;
+}
+
+.vv-part-colors .vv-color-input__how .vv-setting-row__control {
+    margin-top: var(--vv-space-s);
+}
+
+.vv-part-colors .vv-slider {
+    margin-top: var(--vv-space-s);
+}
+
+.vv-part-colors > .vv-button {
+    align-self: flex-start;
+    margin-top: var(--vv-space-m);
+}
+
 /* The record control under the stream preview (live.md 3): the state chip and the button in one row. */
 .vv-record {
     margin-top: var(--vv-space-s);

@@ -58,7 +58,7 @@ namespace VirtualVessel.UI.Screens
             side.Add(layers);
             if (services.StreamParts != null)
             {
-                Parts = new StreamPartsCard(services.StreamParts, Placement.Canvas);
+                Parts = new StreamPartsCard(services.StreamParts, Placement.Canvas, services.FileDialog);
                 side.Add(Parts);
             }
 
@@ -70,7 +70,7 @@ namespace VirtualVessel.UI.Screens
         /// <summary>The placement editor; null when there is nothing to edit.</summary>
         public StreamPlacement Placement { get; }
 
-        /// <summary>The Card of the clock, elapsed time, and telops; null without them.</summary>
+        /// <summary>The Card of the clock, elapsed time, telops, and pictures; null without them.</summary>
         public StreamPartsCard Parts { get; }
 
         public ActionButton UndoButton { get; private set; }

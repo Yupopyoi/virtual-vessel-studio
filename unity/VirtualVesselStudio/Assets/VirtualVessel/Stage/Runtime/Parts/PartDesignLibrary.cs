@@ -26,7 +26,7 @@ namespace VirtualVessel.Stage
         public PartDesignLibrary(IEnumerable<PartDesign> designs)
         {
             _designs = designs.ToList();
-            Infos = _designs.Select(design => new PartDesignInfo(design.Id, design.Kind)).ToArray();
+            Infos = _designs.Select(design => new PartDesignInfo(design.Id, design.Kind, PartRecoloring.ColorsOf(design))).ToArray();
         }
 
         public IReadOnlyList<PartDesignInfo> Infos { get; }
@@ -50,8 +50,8 @@ namespace VirtualVessel.Stage
         }
 
         /// <summary>
-        /// The design of a part; the default of its kind when its own is not there or is for another kind. Null only when
-        /// the kind has none.
+        /// The design of a part; the default of its kind when its own is not there or is for another kind. Null when
+        /// the kind has none, as pictures.
         /// </summary>
         public PartDesign For(StreamPart part)
         {

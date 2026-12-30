@@ -37,6 +37,19 @@ namespace VirtualVessel.Stage
 
         public string Weekday { get; set; }
 
+        /// <summary>The user's colors as <c>#RRGGBB</c>; null for the design's.</summary>
+        public string BackgroundColor { get; set; }
+
+        /// <summary>In percent; null for the design's.</summary>
+        public int? BackgroundOpacity { get; set; }
+
+        public string TextColor { get; set; }
+
+        public string AccentColor { get; set; }
+
+        /// <summary>A picture's copy, by its file name in <see cref="StreamPartRules.PictureFolder"/>.</summary>
+        public string Picture { get; set; }
+
         public StreamPartSettings Clone()
         {
             return (StreamPartSettings)CloneFields();
