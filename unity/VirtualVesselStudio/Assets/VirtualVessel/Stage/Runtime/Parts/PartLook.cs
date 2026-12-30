@@ -20,8 +20,9 @@ namespace VirtualVessel.Stage
         /// <returns>False when it could not be drawn.</returns>
         bool Refresh(StreamPart part, FrameLayout layout, DateTime local, StreamLiveState live);
 
-        /// <summary>Once a frame: finishes a drawing under way.</summary>
-        void Tick();
+        /// <summary>Once a frame: finishes a drawing under way, and moves what moves by itself.</summary>
+        /// <param name="seconds">Since the last time.</param>
+        void Tick(double seconds);
     }
 
     /// <summary>The look of a clock, an elapsed time, or a telop: its design with what it says now.</summary>
@@ -31,6 +32,8 @@ namespace VirtualVessel.Stage
         private PartDesign _design;
         private string _signature;
         private (int, int, float) _pixels;
+        private bool _flow;
+        private int _flowSpeed;
 
         public DesignLook(PartDesign design, PartRenderer renderer, int streamWidth)
         {
@@ -67,6 +70,7 @@ namespace VirtualVessel.Stage
 
         public bool Refresh(StreamPart part, FrameLayout layout, DateTime local, StreamLiveState live)
         {
+            _flowSpeed = part.FlowSpeed;
             if (layout.Hidden)
             {
                 Renderer.Stop();
@@ -77,7 +81,8 @@ namespace VirtualVessel.Stage
             PartValues values = PartContent.Values(part, local, live.Elapsed);
             string signature = PartContent.Signature(_design, values, live.Live);
             (int Width, int Height, float Scale) pixels = StreamPartRules.PixelsFor(layout, _design, _streamWidth, StreamPartService.LongestDrawing);
-            if (signature == _signature && pixels == _pixels)
+            bool flow = part.Kind == StreamPartKind.Telop && part.TextMode == PartTextMode.Flow;
+            if (signature == _signature && pixels == _pixels && flow == _flow)
             {
                 return true;
             }
@@ -85,11 +90,13 @@ namespace VirtualVessel.Stage
             // Remembered even when it fails, so that a drawing that cannot be made is not tried every second.
             _signature = signature;
             _pixels = pixels;
-            return Renderer.Draw(_design, values, live.Live, pixels);
+            _flow = flow;
+            return Renderer.Draw(_design, values, live.Live, flow, pixels);
         }
 
-        public void Tick()
+        public void Tick(double seconds)
         {
+            Renderer.Flow(_flowSpeed * seconds);
             Renderer.Tick();
         }
 
@@ -150,7 +157,7 @@ namespace VirtualVessel.Stage
             return true;
         }
 
-        public void Tick()
+        public void Tick(double seconds)
         {
         }
 

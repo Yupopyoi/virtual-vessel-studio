@@ -23,7 +23,8 @@ Arranges everything placed flat on the stream video (the game screen, the sub mo
 | Undo, Redo | Two Buttons (3.1) | Under the preview. Disabled when there is nothing to take back. The Tooltip shows that `Ctrl+Z` and `Ctrl+Y` do the same |
 | How to operate it | Text | The same as on the live screen (`live.hint`) |
 | Stacking order | Layer List (3.20) in a Card | In the right column. The same as on the live screen; the eye Button shows or hides |
-| Stream parts | Card. `StreamPartsCard` | In the right column, under the stacking order. Adds parts and sets the selected one (chapter 4) |
+| Backdrop | Card. `BackdropCard` (`setup.md` chapter 20) | In the right column, under the stacking order. Changes the backdrop while looking at the stream (the user's request, 2026-12-30) |
+| Stream parts | Card. `StreamPartsCard` | In the right column, under the backdrop. Adds parts and sets the selected one (chapter 4) |
 
 - The content is at most 1520px wide. The right column is 320px wide. When the whole is narrower than 880px, the right column goes under the preview and both take the whole width.
 - The screen as a whole does not scroll; only the right column does, so that settings can be changed while looking at the stream (the user's request, 2026-12-30). In a low window the preview shrinks to fit. With the column under the preview, the whole screen scrolls.
@@ -46,6 +47,8 @@ A clock, the elapsed time, telops, and pictures laid over the stream (system des
 | Why a picture was not added | Status Chip (3.13), error | Under the buttons, until another picture is added |
 | Name | Text Field (3.7) | Shown in the stacking order list. Empty shows the kind's name |
 | Text to show | Text Field (3.7), multiline | Telop only. On the stream as it is typed. Up to 500 characters |
+| How the text shows | Dropdown (3.6) | Telops only: "All of it, on several lines" or "Flowing on one line" (stream parts detailed design 3.5) |
+| Flow speed | Slider (3.8) | Only while the text flows. 20–400 px/s in steps of 10 |
 | Design | Dropdown (3.6) | Only the designs of the part's kind. Not for pictures |
 | Day of the week | Dropdown (3.6) | Clock only. A new clock follows the application's language |
 | Color | Chapter 4.1 | Not for pictures |
@@ -61,7 +64,7 @@ A clock, the elapsed time, telops, and pictures laid over the stream (system des
 
 | Part | Component | Content |
 |---|---|---|
-| Which color | Segmented (3.18) with a swatch of the color beside it | Background, text, accent. The controls below change the chosen one |
+| Which color | Segmented (3.18) with a swatch of the color beside it | Background, text, accent. The controls below change the chosen one Pressing the swatch opens a palette to choose the color from (Color Picker, 3.30; the user's request, 2026-12-30) |
 | Background opacity | Slider (3.8) | Only while the background is chosen. 0 to 100% |
 | Color code, color by, three Sliders | `ColorInput`, the same as the lighting Card's (`setup.md` 15) | A color not set shows the design's |
 | Use the design's colors | Button (3.1) | Takes away all the colors and the opacity set here. Disabled when none is |
@@ -114,6 +117,10 @@ Stream parts (drafts, waiting for proofreading):
 | `stream.parts.text` | 表示する文字 | Text to show |
 | `stream.parts.text.tip` | 入力した文字は、すぐに配信へ映ります。長い文字は、枠に収まるように小さくなります | What you type is on the stream at once. Long text gets smaller to fit its box |
 | `stream.parts.text.sample` | ここに文字を入力 | Type your text here |
+| `stream.parts.text-mode` | 文字の出し方 | How the text shows |
+| `stream.parts.text-mode.lines` | 複数行ですべて表示 | All of it, on several lines |
+| `stream.parts.text-mode.flow` | 1行で流す | Flowing on one line |
+| `stream.parts.flow-speed` | 流れる速さ | Flow speed |
 | `stream.parts.weekday` | 曜日の書き方 | Day of the week |
 | `stream.parts.weekday.ja` | 日本語（木） | Japanese (木) |
 | `stream.parts.weekday.en` | 英語（Thu） | English (Thu) |

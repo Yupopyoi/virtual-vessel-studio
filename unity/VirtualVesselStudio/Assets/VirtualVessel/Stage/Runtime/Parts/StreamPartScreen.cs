@@ -93,10 +93,10 @@ namespace VirtualVessel.Stage
             return _look.Refresh(_part, _layout.Value, local, live);
         }
 
-        /// <summary>Once a frame: finishes a drawing under way.</summary>
-        public void Tick()
+        /// <summary>Once a frame: finishes a drawing under way, and moves what moves by itself.</summary>
+        public void Tick(double seconds)
         {
-            _look.Tick();
+            _look.Tick(seconds);
             _quad.Shown = _look.Texture != null && !_layout.Value.Hidden;
         }
 

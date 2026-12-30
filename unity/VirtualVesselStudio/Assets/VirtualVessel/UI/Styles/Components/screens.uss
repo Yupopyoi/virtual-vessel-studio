@@ -103,9 +103,30 @@
     color: var(--vv-color-text-2);
 }
 
-/* The stream parts (stream-screen.md 4) under the layer list, in the same column. */
+/* The backdrop (stream-screen.md 2) and the stream parts (4) under the layer list, in the same column. */
 .vv-stream-parts {
     margin-top: var(--vv-space-m);
+}
+
+.vv-stream-screen__side .vv-backdrop-card {
+    margin-top: var(--vv-space-m);
+}
+
+/* In the narrow column the files' list takes a line of its own, with its buttons under it. */
+.vv-stream-screen__side .vv-backdrop-card .vv-setting-row__control {
+    max-width: 100%;
+}
+
+.vv-stream-screen__side .vv-backdrop-card .vv-setting-row__controls {
+    flex-wrap: wrap;
+}
+
+.vv-stream-screen__side .vv-backdrop-card .vv-setting-row__controls > * {
+    margin-bottom: var(--vv-space-s);
+}
+
+.vv-stream-screen__side .vv-backdrop-card__file-choice {
+    width: 276px;
 }
 
 .vv-stream-parts__add {
@@ -852,6 +873,77 @@
     border-width: 1px;
     border-color: var(--vv-color-border);
     border-radius: var(--vv-radius-s);
+}
+
+/* The swatch that opens the color picker (components.md 3.30). */
+.vv-color-swatch-button {
+    margin: 0;
+    padding: 0;
+    width: 32px;
+    height: 32px;
+    border-width: 2px;
+}
+
+.vv-color-swatch-button:hover {
+    border-color: var(--vv-color-accent-line);
+}
+
+.vv-color-picker {
+    width: 266px;
+    padding: 12px;
+    border-width: 1px;
+    border-radius: var(--vv-radius-m);
+    border-color: var(--vv-color-border);
+    background-color: var(--vv-color-surface);
+}
+
+.vv-color-picker__presets {
+    flex-direction: row;
+    flex-wrap: wrap;
+}
+
+.vv-color-picker__preset {
+    width: 22px;
+    height: 22px;
+    margin: 0 8px 8px 0;
+    padding: 0;
+    border-width: 1px;
+    border-color: var(--vv-color-border);
+    border-radius: 6px;
+}
+
+.vv-color-picker__preset:hover {
+    border-width: 2px;
+    border-color: var(--vv-color-accent-line);
+}
+
+.vv-color-picker__area,
+.vv-color-picker__hue {
+    width: 240px;
+    background-size: 100% 100%;
+    border-radius: 6px;
+}
+
+.vv-color-picker__area {
+    height: 140px;
+    margin-top: var(--vv-space-xs);
+}
+
+.vv-color-picker__hue {
+    height: 20px;
+    margin-top: 12px;
+}
+
+/* White in a black ring, so that it shows on any color. */
+.vv-color-picker__thumb {
+    position: absolute;
+    width: 14px;
+    height: 14px;
+    margin: -7px 0 0 -7px;
+    border-width: 3px;
+    border-radius: 7px;
+    border-color: rgb(255, 255, 255);
+    background-color: rgb(0, 0, 0);
 }
 
 .vv-lighting-card .vv-setting-row__controls > .vv-select {

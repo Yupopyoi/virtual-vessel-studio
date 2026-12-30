@@ -16,7 +16,8 @@ namespace VirtualVessel.Stage
 
         /// <summary>The element, or null for one that does not show now.</summary>
         /// <param name="fonts">The font for a text, from its font and whether it is bold.</param>
-        public static VisualElement Build(PartElement design, PartValues values, bool live, Func<PartFont, bool, FontAsset> fonts)
+        /// <param name="flow">Whether the texts of any length flow on one line instead of taking several.</param>
+        public static VisualElement Build(PartElement design, PartValues values, bool live, bool flow, Func<PartFont, bool, FontAsset> fonts)
         {
             if (!PartContent.Shows(design.ShowWhen, live))
             {
@@ -25,9 +26,10 @@ namespace VirtualVessel.Stage
 
             VisualElement element = design.Type switch
             {
+                PartElementType.Text when flow && design.Fit => new FlowingText(design, PartContent.Fill(design.Content, values), fonts),
                 PartElementType.Text => Text(design, PartContent.Fill(design.Content, values), fonts),
                 PartElementType.Line => Line(design),
-                _ => Box(design, values, live, fonts),
+                _ => Box(design, values, live, flow, fonts),
             };
             element.pickingMode = PickingMode.Ignore;
             if (design.Grow)
@@ -48,10 +50,14 @@ namespace VirtualVessel.Stage
         /// <summary>Puts new values into the texts that <see cref="Build"/> made under <paramref name="root"/>.</summary>
         public static void SetTexts(VisualElement root, PartValues values)
         {
-            root.Query<Label>().ForEach(label => label.text = PartContent.Fill(((PartElement)label.userData).Content, values));
+            root.Query<Label>().ForEach(label =>
+            {
+                string text = PartContent.Fill(((PartElement)label.userData).Content, values);
+                label.text = label.parent is FlowingText ? PartContent.OneLine(text) : text;
+            });
         }
 
-        private static VisualElement Box(PartElement design, PartValues values, bool live, Func<PartFont, bool, FontAsset> fonts)
+        private static VisualElement Box(PartElement design, PartValues values, bool live, bool flow, Func<PartFont, bool, FontAsset> fonts)
         {
             var box = new VisualElement();
             IStyle style = box.style;
@@ -76,7 +82,7 @@ namespace VirtualVessel.Stage
             style.borderTopLeftRadius = style.borderTopRightRadius = style.borderBottomLeftRadius = style.borderBottomRightRadius = design.Radius;
             foreach (PartElement child in design.Children)
             {
-                VisualElement built = Build(child, values, live, fonts);
+                VisualElement built = Build(child, values, live, flow, fonts);
                 if (built == null)
                 {
                     continue;
@@ -107,7 +113,7 @@ namespace VirtualVessel.Stage
             return box;
         }
 
-        private static VisualElement Text(PartElement design, string text, Func<PartFont, bool, FontAsset> fonts)
+        internal static Label Text(PartElement design, string text, Func<PartFont, bool, FontAsset> fonts)
         {
             // The text may be the user's: no markup, no escapes.
             var label = new Label { enableRichText = false, parseEscapeSequences = false, text = text, userData = design };

@@ -148,6 +148,44 @@ namespace VirtualVessel.Stage.Tests
         }
 
         [UnityTest]
+        public IEnumerator AFlowingTelop_KeepsItsSize_AndMovesLeft()
+        {
+            StreamPart telop = _stage.Parts.Add(new StreamPart(null, StreamPartKind.Telop, text: "\u3000\u3000I" + new string(' ', 400) + "I").WithTextMode(PartTextMode.Flow).WithFlowSpeed(StreamPartRules.MinFlowSpeed)).Value;
+            yield return Place(telop, new NormalizedRect(0, 0, 1, 0.1778));
+            PartRenderer renderer = Renderer(telop);
+            int drawings = renderer.Drawings;
+            double first = LeftmostWhite(Read());
+            Assert.That(first, Is.LessThan(0.2), "It starts with its beginning in view.");
+            renderer.Flow(20);
+            yield return Frames(2);
+            Color32[] moved = Read();
+            Assert.That(LeftmostWhite(moved), Is.LessThan(first - 0.005), "Moved to the left.");
+
+            // Far enough for the first letter to be gone, and then for the text to come again.
+            renderer.Flow(200);
+            yield return Frames(2);
+            Assert.That(Count(Read(), White), Is.Zero, "Cut off at the edge of its room, not over the line.");
+            Assert.That(renderer.Drawings, Is.EqualTo(drawings), "Only moved.");
+
+            _stage.Parts.Update(telop.WithText(string.Concat(Enumerable.Repeat("あ", 90))));
+            yield return Frames(4);
+            Color32[] pixels = Read();
+            double[] rows = Enumerable.Range(0, pixels.Length).Where(i => White(pixels[i])).Select(i => At(i).Y).ToArray();
+            Assert.That(rows.Max() - rows.Min(), Is.LessThan(0.09), "One line.");
+            for (int i = 0; i < 12; i++)
+            {
+                renderer.Flow(500);
+                yield return Frames(1);
+                Assert.That(Count(Read(), White), Is.GreaterThan(300), "A long text leaves no empty moment.");
+            }
+        }
+
+        private static double LeftmostWhite(Color32[] pixels)
+        {
+            return Enumerable.Range(0, pixels.Length).Where(i => White(pixels[i])).Select(i => At(i).X).DefaultIfEmpty(1).Min();
+        }
+
+        [UnityTest]
         public IEnumerator TheEarlierDrawing_ShowsUntilTheNewSizeIsReady()
         {
             StreamPart telop = _stage.Parts.Add(new StreamPart(null, StreamPartKind.Telop, text: "ABC")).Value;

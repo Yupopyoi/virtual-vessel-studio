@@ -110,6 +110,85 @@ namespace VirtualVessel.UI.Tests
         }
 
         [UnityTest]
+        public IEnumerator TheSwatch_OpensAPicker_ThatSetsTheChosenColor()
+        {
+            Press(Card.AddClock);
+            yield return null;
+            ColorSwatchButton swatch = Card.Colors.Swatch;
+            Press(swatch);
+            yield return null;
+            yield return null;
+            ColorPicker picker = swatch.Picker;
+            Assert.That(picker, Is.Not.Null);
+            Rect window = picker.parent.worldBound;
+            Assert.That(picker.worldBound.xMin >= window.xMin && picker.worldBound.xMax <= window.xMax && picker.worldBound.yMin >= window.yMin && picker.worldBound.yMax <= window.yMax, Is.True, "Inside the window.");
+            Assert.That(picker.Presets.Select(preset => preset.worldBound.yMin).Distinct().Count(), Is.EqualTo(3), "Three rows of eight.");
+
+            Press(picker.Presets[16]);
+            Assert.That(Card.Selected.Colors.Background, Is.EqualTo("#E5395B"));
+            Assert.That(swatch.Picker, Is.SameAs(picker), "It stays open to try another.");
+
+            // Down to black and up again: the hue stays, though black has none.
+            Drag(picker.Area, new Vector2(1f, 1f));
+            Assert.That(Card.Selected.Colors.Background, Is.EqualTo("#000000"));
+            Drag(picker.Area, new Vector2(1f, 0f));
+            Color.RGBToHSV(swatch.style.backgroundColor.value, out float hue, out float saturation, out float value);
+            Assert.That(hue, Is.EqualTo(349f / 360f).Within(0.01f));
+            Assert.That((saturation, value), Is.EqualTo((1f, 1f)));
+            Drag(picker.Hue, new Vector2(1f / 3f, 0.5f));
+            Assert.That(Card.Selected.Colors.Background, Does.Match("^#0[0-3]FF0[0-3]$"), "Green.");
+
+            Card.Colors.Target.value = 1;
+            Press(picker.Presets[0]);
+            Assert.That((Card.Selected.Colors.Text, Card.Selected.Colors.Accent), Is.EqualTo(("#FFFFFF", (string)null)), "The one chosen beside it.");
+
+            Press(swatch);
+            Assert.That(swatch.Picker, Is.Null);
+            Assert.That(picker.panel, Is.Null);
+        }
+
+        [Test]
+        public void ThePicker_OpensBelow_OrAboveWithoutRoom_AlwaysInside()
+        {
+            var window = new Rect(0, 0, 1000, 600);
+            var size = new Vector2(260, 280);
+            Assert.That(ColorPicker.Place(new Rect(100, 100, 32, 32), size, window, 8), Is.EqualTo(new Vector2(100, 140)));
+            Assert.That(ColorPicker.Place(new Rect(900, 500, 32, 32), size, window, 8), Is.EqualTo(new Vector2(732, 212)));
+            Assert.That(ColorPicker.Place(new Rect(100, 270, 32, 32), size, window, 8), Is.EqualTo(new Vector2(100, 310)));
+            Assert.That(ColorPicker.Place(new Rect(100, 150, 32, 32), new Vector2(260, 500), window, 8), Is.EqualTo(new Vector2(100, 92)));
+        }
+
+        private static void Drag(VisualElement surface, Vector2 to)
+        {
+            Vector2 position = surface.LocalToWorld(Vector2.Scale(to, surface.contentRect.size));
+            foreach (EventType type in new[] { EventType.MouseDown, EventType.MouseUp })
+            {
+                var system = new Event { type = type, mousePosition = position, button = 0 };
+                using EventBase evt = type == EventType.MouseDown ? PointerDownEvent.GetPooled(system) : (EventBase)PointerUpEvent.GetPooled(system);
+                evt.target = surface;
+                surface.SendEvent(evt);
+            }
+        }
+
+        [UnityTest]
+        public IEnumerator ATelop_CanFlow_AtASpeed()
+        {
+            Press(Card.AddTelop);
+            yield return null;
+            Assert.That((Shown(Card.TextModeChoice), Card.TextModeChoice.value, Shown(Card.FlowSpeed)), Is.EqualTo((true, "lines", false)));
+            Card.TextModeChoice.value = "flow";
+            yield return null;
+            Assert.That(Shown(Card.FlowSpeed), Is.True);
+            Card.FlowSpeed.value = 200f;
+            StreamPart part = _parts.Parts.Value.Single();
+            Assert.That((part.TextMode, part.FlowSpeed), Is.EqualTo((PartTextMode.Flow, 200)));
+
+            Press(Card.AddClock);
+            yield return null;
+            Assert.That((Shown(Card.TextModeChoice), Shown(Card.FlowSpeed)), Is.EqualTo((false, false)));
+        }
+
+        [UnityTest]
         public IEnumerator Colors_AreSetOneAtATime_AndGoBackToTheDesigns()
         {
             Press(Card.AddClock);

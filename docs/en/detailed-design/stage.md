@@ -129,7 +129,7 @@ public interface IStageBackdrop   // From the main thread
 - The composition passes `Screens` to the UI. The UI sees only `IFrameSource`.
 - The composition passes `SpawnPoints.Default` to Avatar as part of `AvatarPlacement` (Avatar detailed design 3).
 - The composition passes `StageService` to the UI as `IStageLighting`. The lighting Card on the settings screen's stage page changes it (UI `setup.md` 15).
-- The composition passes `Backdrop` to the UI. The backdrop Card on the stage page changes it (UI `setup.md` 20).
+- The composition passes `Backdrop` to the UI. The backdrop Card on the stream screen editor changes it (UI `setup.md` 20).
 
 ---
 

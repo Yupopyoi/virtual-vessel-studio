@@ -18,6 +18,13 @@ namespace VirtualVessel.Stage
 
         public const int MaxNameLength = 50;
 
+        public const int MinFlowSpeed = 20;
+
+        public const int MaxFlowSpeed = 400;
+
+        /// <summary>About three characters of a built-in telop a second: slow enough to read.</summary>
+        public const int DefaultFlowSpeed = 120;
+
         /// <summary>The folder in the project's folder that keeps the copies of the picture parts' files.</summary>
         public const string PictureFolder = "PartPictures";
 
@@ -64,6 +71,8 @@ namespace VirtualVessel.Stage
             }
 
             return Normalized(new StreamPart(saved.Id, kind.Value, saved.DesignId, saved.Name, saved.Text, saved.Weekday == "en" ? PartWeekday.English : PartWeekday.Japanese)
+                .WithTextMode(saved.TextMode == "flow" ? PartTextMode.Flow : PartTextMode.Lines)
+                .WithFlowSpeed(saved.FlowSpeed ?? DefaultFlowSpeed)
                 .WithColors(new PartColors(saved.BackgroundColor, saved.BackgroundOpacity, saved.TextColor, saved.AccentColor))
                 .WithPicture(saved.Picture));
         }
@@ -95,6 +104,8 @@ namespace VirtualVessel.Stage
             entry.DesignId = part.DesignId;
             entry.Text = part.Text;
             entry.Weekday = part.Weekday == PartWeekday.English ? "en" : "ja";
+            entry.TextMode = part.TextMode == PartTextMode.Flow ? "flow" : "lines";
+            entry.FlowSpeed = part.FlowSpeed;
             entry.BackgroundColor = part.Colors.Background;
             entry.BackgroundOpacity = part.Colors.BackgroundOpacity;
             entry.TextColor = part.Colors.Text;

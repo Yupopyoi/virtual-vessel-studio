@@ -40,7 +40,7 @@ namespace VirtualVessel.UI.Tests
             _host.AddComponent<UIDocument>();
             _root = _host.AddComponent<UiRoot>();
             _root.SetAssets(UnityEditor.AssetDatabase.LoadAssetAtPath<UiAssets>("Assets/VirtualVessel/UI/UiAssets.asset"));
-            _root.Build(new UiRootContext(_directory, new StopwatchMonotonicClock(), new UtcSystemClock(), null, null, false, screens: new ScreenServices { StreamPreview = new LiveSetupPanelTests.BlankPreview(), FrameSources = new IFrameSource[] { _avatar }, StreamParts = new FakeStreamParts() }));
+            _root.Build(new UiRootContext(_directory, new StopwatchMonotonicClock(), new UtcSystemClock(), null, null, false, screens: new ScreenServices { StreamPreview = new LiveSetupPanelTests.BlankPreview(), FrameSources = new IFrameSource[] { _avatar }, StreamParts = new FakeStreamParts(), Backdrop = new BackdropCardTests.FakeBackdrop(BackdropRules.WithFile(null, BackdropKind.Image, "image-1.png", "a-long-name-of-a-picture-of-the-sea.png")) }));
             _root.Settings.SetLanguage("ja");
             _root.Panel.scaleMode = PanelScaleMode.ConstantPixelSize;
             _root.Panel.scale = 1f;
@@ -99,6 +99,22 @@ namespace VirtualVessel.UI.Tests
             Assert.That(Editor.Placement.Preview.worldBound, Is.EqualTo(preview), "The preview stays.");
             Assert.That(Editor.UndoButton.worldBound.yMax, Is.LessThan(height), "With what is under it.");
             Assert.That(Editor.Parts.RemoveButton.worldBound.yMax, Is.LessThan(height), "The last control can be reached.");
+        }
+
+        [UnityTest]
+        public IEnumerator TheBackdrop_FitsTheColumn_ApartFromItsNeighbors()
+        {
+            Resize(1536, 900);
+            yield return null;
+            yield return null;
+            var card = Editor.Q<BackdropCard>();
+            float right = card.worldBound.xMax;
+            foreach (VisualElement control in new VisualElement[] { card.Kind, card.ImageFile, card.ChooseImage, card.RemoveImage })
+            {
+                Assert.That(control.worldBound.xMax, Is.LessThan(right), control.GetType().Name);
+            }
+
+            Assert.That(card.worldBound.yMin, Is.GreaterThan(card.parent[0].worldBound.yMax + 8f), "Room above it.");
         }
 
         [UnityTest]

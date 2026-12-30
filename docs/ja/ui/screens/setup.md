@@ -19,7 +19,7 @@ Cardを主題ごとのページに分け、画面の上のTab（`components.md` 
 | 映像 | `setup.page.video` | 映像の取り込み（ゲーム画面、サブモニター） |
 | 音声 | `setup.page.audio` | 音声（11章。音声を使えないときは「音声は使えません。」の一文）、BGM、効果音（14章）、声の変換（13章） |
 | アバター | `setup.page.avatar` | 自分の3つのTab（下） |
-| ステージ | `setup.page.stage` | 照明（15章。Stageを使えないときは一文`setup.lighting.unavailable`「照明は使用できません。」/ "Lighting is not available."（下書き））。アバターのページから移した（利用者の要望、2026-12-29）。背景（20章。Stageを使えないときは一文`setup.backdrop.unavailable`） |
+| ステージ | `setup.page.stage` | 照明（15章。Stageを使えないときは一文`setup.lighting.unavailable`「照明は使用できません。」/ "Lighting is not available."（下書き））。アバターのページから移した（利用者の要望、2026-12-29）。背景は配信画面編集で変える（20章） |
 | 配信・録画 | `setup.page.output` | 描画（18章）、録画（10章。録画を使えないときは「録画は使えません。」の一文）、配信（12章） |
 | アプリ | `setup.page.app` | アプリの設定、クレジットとライセンス（8章） |
 
@@ -665,6 +665,7 @@ BGMのCardの一覧と「ファイルを追加…」の下に、区切りの線�
 | `setup.lighting.temperature` | 色温度 | Color temperature |
 | `setup.lighting.temperature.help` | 白い光の色合いです。小さくするほど暖かい色（電球の色）に、大きくするほど冷たい色になります。6500 Kが昼の光です。 | The shade of the white light. Lower is warmer, like a light bulb; higher is cooler. 6500 K is daylight. |
 | `setup.lighting.white-only` | 色が「白」のときに使います。 | Used when the color is White. |
+| `color.pick.tip` | 色の一覧と、鮮やかさ、明るさ、色合いから選びます | Choose from a set of colors, or by how vivid and bright it is and its hue |
 | `color.code` | カラーコード | Color code |
 | `color.code.help` | 色を「#FF88CC」のような形で入力します。 | Enter the color like "#FF88CC". |
 | `color.code.invalid` | 「#」と6桁の英数字（0〜9、A〜F）で入力してください。 | Enter # and six characters from 0–9 and A–F. |
@@ -734,7 +735,7 @@ BGMのCardの一覧と「ファイルを追加…」の下に、区切りの線�
 | 1 アバター | `QuickAvatarCard`（16.2） | 要る | アバターの状態。アバターのCard（5.1）と同じ |
 | 2 動かし方 | `QuickMotionCard`（16.3） | 要る | おまかせ：Success「おまかせ」。トラッキング：トラッキングの状態。トラッキングのCard（4.1）と同じ |
 | 3 映像の取り込み（ゲーム画面） | `QuickCaptureCard`（16.4） | 要らない（任意） | 取り込みの状態。取り込みのCard（6章）と同じ |
-| 4 背景 | ステージのページの背景のCard（`BackdropCard`、20章。16.10） | 要らない（任意） | なし |
+| 4 背景 | 配信画面編集の背景のCard（`BackdropCard`、20章。16.10） | 要らない（任意） | なし |
 | 5 マイク | `QuickMicrophoneCard`（16.5） | なくても配信できる（推奨） | マイクの状態。音声のCard（11章）と同じ |
 | 6 BGM | 音声のページのBGMのCard（`AudioClipCard`、14章。16.9） | 要らない（任意） | なし |
 | 7 配信 | `QuickStreamingCard`（16.6） | 要る | キーを登録済みで、他のサーバーならURLがRTMPのURLのときSuccess「設定済み」。そうでなければWarning「キー未登録」か「URL未設定」 |
@@ -846,7 +847,7 @@ BGMのCardの一覧と「ファイルを追加…」の下に、区切りの線�
 
 ### 16.10 手順「背景」
 
-ステージのページの背景のCard（20章、`BackdropCard`）をそのまま、映像の取り込み（ゲーム画面）の次に置く。配信に映るものを先にまとめるため（利用者の要望、2026-12-30）。どちらで変えても両方に出る（同じ背景の状態）。既定の背景のまま配信できるため任意（16.1）。背景を使えるときだけ出す。
+配信画面編集の背景のCard（20章、`BackdropCard`）をそのまま、映像の取り込み（ゲーム画面）の次に置く。配信に映るものを先にまとめるため（利用者の要望、2026-12-30）。どちらで変えても両方に出る（同じ背景の状態）。既定の背景のまま配信できるため任意（16.1）。背景を使えるときだけ出す。
 
 ## 17. おまかせモーションのCard
 
@@ -898,7 +899,7 @@ BGMのCardの一覧と「ファイルを追加…」の下に、区切りの線�
 
 ## 20. 背景のCard
 
-アバターの後ろの背景を選ぶ（Stage詳細設計7.5、利用者の要望、2026-12-30）。ステージのページの照明の上に置く（利用者の指示、2026-12-30）。Stageがないときは、Cardの代わりに「背景は使用できません。」の一文を置く。文言は下書きで、利用者の校正を待つ。
+アバターの後ろの背景を選ぶ（Stage詳細設計7.5、利用者の要望、2026-12-30）。配信を見ながら変えられるよう、配信画面編集の右の列に置く（`stream-screen.md` 2章。利用者の要望、2026-12-30。最初はステージのページに置いた）。Stageがないときは出さない。文言は下書きで、利用者の校正を待つ。
 
 | 行 | 部品 | 内容 |
 |---|---|---|
@@ -909,7 +910,7 @@ BGMのCardの一覧と「ファイルを追加…」の下に、区切りの線�
 | 動画ファイル | 同上 | 種類が動画のときだけ出す |
 | 問題 | Status Chip（Error：形のIconと文） | 表示できないとき（読めない、大きすぎる、保存できない）だけ出す。色だけで伝えない |
 
-- SelectとButtonは1行に置く。この行の操作部品は480pxまで使い、長いファイル名は数文字だけを次の行に回さず、末尾を「…」で省略する（`BackdropCard.FileRowClass`、利用者の指摘、2026-12-30）。
+- SelectとButtonは1行に置く。この行の操作部品は480pxまで使い、長いファイル名は数文字だけを次の行に回さず、末尾を「…」で省略する。配信画面編集の右の列では幅が足りないので、Selectの下にButtonを並べる（`BackdropCard.FileRowClass`、利用者の指摘、2026-12-30）。
 - ファイルの複製の間（動画は数秒かかることがある）は、種類、サンプル、加えたファイルのSelect、「追加」、「削除」を操作できなくする。
 - ファイルを選ぶ画面がないとき（テスト等）は、「追加」を無効にする。
 - 最初のデモの「標準」「動く背景」は、それぞれ画像サンプル、動画サンプルとして読む（Stage詳細設計6.3）。
@@ -919,7 +920,6 @@ BGMのCardの一覧と「ファイルを追加…」の下に、区切りの線�
 | Key | 日本語 | 英語 |
 |---|---|---|
 | `setup.backdrop.title` | 背景 | Backdrop |
-| `setup.backdrop.unavailable` | 背景は使用できません。 | The backdrop is not available. |
 | `setup.backdrop.kind` | 背景の種類 | Backdrop |
 | `setup.backdrop.kind.help` | アバターの後ろに表示するものです。サンプルはアプリに入っている背景です。画像と動画は、選んだファイルのコピーをプロジェクトに保存するので、元のファイルを移動しても表示されます。 | What is shown behind the avatar. Samples come with the app. For a picture or a video, a copy of the chosen file is kept in the project, so it still shows after the original file is moved. |
 | `setup.backdrop.kind.image-sample` | 画像サンプル | Sample picture |

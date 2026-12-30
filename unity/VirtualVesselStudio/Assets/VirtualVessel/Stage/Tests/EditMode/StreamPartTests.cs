@@ -426,6 +426,27 @@ namespace VirtualVessel.Stage.Tests
         }
 
         [Test]
+        public void AFlowingText_IsOneLine_AndComesAgain()
+        {
+            Assert.That(PartContent.OneLine("one\r\ntwo\n\nthree"), Is.EqualTo("one\u3000two\u3000three"));
+            Assert.That(PartContent.FlowPeriod(1000, 300, 80), Is.EqualTo(1080), "A long text follows itself after the gap.");
+            Assert.That(PartContent.FlowPeriod(100, 300, 80), Is.EqualTo(300), "A short one never shows twice.");
+            Assert.That(PartContent.FlowOffset(290, 20, 300), Is.EqualTo(10).Within(1e-9));
+            Assert.That(PartContent.FlowOffset(5, 20, 0), Is.Zero);
+        }
+
+        [Test]
+        public void HowATextShows_IsSaved_WithinTheSpeeds()
+        {
+            StreamPart part = new StreamPart("part-1", StreamPartKind.Telop, text: "a").WithTextMode(PartTextMode.Flow).WithFlowSpeed(9999);
+            Assert.That(part.FlowSpeed, Is.EqualTo(StreamPartRules.MaxFlowSpeed));
+            Assert.That(StreamPartRules.ToParts(StreamPartRules.With(new StreamPartsSettings(), part)).Single(), Is.EqualTo(part));
+
+            StreamPart earlier = StreamPartRules.ToPart(new StreamPartSettings { Id = "part-2", Kind = "telop" });
+            Assert.That((earlier.TextMode, earlier.FlowSpeed), Is.EqualTo((PartTextMode.Lines, StreamPartRules.DefaultFlowSpeed)), "A file without them.");
+        }
+
+        [Test]
         public async Task WhatIsNoPicture_IsRefused_AndLeavesNoCopy()
         {
             using StageService stage = Start();

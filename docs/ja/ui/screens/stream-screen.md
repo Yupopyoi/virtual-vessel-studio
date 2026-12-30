@@ -23,7 +23,8 @@
 | 元に戻す、やり直す | Button（3.1）2つ | プレビューの下。戻せる変更がないときは押せない。`Ctrl+Z`と`Ctrl+Y`でもできることをTooltipに示す |
 | 操作の説明 | 文 | ライブ画面と同じ（`live.hint`） |
 | 重なり順 | Layer List（3.20）をCardに入れる | 右の列。ライブ画面と同じで、目のButtonで表示と非表示を切り替える |
-| 配信用の部品 | Card。`StreamPartsCard` | 右の列、重なり順の下。部品の追加と、選んだ部品の設定（4章） |
+| 背景 | Card。`BackdropCard`（`setup.md` 20章） | 右の列、重なり順の下。配信を見ながら背景を変える（利用者の要望、2026-12-30） |
+| 配信用の部品 | Card。`StreamPartsCard` | 右の列、背景の下。部品の追加と、選んだ部品の設定（4章） |
 
 - 中身の幅は最大1520px。右の列は幅320px。全体が880pxより狭いときは、右の列をプレビューの下へ回し、どちらも幅いっぱいに広げる。
 - 画面全体はスクロールせず、右の列だけをスクロールする。配信画面を見ながら設定を変えられるようにするためである（利用者の要望、2026-12-30）。窓が低いときは、プレビューを縮めて収める。右の列を下へ回したときは、画面全体をスクロールする。
@@ -46,6 +47,8 @@
 | 画像を追加できない理由 | Status Chip（3.13）のエラー | ボタンの下。次に画像を追加できるまで出す |
 | 名前 | Text Field（3.7） | 重なり順の一覧に出る。空なら種類の名前を出す |
 | 表示する文字 | Text Field（3.7）、複数行 | テロップのみ。入力するそばから配信に映る。500文字まで |
+| 文字の出し方 | Dropdown（3.6） | テロップのみ。「複数行ですべて表示」と「1行で流す」（配信用の部品詳細設計3.5） |
+| 流れる速さ | Slider（3.8） | 1行で流すときだけ出す。20〜400 px/s、10刻み |
 | デザイン | Dropdown（3.6） | その種類のデザインだけを並べる。画像にはない |
 | 曜日の書き方 | Dropdown（3.6） | 時計のみ。追加したときの値は、アプリの言語に合わせる |
 | 色 | 4.1 | 画像にはない |
@@ -61,7 +64,7 @@
 
 | 部分 | 部品 | 内容 |
 |---|---|---|
-| どの色か | Segmented（3.18）と、その横の色の見本 | 背景、文字、アクセント。下の操作は、選んだ色を変える |
+| どの色か | Segmented（3.18）と、その横の色の見本（Color Picker、3.30） | 背景、文字、アクセント。下の操作は、選んだ色を変える。色の見本を押すと、色を選ぶパレットが開く（利用者の要望、2026-12-30） |
 | 背景の濃さ | Slider（3.8） | 背景を選んでいるときだけ出す。0〜100% |
 | カラーコード、色の指定、3つのSlider | `ColorInput`。照明のCard（`setup.md` 15章）と共通 | 決めていない色は、デザインの色を出す |
 | デザインの色に戻す | Button（3.1） | ここで決めた色と濃さをすべて外す。何も決めていなければ無効 |
@@ -114,6 +117,10 @@
 | `stream.parts.text` | 表示する文字 | Text to show |
 | `stream.parts.text.tip` | 入力した文字は、すぐに配信へ映ります。長い文字は、枠に収まるように小さくなります | What you type is on the stream at once. Long text gets smaller to fit its box |
 | `stream.parts.text.sample` | ここに文字を入力 | Type your text here |
+| `stream.parts.text-mode` | 文字の出し方 | How the text shows |
+| `stream.parts.text-mode.lines` | 複数行ですべて表示 | All of it, on several lines |
+| `stream.parts.text-mode.flow` | 1行で流す | Flowing on one line |
+| `stream.parts.flow-speed` | 流れる速さ | Flow speed |
 | `stream.parts.weekday` | 曜日の書き方 | Day of the week |
 | `stream.parts.weekday.ja` | 日本語（木） | Japanese (木) |
 | `stream.parts.weekday.en` | 英語（Thu） | English (Thu) |

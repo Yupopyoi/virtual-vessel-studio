@@ -25,6 +25,16 @@ namespace VirtualVessel.Stage
         English,
     }
 
+    /// <summary>How a telop shows a text longer than its box.</summary>
+    public enum PartTextMode
+    {
+        /// <summary>All of it at once, on as many lines as it takes, smaller when needed.</summary>
+        Lines,
+
+        /// <summary>On one line that keeps its size and moves from right to left, again and again.</summary>
+        Flow,
+    }
+
     /// <summary>One part laid over the stream video. Immutable; where it is on the stream is its frame's.</summary>
     public sealed class StreamPart : IEquatable<StreamPart>
     {
@@ -54,6 +64,12 @@ namespace VirtualVessel.Stage
 
         public PartWeekday Weekday { get; private set; }
 
+        /// <summary>For telops.</summary>
+        public PartTextMode TextMode { get; private set; }
+
+        /// <summary>How fast a flowing text moves, in the design's pixels a second.</summary>
+        public int FlowSpeed { get; private set; } = StreamPartRules.DefaultFlowSpeed;
+
         /// <summary>The user's colors; those not set are the design's.</summary>
         public PartColors Colors { get; private set; } = PartColors.None;
 
@@ -70,13 +86,17 @@ namespace VirtualVessel.Stage
 
         public StreamPart WithWeekday(PartWeekday weekday) => With(part => part.Weekday = weekday);
 
+        public StreamPart WithTextMode(PartTextMode mode) => With(part => part.TextMode = mode);
+
+        public StreamPart WithFlowSpeed(int speed) => With(part => part.FlowSpeed = Math.Max(StreamPartRules.MinFlowSpeed, Math.Min(StreamPartRules.MaxFlowSpeed, speed)));
+
         public StreamPart WithColors(PartColors colors) => With(part => part.Colors = colors ?? PartColors.None);
 
         public StreamPart WithPicture(string picture) => With(part => part.Picture = picture);
 
         public bool Equals(StreamPart other)
         {
-            return other != null && Id == other.Id && Kind == other.Kind && DesignId == other.DesignId && Name == other.Name && Text == other.Text && Weekday == other.Weekday && Colors.Equals(other.Colors) && Picture == other.Picture;
+            return other != null && Id == other.Id && Kind == other.Kind && DesignId == other.DesignId && Name == other.Name && Text == other.Text && Weekday == other.Weekday && TextMode == other.TextMode && FlowSpeed == other.FlowSpeed && Colors.Equals(other.Colors) && Picture == other.Picture;
         }
 
         public override bool Equals(object obj)
@@ -86,7 +106,7 @@ namespace VirtualVessel.Stage
 
         public override int GetHashCode()
         {
-            return HashCode.Combine(Id, Kind, DesignId, Name, Text, Weekday, Colors, Picture);
+            return HashCode.Combine(Id, Kind, DesignId, Name, Text, (Weekday, TextMode, FlowSpeed), Colors, Picture);
         }
 
         // Changes the copy only, before anyone else has it.

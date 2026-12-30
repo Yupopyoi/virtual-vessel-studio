@@ -42,8 +42,8 @@ namespace VirtualVessel.UI.Screens
             AddToClassList(UssClass);
             Target = Ui.Segmented(PartColorsStrings.Background, PartColorsStrings.Text, PartColorsStrings.Accent);
             Target.RegisterValueChangedCallback(_ => Refresh());
-            Swatch = new VisualElement { pickingMode = PickingMode.Ignore };
-            Swatch.AddToClassList(LightingCard.SwatchClass);
+            Swatch = new ColorSwatchButton();
+            Swatch.Changed += code => Changed?.Invoke(With(_own, Target.value, code));
             var target = new VisualElement();
             target.AddToClassList(TargetClass);
             target.Add(Swatch);
@@ -76,7 +76,8 @@ namespace VirtualVessel.UI.Screens
         /// <summary>Which color the controls change: the background, the text, or the accent.</summary>
         public Segmented Target { get; }
 
-        public VisualElement Swatch { get; }
+        /// <summary>The color; pressing it opens the color picker.</summary>
+        public ColorSwatchButton Swatch { get; }
 
         public ColorInput Input { get; }
 
@@ -118,7 +119,7 @@ namespace VirtualVessel.UI.Screens
         {
             PartColors shown = _own.Or(_design);
             Color color = StageLightColors.TryParse(CodeOf(shown, Target.value), out Color parsed) ? parsed : Color.white;
-            Swatch.style.backgroundColor = color;
+            Swatch.Show(color);
             Input.Show(color);
             Opacity.SetValueWithoutNotify(shown.BackgroundOpacity ?? PartColors.MaxOpacity);
             Opacity.style.display = Target.value == BackgroundTarget ? DisplayStyle.Flex : DisplayStyle.None;

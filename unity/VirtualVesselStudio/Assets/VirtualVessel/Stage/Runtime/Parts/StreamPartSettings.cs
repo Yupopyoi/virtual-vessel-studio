@@ -37,6 +37,12 @@ namespace VirtualVessel.Stage
 
         public string Weekday { get; set; }
 
+        /// <summary><c>lines</c> or <c>flow</c>; null as <c>lines</c>.</summary>
+        public string TextMode { get; set; }
+
+        /// <summary>In the design's pixels a second; null for the usual speed.</summary>
+        public int? FlowSpeed { get; set; }
+
         /// <summary>The user's colors as <c>#RRGGBB</c>; null for the design's.</summary>
         public string BackgroundColor { get; set; }
 

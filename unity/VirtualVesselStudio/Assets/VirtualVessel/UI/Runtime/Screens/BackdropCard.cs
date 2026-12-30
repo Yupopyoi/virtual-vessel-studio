@@ -18,7 +18,6 @@ namespace VirtualVessel.UI.Screens
     public static class BackdropStrings
     {
         public const string Title = "setup.backdrop.title";
-        public const string Unavailable = "setup.backdrop.unavailable";
         public const string Kind = "setup.backdrop.kind";
         public const string KindHelp = "setup.backdrop.kind.help";
         public const string KindImageSample = "setup.backdrop.kind.image-sample";

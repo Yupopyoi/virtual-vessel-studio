@@ -58,6 +58,7 @@ namespace VirtualVessel.Stage
         private readonly StreamPartInputs _inputs;
         private readonly IStreamOutput _output;
         private readonly IPartPlacements _placements;
+        private readonly IMonotonicClock _clock;
         private readonly ILog _log;
         private readonly Mesh _mesh;
         private readonly Shader _shader;
@@ -71,6 +72,7 @@ namespace VirtualVessel.Stage
         private readonly List<StreamPartScreen> _shown = new List<StreamPartScreen>();
         private StreamPartsSettings _settings;
         private (long Second, long Elapsed, bool Live) _drawnFor = (-1, -1, false);
+        private long _lastTick;
         private bool _disposed;
 
         public StreamPartService(StreamPartInputs inputs, IStreamOutput output, IPartPlacements placements, string projectDirectory, IMonotonicClock clock, Mesh mesh, ILog log)
@@ -78,6 +80,8 @@ namespace VirtualVessel.Stage
             _inputs = inputs;
             _output = output;
             _placements = placements;
+            _clock = clock;
+            _lastTick = clock.GetTimestamp();
             _mesh = mesh;
             _log = log;
             _shader = Load<Shader>(ShaderPath);
@@ -256,10 +260,13 @@ namespace VirtualVessel.Stage
             return CrudResult.Success;
         }
 
-        /// <summary>Once a frame: draws the parts whose look changed.</summary>
+        /// <summary>Once a frame: draws the parts whose look changed, and moves the flowing texts.</summary>
         public void Tick()
         {
             _saves.Tick();
+            long tick = _clock.GetTimestamp();
+            double seconds = _clock.GetElapsed(_lastTick, tick).TotalSeconds;
+            _lastTick = tick;
             if (_shown.Count == 0)
             {
                 return;
@@ -273,7 +280,7 @@ namespace VirtualVessel.Stage
             DateTime local = changed ? now.LocalDateTime : default;
             foreach (StreamPartScreen screen in _shown)
             {
-                screen.Tick();
+                screen.Tick(seconds);
                 if (changed && !screen.Refresh(local, live))
                 {
                     _log?.Warning($"The texture of the stream part {screen.Id} could not be made; it keeps its earlier look.");

@@ -35,6 +35,10 @@ namespace VirtualVessel.UI.Screens
         public const string Text = "stream.parts.text";
         public const string TextTip = "stream.parts.text.tip";
         public const string TextSample = "stream.parts.text.sample";
+        public const string TextMode = "stream.parts.text-mode";
+        public const string TextModeLines = "stream.parts.text-mode.lines";
+        public const string TextModeFlow = "stream.parts.text-mode.flow";
+        public const string FlowSpeed = "stream.parts.flow-speed";
         public const string Weekday = "stream.parts.weekday";
         public const string WeekdayJapanese = "stream.parts.weekday.ja";
         public const string WeekdayEnglish = "stream.parts.weekday.en";
@@ -66,6 +70,8 @@ namespace VirtualVessel.UI.Screens
 
         private const string Japanese = "ja";
         private const string English = "en";
+        private const string Lines = "lines";
+        private const string Flow = "flow";
 
         private readonly IStreamParts _parts;
         private readonly FrameCanvas _canvas;
@@ -124,6 +130,14 @@ namespace VirtualVessel.UI.Screens
             TextInput.MaxLength = StreamPartRules.MaxTextLength;
             TextInput.RegisterValueChangedCallback(evt => Change(part => part.WithText(evt.newValue)));
             _settings.Add(TextInput);
+            TextModeChoice = Ui.Select(StreamPartsStrings.TextMode);
+            TextModeChoice.SetChoices(new[] { SelectChoice.FromKey(Lines, StreamPartsStrings.TextModeLines), SelectChoice.FromKey(Flow, StreamPartsStrings.TextModeFlow) });
+            TextModeChoice.RegisterValueChangedCallback(evt => Change(part => part.WithTextMode(evt.newValue == Flow ? PartTextMode.Flow : PartTextMode.Lines)));
+            _settings.Add(TextModeChoice);
+            FlowSpeed = Ui.Slider(StreamPartsStrings.FlowSpeed, StreamPartRules.MinFlowSpeed, StreamPartRules.MaxFlowSpeed, "px/s");
+            FlowSpeed.Step = 10f;
+            FlowSpeed.RegisterValueChangedCallback(evt => Change(part => part.WithFlowSpeed(UnityEngine.Mathf.RoundToInt(evt.newValue))));
+            _settings.Add(FlowSpeed);
             DesignChoice = Ui.Select(StreamPartsStrings.Design);
             DesignChoice.RegisterValueChangedCallback(evt => Change(part => part.WithDesign(evt.newValue)));
             _settings.Add(DesignChoice);
@@ -160,6 +174,12 @@ namespace VirtualVessel.UI.Screens
         public TextInput NameInput { get; }
 
         public TextInput TextInput { get; }
+
+        /// <summary>Whether a telop takes several lines or flows on one.</summary>
+        public SelectField TextModeChoice { get; }
+
+        /// <summary>Shown while the telop flows.</summary>
+        public ValueSlider FlowSpeed { get; }
 
         public SelectField DesignChoice { get; }
 
@@ -307,7 +327,12 @@ namespace VirtualVessel.UI.Screens
             Shown(DesignChoice, designed);
             Shown(Colors, designed);
             Colors.Show(part.Colors, _parts.Designs.FirstOrDefault(design => design.Id == DesignChoice.value).Colors ?? PartColors.None);
-            Shown(TextInput, part.Kind == StreamPartKind.Telop);
+            bool telop = part.Kind == StreamPartKind.Telop;
+            Shown(TextInput, telop);
+            TextModeChoice.SetValueWithoutNotify(part.TextMode == PartTextMode.Flow ? Flow : Lines);
+            FlowSpeed.SetValueWithoutNotify(part.FlowSpeed);
+            Shown(TextModeChoice, telop);
+            Shown(FlowSpeed, telop && part.TextMode == PartTextMode.Flow);
             Shown(WeekdayChoice, part.Kind == StreamPartKind.Clock);
         }
 

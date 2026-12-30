@@ -36,6 +36,8 @@ Status: built up to step 2 of chapter 11. The design editor (chapter 7) and the 
 | `designId` | The design's id |
 | `text` | The telop's text (up to 500 characters) |
 | `weekday` | How the weekday is written: `ja` (木), `en` (Thu) |
+| `textMode` | How a telop's text shows: `lines` (several lines, the default) or `flow` (flowing on one line) (3.5) |
+| `flowSpeed` | How fast it flows: 20 to 400 of the design's pixels a second (120 by default) |
 | `backgroundColor`, `textColor`, `accentColor` | The user's colors (`#RRGGBB`). Without one, the design's (3.4) |
 | `backgroundOpacity` | The background's opacity (0 to 100%). Without it, the design's |
 | `picture` | A picture part's copy, by its file name (3.3) |
@@ -74,6 +76,13 @@ A tree of nested elements. A design has at most 64 elements, 8 levels, and 256 K
 - The accent is the color of the LIVE sign and of a telop's line. When it is changed, the text on it (`on-accent`) becomes black or white, whichever reads better (WCAG 2 contrast ratio).
 - The user's colors stay when another design is chosen. "Use the design's colors" takes them all away.
 
+### 3.5 How a Telop's Text Shows
+
+- "Several lines" shows the whole text at once: it wraps, and gets smaller when it does not fit (`fit` in 3.2).
+- "Flowing on one line" keeps the design's text size on one line and moves it from right to left without end (the user's request, 2026-12-30). A line break becomes a full-width space. Spaces the user put in stay.
+- Only a design's `fit` texts flow: they are where the user's text of any length goes.
+- It starts with the beginning of the text in view. After the end, a gap of twice the letters' height, and the beginning follows. For a short text the gap is as wide as its room, so that it never shows twice side by side.
+
 ## 4. Saving
 
 - Parts: `stream-parts.json` in the project's folder (with `schemaVersion`, `ConfigFileStore`). The parts are a list, not keyed by id: `ConfigFileStore` takes a field that is gone for an unknown one and writes it back, so a deleted part would return. Parts of an unknown kind and unknown fields are not shown but kept.
@@ -91,6 +100,7 @@ A tree of nested elements. A design has at most 64 elements, 8 levels, and 256 K
 - The target's size is the design's size times its scale on the stream screen, so that text stays sharp when enlarged. While being resized it is not remade; it is remade once the size is confirmed. The long side is at most 2048 px.
 - A part is drawn again only when its strings differ from before: once a second for a clock design with seconds, once a minute for one without.
 - The panel stays while the part shows, and when only texts change, only they are replaced. Making the panel for each drawing took up to about 15 ms in that frame, leaving it about 5 ms (three parts, 1080p, about 3 ms for a frame that does not draw, 2026-12-30).
+- A flowing text is two copies of the same text, whose positions alone move each frame (`FlowingText`): the text is not laid out again and no target is made again.
 - When the size changes, the part is drawn into a new target and its earlier picture shows until that is ready.
 - A hidden part is not drawn, and its panel is taken away.
 

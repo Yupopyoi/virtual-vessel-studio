@@ -23,7 +23,8 @@ namespace VirtualVessel.Stage
         private RenderTexture _shown;
         private RenderTexture _target;
         private int _framesLeft;
-        private (PartDesign Design, bool Live) _built;
+        private (PartDesign Design, bool Live, bool Flow) _built;
+        private FlowingText[] _flowing = Array.Empty<FlowingText>();
 
         public PartRenderer(string id, PartAssets assets)
         {
@@ -53,7 +54,7 @@ namespace VirtualVessel.Stage
         /// one shows until it is ready.
         /// </summary>
         /// <returns>False when the texture could not be made; the earlier drawing stays.</returns>
-        public bool Draw(PartDesign design, PartValues values, bool live, (int Width, int Height, float Scale) pixels)
+        public bool Draw(PartDesign design, PartValues values, bool live, bool flow, (int Width, int Height, float Scale) pixels)
         {
             RenderTexture target = _target != null && Fits(_target, pixels.Width, pixels.Height) ? _target
                 : _shown != null && Fits(_shown, pixels.Width, pixels.Height) ? _shown
@@ -75,13 +76,13 @@ namespace VirtualVessel.Stage
             _panel.scale = pixels.Scale;
             _document.panelSettings = _panel;
             _object.SetActive(true);
-            if (_built == (design, live))
+            if (_built == (design, live, flow))
             {
                 PartElements.SetTexts(_document.rootVisualElement, values);
             }
             else
             {
-                Build(design, values, live);
+                Build(design, values, live, flow);
             }
 
             _framesLeft = DrawFrames;
@@ -95,6 +96,16 @@ namespace VirtualVessel.Stage
             // Its elements go with it.
             _object.SetActive(false);
             _built = default;
+            _flowing = Array.Empty<FlowingText>();
+        }
+
+        /// <summary>Moves the flowing texts on by <paramref name="pixels"/> of the design; the panel draws them at the end of the frame.</summary>
+        public void Flow(double pixels)
+        {
+            foreach (FlowingText text in _flowing)
+            {
+                text.Move(pixels);
+            }
         }
 
         /// <summary>Once a frame, before anything is drawn.</summary>
@@ -132,13 +143,13 @@ namespace VirtualVessel.Stage
             _shown = null;
         }
 
-        private void Build(PartDesign design, PartValues values, bool live)
+        private void Build(PartDesign design, PartValues values, bool live, bool flow)
         {
             VisualElement root = _document.rootVisualElement;
             root.Clear();
             root.pickingMode = PickingMode.Ignore;
             root.style.flexGrow = 1;
-            VisualElement content = PartElements.Build(design.Root, values, live, _assets.FontFor);
+            VisualElement content = PartElements.Build(design.Root, values, live, flow, _assets.FontFor);
             if (content != null)
             {
                 content.style.width = Length.Percent(100);
@@ -146,7 +157,8 @@ namespace VirtualVessel.Stage
                 root.Add(content);
             }
 
-            _built = (design, live);
+            _flowing = root.Query<FlowingText>().ToList().ToArray();
+            _built = (design, live, flow);
         }
 
         private static bool Fits(RenderTexture texture, int width, int height)

@@ -11,6 +11,7 @@ namespace VirtualVessel.UI.Screens
     [StringKeys]
     public static class ColorInputStrings
     {
+        public const string PickTip = "color.pick.tip";
         public const string Code = "color.code";
         public const string CodeHelp = "color.code.help";
         public const string CodeInvalid = "color.code.invalid";

@@ -129,7 +129,7 @@ public interface IStageBackdrop   // Main Threadから
 - Compositionは`Screens`をUIへ渡す。UIは`IFrameSource`だけを見る。
 - Compositionは`SpawnPoints.Default`を、`AvatarPlacement`の一部としてAvatarへ渡す（Avatar詳細設計3章）。
 - Compositionは`StageService`を`IStageLighting`としてUIへ渡す。設定画面のステージのページの照明のCardが変える（UI `setup.md` 15章）。
-- Compositionは`Backdrop`をUIへ渡す。ステージのページの背景のCardが変える（UI `setup.md` 20章）。
+- Compositionは`Backdrop`をUIへ渡す。配信画面編集の背景のCardが変える（UI `setup.md` 20章）。
 
 ---
 

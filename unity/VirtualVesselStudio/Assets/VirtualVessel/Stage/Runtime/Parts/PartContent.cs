@@ -93,6 +93,27 @@ namespace VirtualVessel.Stage
             return filled.Append(template, at, template.Length - at).ToString();
         }
 
+        /// <summary>A text of several lines as one, for a text that flows.</summary>
+        public static string OneLine(string text)
+        {
+            return string.Join("\u3000", text.Split(new[] { '\r', '\n' }, StringSplitOptions.RemoveEmptyEntries));
+        }
+
+        /// <summary>
+        /// How far apart the copies of a flowing text are: the next one follows after <paramref name="gap"/>, but never
+        /// shows beside the one before when a short text would leave room for both.
+        /// </summary>
+        public static double FlowPeriod(double text, double room, double gap)
+        {
+            return Math.Max(text + gap, room);
+        }
+
+        /// <summary>How far a flowing text has moved, <paramref name="pixels"/> after <paramref name="offset"/>: from 0 up to the period.</summary>
+        public static double FlowOffset(double offset, double pixels, double period)
+        {
+            return period > 0 ? (offset + pixels) % period : 0;
+        }
+
         public static bool Shows(PartShowWhen when, bool live)
         {
             return when switch

@@ -284,6 +284,14 @@ The frame for editing the placement of a video (game screen, second monitor, and
 - Not shown on a page with fewer than two Cards.
 - It scrolls with the screen (not fixed).
 
+### 3.30 Color Picker
+
+- A 32px square button filled with the current color opens it below, or above without room below. Pressing the button again, pressing outside, or `Esc` closes it.
+- From the top: 24 colors to choose at once (neutrals, pale colors, strong colors), an area for how vivid (left to right) and how bright (bottom to top) the color is, and a bar for the hue. Pressing or dragging on any of them changes the color at once, and the picker stays open.
+- The thumbs are black dots in a white ring, so they show on any color.
+- With the keyboard, `Tab` moves between them, and the arrow keys move in the area and on the bar by 2%.
+- Passing through a gray or black does not lose the hue chosen.
+
 ## 4. Adding a Component
 
 1. Confirm that the existing components are not enough.
