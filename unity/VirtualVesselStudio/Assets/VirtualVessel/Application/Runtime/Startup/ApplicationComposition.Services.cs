@@ -467,6 +467,7 @@ namespace VirtualVessel.Application.Startup
                 FrameSources = built.Stage?.Screens,
                 AvatarFrame = built.Stage?.AvatarFrameSource,
                 StreamParts = built.Stage?.Parts,
+                Scenes = built.Stage?.Scenes,
                 Captures = built.Capture,
                 Audio = built.Audio,
                 Voice = built.Voice,

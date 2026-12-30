@@ -2,6 +2,7 @@ using System;
 using UnityEngine.UIElements;
 using VirtualVessel.Audio;
 using VirtualVessel.Tracking;
+using VirtualVessel.UI.Binding;
 using VirtualVessel.UI.Controls;
 using VirtualVessel.UI.Frames;
 using VirtualVessel.UI.Localization;
@@ -26,6 +27,7 @@ namespace VirtualVessel.UI.Screens
         public const string UssClass = "vv-live";
         public const string PreviewClass = UssClass + "__preview";
         public const string LayersClass = UssClass + "__layers";
+        public const string ScenesClass = UssClass + "__scenes";
         public const string HintClass = UssClass + "__hint";
 
         private readonly StreamPlacement _placement;
@@ -39,10 +41,27 @@ namespace VirtualVessel.UI.Screens
             services ??= new ScreenServices();
             ITrackingSource tracking = services.Tracking;
             AddToClassList(UssClass);
-            _placement = new StreamPlacement(services.StreamPreview, services.FrameSources, services.StreamParts);
+            _placement = new StreamPlacement(services.StreamPreview, services.FrameSources, services.StreamParts, services.Scenes);
             Preview.AddToClassList(PreviewClass);
             Add(Preview);
             Add(Preview.Info);
+
+            // Right under the stream it changes. Scenes are made on the stream screen editor; one alone leaves nothing to choose.
+            if (services.Scenes != null)
+            {
+                Scenes = new SceneButtons(services.Scenes);
+                var row = new VisualElement();
+                row.AddToClassList(ScenesPanel.RowClass);
+                row.AddToClassList(ScenesClass);
+                row.Add(Ui.Text(SceneStrings.Title, ScenesPanel.LabelClass, "vv-text-body"));
+                row.Add(Scenes);
+                Add(row);
+                PanelLifetime.WhileAttached(row, _ =>
+                {
+                    ShowScenes(row, services.Scenes.Scenes.Value.Count);
+                    return services.Scenes.Scenes.Subscribe(scenes => ShowScenes(row, scenes.Count));
+                });
+            }
 
             // Under the stream, so recording starts and stops from here (recording detailed design 18.1).
             if (services.Recording != null)
@@ -109,6 +128,9 @@ namespace VirtualVessel.UI.Screens
 
         public StreamPreview Preview => _placement.Preview;
 
+        /// <summary>Going to another scene; null without them.</summary>
+        public SceneButtons Scenes { get; }
+
         /// <summary>Starting and stopping a recording; null without recording.</summary>
         public RecordControl Record { get; }
 
@@ -126,5 +148,10 @@ namespace VirtualVessel.UI.Screens
         public FrameCanvas Canvas => _placement.Canvas;
 
         public LayerList Layers => _placement.Layers;
+
+        private static void ShowScenes(VisualElement row, int count)
+        {
+            row.style.display = count > 1 ? DisplayStyle.Flex : DisplayStyle.None;
+        }
     }
 }

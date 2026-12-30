@@ -44,9 +44,15 @@ namespace VirtualVessel.UI.Screens
                 return;
             }
 
-            Placement = new StreamPlacement(services.StreamPreview, services.FrameSources, services.StreamParts);
+            Placement = new StreamPlacement(services.StreamPreview, services.FrameSources, services.StreamParts, services.Scenes);
             var main = new VisualElement();
             main.AddToClassList(MainClass);
+            if (services.Scenes != null)
+            {
+                Scenes = new ScenesPanel(services.Scenes);
+                main.Add(Scenes);
+            }
+
             main.Add(Placement.Preview);
             main.Add(Placement.Preview.Info);
             main.Add(CreateToolbar());
@@ -88,6 +94,9 @@ namespace VirtualVessel.UI.Screens
 
         /// <summary>The placement editor; null when there is nothing to edit.</summary>
         public StreamPlacement Placement { get; }
+
+        /// <summary>The scenes over the preview; null without them.</summary>
+        public ScenesPanel Scenes { get; }
 
         /// <summary>The Card of the clock, elapsed time, telops, and pictures; null without them.</summary>
         public StreamPartsCard Parts { get; }

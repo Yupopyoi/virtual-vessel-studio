@@ -38,6 +38,9 @@ namespace VirtualVessel.UI.Screens
         /// <summary>The clock, elapsed time, and telops over the stream (Stage); null leaves them out.</summary>
         public IStreamParts StreamParts { get; set; }
 
+        /// <summary>The scenes to switch between (Stage); null leaves them out.</summary>
+        public IStageScenes Scenes { get; set; }
+
         /// <summary>The avatar's frame among them (Stage), so the face picture zooms about the avatar; null zooms about the stream's middle.</summary>
         public IFrameSource AvatarFrame { get; set; }
 

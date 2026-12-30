@@ -87,6 +87,62 @@
     width: auto;
 }
 
+/* The scenes (stream-screen.md 6): a button each, and under them what is set for the one shown. */
+.vv-scenes {
+    margin-bottom: var(--vv-space-s);
+}
+
+.vv-scenes__row {
+    flex-direction: row;
+    align-items: flex-start;
+}
+
+.vv-scenes__row > .vv-button {
+    margin-bottom: var(--vv-space-xs);
+}
+
+.vv-live__scenes {
+    margin-top: var(--vv-space-m);
+}
+
+.vv-scenes__label {
+    flex-shrink: 0;
+    margin: 8px var(--vv-space-m) 0 0;
+    color: var(--vv-color-text-2);
+}
+
+.vv-scene-buttons {
+    flex-direction: row;
+    flex-wrap: wrap;
+    flex-shrink: 1;
+}
+
+.vv-scene-buttons > .vv-button {
+    flex-direction: row;
+    margin: 0 var(--vv-space-s) var(--vv-space-xs) 0;
+}
+
+.vv-scene-buttons__check {
+    width: 16px;
+    height: 16px;
+    margin-right: var(--vv-space-xs);
+}
+
+.vv-scenes__settings {
+    flex-direction: row;
+    flex-wrap: wrap;
+    align-items: flex-end;
+    margin-top: var(--vv-space-xs);
+}
+
+.vv-scenes__settings > * {
+    margin: 0 var(--vv-space-s) var(--vv-space-xs) 0;
+}
+
+.vv-scenes__settings > .vv-field {
+    width: 240px;
+}
+
 .vv-stream-screen__toolbar {
     flex-direction: row;
     flex-wrap: wrap;
