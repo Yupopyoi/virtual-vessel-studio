@@ -665,21 +665,21 @@ Builds the stage's lights (Stage detailed design 7.3). It replaces the provision
 | `setup.lighting.temperature` | 色温度 | Color temperature |
 | `setup.lighting.temperature.help` | 白い光の色合いです。小さくするほど暖かい色（電球の色）に、大きくするほど冷たい色になります。6500 Kが昼の光です。 | The shade of the white light. Lower is warmer, like a light bulb; higher is cooler. 6500 K is daylight. |
 | `setup.lighting.white-only` | 色が「白」のときに使います。 | Used when the color is White. |
-| `setup.lighting.code` | カラーコード | Color code |
-| `setup.lighting.code.help` | 光の色を「#FF88CC」のような形で入力します。 | Enter the light's color like "#FF88CC". |
-| `setup.lighting.code.invalid` | 「#」と6桁の英数字（0〜9、A〜F）で入力してください。 | Enter # and six characters from 0–9 and A–F. |
-| `setup.lighting.channels` | 色の指定 | Color by |
-| `setup.lighting.channels.help` | RGBとHSVのどちらで指定するかを選択します。 | Choose whether to set the color as RGB or HSV. |
-| `setup.lighting.channels.rgb` | RGB | RGB |
-| `setup.lighting.channels.hsv` | HSV | HSV |
-| `setup.lighting.hsv.h` | H | H |
-| `setup.lighting.hsv.s` | S | S |
-| `setup.lighting.hsv.v` | V | V |
-| `setup.lighting.hsv.help` | 光の色を、色相（H、0〜360°）、彩度（S、0〜100%）、明度（V、0〜100%）で指定します。 | Sets the light's color by hue (H, 0–360°), saturation (S, 0–100%), and value (V, 0–100%). |
-| `setup.lighting.rgb.help` | 光の色を、赤（R）、緑（G）、青（B）の強さ（0〜255）で指定します。 | Sets the light's color by how much red (R), green (G), and blue (B) it has, from 0 to 255. |
-| `setup.lighting.rgb.r` | R | R |
-| `setup.lighting.rgb.g` | G | G |
-| `setup.lighting.rgb.b` | B | B |
+| `color.code` | カラーコード | Color code |
+| `color.code.help` | 色を「#FF88CC」のような形で入力します。 | Enter the color like "#FF88CC". |
+| `color.code.invalid` | 「#」と6桁の英数字（0〜9、A〜F）で入力してください。 | Enter # and six characters from 0–9 and A–F. |
+| `color.channels` | 色の指定 | Color by |
+| `color.channels.help` | RGBとHSVのどちらで指定するかを選択します。 | Choose whether to set the color as RGB or HSV. |
+| `color.channels.rgb` | RGB | RGB |
+| `color.channels.hsv` | HSV | HSV |
+| `color.hsv.h` | H | H |
+| `color.hsv.s` | S | S |
+| `color.hsv.v` | V | V |
+| `color.hsv.help` | 色を、色相（H、0〜360°）、彩度（S、0〜100%）、明度（V、0〜100%）で指定します。 | Sets the color by hue (H, 0–360°), saturation (S, 0–100%), and value (V, 0–100%). |
+| `color.rgb.help` | 色を、赤（R）、緑（G）、青（B）の強さ（0〜255）で指定します。 | Sets the color by how much red (R), green (G), and blue (B) it has, from 0 to 255. |
+| `color.rgb.r` | R | R |
+| `color.rgb.g` | G | G |
+| `color.rgb.b` | B | B |
 | `setup.lighting.custom-only` | 色が「カスタム」のときに使います。 | Used when the color is Custom. |
 | `setup.lighting.ambient` | 環境光 | Ambient light |
 | `setup.lighting.ambient.help` | ライトが当たらない影の側の明るさです。下げると影が濃くなり、スポットライトが目立ちます。すべてのライトに共通です。 | How bright the shade is where no light reaches. Lower makes the shadows deeper and a spot stand out. It is shared by all lights. |

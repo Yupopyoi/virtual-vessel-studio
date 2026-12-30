@@ -767,8 +767,8 @@
     display: none;
 }
 
-/* Lighting (setup.md 15): the light's color beside its name, framed so white shows on a light background. */
-.vv-lighting-card__swatch {
+/* A color beside its name, framed so white shows on a light background: the lights (setup.md 15), stream parts. */
+.vv-color-swatch {
     width: 24px;
     height: 24px;
     flex-shrink: 0;
