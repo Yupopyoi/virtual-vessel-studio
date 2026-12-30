@@ -71,6 +71,22 @@ namespace VirtualVessel.UI.Frames
             RefreshSelectionParts();
         }
 
+        /// <summary>
+        /// Keeps a video off the stream, or shows it again, as one undoable step (UI foundation detailed design 9.7).
+        /// Its place stays, so a locked video can be hidden too.
+        /// </summary>
+        public void SetHidden(IFrameSource source, bool hidden)
+        {
+            MediaFrame frame = _frames.Find(f => f.Source == source);
+            if (frame == null || frame.Shown.Hidden == hidden)
+            {
+                return;
+            }
+
+            CommitBursts();
+            Commit(frame, frame.Shown, frame.Shown.WithHidden(hidden), record: true);
+        }
+
         public void Undo()
         {
             CommitBursts();
@@ -184,7 +200,7 @@ namespace VirtualVessel.UI.Frames
 
         private void Restore(IReadOnlyList<FrameEdit> step, bool after)
         {
-            bool selected = false;
+            IFrameSource first = null;
             foreach (FrameEdit edit in step)
             {
                 MediaFrame frame = _frames.Find(f => f.Source == edit.Source);
@@ -194,13 +210,19 @@ namespace VirtualVessel.UI.Frames
                     continue;
                 }
 
-                if (!selected)
+                if (first == null)
                 {
-                    Select(edit.Source);
-                    selected = true;
+                    first = edit.Source;
+                    Select(first);
                 }
 
                 Commit(frame, frame.Shown, after ? edit.After : edit.Before, record: false);
+            }
+
+            // Again for a video that was hidden until now, which could not be selected before.
+            if (first != null)
+            {
+                Select(first);
             }
 
             RefreshSelectionParts();

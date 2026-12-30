@@ -16,6 +16,7 @@ using VirtualVessel.Tracking;
 using VirtualVessel.Tracking.Recording;
 using VirtualVessel.UI.Controls;
 using VirtualVessel.UI.Credits;
+using VirtualVessel.UI.Frames;
 using VirtualVessel.UI.Preview;
 using VirtualVessel.UI.Screens;
 using Object = UnityEngine.Object;
@@ -463,6 +464,66 @@ namespace VirtualVessel.UI.Tests
         }
 
         [UnityTest]
+        public IEnumerator StreamScreenPage_EditsTheLiveScreensPlacements_AndEachForgetsItsUndoWhenLeft()
+        {
+            Object.Destroy(_host);
+            var game = new PlacedSource();
+            _host = new GameObject(nameof(LiveSetupPanelTests));
+            _host.AddComponent<UIDocument>();
+            _root = _host.AddComponent<UiRoot>();
+            _root.SetAssets(UnityEditor.AssetDatabase.LoadAssetAtPath<UiAssets>("Assets/VirtualVessel/UI/UiAssets.asset"));
+            _root.Build(new UiRootContext(_directory, new StopwatchMonotonicClock(), new UtcSystemClock(), null, null, false, screens: new ScreenServices { StreamPreview = new BlankPreview(), FrameSources = new[] { game } }));
+            yield return null;
+            _root.Shell.Open("live");
+            yield return null;
+            var live = _root.Content.Q<LiveScreen>();
+            live.Canvas.Select(game);
+            live.Canvas.Run(FrameAction.ToggleLock);
+            live.Canvas.Run(FrameAction.ToggleLock);
+            Assert.That(live.Canvas.History.CanUndo, Is.True);
+
+            _root.Shell.Open("setup");
+            var screen = (SetupScreen)_root.Shell.Host.GetScreen("setup");
+            screen.Tabs.value = SetupScreen.StreamScreenPage;
+            yield return null;
+            yield return null;
+            Assert.That(_root.Settings.LastSetupPage, Is.EqualTo("stream-screen"));
+            Assert.That(live.Canvas.History.CanUndo, Is.False, "An undo there would take back what is edited here.");
+
+            var editor = screen.PageAt(SetupScreen.StreamScreenPage).Q<StreamScreenEditor>();
+            StreamPreview preview = editor.Placement.Preview;
+            Assert.That(preview.worldBound.width, Is.EqualTo(screen.worldBound.width).Within(1f), "As wide as the page.");
+            Assert.That(preview.worldBound.height, Is.EqualTo(preview.worldBound.width * 9f / 16f).Within(1f));
+            Assert.That(editor.UndoButton.enabledSelf, Is.False);
+
+            FrameCanvas canvas = editor.Placement.Canvas;
+            canvas.Select(game);
+            canvas.Run(FrameAction.ToggleFlip);
+            Assert.That(live.Canvas.Frames[0].Shown.FlipHorizontal, Is.True, "The same placement on both screens.");
+            Assert.That(editor.UndoButton.enabledSelf, Is.True);
+            Submit(editor.UndoButton);
+            Assert.That(game.Layout.Value.FlipHorizontal, Is.False);
+            Assert.That(editor.RedoButton.enabledSelf, Is.True);
+            Submit(editor.RedoButton);
+            Assert.That(game.Layout.Value.FlipHorizontal, Is.True);
+
+            screen.Tabs.value = SetupScreen.OutputPage;
+            Assert.That(canvas.History.CanUndo, Is.False);
+            Assert.That(editor.UndoButton.enabledSelf, Is.False);
+        }
+
+        [UnityTest]
+        public IEnumerator StreamScreenPage_WithNothingToPlace_SaysSo()
+        {
+            _root.Shell.Open("setup");
+            yield return null;
+            var screen = (SetupScreen)_root.Shell.Host.GetScreen("setup");
+            VisualElement page = screen.PageAt(SetupScreen.StreamScreenPage);
+            Assert.That(page.Q<StreamScreenEditor>(), Is.Null);
+            Assert.That(page.Q<Label>(className: PlaceholderScreen.NoteClass), Is.Not.Null);
+        }
+
+        [UnityTest]
         public IEnumerator Live_ShowsTheArmsAndHandsInView_WhileTrackingRuns()
         {
             _root.Shell.Open("live");
@@ -546,22 +607,48 @@ namespace VirtualVessel.UI.Tests
             }
         }
 
-        private sealed class PlacedSource : IFrameSource
+        /// <summary>A video on the stream that keeps the placement it is given, as Stage does.</summary>
+        internal sealed class PlacedSource : IFrameSource
         {
-            public string Id => "game";
+            private readonly ObservableValue<bool> _visible;
+            private readonly ObservableValue<Core.Geometry.FrameLayout> _layout;
+            private readonly bool _hasVideo;
 
-            public string NameKey => null;
+            // Over the whole stream by default, as when the user stretched the game (2026-11-15).
+            public PlacedSource(string id = "game", string nameKey = null, Core.Geometry.FrameLayout? layout = null, bool hasVideo = true)
+            {
+                Id = id;
+                NameKey = nameKey;
+                DisplayName = new ObservableValue<string>(id);
+                _hasVideo = hasVideo;
+                _layout = new ObservableValue<Core.Geometry.FrameLayout>(layout ?? Core.Geometry.FrameLayout.Create(Core.Geometry.NormalizedRect.Full));
+                _visible = new ObservableValue<bool>(hasVideo && !_layout.Value.Hidden);
+            }
 
-            public IReadOnlyObservable<string> DisplayName { get; } = new ObservableValue<string>("game");
+            public string Id { get; }
 
-            public IReadOnlyObservable<bool> Visible { get; } = new ObservableValue<bool>(true);
+            public string NameKey { get; }
+
+            public IReadOnlyObservable<string> DisplayName { get; }
+
+            public IReadOnlyObservable<bool> Visible => _visible;
 
             public double SourceAspect => 16.0 / 9.0;
 
             public Texture Video => null;
 
-            // Over the whole stream, as when the user stretched the game (2026-11-15).
-            public IReadOnlyObservable<Core.Geometry.FrameLayout> Layout { get; } = new ObservableValue<Core.Geometry.FrameLayout>(Core.Geometry.FrameLayout.Create(new Core.Geometry.NormalizedRect(0, 0, 1, 1)));
+            public IReadOnlyObservable<Core.Geometry.FrameLayout> Layout => _layout;
+
+            /// <summary>The game screen, the sub monitor (hidden by the user), and the avatar's place without one.</summary>
+            public static IReadOnlyList<IFrameSource> Samples()
+            {
+                return new IFrameSource[]
+                {
+                    new PlacedSource("game", "stage.screen.game"),
+                    new PlacedSource("subscreen", "stage.screen.subscreen", new Core.Geometry.FrameLayout(new Core.Geometry.NormalizedRect(0.66, 0.04, 0.3, 0.3), Core.Geometry.NormalizedRect.Full, order: 1, hidden: true)),
+                    new PlacedSource("avatar", "stage.avatar.name", new Core.Geometry.FrameLayout(new Core.Geometry.NormalizedRect(0.3, 0.1, 0.4, 0.9), Core.Geometry.NormalizedRect.Full, order: 2), hasVideo: false),
+                };
+            }
 
             public void PreviewLayout(Core.Geometry.FrameLayout layout)
             {
@@ -569,11 +656,13 @@ namespace VirtualVessel.UI.Tests
 
             public System.Threading.Tasks.Task CommitLayoutAsync(Core.Geometry.FrameLayout layout, System.Threading.CancellationToken cancellationToken)
             {
+                _layout.Value = layout;
+                _visible.Value = _hasVideo && !layout.Hidden;
                 return System.Threading.Tasks.Task.CompletedTask;
             }
         }
 
-        private sealed class BlankPreview : IStreamPreviewSource
+        internal sealed class BlankPreview : IStreamPreviewSource
         {
             public IReadOnlyObservable<Texture> Video { get; } = new ObservableValue<Texture>(null);
 

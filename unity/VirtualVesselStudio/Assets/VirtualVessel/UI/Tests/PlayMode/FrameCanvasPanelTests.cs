@@ -12,6 +12,7 @@ using VirtualVessel.Core.State;
 using VirtualVessel.Stage;
 using VirtualVessel.UI.Controls;
 using VirtualVessel.UI.Frames;
+using VirtualVessel.UI.Icons;
 using VirtualVessel.UI.Localization;
 
 namespace VirtualVessel.UI.Tests
@@ -36,7 +37,7 @@ namespace VirtualVessel.UI.Tests
             var localizer = new Localizer(
                 new[]
                 {
-                    new StringTable(new LocaleInfo("ja", "ja", null), new Dictionary<string, string> { { "frame.locked", "ロック中" }, { "frame.hidden", "非表示" } }),
+                    new StringTable(new LocaleInfo("ja", "ja", null), new Dictionary<string, string> { { "frame.locked", "ロック中" }, { "frame.hidden", "非表示" }, { "frame.no-video", "映像なし" } }),
                 },
                 "ja",
                 null);
@@ -590,7 +591,7 @@ namespace VirtualVessel.UI.Tests
 
             Assert.That(RowNames(list), Is.EqualTo(new[] { "front", "middle", "back" }), "Top is the front.");
             Assert.That(RowState(list, 1), Is.EqualTo("ロック中"));
-            Assert.That(RowState(list, 2), Is.EqualTo("非表示"));
+            Assert.That(RowState(list, 2), Is.EqualTo("映像なし"));
 
             ClickRow(list.Rows[0]);
             Assert.That(_canvas.Selected, Is.SameAs(front), "Clicking a row selects its video.");
@@ -601,6 +602,51 @@ namespace VirtualVessel.UI.Tests
 
             front.Name.Value = "Game";
             Assert.That(RowNames(list)[0], Is.EqualTo("Game"), "Names follow Stage.");
+        }
+
+        [UnityTest]
+        public IEnumerator LayerList_TheEye_HidesAndShows_AsUndoableSteps_EvenWhenLocked()
+        {
+            var game = new FakeSource("game", new FrameLayout(new NormalizedRect(0.1, 0.1, 0.3, 0.3), NormalizedRect.Full, locked: true));
+            _canvas.SetSources(new[] { game });
+            var list = new LayerList(_canvas);
+            _streamArea.parent.Add(list);
+            yield return null;
+            _canvas.Select(game);
+            var eye = list.Rows[0].Q<IconButton>(className: LayerList.EyeClass);
+            FrameLayout before = game.Layout.Value;
+
+            eye.Focus();
+            Submit(eye);
+            yield return null;
+            Assert.That(game.Layout.Value, Is.EqualTo(before.WithHidden(true)), "Only hidden; its place is kept.");
+            Assert.That(RowState(list, 0), Is.EqualTo("非表示"));
+            Assert.That(eye.IconName, Is.EqualTo(IconName.EyeOff));
+            Assert.That(_canvas.Selected, Is.Null);
+            Assert.That(eye.focusController.focusedElement, Is.SameAs(eye), "The focus stays, so the same key shows it again.");
+
+            Submit(eye);
+            Assert.That(game.Layout.Value, Is.EqualTo(before));
+            Assert.That(eye.IconName, Is.EqualTo(IconName.Eye));
+
+            _canvas.Undo();
+            Assert.That(game.Layout.Value.Hidden, Is.True);
+            _canvas.Undo();
+            Assert.That(game.Layout.Value, Is.EqualTo(before));
+            Assert.That(_canvas.Selected, Is.SameAs(game), "Undo selects what it brought back.");
+
+            _canvas.EndEditing();
+            Assert.That(_canvas.History.CanUndo, Is.False, "Forgotten once the editor is left.");
+            Assert.That(_canvas.History.CanRedo, Is.False);
+        }
+
+        private static void Submit(VisualElement element)
+        {
+            using (NavigationSubmitEvent evt = NavigationSubmitEvent.GetPooled())
+            {
+                evt.target = element;
+                element.SendEvent(evt);
+            }
         }
 
         [UnityTest]
@@ -869,6 +915,7 @@ namespace VirtualVessel.UI.Tests
                 }
 
                 _layout.Value = layout;
+                Shown.Value = !layout.Hidden;
                 return Task.CompletedTask;
             }
         }

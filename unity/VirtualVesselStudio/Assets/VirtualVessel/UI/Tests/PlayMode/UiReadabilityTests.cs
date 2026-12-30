@@ -57,6 +57,8 @@ namespace VirtualVessel.UI.Tests
                 VoiceLabLibrary = new FakeLibrary(),
                 Avatars = Avatars(),
                 Tracking = new LiveSetupPanelTests.FakeTracking(),
+                StreamPreview = new LiveSetupPanelTests.BlankPreview(),
+                FrameSources = LiveSetupPanelTests.PlacedSource.Samples(),
             }));
             yield return null;
         }

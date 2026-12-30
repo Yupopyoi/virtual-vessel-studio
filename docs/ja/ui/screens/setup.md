@@ -20,6 +20,7 @@ Cardを主題ごとのページに分け、画面の上のTab（`components.md` 
 | 音声 | `setup.page.audio` | 音声（11章。音声を使えないときは「音声は使えません。」の一文）、BGM、効果音（14章）、声の変換（13章） |
 | アバター | `setup.page.avatar` | 自分の3つのTab（下） |
 | ステージ | `setup.page.stage` | 照明（15章。Stageを使えないときは一文`setup.lighting.unavailable`「照明は使用できません。」/ "Lighting is not available."（下書き））。アバターのページから移した（利用者の要望、2026-12-29）。背景（20章。Stageを使えないときは一文`setup.backdrop.unavailable`） |
+| 配信画面 | `setup.page.stream-screen` | 配信画面の編集（21章）。配信の映像か、置くものがないときは一文`setup.stream-screen.unavailable` |
 | 配信・録画 | `setup.page.output` | 描画（18章）、録画（10章。録画を使えないときは「録画は使えません。」の一文）、配信（12章） |
 | アプリ | `setup.page.app` | アプリの設定、クレジットとライセンス（8章） |
 
@@ -33,7 +34,7 @@ Cardを主題ごとのページに分け、画面の上のTab（`components.md` 
 
 Tabは、登録してから設定するため「アバター登録」を先頭に、続けて「アバター設定」（以前の「アバター」）を置く。おまかせモーションは自分のTabをやめ、デスクトップマスコットのTabに入れた（利用者の要望、2026-12-29）。
 
-- 最後に開いたページを`ui-settings.json`の`lastSetupPage`に保存し、次はそのページを開く（UI基盤詳細設計8.1）。値は`quick`、`video`、`audio`、`stage`、`output`、`app`と、アバターのページではそのTabの`avatar-registration`、`avatar`（アバター設定）、`mascot`。知らない値のときと、何も保存していないときは、先頭のページを開く。先頭はクイック設定で、クイック設定ができる前に保存した値（`video`など）は、そのままそのページを開く（2026-12-26）。おまかせモーションがページやTabだったときに保存した`motions`は、デスクトップマスコットのTabを開く（2026-12-29）。アバターのページを、保存したTabなしで開くと、先頭の「アバター登録」を開く。
+- 最後に開いたページを`ui-settings.json`の`lastSetupPage`に保存し、次はそのページを開く（UI基盤詳細設計8.1）。値は`quick`、`video`、`audio`、`stage`、`stream-screen`、`output`、`app`と、アバターのページではそのTabの`avatar-registration`、`avatar`（アバター設定）、`mascot`。知らない値のときと、何も保存していないときは、先頭のページを開く。先頭はクイック設定で、クイック設定ができる前に保存した値（`video`など）は、そのままそのページを開く（2026-12-26）。おまかせモーションがページやTabだったときに保存した`motions`は、デスクトップマスコットのTabを開く（2026-12-29）。アバターのページを、保存したTabなしで開くと、先頭の「アバター登録」を開く。
 - 各ページの上に、そのページのCardへのリンク（Page Index、`components.md` 3.29）を置く（利用者の要望、2026-11-22）。アバターのページでは、それぞれのTabに置く。
 - ページはすべて作っておき、開いているページだけを表示する。ページを切り替えても、Cardの状態は失われない。
 - トラッキング用カメラは、取り込みのCardを持たない。トラッキングのCardで選ぶ。
@@ -948,3 +949,33 @@ BGMのCardの一覧と「ファイルを追加…」の下に、区切りの線�
 | `setup.backdrop.problem.unreadable` | このファイルは表示できません。別のファイルを選んでください。 | This file cannot be shown. Choose another file. |
 | `setup.backdrop.problem.too-large` | ファイルが大きすぎます。画像は64 MB、動画は2 GBまでです。 | The file is too large. Pictures can be up to 64 MB, and videos up to 2 GB. |
 | `setup.backdrop.problem.storage` | ファイルを保存または読み込みできませんでした。もう一度選んでください。 | The file could not be saved or read. Choose it again. |
+
+## 21. 配信画面の編集
+
+配信の映像に平面で置くものを、大きなプレビューの上で並べる（方式設計11.16、利用者の決定、2026-12-30）。ステージのページの次、配信・録画の前のページに置く。前のページで用意したものを、ここで並べるためである。
+
+| 部分 | 部品 | 内容 |
+|---|---|---|
+| 配信プレビュー | Preview（`components.md` 3.17）とMedia Frame（3.19） | ページの幅いっぱいに16:9で置く。操作はライブ画面の配置編集と同じ（UI基盤詳細設計9章） |
+| 元に戻す、やり直す | Button（3.1）2つ | プレビューの下。戻せる変更がないときは押せない。`Ctrl+Z`と`Ctrl+Y`でもできることをTooltipに示す |
+| 操作の説明 | 文 | ライブ画面と同じ（`live.hint`） |
+| 重なり順 | Layer List（3.20）をCardに入れる | ライブ画面と同じ。目のButtonで表示と非表示を切り替える |
+
+- ライブ画面と同じ配置を編集する。どちらで変えても、もう一方にすぐ現れる。
+- 元に戻せるのは、このページを開いている間の変更だけとする。ほかのページや画面へ移ると、記録を消す（UI基盤詳細設計9.3）。
+- 配信中も操作できる（方式設計11.9）。
+- 配信用の部品（方式設計11.17）は、次の段階でこのページに加える。
+
+新しい文字列（下書き、校正待ち）：
+
+| Key | 日本語 | 英語 |
+|---|---|---|
+| `setup.page.stream-screen` | 配信画面 | Stream screen |
+| `setup.stream-screen.unavailable` | 配信画面の編集は使用できません。 | Editing the stream screen is not available. |
+| `setup.stream-screen.undo` | 元に戻す | Undo |
+| `setup.stream-screen.undo.tip` | 配置の変更を1つ前に戻します | Take back the last change to the layout |
+| `setup.stream-screen.redo` | やり直す | Redo |
+| `setup.stream-screen.redo.tip` | 元に戻した変更をやり直します | Make the change that was undone again |
+| `frame.no-video` | 映像なし | No video |
+| `frame.hide.tip` | 配信の映像から隠します。取り込みやトラッキングは続きます | Hide it from the stream video. Capture and tracking go on |
+| `frame.show.tip` | 配信の映像に表示します | Show it on the stream video |

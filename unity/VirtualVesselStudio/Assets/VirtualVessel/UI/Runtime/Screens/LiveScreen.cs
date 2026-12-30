@@ -1,14 +1,11 @@
 using System;
-using System.Collections.Generic;
 using UnityEngine.UIElements;
 using VirtualVessel.Audio;
-using VirtualVessel.Stage;
 using VirtualVessel.Tracking;
 using VirtualVessel.UI.Controls;
 using VirtualVessel.UI.Frames;
 using VirtualVessel.UI.Localization;
 using VirtualVessel.UI.Preview;
-using VirtualVessel.Video;
 
 namespace VirtualVessel.UI.Screens
 {
@@ -24,12 +21,14 @@ namespace VirtualVessel.UI.Screens
     /// The live screen: the stream preview with placement editing on it, recording, and the stacking
     /// order (docs/&lt;lang&gt;/ui/screens/live.md). Capture is started and stopped on the setup screen.
     /// </summary>
-    public sealed class LiveScreen : VisualElement
+    public sealed class LiveScreen : VisualElement, IScreen
     {
         public const string UssClass = "vv-live";
         public const string PreviewClass = UssClass + "__preview";
         public const string LayersClass = UssClass + "__layers";
         public const string HintClass = UssClass + "__hint";
+
+        private readonly StreamPlacement _placement;
 
         /// <param name="services">
         /// The stream preview (null shows "no video"), Stage's videos to place (none leaves out placement
@@ -38,20 +37,10 @@ namespace VirtualVessel.UI.Screens
         public LiveScreen(ScreenServices services)
         {
             services ??= new ScreenServices();
-            IStreamPreviewSource preview = services.StreamPreview;
-            IReadOnlyList<IFrameSource> frames = services.FrameSources;
             ITrackingSource tracking = services.Tracking;
             AddToClassList(UssClass);
-            Preview = new StreamPreview();
+            _placement = new StreamPlacement(services.StreamPreview, services.FrameSources);
             Preview.AddToClassList(PreviewClass);
-            if (preview != null)
-            {
-                Preview.Bind(preview);
-            }
-
-            // The screen scrolls, so nothing gives the preview a height to fill: it takes the stream's
-            // shape from its width. A size, so code rather than USS (UI foundation detailed design 9.9).
-            Preview.RegisterCallback<GeometryChangedEvent>(evt => Preview.style.height = evt.newRect.width * 9f / 16f);
             Add(Preview);
 
             // Under the stream, so recording starts and stops from here (recording detailed design 18.1).
@@ -97,59 +86,27 @@ namespace VirtualVessel.UI.Screens
                 Add(Players);
             }
 
-            Canvas = new FrameCanvas();
-            Canvas.SetSources(frames ?? Array.Empty<IFrameSource>());
-            if (preview != null && frames != null && frames.Count > 0)
-            {
-                Preview.Overlay.Add(Canvas);
-            }
-
             Card layers = Ui.Card(LiveStrings.Layers);
             layers.AddToClassList(LayersClass);
-            Layers = new LayerList(Canvas);
             layers.Add(Layers);
             Add(layers);
             Add(Ui.Text(LiveStrings.Hint, HintClass, "vv-text-body"));
 
-            // A video stretched over the whole stream leaves no empty place on the canvas to click, so a press on
-            // an empty part around it clears the selection too (the user's review, 2026-11-14). Caught on the
-            // panel's root, as the margins and the header around the preview are not this screen's (a handler on
-            // the screen alone missed them, 2026-11-15). Presses on the canvas and the layer list are theirs, and a
-            // control keeps the selection, so Record or a menu item does not drop it.
-            EventCallback<PointerDownEvent> clearOutside = evt =>
-            {
-                if (evt.button == 0 && Canvas.Selected != null && ClearsSelection(evt.target as VisualElement, Canvas, Layers))
-                {
-                    Canvas.Select(null);
-                }
-            };
-            RegisterCallback<AttachToPanelEvent>(evt => evt.destinationPanel.visualTree.RegisterCallback(clearOutside));
-            RegisterCallback<DetachFromPanelEvent>(evt => evt.originPanel.visualTree.UnregisterCallback(clearOutside));
+            _placement.ClearSelectionOutside(this);
         }
 
-        /// <summary>
-        /// Whether a press on <paramref name="target"/> clears the placement selection: not on a control (anything
-        /// that takes focus, such as a button or a menu) nor inside one of <paramref name="keep"/>. Pure.
-        /// </summary>
-        public static bool ClearsSelection(VisualElement target, params VisualElement[] keep)
+        // What can be undone is only what was edited here: the settings' stream screen page edits the same placements
+        // while this screen is hidden (UI foundation detailed design 9.3).
+        void IScreen.OnShown()
         {
-            if (target == null)
-            {
-                return false;
-            }
-
-            for (VisualElement element = target; element != null; element = element.parent)
-            {
-                if (element.focusable || Array.IndexOf(keep, element) >= 0)
-                {
-                    return false;
-                }
-            }
-
-            return true;
         }
 
-        public StreamPreview Preview { get; }
+        void IScreen.OnHidden()
+        {
+            Canvas.EndEditing();
+        }
+
+        public StreamPreview Preview => _placement.Preview;
 
         /// <summary>Starting and stopping a recording; null without recording.</summary>
         public RecordControl Record { get; }
@@ -165,8 +122,8 @@ namespace VirtualVessel.UI.Screens
         /// <summary>The arms and hands in view; null without tracking.</summary>
         public LimbStatusRow Limbs { get; }
 
-        public FrameCanvas Canvas { get; }
+        public FrameCanvas Canvas => _placement.Canvas;
 
-        public LayerList Layers { get; }
+        public LayerList Layers => _placement.Layers;
     }
 }

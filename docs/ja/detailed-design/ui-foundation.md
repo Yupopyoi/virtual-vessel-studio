@@ -763,7 +763,7 @@ public interface IUiCommand
 | `fontSet` | `NotoSans` | |
 | `developerMode` | `false` | |
 | `lastScreen` | `live` | |
-| `lastSetupPage` | なし（先頭のページ） | 設定画面で最後に開いたページ（`quick`、`video`、`audio`、`stage`、`output`、`app`と、アバターのページではそのTabの`avatar-registration`、`avatar`、`mascot`。以前の`motions`は`mascot`として開く） |
+| `lastSetupPage` | なし（先頭のページ） | 設定画面で最後に開いたページ（`quick`、`video`、`audio`、`stage`、`stream-screen`、`output`、`app`と、アバターのページではそのTabの`avatar-registration`、`avatar`、`mascot`。以前の`motions`は`mascot`として開く） |
 | `noticeLevel` | `all` | 表示するお知らせの範囲（7.8.1）。`all`、`warnings`、`errors`。知らない値は`all`とし、Warningを記録する |
 | `stageViewInvertX`、`stageViewInvertY` | false | ステージビューでドラッグしたときに視点が回る向きを、左右、上下で反転するか（UI `setup.md` 15.2）。人によって自然に感じる向きが違うため（利用者の要望、2026-11-22） |
 
@@ -790,6 +790,7 @@ public interface IUiCommand
 | `Locked` | `bool` | 移動と拡大縮小を禁止する |
 | `AllowOutside` | `bool` | 配信画面の外へはみ出すことを許す |
 | `Order` | `int` | 重なりの順序。大きいほど手前 |
+| `Hidden` | `bool` | 利用者が配信の映像に出さないことにした（9.7）。配置は保つ |
 
 配信画面の解像度に依存しない値とするため、位置と大きさは比率で持つ。
 
@@ -896,7 +897,7 @@ flowchart LR
 **元に戻す**
 
 - 1回のドラッグやキー操作を1つの単位として記録し、`Ctrl+Z`で元に戻し、`Ctrl+Y`でやり直す。連続したMouse Wheelの操作は1つの単位にまとめる。
-- 記録は配置編集の画面を開いている間だけ保持する。
+- 記録は配置編集の画面を開いている間だけ保持する。別の画面やページへ移ったら消す（`FrameCanvas.EndEditing`）。ライブ画面と設定の「配信画面」のページは同じ配置を編集するため、残しておくと、もう一方での変更を古い配置で上書きしてしまう。
 
 **カーソル**
 
@@ -951,6 +952,8 @@ Menuの各項目にもTooltipとショートカットを表示する。
 - 落ちる位置と移動先の計算は`LayerListMath`（純粋関数）で行う。押してから4px以上動かしたときにドラッグとし、それより短い操作はクリック（選択）とする。落ちる位置の線は行のあいだに挿入せず、行の上に重ねて描く。挿入すると行がずれて中心の位置が変わり、境目で落ちる位置が行ったり来たりするためである。行の位置はドラッグの開始時に1回だけ測る。
 - キーボードでは、上下キーで選択を移し、`Ctrl`+上下キーで選択中の映像を1つ前（後ろ）へ動かす。プレビューの`]`・`[`と同じ動きとし、マウスとキーボードのどちらでも同じことができるようにする。
 - ロック中の映像は並べ替えない（メニューと同じ）。非表示の映像は一覧に表示するが選べない。
+- 行の右端の目のButtonで、映像の表示と非表示を切り替える（`FrameCanvas.SetHidden`、`FrameLayout.Hidden`）。1回を元に戻すの1単位とする。非表示の映像は選べず、プレビューでの操作では戻せないため、メニューとショートカットには置かず、同じButtonで両方を行う。
+- 行は、並びが変わったときだけ並べ直す。並べ直すと、行の中のButtonからFocusが外れるためである。
 
 ### 9.8 実装（FrameCanvasとIFrameSource）
 
@@ -1014,7 +1017,7 @@ public interface IFrameSource
 **元に戻す**
 
 - `FrameHistory`が、編集前と編集後の`FrameLayout`を記録する（最大100件）。重ね順の変更のように、1回の操作で複数の枠が変わる場合は、まとめて1件とする。元に戻すとやり直しは、記録した配置を確定として`IFrameSource`に送る。
-- 配置編集の画面がPanelから外れたときに記録を消す。
+- 配置編集の画面がPanelから外れたときと、画面やページを離れたときに記録を消す。
 
 **右クリックMenuとショートカット**
 

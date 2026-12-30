@@ -763,7 +763,7 @@ A development tool that writes the real UI's screens to PNG for the visual revie
 | `fontSet` | `NotoSans` | |
 | `developerMode` | `false` | |
 | `lastScreen` | `live` | |
-| `lastSetupPage` | none (the first page) | The page last opened on the settings screen (`quick`, `video`, `audio`, `stage`, `output`, `app`, and for the avatar page its tab: `avatar-registration`, `avatar`, `mascot`; the former `motions` opens as `mascot`) |
+| `lastSetupPage` | none (the first page) | The page last opened on the settings screen (`quick`, `video`, `audio`, `stage`, `stream-screen`, `output`, `app`, and for the avatar page its tab: `avatar-registration`, `avatar`, `mascot`; the former `motions` opens as `mascot`) |
 | `noticeLevel` | `all` | Which notices show (7.8.1): `all`, `warnings`, `errors`. An unknown value is `all`, with a Warning logged |
 | `stageViewInvertX`, `stageViewInvertY` | false | Whether a drag in the stage view turns it the other way, left-right and up-down (UI `setup.md` 15.2). People find different directions natural (user's request, 2026-11-22) |
 
@@ -790,6 +790,7 @@ Represents the placement of one video (game screen, second monitor, and so on) o
 | `Locked` | `bool` | Disallows moving and resizing |
 | `AllowOutside` | `bool` | Allows extending beyond the stream screen |
 | `Order` | `int` | Stacking order; larger is in front |
+| `Hidden` | `bool` | The user keeps it off the stream video (9.7). Its placement is kept |
 
 Position and size are stored as ratios so that the values do not depend on the stream resolution.
 
@@ -896,7 +897,7 @@ flowchart LR
 **Undo**
 
 - Each drag or key operation is recorded as one unit; `Ctrl+Z` undoes and `Ctrl+Y` redoes. Consecutive mouse wheel steps form one unit.
-- The history is kept only while the placement editing screen is open.
+- The history is kept only while the placement editing screen is open. Going to another screen or page clears it (`FrameCanvas.EndEditing`). The live screen and the "Stream screen" page of Settings edit the same placements, so a history left behind would overwrite the other's changes with old placements.
 
 **Cursors**
 
@@ -951,6 +952,8 @@ This allows the results of operations to be checked thoroughly with EditMode tes
 - `LayerListMath` (pure functions) computes where a row lands and its new position. A press becomes a drag after moving 4px; anything shorter is a click (select). The landing line is drawn over the rows rather than inserted between them: inserting it would shift the rows, move their centers, and make the landing row flicker at a boundary. Row positions are measured once, when the drag starts.
 - From the keyboard, up and down move the selection, and `Ctrl`+up or down moves the selected video one step forward or backward, the same as `]` and `[` in the preview, so the mouse and the keyboard can do the same things.
 - A locked video is not reordered (as in the menu). A hidden video is listed but cannot be selected.
+- The eye Button at the right end of a row shows or hides the video (`FrameCanvas.SetHidden`, `FrameLayout.Hidden`). One press is one undo unit. A hidden video cannot be selected, so nothing on the preview could bring it back; it is therefore not in the menu or the shortcuts, and the same Button does both.
+- Rows are put in place again only when the order changes: doing so takes the focus from the Button in a row.
 
 ### 9.8 Implementation (FrameCanvas and IFrameSource)
 
@@ -1014,7 +1017,7 @@ public interface IFrameSource
 **Undo**
 
 - `FrameHistory` records the `FrameLayout` before and after an edit (up to 100 edits). When one action changes several frames, as a stacking change does, they are recorded together as one edit. Undo and redo send the recorded layout to `IFrameSource` as a commit.
-- The history is cleared when the placement editor leaves its panel.
+- The history is cleared when the placement editor leaves its panel, and when its screen or page is left.
 
 **Right-click menu and shortcuts**
 

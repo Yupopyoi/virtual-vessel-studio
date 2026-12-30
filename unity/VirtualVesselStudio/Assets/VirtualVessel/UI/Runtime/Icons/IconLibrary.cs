@@ -51,6 +51,10 @@ namespace VirtualVessel.UI.Icons
         /// <summary>A speaker: sound effects.</summary>
         Speaker,
         SpeakerOff,
+
+        /// <summary>An eye: shown on the stream, and struck through when hidden.</summary>
+        Eye,
+        EyeOff,
     }
 
     /// <summary>One part of an icon: a line drawn with the text color, or a filled area.</summary>
@@ -108,6 +112,8 @@ namespace VirtualVessel.UI.Icons
             [IconName.MusicOff] = new[] { "M9 18V5l11-2v13", "M3 18a3 3 0 1 0 6 0a3 3 0 1 0 -6 0Z", "M14 16a3 3 0 1 0 6 0a3 3 0 1 0 -6 0Z", "M3 3l18 18" },
             [IconName.Speaker] = new[] { "M11 5L6 9H3v6h3l5 4Z", "M15.5 8.5a5 5 0 0 1 0 7M18.5 5.5a9 9 0 0 1 0 13" },
             [IconName.SpeakerOff] = new[] { "M11 5L6 9H3v6h3l5 4Z", "M15.5 8.5a5 5 0 0 1 0 7M18.5 5.5a9 9 0 0 1 0 13", "M3 3l18 18" },
+            [IconName.Eye] = new[] { "M2.5 12a11 11 0 0 1 19 0a11 11 0 0 1 -19 0Z", "M9 12a3 3 0 1 0 6 0a3 3 0 1 0 -6 0Z" },
+            [IconName.EyeOff] = new[] { "M2.5 12a11 11 0 0 1 19 0a11 11 0 0 1 -19 0Z", "M9 12a3 3 0 1 0 6 0a3 3 0 1 0 -6 0Z", "M3 3l18 18" },
         };
 
         // Declared after Sources: static initializers run in source order.

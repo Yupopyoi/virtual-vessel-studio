@@ -20,6 +20,7 @@ The Cards are divided into pages by subject, switched by Tabs at the top of the 
 | Audio | `setup.page.audio` | Audio (chapter 11; without audio, the line "Audio is not available."), BGM, sound effects (chapter 14), voice conversion (chapter 13) |
 | Avatar | `setup.page.avatar` | Three tabs of its own (below) |
 | Stage | `setup.page.stage` | Lighting (chapter 15; without Stage, the line `setup.lighting.unavailable` 「照明は使用できません。」 / "Lighting is not available." (draft)). Moved off the avatar page (user's request, 2026-12-29). The backdrop (chapter 20; without Stage, the line `setup.backdrop.unavailable`) |
+| Stream screen | `setup.page.stream-screen` | Editing the stream screen (chapter 21). Without the stream video or anything to place, the line `setup.stream-screen.unavailable` |
 | Streaming and recording | `setup.page.output` | Rendering (chapter 18), recording (chapter 10; without recording, the line "Recording is not available."), streaming (chapter 12) |
 | App | `setup.page.app` | App settings, credits and licenses (chapter 8) |
 
@@ -33,7 +34,7 @@ The avatar page grew past one subject, so it has Tabs of its own under the scree
 
 Registration is the first tab, as an avatar is registered before it is set up, then "Avatar settings" (the former "Avatar"). The automatic motions no longer have a tab of their own: they are on the desktop mascot's (user's request, 2026-12-29).
 
-- The page last opened is saved as `lastSetupPage` in `ui-settings.json` and opens next time (UI foundation detailed design 8.1): `quick`, `video`, `audio`, `stage`, `output`, `app`, and for the avatar page its tab, `avatar-registration`, `avatar` (avatar settings), or `mascot`. A value not known opens the first page, and so does nothing saved: the quick settings open first, and a page saved before they came (such as `video`) still opens that page (2026-12-26). `motions`, saved while the automatic motions were a page or a tab, opens the desktop mascot's tab (2026-12-29). The avatar page opened with no tab saved opens at its first, Registration.
+- The page last opened is saved as `lastSetupPage` in `ui-settings.json` and opens next time (UI foundation detailed design 8.1): `quick`, `video`, `audio`, `stage`, `stream-screen`, `output`, `app`, and for the avatar page its tab, `avatar-registration`, `avatar` (avatar settings), or `mascot`. A value not known opens the first page, and so does nothing saved: the quick settings open first, and a page saved before they came (such as `video`) still opens that page (2026-12-26). `motions`, saved while the automatic motions were a page or a tab, opens the desktop mascot's tab (2026-12-29). The avatar page opened with no tab saved opens at its first, Registration.
 - Each page starts with links to its Cards (Page Index, `components.md` 3.29) (user's request, 2026-11-22); the avatar page's are in each of its tabs.
 - All pages are built, and only the open one shows. Switching pages loses no Card's state.
 - The tracking camera has no capture Card; it is chosen in the tracking Card.
@@ -948,3 +949,33 @@ New strings:
 | `setup.backdrop.problem.unreadable` | このファイルは表示できません。別のファイルを選んでください。 | This file cannot be shown. Choose another file. |
 | `setup.backdrop.problem.too-large` | ファイルが大きすぎます。画像は64 MB、動画は2 GBまでです。 | The file is too large. Pictures can be up to 64 MB, and videos up to 2 GB. |
 | `setup.backdrop.problem.storage` | ファイルを保存または読み込みできませんでした。もう一度選んでください。 | The file could not be saved or read. Choose it again. |
+
+## 21. Editing the Stream Screen
+
+Everything placed flat on the stream video is arranged on a large preview (system design 11.16, user's decision, 2026-12-30). The page comes after Stage and before Streaming and recording: what the pages before it set up is arranged here.
+
+| Part | Component | Content |
+|---|---|---|
+| Stream preview | Preview (`components.md` 3.17) and Media Frame (3.19) | 16:9, as wide as the page. Operated like the live screen's placement editing (UI foundation detailed design 9) |
+| Undo, Redo | Two Buttons (3.1) | Under the preview. Disabled when there is nothing to take back. The Tooltip shows that `Ctrl+Z` and `Ctrl+Y` do the same |
+| How to operate it | Text | The same as on the live screen (`live.hint`) |
+| Stacking order | Layer List (3.20) in a Card | The same as on the live screen. The eye Button shows or hides |
+
+- It edits the same placements as the live screen. A change on either shows on the other at once.
+- Only changes made while this page is open can be undone. Going to another page or screen clears the history (UI foundation detailed design 9.3).
+- It works while streaming too (system design 11.9).
+- The stream parts (system design 11.17) join this page in the next step.
+
+New strings (drafts, waiting for proofreading):
+
+| Key | Japanese | English |
+|---|---|---|
+| `setup.page.stream-screen` | 配信画面 | Stream screen |
+| `setup.stream-screen.unavailable` | 配信画面の編集は使用できません。 | Editing the stream screen is not available. |
+| `setup.stream-screen.undo` | 元に戻す | Undo |
+| `setup.stream-screen.undo.tip` | 配置の変更を1つ前に戻します | Take back the last change to the layout |
+| `setup.stream-screen.redo` | やり直す | Redo |
+| `setup.stream-screen.redo.tip` | 元に戻した変更をやり直します | Make the change that was undone again |
+| `frame.no-video` | 映像なし | No video |
+| `frame.hide.tip` | 配信の映像から隠します。取り込みやトラッキングは続きます | Hide it from the stream video. Capture and tracking go on |
+| `frame.show.tip` | 配信の映像に表示します | Show it on the stream video |

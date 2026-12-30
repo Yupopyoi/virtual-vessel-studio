@@ -26,6 +26,23 @@
     color: var(--vv-color-text-2);
 }
 
+/* The settings' stream screen page (setup.md 21): the buttons and the hint between the preview and the layer list. */
+.vv-stream-screen__toolbar {
+    flex-direction: row;
+    flex-wrap: wrap;
+    margin-top: var(--vv-space-m);
+}
+
+.vv-stream-screen__toolbar > * {
+    margin: 0 var(--vv-space-s) var(--vv-space-xs) 0;
+}
+
+.vv-stream-screen__hint {
+    margin: var(--vv-space-s) 0 var(--vv-space-m) 0;
+    white-space: normal;
+    color: var(--vv-color-text-2);
+}
+
 /* The record control under the stream preview (live.md 3): the state chip and the button in one row. */
 .vv-record {
     margin-top: var(--vv-space-s);

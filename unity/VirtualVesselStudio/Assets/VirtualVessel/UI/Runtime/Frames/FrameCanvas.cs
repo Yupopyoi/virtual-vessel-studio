@@ -157,13 +157,8 @@ namespace VirtualVessel.UI.Frames
             });
             RegisterCallback<DetachFromPanelEvent>(_ =>
             {
-                EndGesture(-1, commit: true);
-                CommitBursts();
-                _menu?.Close();
+                EndEditing();
                 CursorService.Reset();
-
-                // The history lives only while the editor is open (9.3).
-                _history.Clear();
             });
         }
 
@@ -264,6 +259,18 @@ namespace VirtualVessel.UI.Frames
             Select(keep?.Source);
             RefreshVideos();
             FramesChanged?.Invoke();
+        }
+
+        /// <summary>
+        /// Finishes the edit under way and forgets the undo steps, when the screen with the editor is left: the history
+        /// lives only while the editor is open (9.3), and another screen may edit the same placements meanwhile.
+        /// </summary>
+        public void EndEditing()
+        {
+            EndGesture(-1, commit: true);
+            CommitBursts();
+            _menu?.Close();
+            _history.Clear();
         }
 
         public void Select(IFrameSource source)
