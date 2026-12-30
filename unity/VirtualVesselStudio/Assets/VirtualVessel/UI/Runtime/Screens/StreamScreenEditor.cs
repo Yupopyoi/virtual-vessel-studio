@@ -60,15 +60,16 @@ namespace VirtualVessel.UI.Screens
             Card layers = Ui.Card(LiveStrings.Layers);
             layers.Add(Placement.Layers);
             side.Add(layers);
-            if (services.Backdrop != null)
-            {
-                side.Add(new BackdropCard(services.Backdrop, services.FileDialog));
-            }
-
             if (services.StreamParts != null)
             {
                 Parts = new StreamPartsCard(services.StreamParts, Placement.Canvas, services.FileDialog);
                 side.Add(Parts);
+            }
+
+            // Last: a part selected on the stream shows its settings without scrolling past the backdrop's.
+            if (services.Backdrop != null)
+            {
+                side.Add(new BackdropCard(services.Backdrop, services.FileDialog));
             }
 
             Add(side);

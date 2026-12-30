@@ -23,8 +23,8 @@ Arranges everything placed flat on the stream video (the game screen, the sub mo
 | Undo, Redo | Two Buttons (3.1) | Under the preview. Disabled when there is nothing to take back. The Tooltip shows that `Ctrl+Z` and `Ctrl+Y` do the same |
 | How to operate it | Text | The same as on the live screen (`live.hint`) |
 | Stacking order | Layer List (3.20) in a Card | In the right column. The same as on the live screen; the eye Button shows or hides |
-| Backdrop | Card. `BackdropCard` (`setup.md` chapter 20) | In the right column, under the stacking order. Changes the backdrop while looking at the stream (the user's request, 2026-12-30) |
-| Stream parts | Card. `StreamPartsCard` | In the right column, under the backdrop. Adds parts and sets the selected one (chapter 4) |
+| Stream parts | Card. `StreamPartsCard` | In the right column, under the stacking order. Adds parts and sets the selected one (chapter 4) |
+| Backdrop | Card. `BackdropCard` (`setup.md` chapter 20) | In the right column, under the stream parts. Changes the backdrop while looking at the stream (the user's request, 2026-12-30) |
 
 - The content is at most 1520px wide. The right column is 320px wide. When the whole is narrower than 880px, the right column goes under the preview and both take the whole width.
 - The screen as a whole does not scroll; only the right column does, so that settings can be changed while looking at the stream (the user's request, 2026-12-30). In a low window the preview shrinks to fit. With the column under the preview, the whole screen scrolls.
@@ -43,8 +43,9 @@ A clock, the elapsed time, telops, and pictures laid over the stream (system des
 | Part | Component | Content |
 |---|---|---|
 | Add | Four Buttons (3.1) | Clock, elapsed time, telop, picture. The part is on the stream video at once, and selected. With 16 parts they are disabled and a line says why |
+| Registered parts | Chapter 4.2 | Only when there are any |
 | Explanation | Text | Only when there are parts and none is selected |
-| Why a picture was not added | Status Chip (3.13), error | Under the buttons, until another picture is added |
+| Why a picture was not added, a part not registered, and so on | Status Chip (3.13), error | Under the buttons, until something is done without a failure |
 | Name | Text Field (3.7) | Shown in the stacking order list. Empty shows the kind's name |
 | Text to show | Text Field (3.7), multiline | Telop only. On the stream as it is typed. Up to 500 characters |
 | How the text shows | Dropdown (3.6) | Telops only: "All of it, on several lines" or "Flowing on one line" (stream parts detailed design 3.5) |
@@ -52,6 +53,7 @@ A clock, the elapsed time, telops, and pictures laid over the stream (system des
 | Design | Dropdown (3.6) | Only the designs of the part's kind. Not for pictures |
 | Day of the week | Dropdown (3.6) | Clock only. A new clock follows the application's language |
 | Color | Chapter 4.1 | Not for pictures |
+| Register as a part | Button (3.1) | Registers how the part looks and where it is, under the name in the Name field (4.2). An empty name uses the kind's. A notice says when it is registered |
 | Delete | Danger Button (3.1) | After a confirmation. It cannot be undone, so the placement's undo steps are cleared too |
 
 - From the name to Delete, they show only while a part is selected, on the preview or in the stacking order list.
@@ -64,12 +66,22 @@ A clock, the elapsed time, telops, and pictures laid over the stream (system des
 
 | Part | Component | Content |
 |---|---|---|
-| Which color | Segmented (3.18) with a swatch of the color beside it | Background, text, accent. The controls below change the chosen one Pressing the swatch opens a palette to choose the color from (Color Picker, 3.30; the user's request, 2026-12-30) |
+| Which color | Segmented (3.18) with a swatch of the color beside it | Background, text, accent. The controls below change the chosen one. Pressing the swatch opens a palette to choose the color from (Color Picker, 3.30; the user's request, 2026-12-30) |
 | Background opacity | Slider (3.8) | Only while the background is chosen. 0 to 100% |
 | Color code, color by, three Sliders | `ColorInput`, the same as the lighting Card's (`setup.md` 15) | A color not set shows the design's |
 | Use the design's colors | Button (3.1) | Takes away all the colors and the opacity set here. Disabled when none is |
 
 - A change is on the stream at once.
+
+### 4.2 Registered Parts
+
+Registered parts can be added in any project (stream parts detailed design 3.6; the user's request, 2026-12-30). One row each, in the order they were registered.
+
+| Part | Component | Content |
+|---|---|---|
+| Name | Text | Cut at the end when it does not fit, with the whole name in a tooltip |
+| Add | Button (3.1) | Adds it with the look and place it was registered with, and selects it. Disabled with 16 parts |
+| Delete | Button (3.1) | Deletes the registration after a confirmation. Parts on the stream screen stay |
 
 ## 5. Strings
 
@@ -133,6 +145,17 @@ Stream parts (drafts, waiting for proofreading):
 | `stream.parts.opacity.help` | 0%にすると背景が消え、文字だけになります。画像の上に文字をのせるときに使えます。 | At 0% the background is gone and only the text is left, such as to put text on a picture. |
 | `stream.parts.color.reset` | デザインの色に戻す | Use the design's colors |
 | `stream.parts.color.reset.tip` | 背景、文字、アクセントの色と背景の濃さを、選んでいるデザインのものに戻します | Set the background, text, and accent colors and the background opacity back to the chosen design's |
+| `stream.parts.register` | 部品として登録 | Register as a part |
+| `stream.parts.register.tip` | 今の見た目と置き場所を登録します。ほかのプロジェクトでも、「登録した部品」から追加できます | Registers how it looks now and where it is. You can add it from "Registered parts" in other projects too |
+| `stream.parts.registered` | 「{name}」を登録しました | Registered "{name}" |
+| `stream.parts.register.failed` | 部品を登録できませんでした。空き容量を確かめて、もう一度お試しください。 | The part could not be registered. Check the free space and try again. |
+| `stream.parts.saved` | 登録した部品 | Registered parts |
+| `stream.parts.saved.add` | 追加 | Add |
+| `stream.parts.saved.add-failed` | 登録した部品を追加できませんでした。もう一度お試しください。 | The registered part could not be added. Try again. |
+| `stream.parts.saved.delete` | 削除 | Delete |
+| `stream.parts.saved.delete.title` | 登録した部品を削除しますか？ | Delete this registered part? |
+| `stream.parts.saved.delete.body` | 「{name}」を一覧から削除します。元に戻せません。すでに配信画面に置いた部品は残ります。 | "{name}" is deleted from the list. This cannot be undone. Parts already on the stream screen stay. |
+| `stream.parts.saved.delete-failed` | 登録した部品を削除できませんでした。もう一度お試しください。 | The registered part could not be deleted. Try again. |
 | `stream.parts.remove` | この部品を削除 | Delete this part |
 | `stream.parts.remove.title` | 部品を削除しますか？ | Delete this part? |
 | `stream.parts.remove.body` | 部品が配信画面から消えます。名前や文字の設定も消え、元に戻せません。 | The part disappears from the stream screen. Its name and text are deleted too, and this cannot be undone. |

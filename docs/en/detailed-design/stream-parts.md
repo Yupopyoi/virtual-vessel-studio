@@ -19,6 +19,7 @@ Status: built up to step 2 of chapter 11. The design editor (chapter 7) and the 
 | `PartRenderer` | Stage | Builds UI Toolkit elements from a design and draws them into the part's target |
 | `StreamLiveState` | Stage | Whether the stream is live, and the elapsed time. Application makes it from Streaming's state and passes it |
 | `StreamPartInputs` | Stage | The clock and the `StreamLiveState` Application passes. Without them there are no parts, and the rest of Stage works as it does |
+| `SavedPartLibrary` (through `ISavedParts`) | Stage | Saves and lists the parts the user registered (3.6). When the application gives no folder, only registering is missing |
 | Adding parts, the design editor | UI | Uses only `IStreamParts`, the interface Stage owns |
 
 - Stage does not reference Streaming (system design 11.17). `IStreamingService.Elapsed` already has the elapsed time.
@@ -83,6 +84,17 @@ A tree of nested elements. A design has at most 64 elements, 8 levels, and 256 K
 - Only a design's `fit` texts flow: they are where the user's text of any length goes.
 - It starts with the beginning of the text in view. After the end, a gap of twice the letters' height, and the beginning follows. For a short text the gap is as wide as its room, so that it never shows twice side by side.
 
+### 3.6 Registered Parts
+
+The user registers a part they made, to add it again any number of times in any project (the user's request and choice, 2026-12-30).
+
+- What is registered: the kind, name, design, text and how it shows, day of the week, colors, picture, and the place and size on the stream screen.
+- Where: `StreamParts/saved-<GUID>/` in the Data Root, with `saved-part.json` (with `schemaVersion`; `addedAtUtc`, `part` in the form of 3.1, and `layout` in the form of `screens` in `stage-settings.json`) and, for a picture part, a copy of the picture. It is apart from the project's copy, so the registration stays when the original part is deleted.
+- A registration needs a name. For a part without one, the screen gives its kind's name. When another registration has the name, a number is added, such as "Clock 2". The original part's name does not change.
+- An added part goes where it was when registered, in front of everything else. When a part is there already, it goes a little aside, to the side with room. Being locked or hidden is not carried over.
+- An added part is a copy apart from the registration: it stays when the registration is deleted, and changing it does not change the registration. To change a registration, change a part, register it again, and delete the earlier one.
+- A registration is written in another folder (`.part`) that is then renamed, so that a half-written one is never listed. Only folders with a name of the form the application gives are read or deleted. A registration that cannot be read is not listed, and not deleted either.
+
 ## 4. Saving
 
 - Parts: `stream-parts.json` in the project's folder (with `schemaVersion`, `ConfigFileStore`). The parts are a list, not keyed by id: `ConfigFileStore` takes a field that is gone for an unknown one and writes it back, so a deleted part would return. Parts of an unknown kind and unknown fields are not shown but kept.
@@ -124,6 +136,8 @@ A tree of nested elements. A design has at most 64 elements, 8 levels, and 256 K
 | A design cannot be read or is over the limits | Not used; the built-in design shows instead. The stream does not stop |
 | A picture cannot be read (its copy is missing or damaged) | The part stays and shows nothing, and a warning is logged |
 | The chosen file is too large or no picture | No part is added, the screen says why, and no copy is left |
+| Registering, or adding a registered part, fails | Nothing is left, and the screen says so |
+| A registered part cannot be read | Not listed; its folder stays, and a warning is logged |
 | The render target cannot be made | That part keeps its earlier picture, and a warning is logged |
 
 ## 9. Security and Privacy
@@ -134,12 +148,12 @@ A tree of nested elements. A design has at most 64 elements, 8 levels, and 256 K
 
 ## 10. Testing
 
-- EditMode: insertions (unknown names, `{` in the text), date and weekday, elapsed time, limits, saving and loading, the built-in design when one is missing, a copy with the user's colors, copying, reading back, and deleting pictures, and the files refused.
+- EditMode: insertions (unknown names, `{` in the text), date and weekday, elapsed time, limits, saving and loading, the built-in design when one is missing, a copy with the user's colors, copying, reading back, and deleting pictures, the files refused, and registering a part and adding it in another project.
 - PlayMode: a part is drawn at its place in the stream's target, its background is transparent, and there is no LIVE while not streaming, the user's colors and a clear background, and no color at the edges of a picture's clear parts (read back from pixels).
 - Performance, measured with three parts at 1080p (2026-12-30, in the Editor, medians): a frame that does not draw takes 3.3 ms against about 3.0 ms with the panels taken away, one that draws 3.9 to 4.0 ms (at most 4.9 ms).
 
 ## 11. Order of Implementation
 
 1. The Stream screen (no parts yet; Stage detailed design 7.6, UI `stream-screen.md`)
-2. The parts themselves, with built-in designs for the clock, elapsed time, and telop; then the user's colors and pictures
+2. The parts themselves, with built-in designs for the clock, elapsed time, and telop; then the user's colors and pictures, and registering parts
 3. The design editor

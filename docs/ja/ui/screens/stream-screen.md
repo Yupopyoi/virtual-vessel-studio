@@ -23,8 +23,8 @@
 | 元に戻す、やり直す | Button（3.1）2つ | プレビューの下。戻せる変更がないときは押せない。`Ctrl+Z`と`Ctrl+Y`でもできることをTooltipに示す |
 | 操作の説明 | 文 | ライブ画面と同じ（`live.hint`） |
 | 重なり順 | Layer List（3.20）をCardに入れる | 右の列。ライブ画面と同じで、目のButtonで表示と非表示を切り替える |
-| 背景 | Card。`BackdropCard`（`setup.md` 20章） | 右の列、重なり順の下。配信を見ながら背景を変える（利用者の要望、2026-12-30） |
-| 配信用の部品 | Card。`StreamPartsCard` | 右の列、背景の下。部品の追加と、選んだ部品の設定（4章） |
+| 配信用の部品 | Card。`StreamPartsCard` | 右の列、重なり順の下。部品の追加と、選んだ部品の設定（4章） |
+| 背景 | Card。`BackdropCard`（`setup.md` 20章） | 右の列、配信用の部品の下。配信を見ながら背景を変える（利用者の要望、2026-12-30） |
 
 - 中身の幅は最大1520px。右の列は幅320px。全体が880pxより狭いときは、右の列をプレビューの下へ回し、どちらも幅いっぱいに広げる。
 - 画面全体はスクロールせず、右の列だけをスクロールする。配信画面を見ながら設定を変えられるようにするためである（利用者の要望、2026-12-30）。窓が低いときは、プレビューを縮めて収める。右の列を下へ回したときは、画面全体をスクロールする。
@@ -43,8 +43,9 @@
 | 部分 | 部品 | 内容 |
 |---|---|---|
 | 追加 | Button（3.1）4つ | 時計、経過時間、テロップ、画像。追加するとすぐ配信の映像に出て、選んだ状態になる。16個あるときは押せず、理由の一文を出す |
+| 登録した部品 | 4.2 | 登録したものがあるときだけ出す |
 | 説明 | 文 | 部品があり、どれも選んでいないときだけ出す |
-| 画像を追加できない理由 | Status Chip（3.13）のエラー | ボタンの下。次に画像を追加できるまで出す |
+| 画像を追加できない、登録できないなどの理由 | Status Chip（3.13）のエラー | ボタンの下。次の操作がうまくいくまで出す |
 | 名前 | Text Field（3.7） | 重なり順の一覧に出る。空なら種類の名前を出す |
 | 表示する文字 | Text Field（3.7）、複数行 | テロップのみ。入力するそばから配信に映る。500文字まで |
 | 文字の出し方 | Dropdown（3.6） | テロップのみ。「複数行ですべて表示」と「1行で流す」（配信用の部品詳細設計3.5） |
@@ -52,6 +53,7 @@
 | デザイン | Dropdown（3.6） | その種類のデザインだけを並べる。画像にはない |
 | 曜日の書き方 | Dropdown（3.6） | 時計のみ。追加したときの値は、アプリの言語に合わせる |
 | 色 | 4.1 | 画像にはない |
+| 部品として登録 | Button（3.1） | 今の見た目と置き場所を、名前の欄の名前で登録する（4.2）。名前が空なら種類の名前を使う。登録できたら通知を出す |
 | 削除 | Button（3.1）の危険 | 確認してから消す。元に戻せないため、配置の「元に戻す」の記録も消す |
 
 - 名前から削除までは、プレビューか重なり順の一覧で部品を選んでいるときだけ出す。
@@ -70,6 +72,16 @@
 | デザインの色に戻す | Button（3.1） | ここで決めた色と濃さをすべて外す。何も決めていなければ無効 |
 
 - 変えるとすぐに配信へ映る。
+
+### 4.2 登録した部品
+
+登録した部品を、どのプロジェクトでも追加できる（配信用の部品詳細設計3.6。利用者の要望、2026-12-30）。1つにつき1行で、登録した順に並べる。
+
+| 部分 | 部品 | 内容 |
+|---|---|---|
+| 名前 | 文 | 入りきらないときは末尾を省略し、Tooltipで全体を出す |
+| 追加 | Button（3.1） | 登録したときの見た目と場所で追加し、選んだ状態にする。部品が16個あるときは押せない |
+| 削除 | Button（3.1） | 確認してから登録を消す。配信画面に置いた部品は残る |
 
 ## 5. 文字列
 
@@ -133,6 +145,17 @@
 | `stream.parts.opacity.help` | 0%にすると背景が消え、文字だけになります。画像の上に文字をのせるときに使えます。 | At 0% the background is gone and only the text is left, such as to put text on a picture. |
 | `stream.parts.color.reset` | デザインの色に戻す | Use the design's colors |
 | `stream.parts.color.reset.tip` | 背景、文字、アクセントの色と背景の濃さを、選んでいるデザインのものに戻します | Set the background, text, and accent colors and the background opacity back to the chosen design's |
+| `stream.parts.register` | 部品として登録 | Register as a part |
+| `stream.parts.register.tip` | 今の見た目と置き場所を登録します。ほかのプロジェクトでも、「登録した部品」から追加できます | Registers how it looks now and where it is. You can add it from "Registered parts" in other projects too |
+| `stream.parts.registered` | 「{name}」を登録しました | Registered "{name}" |
+| `stream.parts.register.failed` | 部品を登録できませんでした。空き容量を確かめて、もう一度お試しください。 | The part could not be registered. Check the free space and try again. |
+| `stream.parts.saved` | 登録した部品 | Registered parts |
+| `stream.parts.saved.add` | 追加 | Add |
+| `stream.parts.saved.add-failed` | 登録した部品を追加できませんでした。もう一度お試しください。 | The registered part could not be added. Try again. |
+| `stream.parts.saved.delete` | 削除 | Delete |
+| `stream.parts.saved.delete.title` | 登録した部品を削除しますか？ | Delete this registered part? |
+| `stream.parts.saved.delete.body` | 「{name}」を一覧から削除します。元に戻せません。すでに配信画面に置いた部品は残ります。 | "{name}" is deleted from the list. This cannot be undone. Parts already on the stream screen stay. |
+| `stream.parts.saved.delete-failed` | 登録した部品を削除できませんでした。もう一度お試しください。 | The registered part could not be deleted. Try again. |
 | `stream.parts.remove` | この部品を削除 | Delete this part |
 | `stream.parts.remove.title` | 部品を削除しますか？ | Delete this part? |
 | `stream.parts.remove.body` | 部品が配信画面から消えます。名前や文字の設定も消え、元に戻せません。 | The part disappears from the stream screen. Its name and text are deleted too, and this cannot be undone. |

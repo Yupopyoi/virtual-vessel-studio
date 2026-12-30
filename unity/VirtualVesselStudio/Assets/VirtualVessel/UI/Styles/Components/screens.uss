@@ -138,6 +138,37 @@
     margin: 0 var(--vv-space-s) var(--vv-space-s) 0;
 }
 
+/* The registered parts (stream-screen.md 4.2): a name with its buttons, long names cut. */
+.vv-saved-parts {
+    margin-bottom: var(--vv-space-s);
+}
+
+.vv-saved-parts__title {
+    margin-bottom: var(--vv-space-xs);
+    color: var(--vv-color-text-2);
+}
+
+.vv-saved-parts__row {
+    flex-direction: row;
+    align-items: center;
+    margin-bottom: var(--vv-space-xs);
+}
+
+.vv-saved-parts__name {
+    color: var(--vv-color-text);
+    flex-grow: 1;
+    flex-shrink: 1;
+    flex-basis: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.vv-saved-parts__row > .vv-button {
+    flex-shrink: 0;
+    margin-left: var(--vv-space-s);
+}
+
 .vv-stream-parts__hint {
     white-space: normal;
     color: var(--vv-color-text-2);

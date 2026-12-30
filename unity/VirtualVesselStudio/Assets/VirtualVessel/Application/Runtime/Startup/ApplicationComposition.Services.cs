@@ -322,7 +322,7 @@ namespace VirtualVessel.Application.Startup
                         built.Log("Stage", "Screens"),
                         built.Video,
                         built.AvatarHeight,
-                        new StreamPartInputs(context.SystemClock, () => built.Streaming == null ? default : LiveStateOf(built.Streaming.State.Value, built.Streaming.Elapsed))),
+                        new StreamPartInputs(context.SystemClock, () => built.Streaming == null ? default : LiveStateOf(built.Streaming.State.Value, built.Streaming.Elapsed), context.DataRoot.GetDirectory(DataRootDirectory.StreamParts))),
                     new[] { LoggingService.ServiceName, CaptureService.ServiceName, VideoService.ServiceName });
             }
         }

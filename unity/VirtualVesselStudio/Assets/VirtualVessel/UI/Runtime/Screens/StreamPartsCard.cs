@@ -11,6 +11,7 @@ using VirtualVessel.UI.Controls;
 using VirtualVessel.UI.Dialogs;
 using VirtualVessel.UI.Frames;
 using VirtualVessel.UI.Localization;
+using VirtualVessel.UI.Notifications;
 
 namespace VirtualVessel.UI.Screens
 {
@@ -42,6 +43,17 @@ namespace VirtualVessel.UI.Screens
         public const string Weekday = "stream.parts.weekday";
         public const string WeekdayJapanese = "stream.parts.weekday.ja";
         public const string WeekdayEnglish = "stream.parts.weekday.en";
+        public const string Register = "stream.parts.register";
+        public const string RegisterTip = "stream.parts.register.tip";
+        public const string Registered = "stream.parts.registered";
+        public const string RegisterFailed = "stream.parts.register.failed";
+        public const string Saved = "stream.parts.saved";
+        public const string SavedAdd = "stream.parts.saved.add";
+        public const string SavedAddFailed = "stream.parts.saved.add-failed";
+        public const string SavedDelete = "stream.parts.saved.delete";
+        public const string SavedDeleteTitle = "stream.parts.saved.delete.title";
+        public const string SavedDeleteBody = "stream.parts.saved.delete.body";
+        public const string SavedDeleteFailed = "stream.parts.saved.delete-failed";
         public const string Remove = "stream.parts.remove";
         public const string RemoveTitle = "stream.parts.remove.title";
         public const string RemoveBody = "stream.parts.remove.body";
@@ -52,6 +64,8 @@ namespace VirtualVessel.UI.Screens
         public const string Elapsed = "stage.part.elapsed";
         public const string Telop = "stage.part.telop";
         public const string Picture = "stage.part.picture";
+
+        public static string KindName(StreamPartKind kind) => "stage.part." + StreamPartRules.KindId(kind);
 
         /// <summary>The string table key of a built-in design's name.</summary>
         public static string DesignName(string id) => "stream.parts.design." + id;
@@ -113,6 +127,14 @@ namespace VirtualVessel.UI.Screens
             card.Add(Problem);
             _full = Ui.Text(StreamPartsStrings.Full, HintClass, "vv-text-body");
             card.Add(_full);
+            if (parts.Saved != null)
+            {
+                Saved = new SavedPartsPanel(parts.Saved);
+                Saved.AddPressed += item => _ = AddSavedAsync(item);
+                Saved.DeletePressed += item => _ = DeleteSavedAsync(item);
+                card.Add(Saved);
+            }
+
             _hint = Ui.Text(StreamPartsStrings.Hint, HintClass, "vv-text-body");
             card.Add(_hint);
 
@@ -148,6 +170,10 @@ namespace VirtualVessel.UI.Screens
             Colors = new PartColorsPanel();
             Colors.Changed += colors => Change(part => part.WithColors(colors));
             _settings.Add(Colors);
+            RegisterButton = Ui.Button(StreamPartsStrings.Register).WithTooltip(StreamPartsStrings.RegisterTip);
+            RegisterButton.clicked += () => _ = RegisterAsync();
+            Shown(RegisterButton, parts.Saved != null);
+            _settings.Add(RegisterButton);
             RemoveButton = Ui.Button(StreamPartsStrings.Remove, ButtonVariant.Danger);
             RemoveButton.clicked += Remove;
             _settings.Add(RemoveButton);
@@ -168,7 +194,7 @@ namespace VirtualVessel.UI.Screens
 
         public ActionButton AddPicture { get; }
 
-        /// <summary>Why the picture just picked was not added.</summary>
+        /// <summary>Why the last thing asked for, such as adding a picture, was not done.</summary>
         public StatusChip Problem { get; }
 
         public TextInput NameInput { get; }
@@ -187,6 +213,12 @@ namespace VirtualVessel.UI.Screens
 
         /// <summary>The colors, for the parts drawn from a design.</summary>
         public PartColorsPanel Colors { get; }
+
+        /// <summary>The parts registered for every project; null without a place to keep them.</summary>
+        public SavedPartsPanel Saved { get; }
+
+        /// <summary>Registers the selected part, under its name or its kind's.</summary>
+        public ActionButton RegisterButton { get; }
 
         public ActionButton RemoveButton { get; }
 
@@ -233,27 +265,90 @@ namespace VirtualVessel.UI.Screens
                 return;
             }
 
-            // A large picture takes a moment to copy; a second one waits for it.
-            _busy = true;
-            Show();
-            try
+            await WhileBusyAsync(async () =>
             {
                 CrudResult<StreamPart> added = await _parts.AddPictureAsync(path);
-                Shown(Problem, !added.Ok);
+                Told("Adding a picture", added.WithoutValue, ProblemKey(added.Error));
                 if (added.Ok)
                 {
                     Select(added.Value);
                 }
-                else
+            });
+        }
+
+        private Task AddSavedAsync(SavedPart item)
+        {
+            return WhileBusyAsync(async () =>
+            {
+                CrudResult<StreamPart> added = await _parts.AddSavedAsync(item.Id);
+                Told("Adding a registered part", added.WithoutValue, StreamPartsStrings.SavedAddFailed);
+                if (added.Ok)
                 {
-                    Problem.TextKey = ProblemKey(added.Error);
-                    Report("Adding a picture", added.WithoutValue);
+                    Select(added.Value);
                 }
+            });
+        }
+
+        private Task RegisterAsync()
+        {
+            StreamPart part = Selected;
+            if (part == null)
+            {
+                return Task.CompletedTask;
+            }
+
+            UiServices services = UiServices.Find(this);
+            string kind = StreamPartsStrings.KindName(part.Kind);
+            string name = part.Name.Length > 0 ? part.Name : services?.Localizer?.Get(kind) ?? kind;
+            return WhileBusyAsync(async () =>
+            {
+                CrudResult<SavedPart> saved = await _parts.SaveAsync(part.Id, name);
+                Told("Registering a stream part", saved.WithoutValue, StreamPartsStrings.RegisterFailed);
+                if (saved.Ok)
+                {
+                    services?.Notices?.Show(NoticeKind.Success, new NoticeText(StreamPartsStrings.Registered, ("name", saved.Value.Name)), null);
+                }
+            });
+        }
+
+        private async Task DeleteSavedAsync(SavedPart item)
+        {
+            IDialogService dialogs = UiServices.Find(this)?.Dialogs;
+            if (dialogs == null || await dialogs.ConfirmAsync(StreamPartsStrings.SavedDeleteTitle, StreamPartsStrings.SavedDeleteBody, StreamPartsStrings.RemoveConfirm, ConfirmStyle.Danger, bodyArgs: new (string, object)[] { ("name", item.Name) }))
+            {
+                Told("Deleting a registered part", _parts.Saved.Delete(item.Id), StreamPartsStrings.SavedDeleteFailed);
+            }
+        }
+
+        // A large picture takes a moment to copy; what is asked for meanwhile waits for it.
+        private async Task WhileBusyAsync(Func<Task> work)
+        {
+            if (_busy)
+            {
+                return;
+            }
+
+            _busy = true;
+            Show();
+            try
+            {
+                await work();
             }
             finally
             {
                 _busy = false;
                 Show();
+            }
+        }
+
+        // Says why under the buttons, or takes away what an earlier failure said.
+        private void Told(string what, CrudResult result, string problemKey)
+        {
+            Shown(Problem, !result.Ok);
+            if (!result.Ok)
+            {
+                Problem.TextKey = problemKey;
+                Report(what, result);
             }
         }
 
@@ -301,6 +396,8 @@ namespace VirtualVessel.UI.Screens
             AddElapsed.SetEnabled(!full);
             AddTelop.SetEnabled(!full);
             AddPicture.SetEnabled(!full && !_busy && _files != null);
+            Saved?.SetCanAdd(!full && !_busy);
+            RegisterButton.SetEnabled(!_busy);
             Shown(_full, full);
 
             StreamPart part = Selected;

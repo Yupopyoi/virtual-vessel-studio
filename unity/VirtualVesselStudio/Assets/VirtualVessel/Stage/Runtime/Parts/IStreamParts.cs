@@ -49,6 +49,18 @@ namespace VirtualVessel.Stage
         /// </summary>
         Task<CrudResult<StreamPart>> AddPictureAsync(string path);
 
+        /// <summary>The parts registered for every project; null when the application gives no folder for them.</summary>
+        ISavedParts Saved { get; }
+
+        /// <summary>
+        /// Registers a part as it is now, with its place and a copy of its picture, so that it can be added again in any
+        /// project. A name another registration has gets a number.
+        /// </summary>
+        Task<CrudResult<SavedPart>> SaveAsync(string id, string name);
+
+        /// <summary>Adds a new part from a registration, where that one was and in front of the other videos.</summary>
+        Task<CrudResult<StreamPart>> AddSavedAsync(string savedId);
+
         /// <summary>Replaces the part with the same id. Its kind cannot change.</summary>
         CrudResult Update(StreamPart part);
 

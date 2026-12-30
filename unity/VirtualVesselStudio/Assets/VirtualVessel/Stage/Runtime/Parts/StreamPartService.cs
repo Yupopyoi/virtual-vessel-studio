@@ -17,10 +17,12 @@ namespace VirtualVessel.Stage
     /// <summary>What the application gives Stage so that it can show parts; without it Stage has none.</summary>
     public sealed class StreamPartInputs
     {
-        public StreamPartInputs(ISystemClock clock, Func<StreamLiveState> live)
+        /// <param name="savedPartsFolder">The Data Root's folder for registered parts; null leaves them out.</param>
+        public StreamPartInputs(ISystemClock clock, Func<StreamLiveState> live, string savedPartsFolder = null)
         {
             Clock = clock ?? throw new ArgumentNullException(nameof(clock));
             Live = live ?? throw new ArgumentNullException(nameof(live));
+            SavedPartsFolder = savedPartsFolder;
         }
 
         /// <summary>The time the clocks show, in the PC's time zone.</summary>
@@ -28,6 +30,8 @@ namespace VirtualVessel.Stage
 
         /// <summary>Read every frame on the main thread.</summary>
         public Func<StreamLiveState> Live { get; }
+
+        public string SavedPartsFolder { get; }
     }
 
     /// <summary>The placements the parts share with the stage's other videos (stage-settings.json).</summary>
@@ -66,6 +70,7 @@ namespace VirtualVessel.Stage
         private readonly string _pictureFolder;
         private readonly PartAssets _assets;
         private readonly PartDesignLibrary _designs;
+        private readonly SavedPartLibrary _saved;
         private readonly ConfigSaveScheduler<StreamPartsSettings> _saves;
         private readonly ObservableValue<IReadOnlyList<StreamPart>> _parts;
         private readonly ObservableValue<IReadOnlyList<IFrameSource>> _screens;
@@ -89,6 +94,7 @@ namespace VirtualVessel.Stage
             _pictureFolder = Path.Combine(projectDirectory, StreamPartRules.PictureFolder);
             _assets = Load<PartAssets>(PartAssets.ResourcePath);
             _designs = PartDesignLibrary.LoadBuiltIn(log);
+            _saved = inputs.SavedPartsFolder == null ? null : new SavedPartLibrary(inputs.SavedPartsFolder, inputs.Clock, log);
             ConfigFileStore<StreamPartsSettings> store = CreateStore(projectDirectory, inputs.Clock);
             _saves = new ConfigSaveScheduler<StreamPartsSettings>(store, clock, s_saveDelay, failure => _log?.Warning($"Failed to save the stream parts to {store.FilePath}.", failure));
             ConfigLoadResult<StreamPartsSettings> loaded = store.Load();
@@ -119,6 +125,8 @@ namespace VirtualVessel.Stage
 
         public IReadOnlyList<PartDesignInfo> Designs => _designs.Infos;
 
+        public ISavedParts Saved => _saved;
+
         /// <summary>Deleting the pictures no part has; for tests.</summary>
         internal Task PruneTask { get; }
 
@@ -132,6 +140,11 @@ namespace VirtualVessel.Stage
         }
 
         public CrudResult<StreamPart> Add(StreamPart part)
+        {
+            return Add(part, null);
+        }
+
+        private CrudResult<StreamPart> Add(StreamPart part, FrameLayout? saved)
         {
             if (part == null)
             {
@@ -150,10 +163,40 @@ namespace VirtualVessel.Stage
             }
 
             StreamPart added = part.WithDesign(design.Id);
-            return CrudResult<StreamPart>.Success(AddShown(added, new DesignLook(PartRecoloring.Apply(design, part.Colors), new PartRenderer(part.Kind.ToString(), _assets), _output.Size.Width), design.Size));
+            return CrudResult<StreamPart>.Success(AddShown(added, new DesignLook(PartRecoloring.Apply(design, part.Colors), new PartRenderer(part.Kind.ToString(), _assets), _output.Size.Width), design.Size, saved));
         }
 
-        public async Task<CrudResult<StreamPart>> AddPictureAsync(string path)
+        public Task<CrudResult<StreamPart>> AddPictureAsync(string path)
+        {
+            return AddPictureAsync(path, new StreamPart(null, StreamPartKind.Picture, name: Path.GetFileNameWithoutExtension(path)), null);
+        }
+
+        public async Task<CrudResult<SavedPart>> SaveAsync(string id, string name)
+        {
+            StreamPartScreen screen = _shown.Find(shown => shown.Id == id);
+            if (_saved == null || screen == null)
+            {
+                return CrudResult<SavedPart>.Fail(CrudError.NotFound, $"There is no part {id}, or no place to register it.");
+            }
+
+            StreamPart part = screen.Part;
+            return await _saved.AddAsync(part, screen.Layout.Value, name, part.Picture == null ? null : Path.Combine(_pictureFolder, part.Picture));
+        }
+
+        public Task<CrudResult<StreamPart>> AddSavedAsync(string savedId)
+        {
+            SavedPart saved = _saved?.Find(savedId);
+            if (saved == null)
+            {
+                return Task.FromResult(CrudResult<StreamPart>.Fail(CrudError.NotFound, $"There is no registered part {savedId}."));
+            }
+
+            return saved.Part.Kind == StreamPartKind.Picture
+                ? AddPictureAsync(_saved.PictureOf(saved), saved.Part, saved.Layout)
+                : Task.FromResult(Add(saved.Part, saved.Layout));
+        }
+
+        private async Task<CrudResult<StreamPart>> AddPictureAsync(string path, StreamPart source, FrameLayout? saved)
         {
             if (IsFull(out CrudResult<StreamPart> full))
             {
@@ -196,9 +239,8 @@ namespace VirtualVessel.Stage
 
             var look = new PictureLook();
             look.Show(picture, _pictureShader);
-            StreamPart part = new StreamPart(null, StreamPartKind.Picture, name: Path.GetFileNameWithoutExtension(path)).WithPicture(name);
             _log?.Information($"A picture part was added: {length.Value / 1024} KB copied to the project.");
-            return CrudResult<StreamPart>.Success(AddShown(part, look, look.Size.Value));
+            return CrudResult<StreamPart>.Success(AddShown(source.WithPicture(name), look, look.Size.Value, saved));
         }
 
         public CrudResult Update(StreamPart part)
@@ -318,13 +360,16 @@ namespace VirtualVessel.Stage
             return full;
         }
 
-        // Gives a new part its id and its place, in front of everything.
-        private StreamPart AddShown(StreamPart part, IPartLook look, (double Width, double Height) size)
+        // Gives a new part its id and its place, in front of everything: a registered one's, or its kind's.
+        private StreamPart AddShown(StreamPart part, IPartLook look, (double Width, double Height) size, FrameLayout? saved)
         {
             StreamPart added = StreamPartRules.Normalized(part.WithId(StreamPartRules.NewId(Guid.NewGuid())));
             int order = _shown.Select(screen => screen.Layout.Value.Order).Append(_placements.FrontOrder).Max() + 1;
             int sameKind = _shown.Count(screen => screen.Part.Kind == part.Kind);
-            StreamPartScreen shown = Show(added, look, StreamPartRules.DefaultLayout(added.Kind, size, StreamAspect, sameKind, order));
+            FrameLayout layout = saved.HasValue
+                ? SavedPartRules.PlacedAgain(saved.Value, _shown.Select(screen => screen.Layout.Value.Placement).ToArray(), order)
+                : StreamPartRules.DefaultLayout(added.Kind, size, StreamAspect, sameKind, order);
+            StreamPartScreen shown = Show(added, look, layout);
             _placements.Save(shown);
             Save(StreamPartRules.With(_settings, added));
             Changed(screens: true);

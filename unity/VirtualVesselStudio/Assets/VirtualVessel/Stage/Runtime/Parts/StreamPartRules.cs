@@ -213,6 +213,12 @@ namespace VirtualVessel.Stage
             return width * streamAspect * size.Height / size.Width;
         }
 
+        /// <summary>A name cut so that it fits with <paramref name="suffix"/> after it.</summary>
+        internal static string CutName(string name, string suffix)
+        {
+            return Cut(name, MaxNameLength - suffix.Length) + suffix;
+        }
+
         // Not between the two halves of a character such as an emoji, which would leave a broken one.
         private static string Cut(string text, int length)
         {

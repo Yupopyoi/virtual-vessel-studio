@@ -244,6 +244,49 @@ namespace VirtualVessel.UI.Tests
         }
 
         [UnityTest]
+        public IEnumerator APart_IsRegistered_AndAddedAgainFromTheList()
+        {
+            Assert.That(Shown(Card.Saved), Is.False, "Nothing registered yet.");
+            Press(Card.AddClock);
+            yield return null;
+            Press(Card.RegisterButton);
+            yield return null;
+            Assert.That(Card.Saved.Rows.Select(row => row.Item.Name), Is.EqualTo(new[] { "時計" }), "Without a name, its kind's.");
+            Card.NameInput.value = "とても長い名前のついた時計なのでボタンの横で切れるはず";
+            Press(Card.RegisterButton);
+            yield return null;
+            yield return null;
+            Assert.That(Shown(Card.Saved), Is.True);
+            foreach (SavedPartsPanel.Row row in Card.Saved.Rows)
+            {
+                Assert.That(row.DeleteButton.worldBound.xMax, Is.LessThanOrEqualTo(Card.Saved.worldBound.xMax + 0.5f), "In the column.");
+                Assert.That(row.AddButton.worldBound.width, Is.GreaterThan(30f));
+            }
+
+            Press(Card.Saved.Rows[0].AddButton);
+            yield return null;
+            Assert.That(_parts.Parts.Value.Count, Is.EqualTo(2));
+            Assert.That((Card.Selected.Id, Card.Selected.Name), Is.EqualTo((_parts.Parts.Value[1].Id, "時計")));
+
+            _parts.SavedError = CrudError.StorageFailed;
+            Press(Card.Saved.Rows[0].AddButton);
+            yield return null;
+            Assert.That((Shown(Card.Problem), Card.Problem.TextKey), Is.EqualTo((true, StreamPartsStrings.SavedAddFailed)));
+            Press(Card.RegisterButton);
+            yield return null;
+            Assert.That(Card.Problem.TextKey, Is.EqualTo(StreamPartsStrings.RegisterFailed));
+            _parts.SavedError = CrudError.None;
+
+            Press(Card.Saved.Rows[0].DeleteButton);
+            yield return null;
+            Assert.That(Card.Saved.Rows.Count, Is.EqualTo(2), "Not before the answer.");
+            Press(_root.GetComponent<UIDocument>().rootVisualElement.Query<ActionButton>().Where(button => button.TextKey == StreamPartsStrings.RemoveConfirm).First());
+            yield return new WaitForSeconds(0.5f);
+            Assert.That(Card.Saved.Rows.Count, Is.EqualTo(1));
+            Assert.That(_parts.Parts.Value.Count, Is.EqualTo(2), "The parts stay.");
+        }
+
+        [UnityTest]
         public IEnumerator Deleting_IsConfirmedFirst_AndForgetsTheUndo()
         {
             Press(Card.AddElapsed);
@@ -272,7 +315,9 @@ namespace VirtualVessel.UI.Tests
             }
 
             yield return null;
-            Assert.That(new[] { Card.AddClock, Card.AddElapsed, Card.AddTelop, Card.AddPicture }.Any(button => button.enabledSelf), Is.False);
+            _ = _parts.SaveAsync(_parts.Parts.Value[0].Id, "a");
+            yield return null;
+            Assert.That(new[] { Card.AddClock, Card.AddElapsed, Card.AddTelop, Card.AddPicture, Card.Saved.Rows.Single().AddButton }.Any(button => button.enabledSelf), Is.False);
         }
 
         [Test]
@@ -321,8 +366,9 @@ namespace VirtualVessel.UI.Tests
     }
 
     /// <summary>Parts kept in memory, with frames that hold their placement.</summary>
-    internal sealed class FakeStreamParts : IStreamParts
+    internal sealed class FakeStreamParts : IStreamParts, ISavedParts
     {
+        private readonly ObservableValue<IReadOnlyList<SavedPart>> _saved = new ObservableValue<IReadOnlyList<SavedPart>>(Array.Empty<SavedPart>());
         private readonly ObservableValue<IReadOnlyList<StreamPart>> _parts = new ObservableValue<IReadOnlyList<StreamPart>>(Array.Empty<StreamPart>());
         private readonly ObservableValue<IReadOnlyList<IFrameSource>> _screens = new ObservableValue<IReadOnlyList<IFrameSource>>(Array.Empty<IFrameSource>());
 
@@ -345,6 +391,7 @@ namespace VirtualVessel.UI.Tests
             var parts = new FakeStreamParts();
             parts.Add(new StreamPart(null, StreamPartKind.Clock));
             parts.Add(new StreamPart(null, StreamPartKind.Telop, text: "今日のお題：雑談しながらお絵かき"));
+            _ = parts.SaveAsync(parts._parts.Value[1].Id, "今日のお題");
             return parts;
         }
 
@@ -364,6 +411,38 @@ namespace VirtualVessel.UI.Tests
             return Task.FromResult(PictureError == CrudError.None
                 ? Add(new StreamPart(null, StreamPartKind.Picture, name: Path.GetFileNameWithoutExtension(path)))
                 : CrudResult<StreamPart>.Fail(PictureError, "test"));
+        }
+
+        /// <summary>What registering, and adding a registered part, fail with; None does it.</summary>
+        public CrudError SavedError { get; set; }
+
+        public ISavedParts Saved => this;
+
+        IReadOnlyObservable<IReadOnlyList<SavedPart>> ISavedParts.Items => _saved;
+
+        public Task<CrudResult<SavedPart>> SaveAsync(string id, string name)
+        {
+            if (SavedError != CrudError.None)
+            {
+                return Task.FromResult(CrudResult<SavedPart>.Fail(SavedError, "test"));
+            }
+
+            var saved = new SavedPart(SavedPartRules.NewId(Guid.NewGuid()), _parts.Value.Single(part => part.Id == id).WithName(name), null, default);
+            _saved.Value = _saved.Value.Append(saved).ToArray();
+            return Task.FromResult(CrudResult<SavedPart>.Success(saved));
+        }
+
+        public Task<CrudResult<StreamPart>> AddSavedAsync(string savedId)
+        {
+            return Task.FromResult(SavedError == CrudError.None
+                ? Add(_saved.Value.Single(saved => saved.Id == savedId).Part)
+                : CrudResult<StreamPart>.Fail(SavedError, "test"));
+        }
+
+        CrudResult ISavedParts.Delete(string id)
+        {
+            _saved.Value = _saved.Value.Where(saved => saved.Id != id).ToArray();
+            return CrudResult.Success;
         }
 
         public CrudResult Update(StreamPart part)
