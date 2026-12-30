@@ -42,6 +42,7 @@ namespace VirtualVessel.UI.Screens
         public const string Saved = "stream.parts.saved";
         public const string SavedAdd = "stream.parts.saved.add";
         public const string SavedAddTip = "stream.parts.saved.add.tip";
+        public const string SavedHide = "stream.parts.saved.hide";
         public const string SavedAddFailed = "stream.parts.saved.add-failed";
         public const string SavedDelete = "stream.parts.saved.delete";
         public const string SavedDeleteTitle = "stream.parts.saved.delete.title";
@@ -122,6 +123,7 @@ namespace VirtualVessel.UI.Screens
             card.Add(_full);
             Saved = new SavedPartsPanel(parts.Saved);
             Saved.AddPressed += item => _ = AddSavedAsync(item);
+            Saved.HidePressed += Hide;
             Saved.DeletePressed += item => _ = DeleteSavedAsync(item);
             card.Add(Saved);
 
@@ -273,6 +275,14 @@ namespace VirtualVessel.UI.Screens
             });
         }
 
+        private void Hide(SavedPart item)
+        {
+            foreach (string id in _parts.Parts.Value.Where(part => part.SavedId == item.Id).Select(part => part.Id).ToArray())
+            {
+                Report("Removing a stream part", _parts.Remove(id));
+            }
+        }
+
         private async Task DeleteSavedAsync(SavedPart item)
         {
             UiServices services = UiServices.Find(this);
@@ -361,7 +371,7 @@ namespace VirtualVessel.UI.Screens
             AddElapsed.SetEnabled(!full);
             AddTelop.SetEnabled(!full);
             AddPicture.SetEnabled(!full && !_busy && _files != null);
-            Saved?.SetCanAdd(!full && !_busy);
+            Saved.SetShown(_parts.Parts.Value.Select(part => part.SavedId), canAdd: !full && !_busy);
             Shown(_full, full);
 
             StreamPart part = Selected;

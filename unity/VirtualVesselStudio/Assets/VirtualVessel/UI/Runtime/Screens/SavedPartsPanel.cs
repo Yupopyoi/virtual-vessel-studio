@@ -22,6 +22,7 @@ namespace VirtualVessel.UI.Screens
 
         private readonly List<Row> _rows = new List<Row>();
         private readonly VisualElement _list = new VisualElement();
+        private readonly HashSet<string> _shown = new HashSet<string>();
         private bool _canAdd = true;
 
         public SavedPartsPanel(IReadOnlyObservable<IReadOnlyList<SavedPart>> saved)
@@ -44,17 +45,23 @@ namespace VirtualVessel.UI.Screens
         /// <summary>One is to be put on the stream.</summary>
         public event Action<SavedPart> AddPressed;
 
+        /// <summary>One is to be taken off the stream.</summary>
+        public event Action<SavedPart> HidePressed;
+
         public event Action<SavedPart> DeletePressed;
 
         public IReadOnlyList<Row> Rows => _rows;
 
-        /// <summary>False while no part can be added, such as at the limit.</summary>
-        public void SetCanAdd(bool canAdd)
+        /// <param name="shown">The registrations on the stream now, which can be taken off it.</param>
+        /// <param name="canAdd">False while no part can be added, such as at the limit.</param>
+        public void SetShown(IEnumerable<string> shown, bool canAdd)
         {
+            _shown.Clear();
+            _shown.UnionWith(shown);
             _canAdd = canAdd;
             foreach (Row row in _rows)
             {
-                row.AddButton.SetEnabled(canAdd);
+                row.Show(_shown.Contains(row.Item.Id), canAdd);
             }
         }
 
@@ -72,8 +79,8 @@ namespace VirtualVessel.UI.Screens
             foreach (SavedPart item in items)
             {
                 var row = new Row(item);
-                row.AddButton.SetEnabled(_canAdd);
-                row.AddButton.clicked += () => AddPressed?.Invoke(item);
+                row.Show(_shown.Contains(item.Id), _canAdd);
+                row.ShowButton.clicked += () => (row.Shown ? HidePressed : AddPressed)?.Invoke(item);
                 row.DeleteButton.clicked += () => DeletePressed?.Invoke(item);
                 _rows.Add(row);
                 _list.Add(row.Root);
@@ -95,8 +102,8 @@ namespace VirtualVessel.UI.Screens
                 name.AddToClassList(NameClass);
                 name.AddToClassList("vv-text-body");
                 Root.Add(name);
-                AddButton = Ui.Button(StreamPartsStrings.SavedAdd).WithTooltip(StreamPartsStrings.SavedAddTip);
-                Root.Add(AddButton);
+                ShowButton = Ui.Button(StreamPartsStrings.SavedAdd).WithTooltip(StreamPartsStrings.SavedAddTip);
+                Root.Add(ShowButton);
                 DeleteButton = Ui.Button(StreamPartsStrings.SavedDelete);
                 Root.Add(DeleteButton);
             }
@@ -105,9 +112,20 @@ namespace VirtualVessel.UI.Screens
 
             public VisualElement Root { get; }
 
-            public ActionButton AddButton { get; }
+            /// <summary>Puts it on the stream, or takes it off while it is there.</summary>
+            public ActionButton ShowButton { get; }
+
+            public bool Shown { get; private set; }
 
             public ActionButton DeleteButton { get; }
+
+            internal void Show(bool shown, bool canAdd)
+            {
+                Shown = shown;
+                ShowButton.TextKey = shown ? StreamPartsStrings.SavedHide : StreamPartsStrings.SavedAdd;
+                ShowButton.TooltipKey = shown ? StreamPartsStrings.RemoveTip : StreamPartsStrings.SavedAddTip;
+                ShowButton.SetEnabled(shown || canAdd);
+            }
         }
     }
 }

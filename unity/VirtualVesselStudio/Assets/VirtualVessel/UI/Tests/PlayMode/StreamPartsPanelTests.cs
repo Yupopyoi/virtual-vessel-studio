@@ -262,17 +262,23 @@ namespace VirtualVessel.UI.Tests
             SavedPartsPanel.Row row = Card.Saved.Rows.Single();
             Assert.That(row.Item.Name, Is.EqualTo(Card.NameInput.value), "Changing the part changes its registration.");
             Assert.That(row.DeleteButton.worldBound.xMax, Is.LessThanOrEqualTo(Card.Saved.worldBound.xMax + 0.5f), "In the column.");
-            Assert.That(row.AddButton.worldBound.width, Is.GreaterThan(30f));
+            Assert.That(row.ShowButton.worldBound.width, Is.GreaterThan(30f));
 
-            Press(Card.RemoveButton);
+            Assert.That((row.Shown, row.ShowButton.TextKey), Is.EqualTo((true, StreamPartsStrings.SavedHide)));
+            Press(row.ShowButton);
             yield return null;
+            Assert.That((row.Shown, row.ShowButton.TextKey), Is.EqualTo((false, StreamPartsStrings.SavedAdd)));
             Assert.That((_parts.Parts.Value.Count, Card.Saved.Rows.Count), Is.EqualTo((0, 1)), "Off the stream at once, still registered.");
-            Press(row.AddButton);
+            Press(row.ShowButton);
             yield return null;
             Assert.That(Card.Selected.Name, Is.EqualTo(row.Item.Name));
 
+            Assert.That(row.Shown, Is.True);
+            Press(Card.RemoveButton);
+            yield return null;
+            Assert.That((_parts.Parts.Value.Count, row.Shown), Is.EqualTo((0, false)), "The same from its settings.");
             _parts.SavedError = CrudError.StorageFailed;
-            Press(row.AddButton);
+            Press(row.ShowButton);
             yield return null;
             Assert.That((Shown(Card.Problem), Card.Problem.TextKey), Is.EqualTo((true, StreamPartsStrings.SavedAddFailed)));
         }
@@ -288,7 +294,7 @@ namespace VirtualVessel.UI.Tests
             yield return null;
             Assert.That((_parts.Parts.Value.Count, _parts.Saved.Value.Count), Is.EqualTo((0, 1)));
 
-            Press(Card.Saved.Rows[0].AddButton);
+            Press(Card.Saved.Rows[0].ShowButton);
             yield return null;
             Editor.Placement.Canvas.Run(FrameAction.ToggleLock);
             Editor.Placement.Canvas.Run(FrameAction.ToggleLock);
@@ -331,7 +337,12 @@ namespace VirtualVessel.UI.Tests
             }
 
             yield return null;
-            Assert.That(new[] { Card.AddClock, Card.AddElapsed, Card.AddTelop, Card.AddPicture, Card.Saved.Rows[0].AddButton }.Any(button => button.enabledSelf), Is.False);
+            Assert.That(new[] { Card.AddClock, Card.AddElapsed, Card.AddTelop, Card.AddPicture }.Any(button => button.enabledSelf), Is.False);
+            Assert.That(Card.Saved.Rows.All(row => row.ShowButton.enabledSelf), Is.True, "They can be taken off.");
+            Press(Card.Saved.Rows[0].ShowButton);
+            _parts.Add(new StreamPart(null, StreamPartKind.Clock));
+            yield return null;
+            Assert.That(Card.Saved.Rows[0].ShowButton.enabledSelf, Is.False, "No room for it.");
         }
 
         [Test]

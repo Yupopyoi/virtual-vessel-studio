@@ -799,6 +799,7 @@
         "stream.parts.saved": "Registered parts",
         "stream.parts.saved.add": "Show",
         "stream.parts.saved.add.tip": "Shows it on the stream screen",
+        "stream.parts.saved.hide": "Hide",
         "stream.parts.saved.add-failed": "The registered part could not be shown. Try again.",
         "stream.parts.saved.delete": "Delete",
         "stream.parts.saved.delete.title": "Delete this registered part?",

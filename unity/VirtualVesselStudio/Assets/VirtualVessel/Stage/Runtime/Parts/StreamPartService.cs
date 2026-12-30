@@ -174,6 +174,11 @@ namespace VirtualVessel.Stage
                 return Task.FromResult(CrudResult<StreamPart>.Fail(CrudError.NotFound, $"There is no registered part {savedId}."));
             }
 
+            if (_shown.Exists(screen => screen.Part.SavedId == savedId))
+            {
+                return Task.FromResult(CrudResult<StreamPart>.Fail(CrudError.Invalid, $"The registered part {savedId} is on the stream already."));
+            }
+
             if (saved.Part.Kind == StreamPartKind.Picture)
             {
                 return AddPictureAsync(_saved.PictureOf(saved), saved);

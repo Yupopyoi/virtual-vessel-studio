@@ -81,7 +81,7 @@
 | 部分 | 部品 | 内容 |
 |---|---|---|
 | 名前 | 文 | 入りきらないときは末尾を省略し、Tooltipで全体を出す |
-| 出す | Button（3.1） | 最後に置いた場所に出し、選んだ状態にする。同じ部品を何度でも出せる。32個出ているときは押せない |
+| 表示する、表示をやめる | Button（3.1） | 最後に置いた場所に出し、選んだ状態にする。32個出ているときは押せない。出ている間は「表示をやめる」になり、押すと配信画面から外す。登録は残る。同じ部品は1つだけ出せる（利用者の要望、2026-12-30） |
 | 削除 | Button（3.1） | 確認してから登録を消す。配信画面からも消える |
 
 ## 5. 文字列
@@ -144,12 +144,13 @@
 | `stream.parts.color.reset` | デザインの色に戻す | Use the design's colors |
 | `stream.parts.color.reset.tip` | 背景、文字、アクセントの色と背景の濃さを、選んでいるデザインのものに戻します | Set the background, text, and accent colors and the background opacity back to the chosen design's |
 | `stream.parts.saved` | 登録した部品 | Registered parts |
-| `stream.parts.saved.add` | 出す | Show |
+| `stream.parts.saved.add` | 表示する | Show |
 | `stream.parts.saved.add.tip` | 配信画面に表示します | Shows it on the stream screen |
+| `stream.parts.saved.hide` | 表示をやめる | Hide |
 | `stream.parts.saved.add-failed` | 登録した部品の表示に失敗しました。もう一度お試しください。 | The registered part could not be shown. Try again. |
 | `stream.parts.saved.delete` | 削除 | Delete |
 | `stream.parts.saved.delete.title` | 登録した部品を削除しますか？ | Delete this registered part? |
 | `stream.parts.saved.delete.body` | 「{name}」の登録を削除します。配信画面に出ているものも消え、元に戻せません。 | "{name}" is deleted from the registered parts and from the stream screen. This cannot be undone. |
 | `stream.parts.saved.delete-failed` | 登録した部品の削除に失敗しました。もう一度お試しください。 | The registered part could not be deleted. Try again. |
 | `stream.parts.remove` | 配信画面から外す | Take off the stream screen |
-| `stream.parts.remove.tip` | 登録は残ります。「登録した部品」から、もう一度出せます | It stays registered. You can show it again from Registered parts |
+| `stream.parts.remove.tip` | 登録は残ります。「登録した部品」から、もう一度表示できます | It stays registered. You can show it again from Registered parts |

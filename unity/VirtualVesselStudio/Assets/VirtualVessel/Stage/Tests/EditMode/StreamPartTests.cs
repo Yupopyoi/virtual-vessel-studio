@@ -576,14 +576,8 @@ namespace VirtualVessel.Stage.Tests
                 FrameLayout first = stage.Parts.Screens.Value[0].Layout.Value;
                 Assert.That((first.Placement, first.Locked), Is.EqualTo((place, false)));
 
-                StreamPart again = (await stage.Parts.AddSavedAsync(id)).Value;
-                FrameLayout second = stage.Parts.Screens.Value[1].Layout.Value;
-                Assert.That(second.Placement.X, Is.EqualTo(0.13).Within(1e-9), "Not hidden behind the first.");
-                Assert.That(second.Order, Is.GreaterThan(first.Order));
-
-                Assert.That(stage.Parts.Update(again.WithText("Bye")).Ok, Is.True);
-                Assert.That(stage.Parts.Parts.Value.Select(part => part.Text), Is.EqualTo(new[] { "Bye", "Bye" }), "One registration, one look.");
-                Assert.That(stage.Parts.Parts.Value.Select(part => part.Id), Is.EqualTo(new[] { added.Id, again.Id }));
+                Assert.That((await stage.Parts.AddSavedAsync(id)).Error, Is.EqualTo(CrudError.Invalid), "Once is enough.");
+                Assert.That(stage.Parts.Update(added.WithText("Bye")).Ok, Is.True);
                 stage.ShutdownAsync(CancellationToken.None).Wait();
             }
 

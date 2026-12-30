@@ -55,7 +55,7 @@ namespace VirtualVessel.Stage
         /// </summary>
         Task<CrudResult<StreamPart>> AddPictureAsync(string path);
 
-        /// <summary>Puts a registered part on the stream, where it was last and in front of the other videos.</summary>
+        /// <summary>Puts a registered part on the stream, where it was last and in front of the other videos. Fails when it is there already.</summary>
         Task<CrudResult<StreamPart>> AddSavedAsync(string savedId);
 
         /// <summary>Deletes a registration, and takes its parts off the stream.</summary>
