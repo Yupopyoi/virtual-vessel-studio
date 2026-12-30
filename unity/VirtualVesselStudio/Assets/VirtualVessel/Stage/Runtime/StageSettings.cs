@@ -38,6 +38,9 @@ namespace VirtualVessel.Stage
         /// <summary>The scenes in the user's order; null until there is a second one.</summary>
         public List<SceneSettings> Scenes { get; set; }
 
+        /// <summary>The usual transition between scenes (7.8); null until chosen, which is the fade.</summary>
+        public string Transition { get; set; }
+
         public StageSettings Clone()
         {
             return new StageSettings
@@ -49,6 +52,7 @@ namespace VirtualVessel.Stage
                 Backdrop = Backdrop?.Clone(),
                 Scene = Scene,
                 Scenes = Scenes?.Where(scene => scene != null).Select(scene => scene.Clone()).ToList(),
+                Transition = Transition,
             };
         }
 

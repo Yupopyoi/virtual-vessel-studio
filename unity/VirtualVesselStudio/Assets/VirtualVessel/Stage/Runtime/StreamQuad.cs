@@ -48,6 +48,12 @@ namespace VirtualVessel.Stage
             _material.SetTexture(s_mainTex, texture);
         }
 
+        /// <summary>Sets one of the shader's own values.</summary>
+        public void SetValue(int property, float value)
+        {
+            _material.SetFloat(property, value);
+        }
+
         public void Dispose()
         {
             StageObjects.Destroy(_object);

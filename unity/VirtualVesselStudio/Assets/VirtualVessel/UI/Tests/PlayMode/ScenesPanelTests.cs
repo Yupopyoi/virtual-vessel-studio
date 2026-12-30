@@ -164,6 +164,8 @@ namespace VirtualVessel.UI.Tests
 
         public IReadOnlyObservable<string> Current => _current;
 
+        public IReadOnlyObservable<string> Target => _current;
+
         /// <summary>Two scenes, for screens that are only looked at.</summary>
         public static FakeStageScenes Samples()
         {
@@ -188,6 +190,8 @@ namespace VirtualVessel.UI.Tests
         }
 
         public CrudResult Rename(string id, string name) => Take(SceneRules.Renamed(_settings, id, name));
+
+        public CrudResult SetTransition(string id, string transition) => Take(SceneRules.WithTransition(_settings, id, transition));
 
         public CrudResult Move(string id, int step) => Take(SceneRules.Moved(_settings, id, step));
 

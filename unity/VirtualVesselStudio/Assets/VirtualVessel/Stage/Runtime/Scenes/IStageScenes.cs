@@ -8,10 +8,11 @@ namespace VirtualVessel.Stage
     /// <summary>One scene of the stream, such as for a game or for talking (system design 11.18).</summary>
     public readonly struct StageScene : IEquatable<StageScene>
     {
-        public StageScene(string id, string name)
+        public StageScene(string id, string name, string transition = null)
         {
             Id = id;
             Name = name ?? string.Empty;
+            Transition = transition;
         }
 
         public string Id { get; }
@@ -19,9 +20,12 @@ namespace VirtualVessel.Stage
         /// <summary>The user's name for it; empty for the first scene until it is named.</summary>
         public string Name { get; }
 
+        /// <summary>The transition it comes with (<see cref="IStageTransitions"/>); null for the usual one.</summary>
+        public string Transition { get; }
+
         public bool Equals(StageScene other)
         {
-            return Id == other.Id && Name == other.Name;
+            return Id == other.Id && Name == other.Name && Transition == other.Transition;
         }
 
         public override bool Equals(object obj)
@@ -31,7 +35,7 @@ namespace VirtualVessel.Stage
 
         public override int GetHashCode()
         {
-            return HashCode.Combine(Id, Name);
+            return HashCode.Combine(Id, Name, Transition);
         }
     }
 
@@ -47,16 +51,25 @@ namespace VirtualVessel.Stage
         /// <summary>The id of the scene on the stream.</summary>
         IReadOnlyObservable<string> Current { get; }
 
+        /// <summary>
+        /// The id of the scene asked for last: the one on the stream, or the one on its way there while a transition covers
+        /// the stream (7.8).
+        /// </summary>
+        IReadOnlyObservable<string> Target { get; }
+
         /// <summary>Raised before another scene comes, so that an edit under way is confirmed in the scene it was made in.</summary>
         event Action Changing;
 
-        /// <summary>Puts a scene on the stream.</summary>
+        /// <summary>Puts a scene on the stream, with its transition.</summary>
         CrudResult Use(string id);
 
         /// <summary>Adds a copy of the current scene at the end and goes to it.</summary>
         CrudResult<StageScene> Add(string name);
 
         CrudResult Rename(string id, string name);
+
+        /// <summary>Chooses the transition a scene comes with; null for the usual one.</summary>
+        CrudResult SetTransition(string id, string transition);
 
         /// <summary>Moves a scene by <paramref name="step"/> places in the order, as far as it goes.</summary>
         CrudResult Move(string id, int step);

@@ -20,6 +20,9 @@ namespace VirtualVessel.Stage
         /// <summary>What the backdrop shows, without the lists of added files, which the scenes share.</summary>
         public BackdropSettings Backdrop { get; set; }
 
+        /// <summary>The transition it comes with (7.8); null for the project's usual one.</summary>
+        public string Transition { get; set; }
+
         public SceneSettings Clone()
         {
             var copy = (SceneSettings)CloneFields();
@@ -49,7 +52,7 @@ namespace VirtualVessel.Stage
         /// <summary>The scenes in order; never none.</summary>
         public static IReadOnlyList<StageScene> ListOf(StageSettings settings)
         {
-            return Entries(settings).Select(entry => new StageScene(entry.Id, entry.Name)).ToArray();
+            return Entries(settings).Select(entry => new StageScene(entry.Id, entry.Name, entry.Transition)).ToArray();
         }
 
         public static string CurrentOf(StageSettings settings)
@@ -86,6 +89,14 @@ namespace VirtualVessel.Stage
         {
             StageSettings next = Kept(settings);
             next.Scenes.Find(entry => entry.Id == id).Name = NameOf(name);
+            return next;
+        }
+
+        /// <param name="transition">Null for the usual one.</param>
+        public static StageSettings WithTransition(StageSettings settings, string id, string transition)
+        {
+            StageSettings next = Kept(settings);
+            next.Scenes.Find(entry => entry.Id == id).Transition = transition;
             return next;
         }
 
