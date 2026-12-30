@@ -51,6 +51,7 @@ namespace VirtualVessel.UI.Frames
         private const long WheelBurst = 400;
 
         private readonly VisualElement _stream;
+        private readonly VisualElement _outlines;
         private readonly VisualElement _videos;
         private readonly List<Image> _videoImages = new List<Image>();
         private bool _showVideos;
@@ -111,6 +112,16 @@ namespace VirtualVessel.UI.Frames
             _ghost.style.display = DisplayStyle.None;
             ghostClip.Add(_ghost);
             _stream.Add(ghostClip);
+
+            // The outlines end where the canvas does: a frame reaching past the stream, such as the avatar's, would draw
+            // over the rest of the screen and make it scroll further. The handles stay on the part inside.
+            var outlineClip = new VisualElement { pickingMode = PickingMode.Ignore };
+            Inset(outlineClip, -HandleRadius);
+            outlineClip.style.overflow = Overflow.Hidden;
+            _outlines = new VisualElement { pickingMode = PickingMode.Ignore };
+            Inset(_outlines, HandleRadius);
+            outlineClip.Add(_outlines);
+            _stream.Add(outlineClip);
 
             _guideX = Guide(vertical: true);
             _guideY = Guide(vertical: false);
@@ -256,7 +267,7 @@ namespace VirtualVessel.UI.Frames
                     RefreshVideos();
                 };
                 _frames.Add(frame);
-                _stream.Insert(_stream.IndexOf(_guideX), frame);
+                _outlines.Add(frame);
                 var video = new Image { scaleMode = ScaleMode.StretchToFill, pickingMode = PickingMode.Ignore };
                 video.style.position = Position.Absolute;
                 _videoImages.Add(video);
@@ -308,8 +319,8 @@ namespace VirtualVessel.UI.Frames
             {
                 frame.Selected = true;
 
-                // Above the other outlines; the readout and guides stay on top.
-                frame.PlaceBehind(_guideX);
+                // Above the other outlines; the readout and guides are over all of them.
+                frame.BringToFront();
             }
 
             // A newly selected frame always starts in placement mode, so a click never lands in a mode
@@ -515,11 +526,12 @@ namespace VirtualVessel.UI.Frames
         {
             _hideReadout?.Pause();
             NormalizedRect placement = layout.Placement;
-            bool below = FrameCanvasMath.ReadoutBelow(placement);
+            NormalizedRect shown = FrameCanvasMath.OnScreen(placement);
+            bool below = FrameCanvasMath.ReadoutBelow(shown);
             _readout.text = crop ? FrameCanvasMath.CropReadout(layout, OutputSize) : FrameCanvasMath.Readout(placement, OutputSize);
             _readout.style.position = Position.Absolute;
-            _readout.style.left = Length.Percent((float)(placement.CenterX * 100));
-            _readout.style.top = Length.Percent((float)((below ? placement.Bottom : placement.Top) * 100));
+            _readout.style.left = Length.Percent((float)(shown.CenterX * 100));
+            _readout.style.top = Length.Percent((float)((below ? shown.Bottom : shown.Top) * 100));
             _readout.style.translate = new Translate(Length.Percent(-50), Length.Percent(below ? 0 : -100));
             _readout.EnableInClassList(ReadoutClass + "--below", below);
             _readout.style.display = DisplayStyle.Flex;

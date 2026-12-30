@@ -996,6 +996,7 @@ public interface IFrameSource
 
 - Put it inside the element that shows the stream screen. `FrameCanvas` is 12px larger than the stream screen on every side, so handles on the edges can still be grabbed. That size is part of how the canvas works rather than its look, so it is set in code, not USS.
 - It holds the output resolution (`OutputSize`, 1920 × 1080 by default), which aspect ratios, minimum sizes, and the one-pixel arrow-key step are based on.
+- When a frame reaches past the stream screen, as the avatar's does, its handles and the "Locked" badge sit on the corners and edges of the part on the screen (`FrameCanvasMath.OnScreen`). Outside the screen they could not be grabbed, so the frame could not be resized (the user's report, 2026-12-30). The outline is cut where `FrameCanvas` ends.
 - A handle can be grabbed within 12px of its center (a 24px target, `components.md` 2). Where a corner and an edge handle are close, the corner wins.
 - Hit testing and display decisions (handles and frames under the pointer, the cursor shape, the position and size text, the Tab order) are in `FrameCanvasMath` (pure functions).
 

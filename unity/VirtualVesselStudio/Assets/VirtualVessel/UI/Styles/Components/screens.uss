@@ -32,12 +32,17 @@
  */
 .vv-stream-screen {
     flex-direction: row;
-    align-items: flex-start;
+    flex-grow: 1;
+    flex-shrink: 1;
+    flex-basis: 0;
+    min-height: 0;
 }
 
 .vv-stream-screen--stacked {
     flex-direction: column;
-    align-items: stretch;
+    flex-grow: 0;
+    flex-shrink: 0;
+    flex-basis: auto;
 }
 
 .vv-stream-screen__main {
@@ -54,9 +59,28 @@
     margin-right: 0;
 }
 
+/* In a low window the preview gets smaller; the rest under it keeps its size. */
+.vv-stream-screen__main > * {
+    flex-shrink: 0;
+}
+
+.vv-stream-screen__main > .vv-preview {
+    flex-shrink: 1;
+    min-height: 160px;
+}
+
+/* 320px for the Cards, and room for the scroll bar beside them. */
 .vv-stream-screen__side {
     flex-shrink: 0;
-    width: 320px;
+    width: 336px;
+}
+
+.vv-stream-screen__side-content {
+    padding-right: 16px;
+}
+
+.vv-stream-screen--stacked > .vv-stream-screen__side > * .vv-stream-screen__side-content {
+    padding-right: 0;
 }
 
 .vv-stream-screen--stacked > .vv-stream-screen__side {

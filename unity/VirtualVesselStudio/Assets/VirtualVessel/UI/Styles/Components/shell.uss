@@ -48,6 +48,15 @@
     max-width: 1280px;
 }
 
+/* A page that does not scroll: the screen gets the height left under the title and scrolls parts of itself. */
+.vv-screen--fill .vv-screen__column {
+    height: 100%;
+}
+
+.vv-screen--fill .vv-screen__title {
+    flex-shrink: 0;
+}
+
 /* The stream is edited on a large preview with a column beside it. */
 .vv-screen--stream-screen .vv-screen__column {
     max-width: 1600px;

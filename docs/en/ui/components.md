@@ -188,7 +188,7 @@ For each component, the following states are defined:
 
 The frame for editing the placement of a video (game screen, second monitor, and so on) on the stream screen. Operation details are in Chapter 9 of the UI foundation detailed design.
 
-- A selected frame shows a 2px Primary outline and eight handles (12px circles) at the corners and edges.
+- A selected frame shows a 2px Primary outline and eight handles (12px circles) at the corners and edges. When the frame reaches past the stream screen, the handles sit on the corners and edges of the part that shows.
 - Placement editing has two modes, "Layout" and "Crop". The current mode is always shown as "Mode [Layout | Crop]" at the top left of the preview, where it can also be switched.
 - In crop mode, the outline and handles turn Secondary and the handles become bars along the edges. The whole video is shown faintly to indicate how far it can be uncropped.
 - Pointing at a handle changes the cursor to ↔ ↕ ⤡ ⤢. Inside the frame it becomes the move shape, and over a locked frame the not-allowed shape.
@@ -214,6 +214,7 @@ The frame for editing the placement of a video (game screen, second monitor, and
 ### 3.22 Scroll Bar
 
 - No arrow buttons. An 8px-wide thumb with 4px radius sits in a 12px-wide bar.
+- On whole screens and in the right column of the stream screen editor, the bar lies over the padding at the right instead of beside the content, so the content keeps its width when the bar appears. A changing width changed the height of the preview, which follows it, and the bar kept coming and going (the user's report, 2026-12-30).
 - The thumb is Primary at 55% opacity, and 90% while hovered. The track is a rounded Surface 2.
 - It stays quiet against the screen while the palette color keeps it cute.
 

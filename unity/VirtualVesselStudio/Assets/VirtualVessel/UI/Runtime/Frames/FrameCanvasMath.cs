@@ -87,18 +87,33 @@ namespace VirtualVessel.UI.Frames
         }
 
         /// <summary>
+        /// The part of a frame on the stream screen, whose corners and edges hold the handles: those of a frame reaching
+        /// past the screen, such as the avatar's, would be out of the canvas and could not be grabbed (the user's report,
+        /// 2026-12-30). The frame itself when none of it is on the screen.
+        /// </summary>
+        public static NormalizedRect OnScreen(NormalizedRect placement)
+        {
+            double left = Math.Max(0, placement.Left);
+            double top = Math.Max(0, placement.Top);
+            double width = Math.Min(1, placement.Right) - left;
+            double height = Math.Min(1, placement.Bottom) - top;
+            return width > 0 && height > 0 ? new NormalizedRect(left, top, width, height) : placement;
+        }
+
+        /// <summary>
         /// The handle under a point, or null. Coordinates are pixels in the stream area of
         /// <paramref name="areaWidth"/> × <paramref name="areaHeight"/>; a handle can be grabbed within
         /// <paramref name="radius"/> pixels of its center on each axis. Corners win over edges.
         /// </summary>
         public static FrameHandle? HandleAt(NormalizedRect placement, double x, double y, double areaWidth, double areaHeight, double radius)
         {
+            NormalizedRect grab = OnScreen(placement);
             FrameHandle? edge = null;
             foreach (FrameHandle handle in Handles)
             {
                 (double fx, double fy) = HandleFraction(handle);
-                double hx = (placement.X + placement.Width * fx) * areaWidth;
-                double hy = (placement.Y + placement.Height * fy) * areaHeight;
+                double hx = (grab.X + grab.Width * fx) * areaWidth;
+                double hy = (grab.Y + grab.Height * fy) * areaHeight;
                 if (Math.Abs(x - hx) > radius || Math.Abs(y - hy) > radius)
                 {
                     continue;

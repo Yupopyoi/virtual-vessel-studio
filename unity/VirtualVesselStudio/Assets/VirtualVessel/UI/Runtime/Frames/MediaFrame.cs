@@ -34,6 +34,7 @@ namespace VirtualVessel.UI.Frames
         private readonly VisualElement[] _handles = new VisualElement[FrameCanvasMath.Handles.Length];
         private FrameLayout _confirmed;
         private FrameLayout? _pending;
+        private readonly Label _badge;
         private int _pendingVersion;
         private FrameHandle? _hoverHandle;
         private bool _visible;
@@ -50,18 +51,16 @@ namespace VirtualVessel.UI.Frames
             Add(outline);
             for (int i = 0; i < _handles.Length; i++)
             {
-                (double fx, double fy) = FrameCanvasMath.HandleFraction(FrameCanvasMath.Handles[i]);
                 var handle = new VisualElement { pickingMode = PickingMode.Ignore };
                 handle.AddToClassList(HandleClass);
                 handle.AddToClassList(HandleClass + "--" + HandleShape(FrameCanvasMath.Handles[i]));
                 handle.style.position = Position.Absolute;
-                handle.style.left = Length.Percent((float)(fx * 100));
-                handle.style.top = Length.Percent((float)(fy * 100));
                 _handles[i] = handle;
                 Add(handle);
             }
 
             Label badge = QuietText.Of(new Label { pickingMode = PickingMode.Ignore });
+            _badge = badge;
             badge.AddToClassList(LockBadgeClass);
             badge.AddToClassList("vv-text-caption");
             badge.AddToClassList("vv-bold");
@@ -179,10 +178,28 @@ namespace VirtualVessel.UI.Frames
             style.display = _visible ? DisplayStyle.Flex : DisplayStyle.None;
         }
 
+        // The handles and the badge sit on the part of the frame on the screen; positions are in the frame's own percents.
+        private void PlaceHandles(NormalizedRect placement)
+        {
+            NormalizedRect grab = FrameCanvasMath.OnScreen(placement);
+            double left = (grab.X - placement.X) / placement.Width;
+            double top = (grab.Y - placement.Y) / placement.Height;
+            for (int i = 0; i < _handles.Length; i++)
+            {
+                (double fx, double fy) = FrameCanvasMath.HandleFraction(FrameCanvasMath.Handles[i]);
+                _handles[i].style.left = Length.Percent((float)((left + (grab.Width / placement.Width * fx)) * 100));
+                _handles[i].style.top = Length.Percent((float)((top + (grab.Height / placement.Height * fy)) * 100));
+            }
+
+            _badge.style.left = Length.Percent((float)(left * 100));
+            _badge.style.top = Length.Percent((float)(top * 100));
+        }
+
         private void Refresh()
         {
             FrameLayout shown = Shown;
             Place(this, shown.Placement);
+            PlaceHandles(shown.Placement);
             EnableInClassList(LockedClass, shown.Locked);
             ShownChanged?.Invoke();
         }

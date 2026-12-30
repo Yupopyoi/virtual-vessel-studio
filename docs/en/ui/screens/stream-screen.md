@@ -26,6 +26,7 @@ Arranges everything placed flat on the stream video (the game screen, the sub mo
 | Stream parts | Card. `StreamPartsCard` | In the right column, under the stacking order. Adds parts and sets the selected one (chapter 4) |
 
 - The content is at most 1520px wide. The right column is 320px wide. When the whole is narrower than 880px, the right column goes under the preview and both take the whole width.
+- The screen as a whole does not scroll; only the right column does, so that settings can be changed while looking at the stream (the user's request, 2026-12-30). In a low window the preview shrinks to fit. With the column under the preview, the whole screen scrolls.
 - Without the stream video, or with neither anything to place nor the stream parts, only the line `stream.editor.unavailable` shows.
 
 ## 3. Behavior

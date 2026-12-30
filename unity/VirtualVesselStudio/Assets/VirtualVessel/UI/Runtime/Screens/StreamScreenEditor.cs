@@ -25,6 +25,7 @@ namespace VirtualVessel.UI.Screens
         public const string StackedClass = UssClass + "--stacked";
         public const string MainClass = UssClass + "__main";
         public const string SideClass = UssClass + "__side";
+        public const string SideContentClass = UssClass + "__side-content";
         public const string ToolbarClass = UssClass + "__toolbar";
         public const string HintClass = UssClass + "__hint";
 
@@ -51,8 +52,11 @@ namespace VirtualVessel.UI.Screens
             main.Add(Ui.Text(LiveStrings.Hint, HintClass, "vv-text-body"));
             Add(main);
 
-            var side = new VisualElement();
+            // Only the column scrolls, so the stream stays in view while its settings are changed (the user's request, 2026-12-30).
+            var side = new ScrollView(ScrollViewMode.Vertical) { horizontalScrollerVisibility = ScrollerVisibility.Hidden };
             side.AddToClassList(SideClass);
+            side.contentContainer.AddToClassList(SideContentClass);
+            ScreenHost.FloatScroller(side);
             Card layers = Ui.Card(LiveStrings.Layers);
             layers.Add(Placement.Layers);
             side.Add(layers);
@@ -64,7 +68,12 @@ namespace VirtualVessel.UI.Screens
 
             Add(side);
             Placement.ClearSelectionOutside(this);
-            RegisterCallback<GeometryChangedEvent>(e => EnableInClassList(StackedClass, e.newRect.width < StackedWidth));
+            RegisterCallback<GeometryChangedEvent>(e =>
+            {
+                bool stacked = e.newRect.width < StackedWidth;
+                EnableInClassList(StackedClass, stacked);
+                ScreenHost.SetFill(this, !stacked);
+            });
         }
 
         /// <summary>The placement editor; null when there is nothing to edit.</summary>

@@ -43,6 +43,19 @@ namespace VirtualVessel.UI.Tests
         }
 
         [Test]
+        public void TheHandles_StayOnTheScreen_ForAFrameReachingPastIt()
+        {
+            var avatar = new NormalizedRect(0.25, -0.15, 0.5, 1.5);
+            Assert.That(FrameCanvasMath.OnScreen(avatar), Is.EqualTo(new NormalizedRect(0.25, 0, 0.5, 1)));
+            Assert.That(FrameCanvasMath.HandleAt(avatar, 100, 0, 400, 200, 12), Is.EqualTo(FrameHandle.TopLeft));
+            Assert.That(FrameCanvasMath.HandleAt(avatar, 300, 200, 400, 200, 12), Is.EqualTo(FrameHandle.BottomRight));
+            Assert.That(FrameCanvasMath.HandleAt(avatar, 300, 100, 400, 200, 12), Is.EqualTo(FrameHandle.Right));
+
+            var gone = new NormalizedRect(1.2, 0, 0.5, 0.5);
+            Assert.That(FrameCanvasMath.OnScreen(gone), Is.EqualTo(gone), "Nothing of it on the screen.");
+        }
+
+        [Test]
         public void HandleAt_PrefersCorners_OnSmallFrames()
         {
             // 20 px wide: the top edge handle is 10 px from both top corners.
