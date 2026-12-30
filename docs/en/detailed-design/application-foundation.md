@@ -429,6 +429,8 @@ store.Save(result.Value);
 - ProjectData does not depend on logging. The caller records the load result's notes (`Warnings`) in the log.
 - Migrations work on fields by name (dot-separated, such as `"audio.inputDevice"`) through `ConfigDocument`, so the JSON library's types do not leave the module.
 - Other modules that read bundled JSON data use `ConfigDocument.Parse(text)`. It throws `FormatException` unless the text is a JSON object.
+- Data checked field by field as it is read, such as untrusted data, uses `JsonValue.Parse(text, maxDepth)` (the designs of the stream parts). A value of another type is not replaced with a default; the caller looks at its `Kind` and refuses it.
+- Settings kept in a list derive from `ExtensibleSettings`. `ConfigFileStore` replaces lists whole, so each element carries the fields it does not know.
 - Strings that look like dates (such as `"2026-10-13"`) stay strings and are not read as dates, because reading them as dates would change their text when written back.
 - Field names are the C# property names in camelCase.
 

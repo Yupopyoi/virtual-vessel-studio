@@ -1,11 +1,9 @@
 using System;
 using System.Collections.Generic;
 using System.Globalization;
-using System.IO;
 using System.Text;
-using Newtonsoft.Json;
-using Newtonsoft.Json.Linq;
 using UnityEngine;
+using VirtualVessel.ProjectData.Config;
 
 namespace VirtualVessel.Stage
 {
@@ -38,8 +36,7 @@ namespace VirtualVessel.Stage
 
             try
             {
-                using var reader = new JsonTextReader(new StringReader(json)) { MaxDepth = MaxJsonDepth, DateParseHandling = DateParseHandling.None };
-                JObject root = JObject.Load(reader);
+                JsonValue root = JsonValue.Parse(json, MaxJsonDepth);
                 int version = (int)Number(root, "schemaVersion", 0, 0, int.MaxValue);
                 if (version != SchemaVersion)
                 {
@@ -50,10 +47,10 @@ namespace VirtualVessel.Stage
                 double width = Number(root, "width", 0, 1, MaxSize);
                 double height = Number(root, "height", 0, 1, MaxSize);
                 int elements = 0;
-                PartElement element = Element(root["root"] as JObject ?? throw new DesignException("root is missing."), 1, ref elements);
+                PartElement element = Element(ObjectOr(root["root"], "root is missing."), 1, ref elements);
                 return new PartDesign(id, kind, width, height, element);
             }
-            catch (Exception exception) when (exception is JsonException || exception is DesignException || exception is OverflowException)
+            catch (Exception exception) when (exception is FormatException || exception is DesignException || exception is OverflowException)
             {
                 problem = exception.Message;
                 return null;
@@ -78,7 +75,7 @@ namespace VirtualVessel.Stage
             return true;
         }
 
-        private static PartElement Element(JObject json, int level, ref int elements)
+        private static PartElement Element(JsonValue json, int level, ref int elements)
         {
             if (level > MaxLevels)
             {
@@ -120,7 +117,7 @@ namespace VirtualVessel.Stage
         }
 
         // Fills an element just made by Element.
-        private static void ReadBox(PartElement element, JObject json, int level, ref int elements)
+        private static void ReadBox(PartElement element, JsonValue json, int level, ref int elements)
         {
             element.Row = Choice(json, "direction", ("column", false), ("row", true));
             element.Justify = Align(json, "justify");
@@ -133,17 +130,17 @@ namespace VirtualVessel.Stage
             element.BorderWidth = Number(json, "borderWidth", 0, 0, MaxSize);
             element.Radius = Number(json, "radius", 0, 0, MaxSize);
             element.Grow = Choice(json, "grow", ("false", false), ("true", true));
-            if (json["children"] is JToken token)
+            if (json["children"] is JsonValue list)
             {
-                if (!(token is JArray array))
+                if (list.Kind != JsonKind.List)
                 {
                     throw new DesignException($"children is not a list at {json.Path}.");
                 }
 
                 var children = new List<PartElement>();
-                foreach (JToken child in array)
+                foreach (JsonValue child in list.Items)
                 {
-                    children.Add(Element(child as JObject ?? throw new DesignException($"A child is not an element at {json.Path}."), level + 1, ref elements));
+                    children.Add(Element(ObjectOr(child, $"A child is not an element at {json.Path}."), level + 1, ref elements));
                 }
 
                 element.Children = children;
@@ -151,7 +148,7 @@ namespace VirtualVessel.Stage
         }
 
         // Fills an element just made by Element.
-        private static void ReadText(PartElement element, JObject json)
+        private static void ReadText(PartElement element, JsonValue json)
         {
             element.Content = Text(json, "content", string.Empty);
             if (element.Content.Length > MaxContentLength)
@@ -168,37 +165,42 @@ namespace VirtualVessel.Stage
             element.Fit = Choice(json, "fit", ("false", false), ("true", true));
         }
 
-        private static PartAlign Align(JObject json, string name)
+        private static JsonValue ObjectOr(JsonValue value, string problem)
+        {
+            return value?.Kind == JsonKind.Object ? value : throw new DesignException(problem);
+        }
+
+        private static PartAlign Align(JsonValue json, string name)
         {
             return Choice(json, name, ("start", PartAlign.Start), ("center", PartAlign.Center), ("end", PartAlign.End));
         }
 
-        private static string Text(JObject json, string name, string missing)
+        private static string Text(JsonValue json, string name, string missing)
         {
-            JToken token = json[name];
-            if (token == null)
+            JsonValue value = json[name];
+            if (value == null)
             {
                 return missing;
             }
 
-            return token.Type == JTokenType.String ? (string)token : throw new DesignException($"{name} is not text at {json.Path}.");
+            return value.Kind == JsonKind.Text ? value.AsText() : throw new DesignException($"{name} is not text at {json.Path}.");
         }
 
-        private static float Number(JObject json, string name, float missing, float least, float most)
+        private static float Number(JsonValue json, string name, float missing, float least, float most)
         {
-            JToken token = json[name];
-            if (token != null && token.Type != JTokenType.Integer && token.Type != JTokenType.Float)
+            JsonValue number = json[name];
+            if (number != null && number.Kind != JsonKind.Number)
             {
                 throw new DesignException($"{name} is not a number at {json.Path}.");
             }
 
-            float value = token == null ? missing : (float)token;
+            float value = number == null ? missing : (float)number.AsNumber();
 
             // Written so that a value that is not a number is refused too.
             return value >= least && value <= most ? value : throw new DesignException($"{name} is out of range at {json.Path}.");
         }
 
-        private static Color32 Color(JObject json, string name, Color32 missing)
+        private static Color32 Color(JsonValue json, string name, Color32 missing)
         {
             if (json[name] == null)
             {
@@ -209,15 +211,15 @@ namespace VirtualVessel.Stage
         }
 
         // The first choice is the one for a missing value. A JSON true or false reads as its word.
-        private static T Choice<T>(JObject json, string name, params (string Word, T Value)[] choices)
+        private static T Choice<T>(JsonValue json, string name, params (string Word, T Value)[] choices)
         {
-            JToken token = json[name];
-            if (token == null)
+            JsonValue chosen = json[name];
+            if (chosen == null)
             {
                 return choices[0].Value;
             }
 
-            string word = token.Type == JTokenType.Boolean ? ((bool)token ? "true" : "false") : token.Type == JTokenType.String ? (string)token : null;
+            string word = chosen.Kind == JsonKind.Bool ? (chosen.AsBool() ? "true" : "false") : chosen.Kind == JsonKind.Text ? chosen.AsText() : null;
             foreach ((string known, T value) in choices)
             {
                 if (known == word)

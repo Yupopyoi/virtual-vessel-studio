@@ -1,7 +1,6 @@
 using System.Collections.Generic;
 using System.Linq;
-using Newtonsoft.Json;
-using Newtonsoft.Json.Linq;
+using VirtualVessel.ProjectData.Config;
 
 namespace VirtualVessel.Stage
 {
@@ -23,8 +22,8 @@ namespace VirtualVessel.Stage
         }
     }
 
-    /// <summary>One part in the file. What this version does not know stays in <see cref="Unknown"/> and is written back.</summary>
-    public sealed class StreamPartSettings
+    /// <summary>One part in the file. What this version does not know stays in it and is written back.</summary>
+    public sealed class StreamPartSettings : ExtensibleSettings
     {
         public string Id { get; set; }
 
@@ -38,14 +37,9 @@ namespace VirtualVessel.Stage
 
         public string Weekday { get; set; }
 
-        [JsonExtensionData]
-        public IDictionary<string, JToken> Unknown { get; set; }
-
         public StreamPartSettings Clone()
         {
-            var copy = (StreamPartSettings)MemberwiseClone();
-            copy.Unknown = Unknown?.ToDictionary(pair => pair.Key, pair => pair.Value?.DeepClone());
-            return copy;
+            return (StreamPartSettings)CloneFields();
         }
     }
 }
