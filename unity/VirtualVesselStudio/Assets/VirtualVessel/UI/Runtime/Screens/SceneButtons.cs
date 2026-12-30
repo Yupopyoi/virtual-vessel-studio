@@ -30,7 +30,7 @@ namespace VirtualVessel.UI.Screens
         public const string DeleteBody = "scenes.delete.body";
     }
 
-    /// <summary>One button for each scene; the one on the stream has a check mark. The live screen and the stream screen editor each have one.</summary>
+    /// <summary>One button for each scene; the one on the stream, or on its way there, has a check mark. The live screen and the stream screen editor each have one.</summary>
     public sealed class SceneButtons : VisualElement
     {
         public const string UssClass = "vv-scene-buttons";
@@ -48,7 +48,7 @@ namespace VirtualVessel.UI.Screens
                 Rebuild();
                 return _scenes.Scenes.Subscribe(_ => Rebuild());
             });
-            PanelLifetime.WhileAttached(this, _ => _scenes.Current.Subscribe(_ => Refresh()));
+            PanelLifetime.WhileAttached(this, _ => _scenes.Target.Subscribe(_ => Refresh()));
         }
 
         /// <summary>In the order of the scenes.</summary>
@@ -107,7 +107,8 @@ namespace VirtualVessel.UI.Screens
             IReadOnlyList<StageScene> scenes = _scenes.Scenes.Value;
             for (int i = 0; i < Math.Min(scenes.Count, _buttons.Count); i++)
             {
-                bool current = scenes[i].Id == _scenes.Current.Value;
+                // At the press, not when its transition has covered the stream.
+                bool current = scenes[i].Id == _scenes.Target.Value;
                 _buttons[i].Variant = current ? ButtonVariant.Primary : ButtonVariant.Secondary;
                 _buttons[i].Q(className: CheckClass).style.display = current ? DisplayStyle.Flex : DisplayStyle.None;
             }

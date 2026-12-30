@@ -41,6 +41,9 @@ namespace VirtualVessel.UI.Screens
         /// <summary>The scenes to switch between (Stage); null leaves them out.</summary>
         public IStageScenes Scenes { get; set; }
 
+        /// <summary>What covers the stream as the scenes change (Stage); null leaves them out.</summary>
+        public IStageTransitions Transitions { get; set; }
+
         /// <summary>The avatar's frame among them (Stage), so the face picture zooms about the avatar; null zooms about the stream's middle.</summary>
         public IFrameSource AvatarFrame { get; set; }
 

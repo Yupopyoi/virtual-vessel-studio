@@ -24,12 +24,18 @@ namespace VirtualVessel.UI.Screens
         public const string LabelClass = UssClass + "__label";
         public const string SettingsClass = UssClass + "__settings";
 
+        // The id of the choice that a scene has none of its own.
+        private const string Usual = "usual";
+
         private readonly IStageScenes _scenes;
+        private readonly IStageTransitions _transitions;
         private readonly VisualElement _settings;
         private string _shownId;
 
-        public ScenesPanel(IStageScenes scenes)
+        /// <param name="transitions">What a scene can come with; null leaves that choice out.</param>
+        public ScenesPanel(IStageScenes scenes, IStageTransitions transitions = null)
         {
+            _transitions = transitions;
             _scenes = scenes ?? throw new ArgumentNullException(nameof(scenes));
             AddToClassList(UssClass);
             var row = new VisualElement();
@@ -58,6 +64,14 @@ namespace VirtualVessel.UI.Screens
             DeleteButton.clicked += () => _ = DeleteAsync();
             _settings.Add(DeleteButton);
             Add(_settings);
+            if (transitions != null)
+            {
+                TransitionChoice = Ui.Select(TransitionStrings.OfScene);
+                TransitionChoice.TooltipKey = TransitionStrings.OfSceneTip;
+                TransitionChoice.RegisterValueChangedCallback(evt => Report("Choosing a scene's transition", _scenes.SetTransition(_scenes.Current.Value, evt.newValue == Usual ? null : evt.newValue)));
+                _settings.Insert(1, TransitionChoice);
+                PanelLifetime.WhileAttached(this, _ => transitions.Items.Subscribe(_ => Show()));
+            }
 
             PanelLifetime.WhileAttached(this, _ =>
             {
@@ -73,6 +87,9 @@ namespace VirtualVessel.UI.Screens
 
         /// <summary>The name of the scene shown.</summary>
         public TextInput NameInput { get; }
+
+        /// <summary>What the scene shown comes with; null without transitions.</summary>
+        public SelectField TransitionChoice { get; }
 
         public ActionButton EarlierButton { get; }
 
@@ -127,6 +144,15 @@ namespace VirtualVessel.UI.Screens
 
             EarlierButton.SetEnabled(index > 0);
             LaterButton.SetEnabled(index < scenes.Count - 1);
+
+            if (TransitionChoice != null)
+            {
+                // One whose registration is gone comes with the usual one.
+                IReadOnlyList<SavedTransition> items = _transitions.Items.Value;
+                string own = scenes[index].Transition;
+                TransitionChoice.SetChoices(TransitionsCard.Choices(items).Prepend(SelectChoice.FromKey(Usual, TransitionStrings.OfSceneUsual)));
+                TransitionChoice.SetValueWithoutNotify(TransitionRules.IsChoice(own, items.Select(item => item.Id)) ? own : Usual);
+            }
 
             // Not while it is typed: the name is kept without the space just typed after it.
             if (_shownId != scenes[index].Id)

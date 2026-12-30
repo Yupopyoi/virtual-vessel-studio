@@ -151,7 +151,8 @@
     margin: 0 var(--vv-space-s) var(--vv-space-xs) 0;
 }
 
-.vv-scenes__settings > .vv-field {
+.vv-scenes__settings > .vv-field,
+.vv-scenes__settings > .vv-select {
     width: 240px;
 }
 
@@ -176,8 +177,31 @@
     margin-top: var(--vv-space-m);
 }
 
-.vv-stream-screen__side .vv-backdrop-card {
+.vv-stream-screen__side .vv-backdrop-card,
+.vv-stream-screen__side .vv-transitions {
     margin-top: var(--vv-space-m);
+}
+
+/* The transitions between scenes (stream-screen.md 7). */
+.vv-transitions .vv-button {
+    align-self: flex-start;
+    margin-top: var(--vv-space-m);
+}
+
+.vv-transitions .vv-chip,
+.vv-transitions__settings,
+.vv-transitions__settings > .vv-field,
+.vv-transitions__settings > .vv-slider {
+    margin-top: var(--vv-space-m);
+}
+
+.vv-transitions__buttons {
+    flex-direction: row;
+    flex-wrap: wrap;
+}
+
+.vv-transitions__buttons > .vv-button {
+    margin-right: var(--vv-space-s);
 }
 
 /* In the narrow column the files' list takes a line of its own, with its buttons under it. */

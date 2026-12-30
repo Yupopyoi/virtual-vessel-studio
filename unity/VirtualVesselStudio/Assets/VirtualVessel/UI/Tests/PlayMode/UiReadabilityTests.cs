@@ -59,7 +59,7 @@ namespace VirtualVessel.UI.Tests
                 Tracking = new LiveSetupPanelTests.FakeTracking(),
                 StreamPreview = new LiveSetupPanelTests.BlankPreview(),
                 FrameSources = LiveSetupPanelTests.PlacedSource.Samples(),
-                StreamParts = FakeStreamParts.Samples(), Scenes = FakeStageScenes.Samples(),
+                StreamParts = FakeStreamParts.Samples(), Scenes = FakeStageScenes.Samples(), Transitions = FakeStageTransitions.Samples(),
             }));
             yield return null;
         }

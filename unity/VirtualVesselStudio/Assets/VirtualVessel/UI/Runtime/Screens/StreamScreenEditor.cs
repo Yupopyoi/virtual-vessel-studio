@@ -49,7 +49,7 @@ namespace VirtualVessel.UI.Screens
             main.AddToClassList(MainClass);
             if (services.Scenes != null)
             {
-                Scenes = new ScenesPanel(services.Scenes);
+                Scenes = new ScenesPanel(services.Scenes, services.Transitions);
                 main.Add(Scenes);
             }
 
@@ -76,10 +76,16 @@ namespace VirtualVessel.UI.Screens
                 RegisterCallback<KeyDownEvent>(OnDeleteKey, TrickleDown.TrickleDown);
             }
 
-            // Last: a part selected on the stream shows its settings without scrolling past the backdrop's.
+            // After the parts: a part selected on the stream shows its settings without scrolling past the backdrop's.
             if (services.Backdrop != null)
             {
                 side.Add(new BackdropCard(services.Backdrop, services.FileDialog));
+            }
+
+            if (services.Transitions != null)
+            {
+                Transitions = new TransitionsCard(services.Transitions, services.FileDialog);
+                side.Add(Transitions);
             }
 
             Add(side);
@@ -100,6 +106,9 @@ namespace VirtualVessel.UI.Screens
 
         /// <summary>The Card of the clock, elapsed time, telops, and pictures; null without them.</summary>
         public StreamPartsCard Parts { get; }
+
+        /// <summary>The Card of the transitions between scenes; null without them.</summary>
+        public TransitionsCard Transitions { get; }
 
         public ActionButton UndoButton { get; private set; }
 
