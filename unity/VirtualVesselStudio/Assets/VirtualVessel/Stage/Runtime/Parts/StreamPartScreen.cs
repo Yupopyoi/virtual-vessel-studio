@@ -100,6 +100,12 @@ namespace VirtualVessel.Stage
             _quad.Shown = _look.Texture != null && !_layout.Value.Hidden;
         }
 
+        /// <summary>Shows it where another scene has it, which the caller saves.</summary>
+        public void Show(FrameLayout layout)
+        {
+            Place(Usable(layout));
+        }
+
         public void PreviewLayout(FrameLayout layout)
         {
             // The earlier drawing is stretched while dragging; it is drawn at the new size once confirmed.
@@ -117,10 +123,7 @@ namespace VirtualVessel.Stage
                 throw new UserFacingException(CaptureScreen.InvalidPlacementKey, $"Stream part '{Id}' got an unusable placement.");
             }
 
-            FrameLayout next = Usable(layout);
-            _quad.Place(next);
-            _layout.Value = next;
-            _visible.Value = !next.Hidden;
+            Place(Usable(layout));
             _committed?.Invoke(this);
             return Task.CompletedTask;
         }
@@ -130,6 +133,13 @@ namespace VirtualVessel.Stage
             _look.TextureChanged -= _quad.SetTexture;
             _look.Dispose();
             _quad.Dispose();
+        }
+
+        private void Place(FrameLayout layout)
+        {
+            _quad.Place(layout);
+            _layout.Value = layout;
+            _visible.Value = !layout.Hidden;
         }
 
         // Neither cropped nor flipped, whatever a file says.

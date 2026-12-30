@@ -44,6 +44,9 @@ namespace VirtualVessel.Stage
         int FrontOrder { get; }
 
         void Save(IFrameSource screen);
+
+        /// <summary>The id of the scene shown.</summary>
+        string Scene { get; }
     }
 
     /// <summary>
@@ -103,7 +106,14 @@ namespace VirtualVessel.Stage
                 _log?.Warning("The stream parts could not be read and start empty: " + string.Join(" ", loaded.Warnings));
             }
 
-            _settings = loaded.Value?.Clone() ?? new StreamPartsSettings();
+            // The two files are saved apart, so the last switch may have reached only the stage's.
+            StreamPartsSettings saved = loaded.Value ?? new StreamPartsSettings();
+            _settings = StreamPartRules.InScene(saved, placements.Scene);
+            if (_settings.Scene != saved.Scene)
+            {
+                _saves.Changed(_settings.Clone());
+            }
+
             foreach (StreamPart part in StreamPartRules.ToParts(_settings))
             {
                 ShowSaved(Registered(part));
@@ -196,6 +206,8 @@ namespace VirtualVessel.Stage
                 {
                     Remove(id);
                 }
+
+                SaveWithoutPictures(StreamPartRules.WithoutSaved(_settings, savedId));
             }
 
             return deleted;
@@ -327,15 +339,45 @@ namespace VirtualVessel.Stage
 
             // Its placement stays in the stage's file: that store writes back what it finds missing.
             _shown.Remove(screen);
+            StreamPartsSettings before = _settings;
             Save(StreamPartRules.Without(_settings, id));
             Changed(screens: true);
             screen.Dispose();
-            if (screen.Part.Picture != null)
+            DeleteUnusedPictures(before);
+            return CrudResult.Success;
+        }
+
+        /// <summary>Shows the parts of another scene, after its placements are the stage's.</summary>
+        public void ShowScene(string scene)
+        {
+            Save(StreamPartRules.InScene(_settings, scene));
+            Dictionary<string, StreamPartScreen> before = _shown.ToDictionary(screen => screen.Id);
+            _shown.Clear();
+            foreach (StreamPart part in StreamPartRules.ToParts(_settings))
             {
-                PictureFiles.Delete(Path.Combine(_pictureFolder, screen.Part.Picture), _log);
+                // One in both scenes only moves: drawing it again would leave it out for a moment.
+                if (before.Remove(part.Id, out StreamPartScreen screen))
+                {
+                    screen.Show(_placements.Saved(part.Id) ?? screen.Layout.Value);
+                    _shown.Add(screen);
+                }
+                else
+                {
+                    ShowSaved(Registered(part));
+                }
             }
 
-            return CrudResult.Success;
+            Changed(screens: true);
+            foreach (StreamPartScreen gone in before.Values)
+            {
+                gone.Dispose();
+            }
+        }
+
+        /// <summary>Lets go of the parts of a deleted scene; their registrations stay.</summary>
+        public void ForgetScene(string scene)
+        {
+            SaveWithoutPictures(StreamPartRules.WithoutScene(_settings, scene));
         }
 
         /// <summary>Once a frame: draws the parts whose look changed, and moves the flowing texts.</summary>
@@ -515,6 +557,22 @@ namespace VirtualVessel.Stage
         {
             _settings = next;
             _saves.Changed(next.Clone());
+        }
+
+        private void SaveWithoutPictures(StreamPartsSettings next)
+        {
+            StreamPartsSettings before = _settings;
+            Save(next);
+            DeleteUnusedPictures(before);
+        }
+
+        // The same part in two scenes shows the same copy, which stays until neither has it.
+        private void DeleteUnusedPictures(StreamPartsSettings before)
+        {
+            foreach (string name in StreamPartRules.OrphanPictures(_settings, StreamPartRules.PicturesOf(before)))
+            {
+                PictureFiles.Delete(Path.Combine(_pictureFolder, name), _log);
+            }
         }
 
         private void Changed(bool screens)

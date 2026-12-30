@@ -123,6 +123,45 @@ namespace VirtualVessel.Stage
             return next;
         }
 
+        /// <summary>
+        /// The file's content with the parts of another scene, and those shown until now kept for theirs. A scene the file
+        /// does not know yet has the same parts: it was just added as a copy.
+        /// </summary>
+        public static StreamPartsSettings InScene(StreamPartsSettings settings, string scene)
+        {
+            StreamPartsSettings next = settings.Clone();
+            string before = settings.Scene ?? SceneRules.FirstId;
+            if (before == scene)
+            {
+                return next;
+            }
+
+            next.Scenes ??= new List<ScenePartsSettings>();
+            List<StreamPartSettings> parts = next.Scenes.Find(entry => entry.Id == scene)?.Parts ?? StreamPartsSettings.CloneParts(next.Parts);
+            next.Scenes.RemoveAll(entry => entry.Id == scene || entry.Id == before);
+            next.Scenes.Add(new ScenePartsSettings { Id = before, Parts = next.Parts });
+            next.Scene = scene;
+            next.Parts = parts;
+            return next;
+        }
+
+        /// <summary>The file's content without what it keeps for a scene that is not shown.</summary>
+        public static StreamPartsSettings WithoutScene(StreamPartsSettings settings, string scene)
+        {
+            StreamPartsSettings next = settings.Clone();
+            next.Scenes?.RemoveAll(entry => entry.Id == scene);
+            return next;
+        }
+
+        /// <summary>The file's content without the parts of a registration in any scene: one left would register it again.</summary>
+        public static StreamPartsSettings WithoutSaved(StreamPartsSettings settings, string savedId)
+        {
+            StreamPartsSettings next = settings.Clone();
+            next.Parts.RemoveAll(part => part.Saved == savedId);
+            next.Scenes?.ForEach(entry => entry.Parts.RemoveAll(part => part.Saved == savedId));
+            return next;
+        }
+
         /// <summary>The part with its texts cut to the limits, and no picture that is not a copy's name.</summary>
         public static StreamPart Normalized(StreamPart part)
         {
@@ -150,11 +189,22 @@ namespace VirtualVessel.Stage
                 && Guid.TryParseExact(Path.GetFileNameWithoutExtension(name).Substring(PicturePrefix.Length), "N", out _);
         }
 
-        /// <summary>The copies no entry of the file names, whatever the entry's kind.</summary>
+        /// <summary>The copies no entry of any scene names, whatever the entry's kind.</summary>
         public static IReadOnlyList<string> OrphanPictures(StreamPartsSettings settings, IEnumerable<string> fileNames)
         {
-            var kept = new HashSet<string>(settings.Parts.Where(part => part?.Picture != null).Select(part => part.Picture), StringComparer.OrdinalIgnoreCase);
+            var kept = new HashSet<string>(PicturesOf(settings), StringComparer.OrdinalIgnoreCase);
             return fileNames.Where(name => IsPictureCopy(name) && !kept.Contains(name)).ToArray();
+        }
+
+        /// <summary>The pictures the entries of every scene name.</summary>
+        public static IReadOnlyList<string> PicturesOf(StreamPartsSettings settings)
+        {
+            return settings.Parts
+                .Concat((settings.Scenes ?? new List<ScenePartsSettings>()).SelectMany(scene => scene?.Parts ?? new List<StreamPartSettings>()))
+                .Where(part => part?.Picture != null)
+                .Select(part => part.Picture)
+                .Distinct(StringComparer.OrdinalIgnoreCase)
+                .ToArray();
         }
 
         /// <summary>
@@ -226,7 +276,7 @@ namespace VirtualVessel.Stage
         }
 
         // Not between the two halves of a character such as an emoji, which would leave a broken one.
-        private static string Cut(string text, int length)
+        internal static string Cut(string text, int length)
         {
             if (text.Length <= length)
             {

@@ -16,9 +16,41 @@ namespace VirtualVessel.Stage
         /// </summary>
         public List<StreamPartSettings> Parts { get; set; } = new List<StreamPartSettings>();
 
+        /// <summary>The scene <see cref="Parts"/> are of; null for the first one (Stage detailed design 7.7).</summary>
+        public string Scene { get; set; }
+
+        /// <summary>The parts of the scenes that are not shown.</summary>
+        public List<ScenePartsSettings> Scenes { get; set; }
+
         public StreamPartsSettings Clone()
         {
-            return new StreamPartsSettings { Parts = (Parts ?? new List<StreamPartSettings>()).Where(part => part != null).Select(part => part.Clone()).ToList() };
+            return new StreamPartsSettings
+            {
+                Parts = CloneParts(Parts),
+                Scene = Scene,
+                Scenes = Scenes?.Where(scene => scene != null).Select(scene => scene.Clone()).ToList(),
+            };
+        }
+
+        internal static List<StreamPartSettings> CloneParts(List<StreamPartSettings> parts)
+        {
+            return (parts ?? new List<StreamPartSettings>()).Where(part => part != null).Select(part => part.Clone()).ToList();
+        }
+    }
+
+    /// <summary>The parts of one scene in the file.</summary>
+    public sealed class ScenePartsSettings : ExtensibleSettings
+    {
+        /// <summary>The scene's id in stage-settings.json.</summary>
+        public string Id { get; set; }
+
+        public List<StreamPartSettings> Parts { get; set; }
+
+        public ScenePartsSettings Clone()
+        {
+            var copy = (ScenePartsSettings)CloneFields();
+            copy.Parts = StreamPartsSettings.CloneParts(Parts);
+            return copy;
         }
     }
 

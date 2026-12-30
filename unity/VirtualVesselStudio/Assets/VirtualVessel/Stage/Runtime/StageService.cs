@@ -22,7 +22,7 @@ namespace VirtualVessel.Stage
     /// default spawn point and lights the user sets up (Stage detailed design 7.1, 7.3), and frames the
     /// avatar where its frame in the placement editor is (7.2). An Optional application service.
     /// </summary>
-    public sealed class StageService : IApplicationService, IAvatarSpawnPoints, IStageLighting, IPartPlacements
+    public sealed class StageService : IApplicationService, IAvatarSpawnPoints, IStageLighting, IPartPlacements, ISceneStage
     {
         public const string ServiceName = "Stage";
 
@@ -54,6 +54,7 @@ namespace VirtualVessel.Stage
         private readonly IMonotonicClock _clock;
         private StageBackdrop _backdrop;
         private StreamPartService _parts;
+        private StageScenes _scenes;
         private IDisposable _tick;
 
         /// <param name="avatarCamera">Shoots the avatar to fit its frame; with <paramref name="avatarHeight"/>, the placement editor gets the frame (7.2).</param>
@@ -102,6 +103,15 @@ namespace VirtualVessel.Stage
 
         /// <summary>The clock, elapsed time, and telops over the stream (system design 11.17); null before the service starts and without them.</summary>
         public IStreamParts Parts => _parts;
+
+        /// <summary>The scenes to switch between (system design 11.18); null before the service starts.</summary>
+        public IStageScenes Scenes => _scenes;
+
+        string IPartPlacements.Scene => SceneRules.CurrentOf(_settings);
+
+        StageSettings ISceneStage.SceneSettings => WithPlacements(_settings);
+
+        private double StreamAspect => (double)_output.Size.Width / _output.Size.Height;
 
         int IPartPlacements.FrontOrder => _frames.Count == 0 ? 0 : _frames.Max(frame => frame.Layout.Value.Order);
 
@@ -183,7 +193,7 @@ namespace VirtualVessel.Stage
             _frames.AddRange(_screens);
             if (_avatarCamera != null && _avatarHeight != null)
             {
-                double aspect = (double)_output.Size.Width / _output.Size.Height;
+                double aspect = StreamAspect;
                 _avatarFrame = new AvatarFrame(_avatarCamera, _avatarHeight, StageDefaults.AvatarSpawn, aspect, AvatarLayoutFor(_settings, aspect), OnCommitted);
                 _frames.Add(_avatarFrame);
             }
@@ -196,6 +206,7 @@ namespace VirtualVessel.Stage
             _backdrop = new StageBackdrop(quad, shader, Path.GetDirectoryName(_store.FilePath), _settings.Backdrop, SaveBackdrop, _log);
             PruneTask = _backdrop.PruneAsync();
             _parts = CreateParts(quad);
+            _scenes = new StageScenes(this, _log);
             PlaceAvatar();
             _tick = _frameLoop.Register(Tick);
             _log?.Information($"Stage started with {_screens.Count} stream screens{(_avatarFrame != null ? " and the avatar frame" : string.Empty)}; placements {loaded.Status} from {_store.FilePath}.");
@@ -272,6 +283,7 @@ namespace VirtualVessel.Stage
             _screens.Clear();
             _parts?.Dispose();
             _parts = null;
+            _scenes = null;
             _avatarFrame?.Dispose();
             _avatarFrame = null;
             _frames.Clear();
@@ -290,6 +302,49 @@ namespace VirtualVessel.Stage
         void IPartPlacements.Save(IFrameSource screen)
         {
             OnCommitted(screen);
+        }
+
+        void ISceneStage.SaveScenes(StageSettings settings)
+        {
+            _settings = settings.Clone();
+            _saves.Changed(settings.Clone());
+        }
+
+        void ISceneStage.ShowScene(StageSettings settings)
+        {
+            _settings = settings.Clone();
+            foreach (CaptureScreen screen in _screens)
+            {
+                screen.Show(LayoutFor(_settings, screen.Id));
+            }
+
+            _avatarFrame?.Show(AvatarLayoutFor(_settings, StreamAspect));
+            _backdrop.Show(_settings.Backdrop);
+            _parts?.ShowScene(SceneRules.CurrentOf(_settings));
+
+            // With every placement written: the store keeps the earlier scene's for one that is left out.
+            _settings = WithPlacements(_settings);
+            _saves.Changed(_settings.Clone());
+
+            // At once, not at the next tick: the stream would show one frame in neither order.
+            PlaceAvatar();
+        }
+
+        void ISceneStage.ForgetScene(string id)
+        {
+            _parts?.ForgetScene(id);
+        }
+
+        // The default place of a video never moved is not in the settings.
+        private StageSettings WithPlacements(StageSettings settings)
+        {
+            StageSettings next = settings.Clone();
+            foreach (IFrameSource frame in _frames)
+            {
+                next.Screens[frame.Id] = ScreenSettings.From(frame.Layout.Value);
+            }
+
+            return next;
         }
 
         // Parts are an extra: without them the stage still shows everything else.
