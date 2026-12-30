@@ -21,32 +21,35 @@ namespace VirtualVessel.UI.Screens
         public const string Unavailable = "setup.backdrop.unavailable";
         public const string Kind = "setup.backdrop.kind";
         public const string KindHelp = "setup.backdrop.kind.help";
-        public const string KindDefault = "setup.backdrop.kind.default";
+        public const string KindImageSample = "setup.backdrop.kind.image-sample";
+        public const string KindVideoSample = "setup.backdrop.kind.video-sample";
         public const string KindImage = "setup.backdrop.kind.image";
         public const string KindVideo = "setup.backdrop.kind.video";
-        public const string KindAnimated = "setup.backdrop.kind.animated";
+        public const string ImageSample = "setup.backdrop.image-sample";
+        public const string ImageSampleHelp = "setup.backdrop.image-sample.help";
+        public const string VideoSample = "setup.backdrop.video-sample";
+        public const string VideoSampleHelp = "setup.backdrop.video-sample.help";
         public const string Image = "setup.backdrop.image";
         public const string ImageHelp = "setup.backdrop.image.help";
         public const string Video = "setup.backdrop.video";
         public const string VideoHelp = "setup.backdrop.video.help";
         public const string Choose = "setup.backdrop.choose";
+        public const string Remove = "setup.backdrop.remove";
         public const string NoFile = "setup.backdrop.no-file";
         public const string ImageFilter = "setup.backdrop.filter.image";
         public const string VideoFilter = "setup.backdrop.filter.video";
-        public const string Animated = "setup.backdrop.animated";
-        public const string AnimatedHelp = "setup.backdrop.animated.help";
         public const string ProblemUnreadable = "setup.backdrop.problem.unreadable";
         public const string ProblemTooLarge = "setup.backdrop.problem.too-large";
         public const string ProblemStorage = "setup.backdrop.problem.storage";
 
-        /// <summary>The string table key of a moving backdrop's name.</summary>
-        public static string AnimatedName(string id) => "setup.backdrop.animated." + id;
+        /// <summary>The string table key of a sample's name.</summary>
+        public static string SampleName(BackdropKind kind, string id) => (kind == BackdropKind.VideoSample ? "setup.backdrop.video-sample." : "setup.backdrop.image-sample.") + id;
     }
 
     /// <summary>
-    /// What the stage shows behind the avatar (docs/&lt;lang&gt;/ui/screens/setup.md 20): the default picture, a
-    /// picture or a video the user picks, or a moving picture. Choosing a picture or video that was never picked
-    /// opens the file-picking screen; cancelling it goes back to what was shown.
+    /// What the stage shows behind the avatar (docs/&lt;lang&gt;/ui/screens/setup.md 20): a sample picture or video
+    /// that comes with the app, or a picture or video the user picks, which can be removed again. Choosing a
+    /// picture or video that was never picked opens the file-picking screen; cancelling it goes back to what was shown.
     /// </summary>
     public sealed class BackdropCard : VisualElement
     {
@@ -54,13 +57,14 @@ namespace VirtualVessel.UI.Screens
         public const string FileClass = UssClass + "__file";
         public const string FileRowClass = UssClass + "__file-row";
 
-        private static readonly BackdropKind[] s_kinds = { BackdropKind.Default, BackdropKind.Image, BackdropKind.Video, BackdropKind.Animated };
+        private static readonly BackdropKind[] s_kinds = { BackdropKind.ImageSample, BackdropKind.VideoSample, BackdropKind.Image, BackdropKind.Video };
 
         private readonly IStageBackdrop _backdrop;
         private readonly IFileDialog _files;
         private readonly SettingRow _imageRow;
         private readonly SettingRow _videoRow;
-        private readonly SettingRow _animatedRow;
+        private readonly SettingRow _imageSampleRow;
+        private readonly SettingRow _videoSampleRow;
         private readonly Label _imageName;
         private readonly Label _imageNone;
         private readonly Label _videoName;
@@ -81,27 +85,33 @@ namespace VirtualVessel.UI.Screens
             Kind.RegisterValueChangedCallback(evt => _ = ChooseKindAsync(BackdropRules.KindOf(evt.newValue)));
             card.Add(Ui.ControlRow(BackdropStrings.Kind, Kind, helpKey: BackdropStrings.KindHelp));
 
+            ImageSampleChoice = SampleChoice(BackdropKind.ImageSample);
+            _imageSampleRow = Ui.ControlRow(BackdropStrings.ImageSample, ImageSampleChoice, helpKey: BackdropStrings.ImageSampleHelp);
+            card.Add(_imageSampleRow);
+
+            VideoSampleChoice = SampleChoice(BackdropKind.VideoSample);
+            _videoSampleRow = Ui.ControlRow(BackdropStrings.VideoSample, VideoSampleChoice, helpKey: BackdropStrings.VideoSampleHelp);
+            card.Add(_videoSampleRow);
+
             ChooseImage = Ui.Button(BackdropStrings.Choose);
             ChooseImage.clicked += () => _ = PickAsync(BackdropKind.Image);
+            RemoveImage = Ui.Button(BackdropStrings.Remove);
+            RemoveImage.clicked += () => Report("Removing the backdrop picture", _backdrop.RemoveFile(BackdropKind.Image));
             _imageName = FileName();
             _imageNone = Ui.Text(BackdropStrings.NoFile, FileClass, "vv-text-body");
-            _imageRow = Ui.ControlRow(BackdropStrings.Image, Controls(_imageName, _imageNone, ChooseImage), helpKey: BackdropStrings.ImageHelp);
+            _imageRow = Ui.ControlRow(BackdropStrings.Image, Controls(_imageName, _imageNone, ChooseImage, RemoveImage), helpKey: BackdropStrings.ImageHelp);
             _imageRow.AddToClassList(FileRowClass);
             card.Add(_imageRow);
 
             ChooseVideo = Ui.Button(BackdropStrings.Choose);
             ChooseVideo.clicked += () => _ = PickAsync(BackdropKind.Video);
+            RemoveVideo = Ui.Button(BackdropStrings.Remove);
+            RemoveVideo.clicked += () => Report("Removing the backdrop video", _backdrop.RemoveFile(BackdropKind.Video));
             _videoName = FileName();
             _videoNone = Ui.Text(BackdropStrings.NoFile, FileClass, "vv-text-body");
-            _videoRow = Ui.ControlRow(BackdropStrings.Video, Controls(_videoName, _videoNone, ChooseVideo), helpKey: BackdropStrings.VideoHelp);
+            _videoRow = Ui.ControlRow(BackdropStrings.Video, Controls(_videoName, _videoNone, ChooseVideo, RemoveVideo), helpKey: BackdropStrings.VideoHelp);
             _videoRow.AddToClassList(FileRowClass);
             card.Add(_videoRow);
-
-            AnimatedChoice = Ui.Select(null);
-            AnimatedChoice.SetChoices(BackdropRules.AnimatedIds.Select(id => SelectChoice.FromKey(id, BackdropStrings.AnimatedName(id))));
-            AnimatedChoice.RegisterValueChangedCallback(evt => Report("Choosing a moving backdrop", _backdrop.UseAnimated(evt.newValue)));
-            _animatedRow = Ui.ControlRow(BackdropStrings.Animated, AnimatedChoice, helpKey: BackdropStrings.AnimatedHelp);
-            card.Add(_animatedRow);
 
             Problem = Ui.Chip(StatusKind.Error, BackdropStrings.ProblemUnreadable);
             card.Add(Problem);
@@ -116,7 +126,13 @@ namespace VirtualVessel.UI.Screens
 
         public ActionButton ChooseVideo { get; }
 
-        public SelectField AnimatedChoice { get; }
+        public ActionButton RemoveImage { get; }
+
+        public ActionButton RemoveVideo { get; }
+
+        public SelectField ImageSampleChoice { get; }
+
+        public SelectField VideoSampleChoice { get; }
 
         public StatusChip Problem { get; }
 
@@ -126,7 +142,9 @@ namespace VirtualVessel.UI.Screens
 
         public SettingRow VideoRow => _videoRow;
 
-        public SettingRow AnimatedRow => _animatedRow;
+        public SettingRow ImageSampleRow => _imageSampleRow;
+
+        public SettingRow VideoSampleRow => _videoSampleRow;
 
         public static string KindKey(BackdropKind kind)
         {
@@ -134,8 +152,8 @@ namespace VirtualVessel.UI.Screens
             {
                 BackdropKind.Image => BackdropStrings.KindImage,
                 BackdropKind.Video => BackdropStrings.KindVideo,
-                BackdropKind.Animated => BackdropStrings.KindAnimated,
-                _ => BackdropStrings.KindDefault,
+                BackdropKind.VideoSample => BackdropStrings.KindVideoSample,
+                _ => BackdropStrings.KindImageSample,
             };
         }
 
@@ -160,6 +178,14 @@ namespace VirtualVessel.UI.Screens
                 BackdropKind.Video => string.IsNullOrEmpty(state.VideoName),
                 _ => false,
             };
+        }
+
+        private SelectField SampleChoice(BackdropKind kind)
+        {
+            SelectField choice = Ui.Select(null);
+            choice.SetChoices(BackdropRules.SampleIds(kind).Select(id => SelectChoice.FromKey(id, BackdropStrings.SampleName(kind, id))));
+            choice.RegisterValueChangedCallback(evt => Report("Choosing a backdrop sample", _backdrop.UseSample(kind, evt.newValue)));
+            return choice;
         }
 
         private static Label FileName()
@@ -234,9 +260,17 @@ namespace VirtualVessel.UI.Screens
         {
             _busy = busy;
             Kind.SetEnabled(!busy);
-            ChooseImage.SetEnabled(!busy && _files != null);
-            ChooseVideo.SetEnabled(!busy && _files != null);
-            AnimatedChoice.SetEnabled(!busy);
+            ImageSampleChoice.SetEnabled(!busy);
+            VideoSampleChoice.SetEnabled(!busy);
+            ShowButtons(_backdrop.State.Value);
+        }
+
+        private void ShowButtons(BackdropState state)
+        {
+            ChooseImage.SetEnabled(!_busy && _files != null);
+            ChooseVideo.SetEnabled(!_busy && _files != null);
+            RemoveImage.SetEnabled(!_busy && !string.IsNullOrEmpty(state.ImageName));
+            RemoveVideo.SetEnabled(!_busy && !string.IsNullOrEmpty(state.VideoName));
         }
 
         private void Report(string what, CrudResult result)
@@ -252,14 +286,15 @@ namespace VirtualVessel.UI.Screens
         private void Show(BackdropState state)
         {
             Kind.SetValueWithoutNotify(BackdropRules.KindId(state.Kind));
-            AnimatedChoice.SetValueWithoutNotify(state.AnimatedId);
+            ImageSampleChoice.SetValueWithoutNotify(state.ImageSample);
+            VideoSampleChoice.SetValueWithoutNotify(state.VideoSample);
+            Shown(_imageSampleRow, state.Kind == BackdropKind.ImageSample);
+            Shown(_videoSampleRow, state.Kind == BackdropKind.VideoSample);
             Shown(_imageRow, state.Kind == BackdropKind.Image);
             Shown(_videoRow, state.Kind == BackdropKind.Video);
-            Shown(_animatedRow, state.Kind == BackdropKind.Animated);
             SetFileName(_imageName, _imageNone, state.ImageName);
             SetFileName(_videoName, _videoNone, state.VideoName);
-            ChooseImage.SetEnabled(!_busy && _files != null);
-            ChooseVideo.SetEnabled(!_busy && _files != null);
+            ShowButtons(state);
 
             string problem = ProblemKey(state.Problem);
             Shown(Problem, problem != null);

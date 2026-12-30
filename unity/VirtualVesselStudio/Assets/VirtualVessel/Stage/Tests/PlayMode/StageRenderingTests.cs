@@ -109,9 +109,9 @@ namespace VirtualVessel.Stage.Tests
         {
             yield return null;
             Color32[] still = ReadBack((RenderTexture)_video.Video.Value);
-            foreach (string id in BackdropRules.AnimatedIds)
+            foreach (string id in BackdropRules.VideoSampleIds)
             {
-                Assert.That(_stage.Backdrop.UseAnimated(id).Ok, Is.True, id);
+                Assert.That(_stage.Backdrop.UseSample(BackdropKind.VideoSample, id).Ok, Is.True, id);
                 yield return null;
                 Color32[] first = ReadBack((RenderTexture)_video.Video.Value);
                 yield return new WaitForSeconds(1.5f);

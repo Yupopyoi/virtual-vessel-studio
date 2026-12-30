@@ -35,7 +35,8 @@ namespace VirtualVessel.Stage.Tests
         [TestCase("a.gif", BackdropKind.Image, false)]
         [TestCase("a.mp4", BackdropKind.Video, true)]
         [TestCase("a.png", BackdropKind.Video, false)]
-        [TestCase("a.png", BackdropKind.Animated, false)]
+        [TestCase("a.png", BackdropKind.VideoSample, false)]
+        [TestCase("a.png", BackdropKind.ImageSample, false)]
         [TestCase(null, BackdropKind.Image, false)]
         public void OnlyAKindsOwnFiles_AreAccepted(string path, BackdropKind kind, bool accepted)
         {
@@ -55,14 +56,56 @@ namespace VirtualVessel.Stage.Tests
         }
 
         [Test]
-        public void APictureOrVideoWithoutItsFile_ShowsTheDefault()
+        public void APictureOrVideoWithoutItsFile_ShowsThePictureSample()
         {
-            Assert.That(BackdropRules.ShownKind(null), Is.EqualTo(BackdropKind.Default));
-            Assert.That(BackdropRules.ShownKind(new BackdropSettings { Kind = "image" }), Is.EqualTo(BackdropKind.Default));
-            Assert.That(BackdropRules.ShownKind(new BackdropSettings { Kind = "video", Video = "../x.mp4" }), Is.EqualTo(BackdropKind.Default));
+            Assert.That(BackdropRules.ShownKind(null), Is.EqualTo(BackdropKind.ImageSample));
+            Assert.That(BackdropRules.ShownKind(new BackdropSettings { Kind = "image" }), Is.EqualTo(BackdropKind.ImageSample));
+            Assert.That(BackdropRules.ShownKind(new BackdropSettings { Kind = "video", Video = "../x.mp4" }), Is.EqualTo(BackdropKind.ImageSample));
             Assert.That(BackdropRules.ShownKind(new BackdropSettings { Kind = "image", Image = "image-1.png" }), Is.EqualTo(BackdropKind.Image));
-            Assert.That(BackdropRules.ShownKind(new BackdropSettings { Kind = "animated" }), Is.EqualTo(BackdropKind.Animated));
-            Assert.That(BackdropRules.ShownKind(new BackdropSettings { Kind = "hologram" }), Is.EqualTo(BackdropKind.Default), "A kind of a later version.");
+            Assert.That(BackdropRules.ShownKind(new BackdropSettings { Kind = "video-sample" }), Is.EqualTo(BackdropKind.VideoSample));
+            Assert.That(BackdropRules.ShownKind(new BackdropSettings { Kind = "hologram" }), Is.EqualTo(BackdropKind.ImageSample), "A kind of a later version.");
+        }
+
+        [Test]
+        public void TheFirstDemosKinds_ReadAsTheSamples()
+        {
+            var old = new BackdropSettings { Kind = "animated", Animated = "stars" };
+            Assert.That(BackdropRules.ShownKind(old), Is.EqualTo(BackdropKind.VideoSample));
+            Assert.That(BackdropRules.VideoSampleOf(old), Is.EqualTo("stars"));
+            Assert.That(BackdropRules.ShownKind(new BackdropSettings { Kind = "default" }), Is.EqualTo(BackdropKind.ImageSample));
+
+            BackdropSettings next = BackdropRules.WithSample(old, BackdropKind.VideoSample, "bokeh");
+            Assert.That(BackdropRules.VideoSampleOf(next), Is.EqualTo("bokeh"));
+            Assert.That(next.Animated, Is.Null, "The old field is written no more.");
+        }
+
+        [Test]
+        public void RemovingTheShownFile_ChoosesThePictureSample_AndKeepsTheOtherFile()
+        {
+            var settings = BackdropRules.WithFile(null, BackdropKind.Video, "video-2.mp4", "waves.mp4");
+            settings = BackdropRules.WithFile(settings, BackdropKind.Image, "image-1.png", "sky.png");
+
+            BackdropSettings withoutImage = BackdropRules.WithoutFile(settings, BackdropKind.Image);
+            Assert.That(withoutImage.Kind, Is.EqualTo("image-sample"));
+            Assert.That(withoutImage.Image, Is.Null);
+            Assert.That(withoutImage.ImageName, Is.Null);
+            Assert.That(withoutImage.Video, Is.EqualTo("video-2.mp4"));
+
+            BackdropSettings withoutVideo = BackdropRules.WithoutFile(settings, BackdropKind.Video);
+            Assert.That(withoutVideo.Kind, Is.EqualTo("image"), "Another kind's file going leaves the choice.");
+            Assert.That(BackdropRules.CopyOf(withoutVideo, BackdropKind.Video), Is.Null);
+        }
+
+        [Test]
+        public void OnlyTheAppsCopiesThatAreNoLongerNamed_AreOrphans()
+        {
+            string image = "image-" + Guid.NewGuid().ToString("N") + ".png";
+            string oldVideo = "video-" + Guid.NewGuid().ToString("N") + ".mp4";
+            var settings = BackdropRules.WithFile(null, BackdropKind.Image, image, "sky.png");
+
+            var orphans = BackdropRules.Orphans(settings, new[] { image, oldVideo, "notes.txt", "video-mine.mp4" });
+
+            Assert.That(orphans, Is.EqualTo(new[] { oldVideo }));
         }
 
         [Test]
@@ -79,14 +122,28 @@ namespace VirtualVessel.Stage.Tests
         }
 
         [Test]
-        public void EveryMovingPicture_HasItsShader()
+        public void EveryMovingSample_HasItsShader()
         {
-            foreach (string id in BackdropRules.AnimatedIds)
+            foreach (string id in BackdropRules.VideoSampleIds)
             {
                 Assert.That(Resources.Load<Shader>(BackdropRules.ShaderPathOf(id)), Is.Not.Null, id);
             }
 
-            Assert.That(BackdropRules.AnimatedIdOrFirst("unknown"), Is.EqualTo(BackdropRules.AnimatedIds[0]));
+            Assert.That(BackdropRules.SampleOrFirst(BackdropKind.VideoSample, "unknown"), Is.EqualTo(BackdropRules.VideoSampleIds[0]));
+            Assert.That(BackdropRules.SampleOrFirst(BackdropKind.Image, "night"), Is.Null, "A kind without samples.");
+        }
+
+        [Test]
+        public void EveryPictureSample_IsDrawnInItsOwnColors()
+        {
+            var tops = new System.Collections.Generic.HashSet<Color>();
+            foreach (string id in BackdropRules.ImageSampleIds)
+            {
+                tops.Add(DefaultBackdrop.Gradient(1f, DefaultBackdrop.Palettes(id)));
+            }
+
+            Assert.That(tops, Has.Count.EqualTo(BackdropRules.ImageSampleIds.Count));
+            Assert.That(DefaultBackdrop.Render(16, 9, DefaultBackdrop.Palettes(BackdropRules.ImageSampleIds[0])), Is.EqualTo(DefaultBackdrop.Render(16, 9)), "The first is the default picture.");
         }
     }
 
@@ -131,7 +188,8 @@ namespace VirtualVessel.Stage.Tests
         [Test]
         public void AtFirst_TheDefaultPictureIsShown()
         {
-            Assert.That(_stage.Backdrop.State.Value.Kind, Is.EqualTo(BackdropKind.Default));
+            Assert.That(_stage.Backdrop.State.Value.Kind, Is.EqualTo(BackdropKind.ImageSample));
+            Assert.That(_stage.Backdrop.State.Value.ImageSample, Is.EqualTo("night"));
             Assert.That(_stage.BackdropMaterial.mainTexture, Is.Not.Null);
             Assert.That(_stage.BackdropMaterial.mainTexture.name, Is.EqualTo("StageBackdrop"));
         }
@@ -178,7 +236,7 @@ namespace VirtualVessel.Stage.Tests
 
             Assert.That(result.Ok, Is.False);
             Assert.That(_stage.Backdrop.State.Value.Problem, Is.EqualTo(BackdropProblem.Unreadable));
-            Assert.That(_stage.Backdrop.State.Value.Kind, Is.EqualTo(BackdropKind.Default));
+            Assert.That(_stage.Backdrop.State.Value.Kind, Is.EqualTo(BackdropKind.ImageSample));
             Assert.That(Directory.GetFiles(Path.Combine(_directory, BackdropRules.Folder)), Is.Empty);
         }
 
@@ -197,21 +255,74 @@ namespace VirtualVessel.Stage.Tests
             CrudResult result = _stage.Backdrop.Use(BackdropKind.Image);
 
             Assert.That(result.Error, Is.EqualTo(CrudError.NotFound));
-            Assert.That(_stage.Backdrop.State.Value.Kind, Is.EqualTo(BackdropKind.Default));
+            Assert.That(_stage.Backdrop.State.Value.Kind, Is.EqualTo(BackdropKind.ImageSample));
         }
 
         [Test]
-        public void AMovingPicture_DrawsWithItsShader_AndIsSaved()
+        public void APictureSample_IsDrawn_AndSaved()
         {
-            Assert.That(_stage.Backdrop.UseAnimated("stars").Ok, Is.True);
+            Assert.That(_stage.Backdrop.UseSample(BackdropKind.ImageSample, "pastel").Ok, Is.True);
+
+            Assert.That(_stage.BackdropMaterial.mainTexture.name, Is.EqualTo("StageBackdrop pastel"));
+            Assert.That(_stage.Backdrop.UseSample(BackdropKind.ImageSample, "aurora").Error, Is.EqualTo(CrudError.Invalid), "A moving sample is not a picture sample.");
+            Assert.That(_stage.Backdrop.UseSample(BackdropKind.Image, "night").Error, Is.EqualTo(CrudError.Invalid));
+
+            Reopen();
+            Assert.That(_stage.Backdrop.State.Value.ImageSample, Is.EqualTo("pastel"));
+            Assert.That(_stage.BackdropMaterial.mainTexture.name, Is.EqualTo("StageBackdrop pastel"));
+        }
+
+        [Test]
+        public async Task RemovingThePicture_DeletesTheCopy_ShowsTheSample_AndLeavesTheUsersFile()
+        {
+            string picture = Picture("sky.png", 40, 10);
+            await _stage.Backdrop.AddFileAsync(BackdropKind.Image, picture);
+
+            CrudResult removed = _stage.Backdrop.RemoveFile(BackdropKind.Image);
+
+            Assert.That(removed.Ok, Is.True, removed.Detail);
+            BackdropState state = _stage.Backdrop.State.Value;
+            Assert.That(state.Kind, Is.EqualTo(BackdropKind.ImageSample));
+            Assert.That(state.ImageName, Is.Null);
+            Assert.That(_stage.BackdropMaterial.mainTexture.name, Is.EqualTo("StageBackdrop"));
+            Assert.That(Directory.GetFiles(Path.Combine(_directory, BackdropRules.Folder)), Is.Empty);
+            Assert.That(File.Exists(picture), Is.True, "The user's own file is never touched.");
+            Assert.That(_stage.Backdrop.RemoveFile(BackdropKind.Image).Error, Is.EqualTo(CrudError.NotFound));
+
+            Reopen();
+            Assert.That(_stage.Backdrop.State.Value.Kind, Is.EqualTo(BackdropKind.ImageSample));
+        }
+
+        [Test]
+        public async Task ACopyLeftBehind_IsDeletedAtTheNextStart()
+        {
+            await _stage.Backdrop.AddFileAsync(BackdropKind.Image, Picture("sky.png", 8, 8));
+            string folder = Path.Combine(_directory, BackdropRules.Folder);
+            string left = Path.Combine(folder, "video-" + Guid.NewGuid().ToString("N") + ".mp4");
+            string mine = Path.Combine(folder, "notes.txt");
+            File.WriteAllText(left, "a video that was still open");
+            File.WriteAllText(mine, "not the app's");
+
+            Reopen();
+            await _stage.PruneTask;
+
+            Assert.That(File.Exists(left), Is.False);
+            Assert.That(File.Exists(mine), Is.True, "Only the app's copies are deleted.");
+            Assert.That(Directory.GetFiles(folder, "image-*"), Has.Length.EqualTo(1), "The picture in use stays.");
+        }
+
+        [Test]
+        public void AMovingSample_DrawsWithItsShader_AndIsSaved()
+        {
+            Assert.That(_stage.Backdrop.UseSample(BackdropKind.VideoSample, "stars").Ok, Is.True);
 
             Assert.That(_stage.BackdropMaterial.shader.name, Is.EqualTo("VirtualVessel/Backdrop/Stars"));
-            Assert.That(_stage.Backdrop.State.Value.AnimatedId, Is.EqualTo("stars"));
-            Assert.That(_stage.Backdrop.UseAnimated("fireworks").Error, Is.EqualTo(CrudError.Invalid));
+            Assert.That(_stage.Backdrop.State.Value.VideoSample, Is.EqualTo("stars"));
+            Assert.That(_stage.Backdrop.UseSample(BackdropKind.VideoSample, "fireworks").Error, Is.EqualTo(CrudError.Invalid));
 
             Reopen();
             Assert.That(_stage.BackdropMaterial.shader.name, Is.EqualTo("VirtualVessel/Backdrop/Stars"));
-            Assert.That(_stage.Backdrop.Use(BackdropKind.Default).Ok, Is.True);
+            Assert.That(_stage.Backdrop.Use(BackdropKind.ImageSample).Ok, Is.True);
             Assert.That(_stage.BackdropMaterial.mainTexture.name, Is.EqualTo("StageBackdrop"));
         }
 

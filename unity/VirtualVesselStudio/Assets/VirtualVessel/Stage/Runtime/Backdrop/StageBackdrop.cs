@@ -1,8 +1,9 @@
 using System;
+using System.Collections.Generic;
 using System.IO;
+using System.Linq;
 using System.Threading.Tasks;
 using UnityEngine;
-using UnityEngine.Video;
 using VirtualVessel.Core.State;
 using VirtualVessel.Diagnostics.Logging;
 using VirtualVessel.ProjectData.Records;
@@ -10,8 +11,8 @@ using VirtualVessel.ProjectData.Records;
 namespace VirtualVessel.Stage
 {
     /// <summary>
-    /// The backdrop behind the avatar (Stage detailed design 7.5): the default picture, a picture or video the
-    /// user added, or a moving picture drawn by a shader, on a quad the Main Camera draws under the flat videos
+    /// The backdrop behind the avatar (Stage detailed design 7.5): one of the app's pictures or moving pictures,
+    /// or a picture or video the user added, on a quad the Main Camera draws under the flat videos
     /// and the avatar. Added files are copied into the project's Backdrops folder, so the backdrop does not
     /// depend on where they were (system design 11.10). Owned by <see cref="StageService"/>; main thread only.
     /// </summary>
@@ -24,6 +25,8 @@ namespace VirtualVessel.Stage
         private readonly ILog _log;
         private readonly Material _screen;
         private readonly Texture2D _defaultTexture;
+        private Texture2D _sampleTexture;
+        private string _sampleId;
         private readonly MeshRenderer _renderer;
         private readonly ObservableValue<BackdropState> _state;
         private readonly float _quadAspect;
@@ -31,8 +34,7 @@ namespace VirtualVessel.Stage
         private BackdropProblem _problem;
         private Texture2D _image;
         private string _imageFile;
-        private VideoPlayer _player;
-        private RenderTexture _videoTexture;
+        private BackdropVideo _video;
         private Material _animated;
         private string _animatedId;
 
@@ -46,14 +48,7 @@ namespace VirtualVessel.Stage
             _settings = saved?.Clone();
 
             var watch = System.Diagnostics.Stopwatch.StartNew();
-            _defaultTexture = new Texture2D(DefaultBackdrop.Width, DefaultBackdrop.Height, TextureFormat.RGBA32, mipChain: true, linear: false)
-            {
-                name = "StageBackdrop",
-                wrapMode = TextureWrapMode.Clamp,
-                filterMode = FilterMode.Trilinear,
-            };
-            _defaultTexture.SetPixels32(DefaultBackdrop.Render(DefaultBackdrop.Width, DefaultBackdrop.Height));
-            _defaultTexture.Apply(updateMipmaps: true, makeNoLongerReadable: true);
+            _defaultTexture = Draw(DefaultBackdrop.Night, "StageBackdrop");
             _screen = new Material(screenShader) { name = "StageBackdrop", mainTexture = _defaultTexture };
 
             Object = new GameObject("StageBackdrop");
@@ -67,6 +62,50 @@ namespace VirtualVessel.Stage
             _state = new ObservableValue<BackdropState>(StateOf());
             _log?.Information($"Stage backdrop drawn in {watch.Elapsed.TotalMilliseconds:F0} ms.");
             Show();
+        }
+
+        /// <summary>
+        /// Deletes the copies the settings no longer name: a removed video's copy stays while the player still has it
+        /// open. The folder is listed now, so a file added meanwhile is never taken for one; the deleting is off the
+        /// main thread. Called once after the stage starts.
+        /// </summary>
+        public Task PruneAsync()
+        {
+            IReadOnlyList<string> orphans;
+            try
+            {
+                orphans = Directory.Exists(_folder)
+                    ? BackdropRules.Orphans(_settings, Directory.EnumerateFiles(_folder).Select(Path.GetFileName).ToList())
+                    : Array.Empty<string>();
+            }
+            catch (Exception exception) when (CrudResult.IsStorage(exception))
+            {
+                _log?.Warning("The backdrop copies could not be listed.", exception);
+                return Task.CompletedTask;
+            }
+
+            if (orphans.Count == 0)
+            {
+                return Task.CompletedTask;
+            }
+
+            string folder = _folder;
+            ILog log = _log;
+            return Task.Run(() =>
+            {
+                foreach (string name in orphans)
+                {
+                    try
+                    {
+                        File.Delete(Path.Combine(folder, name));
+                        log?.Information($"A backdrop copy no longer used was deleted: {name}.");
+                    }
+                    catch (Exception exception) when (CrudResult.IsStorage(exception))
+                    {
+                        log?.Warning($"A backdrop copy no longer used could not be deleted; it is tried again at the next start: {name}.", exception);
+                    }
+                }
+            });
         }
 
         public GameObject Object { get; private set; }
@@ -168,16 +207,42 @@ namespace VirtualVessel.Stage
             return CrudResult.Success;
         }
 
-        public CrudResult UseAnimated(string id)
+        public CrudResult UseSample(BackdropKind kind, string id)
         {
-            if (!System.Linq.Enumerable.Contains(BackdropRules.AnimatedIds, id))
+            if (!BackdropRules.SampleIds(kind).Contains(id))
             {
-                return CrudResult.Fail(CrudError.Invalid, $"No moving backdrop '{id}'.");
+                return CrudResult.Fail(CrudError.Invalid, $"No {BackdropRules.KindId(kind)} '{id}'.");
             }
 
-            _settings = BackdropRules.WithKind(_settings, BackdropKind.Animated);
-            _settings.Animated = id;
+            _settings = BackdropRules.WithSample(_settings, kind, id);
             _save(_settings.Clone());
+            _problem = BackdropProblem.None;
+            Show();
+            return CrudResult.Success;
+        }
+
+        public CrudResult RemoveFile(BackdropKind kind)
+        {
+            string copy = BackdropRules.CopyOf(_settings, kind);
+            if (copy == null)
+            {
+                return CrudResult.Fail(CrudError.NotFound, $"No {BackdropRules.KindId(kind)} file was added.");
+            }
+
+            // The file is let go of before it is deleted: a playing video keeps it open.
+            if (kind == BackdropKind.Video)
+            {
+                StopVideo();
+            }
+            else
+            {
+                ReplaceImage(null, null);
+            }
+
+            _settings = BackdropRules.WithoutFile(_settings, kind);
+            _save(_settings.Clone());
+            Delete(Path.Combine(_folder, copy));
+            _log?.Information($"Backdrop {BackdropRules.KindId(kind)} removed from the project.");
             _problem = BackdropProblem.None;
             Show();
             return CrudResult.Success;
@@ -189,10 +254,12 @@ namespace VirtualVessel.Stage
             StageObjects.Destroy(Object);
             StageObjects.Destroy(_screen);
             StageObjects.Destroy(_defaultTexture);
+            StageObjects.Destroy(_sampleTexture);
             StageObjects.Destroy(_image);
             StageObjects.Destroy(_animated);
             Object = null;
             _image = null;
+            _sampleTexture = null;
             _animated = null;
         }
 
@@ -213,11 +280,11 @@ namespace VirtualVessel.Stage
                 case BackdropKind.Video:
                     ShowVideo();
                     break;
-                case BackdropKind.Animated:
+                case BackdropKind.VideoSample:
                     ShowAnimated();
                     break;
                 default:
-                    ShowPicture(_defaultTexture, new Vector4(1f, 1f, 0f, 0f));
+                    ShowSample();
                     break;
             }
 
@@ -260,7 +327,7 @@ namespace VirtualVessel.Stage
                 return;
             }
 
-            if (_player != null && _player.url == path)
+            if (_video != null && _video.Path == path)
             {
                 return;
             }
@@ -269,36 +336,23 @@ namespace VirtualVessel.Stage
 
             // The default picture shows until the first frame is ready.
             ShowPicture(_defaultTexture, new Vector4(1f, 1f, 0f, 0f));
-            _player = Object.AddComponent<VideoPlayer>();
-            _player.playOnAwake = false;
-            _player.source = VideoSource.Url;
-            _player.url = path;
-            _player.isLooping = true;
-            _player.skipOnDrop = true;
-            _player.audioOutputMode = VideoAudioOutputMode.None;
-            _player.renderMode = VideoRenderMode.RenderTexture;
-            _player.prepareCompleted += OnPrepared;
-            _player.errorReceived += OnVideoError;
-            _player.Prepare();
+            _video = new BackdropVideo(Object, path, OnVideoReady, OnVideoError);
         }
 
-        private void OnPrepared(VideoPlayer player)
+        private void OnVideoReady(BackdropVideo video)
         {
-            if (player != _player || player.width == 0 || player.height == 0)
+            if (video != _video)
             {
                 return;
             }
 
-            _videoTexture = new RenderTexture((int)player.width, (int)player.height, 0, RenderTextureFormat.ARGB32) { name = "StageBackdropVideo" };
-            player.targetTexture = _videoTexture;
-            ShowPicture(_videoTexture, BackdropRules.Cover((float)player.width / player.height, _quadAspect));
-            player.Play();
-            _log?.Information($"Backdrop video playing: {player.width}x{player.height}, {player.length:F1} s, looped without sound.");
+            ShowPicture(video.Texture, BackdropRules.Cover((float)video.Texture.width / video.Texture.height, _quadAspect));
+            _log?.Information($"Backdrop video playing: {video.Texture.width}x{video.Texture.height}, {video.Length:F1} s, looped without sound.");
         }
 
-        private void OnVideoError(VideoPlayer player, string message)
+        private void OnVideoError(BackdropVideo video, string message)
         {
-            if (player != _player)
+            if (video != _video)
             {
                 return;
             }
@@ -310,31 +364,45 @@ namespace VirtualVessel.Stage
 
         private void StopVideo()
         {
-            if (_player != null)
+            if (_video == null)
             {
-                _player.prepareCompleted -= OnPrepared;
-                _player.errorReceived -= OnVideoError;
-                _player.Stop();
-                StageObjects.Destroy(_player);
-                _player = null;
+                return;
             }
 
-            if (_videoTexture != null)
+            if (_screen.mainTexture == _video.Texture)
             {
-                if (_screen.mainTexture == _videoTexture)
-                {
-                    _screen.mainTexture = _defaultTexture;
-                }
-
-                _videoTexture.Release();
-                StageObjects.Destroy(_videoTexture);
-                _videoTexture = null;
+                _screen.mainTexture = _defaultTexture;
             }
+
+            _video.Dispose();
+            _video = null;
+        }
+
+        // The default picture is kept for falling back; another sample is drawn when chosen, one at a time.
+        private void ShowSample()
+        {
+            string id = BackdropRules.ImageSampleOf(_settings);
+            if (id == BackdropRules.ImageSampleIds[0])
+            {
+                ShowPicture(_defaultTexture, new Vector4(1f, 1f, 0f, 0f));
+                return;
+            }
+
+            if (_sampleTexture == null || _sampleId != id)
+            {
+                var watch = System.Diagnostics.Stopwatch.StartNew();
+                StageObjects.Destroy(_sampleTexture);
+                _sampleTexture = Draw(DefaultBackdrop.Palettes(id), "StageBackdrop " + id);
+                _sampleId = id;
+                _log?.Information($"Backdrop sample '{id}' drawn in {watch.Elapsed.TotalMilliseconds:F0} ms.");
+            }
+
+            ShowPicture(_sampleTexture, new Vector4(1f, 1f, 0f, 0f));
         }
 
         private void ShowAnimated()
         {
-            string id = BackdropRules.AnimatedIdOrFirst(_settings.Animated);
+            string id = BackdropRules.VideoSampleOf(_settings);
             if (_animated == null || _animatedId != id)
             {
                 Shader shader = Resources.Load<Shader>(BackdropRules.ShaderPathOf(id));
@@ -369,7 +437,13 @@ namespace VirtualVessel.Stage
 
         private BackdropState StateOf()
         {
-            return new BackdropState(BackdropRules.KindOf(_settings?.Kind), _settings?.ImageName, _settings?.VideoName, BackdropRules.AnimatedIdOrFirst(_settings?.Animated), _problem);
+            return new BackdropState(
+                BackdropRules.KindOf(_settings?.Kind),
+                BackdropRules.CopyOf(_settings, BackdropKind.Image) != null ? _settings.ImageName : null,
+                BackdropRules.CopyOf(_settings, BackdropKind.Video) != null ? _settings.VideoName : null,
+                BackdropRules.ImageSampleOf(_settings),
+                BackdropRules.VideoSampleOf(_settings),
+                _problem);
         }
 
         private void ReplaceImage(Texture2D picture, string name)
@@ -381,6 +455,19 @@ namespace VirtualVessel.Stage
 
             _image = picture;
             _imageFile = name;
+        }
+
+        private static Texture2D Draw(BackdropPalette palette, string name)
+        {
+            var texture = new Texture2D(DefaultBackdrop.Width, DefaultBackdrop.Height, TextureFormat.RGBA32, mipChain: true, linear: false)
+            {
+                name = name,
+                wrapMode = TextureWrapMode.Clamp,
+                filterMode = FilterMode.Trilinear,
+            };
+            texture.SetPixels32(DefaultBackdrop.Render(DefaultBackdrop.Width, DefaultBackdrop.Height, palette));
+            texture.Apply(updateMipmaps: true, makeNoLongerReadable: true);
+            return texture;
         }
 
         private static async Task<Texture2D> ReadImageAsync(string path)

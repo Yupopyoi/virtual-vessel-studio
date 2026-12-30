@@ -96,6 +96,9 @@ namespace VirtualVessel.Stage
         /// <summary>The material on the backdrop's quad; for tests.</summary>
         internal Material BackdropMaterial => _backdrop?.Material;
 
+        /// <summary>The deleting of backdrop copies no longer used, started with the stage; for tests.</summary>
+        internal Task PruneTask { get; private set; } = Task.CompletedTask;
+
         /// <summary>Creates the store of stage-settings.json in <paramref name="directory"/>, the project's folder (project data detailed design 6).</summary>
         public static ConfigFileStore<StageSettings> CreateStore(string directory, ISystemClock clock)
         {
@@ -163,6 +166,7 @@ namespace VirtualVessel.Stage
 
             // Until a Stage Scene brings its own (7.1, 7.5). Its files are in the project's folder, beside this file.
             _backdrop = new StageBackdrop(quad, shader, Path.GetDirectoryName(_store.FilePath), _settings.Backdrop, SaveBackdrop, _log);
+            PruneTask = _backdrop.PruneAsync();
             _tick = _frameLoop.Register(_saves.Tick);
             _log?.Information($"Stage started with {_screens.Count} stream screens{(_avatarFrame != null ? " and the avatar frame" : string.Empty)}; placements {loaded.Status} from {_store.FilePath}.");
             return Task.CompletedTask;

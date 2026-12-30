@@ -65,20 +65,22 @@ namespace VirtualVessel.UI.Tests
             }
 
             Assert.That(BackdropCard.NeedsFile(default, BackdropKind.Image), Is.True);
-            Assert.That(BackdropCard.NeedsFile(new BackdropState(BackdropKind.Default, "sky.png", null, "aurora", BackdropProblem.None), BackdropKind.Image), Is.False);
-            Assert.That(BackdropCard.NeedsFile(default, BackdropKind.Animated), Is.False);
+            Assert.That(BackdropCard.NeedsFile(new BackdropState(BackdropKind.ImageSample, "sky.png", null, "night", "aurora", BackdropProblem.None), BackdropKind.Image), Is.False);
+            Assert.That(BackdropCard.NeedsFile(default, BackdropKind.VideoSample), Is.False);
         }
 
         [UnityTest]
-        public IEnumerator AtFirst_TheDefaultIsChosen_AndOnlyItsRowsShow()
+        public IEnumerator AtFirst_TheDefaultSampleIsChosen_AndOnlyItsRowShows()
         {
             BackdropCard card = Open();
             yield return null;
 
-            Assert.That(card.Kind.value, Is.EqualTo("default"));
+            Assert.That(card.Kind.value, Is.EqualTo("image-sample"));
+            Assert.That(card.ImageSampleChoice.value, Is.EqualTo("night"));
+            Assert.That(card.ImageSampleRow.resolvedStyle.display, Is.EqualTo(DisplayStyle.Flex));
             Assert.That(card.ImageRow.resolvedStyle.display, Is.EqualTo(DisplayStyle.None));
             Assert.That(card.VideoRow.resolvedStyle.display, Is.EqualTo(DisplayStyle.None));
-            Assert.That(card.AnimatedRow.resolvedStyle.display, Is.EqualTo(DisplayStyle.None));
+            Assert.That(card.VideoSampleRow.resolvedStyle.display, Is.EqualTo(DisplayStyle.None));
             Assert.That(card.Problem.resolvedStyle.display, Is.EqualTo(DisplayStyle.None));
         }
 
@@ -94,7 +96,7 @@ namespace VirtualVessel.UI.Tests
 
             Assert.That(_files.Opened, Is.EqualTo(1));
             Assert.That(_files.Extensions, Is.EquivalentTo(BackdropRules.ImageExtensions));
-            Assert.That(card.Kind.value, Is.EqualTo("default"), "Nothing was picked, so the default stays.");
+            Assert.That(card.Kind.value, Is.EqualTo("image-sample"), "Nothing was picked, so the sample stays.");
             Assert.That(_backdrop.Added, Is.Empty);
         }
 
@@ -113,7 +115,7 @@ namespace VirtualVessel.UI.Tests
             Assert.That(card.ImageRow.resolvedStyle.display, Is.EqualTo(DisplayStyle.Flex));
             Assert.That(card.ImageName.text, Is.EqualTo("sky.png"));
 
-            card.Kind.value = "default";
+            card.Kind.value = "image-sample";
             card.Kind.value = "image";
             yield return null;
             Assert.That(_files.Opened, Is.EqualTo(1), "The picture already picked is shown again without picking.");
@@ -121,29 +123,64 @@ namespace VirtualVessel.UI.Tests
         }
 
         [UnityTest]
-        public IEnumerator AMovingBackdrop_IsChosenFromItsList()
+        public IEnumerator ASample_IsChosenFromItsList()
         {
             BackdropCard card = Open();
-            card.Kind.value = "animated";
+            card.ImageSampleChoice.value = "pastel";
+            yield return null;
+            Assert.That(_backdrop.State.Value.ImageSample, Is.EqualTo("pastel"));
+
+            card.Kind.value = "video-sample";
             yield return null;
 
-            Assert.That(card.AnimatedRow.resolvedStyle.display, Is.EqualTo(DisplayStyle.Flex));
-            card.AnimatedChoice.value = "stars";
+            Assert.That(card.VideoSampleRow.resolvedStyle.display, Is.EqualTo(DisplayStyle.Flex));
+            Assert.That(card.ImageSampleRow.resolvedStyle.display, Is.EqualTo(DisplayStyle.None));
+            card.VideoSampleChoice.value = "stars";
             yield return null;
 
-            Assert.That(_backdrop.State.Value.AnimatedId, Is.EqualTo("stars"));
+            Assert.That(_backdrop.State.Value.Kind, Is.EqualTo(BackdropKind.VideoSample));
+            Assert.That(_backdrop.State.Value.VideoSample, Is.EqualTo("stars"));
             Assert.That(_files.Opened, Is.Zero);
+        }
+
+        [UnityTest]
+        public IEnumerator APickedPicture_CanBeRemoved_AndTheSampleShowsAgain()
+        {
+            BackdropCard card = Open();
+            yield return null;
+            Assert.That(card.RemoveImage.enabledSelf, Is.False, "Nothing to remove yet.");
+
+            _files.Path = "C:/pictures/sky.png";
+            card.Kind.value = "image";
+            yield return null;
+            Assert.That(card.RemoveImage.enabledSelf, Is.True);
+
+            Submit(card.RemoveImage);
+            yield return null;
+
+            Assert.That(_backdrop.Removed.Single(), Is.EqualTo(BackdropKind.Image));
+            Assert.That(card.Kind.value, Is.EqualTo("image-sample"));
+            Assert.That(card.ImageSampleRow.resolvedStyle.display, Is.EqualTo(DisplayStyle.Flex));
         }
 
         [UnityTest]
         public IEnumerator AProblem_ShowsWithItsText()
         {
             BackdropCard card = Open();
-            _backdrop.Set(new BackdropState(BackdropKind.Image, "sky.png", null, "aurora", BackdropProblem.StorageFailed));
+            _backdrop.Set(new BackdropState(BackdropKind.Image, "sky.png", null, "night", "aurora", BackdropProblem.StorageFailed));
             yield return null;
 
             Assert.That(card.Problem.resolvedStyle.display, Is.EqualTo(DisplayStyle.Flex));
             Assert.That(card.Problem.TextKey, Is.EqualTo(BackdropStrings.ProblemStorage));
+        }
+
+        private static void Submit(VisualElement button)
+        {
+            using (NavigationSubmitEvent evt = NavigationSubmitEvent.GetPooled())
+            {
+                evt.target = button;
+                button.SendEvent(evt);
+            }
         }
 
         private BackdropCard Open()
@@ -159,7 +196,7 @@ namespace VirtualVessel.UI.Tests
             private readonly ObservableValue<BackdropState> _state;
 
             public FakeBackdrop()
-                : this(new BackdropState(BackdropKind.Default, null, null, "aurora", BackdropProblem.None))
+                : this(new BackdropState(BackdropKind.ImageSample, null, null, "night", "aurora", BackdropProblem.None))
             {
             }
 
@@ -169,6 +206,8 @@ namespace VirtualVessel.UI.Tests
             }
 
             public List<(BackdropKind, string)> Added { get; } = new List<(BackdropKind, string)>();
+
+            public List<BackdropKind> Removed { get; } = new List<BackdropKind>();
 
             public IReadOnlyObservable<BackdropState> State => _state;
 
@@ -182,21 +221,31 @@ namespace VirtualVessel.UI.Tests
                 Added.Add((kind, path));
                 BackdropState now = _state.Value;
                 string name = Path.GetFileName(path);
-                _state.Set(new BackdropState(kind, kind == BackdropKind.Image ? name : now.ImageName, kind == BackdropKind.Video ? name : now.VideoName, now.AnimatedId, BackdropProblem.None));
+                _state.Set(new BackdropState(kind, kind == BackdropKind.Image ? name : now.ImageName, kind == BackdropKind.Video ? name : now.VideoName, now.ImageSample, now.VideoSample, BackdropProblem.None));
                 return Task.FromResult(CrudResult.Success);
             }
 
             public CrudResult Use(BackdropKind kind)
             {
                 BackdropState now = _state.Value;
-                _state.Set(new BackdropState(kind, now.ImageName, now.VideoName, now.AnimatedId, BackdropProblem.None));
+                _state.Set(new BackdropState(kind, now.ImageName, now.VideoName, now.ImageSample, now.VideoSample, BackdropProblem.None));
                 return CrudResult.Success;
             }
 
-            public CrudResult UseAnimated(string id)
+            public CrudResult UseSample(BackdropKind kind, string id)
             {
                 BackdropState now = _state.Value;
-                _state.Set(new BackdropState(BackdropKind.Animated, now.ImageName, now.VideoName, id, BackdropProblem.None));
+                bool image = kind == BackdropKind.ImageSample;
+                _state.Set(new BackdropState(kind, now.ImageName, now.VideoName, image ? id : now.ImageSample, image ? now.VideoSample : id, BackdropProblem.None));
+                return CrudResult.Success;
+            }
+
+            public CrudResult RemoveFile(BackdropKind kind)
+            {
+                Removed.Add(kind);
+                BackdropState now = _state.Value;
+                BackdropKind shown = now.Kind == kind ? BackdropKind.ImageSample : now.Kind;
+                _state.Set(new BackdropState(shown, kind == BackdropKind.Image ? null : now.ImageName, kind == BackdropKind.Video ? null : now.VideoName, now.ImageSample, now.VideoSample, BackdropProblem.None));
                 return CrudResult.Success;
             }
         }

@@ -8,20 +8,20 @@ namespace VirtualVessel.Stage
     /// <summary>What the backdrop behind the avatar shows (Stage detailed design 7.5).</summary>
     public enum BackdropKind
     {
-        /// <summary>The picture drawn in code (<see cref="DefaultBackdrop"/>).</summary>
-        Default,
+        /// <summary>One of the app's pictures, drawn in code (<see cref="DefaultBackdrop"/>); the first is the default.</summary>
+        ImageSample,
+
+        /// <summary>One of the app's moving pictures, drawn by its shaders.</summary>
+        VideoSample,
 
         /// <summary>A picture file the user added (PNG or JPEG).</summary>
         Image,
 
         /// <summary>A video file the user added, looped without sound.</summary>
         Video,
-
-        /// <summary>A moving picture drawn by one of the app's shaders.</summary>
-        Animated,
     }
 
-    /// <summary>Why the backdrop could not show what was chosen; it shows the default picture meanwhile.</summary>
+    /// <summary>Why the backdrop could not show what was chosen; it shows the default picture sample meanwhile.</summary>
     public enum BackdropProblem
     {
         None,
@@ -39,25 +39,29 @@ namespace VirtualVessel.Stage
     /// <summary>The backdrop as the settings screen shows it.</summary>
     public readonly struct BackdropState
     {
-        public BackdropState(BackdropKind kind, string imageName, string videoName, string animatedId, BackdropProblem problem)
+        public BackdropState(BackdropKind kind, string imageName, string videoName, string imageSample, string videoSample, BackdropProblem problem)
         {
             Kind = kind;
             ImageName = imageName;
             VideoName = videoName;
-            AnimatedId = animatedId;
+            ImageSample = imageSample;
+            VideoSample = videoSample;
             Problem = problem;
         }
 
         public BackdropKind Kind { get; }
 
-        /// <summary>The name of the picture file as the user chose it; null before one was added.</summary>
+        /// <summary>The name of the picture file as the user chose it; null when there is none.</summary>
         public string ImageName { get; }
 
-        /// <summary>The name of the video file as the user chose it; null before one was added.</summary>
+        /// <summary>The name of the video file as the user chose it; null when there is none.</summary>
         public string VideoName { get; }
 
-        /// <summary>The moving picture's id (<see cref="BackdropRules.AnimatedIds"/>).</summary>
-        public string AnimatedId { get; }
+        /// <summary>The picture sample's id (<see cref="BackdropRules.ImageSampleIds"/>).</summary>
+        public string ImageSample { get; }
+
+        /// <summary>The moving sample's id (<see cref="BackdropRules.VideoSampleIds"/>).</summary>
+        public string VideoSample { get; }
 
         public BackdropProblem Problem { get; }
     }
@@ -79,7 +83,13 @@ namespace VirtualVessel.Stage
         /// <summary>Shows a kind; the picture and video need a file added before (NotFound otherwise).</summary>
         CrudResult Use(BackdropKind kind);
 
-        /// <summary>Shows one of the moving pictures; Invalid for an unknown id.</summary>
-        CrudResult UseAnimated(string id);
+        /// <summary>Shows one of the samples of <paramref name="kind"/> (a sample kind); Invalid for another kind or an unknown id.</summary>
+        CrudResult UseSample(BackdropKind kind, string id);
+
+        /// <summary>
+        /// Deletes the copy of the picture or video file; NotFound when there is none. When that kind was shown,
+        /// the default picture sample shows instead. The user's own file is never touched.
+        /// </summary>
+        CrudResult RemoveFile(BackdropKind kind);
     }
 }
