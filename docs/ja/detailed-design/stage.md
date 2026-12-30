@@ -201,6 +201,7 @@ public interface IStageScenes   // Main Threadから
 - `backdrop`は背景（7.5）。変えるまでは`null`で、画像サンプルの最初を出す。`kind`は`image-sample`、`video-sample`、`image`、`video`、`none`で、知らない種類は画像サンプルとして読む。`image`と`video`は`Backdrops/`の中の複製の名前、`imageName`と`videoName`は表示するファイル名、`imageSample`は画像サンプルのId（`night`、`sunset`、`pastel`）、`videoSample`は動画サンプルのId（`aurora`、`stars`、`bokeh`）。知らないIdは最初のもの。`images`と`videos`は、利用者が加えた画像と動画の一覧（古い順、`file`が複製の名前、`name`が表示するファイル名）で、`image`と`video`は表示するもの。一覧より前に書いた`image`（一覧にないもの）は、一覧の1つとして読む。最初のデモが書いた`default`と`animated`（種類）、`animated`（Id）は、サンプルとして読む。
 - `scene`は今のシーンのId、`scenes`はシーンの一覧（7.7。利用者が決めた順）で、2つ目のシーンを作るまでは`null`。1つのシーンは`{ "id": "scene-…", "name": "雑談", "screens": { … }, "backdrop": { … } }`。**今のシーンの内容は、上の`screens`と`backdrop`にある。** 一覧の中の今のシーンの内容は、別のシーンへ移るときに新しくする。シーンを知らない古いファイルは、そのまま最初のシーン（`scene-first`、名前は空）になる。
 - `transition`は、いつもの演出（7.8）。`none`、`fade`、または登録のIdで、選ぶまでは`null`（フェード）。`scenes`の1つのシーンの`transition`は、そのシーンになるときの演出で、`null`ならいつもの演出を使う。
+- `scenes`の1つのシーンの`shortcut`は、そのシーンへ移るキー（`Ctrl+Alt+1`の形、40文字まで）で、ないときは`null`（7.7）。
 - 項目を足しただけで、古いファイルもそのまま読めるため、版（`schemaVersion`）は1のままとする。
 
 ### 6.4 名前の翻訳
@@ -404,6 +405,8 @@ public readonly struct StageViewMarker
 - 2つのファイルは別々に保存する。片方だけが保存されて終わったときは、次の起動で`stage-settings.json`のシーンに合わせる。
 
 演出があるときは、1〜3を演出の裏で行う（7.8）。`Target`は最後に押したシーンで、押したときに変わる。`Current`は、入れ替わったときに変わる。追加と削除は、演出を出さずにすぐ行う。
+
+ショートカット（方式設計14.27）：UIの`SceneShortcuts`が、シーンのキーをWindowsに登録し、押されたらメインスレッドで`Use`を呼ぶ。キーの登録と制限は、SEのショートカットと同じ（BGM/SE詳細設計8.3）。シーンが1つのときは登録しない（切り替え先がなく、ほかのアプリのキーを奪うだけになるため）。追加したシーンは、写し元のキーを引き継がない。
 
 ### 7.8 切り替えの演出（方式設計11.18）
 

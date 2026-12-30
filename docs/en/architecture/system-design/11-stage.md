@@ -538,6 +538,7 @@ An arrangement of the stream screen (for a game, for talking, for a break) is sa
 - There is always at least one scene. The placements from before there were scenes are the first scene as they are. A new scene starts as a copy of the current one.
 - The scene edited is always the one on the stream. Preparing another without showing it would mean drawing the video twice, which is heavy.
 - Switching stops neither the stream, a recording, captures, tracking, nor sound.
+- Each scene can have a keyboard shortcut, which works while other apps such as a game are used too (14.27; the same mechanism as the SE shortcuts).
 
 ### Transitions
 

@@ -170,6 +170,8 @@ Scenes:
 | `scenes.add` | シーンを追加 | Add a scene |
 | `scenes.add.tip` | 今のシーンをコピーして、新しいシーンを作ります。置き場所、出す部品、背景をシーンごとに変えられます | Makes a new scene as a copy of this one. Each scene has its own layout, parts, and backdrop |
 | `scenes.name` | シーンの名前 | Scene name |
+| `scenes.shortcut.help` | クリックしてから、割り当てるキーを押してください。<br>Ctrl、Alt、Shiftのいずれかとの組み合わせのみ登録可能です。<br>Deleteキーでショートカットキーを解除できます。<br>ほかのアプリを使用している間も、このシーンに切り替えられます。 | Click this, then press the keys to assign.<br>Only combinations with Ctrl, Alt, or Shift can be registered.<br>Press Delete to remove the shortcut keys.<br>They change to this scene while you use other apps too. |
+| `scenes.shortcut.taken` | このキーはほかのシーンで使っています。別のキーを選んでください。 | Another scene uses these keys. Choose other keys. |
 | `scenes.earlier` | 前へ | Move earlier |
 | `scenes.later` | 後ろへ | Move later |
 | `scenes.delete` | シーンを削除 | Delete scene |
@@ -185,6 +187,7 @@ Arrangements of the stream screen to switch between (system design 11.18, Stage 
 | Scene Buttons | A Button (3.1) for each scene (`SceneButtons`) | Changes the stream to that scene with its transition (chapter 7). The mark moves at the press, without waiting for the transition. The current one is Primary with a check mark, so it is not told by color alone. They wrap when they do not fit |
 | Add a scene | Button (3.1) | Makes a copy of the current scene and goes to it, named with a number not taken, such as "Scene 2". Disabled with 20 scenes |
 | Scene name | Text Field (3.7) | The current scene's name, up to 50 characters. Empty shows "Scene 1" |
+| Shortcut | Button (3.1); `ShortcutButton` (`setup.md` 14) | The keys that go to this scene. Press it, then the keys; Delete removes them and Esc cancels. Keys another scene has are not taken, and a Status Chip below says why. It also tells when another app has them |
 | Move earlier, Move later | Two Buttons (3.1) | Change the current scene's place in the order. Disabled at the ends |
 | The transition for coming to this scene | Dropdown (3.6) | The usual one (the first setting), none, the fade, or a registered one (chapter 7) |
 | Delete scene | Button (3.1) | Deletes the current scene after a confirmation and goes to the one next to it |

@@ -201,6 +201,7 @@ public interface IStageScenes   // From the main thread
 - `backdrop` is the backdrop (7.5). It is `null` until changed, which shows the first picture sample. `kind` is `image-sample`, `video-sample`, `image`, `video`, or `none`; an unknown kind reads as a picture sample. `image` and `video` are the copies' names in `Backdrops/`, `imageName` and `videoName` the file names to show, `imageSample` the picture sample's id (`night`, `sunset`, `pastel`), and `videoSample` the video sample's id (`aurora`, `stars`, `bokeh`). An unknown id reads as the first. `images` and `videos` list the pictures and videos the user added (oldest first; `file` the copy's name, `name` the file name to show), and `image` and `video` are the ones shown. An `image` written before the list (not in it) reads as one of the list. The kinds `default` and `animated` and the id `animated`, written by the first demo, read as samples.
 - `scene` is the current scene's id and `scenes` the list of scenes (7.7, in the user's order); both are `null` until there is a second one. One scene is `{ "id": "scene-…", "name": "Talk", "screens": { … }, "backdrop": { … } }`. **What the current scene shows is in `screens` and `backdrop` above.** Its entry in the list is brought up to date when another scene comes. An older file, which knows no scenes, is the first scene as it is (`scene-first`, with an empty name).
 - `transition` is the usual transition (7.8): `none`, `fade`, or a registration's id, and `null` (the fade) until chosen. The `transition` of a scene in `scenes` is the one for coming to that scene; `null` uses the usual one.
+- The `shortcut` of a scene in `scenes` is the keys that go to it (as `Ctrl+Alt+1`, up to 40 characters), `null` for none (7.7).
 - Fields were only added and older files read as they are, so the version (`schemaVersion`) stays 1.
 
 ### 6.4 Translating Names
@@ -404,6 +405,8 @@ Switching (`Use`), in order:
 - The two files are saved apart. If only one was saved before the end, the next start follows the scene in `stage-settings.json`.
 
 With a transition, steps 1 to 3 run behind it (7.8). `Target` is the scene pressed last and changes at the press; `Current` changes when the scenes change places. Adding and deleting go at once, without a transition.
+
+Shortcuts (system design 14.27): the UI's `SceneShortcuts` registers the scenes' keys with Windows and calls `Use` on the main thread when they are pressed. How keys are registered and which are allowed is as for the SE shortcuts (BGM and SE detailed design 8.3). With a single scene nothing is registered: there is nowhere to go, and the keys would only be kept from other apps. An added scene does not take the keys of the one it copies.
 
 ### 7.8 Transitions (system design 11.18)
 

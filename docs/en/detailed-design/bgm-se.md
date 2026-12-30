@@ -238,6 +238,7 @@ During a stream another app, such as a game, is usually in front. So the SE shor
 5. Windows refuses keys another app holds. Refused keys are in `Refused`, and the setup screen shows them on their row (`setup.md` chapter 14). They are tried again each time the keys change.
 6. While the user assigns keys on the setup screen, every key is unregistered (`Paused`), so the keys pressed reach the screen and do not play a sound effect.
 
+- One `ShortcutGroups` in the app holds the registered keys, shared by the SE and the scenes (Stage detailed design 7.7). Windows gives a chord to one registration only, so with separate ones the same keys would be refused to one of them. Keys given to both an SE and a scene do both. `Paused` stops both.
 - RegisterHotKey only tells that the registered keys were pressed. No other key input is read, and key input is not recorded.
 - On exit the thread unregisters every key before it ends; otherwise other apps could not use those keys.
 
@@ -344,7 +345,7 @@ Audio/Runtime/Clips/     IAudioClipLibrary, AudioClipLibrary, AudioClipRecord, B
 StreamingAssets/Audio/BuiltIn/  the built-in BGM and SE (6.3)
 tools/audio/             the scripts that render them
 Audio/Runtime/Playback/  IBgmPlayer, BgmPlayer, IBgmSequence, SingleTrack, ISoundEffectPlayer, SoundCuePlayer
-UI/Runtime/Shortcuts/    KeyChord, IGlobalShortcuts, WindowsGlobalShortcuts, SoundEffectShortcuts, ShortcutButton
+UI/Runtime/Shortcuts/    KeyChord, IGlobalShortcuts, WindowsGlobalShortcuts, ShortcutGroups, SoundEffectShortcuts, SceneShortcuts, ShortcutButton
 UI/Runtime/Commands/     PlaySoundEffectCommand
 UI/Runtime/Screens/      the BGM and SE Cards (settings screen), the live screen's controls
 ```

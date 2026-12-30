@@ -170,6 +170,8 @@
 | `scenes.add` | シーンを追加 | Add a scene |
 | `scenes.add.tip` | 今のシーンをコピーして、新しいシーンを作ります。置き場所、出す部品、背景をシーンごとに変えられます | Makes a new scene as a copy of this one. Each scene has its own layout, parts, and backdrop |
 | `scenes.name` | シーンの名前 | Scene name |
+| `scenes.shortcut.help` | クリックしてから、割り当てるキーを押してください。<br>Ctrl、Alt、Shiftのいずれかとの組み合わせのみ登録可能です。<br>Deleteキーでショートカットキーを解除できます。<br>ほかのアプリを使用している間も、このシーンに切り替えられます。 | Click this, then press the keys to assign.<br>Only combinations with Ctrl, Alt, or Shift can be registered.<br>Press Delete to remove the shortcut keys.<br>They change to this scene while you use other apps too. |
+| `scenes.shortcut.taken` | このキーはほかのシーンで使っています。別のキーを選んでください。 | Another scene uses these keys. Choose other keys. |
 | `scenes.earlier` | 前へ | Move earlier |
 | `scenes.later` | 後ろへ | Move later |
 | `scenes.delete` | シーンを削除 | Delete scene |
@@ -185,6 +187,7 @@
 | シーンのButton | Button（3.1）をシーンの数だけ（`SceneButtons`） | 押すと、演出（7章）を出して、配信の画面がそのシーンに変わる。印は、演出を待たずに、押したときに移る。今のシーンはPrimaryとし、チェックの印を付ける（色だけで示さない）。入りきらなければ折り返す |
 | シーンを追加 | Button（3.1） | 今のシーンの写しを作り、そこへ移る。名前は「シーン 2」のように、使っていない番号を付ける。20個あるときは押せない |
 | シーンの名前 | Text Field（3.7） | 今のシーンの名前。50文字まで。空なら「シーン 1」と出す |
+| ショートカット | Button（3.1）。`ShortcutButton`（`setup.md` 14章） | このシーンに移るキー。押してからキーを押すと決まり、Deleteで外れ、Escでやめる。ほかのシーンが使っているキーは受け付けず、理由を下にStatus Chipで出す。ほかのアプリが使っているキーも、同じ場所で伝える |
 | 前へ、後ろへ | Button（3.1）2つ | 今のシーンの並び順を変える。端では押せない |
 | このシーンになるときの演出 | Dropdown（3.6） | いつもの演出（最初の設定）、なし、フェード、登録した演出から選ぶ（7章） |
 | シーンを削除 | Button（3.1） | 確認してから今のシーンを消し、隣のシーンに移る |

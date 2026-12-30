@@ -238,6 +238,7 @@ StreamingAssets/Audio/BuiltIn/
 5. ほかのアプリが同じキーを持っているとWindowsが断る。断られたキーは`Refused`に入り、設定画面の行に出す（`setup.md` 14章）。キーの組み合わせを変えるたびに、断られたキーをもう一度試す。
 6. 設定画面でキーを割り当てている間は、すべてのキーの登録を外す（`Paused`）。押したキーが効果音を鳴らさず、画面に届くようにするためである。
 
+- キーの登録は、アプリの中で1つの`ShortcutGroups`が持ち、SEとシーン（Stage詳細設計7.7）が分け合う。Windowsは1つのキーを1つの登録にしか渡さないため、別々に登録すると、同じキーの片方が断られるからである。SEとシーンに同じキーを割り当てると、両方が動く。`Paused`は両方を止める。
 - RegisterHotKeyは、登録したキーが押されたことだけを知らせる。ほかのキーの入力は読まない。キーの入力を記録もしない。
 - 終了時は、スレッドがキーの登録をすべて外してから終わる。外さないと、ほかのアプリがそのキーを使えないままになる。
 
@@ -344,7 +345,7 @@ Audio/Runtime/Clips/     IAudioClipLibrary、AudioClipLibrary、AudioClipRecord�
 StreamingAssets/Audio/BuiltIn/  同梱のBGMとSE（6.3）
 tools/audio/             同梱の音源を作るスクリプト
 Audio/Runtime/Playback/  IBgmPlayer、BgmPlayer、IBgmSequence、SingleTrack、ISoundEffectPlayer、SoundCuePlayer
-UI/Runtime/Shortcuts/    KeyChord、IGlobalShortcuts、WindowsGlobalShortcuts、SoundEffectShortcuts、ShortcutButton
+UI/Runtime/Shortcuts/    KeyChord、IGlobalShortcuts、WindowsGlobalShortcuts、ShortcutGroups、SoundEffectShortcuts、SceneShortcuts、ShortcutButton
 UI/Runtime/Commands/     PlaySoundEffectCommand
 UI/Runtime/Screens/      BGMとSEのCard（設定画面）、ライブ画面の操作
 ```
