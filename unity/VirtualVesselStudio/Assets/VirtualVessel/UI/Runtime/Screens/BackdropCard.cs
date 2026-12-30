@@ -78,6 +78,7 @@ namespace VirtualVessel.UI.Screens
             _files = files;
             AddToClassList(UssClass);
             Card card = Ui.Card(BackdropStrings.Title);
+            Card = card;
             Add(card);
 
             Kind = Ui.Select(null);
@@ -119,6 +120,9 @@ namespace VirtualVessel.UI.Screens
             Show(_backdrop.State.Value);
             PanelLifetime.WhileAttached(this, _ => _backdrop.State.Subscribe(Show));
         }
+
+        /// <summary>The Card itself, which the quick settings number as a step (setup.md 16.10).</summary>
+        public Card Card { get; }
 
         public SelectField Kind { get; }
 

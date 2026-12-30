@@ -191,6 +191,14 @@ namespace VirtualVessel.UI.Screens
                 AddStep(capture, capture.Step);
             }
 
+            if (services.Backdrop != null)
+            {
+                // The Stage page's own backdrop Card, after the game screen: what the stream shows comes first
+                // (user's request, 2026-12-30). Streaming goes on with the default backdrop.
+                var backdrop = new BackdropCard(services.Backdrop, services.FileDialog);
+                AddStep(backdrop, new QuickStep(backdrop.Card, null, QuickStepNeed.Optional));
+            }
+
             if (QuickMicrophoneCard.CanShow(services.Audio))
             {
                 var microphone = new QuickMicrophoneCard(services.Audio);

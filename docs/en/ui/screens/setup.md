@@ -734,10 +734,11 @@ Each step is a Card (`QuickStep`). Its title band has, from the left, the number
 | 1 Avatar | `QuickAvatarCard` (16.2) | Yes | The avatar's state, as on the avatar Card (5.1) |
 | 2 How it moves | `QuickMotionCard` (16.3) | Yes | Automatic: Success, "Automatic". Tracking: the tracking state, as on the tracking Card (4.1) |
 | 3 Capture (game screen) | `QuickCaptureCard` (16.4) | No (optional) | The capture state, as on the capture Card (chapter 6) |
-| 4 Microphone | `QuickMicrophoneCard` (16.5) | Streaming goes on without it (recommended) | The microphone's state, as on the audio Card (chapter 11) |
-| 5 BGM | The audio page's BGM Card (`AudioClipCard`, chapter 14; 16.9) | No (optional) | None |
-| 6 Streaming | `QuickStreamingCard` (16.6) | Yes | Success "Set" when the key is registered and, for another server, its URL is an RTMP URL; otherwise Warning "No stream key" or "No server URL" |
-| 7 Lightness | The rendering Card (chapter 18), titled "Lightness" here | No (optional) | None |
+| 4 Backdrop | The Stage page's backdrop Card (`BackdropCard`, chapter 20; 16.10) | No (optional) | None |
+| 5 Microphone | `QuickMicrophoneCard` (16.5) | Streaming goes on without it (recommended) | The microphone's state, as on the audio Card (chapter 11) |
+| 6 BGM | The audio page's BGM Card (`AudioClipCard`, chapter 14; 16.9) | No (optional) | None |
+| 7 Streaming | `QuickStreamingCard` (16.6) | Yes | Success "Set" when the key is registered and, for another server, its URL is an RTMP URL; otherwise Warning "No stream key" or "No server URL" |
+| 8 Lightness | The rendering Card (chapter 18), titled "Lightness" here | No (optional) | None |
 
 How much a step is needed (`QuickStepNeed`) is one of three: required, recommended, or optional. A step is ready when its state is Success (`QuickStep.IsReady`): an avatar shown, tracking running and finding the person (or the automatic motion), the microphone on and not muted, and somewhere to stream. A required step not ready makes it "Not ready". A recommended step not ready does not stop streaming, so it says "Optional" in its title band, but the ready Card names it (streaming without a microphone is only warned about; user's request, 2026-12-29). An optional step says "Optional" too and is never listed as missing.
 
@@ -842,6 +843,10 @@ New strings:
 ### 16.9 Step "BGM"
 
 The audio page's BGM Card (chapter 14, `AudioClipCard`) as it is: adding tracks ("Add a file…"), playing and stopping them, reordering, and looping are done here, and a change on either shows on both (the same list, the same player), as BGM is readied and played when streaming starts (user's request, 2026-12-29). How BGM is mixed (ducking, crossfades, 14.1) stays on the audio page. Optional (16.1), as streaming does not need it. Only when audio and the BGM list are available.
+
+### 16.10 Step "Backdrop"
+
+The Stage page's backdrop Card (chapter 20, `BackdropCard`) as it is, after the capture (game screen), so that what the stream shows comes first (user's request, 2026-12-30). A change on either shows on both (the same backdrop state). Optional (16.1), as streaming goes on with the default backdrop. Only when the backdrop is available.
 
 ## 17. Automatic Motions Card
 
