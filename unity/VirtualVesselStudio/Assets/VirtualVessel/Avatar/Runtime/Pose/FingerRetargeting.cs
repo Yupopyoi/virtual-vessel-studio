@@ -242,6 +242,7 @@ namespace VirtualVessel.Avatar
             into.SetBend(Finger.Thumb, 2, Mathf.Max(Shown(Vector3.Angle(thumbMiddle, thumbEnd), ThumbOpenBend, thumbGain, MaxThumbEndBend), ThumbTuckEndBend * tuck, Mathf.Min(seenEnd * seenShare, MaxThumbEndBend)));
             into.SetSpread(Finger.Thumb, 0f);
             into.ThumbDirection = ThumbDirection(hand[HandJoint.ThumbTip] - hand[HandJoint.ThumbCmc], mirror, touching);
+            into.ThumbCurl = ThumbCurl(hand.ImagePositions, HandPose.ImageAspect, mirror) * (touching * (1f - tuck));
             into.ThumbAim = (1f - tuck) * 100f;
             return true;
         }
@@ -417,6 +418,35 @@ namespace VirtualVessel.Avatar
             direction = seen.sqrMagnitude > 1e-8f ? seen.normalized : direction;
             return mirror ? new Vector3(-direction.x, direction.y, direction.z) : direction;
         }
+
+        /// <summary>
+        /// Which way the thumb curls as the camera sees it, across and up in the avatar root's space: from where its
+        /// first bone points to where its last one does, at right angles to the whole thumb. Its length is how far
+        /// that can be told, none while the thumb is straight within <see cref="CurlFrom"/> and fully from
+        /// <see cref="CurlFully"/>. The joints bend across the model's palm otherwise, which depends on how the thumb
+        /// was turned to point: in the hearts of the user's recording "ハート_親指" (2026-12-31) the person's thumbs went
+        /// from 10° above level at the base to 45° below at the tip, and the avatar's from 25° below to 15° above,
+        /// so the heart had a flat bottom instead of a point. Used for touching hands, whose thumbs lie across the
+        /// view. Pure.
+        /// </summary>
+        public static Vector3 ThumbCurl(IReadOnlyList<Vector2> image, float aspect, bool mirror)
+        {
+            int cmc = (int)HandJoint.ThumbCmc;
+
+            // The image's x runs the way a mirroring avatar's root does, and its y runs down.
+            var scale = new Vector2(mirror ? aspect : -aspect, -1f);
+            Vector2 first = Vector2.Scale(image[cmc + 1] - image[cmc], scale).normalized;
+            Vector2 last = Vector2.Scale(image[cmc + 3] - image[cmc + 2], scale).normalized;
+            Vector2 whole = Vector2.Scale(image[cmc + 3] - image[cmc], scale).normalized;
+            Vector2 turn = last - first;
+            Vector2 across = turn - (whole * Vector2.Dot(turn, whole));
+            float share = Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(CurlFrom, CurlFully, Vector2.Angle(first, last)));
+            return across.sqrMagnitude < 1e-8f ? Vector3.zero : (Vector3)(across.normalized * share);
+        }
+
+        /// <summary>How far a thumb bends in the image, in degrees from its first bone to its last, before its curl counts, and from where it counts fully (<see cref="ThumbCurl"/>).</summary>
+        public const float CurlFrom = 10f;
+        public const float CurlFully = 25f;
 
         /// <summary>
         /// How far the person's thumbs meet, 0 to 1: the hands touch each other (<see cref="HandPose.Touching"/>)
@@ -705,7 +735,7 @@ namespace VirtualVessel.Avatar
                 {
                     // In the reference pose every bone's rotation is identity, so a joint's turn about an axis
                     // of the reference pose follows its parent's.
-                    chain *= Turn(rest, hand, pose, pose.ThumbDirection, finger, joint);
+                    chain *= Turn(rest, chain, pose, pose.ThumbDirection, finger, joint);
                     into[((int)finger * FingerPose.JointCount) + joint] = chain;
                 }
             }
@@ -779,7 +809,7 @@ namespace VirtualVessel.Avatar
             Vector3 bone = Vector3.zero;
             for (int joint = 0; joint < FingerPose.JointCount; joint++)
             {
-                chain *= Turn(rest, hand, pose, thumbDirection, finger, joint);
+                chain *= Turn(rest, chain, pose, thumbDirection, finger, joint);
                 bone = joint < FingerPose.JointCount - 1
                     ? shape.Rest(Bone(side, finger, joint + 1)) - shape.Rest(Bone(side, finger, joint))
                     : bone * LastBoneShare;
@@ -793,8 +823,9 @@ namespace VirtualVessel.Avatar
         public const float LastBoneShare = 0.8f;
 
         // One joint's turn in its parent's frame: the fingers bend into the palm, and the thumb across it,
-        // toward the little finger.
-        private static Quaternion Turn(in FingerRest rest, Quaternion hand, FingerPose pose, Vector3 thumbDirection, Finger finger, int joint)
+        // toward the little finger, or the way the person's curls. parent is the root-space rotation of the bone before,
+        // which is the hand for the first joint.
+        private static Quaternion Turn(in FingerRest rest, Quaternion parent, FingerPose pose, Vector3 thumbDirection, Finger finger, int joint)
         {
             Vector3 direction = rest.Direction(finger, joint);
             Vector3 toward = finger == Finger.Thumb ? -rest.Thumbward : -rest.Back;
@@ -802,8 +833,16 @@ namespace VirtualVessel.Avatar
             if (joint == 0 && finger == Finger.Thumb && thumbDirection.sqrMagnitude > 1e-4f)
             {
                 // The turn is in the hand's frame, and the direction is in the root's.
-                Quaternion aim = Quaternion.FromToRotation(direction, Quaternion.Inverse(hand) * thumbDirection);
+                Quaternion aim = Quaternion.FromToRotation(direction, Quaternion.Inverse(parent) * thumbDirection);
                 turn = Quaternion.Slerp(Quaternion.identity, aim, pose.ThumbAim / 100f) * turn;
+            }
+
+            Vector3 curl = pose.ThumbCurl;
+            if (joint > 0 && finger == Finger.Thumb && curl.sqrMagnitude > 1e-6f)
+            {
+                // The joints bend another way instead of the base rolling, which would twist the skin around it.
+                Quaternion curled = Quaternion.AngleAxis(pose.Bend(finger, joint), Axis(direction, Quaternion.Inverse(parent) * curl));
+                turn = Quaternion.Slerp(turn, curled, curl.magnitude);
             }
 
             if (joint == 0 && finger != Finger.Thumb)

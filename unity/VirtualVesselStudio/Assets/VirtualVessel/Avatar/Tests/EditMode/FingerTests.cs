@@ -39,6 +39,58 @@ namespace VirtualVessel.Avatar.Tests
         }
 
         [Test]
+        public void AThumbsCurl_IsAcrossAndUpAsSeen_Mirrored_AndNoneWhileStraight()
+        {
+            // The thumb runs to the image's right, and its tip turns down.
+            Vector3 mirrored = FingerRetargeting.ThumbCurl(SeenThumb(45f), HandPose.ImageAspect, mirror: true);
+            Assert.That(mirrored.magnitude, Is.EqualTo(1f).Within(0.001f), "Bent far enough to tell.");
+            Assert.That(mirrored.y, Is.LessThan(-0.8f), "Down as seen.");
+            Assert.That(mirrored.z, Is.EqualTo(0f));
+
+            Vector3 same = FingerRetargeting.ThumbCurl(SeenThumb(45f), HandPose.ImageAspect, mirror: false);
+            Assert.That(Vector3.Distance(same, new Vector3(-mirrored.x, mirrored.y, 0f)), Is.LessThan(0.001f), "Reflected without a mirror.");
+            Assert.That(FingerRetargeting.ThumbCurl(SeenThumb(-45f), HandPose.ImageAspect, mirror: true).y, Is.GreaterThan(0.8f), "A tip turned up curls up.");
+
+            Assert.That(FingerRetargeting.ThumbCurl(SeenThumb(FingerRetargeting.CurlFrom - 1f), HandPose.ImageAspect, mirror: true), Is.EqualTo(Vector3.zero), "Too straight to tell.");
+            float between = (FingerRetargeting.CurlFrom + FingerRetargeting.CurlFully) / 2f;
+            Assert.That(FingerRetargeting.ThumbCurl(SeenThumb(between), HandPose.ImageAspect, mirror: true).magnitude, Is.EqualTo(0.5f).Within(0.01f), "Counting gradually.");
+        }
+
+        [Test]
+        public void AThumbsCurl_IsMeasured_OnlyWhileTheHandsTouch()
+        {
+            HandPose hand = Hand(bends: 0f, middleBends: 0f, endBends: 0f, spread: 0f, thumbOpen: 45f, thumbBends: 0f);
+            SeenThumb(45f).CopyTo(hand.ImagePositions, 0);
+            var pose = new FingerPose();
+            FingerRetargeting.TryMeasure(hand, left: false, pose);
+            Assert.That(pose.ThumbCurl, Is.EqualTo(Vector3.zero));
+            FingerRetargeting.TryMeasure(hand, left: false, pose, touching: 1f);
+            Assert.That(pose.ThumbCurl.magnitude, Is.EqualTo(1f).Within(0.001f));
+        }
+
+        [Test]
+        public void AThumbsJoints_BendTheWayItCurls_HoweverTheHandIsTurned()
+        {
+            foreach (ArmSide side in new[] { ArmSide.Left, ArmSide.Right })
+            {
+                FingerRest rest = FingerRest.Of(null, side);
+                foreach (float turned in new[] { 0f, 90f, 200f })
+                {
+                    Quaternion hand = Quaternion.Euler(turned, 20f, 10f);
+                    var pose = new FingerPose { ThumbDirection = Vector3.right, ThumbAim = 100f, ThumbCurl = Vector3.down };
+                    pose.SetBend(Finger.Thumb, 1, 30f);
+                    pose.SetBend(Finger.Thumb, 2, 40f);
+                    var rotations = new Quaternion[15];
+                    FingerRetargeting.Rotations(rest, hand, pose, rotations);
+                    Vector3 Pointing(int joint) => rotations[((int)Finger.Thumb * 3) + joint] * rest.Direction(Finger.Thumb, joint);
+
+                    Assert.That(Pointing(1).y, Is.LessThan(Pointing(0).y - 0.2f), $"Turned {turned}: the middle joint bends down.");
+                    Assert.That(Pointing(2).y, Is.LessThan(Pointing(1).y - 0.2f), $"Turned {turned}: and the end joint further.");
+                }
+            }
+        }
+
+        [Test]
         public void TheLittleFingersBendInTheImage_ShowsWhileTheHandsTouch_AsFarAsTheRingFinger()
         {
             // The other fingers bent 60° at the middle joint; the little finger straight in depth and bent
@@ -561,6 +613,11 @@ namespace VirtualVessel.Avatar.Tests
             Vector3 tip = FingerRetargeting.Tip(shape, rest, ArmSide.Left, wrist, hand, pose, Finger.Thumb).Value;
             Assert.That(Vector3.Angle(tip - thumbBase, target - thumbBase), Is.LessThan(1f));
 
+            pose.ThumbCurl = Vector3.down;
+            pose.ThumbDirection = FingerRetargeting.ThumbToward(shape, rest, ArmSide.Left, wrist, hand, pose, Vector3.left, target, 1f);
+            tip = FingerRetargeting.Tip(shape, rest, ArmSide.Left, wrist, hand, pose, Finger.Thumb).Value;
+            Assert.That(Vector3.Angle(tip - thumbBase, target - thumbBase), Is.LessThan(2f), "Curled another way, the tip is there all the same; the four turns onto it leave a little more.");
+
             Assert.That(FingerRetargeting.ThumbToward(shape, rest, ArmSide.Left, wrist, hand, pose, Vector3.left, target, 0f), Is.EqualTo(Vector3.left), "Not aimed: as tracked.");
         }
 
@@ -756,6 +813,26 @@ namespace VirtualVessel.Avatar.Tests
             Bone(AvatarBone.LeftThumbDistal, new Vector3(-0.575f, 1.37f, 0.06f));
             var arm = new ArmShape(0.045f, 0.04f, 0.15f, 0.03f);
             return new AvatarBodyShape(rest, has, new PartShape(Vector3.zero, Vector3.one * 0.1f), arm, arm, new PartShape?[3]);
+        }
+
+        /// <summary>A hand's image positions (16:9) with only a thumb, running to the right, its end joint turned down by <paramref name="down"/> degrees.</summary>
+        private static Vector2[] SeenThumb(float down)
+        {
+            var image = new Vector2[HandPose.JointCount];
+            float radians = down * Mathf.Deg2Rad;
+            Vector2[] thumb =
+            {
+                new Vector2(0.4f, 0.5f),
+                new Vector2(0.43f, 0.5f),
+                new Vector2(0.46f, 0.5f),
+                new Vector2(0.46f + (0.02f * Mathf.Cos(radians)), 0.5f + (0.02f * Mathf.Sin(radians))),
+            };
+            for (int i = 0; i < thumb.Length; i++)
+            {
+                image[(int)HandJoint.ThumbCmc + i] = new Vector2(thumb[i].x / HandPose.ImageAspect, thumb[i].y);
+            }
+
+            return image;
         }
 
         /// <summary>The same hand reflected through X = 0: the person's left hand.</summary>
