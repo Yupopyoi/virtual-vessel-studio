@@ -121,7 +121,8 @@ public interface IStageBackdrop   // From the main thread
     Task<CrudResult> AddFileAsync(BackdropKind kind, string path);   // Copies a picture or video into the project and shows it
     CrudResult Use(BackdropKind kind);                               // Chooses a kind; a picture or video without a file is NotFound
     CrudResult UseSample(BackdropKind kind, string id);              // Chooses a picture sample or a video sample
-    CrudResult RemoveFile(BackdropKind kind);                        // Deletes the picture's or video's copy; if shown, the first picture sample shows
+    CrudResult UseFile(BackdropKind kind, string copyName);          // Chooses a picture or video added before
+    CrudResult RemoveFile(BackdropKind kind, string copyName);       // Deletes one added picture's or video's copy
 }
 ```
 
@@ -168,7 +169,7 @@ public interface IStageBackdrop   // From the main thread
     { "kind": "spot", "yaw": 45, "pitch": 15, "distance": 2, "intensity": 1, "color": "pink", "temperature": 6500, "spotAngle": 50 }
   ],
   "ambientLight": 1,
-  "backdrop": { "kind": "image", "image": "image-3f2a….png", "imageName": "sky.png", "video": null, "videoName": null, "imageSample": null, "videoSample": null }
+  "backdrop": { "kind": "image", "image": "image-3f2a….png", "imageName": "sky.png", "video": null, "videoName": null, "imageSample": null, "videoSample": null, "images": [ { "file": "image-3f2a….png", "name": "sky.png" } ], "videos": null }
 }
 ```
 
@@ -177,7 +178,7 @@ public interface IStageBackdrop   // From the main thread
 - After each confirmation (`LayoutCommitted`), the file is saved 0.5 seconds after the last one. Anything unsaved is saved at shutdown.
 - `lights` is the list of lights and `ambientLight` the ambient light's scale (7.3). They are `null` until changed, and the defaults are used, so a better default reaches users who never changed them. A value outside the range (a hand-edited file, for example) is read as the nearest end; a value that is not a number, a missing field, and an unknown kind or color take the default light's value. Lights after the fourth are not read. While a slider keeps changing them, nothing is saved; they are saved 0.5 seconds after the last change.
 - `lightIntensity` is the brightness of the one light of the versions up to 0.3. While `lights` is missing, it is read as the first light's brightness. When the lights are saved it is written as `null`; the brightness is then in `lights`, so nothing is lost.
-- `backdrop` is the backdrop (7.5). It is `null` until changed, which shows the first picture sample. `kind` is `image-sample`, `video-sample`, `image`, or `video`; an unknown kind reads as a picture sample. `image` and `video` are the copies' names in `Backdrops/`, `imageName` and `videoName` the file names to show, `imageSample` the picture sample's id (`night`, `sunset`, `pastel`), and `videoSample` the video sample's id (`aurora`, `stars`, `bokeh`). An unknown id reads as the first. The kinds `default` and `animated` and the id `animated`, written by the first demo, read as samples.
+- `backdrop` is the backdrop (7.5). It is `null` until changed, which shows the first picture sample. `kind` is `image-sample`, `video-sample`, `image`, or `video`; an unknown kind reads as a picture sample. `image` and `video` are the copies' names in `Backdrops/`, `imageName` and `videoName` the file names to show, `imageSample` the picture sample's id (`night`, `sunset`, `pastel`), and `videoSample` the video sample's id (`aurora`, `stars`, `bokeh`). An unknown id reads as the first. `images` and `videos` list the pictures and videos the user added (oldest first; `file` the copy's name, `name` the file name to show), and `image` and `video` are the ones shown. An `image` written before the list (not in it) reads as one of the list. The kinds `default` and `animated` and the id `animated`, written by the first demo, read as samples.
 - Fields were only added and older files read as they are, so the version (`schemaVersion`) stays 1.
 
 ### 6.4 Translating Names
@@ -345,9 +346,9 @@ The user can change the backdrop behind the avatar (the quad of 7.1). It is the 
 - Videos are MP4, WebM, and MOV, up to 2 GB. Unity's `VideoPlayer` (from a URL into a `RenderTexture`) plays them over and over without sound; the sound is not mixed into the stream's audio (Audio). The Night picture shows until the video is ready. `BackdropVideo` does the playing.
 - Pictures and videos cover the quad (4.27 × 2.4, near 16:9), cut centered (as CSS's `cover`; `BackdropRules.Cover`, pure). They are never stretched.
 - Video samples are drawn by the shaders in Resources/Backdrops (aurora, starry sky, floating lights). They move with time (`_Time`) alone and use no texture, so they put little load on the PC. The quad's aspect is passed in `_Aspect`.
-- A chosen file is copied into the project's folder, `Backdrops/` (`<kind>-<GUID>.<extension>`), so that moving or deleting the original does not change the backdrop (as system design 11.10 keeps the user's stages as managed units). The copy runs on another thread and does not hold the screen. Choosing a new file deletes the old copy of that kind. The user's original file is never touched.
-- The picture and video files are kept when the kind changes: going to a sample and back to Picture shows the earlier picture without choosing it again.
-- Pictures and videos can be removed (`RemoveFile`). The project's copy is deleted, and if it was shown the first picture sample shows. The user's original file is never touched. A playing video holds its file open, so it is stopped first. A copy that still cannot be deleted is deleted at the next start as a copy the settings do not point to (only names the app gives; `StageBackdrop.PruneAsync`, `BackdropRules.Orphans`). The list is made on the main thread at start, so a file added later is never deleted.
+- A chosen file is copied into the project's folder, `Backdrops/` (`<kind>-<GUID>.<extension>`), so that moving or deleting the original does not change the backdrop (as system design 11.10 keeps the user's stages as managed units). The copy runs on another thread and does not hold the screen. The user's original file is never touched.
+- The added pictures and videos are kept in a list per kind, to choose again later (`UseFile`; the user's request, 2026-12-30). The one just added shows. They are kept when the kind changes: going to a sample and back to Picture shows the earlier picture without choosing it again.
+- Pictures and videos can be removed one at a time (`RemoveFile`). The project's copy is deleted, and if it was shown the newest of the rest shows, or the first picture sample when none is left. The user's original file is never touched. A playing video holds its file open, so it is stopped first. A copy that still cannot be deleted is deleted at the next start as a copy the settings do not point to (only names the app gives; `StageBackdrop.PruneAsync`, `BackdropRules.Orphans`). The list is made on the main thread at start, so a file added later is never deleted.
 - `backdrop` in `stage-settings.json` (6.3) keeps the kind, the copies' names, the file names as the user chose them (to show), and the samples' ids. A copy's name is accepted only as a name inside `Backdrops/` (`BackdropRules.IsCopyName`), so that a hand-edited file cannot make the app read files elsewhere.
 - When it cannot be shown (the copy is missing, unreadable, or cannot be played), the Night picture shows and the state (`BackdropState.Problem`) carries the reason. The chosen kind stays saved, so the file shows again at the next start once it is back.
 - It can be changed while streaming (system design 11.9): only the quad's material changes, and the stream's video goes on.
@@ -424,7 +425,7 @@ The user can change the backdrop behind the avatar (the quad of 7.1). It is the 
 | PlayMode | A placed video is drawn at the decided place in the Stream Render Target (pixels read back) |
 | EditMode | `StageViewMath`: the viewpoint's position, the orbit direction, rays, positions on the view, the handle on a sphere (hit and miss). `StageView`: opening creates the camera and a render target apart from the stream's and outside the stack, closing destroys them, dragging a light changes the lighting |
 | PlayMode | The stage view's guides are not drawn into the stream render target (reading pixels back, 7.4.8) |
-| EditMode | `BackdropRules`: the cut, accepted files, copy names (never pointing elsewhere), the kind shown, how the first demo's kinds read, files kept when the kind changes, removal going back to a picture sample, what is left over, the picture samples' colors. `StageBackdrop`: a picture is copied, shown, and read back at the next start; the old copy is deleted; an unreadable file is refused and leaves no copy; the picture samples and the video samples (shaders); removal; leftovers deleted at the next start; the Night picture when a copy is missing |
+| EditMode | `BackdropRules`: the cut, accepted files, copy names (never pointing elsewhere), the kind shown, how the first demo's kinds read, files kept when the kind changes, the list of added files and choosing again, how settings from before the list read, removal going back to the rest or a picture sample, what is left over, the picture samples' colors. `StageBackdrop`: a picture is copied, shown, and read back at the next start; the earlier picture is kept and can be chosen again; an unreadable file is refused and leaves no copy; the picture samples and the video samples (shaders); removal; leftovers deleted at the next start; the Night picture when a copy is missing |
 
 ---
 

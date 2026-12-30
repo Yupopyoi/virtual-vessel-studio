@@ -841,10 +841,27 @@
     margin-top: var(--vv-space-m);
 }
 
-/* The file name and its button on one line: a wider control than the 260px of a row, and a name too long for it
-   ends in an ellipsis rather than wrapping a few characters onto a second line (setup.md 20). */
+/* The added files' list and its buttons on one line: a wider control than the 260px of a row, and a name too long
+   for it ends in an ellipsis rather than wrapping a few characters onto a second line (setup.md 20). */
 .vv-backdrop-card__file-row > .vv-setting-row__control {
     max-width: 480px;
+}
+
+.vv-backdrop-card__file-choice {
+    flex-shrink: 1;
+    min-width: 0;
+}
+
+.vv-backdrop-card__file-choice .vv-select__box,
+.vv-backdrop-card__file-choice .vv-select__text {
+    min-width: 0;
+}
+
+.vv-backdrop-card__file-choice .vv-select__current,
+.vv-backdrop-card__file-choice .vv-select__sizer > Label {
+    overflow: hidden;
+    white-space: nowrap;
+    text-overflow: ellipsis;
 }
 
 .vv-backdrop-card__file {

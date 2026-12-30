@@ -900,13 +900,13 @@ Chooses the backdrop behind the avatar (Stage detailed design 7.5; the user's re
 | Backdrop | Select: Sample picture, Sample video, Picture, Video (help hint) | The stream's backdrop changes at once. Choosing a picture or video with no file chosen yet opens the file-picking screen; cancelling goes back to the earlier kind |
 | Sample (picture) | Select: Night (default), Sunset, Pastel (help hint) | Only when the kind is Sample picture |
 | Sample (video) | Select: Aurora, Starry sky, Floating lights (help hint) | Only when the kind is Sample video |
-| Picture file | The file name and buttons (Secondary) "Choose file" and "Remove" (help hint) | Only when the kind is Picture. The name is the file's name as the user chose it; "None chosen" without one. "Remove" works only when there is a file; it deletes the project's copy and goes back to the picture sample. The original file stays |
+| Picture file | A select of the added pictures and buttons (Secondary) "Add" and "Remove" (help hint) | Only when the kind is Picture. The select lists the added pictures by their file names as the user chose them (a name used twice gets "(1)", "(2)") and shows the one chosen at once; "None chosen" when there are none. "Add" opens the file-picking screen and adds the file picked to the list, showing it. "Remove" deletes the chosen picture's copy and goes back to the newest of the rest, or the picture sample. The original file stays (the user's request, 2026-12-30) |
 | Video file | As above | Only when the kind is Video |
 | Problem | Status Chip (Error: a shape icon and a sentence) | Only when it cannot be shown (unreadable, too large, cannot be saved). Never by color alone |
 
-- The file name and the buttons share one line. This row's control may use up to 480px, and a long file name ends in an ellipsis rather than wrapping a few characters onto a second line (`BackdropCard.FileRowClass`; the user's remark, 2026-12-30).
-- While a file is copied (a video can take a few seconds), the kind, the samples, "Choose file", and "Remove" cannot be changed.
-- Without a file-picking screen (in tests, for example), "Choose file" is disabled.
+- The select and the buttons share one line. This row's control may use up to 480px, and a long file name ends in an ellipsis rather than wrapping a few characters onto a second line (`BackdropCard.FileRowClass`; the user's remark, 2026-12-30).
+- While a file is copied (a video can take a few seconds), the kind, the samples, the select of added files, "Add", and "Remove" cannot be changed.
+- Without a file-picking screen (in tests, for example), "Add" is disabled.
 - The first demo's Default and Moving read as Sample picture and Sample video (Stage detailed design 6.3).
 
 New strings:
@@ -932,10 +932,10 @@ New strings:
 | `setup.backdrop.video-sample.stars` | 星空 | Starry sky |
 | `setup.backdrop.video-sample.bokeh` | 光の粒 | Floating lights |
 | `setup.backdrop.image` | 画像ファイル | Picture file |
-| `setup.backdrop.image.help` | PNGまたはJPEGの画像です（64 MBまで）。画面からはみ出す部分は切り取られます。「削除」で消えるのはプロジェクト内のコピーだけで、元のファイルは残ります。 | A PNG or JPEG picture, up to 64 MB. What does not fit the screen is cut off. Remove deletes only the copy in the project; the original file stays. |
+| `setup.backdrop.image.help` | PNGまたはJPEGの画像です（64 MBまで）。画面からはみ出す部分は切り取られます。追加した画像は一覧に残るので、あとから選び直せます。「削除」で消えるのは選んでいる画像のプロジェクト内のコピーだけで、元のファイルは残ります。 | A PNG or JPEG picture, up to 64 MB. What does not fit the screen is cut off. Added pictures stay in the list to choose again. Remove deletes only the chosen picture's copy in the project; the original file stays. |
 | `setup.backdrop.video` | 動画ファイル | Video file |
-| `setup.backdrop.video.help` | MP4、WebM、MOVの動画です（2 GBまで）。音は出さずに繰り返し再生します。画面からはみ出す部分は切り取られます。「削除」で消えるのはプロジェクト内のコピーだけで、元のファイルは残ります。 | An MP4, WebM, or MOV video, up to 2 GB. It plays over and over without sound. What does not fit the screen is cut off. Remove deletes only the copy in the project; the original file stays. |
-| `setup.backdrop.choose` | ファイルを選ぶ | Choose file |
+| `setup.backdrop.video.help` | MP4、WebM、MOVの動画です（2 GBまで）。音は出さずに繰り返し再生します。画面からはみ出す部分は切り取られます。追加した動画は一覧に残るので、あとから選び直せます。「削除」で消えるのは選んでいる動画のプロジェクト内のコピーだけで、元のファイルは残ります。 | An MP4, WebM, or MOV video, up to 2 GB. It plays over and over without sound. What does not fit the screen is cut off. Added videos stay in the list to choose again. Remove deletes only the chosen video's copy in the project; the original file stays. |
+| `setup.backdrop.choose` | 追加 | Add |
 | `setup.backdrop.remove` | 削除 | Remove |
 | `setup.backdrop.no-file` | 未選択 | None chosen |
 | `setup.backdrop.filter.image` | 画像 | Pictures |

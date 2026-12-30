@@ -6,6 +6,26 @@ using UnityEngine;
 
 namespace VirtualVessel.Stage
 {
+    /// <summary>A picture or video the user added, as written in stage-settings.json.</summary>
+    public sealed class BackdropFile
+    {
+        public BackdropFile()
+        {
+        }
+
+        public BackdropFile(string file, string name)
+        {
+            File = file;
+            Name = name;
+        }
+
+        /// <summary>The copy in the project's Backdrops folder, by its file name there.</summary>
+        public string File { get; set; }
+
+        /// <summary>The file's name as the user chose it, to show.</summary>
+        public string Name { get; set; }
+    }
+
     /// <summary>The backdrop as written in stage-settings.json (Stage detailed design 6.3); null until changed.</summary>
     public sealed class BackdropSettings
     {
@@ -15,7 +35,7 @@ namespace VirtualVessel.Stage
         /// </summary>
         public string Kind { get; set; }
 
-        /// <summary>The copy of the picture in the project's Backdrops folder, by its file name there.</summary>
+        /// <summary>The picture shown: its copy in the project's Backdrops folder, by its file name there.</summary>
         public string Image { get; set; }
 
         /// <summary>The picture's file name as the user chose it, to show.</summary>
@@ -34,9 +54,21 @@ namespace VirtualVessel.Stage
         /// <summary>The moving sample's id as the first demo wrote it; read when <see cref="VideoSample"/> is not set.</summary>
         public string Animated { get; set; }
 
+        /// <summary>
+        /// The pictures the user added, kept to choose again (the user's request, 2026-12-30); null when none. A
+        /// picture in <see cref="Image"/> but not here (written before the list) reads as one of them.
+        /// </summary>
+        public List<BackdropFile> Images { get; set; }
+
+        /// <summary>The videos the user added, as <see cref="Images"/>.</summary>
+        public List<BackdropFile> Videos { get; set; }
+
         public BackdropSettings Clone()
         {
-            return (BackdropSettings)MemberwiseClone();
+            var clone = (BackdropSettings)MemberwiseClone();
+            clone.Images = Images?.Select(file => new BackdropFile(file?.File, file?.Name)).ToList();
+            clone.Videos = Videos?.Select(file => new BackdropFile(file?.File, file?.Name)).ToList();
+            return clone;
         }
     }
 
@@ -196,29 +228,97 @@ namespace VirtualVessel.Stage
         }
 
         /// <summary>
-        /// The settings without a kind's file; when that kind was chosen, the picture sample is chosen instead, so
-        /// the choice never names a file that is gone.
+        /// The pictures or videos the user added, oldest first: the list, without names that are not copies or are
+        /// there twice, and with the shown file if the list lacks it (settings written before the list).
         /// </summary>
-        public static BackdropSettings WithoutFile(BackdropSettings settings, BackdropKind kind)
+        public static IReadOnlyList<BackdropFile> FilesOf(BackdropSettings settings, BackdropKind kind)
         {
-            BackdropSettings next = settings?.Clone() ?? new BackdropSettings();
-            if (kind == BackdropKind.Image)
+            List<BackdropFile> list = kind switch
             {
-                next.Image = null;
-                next.ImageName = null;
-            }
-            else if (kind == BackdropKind.Video)
+                BackdropKind.Image => settings?.Images,
+                BackdropKind.Video => settings?.Videos,
+                _ => null,
+            };
+            var files = new List<BackdropFile>();
+            foreach (BackdropFile file in list ?? Enumerable.Empty<BackdropFile>())
             {
-                next.Video = null;
-                next.VideoName = null;
+                if (file != null && IsCopyName(file.File) && files.All(other => other.File != file.File))
+                {
+                    files.Add(new BackdropFile(file.File, file.Name));
+                }
             }
 
-            if (KindOf(next.Kind) == kind)
+            string shown = CopyOf(settings, kind);
+            if (shown != null && files.All(file => file.File != shown))
             {
-                next.Kind = KindId(BackdropKind.ImageSample);
+                files.Add(new BackdropFile(shown, kind == BackdropKind.Image ? settings.ImageName : settings.VideoName));
+            }
+
+            return files;
+        }
+
+        /// <summary>The settings with one of the kind's added files chosen and shown; null when it is not one of them.</summary>
+        public static BackdropSettings WithChosenFile(BackdropSettings settings, BackdropKind kind, string copyName)
+        {
+            BackdropFile file = FilesOf(settings, kind).FirstOrDefault(candidate => candidate.File == copyName);
+            if (file == null)
+            {
+                return null;
+            }
+
+            BackdropSettings next = WithKind(settings, kind);
+            SetFiles(next, kind, FilesOf(settings, kind));
+            Choose(next, kind, file);
+            return next;
+        }
+
+        /// <summary>
+        /// The settings without one of the kind's added files. When it was the chosen one, the newest of the rest is
+        /// chosen; when none is left and the kind was shown, the picture sample is, so the choice never names a file
+        /// that is gone.
+        /// </summary>
+        public static BackdropSettings WithoutFile(BackdropSettings settings, BackdropKind kind, string copyName)
+        {
+            BackdropSettings next = settings?.Clone() ?? new BackdropSettings();
+            List<BackdropFile> rest = FilesOf(settings, kind).Where(file => file.File != copyName).ToList();
+            SetFiles(next, kind, rest);
+            if (CopyOf(settings, kind) == copyName)
+            {
+                Choose(next, kind, rest.LastOrDefault());
+                if (rest.Count == 0 && KindOf(next.Kind) == kind)
+                {
+                    next.Kind = KindId(BackdropKind.ImageSample);
+                }
             }
 
             return next;
+        }
+
+        private static void SetFiles(BackdropSettings settings, BackdropKind kind, IEnumerable<BackdropFile> files)
+        {
+            List<BackdropFile> list = files.Select(file => new BackdropFile(file.File, file.Name)).ToList();
+            if (kind == BackdropKind.Image)
+            {
+                settings.Images = list;
+            }
+            else if (kind == BackdropKind.Video)
+            {
+                settings.Videos = list;
+            }
+        }
+
+        private static void Choose(BackdropSettings settings, BackdropKind kind, BackdropFile file)
+        {
+            if (kind == BackdropKind.Image)
+            {
+                settings.Image = file?.File;
+                settings.ImageName = file?.Name;
+            }
+            else if (kind == BackdropKind.Video)
+            {
+                settings.Video = file?.File;
+                settings.VideoName = file?.Name;
+            }
         }
 
         /// <summary>
@@ -227,10 +327,9 @@ namespace VirtualVessel.Stage
         /// </summary>
         public static IReadOnlyList<string> Orphans(BackdropSettings settings, IEnumerable<string> fileNames)
         {
-            string image = CopyOf(settings, BackdropKind.Image);
-            string video = CopyOf(settings, BackdropKind.Video);
+            var kept = new HashSet<string>(FilesOf(settings, BackdropKind.Image).Concat(FilesOf(settings, BackdropKind.Video)).Select(file => file.File));
             return fileNames
-                .Where(name => IsCopyName(name) && IsAppCopy(name) && name != image && name != video)
+                .Where(name => IsCopyName(name) && IsAppCopy(name) && !kept.Contains(name))
                 .ToList();
         }
 
@@ -269,21 +368,13 @@ namespace VirtualVessel.Stage
             return next;
         }
 
-        /// <summary>The settings with a new copy of a kind's file, which is shown.</summary>
+        /// <summary>The settings with a new copy of a kind's file added to the others and shown.</summary>
         public static BackdropSettings WithFile(BackdropSettings settings, BackdropKind kind, string copyName, string shownName)
         {
             BackdropSettings next = WithKind(settings, kind);
-            if (kind == BackdropKind.Image)
-            {
-                next.Image = copyName;
-                next.ImageName = shownName;
-            }
-            else if (kind == BackdropKind.Video)
-            {
-                next.Video = copyName;
-                next.VideoName = shownName;
-            }
-
+            var file = new BackdropFile(copyName, shownName);
+            SetFiles(next, kind, FilesOf(settings, kind).Where(other => other.File != copyName).Append(file));
+            Choose(next, kind, file);
             return next;
         }
 

@@ -178,13 +178,9 @@ namespace VirtualVessel.Stage
                 ReplaceImage(picture, copyName);
             }
 
-            string old = kind == BackdropKind.Image ? _settings?.Image : _settings?.Video;
+            // The earlier files are kept to choose again (the user's request, 2026-12-30).
             _settings = BackdropRules.WithFile(_settings, kind, copyName, Path.GetFileName(path));
             _save(_settings.Clone());
-            if (BackdropRules.IsCopyName(old) && old != copyName)
-            {
-                Delete(Path.Combine(_folder, old));
-            }
 
             _log?.Information($"Backdrop {BackdropRules.KindId(kind)} added: {length / 1024} KB copied to the project.");
             _problem = BackdropProblem.None;
@@ -221,25 +217,41 @@ namespace VirtualVessel.Stage
             return CrudResult.Success;
         }
 
-        public CrudResult RemoveFile(BackdropKind kind)
+        public CrudResult UseFile(BackdropKind kind, string copyName)
         {
-            string copy = BackdropRules.CopyOf(_settings, kind);
-            if (copy == null)
+            BackdropSettings next = BackdropRules.WithChosenFile(_settings, kind, copyName);
+            if (next == null)
             {
-                return CrudResult.Fail(CrudError.NotFound, $"No {BackdropRules.KindId(kind)} file was added.");
+                return CrudResult.Fail(CrudError.NotFound, $"No such {BackdropRules.KindId(kind)} file was added.");
             }
 
+            _settings = next;
+            _save(_settings.Clone());
+            _problem = BackdropProblem.None;
+            Show();
+            return CrudResult.Success;
+        }
+
+        public CrudResult RemoveFile(BackdropKind kind, string copyName)
+        {
+            if (!BackdropRules.FilesOf(_settings, kind).Any(file => file.File == copyName))
+            {
+                return CrudResult.Fail(CrudError.NotFound, $"No such {BackdropRules.KindId(kind)} file was added.");
+            }
+
+            string copy = copyName;
+
             // The file is let go of before it is deleted: a playing video keeps it open.
-            if (kind == BackdropKind.Video)
+            if (kind == BackdropKind.Video && _video != null && _video.Path == Path.Combine(_folder, copy))
             {
                 StopVideo();
             }
-            else
+            else if (kind == BackdropKind.Image && _imageFile == copy)
             {
                 ReplaceImage(null, null);
             }
 
-            _settings = BackdropRules.WithoutFile(_settings, kind);
+            _settings = BackdropRules.WithoutFile(_settings, kind, copy);
             _save(_settings.Clone());
             Delete(Path.Combine(_folder, copy));
             _log?.Information($"Backdrop {BackdropRules.KindId(kind)} removed from the project.");
@@ -443,7 +455,11 @@ namespace VirtualVessel.Stage
                 BackdropRules.CopyOf(_settings, BackdropKind.Video) != null ? _settings.VideoName : null,
                 BackdropRules.ImageSampleOf(_settings),
                 BackdropRules.VideoSampleOf(_settings),
-                _problem);
+                _problem,
+                BackdropRules.FilesOf(_settings, BackdropKind.Image),
+                BackdropRules.FilesOf(_settings, BackdropKind.Video),
+                BackdropRules.CopyOf(_settings, BackdropKind.Image),
+                BackdropRules.CopyOf(_settings, BackdropKind.Video));
         }
 
         private void ReplaceImage(Texture2D picture, string name)

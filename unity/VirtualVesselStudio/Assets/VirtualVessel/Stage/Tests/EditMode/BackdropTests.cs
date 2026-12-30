@@ -1,5 +1,7 @@
 using System;
+using System.Collections.Generic;
 using System.IO;
+using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
 using NUnit.Framework;
@@ -85,15 +87,45 @@ namespace VirtualVessel.Stage.Tests
             var settings = BackdropRules.WithFile(null, BackdropKind.Video, "video-2.mp4", "waves.mp4");
             settings = BackdropRules.WithFile(settings, BackdropKind.Image, "image-1.png", "sky.png");
 
-            BackdropSettings withoutImage = BackdropRules.WithoutFile(settings, BackdropKind.Image);
+            BackdropSettings withoutImage = BackdropRules.WithoutFile(settings, BackdropKind.Image, "image-1.png");
             Assert.That(withoutImage.Kind, Is.EqualTo("image-sample"));
             Assert.That(withoutImage.Image, Is.Null);
             Assert.That(withoutImage.ImageName, Is.Null);
             Assert.That(withoutImage.Video, Is.EqualTo("video-2.mp4"));
 
-            BackdropSettings withoutVideo = BackdropRules.WithoutFile(settings, BackdropKind.Video);
+            BackdropSettings withoutVideo = BackdropRules.WithoutFile(settings, BackdropKind.Video, "video-2.mp4");
             Assert.That(withoutVideo.Kind, Is.EqualTo("image"), "Another kind's file going leaves the choice.");
             Assert.That(BackdropRules.CopyOf(withoutVideo, BackdropKind.Video), Is.Null);
+        }
+
+        [Test]
+        public void AddedFiles_AreKept_AndOneCanBeChosenAgainOrRemoved()
+        {
+            var settings = BackdropRules.WithFile(null, BackdropKind.Image, "image-1.png", "sky.png");
+            settings = BackdropRules.WithFile(settings, BackdropKind.Image, "image-2.png", "sea.png");
+            settings = BackdropRules.WithFile(settings, BackdropKind.Image, "image-3.png", "town.png");
+            Assert.That(BackdropRules.FilesOf(settings, BackdropKind.Image).Select(file => file.File), Is.EqualTo(new[] { "image-1.png", "image-2.png", "image-3.png" }));
+            Assert.That(settings.Image, Is.EqualTo("image-3.png"), "The one just added shows.");
+
+            BackdropSettings chosen = BackdropRules.WithChosenFile(BackdropRules.WithKind(settings, BackdropKind.ImageSample), BackdropKind.Image, "image-1.png");
+            Assert.That(chosen.Kind, Is.EqualTo("image"));
+            Assert.That(chosen.ImageName, Is.EqualTo("sky.png"));
+            Assert.That(BackdropRules.WithChosenFile(settings, BackdropKind.Image, "image-9.png"), Is.Null);
+
+            BackdropSettings otherRemoved = BackdropRules.WithoutFile(chosen, BackdropKind.Image, "image-2.png");
+            Assert.That(otherRemoved.Image, Is.EqualTo("image-1.png"), "Removing another leaves the choice.");
+            BackdropSettings chosenRemoved = BackdropRules.WithoutFile(chosen, BackdropKind.Image, "image-1.png");
+            Assert.That(chosenRemoved.Kind, Is.EqualTo("image"));
+            Assert.That(chosenRemoved.Image, Is.EqualTo("image-3.png"), "The newest of the rest.");
+            Assert.That(settings.Images, Has.Count.EqualTo(3), "The settings given are not changed.");
+        }
+
+        [Test]
+        public void APictureWrittenBeforeTheList_ReadsAsOneOfTheAddedFiles()
+        {
+            var settings = new BackdropSettings { Kind = "image", Image = "image-1.png", ImageName = "sky.png", Images = new List<BackdropFile> { new BackdropFile("image-2.png", "sea.png"), new BackdropFile("../x.png", "x"), new BackdropFile("image-2.png", "again") } };
+
+            Assert.That(BackdropRules.FilesOf(settings, BackdropKind.Image).Select(file => file.Name), Is.EqualTo(new[] { "sea.png", "sky.png" }));
         }
 
         [Test]
@@ -101,11 +133,13 @@ namespace VirtualVessel.Stage.Tests
         {
             string image = "image-" + Guid.NewGuid().ToString("N") + ".png";
             string oldVideo = "video-" + Guid.NewGuid().ToString("N") + ".mp4";
-            var settings = BackdropRules.WithFile(null, BackdropKind.Image, image, "sky.png");
+            string keptImage = "image-" + Guid.NewGuid().ToString("N") + ".png";
+            var settings = BackdropRules.WithFile(null, BackdropKind.Image, keptImage, "sea.png");
+            settings = BackdropRules.WithFile(settings, BackdropKind.Image, image, "sky.png");
 
-            var orphans = BackdropRules.Orphans(settings, new[] { image, oldVideo, "notes.txt", "video-mine.mp4" });
+            var orphans = BackdropRules.Orphans(settings, new[] { image, keptImage, oldVideo, "notes.txt", "video-mine.mp4" });
 
-            Assert.That(orphans, Is.EqualTo(new[] { oldVideo }));
+            Assert.That(orphans, Is.EqualTo(new[] { oldVideo }), "An added picture not shown is kept.");
         }
 
         [Test]
@@ -216,13 +250,23 @@ namespace VirtualVessel.Stage.Tests
         }
 
         [Test]
-        public async Task ANewPicture_ReplacesTheOldCopy()
+        public async Task ANewPicture_IsKeptWithTheOld_AndEitherShowsWhenChosen()
         {
             await _stage.Backdrop.AddFileAsync(BackdropKind.Image, Picture("a.png", 8, 8));
             await _stage.Backdrop.AddFileAsync(BackdropKind.Image, Picture("b.png", 16, 8));
 
-            Assert.That(Directory.GetFiles(Path.Combine(_directory, BackdropRules.Folder)), Has.Length.EqualTo(1));
-            Assert.That(_stage.Backdrop.State.Value.ImageName, Is.EqualTo("b.png"));
+            Assert.That(Directory.GetFiles(Path.Combine(_directory, BackdropRules.Folder)), Has.Length.EqualTo(2));
+            BackdropState state = _stage.Backdrop.State.Value;
+            Assert.That(state.ImageName, Is.EqualTo("b.png"));
+            Assert.That(_stage.BackdropMaterial.mainTexture.width, Is.EqualTo(16));
+
+            Assert.That(_stage.Backdrop.UseFile(BackdropKind.Image, state.Images[0].File).Ok, Is.True);
+            Assert.That(_stage.BackdropMaterial.mainTexture.width, Is.EqualTo(8));
+            Assert.That(_stage.Backdrop.UseFile(BackdropKind.Image, "image-none.png").Error, Is.EqualTo(CrudError.NotFound));
+
+            Reopen();
+            Assert.That(_stage.Backdrop.State.Value.Images, Has.Count.EqualTo(2));
+            Assert.That(_stage.Backdrop.State.Value.ImageName, Is.EqualTo("a.png"));
             Assert.That(File.Exists(Path.Combine(_files, "a.png")), Is.True, "The user's own file is never touched.");
         }
 
@@ -278,7 +322,7 @@ namespace VirtualVessel.Stage.Tests
             string picture = Picture("sky.png", 40, 10);
             await _stage.Backdrop.AddFileAsync(BackdropKind.Image, picture);
 
-            CrudResult removed = _stage.Backdrop.RemoveFile(BackdropKind.Image);
+            CrudResult removed = _stage.Backdrop.RemoveFile(BackdropKind.Image, _stage.Backdrop.State.Value.Image);
 
             Assert.That(removed.Ok, Is.True, removed.Detail);
             BackdropState state = _stage.Backdrop.State.Value;
@@ -287,7 +331,7 @@ namespace VirtualVessel.Stage.Tests
             Assert.That(_stage.BackdropMaterial.mainTexture.name, Is.EqualTo("StageBackdrop"));
             Assert.That(Directory.GetFiles(Path.Combine(_directory, BackdropRules.Folder)), Is.Empty);
             Assert.That(File.Exists(picture), Is.True, "The user's own file is never touched.");
-            Assert.That(_stage.Backdrop.RemoveFile(BackdropKind.Image).Error, Is.EqualTo(CrudError.NotFound));
+            Assert.That(_stage.Backdrop.RemoveFile(BackdropKind.Image, "image-none.png").Error, Is.EqualTo(CrudError.NotFound));
 
             Reopen();
             Assert.That(_stage.Backdrop.State.Value.Kind, Is.EqualTo(BackdropKind.ImageSample));

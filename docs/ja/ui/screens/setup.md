@@ -900,13 +900,13 @@ BGMのCardの一覧と「ファイルを追加…」の下に、区切りの線�
 | 背景の種類 | Select「画像サンプル」「動画サンプル」「画像」「動画」（Help Hint） | 選ぶとすぐに配信の背景が変わる。まだファイルを選んでいない画像か動画を選ぶと、ファイルを選ぶ画面を開く。取り消すと、前の種類に戻る |
 | サンプル（画像） | Select「夜（標準）」「夕焼け」「パステル」（Help Hint） | 種類が画像サンプルのときだけ出す |
 | サンプル（動画） | Select「オーロラ」「星空」「光の粒」（Help Hint） | 種類が動画サンプルのときだけ出す |
-| 画像ファイル | ファイル名と、Button（Secondary）「ファイルを選ぶ」「削除」（Help Hint） | 種類が画像のときだけ出す。ファイル名は、利用者が選んだときの名前。未選択なら「未選択」。「削除」はファイルがあるときだけ押せ、Projectの複製を消して画像サンプルに戻す。元のファイルは残す |
+| 画像ファイル | 加えた画像のSelectと、Button（Secondary）「追加」「削除」（Help Hint） | 種類が画像のときだけ出す。Selectは加えた画像を、利用者が選んだときのファイル名で並べ（同じ名前は「(1)」「(2)」を付ける）、選ぶとすぐに表示する。1つもなければ「未選択」。「追加」はファイルを選ぶ画面を開き、選んだものを一覧に加えて表示する。「削除」は選んでいる画像の複製を消し、残りのいちばん新しいもの、なければ画像サンプルに戻す。元のファイルは残す（利用者の指示、2026-12-30） |
 | 動画ファイル | 同上 | 種類が動画のときだけ出す |
 | 問題 | Status Chip（Error：形のIconと文） | 表示できないとき（読めない、大きすぎる、保存できない）だけ出す。色だけで伝えない |
 
-- ファイル名とButtonは1行に置く。この行の操作部品は480pxまで使い、長いファイル名は数文字だけを次の行に回さず、末尾を「…」で省略する（`BackdropCard.FileRowClass`、利用者の指摘、2026-12-30）。
-- ファイルの複製の間（動画は数秒かかることがある）は、種類、サンプル、「ファイルを選ぶ」、「削除」を操作できなくする。
-- ファイルを選ぶ画面がないとき（テスト等）は、「ファイルを選ぶ」を無効にする。
+- SelectとButtonは1行に置く。この行の操作部品は480pxまで使い、長いファイル名は数文字だけを次の行に回さず、末尾を「…」で省略する（`BackdropCard.FileRowClass`、利用者の指摘、2026-12-30）。
+- ファイルの複製の間（動画は数秒かかることがある）は、種類、サンプル、加えたファイルのSelect、「追加」、「削除」を操作できなくする。
+- ファイルを選ぶ画面がないとき（テスト等）は、「追加」を無効にする。
 - 最初のデモの「標準」「動く背景」は、それぞれ画像サンプル、動画サンプルとして読む（Stage詳細設計6.3）。
 
 新しい文字列：
@@ -932,10 +932,10 @@ BGMのCardの一覧と「ファイルを追加…」の下に、区切りの線�
 | `setup.backdrop.video-sample.stars` | 星空 | Starry sky |
 | `setup.backdrop.video-sample.bokeh` | 光の粒 | Floating lights |
 | `setup.backdrop.image` | 画像ファイル | Picture file |
-| `setup.backdrop.image.help` | PNGまたはJPEGの画像です（64 MBまで）。画面からはみ出す部分は切り取られます。「削除」で消えるのはプロジェクト内のコピーだけで、元のファイルは残ります。 | A PNG or JPEG picture, up to 64 MB. What does not fit the screen is cut off. Remove deletes only the copy in the project; the original file stays. |
+| `setup.backdrop.image.help` | PNGまたはJPEGの画像です（64 MBまで）。画面からはみ出す部分は切り取られます。追加した画像は一覧に残るので、あとから選び直せます。「削除」で消えるのは選んでいる画像のプロジェクト内のコピーだけで、元のファイルは残ります。 | A PNG or JPEG picture, up to 64 MB. What does not fit the screen is cut off. Added pictures stay in the list to choose again. Remove deletes only the chosen picture's copy in the project; the original file stays. |
 | `setup.backdrop.video` | 動画ファイル | Video file |
-| `setup.backdrop.video.help` | MP4、WebM、MOVの動画です（2 GBまで）。音は出さずに繰り返し再生します。画面からはみ出す部分は切り取られます。「削除」で消えるのはプロジェクト内のコピーだけで、元のファイルは残ります。 | An MP4, WebM, or MOV video, up to 2 GB. It plays over and over without sound. What does not fit the screen is cut off. Remove deletes only the copy in the project; the original file stays. |
-| `setup.backdrop.choose` | ファイルを選ぶ | Choose file |
+| `setup.backdrop.video.help` | MP4、WebM、MOVの動画です（2 GBまで）。音は出さずに繰り返し再生します。画面からはみ出す部分は切り取られます。追加した動画は一覧に残るので、あとから選び直せます。「削除」で消えるのは選んでいる動画のプロジェクト内のコピーだけで、元のファイルは残ります。 | An MP4, WebM, or MOV video, up to 2 GB. It plays over and over without sound. What does not fit the screen is cut off. Added videos stay in the list to choose again. Remove deletes only the chosen video's copy in the project; the original file stays. |
+| `setup.backdrop.choose` | 追加 | Add |
 | `setup.backdrop.remove` | 削除 | Remove |
 | `setup.backdrop.no-file` | 未選択 | None chosen |
 | `setup.backdrop.filter.image` | 画像 | Pictures |

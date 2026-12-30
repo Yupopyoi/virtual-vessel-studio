@@ -48,14 +48,16 @@ namespace VirtualVessel.UI.Screens
 
     /// <summary>
     /// What the stage shows behind the avatar (docs/&lt;lang&gt;/ui/screens/setup.md 20): a sample picture or video
-    /// that comes with the app, or a picture or video the user picks, which can be removed again. Choosing a
-    /// picture or video that was never picked opens the file-picking screen; cancelling it goes back to what was shown.
+    /// that comes with the app, or one of the pictures or videos the user added, which are kept to choose again and
+    /// can be removed. Choosing a picture or video while none was added opens the file-picking screen; cancelling
+    /// it goes back to what was shown.
     /// </summary>
     public sealed class BackdropCard : VisualElement
     {
         public const string UssClass = "vv-backdrop-card";
         public const string FileClass = UssClass + "__file";
         public const string FileRowClass = UssClass + "__file-row";
+        public const string FileChoiceClass = UssClass + "__file-choice";
 
         private static readonly BackdropKind[] s_kinds = { BackdropKind.ImageSample, BackdropKind.VideoSample, BackdropKind.Image, BackdropKind.Video };
 
@@ -65,9 +67,7 @@ namespace VirtualVessel.UI.Screens
         private readonly SettingRow _videoRow;
         private readonly SettingRow _imageSampleRow;
         private readonly SettingRow _videoSampleRow;
-        private readonly Label _imageName;
         private readonly Label _imageNone;
-        private readonly Label _videoName;
         private readonly Label _videoNone;
         private bool _busy;
 
@@ -93,23 +93,23 @@ namespace VirtualVessel.UI.Screens
             _videoSampleRow = Ui.ControlRow(BackdropStrings.VideoSample, VideoSampleChoice, helpKey: BackdropStrings.VideoSampleHelp);
             card.Add(_videoSampleRow);
 
+            ImageFile = FileChoice(BackdropKind.Image);
             ChooseImage = Ui.Button(BackdropStrings.Choose);
             ChooseImage.clicked += () => _ = PickAsync(BackdropKind.Image);
             RemoveImage = Ui.Button(BackdropStrings.Remove);
-            RemoveImage.clicked += () => Report("Removing the backdrop picture", _backdrop.RemoveFile(BackdropKind.Image));
-            _imageName = FileName();
+            RemoveImage.clicked += () => Report("Removing a backdrop picture", _backdrop.RemoveFile(BackdropKind.Image, _backdrop.State.Value.Image));
             _imageNone = Ui.Text(BackdropStrings.NoFile, FileClass, "vv-text-body");
-            _imageRow = Ui.ControlRow(BackdropStrings.Image, Controls(_imageName, _imageNone, ChooseImage, RemoveImage), helpKey: BackdropStrings.ImageHelp);
+            _imageRow = Ui.ControlRow(BackdropStrings.Image, Controls(ImageFile, _imageNone, ChooseImage, RemoveImage), helpKey: BackdropStrings.ImageHelp);
             _imageRow.AddToClassList(FileRowClass);
             card.Add(_imageRow);
 
+            VideoFile = FileChoice(BackdropKind.Video);
             ChooseVideo = Ui.Button(BackdropStrings.Choose);
             ChooseVideo.clicked += () => _ = PickAsync(BackdropKind.Video);
             RemoveVideo = Ui.Button(BackdropStrings.Remove);
-            RemoveVideo.clicked += () => Report("Removing the backdrop video", _backdrop.RemoveFile(BackdropKind.Video));
-            _videoName = FileName();
+            RemoveVideo.clicked += () => Report("Removing a backdrop video", _backdrop.RemoveFile(BackdropKind.Video, _backdrop.State.Value.Video));
             _videoNone = Ui.Text(BackdropStrings.NoFile, FileClass, "vv-text-body");
-            _videoRow = Ui.ControlRow(BackdropStrings.Video, Controls(_videoName, _videoNone, ChooseVideo, RemoveVideo), helpKey: BackdropStrings.VideoHelp);
+            _videoRow = Ui.ControlRow(BackdropStrings.Video, Controls(VideoFile, _videoNone, ChooseVideo, RemoveVideo), helpKey: BackdropStrings.VideoHelp);
             _videoRow.AddToClassList(FileRowClass);
             card.Add(_videoRow);
 
@@ -136,7 +136,11 @@ namespace VirtualVessel.UI.Screens
 
         public StatusChip Problem { get; }
 
-        public Label ImageName => _imageName;
+        /// <summary>The pictures added before, to choose again.</summary>
+        public SelectField ImageFile { get; }
+
+        /// <summary>The videos added before, to choose again.</summary>
+        public SelectField VideoFile { get; }
 
         public SettingRow ImageRow => _imageRow;
 
@@ -169,15 +173,35 @@ namespace VirtualVessel.UI.Screens
             };
         }
 
-        /// <summary>Whether choosing a kind first needs a file picked: a picture or video that has none. Pure.</summary>
+        /// <summary>Whether choosing a kind first needs a file picked: a picture or video while none was added. Pure.</summary>
         public static bool NeedsFile(BackdropState state, BackdropKind kind)
         {
             return kind switch
             {
-                BackdropKind.Image => string.IsNullOrEmpty(state.ImageName),
-                BackdropKind.Video => string.IsNullOrEmpty(state.VideoName),
+                BackdropKind.Image => (state.Images?.Count ?? 0) == 0,
+                BackdropKind.Video => (state.Videos?.Count ?? 0) == 0,
                 _ => false,
             };
+        }
+
+        /// <summary>
+        /// The choices of a kind's added files, by their names as the user chose them; a name used twice gets its
+        /// place among them, so the two can be told apart. Pure.
+        /// </summary>
+        public static IReadOnlyList<SelectChoice> FileChoices(IReadOnlyList<BackdropFile> files)
+        {
+            IReadOnlyList<BackdropFile> list = files ?? Array.Empty<BackdropFile>();
+            List<string> names = list.Select(file => string.IsNullOrEmpty(file.Name) ? file.File : file.Name).ToList();
+            var choices = new List<SelectChoice>();
+            for (int i = 0; i < list.Count; i++)
+            {
+                string name = names[i];
+                bool twice = names.Count(other => other == name) > 1;
+                int place = names.Take(i).Count(other => other == name) + 1;
+                choices.Add(SelectChoice.FromText(list[i].File, twice ? $"{name} ({place})" : name));
+            }
+
+            return choices;
         }
 
         private SelectField SampleChoice(BackdropKind kind)
@@ -188,12 +212,12 @@ namespace VirtualVessel.UI.Screens
             return choice;
         }
 
-        private static Label FileName()
+        private SelectField FileChoice(BackdropKind kind)
         {
-            Label label = QuietText.Of(new Label());
-            label.AddToClassList(FileClass);
-            label.AddToClassList("vv-text-body");
-            return label;
+            SelectField choice = Ui.Select(null);
+            choice.AddToClassList(FileChoiceClass);
+            choice.RegisterValueChangedCallback(evt => Report("Choosing a backdrop file", _backdrop.UseFile(kind, evt.newValue)));
+            return choice;
         }
 
         private static VisualElement Controls(params VisualElement[] children)
@@ -262,6 +286,8 @@ namespace VirtualVessel.UI.Screens
             Kind.SetEnabled(!busy);
             ImageSampleChoice.SetEnabled(!busy);
             VideoSampleChoice.SetEnabled(!busy);
+            ImageFile.SetEnabled(!busy);
+            VideoFile.SetEnabled(!busy);
             ShowButtons(_backdrop.State.Value);
         }
 
@@ -269,8 +295,8 @@ namespace VirtualVessel.UI.Screens
         {
             ChooseImage.SetEnabled(!_busy && _files != null);
             ChooseVideo.SetEnabled(!_busy && _files != null);
-            RemoveImage.SetEnabled(!_busy && !string.IsNullOrEmpty(state.ImageName));
-            RemoveVideo.SetEnabled(!_busy && !string.IsNullOrEmpty(state.VideoName));
+            RemoveImage.SetEnabled(!_busy && !string.IsNullOrEmpty(state.Image));
+            RemoveVideo.SetEnabled(!_busy && !string.IsNullOrEmpty(state.Video));
         }
 
         private void Report(string what, CrudResult result)
@@ -292,8 +318,8 @@ namespace VirtualVessel.UI.Screens
             Shown(_videoSampleRow, state.Kind == BackdropKind.VideoSample);
             Shown(_imageRow, state.Kind == BackdropKind.Image);
             Shown(_videoRow, state.Kind == BackdropKind.Video);
-            SetFileName(_imageName, _imageNone, state.ImageName);
-            SetFileName(_videoName, _videoNone, state.VideoName);
+            ShowFiles(ImageFile, _imageNone, state.Images, state.Image);
+            ShowFiles(VideoFile, _videoNone, state.Videos, state.Video);
             ShowButtons(state);
 
             string problem = ProblemKey(state.Problem);
@@ -304,13 +330,14 @@ namespace VirtualVessel.UI.Screens
             }
         }
 
-        // The picked file's name as the user named it; the user sees which file is shown without opening anything.
-        private static void SetFileName(Label name, Label none, string fileName)
+        // The added files by the names the user knows them by, the shown one chosen; "None" while there are none.
+        private static void ShowFiles(SelectField choice, Label none, IReadOnlyList<BackdropFile> files, string chosen)
         {
-            bool picked = !string.IsNullOrEmpty(fileName);
-            name.text = picked ? fileName : string.Empty;
-            Shown(name, picked);
-            Shown(none, !picked);
+            bool any = files != null && files.Count > 0;
+            choice.SetChoices(FileChoices(files));
+            choice.SetValueWithoutNotify(chosen);
+            Shown(choice, any);
+            Shown(none, !any);
         }
 
         private static void Shown(VisualElement element, bool shown)

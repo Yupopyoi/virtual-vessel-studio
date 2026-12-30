@@ -121,7 +121,8 @@ public interface IStageBackdrop   // Main Threadから
     Task<CrudResult> AddFileAsync(BackdropKind kind, string path);   // 画像か動画をProjectへ複製し、表示する
     CrudResult Use(BackdropKind kind);                               // 種類を選ぶ。ファイルのない画像と動画はNotFound
     CrudResult UseSample(BackdropKind kind, string id);              // 画像サンプルか動画サンプルを選ぶ
-    CrudResult RemoveFile(BackdropKind kind);                        // 画像か動画の複製を消す。表示中なら画像サンプルの最初へ
+    CrudResult UseFile(BackdropKind kind, string copyName);          // 前に加えた画像か動画を選ぶ
+    CrudResult RemoveFile(BackdropKind kind, string copyName);       // 加えた画像か動画の1つの複製を消す
 }
 ```
 
@@ -168,7 +169,7 @@ public interface IStageBackdrop   // Main Threadから
     { "kind": "spot", "yaw": 45, "pitch": 15, "distance": 2, "intensity": 1, "color": "pink", "temperature": 6500, "spotAngle": 50 }
   ],
   "ambientLight": 1,
-  "backdrop": { "kind": "image", "image": "image-3f2a….png", "imageName": "sky.png", "video": null, "videoName": null, "imageSample": null, "videoSample": null }
+  "backdrop": { "kind": "image", "image": "image-3f2a….png", "imageName": "sky.png", "video": null, "videoName": null, "imageSample": null, "videoSample": null, "images": [ { "file": "image-3f2a….png", "name": "sky.png" } ], "videos": null }
 }
 ```
 
@@ -177,7 +178,7 @@ public interface IStageBackdrop   // Main Threadから
 - 確定（`LayoutCommitted`）のたびに、最後の確定から0.5秒後に保存する。終了時に未保存の分を保存する。
 - `lights`はライトの一覧、`ambientLight`は環境光の倍率（7.3）。変えるまでは`null`で、既定を使う。既定を良くしたとき、変えていない利用者にも届くようにするため。範囲の外の値（手で書き換えたファイル等）は近い端として、数でない値、ない項目、知らない種類と色は既定のライトの値として読む。5つ目からのライトは読まない。Sliderで続けて変えている間は保存せず、最後の変更から0.5秒後に保存する。
 - `lightIntensity`は、ライトが1つだった版（0.3まで）の強さである。`lights`がないときに、1つ目のライトの強さとして読む。ライトを保存するときは`null`にする。強さは`lights`に移っているため、値は失われない。
-- `backdrop`は背景（7.5）。変えるまでは`null`で、画像サンプルの最初を出す。`kind`は`image-sample`、`video-sample`、`image`、`video`で、知らない種類は画像サンプルとして読む。`image`と`video`は`Backdrops/`の中の複製の名前、`imageName`と`videoName`は表示するファイル名、`imageSample`は画像サンプルのId（`night`、`sunset`、`pastel`）、`videoSample`は動画サンプルのId（`aurora`、`stars`、`bokeh`）。知らないIdは最初のもの。最初のデモが書いた`default`と`animated`（種類）、`animated`（Id）は、サンプルとして読む。
+- `backdrop`は背景（7.5）。変えるまでは`null`で、画像サンプルの最初を出す。`kind`は`image-sample`、`video-sample`、`image`、`video`で、知らない種類は画像サンプルとして読む。`image`と`video`は`Backdrops/`の中の複製の名前、`imageName`と`videoName`は表示するファイル名、`imageSample`は画像サンプルのId（`night`、`sunset`、`pastel`）、`videoSample`は動画サンプルのId（`aurora`、`stars`、`bokeh`）。知らないIdは最初のもの。`images`と`videos`は、利用者が加えた画像と動画の一覧（古い順、`file`が複製の名前、`name`が表示するファイル名）で、`image`と`video`は表示するもの。一覧より前に書いた`image`（一覧にないもの）は、一覧の1つとして読む。最初のデモが書いた`default`と`animated`（種類）、`animated`（Id）は、サンプルとして読む。
 - 項目を足しただけで、古いファイルもそのまま読めるため、版（`schemaVersion`）は1のままとする。
 
 ### 6.4 名前の翻訳
@@ -345,9 +346,9 @@ public readonly struct StageViewMarker
 - 動画はMP4、WebM、MOV（2 GBまで）。Unityの`VideoPlayer`（URLから、`RenderTexture`へ）で、音を出さずに繰り返し再生する。音は配信の音（Audio）に混ぜない。準備ができるまでは夜の画像を出す。再生は`BackdropVideo`が受け持つ。
 - 画像と動画は、板（16:9に近い4.27×2.4）を覆うように中央で切り取る（CSSの`cover`。`BackdropRules.Cover`、純粋関数）。伸び縮みさせない。
 - 動画サンプルは、Resources/BackdropsのShader（オーロラ、星空、光の粒）で描く。時間（`_Time`）だけで動き、Textureを使わないため、PCの負荷が少ない。板の縦横比を`_Aspect`で渡す。
-- 選んだファイルは、Projectのフォルダーの`Backdrops/`へ複製する（`<種類>-<GUID>.<拡張子>`）。元のファイルを移したり消したりしても背景が変わらないようにするため（方式設計11.10の、利用者の舞台を管理する単位として持つ考え方）。複製は別のThreadで行い、画面を止めない。新しいファイルを選ぶと、同じ種類の古い複製を消す。利用者の元のファイルには触れない。
-- 画像と動画のファイルは、種類を変えても残す。サンプルに戻してから「画像」に戻すと、選び直さずに前の画像が出る。
-- 画像と動画は削除できる（`RemoveFile`）。Projectの複製を消し、表示中だったときは画像サンプルの最初を出す。利用者の元のファイルには触れない。再生中の動画はファイルを開いているため、先に止めてから消す。それでも消せなかった複製は、次の起動で、設定が指していない複製（アプリが付けた名前のものだけ）として消す（`StageBackdrop.PruneAsync`、`BackdropRules.Orphans`）。一覧は起動時にMain Threadで作るため、その後に加えたファイルを消すことはない。
+- 選んだファイルは、Projectのフォルダーの`Backdrops/`へ複製する（`<種類>-<GUID>.<拡張子>`）。元のファイルを移したり消したりしても背景が変わらないようにするため（方式設計11.10の、利用者の舞台を管理する単位として持つ考え方）。複製は別のThreadで行い、画面を止めない。利用者の元のファイルには触れない。
+- 加えた画像と動画は、種類ごとの一覧に残し、あとから選び直せる（`UseFile`、利用者の指示、2026-12-30）。新しく加えたものを表示する。種類を変えても残り、サンプルに戻してから「画像」に戻すと、選び直さずに前の画像が出る。
+- 画像と動画は1つずつ削除できる（`RemoveFile`）。Projectの複製を消し、表示中だったときは、残りのいちばん新しいものを出す。残りがなければ画像サンプルの最初を出す。利用者の元のファイルには触れない。再生中の動画はファイルを開いているため、先に止めてから消す。それでも消せなかった複製は、次の起動で、設定が指していない複製（アプリが付けた名前のものだけ）として消す（`StageBackdrop.PruneAsync`、`BackdropRules.Orphans`）。一覧は起動時にMain Threadで作るため、その後に加えたファイルを消すことはない。
 - `stage-settings.json`の`backdrop`（6.3）に、種類、複製の名前、利用者が選んだときのファイル名（表示用）、サンプルのIdを保存する。複製の名前は`Backdrops/`の中の名前だけを受け付ける（`BackdropRules.IsCopyName`）。手で書き換えたファイルで、ほかの場所のファイルを読ませないため。
 - 表示できないとき（複製がない、読めない、再生できない）は、夜の画像を出し、状態（`BackdropState.Problem`）に理由を持つ。選んだ種類は保存したまま残す。ファイルが戻れば次の起動で出る。
 - 配信中も変えられる（方式設計11.9）。板の材質を替えるだけで、配信の映像の流れは止めない。
@@ -424,7 +425,7 @@ public readonly struct StageViewMarker
 | PlayMode | 置いた映像が、Stream Render Targetの決めた位置に描かれること（画素を読み戻す） |
 | EditMode | `StageViewMath`：視点の位置、回す向き、光線、画面上の位置、球の上の取っ手（当たる、外れる）。`StageView`：開くとカメラと描画先を作り、配信の描画先と別でStackに入らない、閉じると破棄する、ライトのドラッグが照明の設定を変える |
 | PlayMode | ステージビューの案内の線が、配信の描画先に描かれないこと（画素を読み戻す、7.4.8） |
-| EditMode | `BackdropRules`：切り取り、受け付けるファイル、複製の名前（ほかの場所を指さない）、表示する種類、最初のデモの種類の読み方、種類を変えてもファイルを残すこと、削除で画像サンプルに戻ること、消し残しの判定、画像サンプルの色。`StageBackdrop`：画像を複製して表示し、次の起動で読み戻す、古い複製を消す、読めないファイルを拒んで複製を残さない、画像サンプルと動画サンプル（Shader）、削除、消し残しを次の起動で消す、複製がないときの夜の画像 |
+| EditMode | `BackdropRules`：切り取り、受け付けるファイル、複製の名前（ほかの場所を指さない）、表示する種類、最初のデモの種類の読み方、種類を変えてもファイルを残すこと、加えたファイルの一覧と選び直し、一覧より前の設定の読み方、削除で残りか画像サンプルに戻ること、消し残しの判定、画像サンプルの色。`StageBackdrop`：画像を複製して表示し、次の起動で読み戻す、前の画像を残して選び直せる、読めないファイルを拒んで複製を残さない、画像サンプルと動画サンプル（Shader）、削除、消し残しを次の起動で消す、複製がないときの夜の画像 |
 
 ---
 
