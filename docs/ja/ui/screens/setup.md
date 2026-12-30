@@ -667,7 +667,7 @@ BGMのCardの一覧と「ファイルを追加…」の下に、区切りの線�
 | `setup.lighting.white-only` | 色が「白」のときに使います。 | Used when the color is White. |
 | `color.pick.tip` | 色の一覧と、鮮やかさ、明るさ、色合いから選びます | Choose from a set of colors, or by how vivid and bright it is and its hue |
 | `color.code` | カラーコード | Color code |
-| `color.code.help` | 色を「#FF88CC」のような形で入力します。 | Enter the color like "#FF88CC". |
+| `color.code.help` | 色を「#FF88CC」のような形（カラーコード）で入力します。 | Enter the color as a color code like "#FF88CC". |
 | `color.code.invalid` | 「#」と6桁の英数字（0〜9、A〜F）で入力してください。 | Enter # and six characters from 0–9 and A–F. |
 | `color.channels` | 色の指定 | Color by |
 | `color.channels.help` | RGBとHSVのどちらで指定するかを選択します。 | Choose whether to set the color as RGB or HSV. |

@@ -111,10 +111,10 @@ Stream parts (drafts, waiting for proofreading):
 | `stream.parts.add-elapsed` | 経過時間を追加 | Add elapsed time |
 | `stream.parts.add-telop` | テロップを追加 | Add telop |
 | `stream.parts.add-picture` | 画像を追加 | Add picture |
-| `stream.parts.add-picture.tip` | PNGまたはJPEGの画像を選びます（64 MBまで）。透明な部分には、後ろの映像が見えます | Choose a PNG or JPEG picture, up to 64 MB. What is behind shows through its clear parts |
+| `stream.parts.add-picture.tip` | PNGまたはJPEGの画像を選択してください（64 MBまで）。PNGの透過も有効です | Choose a PNG or JPEG picture (up to 64 MB). Transparent PNGs work too |
 | `stream.parts.picture.filter` | 画像 | Pictures |
-| `stream.parts.picture.invalid` | この画像は使えません。64 MBまでのPNGまたはJPEGの画像を選んでください。 | This picture cannot be used. Choose a PNG or JPEG picture up to 64 MB. |
-| `stream.parts.picture.storage` | 画像を保存または読み込みできませんでした。もう一度選んでください。 | The picture could not be saved or read. Choose it again. |
+| `stream.parts.picture.invalid` | この画像は使えません。64 MBまでのPNGまたはJPEGの画像を選択してください。 | This picture cannot be used. Choose a PNG or JPEG picture up to 64 MB. |
+| `stream.parts.picture.storage` | 画像を保存または読み込みできませんでした。もう一度選択してください。 | The picture could not be saved or read. Choose it again. |
 | `stream.parts.hint` | 部品を選ぶと、ここで名前やデザインを変えられます。隠している部品は、目のボタンで表示してから選んでください。 | Select a part to change its name or design here. Show a hidden part with the eye button before selecting it. |
 | `stream.parts.full` | 部品は16個まで置けます。追加するには、使わない部品を削除してください。 | There can be up to 16 parts. To add one, delete a part you do not use. |
 | `stream.parts.name` | 名前 | Name |
@@ -142,7 +142,7 @@ Stream parts (drafts, waiting for proofreading):
 | `stream.parts.color.text` | 文字 | Text |
 | `stream.parts.color.accent` | アクセント | Accent |
 | `stream.parts.opacity` | 背景の濃さ | Background opacity |
-| `stream.parts.opacity.help` | 0%にすると背景が消え、文字だけになります。画像の上に文字をのせるときに使えます。 | At 0% the background is gone and only the text is left, such as to put text on a picture. |
+| `stream.parts.opacity.help` | 0%にすると背景が消え、文字のみが表示されます。 | At 0% the background is gone and only the text shows. |
 | `stream.parts.color.reset` | デザインの色に戻す | Use the design's colors |
 | `stream.parts.color.reset.tip` | 背景、文字、アクセントの色と背景の濃さを、選んでいるデザインのものに戻します | Set the background, text, and accent colors and the background opacity back to the chosen design's |
 | `stream.parts.register` | 部品として登録 | Register as a part |
