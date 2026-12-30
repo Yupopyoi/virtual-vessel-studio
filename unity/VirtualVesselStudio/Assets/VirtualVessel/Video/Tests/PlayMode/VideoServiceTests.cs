@@ -141,6 +141,18 @@ namespace VirtualVessel.Video.Tests
             Assert.That((framed.r, framed.g, framed.b), Is.EqualTo(((byte)0, (byte)0, (byte)255)), "The avatar, where the framing put it.");
             Assert.That((middle.r, middle.g, middle.b), Is.EqualTo(((byte)0, (byte)255, (byte)0)), "Not in the middle.");
 
+            // Hidden, only the avatar leaves the stream; what is under it shows.
+            _video.SetShown(false);
+            yield return null;
+            yield return null;
+            Color32 hidden = ReadBack((RenderTexture)_video.Video.Value)[(18 * 64) + 48];
+            Assert.That((hidden.r, hidden.g, hidden.b), Is.EqualTo(((byte)0, (byte)255, (byte)0)), "The flat video under the avatar.");
+            _video.SetShown(true);
+            yield return null;
+            yield return null;
+            Color32 back = ReadBack((RenderTexture)_video.Video.Value)[(18 * 64) + 48];
+            Assert.That((back.r, back.g, back.b), Is.EqualTo(((byte)0, (byte)0, (byte)255)), "Shown again.");
+
             _video.SetFraming(null);
             Assert.That(_video.AvatarCamera.transform.localPosition, Is.EqualTo(Vector3.zero), "Back on the Main Camera.");
             Assert.That(_video.AvatarCamera.fieldOfView, Is.EqualTo(_cameraObject.GetComponent<Camera>().fieldOfView));

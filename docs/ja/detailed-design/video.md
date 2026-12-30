@@ -108,6 +108,7 @@ public interface IStreamOutput
 public interface IAvatarCamera
 {
     void SetFraming(AvatarFraming? framing);      // アバターの写し方（7.6）。nullでMain Cameraに合わせる
+    void SetShown(bool shown);                    // 配信の映像にアバターを描くか（Stage詳細設計7.6）。既定は描く
 }
 
 public interface IStreamScreenLayer

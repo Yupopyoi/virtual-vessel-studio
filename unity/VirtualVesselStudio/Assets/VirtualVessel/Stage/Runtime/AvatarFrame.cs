@@ -92,6 +92,7 @@ namespace VirtualVessel.Stage
         {
             _heightChanges.Dispose();
             _camera.SetFraming(null);
+            _camera.SetShown(true);
         }
 
         /// <summary>
@@ -107,8 +108,9 @@ namespace VirtualVessel.Stage
         private void Apply(FrameLayout layout)
         {
             AvatarFraming? framing = _height.Value is float height ? AvatarFramingMath.Framing(_spawn, height, layout, _streamAspect) : null;
-            _visible.Value = framing != null;
+            _visible.Value = framing != null && !layout.Hidden;
             _camera.SetFraming(framing);
+            _camera.SetShown(!layout.Hidden);
         }
     }
 }

@@ -106,14 +106,14 @@ namespace VirtualVessel.Stage
             NormalizedRect frame = layout.Placement;
             if (!(crop.Width > 0) || !(crop.Height > 0))
             {
-                return new FrameLayout(frame, WholeCrop, layout.FlipHorizontal, layout.Locked, layout.AllowOutside, layout.Order);
+                return new FrameLayout(frame, WholeCrop, layout.FlipHorizontal, layout.Locked, layout.AllowOutside, layout.Order, layout.Hidden);
             }
 
             double width = frame.Width / crop.Width;
             double height = frame.Height / crop.Height;
             var whole = new NormalizedRect(frame.X - crop.Left * width, frame.Y - crop.Top * height, width, height);
             bool outside = whole.Left < -1e-9 || whole.Top < -1e-9 || whole.Right > 1 + 1e-9 || whole.Bottom > 1 + 1e-9;
-            return new FrameLayout(whole, WholeCrop, layout.FlipHorizontal, layout.Locked, layout.AllowOutside || outside, layout.Order);
+            return new FrameLayout(whole, WholeCrop, layout.FlipHorizontal, layout.Locked, layout.AllowOutside || outside, layout.Order, layout.Hidden);
         }
     }
 }

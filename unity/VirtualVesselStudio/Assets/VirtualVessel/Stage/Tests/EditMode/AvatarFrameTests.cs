@@ -165,6 +165,31 @@ namespace VirtualVessel.Stage.Tests
         }
 
         [Test]
+        public void HiddenByTheUser_TheAvatarLeavesTheStream_AndItsPlaceIsKept()
+        {
+            _height.Value = 1.6f;
+            FrameLayout shown = AvatarFramingMath.DefaultLayout(16.0 / 9.0);
+            using (AvatarFrame frame = Create())
+            {
+                frame.CommitLayoutAsync(frame.Layout.Value.WithHidden(true), CancellationToken.None).GetAwaiter().GetResult();
+                Assert.That(frame.Visible.Value, Is.False);
+                Assert.That(_camera.Shown, Is.False);
+                Assert.That(frame.Layout.Value, Is.EqualTo(shown.WithHidden(true)));
+
+                frame.CommitLayoutAsync(frame.Layout.Value.WithHidden(false), CancellationToken.None).GetAwaiter().GetResult();
+                Assert.That(frame.Visible.Value, Is.True);
+                Assert.That(_camera.Shown, Is.True);
+            }
+
+            using (Create(shown.WithHidden(true)))
+            {
+                Assert.That(_camera.Shown, Is.False, "Saved hidden, it starts hidden.");
+            }
+
+            Assert.That(_camera.Shown, Is.True, "Given back when the stage ends.");
+        }
+
+        [Test]
         public void WithoutAnAvatar_TheFrameHides_AndTheCameraFollowsTheMainCamera()
         {
             using (AvatarFrame frame = Create())
@@ -352,6 +377,13 @@ namespace VirtualVessel.Stage.Tests
         public void SetFraming(AvatarFraming? framing)
         {
             Framing = framing;
+        }
+
+        public bool Shown { get; private set; } = true;
+
+        public void SetShown(bool shown)
+        {
+            Shown = shown;
         }
     }
 }

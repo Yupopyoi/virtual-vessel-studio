@@ -108,6 +108,7 @@ public interface IStreamOutput
 public interface IAvatarCamera
 {
     void SetFraming(AvatarFraming? framing);      // how the avatar is shot (7.6); null follows the Main Camera
+    void SetShown(bool shown);                    // whether the avatar is drawn on the stream video (Stage detailed design 7.6); drawn by default
 }
 
 public interface IStreamScreenLayer

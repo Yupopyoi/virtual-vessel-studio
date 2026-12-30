@@ -69,7 +69,7 @@ namespace VirtualVessel.Stage.Tests
         [Test]
         public void ALayout_SurvivesTheFile()
         {
-            var layout = new FrameLayout(new NormalizedRect(0.1, 0.2, 0.3, 0.4), new NormalizedRect(0, 0.5, 1, 0.5), flipHorizontal: true, locked: true, allowOutside: true, order: 3);
+            var layout = new FrameLayout(new NormalizedRect(0.1, 0.2, 0.3, 0.4), new NormalizedRect(0, 0.5, 1, 0.5), flipHorizontal: true, locked: true, allowOutside: true, order: 3, hidden: true);
 
             Assert.That(ScreenSettings.From(layout).ToLayout(), Is.EqualTo(layout));
         }
@@ -355,6 +355,27 @@ namespace VirtualVessel.Stage.Tests
 
             _game.SetVideo(false);
             Assert.That(screen.QuadShown, Is.False);
+        }
+
+        [Test]
+        public void AScreenHiddenByTheUser_StaysOffTheStream_WhileItsCaptureGoesOn()
+        {
+            var screen = (CaptureScreen)_stage.Screens[0];
+            _game.SetVideo(true);
+            FrameLayout shown = screen.Layout.Value;
+
+            screen.CommitLayoutAsync(shown.WithHidden(true), CancellationToken.None).Wait();
+            Assert.That(screen.QuadShown, Is.False);
+            Assert.That(screen.Visible.Value, Is.False);
+            Assert.That(screen.Video, Is.Not.Null, "Still captured.");
+
+            _game.SetVideo(false);
+            _game.SetVideo(true);
+            Assert.That(screen.QuadShown, Is.False, "A capture started again does not show it.");
+
+            screen.CommitLayoutAsync(shown, CancellationToken.None).Wait();
+            Assert.That(screen.QuadShown, Is.True);
+            Assert.That(screen.Visible.Value, Is.True);
         }
 
         [Test]

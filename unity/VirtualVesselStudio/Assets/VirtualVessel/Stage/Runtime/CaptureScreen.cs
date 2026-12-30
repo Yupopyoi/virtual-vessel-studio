@@ -120,13 +120,21 @@ namespace VirtualVessel.Stage
             _quad.transform.localPosition = position;
             _quad.transform.localScale = scale;
             _material.SetVector(s_mainTexScaleOffset, ScreenPlacementMath.TextureScaleOffset(layout.Crop, layout.FlipHorizontal));
+            Show(_source.Texture.Value, layout.Hidden);
         }
 
         private void ShowVideo(Texture texture)
         {
             _material.SetTexture(s_mainTex, texture);
-            _renderer.enabled = texture != null;
-            _visible.Value = texture != null;
+            Show(texture, _layout.Value.Hidden);
+        }
+
+        // Hidden by the user, the capture goes on, so showing it again is at once (Stage detailed design 7.6).
+        private void Show(Texture texture, bool hidden)
+        {
+            bool shown = texture != null && !hidden;
+            _renderer.enabled = shown;
+            _visible.Value = shown;
         }
     }
 }

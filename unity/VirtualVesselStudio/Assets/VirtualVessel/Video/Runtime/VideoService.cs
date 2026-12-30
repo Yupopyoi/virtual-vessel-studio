@@ -59,6 +59,7 @@ namespace VirtualVessel.Video
         private Color _originalBackground;
         private Vector3 _originalPosition;
         private float _originalFieldOfView;
+        private bool _avatarShown = true;
         private int _originalQualityLevel = -1;
 
         public VideoService(VideoSettings settings, Camera mainCamera, IFrameLoop frameLoop, IMonotonicClock clock, IPerformanceMetrics metrics, ILog log)
@@ -109,6 +110,16 @@ namespace VirtualVessel.Video
             if (_avatarCamera != null)
             {
                 ShootAvatar(_mainCamera, _avatarCamera, framing);
+            }
+        }
+
+        public void SetShown(bool shown)
+        {
+            _avatarShown = shown;
+            if (_avatarCamera != null)
+            {
+                // URP leaves a disabled overlay camera out of the stack.
+                _avatarCamera.enabled = shown;
             }
         }
 
@@ -238,6 +249,7 @@ namespace VirtualVessel.Video
             _avatarCamera = avatarCameraObject.AddComponent<Camera>();
             _avatarCamera.cullingMask = 1 << _avatarLayer;
             _avatarCamera.aspect = Size.Aspect;
+            _avatarCamera.enabled = _avatarShown;
             ShootAvatar(_mainCamera, _avatarCamera, _framing);
             _avatarCamera.GetUniversalAdditionalCameraData().renderType = CameraRenderType.Overlay;
             return _avatarCamera;

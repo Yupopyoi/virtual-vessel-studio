@@ -143,7 +143,7 @@ public interface IStageBackdrop   // From the main thread
 | Name | A string table key (`stage.screen.game`, `stage.screen.subscreen`); the UI shows it in the user's language (6.4) |
 | Video | `IVideoCaptureSource.Texture` |
 | Aspect ratio | The resolution in `IVideoCaptureSource.Info`; 16:9 when unknown |
-| On the stream (`Visible`) | While there is a video (texture) |
+| On the stream (`Visible`) | While there is a video (texture) and the user has not hidden it (7.6) |
 | Placement | `FrameLayout` (Core); the value being edited and the confirmed value are kept apart |
 
 ### 6.2 Applying a Placement to the Quad
@@ -160,8 +160,8 @@ public interface IStageBackdrop   // From the main thread
 {
   "schemaVersion": 1,
   "screens": {
-    "game": { "placement": [0, 0, 1, 1], "crop": [0, 0, 1, 1], "flipHorizontal": false, "locked": false, "allowOutside": false, "order": 0 },
-    "subscreen": { "placement": [0.66, 0.04, 0.3, 0.3], "crop": [0, 0, 1, 1], "flipHorizontal": false, "locked": false, "allowOutside": false, "order": 1 }
+    "game": { "placement": [0, 0, 1, 1], "crop": [0, 0, 1, 1], "flipHorizontal": false, "locked": false, "allowOutside": false, "order": 0, "hidden": false },
+    "subscreen": { "placement": [0.66, 0.04, 0.3, 0.3], "crop": [0, 0, 1, 1], "flipHorizontal": false, "locked": false, "allowOutside": false, "order": 1, "hidden": false }
   },
   "lightIntensity": null,
   "lights": [
@@ -353,6 +353,14 @@ The user can change the backdrop behind the avatar (the quad of 7.1). It is the 
 - When it cannot be shown (the copy is missing, unreadable, or cannot be played), the Night picture shows and the state (`BackdropState.Problem`) carries the reason. The chosen kind stays saved, so the file shows again at the next start once it is back.
 - It can be changed while streaming (system design 11.9): only the quad's material changes, and the stream's video goes on.
 
+### 7.6 Showing and Hiding (system design 11.16)
+
+- The user can hide a video or the avatar's frame from the stream video (`FrameLayout.Hidden`). It is saved as `hidden` in `stage-settings.json` and stays hidden at the next start. A file without the item shows it, as before.
+- Hiding a video stops drawing its quad. Its capture goes on, so showing it again is at once. Starting the capture again leaves it hidden.
+- Hiding the avatar stops Video's Avatar Camera (`IAvatarCamera.SetShown`). Tracking and the avatar's motion go on. The desktop mascot draws with its own camera and is not hidden.
+- The Avatar Camera is shown again on shutdown.
+- Placement editing is in two places, the live screen and the "Stream screen" page of Settings (UI `setup.md` chapter 21). Both use the same `Screens`, and a confirmed placement reaches both through `Layout`.
+
 ---
 
 ## 8. Main Sequences
@@ -476,7 +484,7 @@ References: Core, Diagnostics, ProjectData, Capture, Video. Not the UI.
 | Screen Surfaces inside a 3D stage | With the Stage Scene design |
 | A 3D stage as the backdrop | Decided in the 3D stage (glTF) design, awaiting review. The quad of 7.5 stays as the backdrop when there is no 3D stage |
 | Putting a backdrop video's sound on the stream | When requested. It would be an audio source of Audio (as in CLAUDE.md 6) |
-| Keeping a capture running without showing it on the stream | When it is asked for |
+| Keeping a capture running without showing it on the stream | Done (2026-12-30): hiding it in the layout (7.6) |
 | Moving placements into Project / Profile | Done (2026-10-27): `stage-settings.json` is in the project's folder, as the layout belongs to the project (project data detailed design 6) |
 | Stage Scene lighting and the user's lights | With the Stage Scene design. Decide whether the user's lights (7.3) are added to a Stage Scene's lights or replace them |
 | Where positions moved in the stage view are saved | With the Stage Scene design: the project's stage settings or the stage's definition (7.4.7) |

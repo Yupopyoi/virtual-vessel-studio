@@ -143,7 +143,7 @@ public interface IStageBackdrop   // Main Threadから
 | 名前 | 文字列表のKey（`stage.screen.game`、`stage.screen.subscreen`）。UIが利用者の言語で表示する（6.4） |
 | 映像 | `IVideoCaptureSource.Texture` |
 | 縦横比 | `IVideoCaptureSource.Info`の解像度。分からないときは16:9 |
-| 配信に出ているか（`Visible`） | 映像（Texture）があるとき |
+| 配信に出ているか（`Visible`） | 映像（Texture）があり、利用者が隠していないとき（7.6） |
 | 配置 | `FrameLayout`（Core）。編集中の値と確定値を分けて持つ |
 
 ### 6.2 板への反映
@@ -160,8 +160,8 @@ public interface IStageBackdrop   // Main Threadから
 {
   "schemaVersion": 1,
   "screens": {
-    "game": { "placement": [0, 0, 1, 1], "crop": [0, 0, 1, 1], "flipHorizontal": false, "locked": false, "allowOutside": false, "order": 0 },
-    "subscreen": { "placement": [0.66, 0.04, 0.3, 0.3], "crop": [0, 0, 1, 1], "flipHorizontal": false, "locked": false, "allowOutside": false, "order": 1 }
+    "game": { "placement": [0, 0, 1, 1], "crop": [0, 0, 1, 1], "flipHorizontal": false, "locked": false, "allowOutside": false, "order": 0, "hidden": false },
+    "subscreen": { "placement": [0.66, 0.04, 0.3, 0.3], "crop": [0, 0, 1, 1], "flipHorizontal": false, "locked": false, "allowOutside": false, "order": 1, "hidden": false }
   },
   "lightIntensity": null,
   "lights": [
@@ -353,6 +353,14 @@ public readonly struct StageViewMarker
 - 表示できないとき（複製がない、読めない、再生できない）は、夜の画像を出し、状態（`BackdropState.Problem`）に理由を持つ。選んだ種類は保存したまま残す。ファイルが戻れば次の起動で出る。
 - 配信中も変えられる（方式設計11.9）。板の材質を替えるだけで、配信の映像の流れは止めない。
 
+### 7.6 表示と非表示（方式設計11.16）
+
+- 映像とアバターの枠は、利用者が配信の映像から隠せる（`FrameLayout.Hidden`）。`stage-settings.json`の`hidden`に保存し、次の起動でも隠したままにする。この項目がないファイルは、これまでどおり表示する。
+- 映像を隠すと板を描かない。取り込みは続くため、表示に戻すとすぐに映る。取り込みを始め直しても、隠したままである。
+- アバターを隠すと、VideoのAvatar Cameraを止める（`IAvatarCamera.SetShown`）。トラッキングとアバターの動きは続く。デスクトップマスコットは自分のカメラで描くため、隠れない。
+- 終了時にはAvatar Cameraを表示に戻す。
+- 配置編集は、ライブ画面と、設定の「配信画面」のページ（UI `setup.md` 21章）の2か所にある。どちらも同じ`Screens`を使い、確定した配置は`Layout`で両方に届く。
+
 ---
 
 ## 8. 主要Sequence
@@ -476,7 +484,7 @@ Assets/VirtualVessel/Stage/
 | 3Dの舞台の中のScreen Surface | Stage Sceneの設計時 |
 | 3Dの舞台を背景にする | 3Dの舞台（glTF）の設計（レビュー待ち）で決める。7.5の板は、3Dの舞台がないときの背景として残す |
 | 背景の動画の音を配信に出す | 要望が出た時点で。Audioの音源として扱う（CLAUDE.md 6章と同じ考え方） |
-| 映像を配信に出さずに取り込みだけ続ける切り替え | 要望が出た時点で |
+| 映像を配信に出さずに取り込みだけ続ける切り替え | 完了（2026-12-30）：配置の非表示（7.6） |
 | 配置をProject / Profileへ移す | 完了（2026-10-27）：配置はProjectのものなので、`stage-settings.json`はProjectのフォルダーにある（Project Data詳細設計6章） |
 | Stage Sceneの照明と利用者のライト | Stage Sceneの設計時。利用者のライト（7.3）を、Stage Sceneのライトに足すか、置き換えるかを決める |
 | ステージビューで動かした位置の保存先 | Stage Sceneの設計時。Projectの舞台の設定か、Stageの定義か（7.4.7） |
