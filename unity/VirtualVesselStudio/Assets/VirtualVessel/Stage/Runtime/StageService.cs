@@ -22,7 +22,7 @@ namespace VirtualVessel.Stage
     /// default spawn point and lights the user sets up (Stage detailed design 7.1, 7.3), and frames the
     /// avatar where its frame in the placement editor is (7.2). An Optional application service.
     /// </summary>
-    public sealed class StageService : IApplicationService, IAvatarSpawnPoints, IStageLighting
+    public sealed class StageService : IApplicationService, IAvatarSpawnPoints, IStageLighting, IPartPlacements
     {
         public const string ServiceName = "Stage";
 
@@ -46,12 +46,16 @@ namespace VirtualVessel.Stage
         private StageSettings _settings = new StageSettings();
         private StageLightRig _lights;
         private readonly StageView _view;
+        private readonly StreamPartInputs _partInputs;
+        private readonly IMonotonicClock _clock;
         private StageBackdrop _backdrop;
+        private StreamPartService _parts;
         private IDisposable _tick;
 
         /// <param name="avatarCamera">Shoots the avatar to fit its frame; with <paramref name="avatarHeight"/>, the placement editor gets the frame (7.2).</param>
         /// <param name="avatarHeight">The avatar's height, null without one (avatar detailed design 6.5).</param>
-        public StageService(ICaptureSources captures, IStreamOutput output, IFrameLoop frameLoop, ConfigFileStore<StageSettings> store, IMonotonicClock clock, ILog log, IAvatarCamera avatarCamera = null, IReadOnlyObservable<float?> avatarHeight = null)
+        /// <param name="parts">What the stream parts show; null leaves them out (stream parts detailed design 2).</param>
+        public StageService(ICaptureSources captures, IStreamOutput output, IFrameLoop frameLoop, ConfigFileStore<StageSettings> store, IMonotonicClock clock, ILog log, IAvatarCamera avatarCamera = null, IReadOnlyObservable<float?> avatarHeight = null, StreamPartInputs parts = null)
         {
             _captures = captures ?? throw new ArgumentNullException(nameof(captures));
             _output = output ?? throw new ArgumentNullException(nameof(output));
@@ -60,13 +64,15 @@ namespace VirtualVessel.Stage
             _log = log;
             _avatarCamera = avatarCamera;
             _avatarHeight = avatarHeight;
+            _partInputs = parts;
+            _clock = clock;
             _view = new StageView(this, frameLoop, () => _output.Screens?.Layer ?? -1, () => _output.Camera);
             _saves = new ConfigSaveScheduler<StageSettings>(store, clock, s_saveDelay, failure => _log?.Warning($"Failed to save the stage settings to {store.FilePath}.", failure));
         }
 
         public string Name => ServiceName;
 
-        /// <summary>The placement editor's videos in source order, then the avatar's frame.</summary>
+        /// <summary>The placement editor's videos in source order, then the avatar's frame. The stream parts, which come and go, are in <see cref="Parts"/>.</summary>
         public IReadOnlyList<IFrameSource> Screens => _frames;
 
         /// <summary>The avatar's frame among <see cref="Screens"/>; null without Avatar or Video's avatar camera.</summary>
@@ -89,6 +95,11 @@ namespace VirtualVessel.Stage
 
         /// <summary>The backdrop behind the avatar (7.5); null before the service starts.</summary>
         public IStageBackdrop Backdrop => _backdrop;
+
+        /// <summary>The clock, elapsed time, and telops over the stream (system design 11.17); null before the service starts and without them.</summary>
+        public IStreamParts Parts => _parts;
+
+        int IPartPlacements.FrontOrder => _screens.Count == 0 ? 0 : _screens.Max(screen => screen.Layout.Value.Order);
 
         /// <summary>The backdrop's quad; for tests.</summary>
         internal GameObject BackdropObject => _backdrop?.Object;
@@ -163,11 +174,11 @@ namespace VirtualVessel.Stage
             _lights = new StageLightRig();
             _lights.Apply(_lighting.Value);
 
-
             // Until a Stage Scene brings its own (7.1, 7.5). Its files are in the project's folder, beside this file.
             _backdrop = new StageBackdrop(quad, shader, Path.GetDirectoryName(_store.FilePath), _settings.Backdrop, SaveBackdrop, _log);
             PruneTask = _backdrop.PruneAsync();
-            _tick = _frameLoop.Register(_saves.Tick);
+            _parts = CreateParts(quad);
+            _tick = _frameLoop.Register(Tick);
             _log?.Information($"Stage started with {_screens.Count} stream screens{(_avatarFrame != null ? " and the avatar frame" : string.Empty)}; placements {loaded.Status} from {_store.FilePath}.");
             return Task.CompletedTask;
         }
@@ -221,7 +232,12 @@ namespace VirtualVessel.Stage
 
         public async Task ShutdownAsync(CancellationToken cancellationToken)
         {
+            StreamPartService parts = _parts;
             await _saves.FlushAsync().ConfigureAwait(false);
+            if (parts != null)
+            {
+                await parts.FlushAsync().ConfigureAwait(false);
+            }
         }
 
         public void Dispose()
@@ -234,6 +250,8 @@ namespace VirtualVessel.Stage
             }
 
             _screens.Clear();
+            _parts?.Dispose();
+            _parts = null;
             _avatarFrame?.Dispose();
             _avatarFrame = null;
             _frames.Clear();
@@ -242,6 +260,41 @@ namespace VirtualVessel.Stage
             _view.Dispose();
             _lights?.Dispose();
             _lights = null;
+        }
+
+        FrameLayout? IPartPlacements.Saved(string id)
+        {
+            return Saved(_settings, id);
+        }
+
+        void IPartPlacements.Save(IFrameSource screen)
+        {
+            OnCommitted(screen);
+        }
+
+        // Parts are an extra: without them the stage still shows everything else.
+        private StreamPartService CreateParts(Mesh quad)
+        {
+            if (_partInputs == null)
+            {
+                return null;
+            }
+
+            try
+            {
+                return new StreamPartService(_partInputs, _output, this, Path.GetDirectoryName(_store.FilePath), _clock, quad, _log);
+            }
+            catch (InvalidOperationException exception)
+            {
+                _log?.Error("The stream parts are not available.", exception);
+                return null;
+            }
+        }
+
+        private void Tick()
+        {
+            _saves.Tick();
+            _parts?.Tick();
         }
 
         private void SaveBackdrop(BackdropSettings backdrop)

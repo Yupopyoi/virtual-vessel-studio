@@ -19,17 +19,12 @@ namespace VirtualVessel.Stage
         /// <summary>The message key for a placement Stage cannot use.</summary>
         public const string InvalidPlacementKey = "stage.placement.invalid";
 
-        private static readonly int s_mainTex = Shader.PropertyToID("_MainTex");
-        private static readonly int s_mainTexScaleOffset = Shader.PropertyToID("_MainTex_ST");
-
         private readonly IVideoCaptureSource _source;
         private readonly ObservableValue<FrameLayout> _layout;
         private readonly ObservableValue<bool> _visible = new ObservableValue<bool>(false);
         private readonly IReadOnlyObservable<string> _noName = new ObservableValue<string>(string.Empty);
         private readonly Action<CaptureScreen> _committed;
-        private readonly GameObject _quad;
-        private readonly MeshRenderer _renderer;
-        private readonly Material _material;
+        private readonly StreamQuad _quad;
         private readonly IDisposable _texture;
 
         public CaptureScreen(IVideoCaptureSource source, FrameLayout layout, IStreamScreenLayer layer, Mesh mesh, Shader shader, Action<CaptureScreen> committed)
@@ -38,12 +33,7 @@ namespace VirtualVessel.Stage
             _layout = new ObservableValue<FrameLayout>(layout);
             _committed = committed;
 
-            _quad = new GameObject("StreamScreen " + source.Id) { layer = layer.Layer };
-            _quad.transform.SetParent(layer.Root, false);
-            _quad.AddComponent<MeshFilter>().sharedMesh = mesh;
-            _renderer = _quad.AddComponent<MeshRenderer>();
-            _material = new Material(shader) { name = "StreamScreen " + source.Id };
-            _renderer.sharedMaterial = _material;
+            _quad = new StreamQuad(source.Id, layer, mesh, shader);
             Apply(layout);
             ShowVideo(source.Texture.Value);
             _texture = source.Texture.Subscribe(ShowVideo);
@@ -78,11 +68,11 @@ namespace VirtualVessel.Stage
         }
 
         /// <summary>For tests: what the quad shows now.</summary>
-        internal Transform Quad => _quad.transform;
+        internal Transform Quad => _quad.Transform;
 
-        internal bool QuadShown => _renderer.enabled;
+        internal bool QuadShown => _quad.Shown;
 
-        internal Vector4 TextureScaleOffset => _material.GetVector(s_mainTexScaleOffset);
+        internal Vector4 TextureScaleOffset => _quad.TextureScaleOffset;
 
         public void PreviewLayout(FrameLayout layout)
         {
@@ -110,22 +100,18 @@ namespace VirtualVessel.Stage
         public void Dispose()
         {
             _texture.Dispose();
-            StageObjects.Destroy(_quad);
-            StageObjects.Destroy(_material);
+            _quad.Dispose();
         }
 
         private void Apply(FrameLayout layout)
         {
-            (Vector3 position, Vector3 scale) = ScreenPlacementMath.Quad(layout.Placement, layout.Order);
-            _quad.transform.localPosition = position;
-            _quad.transform.localScale = scale;
-            _material.SetVector(s_mainTexScaleOffset, ScreenPlacementMath.TextureScaleOffset(layout.Crop, layout.FlipHorizontal));
+            _quad.Place(layout);
             Show(_source.Texture.Value, layout.Hidden);
         }
 
         private void ShowVideo(Texture texture)
         {
-            _material.SetTexture(s_mainTex, texture);
+            _quad.SetTexture(texture);
             Show(texture, _layout.Value.Hidden);
         }
 
@@ -133,7 +119,7 @@ namespace VirtualVessel.Stage
         private void Show(Texture texture, bool hidden)
         {
             bool shown = texture != null && !hidden;
-            _renderer.enabled = shown;
+            _quad.Shown = shown;
             _visible.Value = shown;
         }
     }
