@@ -12,7 +12,7 @@ namespace VirtualVessel.Stage
         public const string IdPrefix = "part-";
 
         /// <summary>More than a stream screen holds; each part keeps a picture of its own.</summary>
-        public const int MaxParts = 16;
+        public const int MaxParts = 32;
 
         public const int MaxTextLength = 500;
 

@@ -42,7 +42,7 @@
 
 | 部分 | 部品 | 内容 |
 |---|---|---|
-| 部品を新しく登録 | 見出しと、Button（3.1）4つ | 時計、経過時間、テロップ、画像。押すと、その種類の名前（画像はファイル名）で登録し、すぐ配信の映像に出して、選んだ状態にする。16個出ているときは押せず、理由の一文を出す |
+| 部品を新規登録 | 見出しと、Button（3.1）4つ | 時計、経過時間、テロップ、画像。押すと、その種類の名前（画像はファイル名）で登録し、すぐ配信の映像に出して、選んだ状態にする。32個出ているときは押せず、理由の一文を出す |
 | 登録した部品 | 4.2 | 登録したものがあるときだけ出す |
 | 説明 | 文 | 部品があり、どれも選んでいないときだけ出す |
 | 画像を登録できない、部品を出せないなどの理由 | Status Chip（3.13）のエラー | ボタンの下。次の操作がうまくいくまで出す |
@@ -81,7 +81,7 @@
 | 部分 | 部品 | 内容 |
 |---|---|---|
 | 名前 | 文 | 入りきらないときは末尾を省略し、Tooltipで全体を出す |
-| 出す | Button（3.1） | 最後に置いた場所に出し、選んだ状態にする。同じ部品を何度でも出せる。16個出ているときは押せない |
+| 出す | Button（3.1） | 最後に置いた場所に出し、選んだ状態にする。同じ部品を何度でも出せる。32個出ているときは押せない |
 | 削除 | Button（3.1） | 確認してから登録を消す。配信画面からも消える |
 
 ## 5. 文字列
@@ -108,13 +108,13 @@
 | `stage.part.telop` | テロップ | Telop |
 | `stage.part.picture` | 画像 | Picture |
 | `stream.parts.title` | 配信用の部品 | Stream parts |
-| `stream.parts.new` | 部品を新しく登録 | Register a new part |
+| `stream.parts.new` | 部品を新規登録 | Register a new part |
 | `stream.parts.add-picture.tip` | PNGまたはJPEGの画像を選択してください（64 MBまで）。PNGの透過も有効です | Choose a PNG or JPEG picture (up to 64 MB). Transparent PNGs work too |
 | `stream.parts.picture.filter` | 画像 | Pictures |
 | `stream.parts.picture.invalid` | この画像は使えません。64 MBまでのPNGまたはJPEGの画像を選択してください。 | This picture cannot be used. Choose a PNG or JPEG picture up to 64 MB. |
 | `stream.parts.picture.storage` | 画像を保存または読み込みできませんでした。もう一度選択してください。 | The picture could not be saved or read. Choose it again. |
 | `stream.parts.hint` | 部品を選ぶと、ここで名前やデザインを変えられます。変えた内容は、登録した部品にも保存されます。隠している部品は、目のボタンで表示してから選んでください。 | Select a part to change its name or design here. The changes are saved in the registered part too. Show a hidden part with the eye button before selecting it. |
-| `stream.parts.full` | 配信画面に出せる部品は16個までです。ほかの部品を出すには、使わない部品を外してください。 | There can be up to 16 parts on the stream screen. To show another, take off a part you do not use. |
+| `stream.parts.full` | 配信画面に出せる部品は32個までです。ほかの部品を出すには、使用しない部品を外してください。 | There can be up to 32 parts on the stream screen. To show another, take off a part you do not use. |
 | `stream.parts.name` | 名前 | Name |
 | `stream.parts.name.tip` | 重なり順の一覧に出る名前です。配信には映りません | Shown in the stacking order list. It is not on the stream |
 | `stream.parts.design` | デザイン | Design |
@@ -145,11 +145,11 @@
 | `stream.parts.color.reset.tip` | 背景、文字、アクセントの色と背景の濃さを、選んでいるデザインのものに戻します | Set the background, text, and accent colors and the background opacity back to the chosen design's |
 | `stream.parts.saved` | 登録した部品 | Registered parts |
 | `stream.parts.saved.add` | 出す | Show |
-| `stream.parts.saved.add.tip` | 配信画面に出します。前に置いた場所に出ます | Puts it on the stream screen, where it was last |
-| `stream.parts.saved.add-failed` | 登録した部品を出せませんでした。もう一度お試しください。 | The registered part could not be shown. Try again. |
+| `stream.parts.saved.add.tip` | 配信画面に表示します | Shows it on the stream screen |
+| `stream.parts.saved.add-failed` | 登録した部品の表示に失敗しました。もう一度お試しください。 | The registered part could not be shown. Try again. |
 | `stream.parts.saved.delete` | 削除 | Delete |
 | `stream.parts.saved.delete.title` | 登録した部品を削除しますか？ | Delete this registered part? |
 | `stream.parts.saved.delete.body` | 「{name}」の登録を削除します。配信画面に出ているものも消え、元に戻せません。 | "{name}" is deleted from the registered parts and from the stream screen. This cannot be undone. |
-| `stream.parts.saved.delete-failed` | 登録した部品を削除できませんでした。もう一度お試しください。 | The registered part could not be deleted. Try again. |
+| `stream.parts.saved.delete-failed` | 登録した部品の削除に失敗しました。もう一度お試しください。 | The registered part could not be deleted. Try again. |
 | `stream.parts.remove` | 配信画面から外す | Take off the stream screen |
 | `stream.parts.remove.tip` | 登録は残ります。「登録した部品」から、もう一度出せます | It stays registered. You can show it again from Registered parts |

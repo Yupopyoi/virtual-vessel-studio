@@ -44,7 +44,7 @@ Status: built up to step 2 of chapter 11. The design editor (chapter 7) and the 
 | `picture` | A picture part's copy, by its file name (3.3) |
 | `saved` | The id of its registration (3.6) |
 
-- There can be up to 16 parts, as each has a render target of its own. The kind cannot change later.
+- There can be up to 32 parts, as each has a render target of its own. The kind cannot change later.
 - A new part goes in front of everything else, the avatar too, at its own size (pixels on a stream 1920 wide): a clock top left, the elapsed time top right, a telop bottom center, a picture in the middle of the screen. What is larger than the screen is made to fit it in its shape. It goes a little aside when one of its kind is there already. When a change of design changes the shape, the top left corner and the width stay.
 
 ### 3.2 Design
@@ -152,7 +152,7 @@ A part is registered and then shown on the stream screen (the user's decision, 2
 
 - EditMode: insertions (unknown names, `{` in the text), date and weekday, elapsed time, limits, saving and loading, the built-in design when one is missing, a copy with the user's colors, copying, reading back, and deleting pictures, the files refused, registering a part, showing it in another project, a change reaching the registration and its other parts, and registering a part again whose registration is gone.
 - PlayMode: a part is drawn at its place in the stream's target, its background is transparent, and there is no LIVE while not streaming, the user's colors and a clear background, and no color at the edges of a picture's clear parts (read back from pixels).
-- Performance, measured with three parts at 1080p (2026-12-30, in the Editor, medians): a frame that does not draw takes 3.3 ms against about 3.0 ms with the panels taken away, one that draws 3.9 to 4.0 ms (at most 4.9 ms).
+- Performance, measured with three parts at 1080p (2026-12-30, in the Editor, medians): a frame that does not draw takes 3.3 ms against about 3.0 ms with the panels taken away, one that draws 3.9 to 4.0 ms (at most 4.9 ms). With more parts (clocks and telops, 960×540, in the Editor, 2026-12-30), the median frame takes 3.0 ms with none, 3.2 ms with 3, 3.7 ms with 16, and 4.4 ms with 32; the longest around a redraw of all 32 at once was 16.3 ms.
 
 ## 11. Order of Implementation
 
