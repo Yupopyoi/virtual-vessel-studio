@@ -27,6 +27,7 @@
 |---|---|---|
 | 配信プレビュー | Preview（`components.md` 3.17） | `IStreamPreviewSource`（Video）。画面の幅いっぱい（最大960px）に16:9で置く |
 | 配置編集 | Media Frame（3.19） | プレビューのOverlayに置く。映像は`IFrameSource`（Stage）。アバターの枠も含む：ゲーム画面と同じ操作で、アバターの位置と大きさを変える。Mouse WheelでPointerを中心に拡大・縮小する（Stage詳細設計7.2）。アバターも重なり順を変えられる。左右反転はできない |
+| 全部ロック | Button（3.1）。`LiveScreen.LockButton` | プレビューの情報のすぐ下。1回押すと、この画面からは、配信画面に出ているものを1つも動かせなくなる（4章）。もう一度押すと外れる。ロック中は鍵の閉じたアイコンと「ロックを解除」、Primaryで示す（色だけで示さない）。配置編集を出さないときは置かない（利用者の要望、2026-12-31） |
 | シーン | シーンごとのButton（3.1）。`SceneButtons` | プレビューの情報のすぐ下。押すと、配信の画面がそのシーンに変わる。今のシーンにはチェックの印を付ける。シーンが2つ以上あるときだけ出す。シーンは配信画面編集で作る（`stream-screen.md` 6章） |
 | 録画 | Status Chip（3.13）とButton（3.1）。`RecordControl` | プレビューのすぐ下。`IRecordingService`（Video）。状態ごとの表示、停止の確認、保存したファイルの表示は録画詳細設計18.1。録画がないときは出さない |
 | 配信 | Status Chip（3.13）とButton（3.1）。`StreamControl` | 録画の操作の下。`IStreamingService`（Streaming）。状態ごとの表示、開始と終了の確認は配信詳細設計18.1。配信がないときは出さない |
@@ -44,6 +45,7 @@
 | 取り込んでいる映像がない | プレビューは背景だけ。Layer Listでは各映像が「映像なし」 |
 | 映像を取り込み中 | 映像と枠を表示し、操作できる |
 | トラッキングが止まっている、またはない | 映っている部分は出さない |
+| 全部ロック中 | 「ロックを解除」のButton。操作の説明の代わりに「全部ロック中です。…」 |
 | 配信中 | 「LIVE」と経過時間と実際のビットレートと「■ 配信を終了」。開始と終了は確認の後。再接続中は警告の形と「再接続中」 |
 | 録画中 | 「● 録画中」と経過時間（0.25秒ごとに更新）と「■ 録画を停止」。停止はDangerの確認の後 |
 
@@ -53,6 +55,14 @@
 
 配置編集の操作は、UI基盤詳細設計9.3、9.4に従う。キーボードだけでも、Tabで枠を選び、矢印キーで動かせる。
 
+**全部ロック**（`FrameCanvas.EditingLocked`。利用者の要望と決定、2026-12-31）
+
+- 選択、移動、拡大縮小、切り抜き、右クリックMenu、ショートカット、重なり順の変更、元に戻すを受け付けない。押したときに選択を外す。
+- 重なり順の一覧の目のButton（表示と非表示）と、シーンの切り替えは使える。配信中に使う操作であり、置き場所は変わらないためである。
+- 1つずつのロック（`FrameLayout.Locked`）は変えない。外すと、元のロックの状態に戻る。
+- 効くのはライブ画面だけで、配信画面編集ではいつもどおり動かせる。
+- `ui-settings.json`の`livePlacementLocked`に保存し、次の起動でも続ける。アプリ全体で1つとする。
+
 Voice Labで声を作っている間に「配信を開始」か「録画を開始」を押すと、ふだんの確認の代わりに、作成を止めるかを尋ねる確認Dialogを出す（`live.voice-lab-busy.*`。方式設計14.26）。「作成を中止して配信を開始」（または録画）で作成を止めてから始め、「キャンセル」では始めずに作成を続ける。録画はふだんは確認なしで始まり、このときだけ尋ねる。
 
 ## 5. 文字列
@@ -61,6 +71,11 @@ Voice Labで声を作っている間に「配信を開始」か「録画を開�
 |---|---|---|
 | `live.layers` | パネルの重なり順 | Panel stacking order |
 | `live.hint` | 映像はドラッグで移動、角のドラッグで大きさを変えられます。右クリックでメニューを開きます。 | Drag a video to move it and drag its corners to resize it. Right-click for more. |
+| `live.lock`（下書き、校正待ち） | 全部ロック | Lock all |
+| `live.lock.tip`（下書き、校正待ち） | 配信画面に出ているものを、ライブ画面では動かせないようにします。配信画面編集では動かせます | Nothing on the stream can be moved from the live screen. The stream screen editor still moves it |
+| `live.unlock`（下書き、校正待ち） | ロックを解除 | Unlock |
+| `live.unlock.tip`（下書き、校正待ち） | ライブ画面で、配信画面に出ているものを動かせるようにします。1つずつのロックはそのまま残ります | Lets what is on the stream be moved from the live screen again. Locks set one by one stay |
+| `live.locked.hint`（下書き、校正待ち） | 全部ロック中です。動かすときは「ロックを解除」を押してください。 | Everything is locked. Press Unlock to move something. |
 | `live.limbs` | 映っている部分 | In view |
 | `live.limbs.left-arm.seen` | 左腕 | Left arm |
 | `live.limbs.left-arm.partly` | 左腕（手首が見えない） | Left arm (wrist not seen) |

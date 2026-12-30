@@ -16,6 +16,18 @@
     margin: 0 var(--vv-space-s) var(--vv-space-xs) 0;
 }
 
+.vv-live__lock {
+    flex-direction: row;
+    align-self: flex-start;
+    margin-top: var(--vv-space-m);
+}
+
+.vv-live__lock-icon {
+    width: 16px;
+    height: 16px;
+    margin-right: var(--vv-space-xs);
+}
+
 .vv-live__layers {
     margin-top: var(--vv-space-m);
 }

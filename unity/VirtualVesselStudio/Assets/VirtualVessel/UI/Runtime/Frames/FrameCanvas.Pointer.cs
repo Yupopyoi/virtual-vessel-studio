@@ -67,6 +67,11 @@ namespace VirtualVessel.UI.Frames
             }
 
             Focus();
+            if (_editingLocked)
+            {
+                return;
+            }
+
             CommitBursts();
             MediaFrame hit = PressTarget(evt.position, out bool onVideo, forMenu: evt.button == 1);
             if (evt.button == 1)
@@ -179,7 +184,7 @@ namespace VirtualVessel.UI.Frames
                     hit = onVideo ? null : hit;
                 }
 
-                CursorService.Set(FrameCanvasMath.CursorFor(handle, hit != null, hit != null && hit.Shown.Locked));
+                CursorService.Set(FrameCanvasMath.CursorFor(handle, hit != null, hit != null && (hit.Shown.Locked || _editingLocked)));
                 return;
             }
 
@@ -276,7 +281,8 @@ namespace VirtualVessel.UI.Frames
 
         private void OnWheel(WheelEvent evt)
         {
-            if (evt.target != this)
+            // Locked, the wheel scrolls the screen instead.
+            if (evt.target != this || _editingLocked)
             {
                 return;
             }

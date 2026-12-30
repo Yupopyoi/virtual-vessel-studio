@@ -749,7 +749,8 @@ A development tool that writes the real UI's screens to PNG for the visual revie
   "lastSetupPage": "video",
   "stageViewInvertX": false,
   "stageViewInvertY": false,
-  "noticeLevel": "all"
+  "noticeLevel": "all",
+  "livePlacementLocked": false
 }
 ```
 
@@ -765,6 +766,7 @@ A development tool that writes the real UI's screens to PNG for the visual revie
 | `lastScreen` | `live` | |
 | `lastSetupPage` | none (the first page) | The page last opened on the settings screen (`quick`, `video`, `audio`, `stage`, `output`, `app`, and for the avatar page its tab: `avatar-registration`, `avatar`, `mascot`; the former `motions` opens as `mascot`) |
 | `noticeLevel` | `all` | Which notices show (7.8.1): `all`, `warnings`, `errors`. An unknown value is `all`, with a Warning logged |
+| `livePlacementLocked` | `false` | Lock all on the live screen (`live.md` 4) |
 | `stageViewInvertX`, `stageViewInvertY` | false | Whether a drag in the stage view turns it the other way, left-right and up-down (UI `setup.md` 15.2). People find different directions natural (user's request, 2026-11-22) |
 
 - ProjectData's `ConfigFileStore` reads and writes the file (8.3).
@@ -919,6 +921,8 @@ flowchart LR
 | Bring forward / Send backward | Swaps places with the frame just in front (behind) |
 | Bring to front / Send to back | Moves it all the way to the front (back) |
 | Stop capture | Stops the video's capture (`IFrameSource.StopCapture`, as Stop on the setup screen does). Disabled for a video not captured and for a locked frame. Not undoable; capture starts again on the setup screen (the user's request, 2026-11-15) |
+
+An editor can also lock everything at once (`FrameCanvas.EditingLocked`; Lock all on the live screen, `live.md` 4). It is separate from each video's `Locked`, and works on top of it.
 
 Each menu item also shows a tooltip and its shortcut.
 

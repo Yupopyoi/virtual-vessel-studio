@@ -65,6 +65,7 @@ namespace VirtualVessel.UI.Frames
         private readonly FrameHistory _history = new FrameHistory();
         private MediaFrame _selected;
         private bool _cropMode;
+        private bool _editingLocked;
         private bool _spaceDown;
         private Gesture _gesture;
         private Burst _nudge;
@@ -184,6 +185,31 @@ namespace VirtualVessel.UI.Frames
         /// <summary>Crop mode: handles cut the edges and dragging inside moves the window over the video (9.3).</summary>
         public bool CropMode => _cropMode;
 
+        /// <summary>
+        /// Takes no edits, on top of the lock each video has of its own, which stays as it is (UI foundation detailed
+        /// design 9.4). Nothing can be selected meanwhile; whether a video shows can still be changed.
+        /// </summary>
+        public bool EditingLocked
+        {
+            get => _editingLocked;
+            set
+            {
+                if (value == _editingLocked)
+                {
+                    return;
+                }
+
+                if (value)
+                {
+                    EndGesture(-1, commit: true);
+                    _menu?.Close();
+                    Select(null);
+                }
+
+                _editingLocked = value;
+            }
+        }
+
         public FrameHistory History => _history;
 
         /// <summary>The open frame menu, or null.</summary>
@@ -295,9 +321,9 @@ namespace VirtualVessel.UI.Frames
         public void Select(IFrameSource source)
         {
             MediaFrame frame = source == null ? null : _frames.Find(f => f.Source == source);
-            if (frame != null && !frame.IsVisible)
+            if (frame != null && (!frame.IsVisible || _editingLocked))
             {
-                // A hidden video cannot be selected; asking for it changes nothing.
+                // A hidden video cannot be selected, nor any while all are locked; asking for it changes nothing.
                 return;
             }
 

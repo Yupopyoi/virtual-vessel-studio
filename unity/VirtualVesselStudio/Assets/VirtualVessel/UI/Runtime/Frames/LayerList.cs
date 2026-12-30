@@ -168,7 +168,7 @@ namespace VirtualVessel.UI.Frames
             if (!_drag.Moving)
             {
                 // A locked video keeps its place, as the menu's order commands do.
-                if (Mathf.Abs(evt.position.y - _drag.StartY) < DragThreshold || _drag.Row.Frame.Shown.Locked)
+                if (Mathf.Abs(evt.position.y - _drag.StartY) < DragThreshold || _drag.Row.Frame.Shown.Locked || _canvas.EditingLocked)
                 {
                     return;
                 }
