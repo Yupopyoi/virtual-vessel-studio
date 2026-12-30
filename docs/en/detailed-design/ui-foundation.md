@@ -909,7 +909,7 @@ flowchart LR
 | Item | Contents |
 |---|---|
 | Flip horizontally | Toggles `FlipHorizontal` |
-| Lock | Toggles `Locked`. While locked, moving, resizing, and cropping are not accepted |
+| Lock | Toggles `Locked`. While locked, moving, resizing, and cropping are not accepted. A click or the wheel on a locked frame goes through to an unlocked frame behind it, if there is one (`FrameCanvasMath.PressedFrameAt`), so that what is behind a picture over the whole stream can be moved. A right-click opens the menu of the frontmost frame, which unlocks it |
 | Allow outside the screen | Toggles `AllowOutside` |
 | Fit to screen | Largest size that fits in the stream screen, keeping the aspect ratio |
 | Fill screen | Size that covers the stream screen, keeping the aspect ratio |

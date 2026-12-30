@@ -460,7 +460,7 @@
         "frame.flip": "左右反転",
         "frame.flip.tip": "映像を左右に反転します",
         "frame.lock": "ロック",
-        "frame.lock.tip": "移動、拡大縮小、切り抜きを受け付けなくします",
+        "frame.lock.tip": "移動、拡大縮小、切り抜きを受け付けなくします。ロック中は、後ろの映像をクリックして動かせます",
         "frame.allow-outside": "画面の外へのはみ出しを許可",
         "frame.allow-outside.tip": "配信画面の外まで動かせるようにします",
         "frame.crop-mode": "切り抜きモード",

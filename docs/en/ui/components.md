@@ -193,7 +193,7 @@ The frame for editing the placement of a video (game screen, second monitor, and
 - In crop mode, the outline and handles turn Secondary and the handles become bars along the edges. The whole video is shown faintly to indicate how far it can be uncropped.
 - Pointing at a handle changes the cursor to ↔ ↕ ⤡ ⤢. Inside the frame it becomes the move shape, and over a locked frame the not-allowed shape.
 - While operating, position and size (or zoom) are shown small above the frame.
-- A locked frame shows "Locked" and no handles.
+- A locked frame shows "Locked" and no handles. A left click selects the frame behind it, if there is one. A right-click can unlock it.
 
 ### 3.20 Layer List
 

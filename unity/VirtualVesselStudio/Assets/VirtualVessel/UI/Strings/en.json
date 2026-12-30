@@ -460,7 +460,7 @@
         "frame.flip": "Flip horizontally",
         "frame.flip.tip": "Mirrors the video left to right",
         "frame.lock": "Lock",
-        "frame.lock.tip": "Stops moving, resizing, and cropping",
+        "frame.lock.tip": "Stops moving, resizing, and cropping. While locked, videos behind it can be clicked and moved",
         "frame.allow-outside": "Allow going off screen",
         "frame.allow-outside.tip": "Lets the video move beyond the stream screen",
         "frame.crop-mode": "Crop mode",

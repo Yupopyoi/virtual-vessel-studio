@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using System.Globalization;
 using UnityEngine;
 using VirtualVessel.Core.Geometry;
@@ -131,6 +132,24 @@ namespace VirtualVessel.UI.Frames
             }
 
             return found;
+        }
+
+        /// <summary>
+        /// The index of the frame a press at the normalized point is for, or -1: the frontmost, but one that is locked
+        /// only when nothing else is there. A picture over the whole stream, once locked, leaves what is behind it free
+        /// to move.
+        /// </summary>
+        public static int PressedFrameAt(IReadOnlyList<FrameLayout> layouts, double x, double y)
+        {
+            int front = FrameAt(layouts, x, y);
+            if (front < 0 || !layouts[front].Locked)
+            {
+                return front;
+            }
+
+            List<int> free = Enumerable.Range(0, layouts.Count).Where(i => !layouts[i].Locked).ToList();
+            int found = FrameAt(free.ConvertAll(i => layouts[i]), x, y);
+            return found < 0 ? front : free[found];
         }
 
         /// <summary>

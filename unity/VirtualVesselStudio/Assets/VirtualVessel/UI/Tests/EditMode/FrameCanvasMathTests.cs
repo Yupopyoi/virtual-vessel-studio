@@ -66,6 +66,22 @@ namespace VirtualVessel.UI.Tests
         }
 
         [Test]
+        public void APress_GoesThroughALockedFrame_ToWhatIsBehind()
+        {
+            var layouts = new[]
+            {
+                new FrameLayout(NormalizedRect.Full, NormalizedRect.Full, locked: true, order: 9),
+                new FrameLayout(new NormalizedRect(0, 0, 0.5, 0.5), NormalizedRect.Full, order: 1),
+                new FrameLayout(new NormalizedRect(0, 0, 0.6, 0.6), NormalizedRect.Full, order: 2),
+            };
+
+            Assert.That(FrameCanvasMath.PressedFrameAt(layouts, 0.3, 0.3), Is.EqualTo(2), "The frontmost of those that can move.");
+            Assert.That(FrameCanvasMath.PressedFrameAt(layouts, 0.9, 0.9), Is.EqualTo(0), "Nothing behind: the locked one.");
+            Assert.That(FrameCanvasMath.PressedFrameAt(new[] { layouts[1] }, 0.9, 0.9), Is.EqualTo(-1));
+            Assert.That(FrameCanvasMath.FrameAt(layouts, 0.3, 0.3), Is.EqualTo(0));
+        }
+
+        [Test]
         public void FrontToBack_SortsByOrder_LaterFirstOnTies()
         {
             var layouts = new[]
