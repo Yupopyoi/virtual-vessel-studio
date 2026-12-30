@@ -2,7 +2,7 @@
 
 ## 1. 目的
 
-配信の映像に平面で置くもの（ゲーム画面、サブモニター、アバターの枠）を、大きなプレビューの上で並べる（方式設計11.16）。ナビゲーションの、ライブとセットアップの間に置く。組み立てるものが多く、設定の1ページには収まらないためである（利用者の決定、2026-12-30）。
+配信の映像に平面で置くもの（ゲーム画面、サブモニター、アバターの枠、配信用の部品）を、大きなプレビューの上で並べる（方式設計11.16）。ナビゲーションの、ライブとセットアップの間に置く。組み立てるものが多く、設定の1ページには収まらないためである（利用者の決定、2026-12-30）。
 
 ## 2. 構成
 
@@ -11,8 +11,9 @@
 │ ┌ 配信プレビュー（16:9） ─────┐ ┌ 重なり順 ─┐ │
 │ │  └ 配置編集（Overlay）      │ │ Layer List │ │
 │ └─────────────────────────────┘ └────────────┘ │
-│ [元に戻す] [やり直す]                          │
-│ 操作の説明                                     │
+│ [元に戻す] [やり直す]           ┌ 部品 ─────┐ │
+│ 操作の説明                      │ 追加、設定 │ │
+│                                 └────────────┘ │
 └────────────────────────────────────────────────┘
 ```
 
@@ -22,9 +23,10 @@
 | 元に戻す、やり直す | Button（3.1）2つ | プレビューの下。戻せる変更がないときは押せない。`Ctrl+Z`と`Ctrl+Y`でもできることをTooltipに示す |
 | 操作の説明 | 文 | ライブ画面と同じ（`live.hint`） |
 | 重なり順 | Layer List（3.20）をCardに入れる | 右の列。ライブ画面と同じで、目のButtonで表示と非表示を切り替える |
+| 配信用の部品 | Card。`StreamPartsCard` | 右の列、重なり順の下。部品の追加と、選んだ部品の設定（4章） |
 
 - 中身の幅は最大1520px。左の列は560px、右の列は300pxより狭くなるとき、右の列をプレビューの下へ回し、幅いっぱいに広げる。
-- 配信の映像か、置くものがないときは、一文`stream.editor.unavailable`だけを出す。
+- 配信の映像がないとき、または置くものも配信用の部品の機能もないときは、一文`stream.editor.unavailable`だけを出す。
 
 ## 3. 動作
 
@@ -32,7 +34,25 @@
 - 元に戻せるのは、この画面を開いている間の変更だけとする。ほかの画面へ移ると、記録を消す（UI基盤詳細設計9.3）。
 - 配信中も操作できる（方式設計11.9）。
 
-## 4. 文字列
+## 4. 配信用の部品
+
+時計、経過時間、テロップを配信に重ねる（方式設計11.17、配信用の部品詳細設計）。
+
+| 部分 | 部品 | 内容 |
+|---|---|---|
+| 追加 | Button（3.1）3つ | 時計、経過時間、テロップ。押すとすぐ配信の映像に出て、選んだ状態になる。16個あるときは押せず、理由の一文を出す |
+| 説明 | 文 | 部品があり、どれも選んでいないときだけ出す |
+| 名前 | Text Field（3.7） | 重なり順の一覧に出る。空なら種類の名前を出す |
+| 表示する文字 | Text Field（3.7）、複数行 | テロップのみ。入力するそばから配信に映る。500文字まで |
+| デザイン | Dropdown（3.6） | その種類のデザインだけを並べる |
+| 曜日の書き方 | Dropdown（3.6） | 時計のみ。追加したときの値は、アプリの言語に合わせる |
+| 削除 | Button（3.1）の危険 | 確認してから消す。元に戻せないため、配置の「元に戻す」の記録も消す |
+
+- 名前から削除までは、プレビューか重なり順の一覧で部品を選んでいるときだけ出す。
+- 置き場所、大きさ、重なり、表示と非表示は、ほかの映像と同じ操作で変える。部品は左右反転と切り抜きをしない。
+- 部品はライブ画面の配置編集にも出る。追加と設定はこの画面だけで行う。
+
+## 5. 文字列
 
 | Key | 日本語 | 英語 |
 |---|---|---|
@@ -46,3 +66,36 @@
 | `frame.no-video` | 映像なし | No video |
 | `frame.hide.tip` | 配信の映像から隠します。取り込みやトラッキングは続きます | Hide it from the stream video. Capture and tracking go on |
 | `frame.show.tip` | 配信の映像に表示します | Show it on the stream video |
+
+配信用の部品（下書き、校正待ち）：
+
+| Key | 日本語 | 英語 |
+|---|---|---|
+| `stage.part.clock` | 時計 | Clock |
+| `stage.part.elapsed` | 経過時間 | Elapsed time |
+| `stage.part.telop` | テロップ | Telop |
+| `stream.parts.title` | 配信用の部品 | Stream parts |
+| `stream.parts.add-clock` | 時計を追加 | Add clock |
+| `stream.parts.add-elapsed` | 経過時間を追加 | Add elapsed time |
+| `stream.parts.add-telop` | テロップを追加 | Add telop |
+| `stream.parts.hint` | 部品を選ぶと、ここで名前やデザインを変えられます。隠している部品は、目のボタンで表示してから選んでください。 | Select a part to change its name or design here. Show a hidden part with the eye button before selecting it. |
+| `stream.parts.full` | 部品は16個まで置けます。追加するには、使わない部品を削除してください。 | There can be up to 16 parts. To add one, delete a part you do not use. |
+| `stream.parts.name` | 名前 | Name |
+| `stream.parts.name.tip` | 重なり順の一覧に出る名前です。配信には映りません | Shown in the stacking order list. It is not on the stream |
+| `stream.parts.design` | デザイン | Design |
+| `stream.parts.design.builtin-clock-dark` | ダーク | Dark |
+| `stream.parts.design.builtin-clock-light` | ライト | Light |
+| `stream.parts.design.builtin-elapsed-dark` | ダーク | Dark |
+| `stream.parts.design.builtin-elapsed-light` | ライト | Light |
+| `stream.parts.design.builtin-telop-dark` | ダーク | Dark |
+| `stream.parts.design.builtin-telop-light` | ライト | Light |
+| `stream.parts.text` | 表示する文字 | Text to show |
+| `stream.parts.text.tip` | 入力した文字は、すぐに配信へ映ります。長い文字は、枠に収まるように小さくなります | What you type is on the stream at once. Long text gets smaller to fit its box |
+| `stream.parts.text.sample` | ここに文字を入力 | Type your text here |
+| `stream.parts.weekday` | 曜日の書き方 | Day of the week |
+| `stream.parts.weekday.ja` | 日本語（木） | Japanese (木) |
+| `stream.parts.weekday.en` | 英語（Thu） | English (Thu) |
+| `stream.parts.remove` | この部品を削除 | Delete this part |
+| `stream.parts.remove.title` | 部品を削除しますか？ | Delete this part? |
+| `stream.parts.remove.body` | 部品が配信画面から消えます。名前や文字の設定も消え、元に戻せません。 | The part disappears from the stream screen. Its name and text are deleted too, and this cannot be undone. |
+| `stream.parts.remove.confirm` | 削除 | Delete |

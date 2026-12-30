@@ -452,6 +452,9 @@ Assets/VirtualVessel/Stage/
 ├─ Runtime/                          VirtualVessel.Stage
 │  ├─ StageService.cs
 │  ├─ CaptureScreen.cs
+│  ├─ StreamQuad.cs                  板と材質（CaptureScreenと部品が使う）
+│  ├─ Parts/                         配信用の部品（配信用の部品詳細設計）
+│  ├─ Resources/StreamParts/         部品のデザイン、書体とPanelの参照
 │  ├─ StageSettings.cs               StageSettings, ScreenSettings, LightSettings
 │  ├─ StageLightRig.cs               StageLightPlacement, StageLightRig（7.3）
 │  ├─ StageView.cs                   StageView, StageViewMath, IStageViewItem, LightViewItem（7.4）

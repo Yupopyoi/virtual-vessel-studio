@@ -27,18 +27,18 @@ namespace VirtualVessel.UI.Screens
         public const string ToolbarClass = UssClass + "__toolbar";
         public const string HintClass = UssClass + "__hint";
 
-        /// <param name="services">The stream preview and Stage's videos to place; without them a line says so.</param>
+        /// <param name="services">The stream preview, Stage's videos to place, and the stream parts; without them a line says so.</param>
         public StreamScreenEditor(ScreenServices services)
         {
             services ??= new ScreenServices();
             AddToClassList(UssClass);
-            if (!StreamPlacement.CanEdit(services.StreamPreview, services.FrameSources))
+            if (!StreamPlacement.CanEdit(services.StreamPreview, services.FrameSources, services.StreamParts))
             {
                 Add(Ui.Text(StreamScreenStrings.Unavailable, PlaceholderScreen.NoteClass, "vv-text-body"));
                 return;
             }
 
-            Placement = new StreamPlacement(services.StreamPreview, services.FrameSources);
+            Placement = new StreamPlacement(services.StreamPreview, services.FrameSources, services.StreamParts);
             var main = new VisualElement();
             main.AddToClassList(MainClass);
             main.Add(Placement.Preview);
@@ -51,12 +51,21 @@ namespace VirtualVessel.UI.Screens
             Card layers = Ui.Card(LiveStrings.Layers);
             layers.Add(Placement.Layers);
             side.Add(layers);
+            if (services.StreamParts != null)
+            {
+                Parts = new StreamPartsCard(services.StreamParts, Placement.Canvas);
+                side.Add(Parts);
+            }
+
             Add(side);
             Placement.ClearSelectionOutside(this);
         }
 
         /// <summary>The placement editor; null when there is nothing to edit.</summary>
         public StreamPlacement Placement { get; }
+
+        /// <summary>The Card of the clock, elapsed time, and telops; null without them.</summary>
+        public StreamPartsCard Parts { get; }
 
         public ActionButton UndoButton { get; private set; }
 

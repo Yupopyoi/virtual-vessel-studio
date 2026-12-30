@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
 using UnityEngine;
@@ -216,6 +217,13 @@ namespace VirtualVessel.UI.Frames
             EndGesture(-1, commit: true);
             CommitBursts();
             IFrameSource selected = Selected;
+            List<IFrameSource> next = sources.ToList();
+            if (_frames.Exists(frame => !next.Contains(frame.Source)))
+            {
+                // A step may be about the one that is gone.
+                _history.Clear();
+            }
+
             foreach (MediaFrame frame in _frames)
             {
                 frame.RemoveFromHierarchy();
@@ -225,7 +233,7 @@ namespace VirtualVessel.UI.Frames
             _videos.Clear();
             _videoImages.Clear();
             _selected = null;
-            foreach (IFrameSource source in sources)
+            foreach (IFrameSource source in next)
             {
                 var frame = new MediaFrame(source);
                 frame.ShownChanged += () =>

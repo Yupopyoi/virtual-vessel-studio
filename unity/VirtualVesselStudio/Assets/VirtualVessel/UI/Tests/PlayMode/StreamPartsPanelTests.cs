@@ -1,0 +1,219 @@
+using System;
+using System.Collections;
+using System.Collections.Generic;
+using System.IO;
+using System.Linq;
+using NUnit.Framework;
+using UnityEngine;
+using UnityEngine.TestTools;
+using UnityEngine.UIElements;
+using VirtualVessel.Core.Geometry;
+using VirtualVessel.Core.State;
+using VirtualVessel.Core.Time;
+using VirtualVessel.ProjectData.Records;
+using VirtualVessel.Stage;
+using VirtualVessel.UI.Controls;
+using VirtualVessel.UI.Frames;
+using VirtualVessel.UI.Localization;
+using VirtualVessel.UI.Screens;
+
+namespace VirtualVessel.UI.Tests
+{
+    /// <summary>Adding and changing the parts on the stream screen (docs/&lt;lang&gt;/ui/screens/stream-screen.md 4).</summary>
+    public sealed class StreamPartsPanelTests
+    {
+        private string _directory;
+        private GameObject _host;
+        private UiRoot _root;
+        private FakeStreamParts _parts;
+
+        [UnitySetUp]
+        public IEnumerator SetUp()
+        {
+            _directory = Path.Combine(Path.GetTempPath(), "VirtualVesselTests", Guid.NewGuid().ToString("N"));
+            _parts = new FakeStreamParts();
+            _host = new GameObject(nameof(StreamPartsPanelTests));
+            _host.AddComponent<UIDocument>();
+            _root = _host.AddComponent<UiRoot>();
+            _root.SetAssets(UnityEditor.AssetDatabase.LoadAssetAtPath<UiAssets>("Assets/VirtualVessel/UI/UiAssets.asset"));
+            _root.Build(new UiRootContext(_directory, new StopwatchMonotonicClock(), new UtcSystemClock(), null, null, false, screens: new ScreenServices { StreamPreview = new LiveSetupPanelTests.BlankPreview(), StreamParts = _parts }));
+            _root.Settings.SetLanguage("ja");
+            _root.Shell.Open("live");
+            _root.Shell.Open("stream-screen");
+            yield return null;
+        }
+
+        [TearDown]
+        public void TearDown()
+        {
+            UnityEngine.Object.Destroy(_host);
+            if (Directory.Exists(_directory))
+            {
+                Directory.Delete(_directory, recursive: true);
+            }
+        }
+
+        private StreamScreenEditor Editor => (StreamScreenEditor)_root.Shell.Host.GetScreen("stream-screen");
+
+        private StreamPartsCard Card => Editor.Parts;
+
+        [UnityTest]
+        public IEnumerator AnAddedPart_IsSelected_AndShowsItsOwnSettings_OnBothScreens()
+        {
+            Assert.That(Shown(Card.NameInput), Is.False, "Nothing to set yet.");
+            Press(Card.AddTelop);
+            yield return null;
+
+            StreamPart telop = _parts.Parts.Value.Single();
+            Assert.That((telop.Kind, telop.Text), Is.EqualTo((StreamPartKind.Telop, "Ç±Ç±Ç…ï∂éöÇì¸óÕ")));
+            Assert.That(Editor.Placement.Canvas.Selected.Id, Is.EqualTo(telop.Id));
+            Assert.That((Shown(Card.NameInput), Shown(Card.TextInput), Shown(Card.WeekdayChoice)), Is.EqualTo((true, true, false)));
+            Assert.That(Card.TextInput.value, Is.EqualTo(telop.Text));
+            Assert.That(_root.Content.Q<LiveScreen>().Canvas.Frames.Select(frame => frame.Source.Id), Is.EqualTo(new[] { telop.Id }));
+
+            Press(Card.AddClock);
+            yield return null;
+            Assert.That((Card.Selected.Kind, Card.Selected.Weekday), Is.EqualTo((StreamPartKind.Clock, PartWeekday.Japanese)));
+            Assert.That((Shown(Card.TextInput), Shown(Card.WeekdayChoice)), Is.EqualTo((false, true)));
+            Assert.That(Card.DesignChoice.Choices.Select(choice => choice.Id), Is.EqualTo(new[] { "builtin-clock-dark", "builtin-clock-light" }), "Its kind's designs only.");
+            Assert.That(Card.DesignChoice.value, Is.EqualTo("builtin-clock-dark"));
+
+            Editor.Placement.Canvas.Select(null);
+            yield return null;
+            Assert.That(Shown(Card.NameInput), Is.False);
+        }
+
+        [UnityTest]
+        public IEnumerator AChange_ReachesThePart_AndTypingIsLeftAlone()
+        {
+            Press(Card.AddTelop);
+            yield return null;
+            Card.NameInput.value = "Title ";
+            Card.TextInput.value = "Hello";
+            Card.DesignChoice.value = "builtin-telop-light";
+            StreamPart part = _parts.Parts.Value.Single();
+            Assert.That((part.Name, part.Text, part.DesignId), Is.EqualTo(("Title", "Hello", "builtin-telop-light")));
+            Assert.That(Card.NameInput.value, Is.EqualTo("Title "), "The space just typed stays, so the next word can follow.");
+
+            Press(Card.AddClock);
+            yield return null;
+            Card.WeekdayChoice.value = "en";
+            Assert.That(_parts.Parts.Value[1].Weekday, Is.EqualTo(PartWeekday.English));
+
+            Editor.Placement.Canvas.Select(_parts.Screens.Value[0]);
+            yield return null;
+            Assert.That((Card.NameInput.value, Card.TextInput.value), Is.EqualTo(("Title", "Hello")), "Each part its own.");
+        }
+
+        [UnityTest]
+        public IEnumerator Deleting_IsConfirmedFirst_AndForgetsTheUndo()
+        {
+            Press(Card.AddElapsed);
+            yield return null;
+            Editor.Placement.Canvas.Run(FrameAction.ToggleLock);
+            Editor.Placement.Canvas.Run(FrameAction.ToggleLock);
+            Assert.That(Editor.UndoButton.enabledSelf, Is.True);
+
+            Press(Card.RemoveButton);
+            yield return null;
+            Assert.That(_parts.Parts.Value.Count, Is.EqualTo(1), "Not before the answer.");
+            ActionButton confirm = _root.GetComponent<UIDocument>().rootVisualElement.Query<ActionButton>().Where(button => button.TextKey == StreamPartsStrings.RemoveConfirm).First();
+            Press(confirm);
+            yield return new WaitForSeconds(0.5f);
+            Assert.That(_parts.Parts.Value, Is.Empty);
+            Assert.That(Editor.Placement.Canvas.Frames, Is.Empty);
+            Assert.That(Editor.UndoButton.enabledSelf, Is.False, "What could be undone is gone.");
+        }
+
+        [UnityTest]
+        public IEnumerator AtTheLimit_NothingMoreCanBeAdded()
+        {
+            for (int i = 0; i < StreamPartRules.MaxParts; i++)
+            {
+                _parts.Add(new StreamPart(null, StreamPartKind.Clock));
+            }
+
+            yield return null;
+            Assert.That(new[] { Card.AddClock, Card.AddElapsed, Card.AddTelop }.Any(button => button.enabledSelf), Is.False);
+        }
+
+        [Test]
+        public void EveryDesignThatComesWithTheApp_HasAName()
+        {
+            string file = File.ReadAllText("Assets/VirtualVessel/UI/Strings/en.json");
+            TextAsset[] designs = Resources.LoadAll<TextAsset>("StreamParts/Designs");
+            Assert.That(designs.Length, Is.GreaterThan(2));
+            Assert.That(designs.Select(design => StreamPartsStrings.DesignName(design.name)).Where(key => !file.Contains("\"" + key + "\"")), Is.Empty);
+        }
+
+        private static bool Shown(VisualElement element)
+        {
+            for (VisualElement at = element; at != null; at = at.parent)
+            {
+                if (at.resolvedStyle.display == DisplayStyle.None)
+                {
+                    return false;
+                }
+            }
+
+            return true;
+        }
+
+        private static void Press(VisualElement target)
+        {
+            using NavigationSubmitEvent submit = NavigationSubmitEvent.GetPooled();
+            submit.target = target;
+            target.SendEvent(submit);
+        }
+    }
+
+    /// <summary>Parts kept in memory, with frames that hold their placement.</summary>
+    internal sealed class FakeStreamParts : IStreamParts
+    {
+        private readonly ObservableValue<IReadOnlyList<StreamPart>> _parts = new ObservableValue<IReadOnlyList<StreamPart>>(Array.Empty<StreamPart>());
+        private readonly ObservableValue<IReadOnlyList<IFrameSource>> _screens = new ObservableValue<IReadOnlyList<IFrameSource>>(Array.Empty<IFrameSource>());
+
+        public IReadOnlyObservable<IReadOnlyList<StreamPart>> Parts => _parts;
+
+        public IReadOnlyObservable<IReadOnlyList<IFrameSource>> Screens => _screens;
+
+        public IReadOnlyList<PartDesignInfo> Designs { get; } = new[]
+        {
+            new PartDesignInfo("builtin-clock-dark", StreamPartKind.Clock),
+            new PartDesignInfo("builtin-clock-light", StreamPartKind.Clock),
+            new PartDesignInfo("builtin-elapsed-dark", StreamPartKind.Elapsed),
+            new PartDesignInfo("builtin-telop-dark", StreamPartKind.Telop),
+            new PartDesignInfo("builtin-telop-light", StreamPartKind.Telop),
+        };
+
+        /// <summary>A clock and a telop, for screens that are only looked at.</summary>
+        public static FakeStreamParts Samples()
+        {
+            var parts = new FakeStreamParts();
+            parts.Add(new StreamPart(null, StreamPartKind.Clock));
+            parts.Add(new StreamPart(null, StreamPartKind.Telop, text: "ç°ì˙ÇÃÇ®ëËÅFéGíkÇµÇ»Ç™ÇÁÇ®äGÇ©Ç´"));
+            return parts;
+        }
+
+        public CrudResult<StreamPart> Add(StreamPart part)
+        {
+            StreamPart added = part.WithId("part-" + _parts.Value.Count);
+            _parts.Value = _parts.Value.Append(added).ToArray();
+            _screens.Value = _screens.Value.Append(new LiveSetupPanelTests.PlacedSource(added.Id, "stage.part." + StreamPartRules.KindId(part.Kind), new FrameLayout(new NormalizedRect(0.02, 0.02 + (0.2 * _screens.Value.Count), 0.25, 0.14), NormalizedRect.Full, order: 5 + _screens.Value.Count))).ToArray();
+            return CrudResult<StreamPart>.Success(added);
+        }
+
+        public CrudResult Update(StreamPart part)
+        {
+            _parts.Value = _parts.Value.Select(before => before.Id == part.Id ? StreamPartRules.Normalized(part) : before).ToArray();
+            return CrudResult.Success;
+        }
+
+        public CrudResult Remove(string id)
+        {
+            _parts.Value = _parts.Value.Where(part => part.Id != id).ToArray();
+            _screens.Value = _screens.Value.Where(screen => screen.Id != id).ToArray();
+            return CrudResult.Success;
+        }
+    }
+}

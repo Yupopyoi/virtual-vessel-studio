@@ -68,6 +68,35 @@
     color: var(--vv-color-text-2);
 }
 
+/* The stream parts (stream-screen.md 4) under the layer list, in the same column. */
+.vv-stream-parts {
+    margin-top: var(--vv-space-m);
+}
+
+.vv-stream-parts__add {
+    flex-direction: row;
+    flex-wrap: wrap;
+}
+
+.vv-stream-parts__add > .vv-button {
+    margin: 0 var(--vv-space-s) var(--vv-space-s) 0;
+}
+
+.vv-stream-parts__hint {
+    white-space: normal;
+    color: var(--vv-color-text-2);
+}
+
+.vv-stream-parts__settings > .vv-field,
+.vv-stream-parts__settings > .vv-select,
+.vv-stream-parts__settings > .vv-button {
+    margin-top: var(--vv-space-m);
+}
+
+.vv-stream-parts__settings > .vv-button {
+    align-self: flex-start;
+}
+
 /* The record control under the stream preview (live.md 3): the state chip and the button in one row. */
 .vv-record {
     margin-top: var(--vv-space-s);

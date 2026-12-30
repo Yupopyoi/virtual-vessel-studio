@@ -71,6 +71,7 @@ DataRoot/
 │     ├─ project.json       Project（下記）
 │     ├─ avatar-settings.json   使うアバターと表情の調整（Avatar詳細設計10章）
 │     ├─ stage-settings.json    配信画面の配置、ライト、背景（Stage詳細設計6.3）
+│     ├─ stream-parts.json      配信用の部品（配信用の部品詳細設計4章）
 │     └─ Backdrops/             背景に選んだ画像と動画の複製（Stage詳細設計7.5）
 └─ Profiles/
    ├─ Tracking/<ProfileId>.json   トラッキングの設定（Tracking詳細設計10章）

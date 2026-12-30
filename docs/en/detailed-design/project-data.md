@@ -71,6 +71,7 @@ DataRoot/
 │     ├─ project.json       the project (below)
 │     ├─ avatar-settings.json   the avatar in use and the face tuning (Avatar detailed design 10)
 │     ├─ stage-settings.json    the stream screen's layout, the lights, and the backdrop (Stage detailed design 6.3)
+│     ├─ stream-parts.json      the stream parts (stream parts detailed design 4)
 │     └─ Backdrops/             copies of the pictures and videos chosen for the backdrop (Stage detailed design 7.5)
 └─ Profiles/
    ├─ Tracking/<ProfileId>.json   the tracking settings (Tracking detailed design 10)

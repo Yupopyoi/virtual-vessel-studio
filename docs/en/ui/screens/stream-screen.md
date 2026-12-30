@@ -2,7 +2,7 @@
 
 ## 1. Purpose
 
-Arranges everything placed flat on the stream video (the game screen, the sub monitor, the avatar's frame) on a large preview (system design 11.16). It is between Live and Setup in the navigation: there is too much to build here for one page of the settings (user's decision, 2026-12-30).
+Arranges everything placed flat on the stream video (the game screen, the sub monitor, the avatar's frame, the stream parts) on a large preview (system design 11.16). It is between Live and Setup in the navigation: there is too much to build here for one page of the settings (user's decision, 2026-12-30).
 
 ## 2. Layout
 
@@ -11,8 +11,9 @@ Arranges everything placed flat on the stream video (the game screen, the sub mo
 │ ┌ Stream preview (16:9) ──────┐ ┌ Stacking ──┐ │
 │ │  └ placement editing        │ │ Layer List │ │
 │ └─────────────────────────────┘ └────────────┘ │
-│ [Undo] [Redo]                                  │
-│ How to operate it                              │
+│ [Undo] [Redo]                   ┌ Parts ────┐ │
+│ How to operate it               │ add, set   │ │
+│                                 └────────────┘ │
 └────────────────────────────────────────────────┘
 ```
 
@@ -22,9 +23,10 @@ Arranges everything placed flat on the stream video (the game screen, the sub mo
 | Undo, Redo | Two Buttons (3.1) | Under the preview. Disabled when there is nothing to take back. The Tooltip shows that `Ctrl+Z` and `Ctrl+Y` do the same |
 | How to operate it | Text | The same as on the live screen (`live.hint`) |
 | Stacking order | Layer List (3.20) in a Card | In the right column. The same as on the live screen; the eye Button shows or hides |
+| Stream parts | Card. `StreamPartsCard` | In the right column, under the stacking order. Adds parts and sets the selected one (chapter 4) |
 
 - The content is at most 1520px wide. When there is no room for 560px on the left and 300px on the right, the right column goes under the preview and takes the whole width.
-- Without the stream video or anything to place, only the line `stream.editor.unavailable` shows.
+- Without the stream video, or with neither anything to place nor the stream parts, only the line `stream.editor.unavailable` shows.
 
 ## 3. Behavior
 
@@ -32,7 +34,25 @@ Arranges everything placed flat on the stream video (the game screen, the sub mo
 - Only changes made while this screen is open can be undone. Going to another screen clears the history (UI foundation detailed design 9.3).
 - It works while streaming too (system design 11.9).
 
-## 4. Strings
+## 4. Stream Parts
+
+A clock, the elapsed time, and telops laid over the stream (system design 11.17, stream parts detailed design).
+
+| Part | Component | Content |
+|---|---|---|
+| Add | Three Buttons (3.1) | Clock, elapsed time, telop. The part is on the stream video at once, and selected. With 16 parts they are disabled and a line says why |
+| Explanation | Text | Only when there are parts and none is selected |
+| Name | Text Field (3.7) | Shown in the stacking order list. Empty shows the kind's name |
+| Text to show | Text Field (3.7), multiline | Telop only. On the stream as it is typed. Up to 500 characters |
+| Design | Dropdown (3.6) | Only the designs of the part's kind |
+| Day of the week | Dropdown (3.6) | Clock only. A new clock follows the application's language |
+| Delete | Danger Button (3.1) | After a confirmation. It cannot be undone, so the placement's undo steps are cleared too |
+
+- From the name to Delete, they show only while a part is selected, on the preview or in the stacking order list.
+- Position, size, stacking, and showing or hiding work as for the other videos. Parts are not flipped or cropped.
+- Parts are in the live screen's placement editing too. They are added and set only here.
+
+## 5. Strings
 
 | Key | Japanese | English |
 |---|---|---|
@@ -46,3 +66,36 @@ Arranges everything placed flat on the stream video (the game screen, the sub mo
 | `frame.no-video` | 映像なし | No video |
 | `frame.hide.tip` | 配信の映像から隠します。取り込みやトラッキングは続きます | Hide it from the stream video. Capture and tracking go on |
 | `frame.show.tip` | 配信の映像に表示します | Show it on the stream video |
+
+Stream parts (drafts, waiting for proofreading):
+
+| Key | Japanese | English |
+|---|---|---|
+| `stage.part.clock` | 時計 | Clock |
+| `stage.part.elapsed` | 経過時間 | Elapsed time |
+| `stage.part.telop` | テロップ | Telop |
+| `stream.parts.title` | 配信用の部品 | Stream parts |
+| `stream.parts.add-clock` | 時計を追加 | Add clock |
+| `stream.parts.add-elapsed` | 経過時間を追加 | Add elapsed time |
+| `stream.parts.add-telop` | テロップを追加 | Add telop |
+| `stream.parts.hint` | 部品を選ぶと、ここで名前やデザインを変えられます。隠している部品は、目のボタンで表示してから選んでください。 | Select a part to change its name or design here. Show a hidden part with the eye button before selecting it. |
+| `stream.parts.full` | 部品は16個まで置けます。追加するには、使わない部品を削除してください。 | There can be up to 16 parts. To add one, delete a part you do not use. |
+| `stream.parts.name` | 名前 | Name |
+| `stream.parts.name.tip` | 重なり順の一覧に出る名前です。配信には映りません | Shown in the stacking order list. It is not on the stream |
+| `stream.parts.design` | デザイン | Design |
+| `stream.parts.design.builtin-clock-dark` | ダーク | Dark |
+| `stream.parts.design.builtin-clock-light` | ライト | Light |
+| `stream.parts.design.builtin-elapsed-dark` | ダーク | Dark |
+| `stream.parts.design.builtin-elapsed-light` | ライト | Light |
+| `stream.parts.design.builtin-telop-dark` | ダーク | Dark |
+| `stream.parts.design.builtin-telop-light` | ライト | Light |
+| `stream.parts.text` | 表示する文字 | Text to show |
+| `stream.parts.text.tip` | 入力した文字は、すぐに配信へ映ります。長い文字は、枠に収まるように小さくなります | What you type is on the stream at once. Long text gets smaller to fit its box |
+| `stream.parts.text.sample` | ここに文字を入力 | Type your text here |
+| `stream.parts.weekday` | 曜日の書き方 | Day of the week |
+| `stream.parts.weekday.ja` | 日本語（木） | Japanese (木) |
+| `stream.parts.weekday.en` | 英語（Thu） | English (Thu) |
+| `stream.parts.remove` | この部品を削除 | Delete this part |
+| `stream.parts.remove.title` | 部品を削除しますか？ | Delete this part? |
+| `stream.parts.remove.body` | 部品が配信画面から消えます。名前や文字の設定も消え、元に戻せません。 | The part disappears from the stream screen. Its name and text are deleted too, and this cannot be undone. |
+| `stream.parts.remove.confirm` | 削除 | Delete |

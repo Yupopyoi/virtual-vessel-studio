@@ -1,7 +1,9 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using UnityEngine.UIElements;
 using VirtualVessel.Stage;
+using VirtualVessel.UI.Binding;
 using VirtualVessel.UI.Frames;
 using VirtualVessel.UI.Preview;
 using VirtualVessel.Video;
@@ -15,8 +17,9 @@ namespace VirtualVessel.UI.Screens
     public sealed class StreamPlacement
     {
         /// <param name="preview">The stream preview; null shows "no video" and no editor.</param>
-        /// <param name="frames">Stage's videos to place; none leaves out the editor.</param>
-        public StreamPlacement(IStreamPreviewSource preview, IReadOnlyList<IFrameSource> frames)
+        /// <param name="frames">Stage's videos to place.</param>
+        /// <param name="parts">The stream parts, which come and go; null for none. Without either there is no editor.</param>
+        public StreamPlacement(IStreamPreviewSource preview, IReadOnlyList<IFrameSource> frames, IStreamParts parts = null)
         {
             Preview = new StreamPreview();
             if (preview != null)
@@ -28,8 +31,18 @@ namespace VirtualVessel.UI.Screens
             // shape from its width. A size, so code rather than USS (UI foundation detailed design 9.9).
             Preview.RegisterCallback<GeometryChangedEvent>(evt => Preview.style.height = evt.newRect.width * 9f / 16f);
             Canvas = new FrameCanvas();
-            Canvas.SetSources(frames ?? Array.Empty<IFrameSource>());
-            if (CanEdit(preview, frames))
+            frames ??= Array.Empty<IFrameSource>();
+            Canvas.SetSources(frames);
+            if (parts != null)
+            {
+                PanelLifetime.WhileAttached(Canvas, _ =>
+                {
+                    Canvas.SetSources(frames.Concat(parts.Screens.Value));
+                    return parts.Screens.Subscribe(screens => Canvas.SetSources(frames.Concat(screens)));
+                });
+            }
+
+            if (CanEdit(preview, frames, parts))
             {
                 Preview.Overlay.Add(Canvas);
             }
@@ -44,9 +57,9 @@ namespace VirtualVessel.UI.Screens
         public LayerList Layers { get; }
 
         /// <summary>Whether there is a stream to see and something to place on it. Pure.</summary>
-        public static bool CanEdit(IStreamPreviewSource preview, IReadOnlyList<IFrameSource> frames)
+        public static bool CanEdit(IStreamPreviewSource preview, IReadOnlyList<IFrameSource> frames, IStreamParts parts)
         {
-            return preview != null && frames != null && frames.Count > 0;
+            return preview != null && ((frames != null && frames.Count > 0) || parts != null);
         }
 
         /// <summary>

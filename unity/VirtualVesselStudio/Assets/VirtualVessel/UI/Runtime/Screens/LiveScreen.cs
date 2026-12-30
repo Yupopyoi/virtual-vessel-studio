@@ -39,7 +39,7 @@ namespace VirtualVessel.UI.Screens
             services ??= new ScreenServices();
             ITrackingSource tracking = services.Tracking;
             AddToClassList(UssClass);
-            _placement = new StreamPlacement(services.StreamPreview, services.FrameSources);
+            _placement = new StreamPlacement(services.StreamPreview, services.FrameSources, services.StreamParts);
             Preview.AddToClassList(PreviewClass);
             Add(Preview);
 

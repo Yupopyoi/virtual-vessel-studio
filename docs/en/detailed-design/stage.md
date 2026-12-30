@@ -452,6 +452,9 @@ Assets/VirtualVessel/Stage/
 ├─ Runtime/                          VirtualVessel.Stage
 │  ├─ StageService.cs
 │  ├─ CaptureScreen.cs
+│  ├─ StreamQuad.cs                  the quad and its material (CaptureScreen and the parts use it)
+│  ├─ Parts/                         the stream parts (stream parts detailed design)
+│  ├─ Resources/StreamParts/         the parts' designs, and references to their fonts and panel
 │  ├─ StageSettings.cs               StageSettings, ScreenSettings, LightSettings
 │  ├─ StageLightRig.cs               StageLightPlacement, StageLightRig (7.3)
 │  ├─ StageView.cs                   StageView, StageViewMath, IStageViewItem, LightViewItem (7.4)

@@ -4,17 +4,19 @@
 
 Designs the parts laid over the stream video (clock and date, elapsed time, telop) and their designs (system design 11.17). Editing where they go is in Stage detailed design 7.6 and UI `stream-screen.md`.
 
-Status: design only. Built in the following order, each on its own branch (chapter 11).
+Status: built up to step 2 of chapter 11. The design editor (chapter 7) and the user's own designs are step 3.
 
 ## 2. Responsibilities and Boundaries
 
 | Component | Module | Role |
 |---|---|---|
 | `StreamPartService` | Stage | The list of parts, saving, and when to draw. Offers an `IFrameSource` per part, which joins the placement editor |
-| `PartDesign`, `PartElement` | Stage | A design's data (boxes, texts, lines) |
+| `StreamPartScreen` | Stage | One part's `IFrameSource`: its quad (`StreamQuad`, shared with the captured videos) and its drawing |
+| `PartDesign`, `PartElement` | Stage | A design's data (boxes, texts, lines). `PartDesignReader` reads it from JSON and checks the limits and ranges |
 | `PartContent` | Stage | Makes the strings from the inserted values (pure functions) |
 | `PartRenderer` | Stage | Builds UI Toolkit elements from a design and draws them into the part's target |
 | `StreamLiveState` | Stage | Whether the stream is live, and the elapsed time. Application makes it from Streaming's state and passes it |
+| `StreamPartInputs` | Stage | The clock and the `StreamLiveState` Application passes. Without them there are no parts, and the rest of Stage works as it does |
 | Adding parts, the design editor | UI | Uses only `IStreamParts`, the interface Stage owns |
 
 - Stage does not reference Streaming (system design 11.17). `IStreamingService.Elapsed` already has the elapsed time.
@@ -33,35 +35,42 @@ Status: design only. Built in the following order, each on its own branch (chapt
 | `text` | The telop's text (up to 500 characters) |
 | `weekday` | How the weekday is written: `ja` (木), `en` (Thu) |
 
+- There can be up to 16 parts, as each has a render target of its own. The kind cannot change later.
+- A new part goes in front of the other videos at its design's own size: a clock top left, the elapsed time top right, a telop bottom center, a little aside when one of its kind is there already. When a change of design changes the shape, the top left corner and the width stay.
+
 ### 3.2 Design
 
-A tree of nested elements. A design has at most 64 elements, 8 levels, and 256 KB of file; anything over is not loaded.
+A tree of nested elements. A design has at most 64 elements, 8 levels, and 256 KB of file. A design over these, or with a value out of range or unknown, is not used; it is not repaired. The JSON has `schemaVersion`, `kind`, `width` and `height` (pixels on a 1920×1080 stream), and `root` (the outermost element).
 
 | Element | Values |
 |---|---|
-| Box (`box`) | Direction, alignment, gap, padding, background color and opacity, border color and width, corner radius, child elements |
-| Text (`text`) | String (with insertions), font, size, weight, color, alignment |
+| Box (`box`) | Direction, alignment, gap, padding, whether it takes the room left (`grow`), background color and opacity, border color and width, corner radius, child elements |
+| Text (`text`) | String (with insertions), font, size, weight, color, alignment, `grow`, whether it wraps and gets smaller to fit its box (`fit`, down to 35%) |
 | Line (`line`) | Direction, length, thickness, color |
 
 - Every element has `showWhen` (`always`, `live`, `not-live`). The LIVE sign is a box with `live`.
-- There are five insertions: `{time}`, `{date}`, `{weekday}`, `{elapsed}`, `{text}`. An unknown one is shown as it is written.
+- There are six insertions: `{time}` (`9:05`), `{seconds}` (`07`), `{date}` (`12/31`), `{weekday}`, `{elapsed}`, `{text}`. An unknown one is shown as it is written.
 - A `{` in the user's text is not read as an insertion: values are inserted once only. Markup tags (rich text) are off as well.
-- A font is chosen by id. A design cannot point to outside files or URLs.
+- A font is chosen by id (`sans`, `mono`). A design cannot point to outside files or URLs.
 
 ## 4. Saving
 
-- Parts: `stream-parts.json` in the project's folder (with `schemaVersion`, `ConfigFileStore`).
+- Parts: `stream-parts.json` in the project's folder (with `schemaVersion`, `ConfigFileStore`). The parts are a list, not keyed by id: `ConfigFileStore` takes a field that is gone for an unknown one and writes it back, so a deleted part would return. Parts of an unknown kind and unknown fields are not shown but kept.
+- A deleted part's placement stays in `stage-settings.json` for the same reason. Ids are never used again, so it does no harm.
 - The user's designs: `PartDesigns/<designId>.json` in the same folder. One damaged file leaves the other designs usable.
-- Built-in designs: JSON of the same form shipped with the application. Their ids start with `builtin-` and cannot be overwritten.
+- Built-in designs: JSON of the same form shipped with the application (`Resources/StreamParts/Designs`), a dark and a light one for each kind. Their ids start with `builtin-` and cannot be overwritten.
 - A part whose design is missing shows with its kind's built-in design and keeps its `designId`. When the file is back, so is its look.
 - A file written by a newer version is not overwritten (CLAUDE.md 25).
 
 ## 5. Drawing
 
 - Each part has a `PanelSettings` with a transparent background and a `RenderTexture`, put on a quad of the `StreamScreens` layer (like the quads of Stage detailed design 6.2).
+- The drawing has its colors multiplied by their opacity, so a shader that lays it over as it is (`StreamPart`) is used. It tests the depth of the opaque videos and writes none.
 - The target's size is the design's size times its scale on the stream screen, so that text stays sharp when enlarged. While being resized it is not remade; it is remade once the size is confirmed. The long side is at most 2048 px.
 - A part is drawn again only when its strings differ from before: once a second for a clock design with seconds, once a minute for one without.
-- A hidden part is not drawn.
+- The panel stays while the part shows, and when only texts change, only they are replaced. Making the panel for each drawing took up to about 15 ms in that frame, leaving it about 5 ms (three parts, 1080p, about 3 ms for a frame that does not draw, 2026-12-30).
+- When the size changes, the part is drawn into a new target and its earlier picture shows until that is ready.
+- A hidden part is not drawn, and its panel is taken away.
 
 ## 6. Time and Elapsed Time
 
@@ -81,7 +90,7 @@ A tree of nested elements. A design has at most 64 elements, 8 levels, and 256 K
 |---|---|
 | `stream-parts.json` is damaged | Set aside, start empty, log a warning |
 | A design cannot be read or is over the limits | Not used; the built-in design shows instead. The stream does not stop |
-| The render target cannot be made | Only that part is not shown; its state holds the reason |
+| The render target cannot be made | That part keeps its earlier picture, and a warning is logged |
 
 ## 9. Security and Privacy
 
@@ -92,7 +101,7 @@ A tree of nested elements. A design has at most 64 elements, 8 levels, and 256 K
 
 - EditMode: insertions (unknown names, `{` in the text), date and weekday, elapsed time, limits, saving and loading, the built-in design when one is missing.
 - PlayMode: a part is drawn at its place in the stream's target, its background is transparent, and there is no LIVE while not streaming (read back from pixels).
-- Performance: with three parts, the time of frames that draw and frames that do not.
+- Performance, measured with three parts at 1080p (2026-12-30, in the Editor, medians): a frame that does not draw takes 3.3 ms against about 3.0 ms with the panels taken away, one that draws 3.9 to 4.0 ms (at most 4.9 ms).
 
 ## 11. Order of Implementation
 
