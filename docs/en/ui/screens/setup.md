@@ -525,8 +525,8 @@ Under the audio Card (chapter 11) on the Audio page are the BGM Card and the sou
 | `setup.clips.gain` | 音量 | Volume |
 | `setup.clips.add` | ファイルを追加… | Add a file… |
 | `setup.clips.samples` | サンプルを追加 | Add samples |
-| `setup.bgm.samples.help` | アプリに付いているBGMを追加します。配信や動画で自由に使えます。消したものだけを、もう一度追加します。 | Adds the BGM that comes with the app, free to use in streams and videos. Only the ones deleted are added again. |
-| `setup.se.samples.help` | アプリに付いている効果音を追加します。配信や動画で自由に使えます。消したものだけを、もう一度追加します。 | Adds the sound effects that come with the app, free to use in streams and videos. Only the ones deleted are added again. |
+| `setup.bgm.samples.help` | アプリに付いているBGMを追加します。配信や動画で自由に使えます。 | Adds the BGM that comes with the app, free to use in streams and videos. |
+| `setup.se.samples.help` | アプリに付いている効果音を追加します。配信や動画で自由に使えます。 | Adds the sound effects that come with the app, free to use in streams and videos. |
 | `setup.clips.rename` | 名前を変更 | Rename |
 | `setup.clips.save` | 保存 | Save |
 | `setup.clips.delete` | 削除 | Delete |
@@ -871,9 +871,9 @@ Strings (draft):
 | `setup.danger.part.motions` | おまかせモーション | Automatic motions |
 | `setup.danger.part.motions.help` | 追加したモーションです。アプリに付いているモーションは、次の起動でもう一度追加されます。 | The motions added. Those that come with the app are added again at the next start. |
 | `setup.danger.part.bgm` | BGM | BGM |
-| `setup.danger.part.bgm.help` | 登録したBGMです。アプリに付いているBGMは、「音声」のページの「サンプルを追加」でもう一度追加できます。 | The registered BGM. The BGM that comes with the app can be added again with Add samples on the Audio page. |
+| `setup.danger.part.bgm.help` | 登録したBGMです。アプリに付いているBGMは、「音声」のページの「サンプルを追加」で追加できます。 | The registered BGM. The BGM that comes with the app can be added with Add samples on the Audio page. |
 | `setup.danger.part.sound-effects` | 効果音 | Sound effects |
-| `setup.danger.part.sound-effects.help` | 登録した効果音とショートカットです。アプリに付いている効果音は、「音声」のページの「サンプルを追加」でもう一度追加できます。 | The registered sound effects and their shortcuts. Those that come with the app can be added again with Add samples on the Audio page. |
+| `setup.danger.part.sound-effects.help` | 登録した効果音とショートカットです。アプリに付いている効果音は、「音声」のページの「サンプルを追加」で追加できます。 | The registered sound effects and their shortcuts. Those that come with the app can be added with Add samples on the Audio page. |
 | `setup.danger.part.voices` | 声 | Voices |
 | `setup.danger.part.voices.help` | Voice Labで作成して登録した声です。 | The voices made and registered in Voice Lab. |
 | `setup.danger.part.voice-lab-records` | 声の作成の記録 | Voice-making records |
