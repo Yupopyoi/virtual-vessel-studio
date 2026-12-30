@@ -480,7 +480,7 @@ Stage ── flat video layer ──→ stream video (preview, stream, recording
 ```
 
 - Only Stage holds and saves the placements. The two screens edit the same placements with the same component and keep no saved state of their own.
-- There is one stacking order whatever the kind of thing placed. The avatar is always frontmost (10.23, Stage detailed design 7.2).
+- There is one stacking order whatever the kind of thing placed. The avatar is in it too, frontmost at first (Stage detailed design 7.2).
 - Each thing placed can be shown or hidden. Hidden means it is not on the stream video; its capture, or the avatar's motion, goes on. It is saved in the project like the placement.
 - Editing works while streaming too, and the flow of the stream video does not stop (11.9).
 

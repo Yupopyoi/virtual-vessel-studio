@@ -191,7 +191,7 @@ public interface IStageBackdrop   // From the main thread
 |---|---|---|
 | Game screen | The whole stream screen (0, 0, 1, 1) | 0 (back) |
 | Sub monitor | Top right (0.66, 0.04, 0.3, 0.3) | 1 |
-| Avatar | Middle, full height (7.2) | Always in front |
+| Avatar | Middle, full height (7.2) | In front (can be moved) |
 
 ---
 
@@ -220,7 +220,10 @@ The user's request (2026-11-18): put the avatar on the right of the screen and t
   - A perspective projection with a shifted center (off-center) puts the center of the part shown at the frame's center, and its height at the frame's height. The width follows the height and is never stretched.
 - The part shown is a fraction of the height, so models of different heights show the same part in the same frame (avatar detailed design chapter 17, "how models of different heights are framed").
 - The frame does not cut the avatar: hands and the like outside the frame are still drawn, as URP overlay cameras cannot limit where they draw. To hide the body below the waist, put the frame's bottom on the stream's bottom edge, or allow it outside and move it down.
-- The avatar is always drawn in front of the flat videos (Video detailed design 7.2). So its frame is always at the top of the stacking list and cannot be reordered (`IFrameSource.StaysInFront`); Stage keeps its `Order` at a fixed large value (`AvatarFrame.FrontOrder`). It cannot be flipped (`IFrameSource.CanFlip` is false). Locking and allowing outside work.
+- The avatar can be moved in the same stacking order as the videos (the user's report, 2026-12-30). A video with a larger `Order` than the avatar's is in front of it. Stage works out the avatar's depth from the `Order` of the videos that show (`ScreenPlacementMath.AvatarDepth`, a pure function) and passes it with `IStreamScreenLayer.SetAvatarDepth` (Video detailed design 7.2). It does so on each commit and every frame, because a capture starts and a part is deleted without a commit.
+- It starts in front of everything. In earlier versions it always was, with a saved `Order` of 1,000,000; that value is read as one more than any other (`StageService.AvatarLayoutFor`).
+- The frame is half as wide as it is high, about the width of an avatar with its arms lowered (`AvatarFramingMath.AroundAvatar`, `FrameWidthPerHeight`). As a square, its empty sides took the clicks meant for the videos beside it (the user's report, 2026-12-30). Only the frame's height and middle set how the avatar is shot, so it shows as before. A frame saved as a square is corrected when it is read.
+- It cannot be flipped (`IFrameSource.CanFlip` is false). Locking and allowing outside work.
 - Without a saved placement, it is close to how the avatar was shown before: the upper body in the middle. The part shown is (0.21, 0, 0.58, 0.58), and the frame is the stream's full height, centered ((0.219, 0, 0.5625, 1) at 16:9).
 - No crop (user's decision, 2026-11-30): the avatar's frame always holds the whole square (`Crop` is (0, 0, 1, 1); `IFrameSource.CanCrop` is false, so the editor has no crop mode for it). As the avatar is not cut by its frame, a crop only zoomed and shifted it, which the frame's size and place already do, and a crop kept from one avatar showed another avatar's different part. A layout saved with a crop becomes the frame of the whole square around the part it showed (`AvatarFramingMath.WholeSquare`), which shows the avatar as before; outside is allowed when the square reaches past the stream. The default is the old default converted the same way: the upper body fills the stream's height, and the frame hangs below the stream. The mouse wheel, which zooms a crop on other frames, changes the avatar frame's size around the pointer instead, so the avatar can be made smaller as well as larger (UI foundation detailed design 9.3).
   - The camera stands level with the middle of what the stream shows of the frame (the frame may reach past the stream's edges), not the middle of the whole square, so a close shot still looks straight at the face.

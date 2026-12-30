@@ -975,13 +975,11 @@ public interface IFrameSource
     Task CommitLayoutAsync(FrameLayout layout, CancellationToken cancellationToken);  // LayoutCommitted
     bool CanStopCapture => false;                      // whether its capture can be stopped (Del and the menu)
     void StopCapture() { }
-    bool StaysInFront => false;                        // always in front; its stacking order cannot change (the avatar frame, Stage detailed design 7.2)
     bool CanFlip => true;                              // whether it can be flipped
     bool CanCrop => true;                              // whether part of it can be cut out
 }
 ```
 
-- A `StaysInFront` frame stays at the top of the stacking list, and bringing forward, sending back, and dragging to reorder are not accepted for it. It is left out when the other frames' `Order` is renumbered. Stage keeps its `Order` frontmost, so hit testing needs no change.
 - A frame whose `CanFlip` is false cannot be flipped (the menu and `H`).
 - A frame whose `CanCrop` is false (the avatar's) has no crop mode: no mode switch, and crop mode and Reset Crop are unavailable (the menu, `C`, `R`, and double-click).
 
@@ -1048,6 +1046,7 @@ public interface IStreamPreviewSource
 - The video is clipped to the rounded screen, but `Overlay` is not, so placement handles can still be grabbed beyond the screen's edge.
 - In full screen, the screen moves to a layer at the top of the UI (the nearest `vv-root`) and moves back when leaving. The stream output is not affected (system design 14.23). `F` and `Esc` are handled on the screen, so they work in full screen too.
 - The placement editor gets `Esc` first. It steps back one layer at a time: the drag, crop mode, then the selection. Only when there is nothing left does `Esc` reach `StreamPreview`, which leaves full screen.
+- The frame rate, resolution, and bitrate are in `StreamPreview.Info`, not over the video; the screen that shows the preview puts it outside, right under it.
 - The number texts and the frame rate status (`PreviewMath.FrameRateText`, `FormatText`, `FrameRateStatus`) are pure functions. They contain only numbers and units, so they read the same in every language.
 
 ---

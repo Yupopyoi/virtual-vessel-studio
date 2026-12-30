@@ -14,7 +14,7 @@ namespace VirtualVessel.Video
         IStreamScreenLayer Screens { get; }
 
         /// <summary>
-        /// The Unity layer avatars must use: drawn by the Avatar Camera, in front of the flat videos
+        /// The Unity layer avatars must use: drawn by the Avatar Camera, among the flat videos
         /// (video detailed design 7.2). -1 before the video starts.
         /// </summary>
         int AvatarLayer { get; }
@@ -48,7 +48,7 @@ namespace VirtualVessel.Video
         public float Aspect { get; }
     }
 
-    /// <summary>The layer of videos placed flat on the stream screen, above the stage and below the avatar.</summary>
+    /// <summary>The layer of videos placed flat on the stream screen, above the stage, behind or in front of the avatar.</summary>
     public interface IStreamScreenLayer
     {
         /// <summary>
@@ -57,8 +57,14 @@ namespace VirtualVessel.Video
         /// </summary>
         Transform Root { get; }
 
-        /// <summary>The Unity layer children must use, so that only the screen camera draws them.</summary>
+        /// <summary>The Unity layer children must use, so that only the screen cameras draw them.</summary>
         int Layer { get; }
+
+        /// <summary>
+        /// Where the avatar stands among the children: those with a local z under <paramref name="z"/> are drawn in
+        /// front of it, the others behind. Null, as at the start, draws all of them behind (video detailed design 7.2).
+        /// </summary>
+        void SetAvatarDepth(float? z);
     }
 
     public readonly struct VideoSize

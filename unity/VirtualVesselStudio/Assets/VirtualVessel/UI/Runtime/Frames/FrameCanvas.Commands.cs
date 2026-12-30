@@ -24,7 +24,7 @@ namespace VirtualVessel.UI.Frames
                 return;
             }
 
-            if (!FrameCanvasMath.Supports(action, frame.Source.CanFlip, frame.Source.StaysInFront, frame.Source.CanCrop))
+            if (!FrameCanvasMath.Supports(action, frame.Source.CanFlip, frame.Source.CanCrop))
             {
                 return;
             }
@@ -157,7 +157,7 @@ namespace VirtualVessel.UI.Frames
         public void MoveInStack(IFrameSource source, int position)
         {
             MediaFrame frame = _frames.Find(f => f.Source == source);
-            if (frame == null || frame.Shown.Locked || source.StaysInFront)
+            if (frame == null || frame.Shown.Locked)
             {
                 return;
             }
@@ -182,9 +182,8 @@ namespace VirtualVessel.UI.Frames
             {
                 for (int i = 0; i < _frames.Count; i++)
                 {
-                    // A frame that stays in front keeps its order; the others are renumbered under it.
                     bool moved = _frames[i] == frame;
-                    if (moved == (pass == 0) && orders[i] != layouts[i].Order && !_frames[i].Source.StaysInFront)
+                    if (moved == (pass == 0) && orders[i] != layouts[i].Order)
                     {
                         edits.Add(new FrameEdit(_frames[i].Source, layouts[i], layouts[i].WithOrder(orders[i])));
                     }
@@ -238,7 +237,7 @@ namespace VirtualVessel.UI.Frames
 
             MenuEntry Stack(FrameAction action, StackMove move, string textKey, string tooltipKey, string shortcut)
             {
-                return Entry(action, textKey, tooltipKey, shortcut, possible: FrameCommands.CanRestack(position, count, move) && !_selected.Source.StaysInFront);
+                return Entry(action, textKey, tooltipKey, shortcut, possible: FrameCommands.CanRestack(position, count, move));
             }
 
             return new[]

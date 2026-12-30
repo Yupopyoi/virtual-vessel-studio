@@ -975,13 +975,11 @@ public interface IFrameSource
     Task CommitLayoutAsync(FrameLayout layout, CancellationToken cancellationToken);  // LayoutCommitted
     bool CanStopCapture => false;                      // 取り込みを止められるか（Delとメニュー）
     void StopCapture() { }
-    bool StaysInFront => false;                        // 常に一番手前。重なり順を変えられない（アバターの枠、Stage詳細設計7.2）
     bool CanFlip => true;                              // 左右反転できるか
     bool CanCrop => true;                              // 一部を切り抜けるか
 }
 ```
 
-- `StaysInFront`の枠は、重なり順の一覧で一番上に固定し、手前へ・奥へとドラッグでの並べ替えを受け付けない。ほかの枠の`Order`の振り直しにも入れない。`Order`はStageが一番手前の値に保つので、当たり判定は変えなくてよい。
 - `CanFlip`がfalseの枠では、左右反転（Menuと`H`）を使えない。
 - `CanCrop`がfalseの枠（アバターの枠）には、切り抜きのモードがない。モードの切り替えを出さず、切り抜きのモードと切り抜きを戻す操作（Menu、`C`、`R`、ダブルクリック）を使えない。
 
@@ -1048,6 +1046,7 @@ public interface IStreamPreviewSource
 - 映像は角丸の枠で切り取るが、`Overlay`は切り取らない。配置編集のハンドルが枠の外までつかめるようにするためである。
 - 全画面表示では、映像の枠をUIの一番外側（最も近い`vv-root`）の層へ移し、終えたら元に戻す。配信出力には影響しない（方式設計14.23）。`F`と`Esc`は映像の枠で受けるため、全画面中も効く。
 - `Esc`は配置編集が先に受け取る。ドラッグの取り消し、切り抜きモードの終了、選択の解除の順に1段ずつ戻り、どれもないときだけ`StreamPreview`へ渡り、全画面を終える。
+- フレームレート、解像度、ビットレートは、映像に重ねず`StreamPreview.Info`にまとめ、プレビューを置く画面がその外（すぐ下）に置く。
 - 数値の文字とフレームレートの状態（`PreviewMath.FrameRateText`、`FormatText`、`FrameRateStatus`）は純粋関数で作る。数値と単位だけなので、言語によらず同じ表記とする。
 
 ---

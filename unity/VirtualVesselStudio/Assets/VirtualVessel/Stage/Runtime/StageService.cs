@@ -29,6 +29,9 @@ namespace VirtualVessel.Stage
         /// <summary>The shader of the quads, in a Resources folder so that builds include it.</summary>
         public const string ScreenShaderPath = "StreamScreen";
 
+        /// <summary>The avatar's order in files of version 0.4, where nothing could be in front of it.</summary>
+        internal const int AlwaysInFront = 1_000_000;
+
         private static readonly TimeSpan s_saveDelay = TimeSpan.FromSeconds(0.5);
 
         private readonly ICaptureSources _captures;
@@ -41,6 +44,7 @@ namespace VirtualVessel.Stage
         private readonly IReadOnlyObservable<float?> _avatarHeight;
         private readonly List<CaptureScreen> _screens = new List<CaptureScreen>();
         private readonly List<IFrameSource> _frames = new List<IFrameSource>();
+        private readonly List<int> _shownOrders = new List<int>();
         private AvatarFrame _avatarFrame;
         private readonly ObservableValue<StageLighting> _lighting = new ObservableValue<StageLighting>(StageLighting.Default);
         private StageSettings _settings = new StageSettings();
@@ -99,7 +103,7 @@ namespace VirtualVessel.Stage
         /// <summary>The clock, elapsed time, and telops over the stream (system design 11.17); null before the service starts and without them.</summary>
         public IStreamParts Parts => _parts;
 
-        int IPartPlacements.FrontOrder => _screens.Count == 0 ? 0 : _screens.Max(screen => screen.Layout.Value.Order);
+        int IPartPlacements.FrontOrder => _frames.Count == 0 ? 0 : _frames.Max(frame => frame.Layout.Value.Order);
 
         /// <summary>The backdrop's quad; for tests.</summary>
         internal GameObject BackdropObject => _backdrop?.Object;
@@ -122,10 +126,24 @@ namespace VirtualVessel.Stage
             return Saved(settings, screenId) ?? StageDefaults.For(screenId);
         }
 
-        /// <summary>The avatar frame's placement: the saved one when it can be used, else the default (7.2). Pure.</summary>
+        /// <summary>
+        /// The avatar frame's placement: the saved one when it can be used, else the default (7.2). It starts in front of
+        /// everything, as it always was before it could be stacked, when files got <see cref="AlwaysInFront"/>. Pure.
+        /// </summary>
         public static FrameLayout AvatarLayoutFor(StageSettings settings, double streamAspect)
         {
-            return Saved(settings, AvatarFrame.FrameId) ?? AvatarFramingMath.DefaultLayout(streamAspect);
+            FrameLayout? saved = Saved(settings, AvatarFrame.FrameId);
+            if (saved is FrameLayout layout && layout.Order < AlwaysInFront)
+            {
+                return layout;
+            }
+
+            int front = (settings?.Screens?.Keys ?? Enumerable.Empty<string>())
+                .Where(id => id != AvatarFrame.FrameId)
+                .Select(id => Saved(settings, id)?.Order ?? 0)
+                .Append(StageDefaults.FrontOrder)
+                .Max();
+            return (saved ?? AvatarFramingMath.DefaultLayout(streamAspect)).WithOrder(front + 1);
         }
 
         private static FrameLayout? Saved(StageSettings settings, string id)
@@ -178,6 +196,7 @@ namespace VirtualVessel.Stage
             _backdrop = new StageBackdrop(quad, shader, Path.GetDirectoryName(_store.FilePath), _settings.Backdrop, SaveBackdrop, _log);
             PruneTask = _backdrop.PruneAsync();
             _parts = CreateParts(quad);
+            PlaceAvatar();
             _tick = _frameLoop.Register(Tick);
             _log?.Information($"Stage started with {_screens.Count} stream screens{(_avatarFrame != null ? " and the avatar frame" : string.Empty)}; placements {loaded.Status} from {_store.FilePath}.");
             return Task.CompletedTask;
@@ -244,6 +263,7 @@ namespace VirtualVessel.Stage
         {
             _tick?.Dispose();
             _tick = null;
+            _output.Screens?.SetAvatarDepth(null);
             foreach (CaptureScreen screen in _screens)
             {
                 screen.Dispose();
@@ -295,6 +315,36 @@ namespace VirtualVessel.Stage
         {
             _saves.Tick();
             _parts?.Tick();
+
+            // Videos come and go without a commit, such as a capture that starts or a part that is deleted.
+            PlaceAvatar();
+        }
+
+        // Puts the avatar at its place among what shows on the flat layer (7.2).
+        private void PlaceAvatar()
+        {
+            if (_avatarFrame == null)
+            {
+                return;
+            }
+
+            _shownOrders.Clear();
+            AddShownOrders(_screens);
+            AddShownOrders(_parts?.Shown);
+            _output.Screens.SetAvatarDepth(_avatarFrame.Visible.Value ? ScreenPlacementMath.AvatarDepth(_avatarFrame.Layout.Value.Order, _shownOrders) : null);
+        }
+
+        // Every frame, so into a list that is kept.
+        private void AddShownOrders<T>(IReadOnlyList<T> frames)
+            where T : IFrameSource
+        {
+            for (int i = 0; i < (frames?.Count ?? 0); i++)
+            {
+                if (frames[i].Visible.Value)
+                {
+                    _shownOrders.Add(frames[i].Layout.Value.Order);
+                }
+            }
         }
 
         private void SaveBackdrop(BackdropSettings backdrop)
@@ -312,6 +362,9 @@ namespace VirtualVessel.Stage
             next.Screens[screen.Id] = ScreenSettings.From(screen.Layout.Value);
             _settings = next;
             _saves.Changed(next.Clone());
+
+            // At once, not at the next tick: the stream would show one frame in neither order.
+            PlaceAvatar();
         }
     }
 }

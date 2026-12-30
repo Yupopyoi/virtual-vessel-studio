@@ -35,7 +35,7 @@ namespace VirtualVessel.Stage
         /// <summary>The saved placement of an id; null without a usable one.</summary>
         FrameLayout? Saved(string id);
 
-        /// <summary>The frontmost order among the videos that are not parts, except the avatar's frame.</summary>
+        /// <summary>The frontmost order among the videos that are not parts and the avatar.</summary>
         int FrontOrder { get; }
 
         void Save(IFrameSource screen);

@@ -300,10 +300,10 @@ namespace VirtualVessel.UI.Frames
         }
 
         /// <summary>
-        /// Whether a frame takes <paramref name="action"/>: one that cannot flip refuses flipping, and one that stays in
-        /// front refuses changes to the stacking order (UI foundation detailed design 9.8). Pure.
+        /// Whether a frame takes <paramref name="action"/>: one that cannot flip refuses flipping, and one that cannot be
+        /// cropped refuses crop mode (UI foundation detailed design 9.8). Pure.
         /// </summary>
-        public static bool Supports(FrameAction action, bool canFlip, bool staysInFront, bool canCrop = true)
+        public static bool Supports(FrameAction action, bool canFlip, bool canCrop)
         {
             switch (action)
             {
@@ -312,11 +312,6 @@ namespace VirtualVessel.UI.Frames
                 case FrameAction.ToggleCropMode:
                 case FrameAction.ResetCrop:
                     return canCrop;
-                case FrameAction.BringForward:
-                case FrameAction.SendBackward:
-                case FrameAction.BringToFront:
-                case FrameAction.SendToBack:
-                    return !staysInFront;
                 default:
                     return true;
             }

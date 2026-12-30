@@ -18,17 +18,14 @@ namespace VirtualVessel.UI.Tests
         }
 
         [Test]
-        public void AFrameThatStaysInFront_RefusesRestacking_AndOneThatCannotFlip_RefusesFlipping()
+        public void AFrame_RefusesOnlyWhatItCannotDo()
         {
-            Assert.That(FrameCanvasMath.Supports(FrameAction.BringForward, canFlip: true, staysInFront: true), Is.False);
-            Assert.That(FrameCanvasMath.Supports(FrameAction.SendToBack, canFlip: true, staysInFront: true), Is.False);
-            Assert.That(FrameCanvasMath.Supports(FrameAction.Center, canFlip: true, staysInFront: true), Is.True);
-            Assert.That(FrameCanvasMath.Supports(FrameAction.ToggleFlip, canFlip: false, staysInFront: false), Is.False);
-            Assert.That(FrameCanvasMath.Supports(FrameAction.ToggleFlip, canFlip: true, staysInFront: false), Is.True);
-            Assert.That(FrameCanvasMath.Supports(FrameAction.BringToFront, canFlip: true, staysInFront: false), Is.True);
-            Assert.That(FrameCanvasMath.Supports(FrameAction.ToggleCropMode, canFlip: true, staysInFront: true, canCrop: false), Is.False, "The avatar's frame has no crop.");
-            Assert.That(FrameCanvasMath.Supports(FrameAction.ResetCrop, canFlip: true, staysInFront: true, canCrop: false), Is.False);
-            Assert.That(FrameCanvasMath.Supports(FrameAction.ToggleCropMode, canFlip: true, staysInFront: false), Is.True);
+            Assert.That(FrameCanvasMath.Supports(FrameAction.ToggleFlip, canFlip: false, canCrop: true), Is.False);
+            Assert.That(FrameCanvasMath.Supports(FrameAction.ToggleFlip, canFlip: true, canCrop: false), Is.True);
+            Assert.That(FrameCanvasMath.Supports(FrameAction.ToggleCropMode, canFlip: true, canCrop: false), Is.False, "The avatar's frame has no crop.");
+            Assert.That(FrameCanvasMath.Supports(FrameAction.ResetCrop, canFlip: true, canCrop: false), Is.False);
+            Assert.That(FrameCanvasMath.Supports(FrameAction.ToggleCropMode, canFlip: false, canCrop: true), Is.True);
+            Assert.That(FrameCanvasMath.Supports(FrameAction.SendToBack, canFlip: false, canCrop: false), Is.True, "Everything can be stacked, the avatar too.");
         }
 
         // A frame at 25%–75% × 25%–75% of a 400 × 200 px stream area: corners at (100, 50) and (300, 150).

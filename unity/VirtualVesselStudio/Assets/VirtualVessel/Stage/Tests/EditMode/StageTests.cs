@@ -17,6 +17,17 @@ namespace VirtualVessel.Stage.Tests
 {
     public sealed class ScreenPlacementMathTests
     {
+        [Test]
+        public void AvatarDepth_IsBetweenItsOrderAndTheNext_AndNullWithNothingInFront()
+        {
+            Assert.That(ScreenPlacementMath.AvatarDepth(3, new[] { 0, 1, 3 }), Is.Null);
+            Assert.That(ScreenPlacementMath.AvatarDepth(3, new int[0]), Is.Null);
+
+            float depth = ScreenPlacementMath.AvatarDepth(1, new[] { 0, 2 }).Value;
+            Assert.That(depth, Is.LessThan(ScreenPlacementMath.Quad(NormalizedRect.Full, 0).Position.z), "In front of the one behind.");
+            Assert.That(depth, Is.GreaterThan(ScreenPlacementMath.Quad(NormalizedRect.Full, 2).Position.z), "Behind the one in front.");
+        }
+
         [TestCase(CaptureSourceKind.GameCapture, true)]
         [TestCase(CaptureSourceKind.SubScreenCapture, true)]
         [TestCase(CaptureSourceKind.Camera, false)]
@@ -557,6 +568,13 @@ namespace VirtualVessel.Stage.Tests
         public int Layer { get; }
 
         public int AvatarLayer => 0;
+
+        public float? AvatarDepth { get; private set; }
+
+        public void SetAvatarDepth(float? z)
+        {
+            AvatarDepth = z;
+        }
 
         public StreamCameraPose? Camera { get; set; }
     }

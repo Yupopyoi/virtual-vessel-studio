@@ -106,6 +106,62 @@ namespace VirtualVessel.Video.Tests
             Assert.That((corner.r, corner.g, corner.b), Is.EqualTo(((byte)0, (byte)255, (byte)0)), "The flat video behind it.");
         }
 
+        [UnityTest]
+        public IEnumerator FlatVideos_AreDrawnBehindOrInFrontOfTheAvatar_ByTheirDepth()
+        {
+            // Two flat videos over the whole screen, and a blue quad where an avatar would stand.
+            GameObject yellow = Screen(new Color(1f, 1f, 0f), 0f);
+            GameObject green = Screen(Color.green, -0.002f);
+            Transform camera = _cameraObject.transform;
+            GameObject avatar = Quad(_video.AvatarLayer, Color.blue);
+            avatar.transform.SetPositionAndRotation(camera.position + (camera.forward * 2f), camera.rotation);
+            avatar.transform.localScale = new Vector3(0.3f, 0.3f, 1f);
+            const int Center = (18 * 64) + 32;
+            const int Corner = (2 * 64) + 2;
+
+            yield return null;
+            yield return null;
+            Assert.That(_video.FrontScreenCamera.enabled, Is.False, "Nothing in front: nothing more to draw.");
+            Color32[] pixels = ReadBack((RenderTexture)_video.Video.Value);
+            Assert.That(Rgb(pixels[Center]), Is.EqualTo(((byte)0, (byte)0, (byte)255)), "The avatar over both.");
+            Assert.That(Rgb(pixels[Corner]), Is.EqualTo(((byte)0, (byte)255, (byte)0)));
+
+            _video.Screens.SetAvatarDepth(-0.0015f);
+            yield return null;
+            yield return null;
+            pixels = ReadBack((RenderTexture)_video.Video.Value);
+            Assert.That(Rgb(pixels[Center]), Is.EqualTo(((byte)0, (byte)255, (byte)0)), "The green one over the avatar.");
+
+            // Between the two: the one behind shows around the avatar once the one in front is gone.
+            green.SetActive(false);
+            yield return null;
+            yield return null;
+            pixels = ReadBack((RenderTexture)_video.Video.Value);
+            Assert.That(Rgb(pixels[Center]), Is.EqualTo(((byte)0, (byte)0, (byte)255)));
+            Assert.That(Rgb(pixels[Corner]), Is.EqualTo(((byte)255, (byte)255, (byte)0)));
+
+            green.SetActive(true);
+            _video.Screens.SetAvatarDepth(null);
+            yield return null;
+            yield return null;
+            pixels = ReadBack((RenderTexture)_video.Video.Value);
+            Assert.That(Rgb(pixels[Center]), Is.EqualTo(((byte)0, (byte)0, (byte)255)), "Behind again.");
+            Assert.That(yellow.activeSelf, Is.True);
+        }
+
+        private GameObject Screen(Color color, float depth)
+        {
+            GameObject screen = Quad(_video.Screens.Layer, color);
+            screen.transform.SetParent(_video.Screens.Root, false);
+            screen.transform.localPosition = new Vector3(0.5f, 0.5f, depth);
+            return screen;
+        }
+
+        private static (byte, byte, byte) Rgb(Color32 color)
+        {
+            return (color.r, color.g, color.b);
+        }
+
         [Test]
         public void TheMainCamera_StartsWhereTheSettingsSay_AndTheAvatarCameraMatchesIt()
         {
@@ -219,6 +275,7 @@ namespace VirtualVessel.Video.Tests
             Assert.That((camera.cullingMask & (1 << _video.Screens.Layer)) != 0, Is.True, "The culling mask is given back.");
             Assert.That(camera.transform.position, Is.EqualTo(new Vector3(5f, 5f, 5f)), "The position is given back.");
             Assert.That(_video.AvatarCamera, Is.Null, "The avatar camera is removed.");
+            Assert.That(_video.FrontScreenCamera, Is.Null);
         }
 
         private GameObject Quad(int layer, Color color)

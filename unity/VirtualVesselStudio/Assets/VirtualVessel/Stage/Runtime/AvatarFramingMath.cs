@@ -21,6 +21,13 @@ namespace VirtualVessel.Stage
         public const double SourceAspect = 1.0;
 
         /// <summary>
+        /// The frame's width as a part of its height. Narrower than the square, about as wide as an avatar with its arms
+        /// lowered: the empty sides of the square took the presses meant for what is beside the avatar (the user's
+        /// report, 2026-12-30). The height and the middle set how the avatar is shot, so the width changes nothing else.
+        /// </summary>
+        public const double FrameWidthPerHeight = 0.5;
+
+        /// <summary>
         /// The part shown without a saved placement: the upper body, as the camera showed it before. The frame holds
         /// the whole square, placed so this part fills the stream's height (<see cref="DefaultLayout"/>).
         /// </summary>
@@ -87,13 +94,26 @@ namespace VirtualVessel.Stage
 
         /// <summary>
         /// The placement without a saved one: <see cref="DefaultCrop"/> the stream's full height, in the middle, close
-        /// to how the avatar was shown before the frame. The frame holds the whole square, so it reaches below the stream.
+        /// to how the avatar was shown before the frame. The frame holds the whole height, so it reaches below the stream.
+        /// In front of the videos' default places.
         /// </summary>
         public static FrameLayout DefaultLayout(double streamAspect)
         {
             double aspect = streamAspect > 0 ? streamAspect : 16.0 / 9.0;
             double width = Math.Min(1.0, DefaultCrop.Width / DefaultCrop.Height * SourceAspect / aspect);
-            return WholeSquare(new FrameLayout(new NormalizedRect((1 - width) / 2, 0, width, 1), DefaultCrop, order: AvatarFrame.FrontOrder));
+            return AroundAvatar(new FrameLayout(new NormalizedRect((1 - width) / 2, 0, width, 1), DefaultCrop, order: StageDefaults.FrontOrder + 1), aspect);
+        }
+
+        /// <summary>
+        /// <paramref name="layout"/> as the avatar's frame is kept: without a crop (<see cref="WholeSquare"/>), and as
+        /// wide as the avatar around the same middle, so the avatar shows exactly as before. Pure.
+        /// </summary>
+        public static FrameLayout AroundAvatar(FrameLayout layout, double streamAspect)
+        {
+            FrameLayout whole = WholeSquare(layout);
+            NormalizedRect square = whole.Placement;
+            double width = square.Height * FrameWidthPerHeight / streamAspect;
+            return whole.WithPlacement(new NormalizedRect(square.CenterX - (width / 2), square.Y, width, square.Height));
         }
 
         /// <summary>
