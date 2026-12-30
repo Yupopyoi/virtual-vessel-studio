@@ -25,6 +25,7 @@ namespace VirtualVessel.Stage
         private readonly Action<AvatarFrame> _committed;
         private readonly ObservableValue<FrameLayout> _layout;
         private readonly ObservableValue<bool> _visible = new ObservableValue<bool>(false);
+        private readonly ObservableValue<bool> _inUse = new ObservableValue<bool>(false);
         private readonly IReadOnlyObservable<string> _noName = new ObservableValue<string>(string.Empty);
         private readonly IDisposable _heightChanges;
 
@@ -48,6 +49,9 @@ namespace VirtualVessel.Stage
         public IReadOnlyObservable<string> DisplayName => _noName;
 
         public IReadOnlyObservable<bool> Visible => _visible;
+
+        /// <summary>While there is an avatar.</summary>
+        public IReadOnlyObservable<bool> InUse => _inUse;
 
         public double SourceAspect => AvatarFramingMath.SourceAspect;
 
@@ -99,6 +103,7 @@ namespace VirtualVessel.Stage
         private void Apply(FrameLayout layout)
         {
             AvatarFraming? framing = _height.Value is float height ? AvatarFramingMath.Framing(_spawn, height, layout, _streamAspect) : null;
+            _inUse.Value = framing != null;
             _visible.Value = framing != null && !layout.Hidden;
             _camera.SetFraming(framing);
             _camera.SetShown(!layout.Hidden);

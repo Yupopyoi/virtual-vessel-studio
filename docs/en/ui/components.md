@@ -197,7 +197,7 @@ The frame for editing the placement of a video (game screen, second monitor, and
 
 ### 3.20 Layer List
 
-- Lists the videos on the stream screen from front to back. The top is in front.
+- Lists the videos on the stream screen from front to back. The top is in front. What is not in use, such as a stopped capture, is left out.
 - A small "Top is in front" note sits above the list.
 - Each row shows "≡" to indicate it can be grabbed, a small picture of the video (thumbnail, 40 × 23px, Radius 4px), the name, and its state (hidden, no video, locked). The thumbnail makes it easy to match a row with the video on the preview; without the video it is plain (Surface 3).
 - At the right end of a row, an eye Icon Button (28px) shows or hides the video. Hidden is an eye struck through (told by shape). The same Button does both, and both can be undone. It works on a locked video too. A video that is not on the stream because there is none ("No video") is told apart by the text.

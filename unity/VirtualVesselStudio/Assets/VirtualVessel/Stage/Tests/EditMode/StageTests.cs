@@ -369,6 +369,21 @@ namespace VirtualVessel.Stage.Tests
         }
 
         [Test]
+        public void AScreen_IsInUse_UnlessItsCaptureIsStopped()
+        {
+            IFrameSource screen = _stage.Screens[0];
+            Assert.That(screen.InUse.Value, Is.False);
+            foreach (CaptureState state in new[] { CaptureState.Starting, CaptureState.Capturing, CaptureState.Unavailable, CaptureState.Error })
+            {
+                _game.CurrentState.Value = state;
+                Assert.That(screen.InUse.Value, Is.True, state.ToString());
+            }
+
+            _game.CurrentState.Value = CaptureState.Stopped;
+            Assert.That(screen.InUse.Value, Is.False);
+        }
+
+        [Test]
         public void AScreenHiddenByTheUser_StaysOffTheStream_WhileItsCaptureGoesOn()
         {
             var screen = (CaptureScreen)_stage.Screens[0];
@@ -471,7 +486,9 @@ namespace VirtualVessel.Stage.Tests
 
         public CaptureSourceKind Kind => CaptureSourceKind.GameCapture;
 
-        public IReadOnlyObservable<CaptureState> State { get; } = new ObservableValue<CaptureState>(CaptureState.Stopped);
+        public ObservableValue<CaptureState> CurrentState { get; } = new ObservableValue<CaptureState>(CaptureState.Stopped);
+
+        public IReadOnlyObservable<CaptureState> State => CurrentState;
 
         public IReadOnlyObservable<CaptureProblem> Problem { get; } = new ObservableValue<CaptureProblem>(CaptureProblem.None);
 

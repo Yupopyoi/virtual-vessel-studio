@@ -116,9 +116,9 @@ namespace VirtualVessel.UI.Frames
             }
 
             _menu?.Close();
-            int[] frontToBack = FrameCanvasMath.FrontToBack(ShownLayouts());
-            int position = Array.IndexOf(frontToBack, _frames.IndexOf(_selected));
-            _menu = PopupMenu.Show(this, panelPosition, MenuEntries(_selected.Shown, _cropMode, position, frontToBack.Length), () => Focus());
+            List<int> stack = FrameCommands.InUse(FrameCanvasMath.FrontToBack(ShownLayouts()), FramesInUse());
+            int position = stack.IndexOf(_frames.IndexOf(_selected));
+            _menu = PopupMenu.Show(this, panelPosition, MenuEntries(_selected.Shown, _cropMode, position, stack.Count), () => Focus());
         }
 
         /// <summary>The layout a command that changes one frame produces. Pure.</summary>
@@ -164,14 +164,19 @@ namespace VirtualVessel.UI.Frames
 
             CommitBursts();
             List<FrameLayout> layouts = ShownLayouts();
-            ApplyOrders(frame, layouts, FrameCommands.MoveTo(layouts, _frames.IndexOf(frame), position));
+            ApplyOrders(frame, layouts, FrameCommands.MoveTo(layouts, _frames.IndexOf(frame), position, FramesInUse()));
         }
 
         /// <summary>Changes the stacking order as one undoable step, which may renumber several frames.</summary>
         private void Restack(MediaFrame frame, StackMove move)
         {
             List<FrameLayout> layouts = ShownLayouts();
-            ApplyOrders(frame, layouts, FrameCommands.Restack(layouts, _frames.IndexOf(frame), move));
+            ApplyOrders(frame, layouts, FrameCommands.Restack(layouts, _frames.IndexOf(frame), move, FramesInUse()));
+        }
+
+        private List<bool> FramesInUse()
+        {
+            return _frames.ConvertAll(frame => frame.IsInUse);
         }
 
         private void ApplyOrders(MediaFrame frame, List<FrameLayout> layouts, int[] orders)

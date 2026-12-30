@@ -86,6 +86,19 @@ namespace VirtualVessel.UI.Frames
                     VisibleChanged?.Invoke();
                 }
             });
+
+            IsInUse = source.InUse?.Value ?? true;
+            if (source.InUse != null)
+            {
+                this.Bind(source.InUse, inUse =>
+                {
+                    if (inUse != IsInUse)
+                    {
+                        IsInUse = inUse;
+                        InUseChanged?.Invoke();
+                    }
+                });
+            }
         }
 
         public IFrameSource Source { get; }
@@ -107,6 +120,12 @@ namespace VirtualVessel.UI.Frames
 
         /// <summary>Whether the video is on the stream; a hidden frame is not drawn and cannot be grabbed.</summary>
         public bool IsVisible => _visible;
+
+        /// <summary>Whether there is anything to place (<see cref="IFrameSource.InUse"/>).</summary>
+        public bool IsInUse { get; private set; }
+
+        /// <summary>Raised when <see cref="IsInUse"/> changes.</summary>
+        public event Action InUseChanged;
 
         /// <summary>Raised when <see cref="IsVisible"/> changes.</summary>
         public event Action VisibleChanged;

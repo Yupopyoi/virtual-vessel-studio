@@ -189,6 +189,11 @@ namespace VirtualVessel.UI.Tests
             Assert.That(FrameCommands.MoveTo(layouts, 2, 1), Is.EqualTo(new[] { 0, 2, 1 }));
             Assert.That(FrameCommands.MoveTo(layouts, 1, 1), Is.EqualTo(new[] { 0, 1, 2 }), "Already there: unchanged.");
             Assert.That(FrameCommands.MoveTo(layouts, 2, 9), Is.EqualTo(new[] { 1, 2, 0 }), "Past the end: clamped to the back.");
+
+            var inUse = new[] { true, false, true };
+            Assert.That(FrameCommands.MoveTo(layouts, 0, 0, inUse), Is.EqualTo(new[] { 2, 1, 0 }), "What is not in use keeps its place and is not counted.");
+            Assert.That(FrameCommands.Restack(layouts, 0, StackMove.Forward, inUse), Is.EqualTo(new[] { 2, 1, 0 }), "One step passes the next one in the list.");
+            Assert.That(FrameCommands.Restack(layouts, 2, StackMove.Forward, inUse), Is.EqualTo(new[] { 0, 1, 2 }));
         }
 
         [Test]

@@ -26,6 +26,8 @@ namespace VirtualVessel.Stage
         private readonly Action<CaptureScreen> _committed;
         private readonly StreamQuad _quad;
         private readonly IDisposable _texture;
+        private readonly ObservableValue<bool> _inUse;
+        private readonly IDisposable _state;
 
         public CaptureScreen(IVideoCaptureSource source, FrameLayout layout, IStreamScreenLayer layer, Mesh mesh, Shader shader, Action<CaptureScreen> committed)
         {
@@ -37,6 +39,8 @@ namespace VirtualVessel.Stage
             Apply(layout);
             ShowVideo(source.Texture.Value);
             _texture = source.Texture.Subscribe(ShowVideo);
+            _inUse = new ObservableValue<bool>(CanStopCapture);
+            _state = source.State.Subscribe(_ => _inUse.Value = CanStopCapture);
         }
 
         public string Id => _source.Id;
@@ -59,6 +63,8 @@ namespace VirtualVessel.Stage
         public Texture Video => _source.Texture.Value;
 
         public IReadOnlyObservable<FrameLayout> Layout => _layout;
+
+        public IReadOnlyObservable<bool> InUse => _inUse;
 
         public bool CanStopCapture => _source.State.Value != CaptureState.Stopped;
 
@@ -99,6 +105,7 @@ namespace VirtualVessel.Stage
 
         public void Dispose()
         {
+            _state.Dispose();
             _texture.Dispose();
             _quad.Dispose();
         }

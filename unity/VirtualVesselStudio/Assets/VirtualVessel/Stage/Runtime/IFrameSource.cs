@@ -58,6 +58,13 @@ namespace VirtualVessel.Stage
         Task CommitLayoutAsync(FrameLayout layout, CancellationToken cancellationToken);
 
         /// <summary>
+        /// Whether there is anything to place: false for a capture that is stopped, which the layer list leaves out (the
+        /// user's request, 2026-12-30). A video that is hidden, or a capture still waiting for its device, is in use. Null
+        /// for one that always is.
+        /// </summary>
+        IReadOnlyObservable<bool> InUse => null;
+
+        /// <summary>
         /// Whether the video's capture runs, so the placement editor can stop it (Del and the menu; the user's request,
         /// 2026-11-15). False for a video that is not captured.
         /// </summary>

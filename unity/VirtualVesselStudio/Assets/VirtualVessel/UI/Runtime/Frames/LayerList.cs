@@ -12,7 +12,7 @@ using VirtualVessel.UI.Tooltips;
 namespace VirtualVessel.UI.Frames
 {
     /// <summary>
-    /// The videos on the stream screen from front (top) to back (components.md 3.20, UI foundation
+    /// The videos in use on the stream screen from front (top) to back (components.md 3.20, UI foundation
     /// detailed design 9.7). It shares the selection and the undo history with its
     /// <see cref="FrameCanvas"/>: clicking a row selects that video, and dragging a row, or Ctrl+Up and
     /// Ctrl+Down, changes the stacking order as one undoable step.
@@ -76,6 +76,7 @@ namespace VirtualVessel.UI.Frames
             {
                 frame.ShownChanged -= Refresh;
                 frame.VisibleChanged -= Refresh;
+                frame.InUseChanged -= Rebuild;
             }
 
             _watched.Clear();
@@ -84,6 +85,7 @@ namespace VirtualVessel.UI.Frames
             {
                 frame.ShownChanged += Refresh;
                 frame.VisibleChanged += Refresh;
+                frame.InUseChanged += Rebuild;
             }
 
             foreach (Row row in _rows)
@@ -91,8 +93,11 @@ namespace VirtualVessel.UI.Frames
                 row.RemoveFromHierarchy();
             }
 
+            // A drag ends with its row.
+            _drag = null;
+            _drop.style.display = DisplayStyle.None;
             _rows.Clear();
-            foreach (MediaFrame frame in _watched)
+            foreach (MediaFrame frame in _watched.Where(frame => frame.IsInUse))
             {
                 var row = new Row(frame, () => _canvas.SetHidden(frame.Source, !frame.Shown.Hidden));
                 row.RegisterCallback<PointerDownEvent>(evt => OnPointerDown(row, evt));

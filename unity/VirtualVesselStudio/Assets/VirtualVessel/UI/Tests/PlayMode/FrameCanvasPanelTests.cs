@@ -605,6 +605,33 @@ namespace VirtualVessel.UI.Tests
         }
 
         [UnityTest]
+        public IEnumerator LayerList_LeavesOutWhatIsNotInUse_UntilItIs()
+        {
+            FakeSource At(string id, int order) => new FakeSource(id, new FrameLayout(new NormalizedRect(0, 0, 0.3, 0.3), NormalizedRect.Full, order: order));
+            FakeSource back = At("back", 0);
+            FakeSource stopped = At("stopped", 1);
+            FakeSource front = At("front", 2);
+            stopped.Used.Value = false;
+            stopped.Shown.Value = false;
+            _canvas.SetSources(new[] { back, stopped, front });
+            var list = new LayerList(_canvas);
+            _streamArea.parent.Add(list);
+            yield return null;
+            Assert.That(RowNames(list), Is.EqualTo(new[] { "front", "back" }));
+
+            _canvas.MoveInStack(back, 0);
+            Assert.That(RowNames(list), Is.EqualTo(new[] { "back", "front" }));
+            Assert.That(stopped.Commits, Is.Empty, "It stays where it was.");
+
+            stopped.Used.Value = true;
+            Assert.That(RowNames(list), Is.EqualTo(new[] { "back", "stopped", "front" }), "Listed when its capture starts, even before a video comes.");
+            Assert.That(RowState(list, 1), Is.EqualTo("映像なし"));
+
+            stopped.Used.Value = false;
+            Assert.That(RowNames(list), Is.EqualTo(new[] { "back", "front" }));
+        }
+
+        [UnityTest]
         public IEnumerator LayerList_TheEye_HidesAndShows_AsUndoableSteps_EvenWhenLocked()
         {
             var game = new FakeSource("game", new FrameLayout(new NormalizedRect(0.1, 0.1, 0.3, 0.3), NormalizedRect.Full, locked: true));
@@ -869,11 +896,15 @@ namespace VirtualVessel.UI.Tests
 
             public ObservableValue<bool> Shown { get; } = new ObservableValue<bool>(true);
 
+            public ObservableValue<bool> Used { get; } = new ObservableValue<bool>(true);
+
             public string NameKey => null;
 
             public IReadOnlyObservable<string> DisplayName => Name;
 
             public IReadOnlyObservable<bool> Visible => Shown;
+
+            public IReadOnlyObservable<bool> InUse => Used;
 
             public double SourceAspect => 16.0 / 9.0;
 
