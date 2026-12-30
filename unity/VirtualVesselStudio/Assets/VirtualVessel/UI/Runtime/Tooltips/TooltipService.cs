@@ -21,6 +21,9 @@ namespace VirtualVessel.UI.Tooltips
         private Label _text;
         private KeyHint _shortcut;
         private VisualElement _hovered;
+
+        // Set when a tooltip is shown, until its text is narrowed after the first layout.
+        private bool _balancePending;
         private VisualElement _shownFor;
         private IVisualElementScheduledItem _pending;
 
@@ -56,7 +59,7 @@ namespace VirtualVessel.UI.Tooltips
             _tooltip = new VisualElement { pickingMode = PickingMode.Ignore };
             _tooltip.AddToClassList(UssClass);
             _tooltip.style.display = DisplayStyle.None;
-            _text = QuietText.Of(new Label());
+            _text = QuietText.Of(new Label(), balanced: false);
             _text.AddToClassList(UssClass + "__text");
             _text.AddToClassList("vv-text-caption");
             _shortcut = new KeyHint();
@@ -129,14 +132,14 @@ namespace VirtualVessel.UI.Tooltips
             _pending?.Pause();
             _pending = null;
             var tooltip = (ITooltipSource)source;
-            _text.text = KeyedText.Resolve(UiServices.Find(source)?.Localizer, tooltip.CurrentTooltipKey);
+            _text.text = TextBalance.BreakSentences(KeyedText.Resolve(UiServices.Find(source)?.Localizer, tooltip.CurrentTooltipKey));
             _shortcut.Keys = tooltip.Shortcut;
             _shortcut.style.display = string.IsNullOrEmpty(tooltip.Shortcut) ? DisplayStyle.None : DisplayStyle.Flex;
             _shownFor = source;
             _text.style.width = StyleKeyword.Null;
-            Balance(!string.IsNullOrEmpty(tooltip.Shortcut));
+            _balancePending = string.IsNullOrEmpty(tooltip.Shortcut);
 
-            // Shown invisibly first so that its size is known before it is placed.
+            // Shown invisibly first so that its size is known before it is placed, and its text narrowed.
             _tooltip.style.visibility = Visibility.Hidden;
             _tooltip.style.display = DisplayStyle.Flex;
             _tooltip.BringToFront();
@@ -146,25 +149,31 @@ namespace VirtualVessel.UI.Tooltips
 
         /// <summary>
         /// Narrows the text so that its lines come out alike (<see cref="TextBalance"/>), from the widest the
-        /// tooltip may be; known from its style before any layout. A tooltip with a shortcut stays as it is.
+        /// tooltip may be. Done after the first layout, from the laid-out widths: read from the style before it,
+        /// the box's padding and border were nothing, the text was measured 20 px too wide and still left a
+        /// character alone (2026-12-30). True when the text was narrowed, so that it is placed after the next layout.
         /// </summary>
-        private void Balance(bool hasShortcut)
+        private bool Balance()
         {
+            // The box's padding and border are what its width has beyond the text's; there is no shortcut here.
             IResolvedStyle box = _tooltip.resolvedStyle;
             float most = box.maxWidth.keyword == StyleKeyword.Undefined ? box.maxWidth.value : float.NaN;
-            float room = most - box.paddingLeft - box.paddingRight - box.borderLeftWidth - box.borderRightWidth;
-            if (hasShortcut || float.IsNaN(room) || room <= 1f)
+            float room = most - (_tooltip.layout.width - _text.layout.width);
+            if (float.IsNaN(room) || room <= 1f)
             {
-                return;
+                return false;
             }
 
             float HeightAt(float width) => _text.MeasureTextSize(_text.text, width, VisualElement.MeasureMode.AtMost, 0f, VisualElement.MeasureMode.Undefined).y;
             float line = _text.MeasureTextSize("あ", 0f, VisualElement.MeasureMode.Undefined, 0f, VisualElement.MeasureMode.Undefined).y;
-            float balanced = TextBalance.Width(HeightAt, room, line);
-            if (balanced < room - 1f)
+            float balanced = Mathf.Ceil(TextBalance.Width(HeightAt, room, line)) + 1f;
+            if (balanced >= room || Mathf.Abs(balanced - _text.layout.width) < 0.5f)
             {
-                _text.style.width = Mathf.Ceil(balanced) + 1f;
+                return false;
             }
+
+            _text.style.width = balanced;
+            return true;
         }
 
         public void Hide()
@@ -183,6 +192,22 @@ namespace VirtualVessel.UI.Tooltips
             if (_shownFor == null || _shownFor.panel == null || float.IsNaN(_tooltip.layout.width))
             {
                 return;
+            }
+
+            // Show places it at once too, before any layout; the text is narrowed, and the tooltip shown, once
+            // its size is known.
+            if (_balancePending)
+            {
+                if (_tooltip.layout.width <= 0f)
+                {
+                    return;
+                }
+
+                _balancePending = false;
+                if (Balance())
+                {
+                    return;
+                }
             }
 
             Rect target = _root.WorldToLocal(_shownFor.worldBound);

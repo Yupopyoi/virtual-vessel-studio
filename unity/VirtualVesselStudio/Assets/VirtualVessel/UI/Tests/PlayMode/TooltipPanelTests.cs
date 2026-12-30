@@ -134,6 +134,39 @@ namespace VirtualVessel.UI.Tests
             tooltips.Dispose();
         }
 
+        [UnityTest]
+        public IEnumerator WrappedText_LeavesNoCharacterAloneOnItsLastLine()
+        {
+            var box = new VisualElement();
+            box.style.width = 200f;
+            _scope.Add(box);
+            Label probe = QuietText.Of(new Label());
+            _scope.Add(probe);
+            yield return null;
+            float character = probe.MeasureTextSize("あ", 0f, VisualElement.MeasureMode.Undefined, 0f, VisualElement.MeasureMode.Undefined).x;
+            if (character <= 0f)
+            {
+                Assert.Ignore("No font to measure with on this panel.");
+            }
+
+            // One character more than a line holds.
+            Label text = QuietText.Of(new Label());
+            text.style.whiteSpace = WhiteSpace.Normal;
+            text.text = new string('あ', (int)(200f / character) + 1);
+            box.Add(text);
+            yield return null;
+            yield return null;
+
+            float line = text.MeasureTextSize("あ", 0f, VisualElement.MeasureMode.Undefined, 0f, VisualElement.MeasureMode.Undefined).y;
+            Assert.That(text.layout.height, Is.LessThan(line * 2.5f), "Still two lines.");
+            Assert.That(text.layout.width, Is.LessThan(170f), "Narrowed, so the second line holds about half a line.");
+
+            box.style.width = 400f;
+            yield return null;
+            yield return null;
+            Assert.That(text.layout.height, Is.LessThan(line * 1.5f), "With more room it is let out again, onto one line.");
+        }
+
         private sealed class Source : VisualElement, ITooltipSource
         {
             public Source(string key)
