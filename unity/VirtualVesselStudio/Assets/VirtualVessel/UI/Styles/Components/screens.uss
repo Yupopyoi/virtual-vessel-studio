@@ -1175,9 +1175,14 @@
     white-space: normal;
 }
 
-.vv-quick-ready .vv-button {
-    align-self: flex-start;
+.vv-quick-ready__ways {
+    flex-direction: row;
+    flex-wrap: wrap;
     margin-top: var(--vv-space-m);
+}
+
+.vv-quick-ready__ways > .vv-button {
+    margin-right: var(--vv-space-s);
 }
 
 /* The added files' list and its buttons on one line: a wider control than the 260px of a row, and a name too long

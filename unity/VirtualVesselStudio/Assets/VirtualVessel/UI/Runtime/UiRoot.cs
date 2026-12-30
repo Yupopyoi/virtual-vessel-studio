@@ -506,7 +506,7 @@ namespace VirtualVessel.UI
             {
                 new ScreenDefinition("live", IconName.Live, ScreenStrings.Live, ScreenStrings.LiveTip, () => new LiveScreen(context.Screens)),
                 new ScreenDefinition("stream-screen", IconName.StreamScreen, ScreenStrings.StreamScreen, ScreenStrings.StreamScreenTip, () => new StreamScreenEditor(context.Screens)),
-                new ScreenDefinition("setup", IconName.Setup, ScreenStrings.Setup, ScreenStrings.SetupTip, () => new SetupScreen(context.Screens, new AppSettingsCard(settings, _localizer.Locales, _assets.Theme), settings.LastSetupPage, settings.SetLastSetupPage, settings, () => Shell.Open("live"))),
+                new ScreenDefinition("setup", IconName.Setup, ScreenStrings.Setup, ScreenStrings.SetupTip, () => new SetupScreen(context.Screens, new AppSettingsCard(settings, _localizer.Locales, _assets.Theme), settings.LastSetupPage, settings.SetLastSetupPage, settings, () => Shell.Open("live"), () => Shell.Open("stream-screen"))),
                 new ScreenDefinition("lab", IconName.Lab, ScreenStrings.Lab, ScreenStrings.LabTip, () => new VoiceLabScreen(context.Screens)),
                 new ScreenDefinition("diagnostics", IconName.Diagnostics, ScreenStrings.Diagnostics, ScreenStrings.DiagnosticsTip, () => new DiagnosticsScreen(metrics, context.Screens.TrackingRecordings, context.Screens.Tracking, context.Screens.Avatars, context.Screens.Captures?.Find(CaptureService.TrackingCameraId), voice: context.Screens.Voice, files: context.Screens.FileDialog), developerOnly: true),
             };

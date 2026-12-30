@@ -38,6 +38,7 @@ namespace VirtualVessel.UI.Screens
         public const string Missing = "setup.quick.ready.missing";
         public const string Separator = "setup.quick.ready.separator";
         public const string GoLive = "setup.quick.ready.go";
+        public const string GoEditor = "setup.quick.ready.go-editor";
     }
 
     /// <summary>
