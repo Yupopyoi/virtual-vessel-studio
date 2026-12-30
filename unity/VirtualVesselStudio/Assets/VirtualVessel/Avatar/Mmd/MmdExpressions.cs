@@ -34,8 +34,18 @@ namespace VirtualVessel.Avatar.Mmd
         private static readonly Dictionary<AvatarExpression, string[]> s_names = new Dictionary<AvatarExpression, string[]>
         {
             [AvatarExpression.Blink] = new[] { "blink" },
-            [AvatarExpression.BlinkLeft] = new[] { "winkLeft", "leftWink", "blinkLeft", "leftBlink", "wink" },
-            [AvatarExpression.BlinkRight] = new[] { "winkRight", "rightWink", "blinkRight", "rightBlink" },
+            // The PMX reader names each spelling apart (PMXRenameLists.json): ウィンク becomes "wink", ウインク "wink0",
+            // the half-width ones "wink1" and "wink2". A model spelling ウインク had no eye of its own to close, so a
+            // wink closed both (2026-12-30).
+            [AvatarExpression.BlinkLeft] = new[]
+            {
+                "winkLeft", "winkLeft0", "winkLeft1", "winkLeft2", "leftWink", "leftWink0", "blinkLeft", "leftBlink",
+                "wink", "wink0", "wink1", "wink2",
+            },
+            [AvatarExpression.BlinkRight] = new[]
+            {
+                "winkRight", "winkRight0", "winkRight1", "winkRight2", "rightWink", "rightWink0", "blinkRight", "rightBlink",
+            },
             [AvatarExpression.Aa] = new[] { "aa" },
             [AvatarExpression.Ih] = new[] { "ih" },
             [AvatarExpression.Ou] = new[] { "ou" },
@@ -125,6 +135,12 @@ namespace VirtualVessel.Avatar.Mmd
         public static Quaternion EyeRotation(Quaternion head, Quaternion headRest, Quaternion look, Quaternion eyeRest)
         {
             return head * Quaternion.Inverse(headRest) * look * eyeRest;
+        }
+
+        /// <summary>The morph names tried for <paramref name="expression"/>, the most exact first; none for one not looked for.</summary>
+        public static IReadOnlyList<string> NamesOf(AvatarExpression expression)
+        {
+            return s_names.TryGetValue(expression, out string[] names) ? names : Array.Empty<string>();
         }
 
         /// <summary>The index in <paramref name="shapeNames"/> of the first of <paramref name="wanted"/> found, any case; -1 for none. Pure.</summary>

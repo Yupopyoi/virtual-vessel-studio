@@ -632,6 +632,7 @@ Conversion from expression values (`FaceShape`, 0–1) to the avatar's expressio
 - The defaults come from the user's camera checks (100% is what the user tuned).
 - The Expression Signal (`FaceTarget.Signals`, 0 to 1 per `ExpressionSignal`) is what other control (Extension Motion for cat ears, tails, and so on) reacts to, independent of the model's format and of how its face is moved (system design 7.7, 7.8). Its values are the feelings' weights (smile, anger, sadness, surprise), each eye's opening (the avatar's own sides), and the mouth's opening, computed before anything is fitted to the model. They are interpolated like the other values and go back to neutral when the face is lost. v0.1.0 has no consumer yet.
 - For a model with only a blink of both eyes, the per-eye values go to it, using the smaller; for one with only per-eye blinks, the both-eye value goes to each eye.
+- An MMD model's one-eye expressions are found however it spells its wink: ウィンク, ウインク, or the half-width ｳｨﾝｸ and ｳｲﾝｸ (`MmdExpressions`). The PMX reader gives each spelling its own name (`wink`, `wink0`, and so on), so a model spelling ウインク seemed to have no eye of its own to close, and a wink closed both (the user's report, 2026-12-30).
 
 #### Moving the Face Part by Part (FacePart)
 

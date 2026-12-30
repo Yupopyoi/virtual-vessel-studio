@@ -154,6 +154,18 @@ namespace VirtualVessel.Avatar.Tests
         }
 
         [Test]
+        public void EachEye_IsFound_HoweverTheModelSpellsItsWink()
+        {
+            // As the PMX reader names ウインク and ウインク右, the spelling of the model that winked with both eyes.
+            string[] shapes = { "blink", "wink0", "winkRight0", "aa" };
+            Assert.That(MmdExpressions.FirstShape(shapes, MmdExpressions.NamesOf(AvatarExpression.BlinkLeft)), Is.EqualTo(1));
+            Assert.That(MmdExpressions.FirstShape(shapes, MmdExpressions.NamesOf(AvatarExpression.BlinkRight)), Is.EqualTo(2));
+            string[] halfWidth = { "wink2", "winkRight1" };
+            Assert.That(MmdExpressions.FirstShape(halfWidth, MmdExpressions.NamesOf(AvatarExpression.BlinkLeft)), Is.EqualTo(0));
+            Assert.That(MmdExpressions.FirstShape(halfWidth, MmdExpressions.NamesOf(AvatarExpression.BlinkRight)), Is.EqualTo(1));
+        }
+
+        [Test]
         public void TheEyes_TurnWithTheHead_AndLookFromIt()
         {
             Quaternion headRest = Quaternion.Euler(5, 0, 0);
