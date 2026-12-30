@@ -799,7 +799,7 @@
         "setup.page.avatar": "Avatar",
         "setup.page.output": "Streaming and recording",
         "setup.page.app": "App",
-        "setup.danger.title": "Danger zone",
+        "setup.danger.title": "Danger zone (deleting data)",
         "setup.danger.live": "Not available while streaming or recording. It can be used once they end.",
         "setup.danger.logs": "Logs",
         "setup.danger.logs.help": "Records for finding the cause when something goes wrong. Deleting them does not change any settings or data.",

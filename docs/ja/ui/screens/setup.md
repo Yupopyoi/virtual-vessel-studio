@@ -841,7 +841,7 @@ Card「配信」（`QuickStreamingCard`）。配信のCard（12章）と同じ�
 
 | Key | 日本語 | 英語 |
 |---|---|---|
-| `setup.danger.title` | Danger Zone | Danger zone |
+| `setup.danger.title` | Danger Zone（データの削除） | Danger zone (deleting data) |
 | `setup.danger.live` | 配信中・録画中は操作できません。配信・録画の終了後に操作できるようになります。 | Not available while streaming or recording. It can be used once they end. |
 | `setup.danger.logs` | ログ | Logs |
 | `setup.danger.logs.help` | 問題が起きたときに原因を調べるための記録です。削除しても、設定やデータには影響しません。 | Records for finding the cause when something goes wrong. Deleting them does not change any settings or data. |
