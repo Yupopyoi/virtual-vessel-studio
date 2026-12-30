@@ -520,3 +520,24 @@ The data's form, how parts are drawn, and the editor's layout are decided in the
 
 - Loading web (HTML) designs is freer, but needs an embedded browser, and what is loaded is hard to keep safe.
 - Handled as one of Stage's videos, a part uses placement, stacking, streaming, and recording as they are.
+
+---
+
+## 11.18 Scenes
+
+An arrangement of the stream screen (for a game, for talking, for a break) is saved as a scene, and the user switches between them (user's decision, 2026-12-30).
+
+| Each scene's own | The same in all scenes |
+|---|---|
+| Position, size, stacking, and shown or hidden of what is placed flat (11.16) | The avatar and its motion, the voice, BGM and sound effects, the lights |
+| Which parts are shown (11.17) | What the parts contain (their registrations) |
+| The backdrop chosen | The backdrop files added, and starting and stopping captures |
+
+- Only Stage holds and saves the scenes. They belong to the project.
+- There is always at least one scene. The placements from before there were scenes are the first scene as they are. A new scene starts as a copy of the current one.
+- The scene edited is always the one on the stream. Preparing another without showing it would mean drawing the video twice, which is heavy.
+- Switching stops neither the stream, a recording, captures, tracking, nor sound.
+
+### Rationale
+
+When only the placements change, the avatar and the sound go on as they are. This is not stage switching (11.9): no stage is loaded.

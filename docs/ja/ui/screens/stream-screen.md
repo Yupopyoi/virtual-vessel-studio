@@ -158,3 +158,36 @@
 | `stream.parts.saved.delete-failed` | 登録した部品の削除に失敗しました。もう一度お試しください。 | The registered part could not be deleted. Try again. |
 | `stream.parts.remove` | 配信画面から外す | Take off the stream screen |
 | `stream.parts.remove.tip` | 登録は残ります。「登録した部品」から、もう一度表示できます | It stays registered. You can show it again from Registered parts |
+
+場面（下書き、校正待ち）：
+
+| Key | 日本語 | 英語 |
+|---|---|---|
+| `scenes.title` | 場面 | Scene |
+| `scenes.first` | 場面 1 | Scene 1 |
+| `scenes.use.tip` | 押すと、配信の画面がこの場面に変わります | Changes the stream to this scene |
+| `scenes.add` | 場面を追加 | Add a scene |
+| `scenes.add.tip` | 今の場面をコピーして、新しい場面を作ります。置き場所、出す部品、背景を場面ごとに変えられます | Makes a new scene as a copy of this one. Each scene has its own layout, parts, and backdrop |
+| `scenes.name` | 場面の名前 | Scene name |
+| `scenes.earlier` | 前へ | Move earlier |
+| `scenes.later` | 後ろへ | Move later |
+| `scenes.delete` | 場面を削除 | Delete scene |
+| `scenes.delete.title` | 場面を削除しますか？ | Delete this scene? |
+| `scenes.delete.body` | 「{name}」の置き場所と背景の設定を削除します。登録した部品は残ります。 | The layout and the backdrop of "{name}" are deleted. Registered parts are kept. |
+
+## 6. 場面
+
+配信画面の組み立てを、場面として切り替える（方式設計11.18、Stage詳細設計7.7）。プレビューの上に置く（`ScenesPanel`）。
+
+| 部分 | 部品 | 内容 |
+|---|---|---|
+| 場面のButton | Button（3.1）を場面の数だけ（`SceneButtons`） | 押すと、配信の画面がすぐその場面に変わる。今の場面はPrimaryとし、チェックの印を付ける（色だけで示さない）。入りきらなければ折り返す |
+| 場面を追加 | Button（3.1） | 今の場面の写しを作り、そこへ移る。名前は「場面 2」のように、使っていない番号を付ける。20個あるときは押せない |
+| 場面の名前 | Text Field（3.7） | 今の場面の名前。50文字まで。空なら「場面 1」と出す |
+| 前へ、後ろへ | Button（3.1）2つ | 今の場面の並び順を変える。端では押せない |
+| 場面を削除 | Button（3.1） | 確認してから今の場面を消し、隣の場面に移る |
+
+- 名前から「場面を削除」までは、場面が2つ以上あるときだけ出す。
+- 配置、部品、背景の変更は、今の場面だけに入る。部品の名前や色などは、登録した部品のものなので、すべての場面で変わる。
+- 場面を移ると、配置の「元に戻す」の記録は消える。
+- ライブ画面にも、場面が2つ以上あるときだけ、場面のButtonを出す（`live.md` 2章）。

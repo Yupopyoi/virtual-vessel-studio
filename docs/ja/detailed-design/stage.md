@@ -74,6 +74,8 @@ flowchart LR
 | `StageBackdrop` | Class（internal） | 背景の板。画像サンプル、動画サンプル、画像、動画を表示し、ファイルをProjectへ複製し、削除する（7.5） |
 | `BackdropVideo` | Class（internal） | 背景の動画の再生（`VideoPlayer`と`RenderTexture`、7.5） |
 | `BackdropRules`、`BackdropSettings` | Static Class、Class | 背景の規則（受け付けるファイル、複製の名前、表示する種類、切り取り。純粋関数）と保存する内容 |
+| `IStageScenes`、`StageScene` | Interface、Struct | 場面の窓口と、1つの場面のIdと名前（7.7） |
+| `StageScenes`、`SceneRules` | Class（internal）、Static Class | 場面の操作と、場面の規則（純粋関数、7.7） |
 | `IAvatarSpawnPoints` | Interface | アバターの立つ位置（7.1） |
 | `AvatarFrame` | Class（UIの`IFrameSource`） | アバターの枠。配置からAvatar Cameraの写し方を決める（7.2） |
 | `AvatarFramingMath` | Static Class | アバターの枠から、カメラの位置と投影を求める（純粋関数、7.2） |
@@ -101,6 +103,7 @@ public sealed class StageService : IApplicationService, IAvatarSpawnPoints, ISta
     public IReadOnlyObservable<StageLighting> Lighting { get; }  // ライトと環境光（7.3）
     public void SetLighting(StageLighting lighting);             // 範囲に収め、すぐに反映し、保存する。Main Threadから
     public IStageBackdrop Backdrop { get; }               // 背景（7.5）。起動前はnull
+    public IStageScenes Scenes { get; }                   // 場面（7.7）。起動前はnull
 }
 
 // Stage（VirtualVessel.Stage）。UIがStageを参照して使う
@@ -124,12 +127,25 @@ public interface IStageBackdrop   // Main Threadから
     CrudResult UseFile(BackdropKind kind, string copyName);          // 前に加えた画像か動画を選ぶ
     CrudResult RemoveFile(BackdropKind kind, string copyName);       // 加えた画像か動画の1つの複製を消す
 }
+
+public interface IStageScenes   // Main Threadから
+{
+    IReadOnlyObservable<IReadOnlyList<StageScene>> Scenes { get; }   // 利用者が決めた順。必ず1つ以上
+    IReadOnlyObservable<string> Current { get; }                     // 配信に出ている場面のId
+    event Action Changing;                                           // 別の場面へ移る直前
+    CrudResult Use(string id);
+    CrudResult<StageScene> Add(string name);                         // 今の場面の写しを加え、そこへ移る
+    CrudResult Rename(string id, string name);
+    CrudResult Move(string id, int step);
+    CrudResult Delete(string id);                                    // 最後の1つはInvalid
+}
 ```
 
 - Compositionは`Screens`をUIへ渡す。UIは`IFrameSource`だけを見る。
 - Compositionは`SpawnPoints.Default`を、`AvatarPlacement`の一部としてAvatarへ渡す（Avatar詳細設計3章）。
 - Compositionは`StageService`を`IStageLighting`としてUIへ渡す。設定画面のステージのページの照明のCardが変える（UI `setup.md` 15章）。
 - Compositionは`Backdrop`をUIへ渡す。配信画面編集の背景のCardが変える（UI `setup.md` 20章）。
+- Compositionは`Scenes`をUIへ渡す。配信画面編集とライブ画面が使う（UI `stream-screen.md` 6章）。
 
 ---
 
@@ -179,6 +195,7 @@ public interface IStageBackdrop   // Main Threadから
 - `lights`はライトの一覧、`ambientLight`は環境光の倍率（7.3）。変えるまでは`null`で、既定を使う。既定を良くしたとき、変えていない利用者にも届くようにするため。範囲の外の値（手で書き換えたファイル等）は近い端として、数でない値、ない項目、知らない種類と色は既定のライトの値として読む。5つ目からのライトは読まない。Sliderで続けて変えている間は保存せず、最後の変更から0.5秒後に保存する。
 - `lightIntensity`は、ライトが1つだった版（0.3まで）の強さである。`lights`がないときに、1つ目のライトの強さとして読む。ライトを保存するときは`null`にする。強さは`lights`に移っているため、値は失われない。
 - `backdrop`は背景（7.5）。変えるまでは`null`で、画像サンプルの最初を出す。`kind`は`image-sample`、`video-sample`、`image`、`video`、`none`で、知らない種類は画像サンプルとして読む。`image`と`video`は`Backdrops/`の中の複製の名前、`imageName`と`videoName`は表示するファイル名、`imageSample`は画像サンプルのId（`night`、`sunset`、`pastel`）、`videoSample`は動画サンプルのId（`aurora`、`stars`、`bokeh`）。知らないIdは最初のもの。`images`と`videos`は、利用者が加えた画像と動画の一覧（古い順、`file`が複製の名前、`name`が表示するファイル名）で、`image`と`video`は表示するもの。一覧より前に書いた`image`（一覧にないもの）は、一覧の1つとして読む。最初のデモが書いた`default`と`animated`（種類）、`animated`（Id）は、サンプルとして読む。
+- `scene`は今の場面のId、`scenes`は場面の一覧（7.7。利用者が決めた順）で、2つ目の場面を作るまでは`null`。1つの場面は`{ "id": "scene-…", "name": "雑談", "screens": { … }, "backdrop": { … } }`。**今の場面の内容は、上の`screens`と`backdrop`にある。** 一覧の中の今の場面の内容は、別の場面へ移るときに新しくする。場面を知らない古いファイルは、そのまま最初の場面（`scene-first`、名前は空）になる。
 - 項目を足しただけで、古いファイルもそのまま読めるため、版（`schemaVersion`）は1のままとする。
 
 ### 6.4 名前の翻訳
@@ -364,6 +381,23 @@ public readonly struct StageViewMarker
 - 終了時にはAvatar Cameraを表示に戻す。
 - 配置編集は、ライブ画面と、配信画面編集（UI `stream-screen.md`）の2か所にある。どちらも同じ`Screens`を使い、確定した配置は`Layout`で両方に届く。
 
+### 7.7 場面（方式設計11.18）
+
+`IStageScenes`が窓口、`SceneRules`が設定をどう変えるかを決める純粋関数、`StageScenes`が操作である。上限は20、名前は50文字まで。
+
+切り替え（`Use`）の順：
+
+1. `Changing`を知らせる。配置編集は、途中の編集を今の場面で確定し、元に戻す記録を消す。
+2. 今の配置と背景の選択を今の場面へしまい、次の場面のものを取り出す（`SceneRules.Switched`）。
+3. 映像、アバターの枠、背景、部品に、次の場面の配置を渡す。同じFrameの中で終えるため、混ざった映像は配信に出ない。
+4. 0.5秒後に保存する（6.3）。
+
+- 追加（`Add`）は、今の場面の写しを最後に加えて、そこへ移る。削除（`Delete`）は、今の場面なら隣（次、なければ前）へ移ってから消す。最後の1つは消せない（`Invalid`）。
+- 背景は、選択だけを場面ごとに持つ。加えたファイルの一覧は共通なので、別の場面で削除したファイルを選んでいた場面は、画像サンプルになる。
+- 一度も動かしていない映像の既定の位置も、切り替えるときに書く。`ConfigFileStore`は、なくなった項目を前のファイルから書き戻すため、書かないと前の場面の位置が残る。
+- 部品は`stream-parts.json`に場面ごとに持つ（配信用の部品詳細設計4章）。2つの場面にある同じ部品（写しから始めたもの）は、位置だけを変え、描き直さない。
+- 2つのファイルは別々に保存する。片方だけが保存されて終わったときは、次の起動で`stage-settings.json`の場面に合わせる。
+
 ---
 
 ## 8. 主要Sequence
@@ -437,6 +471,7 @@ public readonly struct StageViewMarker
 | EditMode | `StageViewMath`：視点の位置、回す向き、光線、画面上の位置、球の上の取っ手（当たる、外れる）。`StageView`：開くとカメラと描画先を作り、配信の描画先と別でStackに入らない、閉じると破棄する、ライトのドラッグが照明の設定を変える |
 | PlayMode | ステージビューの案内の線が、配信の描画先に描かれないこと（画素を読み戻す、7.4.8） |
 | EditMode | `BackdropRules`：切り取り、受け付けるファイル、複製の名前（ほかの場所を指さない）、表示する種類、最初のデモの種類の読み方、種類を変えてもファイルを残すこと、加えたファイルの一覧と選び直し、一覧より前の設定の読み方、削除で残りか画像サンプルに戻ること、消し残しの判定、画像サンプルの色。`StageBackdrop`：画像を複製して表示し、次の起動で読み戻す、前の画像を残して選び直せる、読めないファイルを拒んで複製を残さない、画像サンプルと動画サンプル（Shader）、削除、消し残しを次の起動で消す、複製がないときの夜の画像 |
+| EditMode | `SceneRules`：切り替えで両方の場面の内容が残る、引数を変えない、並べ替え、隣の場面、手で書き換えたファイル、背景のファイルの共有。`StageScenes`：配置、部品、背景が場面ごとに残り次の起動でも戻る、途中の編集が元の場面に入る、削除と上限、画像の複製はどの場面も使わなくなるまで残る |
 
 ---
 
@@ -466,6 +501,7 @@ Assets/VirtualVessel/Stage/
 │  ├─ ScreenPlacementMath.cs        ScreenPlacementMath, StageDefaults
 │  ├─ DefaultBackdrop.cs             仮の背景の画像と色（BackdropPalette）
 │  ├─ Backdrop/                      IStageBackdrop, BackdropState, BackdropRules, BackdropSettings, StageBackdrop, BackdropVideo（7.5）
+│  ├─ Scenes/                        IStageScenes, StageScene, SceneRules, SceneSettings, StageScenes（7.7）
 │  ├─ Resources/Backdrops/          動画サンプルのShader（Aurora, Stars, Bokeh）
 │  ├─ IAvatarSpawnPoints.cs
 │  ├─ IFrameSource.cs                配置編集の窓口（UI基盤詳細設計9.8）
@@ -485,6 +521,7 @@ Assets/VirtualVessel/Stage/
 
 | 項目 | 対応予定 |
 |---|---|
+| 場面の切り替えで、読み込んでいない背景の画像をMain Threadで読む | 切り替えの演出を作るときに、先に読み込むかを、実際の重さを測って決める |
 | Stage Scene、Camera Point、Avatar Spawn Point | Stage Sceneの設計時。アバターが舞台の中に立つときに、アバターの枠（7.2）とどう合わせるかも決める |
 | アバターを枠で切り抜く | 要望が出た時点で。Avatar Cameraを別のRender Targetに描いて重ねる必要がある（7.2） |
 | 3Dの舞台の中のScreen Surface | Stage Sceneの設計時 |

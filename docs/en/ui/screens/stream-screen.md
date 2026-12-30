@@ -158,3 +158,36 @@ Stream parts (drafts, waiting for proofreading):
 | `stream.parts.saved.delete-failed` | 登録した部品の削除に失敗しました。もう一度お試しください。 | The registered part could not be deleted. Try again. |
 | `stream.parts.remove` | 配信画面から外す | Take off the stream screen |
 | `stream.parts.remove.tip` | 登録は残ります。「登録した部品」から、もう一度表示できます | It stays registered. You can show it again from Registered parts |
+
+Scenes (drafts, waiting for proofreading):
+
+| Key | Japanese | English |
+|---|---|---|
+| `scenes.title` | 場面 | Scene |
+| `scenes.first` | 場面 1 | Scene 1 |
+| `scenes.use.tip` | 押すと、配信の画面がこの場面に変わります | Changes the stream to this scene |
+| `scenes.add` | 場面を追加 | Add a scene |
+| `scenes.add.tip` | 今の場面をコピーして、新しい場面を作ります。置き場所、出す部品、背景を場面ごとに変えられます | Makes a new scene as a copy of this one. Each scene has its own layout, parts, and backdrop |
+| `scenes.name` | 場面の名前 | Scene name |
+| `scenes.earlier` | 前へ | Move earlier |
+| `scenes.later` | 後ろへ | Move later |
+| `scenes.delete` | 場面を削除 | Delete scene |
+| `scenes.delete.title` | 場面を削除しますか？ | Delete this scene? |
+| `scenes.delete.body` | 「{name}」の置き場所と背景の設定を削除します。登録した部品は残ります。 | The layout and the backdrop of "{name}" are deleted. Registered parts are kept. |
+
+## 6. Scenes
+
+Arrangements of the stream screen to switch between (system design 11.18, Stage detailed design 7.7), over the preview (`ScenesPanel`).
+
+| Part | Component | Content |
+|---|---|---|
+| Scene Buttons | A Button (3.1) for each scene (`SceneButtons`) | Changes the stream to that scene at once. The current one is Primary with a check mark, so it is not told by color alone. They wrap when they do not fit |
+| Add a scene | Button (3.1) | Makes a copy of the current scene and goes to it, named with a number not taken, such as "Scene 2". Disabled with 20 scenes |
+| Scene name | Text Field (3.7) | The current scene's name, up to 50 characters. Empty shows "Scene 1" |
+| Move earlier, Move later | Two Buttons (3.1) | Change the current scene's place in the order. Disabled at the ends |
+| Delete scene | Button (3.1) | Deletes the current scene after a confirmation and goes to the one next to it |
+
+- From the name to "Delete scene", they show only with two or more scenes.
+- Changes to the placement, the parts shown, and the backdrop go into the current scene only. A part's name, colors, and so on are its registration's, so they change in every scene.
+- Going to another scene clears the placement's undo steps.
+- The live screen has the scene Buttons too, only with two or more scenes (`live.md` 2).

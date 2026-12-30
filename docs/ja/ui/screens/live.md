@@ -27,6 +27,7 @@
 |---|---|---|
 | 配信プレビュー | Preview（`components.md` 3.17） | `IStreamPreviewSource`（Video）。画面の幅いっぱい（最大960px）に16:9で置く |
 | 配置編集 | Media Frame（3.19） | プレビューのOverlayに置く。映像は`IFrameSource`（Stage）。アバターの枠も含む：ゲーム画面と同じ操作で、アバターの位置と大きさを変える。Mouse WheelでPointerを中心に拡大・縮小する（Stage詳細設計7.2）。アバターも重なり順を変えられる。左右反転はできない |
+| 場面 | 場面ごとのButton（3.1）。`SceneButtons` | プレビューの情報のすぐ下。押すと、配信の画面がその場面に変わる。今の場面にはチェックの印を付ける。場面が2つ以上あるときだけ出す。場面は配信画面編集で作る（`stream-screen.md` 6章） |
 | 録画 | Status Chip（3.13）とButton（3.1）。`RecordControl` | プレビューのすぐ下。`IRecordingService`（Video）。状態ごとの表示、停止の確認、保存したファイルの表示は録画詳細設計18.1。録画がないときは出さない |
 | 配信 | Status Chip（3.13）とButton（3.1）。`StreamControl` | 録画の操作の下。`IStreamingService`（Streaming）。状態ごとの表示、開始と終了の確認は配信詳細設計18.1。配信がないときは出さない |
 | 入っている音 | 音の元ごとのIconButton（3.2）、名前、Level Meter（3.5）。`AudioStrip` | 録画の操作の下。`IAudioService`（Audio）。マイク、ゲームの音声、BGM、効果音の順。ミュートのButtonは押すたびに切り替わり、ミュート中は斜線の入ったアイコン（形で示す。BGMは音符、効果音はスピーカー、ほかはマイク）。メーターは-60〜0dB。音声がないときは出さない |

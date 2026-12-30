@@ -101,6 +101,7 @@ A part is registered and then shown on the stream screen (the user's decision, 2
 ## 4. Saving
 
 - Parts: `stream-parts.json` in the project's folder (with `schemaVersion`, `ConfigFileStore`). The parts are a list, not keyed by id: `ConfigFileStore` takes a field that is gone for an unknown one and writes it back, so a deleted part would return. Parts of an unknown kind and unknown fields are not shown but kept.
+- `parts` are the current scene's parts, `scene` its id, and `scenes` the parts of the scenes not shown (`{ "id", "parts" }`) (Stage detailed design 7.7). A picture's copy is deleted once no scene has a part with it. Deleting a registration takes it off every scene.
 - A deleted part's placement stays in `stage-settings.json` for the same reason. Ids are never used again, so it does no harm.
 - The user's designs: `PartDesigns/<designId>.json` in the same folder. One damaged file leaves the other designs usable.
 - Built-in designs: JSON of the same form shipped with the application (`Resources/StreamParts/Designs`), a dark and a light one for each kind. Their ids start with `builtin-` and cannot be overwritten.
