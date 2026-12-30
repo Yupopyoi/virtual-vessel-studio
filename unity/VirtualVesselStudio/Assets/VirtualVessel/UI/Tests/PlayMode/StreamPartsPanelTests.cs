@@ -50,6 +50,8 @@ namespace VirtualVessel.UI.Tests
         [TearDown]
         public void TearDown()
         {
+            // The settings save in the background, and a file being written cannot be deleted.
+            _root.Settings.FlushAsync().Wait();
             UnityEngine.Object.Destroy(_host);
             if (Directory.Exists(_directory))
             {
