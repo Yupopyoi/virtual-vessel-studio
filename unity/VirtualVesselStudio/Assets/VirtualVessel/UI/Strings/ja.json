@@ -799,7 +799,7 @@
         "setup.page.avatar": "アバター",
         "setup.page.output": "配信・録画",
         "setup.page.app": "アプリ",
-        "setup.danger.title": "Danger Zone",
+        "setup.danger.title": "Danger Zone（データの削除）",
         "setup.danger.live": "配信中・録画中は操作できません。配信・録画の終了後に操作できるようになります。",
         "setup.danger.logs": "ログ",
         "setup.danger.logs.help": "問題が起きたときに原因を調べるための記録です。削除しても、設定やデータには影響しません。",

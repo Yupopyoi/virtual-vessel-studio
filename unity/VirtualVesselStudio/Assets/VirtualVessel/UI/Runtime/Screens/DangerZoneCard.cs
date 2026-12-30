@@ -91,8 +91,10 @@ namespace VirtualVessel.UI.Screens
         /// <param name="streaming">Locks the Card while a stream runs; null when there is no streaming.</param>
         /// <param name="recording">Locks the Card while a recording runs; null when there is no recording.</param>
         public DangerZoneCard(IAppStorage storage, IVoiceLab voiceLab = null, IStreamingService streaming = null, IRecordingService recording = null)
-            : base(DangerZoneStrings.Title)
+            : base(DangerZoneStrings.Title, collapsible: true)
         {
+            // Closed at first, so nothing here is pressed by chance (user's request, 2026-12-30).
+            Expanded = false;
             _storage = storage ?? throw new ArgumentNullException(nameof(storage));
             _streaming = streaming;
             _recording = recording;
