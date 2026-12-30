@@ -32,6 +32,16 @@ namespace VirtualVessel.Stage
             new Color(0.90f, 0.76f, 1.00f),
         };
 
+        // Pastel shapes vanish on a pastel background (the user could not find the hearts, 2026-12-30), so the light
+        // sample has deeper candy colors, still soft once blended.
+        private static readonly Color[] s_candyShapeColors =
+        {
+            new Color(0.96f, 0.50f, 0.70f),
+            new Color(0.42f, 0.64f, 0.95f),
+            new Color(0.30f, 0.76f, 0.60f),
+            new Color(0.64f, 0.50f, 0.92f),
+        };
+
         /// <summary>The default colors: plum through indigo to navy.</summary>
         public static readonly BackdropPalette Night = new BackdropPalette(
             new Color(0.17f, 0.12f, 0.24f), new Color(0.11f, 0.10f, 0.20f), new Color(0.06f, 0.08f, 0.16f), new Color(0.26f, 0.22f, 0.38f), new Color(0.55f, 0.52f, 0.72f), 0.45f, s_shapeColors);
@@ -40,9 +50,9 @@ namespace VirtualVessel.Stage
         public static readonly BackdropPalette Sunset = new BackdropPalette(
             new Color(0.20f, 0.11f, 0.24f), new Color(0.36f, 0.15f, 0.26f), new Color(0.52f, 0.26f, 0.22f), new Color(0.56f, 0.30f, 0.34f), new Color(0.95f, 0.70f, 0.62f), 0.40f, s_warmShapeColors);
 
-        /// <summary>Light pastels, for a bright stream; the shapes are drawn fainter so they stay soft.</summary>
+        /// <summary>Light pastels, for a bright stream; the shapes in deeper candy colors so they show on it.</summary>
         public static readonly BackdropPalette Pastel = new BackdropPalette(
-            new Color(0.86f, 0.80f, 0.93f), new Color(0.90f, 0.87f, 0.96f), new Color(0.82f, 0.90f, 0.94f), new Color(0.97f, 0.95f, 0.99f), new Color(1.00f, 1.00f, 1.00f), 0.55f, s_shapeColors);
+            new Color(0.86f, 0.80f, 0.93f), new Color(0.90f, 0.87f, 0.96f), new Color(0.82f, 0.90f, 0.94f), new Color(0.97f, 0.95f, 0.99f), new Color(1.00f, 1.00f, 1.00f), 0.80f, s_candyShapeColors);
 
         /// <summary>The colors of each picture sample, by its id (BackdropRules.ImageSampleIds); the first is the default.</summary>
         public static BackdropPalette Palettes(string sampleId)
