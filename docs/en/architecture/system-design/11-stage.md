@@ -469,10 +469,10 @@ A camera and render target separate from the stream structurally prevent Setup's
 
 ## 11.16 Editing the Stream Screen
 
-Everything placed flat on the stream video (the game screen, the sub monitor, the avatar's frame, the stream parts) is arranged on one screen. It is the "Stream screen" page of Settings, where the user edits while seeing the same video as the stream, large (user's decision, 2026-12-30).
+Everything placed flat on the stream video (the game screen, the sub monitor, the avatar's frame, the stream parts) is arranged on one screen. It is a screen of its own between Live and Setup (Stream screen), where the user edits while seeing the same video as the stream, large (user's decision, 2026-12-30).
 
 ```text
-Setup: the Stream screen page     Live: placement editing on the preview
+Stream screen                     Live: placement editing on the preview
 (building it with care)           (quick fixes while streaming)
           └──── the same placement editor ────┘
                       ↓ placement (position, size, stacking, shown/hidden)
@@ -486,7 +486,7 @@ Stage ── flat video layer ──→ stream video (preview, stream, recording
 
 ### Rationale
 
-As the kinds of things to place grow, building the screen between the live screen's controls (streaming, recording, sound) becomes cramped. It is built in Settings with room, and the live screen's placement editing stays for fixing things at once while streaming. With one way of operating, the user learns it once.
+As the kinds of things to place grow, building the screen between the live screen's controls (streaming, recording, sound) becomes cramped. It is built on its own screen with room, and the live screen's placement editing stays for fixing things at once while streaming. With one way of operating, the user learns it once.
 
 ---
 

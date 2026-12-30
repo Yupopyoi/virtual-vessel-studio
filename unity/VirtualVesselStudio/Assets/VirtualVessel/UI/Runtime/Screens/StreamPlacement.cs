@@ -10,7 +10,7 @@ namespace VirtualVessel.UI.Screens
 {
     /// <summary>
     /// The placement editor of a screen: the stream preview, the canvas on it, and the layer list. The live screen and
-    /// the settings' stream screen page each have one and arrange its parts themselves (system design 11.16).
+    /// the stream screen editor each have one and arrange its parts themselves (system design 11.16).
     /// </summary>
     public sealed class StreamPlacement
     {

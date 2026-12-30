@@ -485,14 +485,14 @@ public interface IUiCommand
 **画面の構成**（`styleboard.html`の「画面の見本」）
 
 - 左に幅200pxのナビゲーション（背景Bg、右端に1pxのBorder）、右に画面の領域を置く（`AppShell`）。
-- ナビゲーションの項目は、ライブ、セットアップ、Voice Lab、診断の順とする。各項目のTooltipで、その画面の役割を示す。
+- ナビゲーションの項目は、ライブ、配信画面編集、セットアップ、Voice Lab、診断の順とする。各項目のTooltipで、その画面の役割を示す。
 - ナビゲーションの下端に、Applicationの版（例：`v0.1.0`、等幅、Text 3）を表示する。プロジェクト名は、Projectの機能を作るときに加える。
 - 各画面の上端に、画面の名前を見出しとして置く。
-- 画面の内側の余白はXL（40px）、中身の幅は最大960px（診断は1200px）とし、ナビゲーション側に寄せる（`design-system.md` 5章）。
+- 画面の内側の余白はXL（40px）、中身の幅は最大960px（診断は1200px、配信画面編集は1520px）とし、ナビゲーション側に寄せる（`design-system.md` 5章）。
 
 **ScreenHost**
 
-- 画面は`ScreenDefinition`（Id、アイコン、名前のKey、TooltipのKey、Developer Modeのときだけ表示するか、画面を作る処理）として登録する。Idは`live`、`setup`、`lab`、`diagnostics`とし、`lastScreen`に保存する。
+- 画面は`ScreenDefinition`（Id、アイコン、名前のKey、TooltipのKey、Developer Modeのときだけ表示するか、画面を作る処理）として登録する。Idは`live`、`stream-screen`、`setup`、`lab`、`diagnostics`とし、`lastScreen`に保存する。
 - 画面は初めて開いたときに作り、以後は保持する。表示していない画面は`display: none`にする。
 - 画面が`IScreen`を実装していれば、表示したときに`OnShown`、隠したときに`OnHidden`を呼ぶ。表示中だけ行う処理（Diagnosticsの更新など）に使う。
 - 開いた画面を`lastScreen`へ保存し、次の起動ではその画面を開く。知らないIdや、Developer Modeがオフで表示できない画面の場合は、ライブを開く（`ScreenNavigation.Choose`、純粋関数）。
@@ -526,7 +526,7 @@ public interface IUiCommand
 
 **最初に作る画面**
 
-ライブとセットアップは、画面の仕様（`docs/ja/ui/screens/live.md`、`setup.md`）に従う。ライブは配信プレビューと配置編集、セットアップは映像の取り込みのCardとアプリの設定を置く。Voice Labは`docs/ja/ui/screens/voice-lab.md`に従い、段階に分けて声を作る。
+ライブとセットアップは、画面の仕様（`docs/ja/ui/screens/live.md`、`stream-screen.md`、`setup.md`）に従う。ライブは配信プレビューと配置編集、セットアップは映像の取り込みのCardとアプリの設定を置く。Voice Labは`docs/ja/ui/screens/voice-lab.md`に従い、段階に分けて声を作る。
 
 - 必要な相手は、Compositionが`UiRootContext.Screens`（`ScreenServices`）にまとめて渡す：`IStreamPreviewSource`（Video）、`IFrameSource`の一覧と`IStageLighting`（Stage）、`ICaptureSources`（Capture）、`ITrackingSource`と`ITrackingRecordings`（Tracking）、`IAvatarService`（Avatar）、`IFileDialog`、`ICreditFiles`。ないものは`null`のままにし、その部分は「使えません」と表示するか、置かない。
 - 画面に新しい相手を足すときは、`ScreenServices`に1つ足し、使うCardへ渡すだけにする。以前は`UiRootContext`と`SetupScreen`の引数を順に足しており、相手を1つ足すたびに受け渡しだけの変更が4か所に出た（2026-10-21）。
@@ -763,7 +763,7 @@ public interface IUiCommand
 | `fontSet` | `NotoSans` | |
 | `developerMode` | `false` | |
 | `lastScreen` | `live` | |
-| `lastSetupPage` | なし（先頭のページ） | 設定画面で最後に開いたページ（`quick`、`video`、`audio`、`stage`、`stream-screen`、`output`、`app`と、アバターのページではそのTabの`avatar-registration`、`avatar`、`mascot`。以前の`motions`は`mascot`として開く） |
+| `lastSetupPage` | なし（先頭のページ） | 設定画面で最後に開いたページ（`quick`、`video`、`audio`、`stage`、`output`、`app`と、アバターのページではそのTabの`avatar-registration`、`avatar`、`mascot`。以前の`motions`は`mascot`として開く） |
 | `noticeLevel` | `all` | 表示するお知らせの範囲（7.8.1）。`all`、`warnings`、`errors`。知らない値は`all`とし、Warningを記録する |
 | `stageViewInvertX`、`stageViewInvertY` | false | ステージビューでドラッグしたときに視点が回る向きを、左右、上下で反転するか（UI `setup.md` 15.2）。人によって自然に感じる向きが違うため（利用者の要望、2026-11-22） |
 
@@ -897,7 +897,7 @@ flowchart LR
 **元に戻す**
 
 - 1回のドラッグやキー操作を1つの単位として記録し、`Ctrl+Z`で元に戻し、`Ctrl+Y`でやり直す。連続したMouse Wheelの操作は1つの単位にまとめる。
-- 記録は配置編集の画面を開いている間だけ保持する。別の画面やページへ移ったら消す（`FrameCanvas.EndEditing`）。ライブ画面と設定の「配信画面」のページは同じ配置を編集するため、残しておくと、もう一方での変更を古い配置で上書きしてしまう。
+- 記録は配置編集の画面を開いている間だけ保持する。別の画面やページへ移ったら消す（`FrameCanvas.EndEditing`）。ライブ画面と配信画面編集は同じ配置を編集するため、残しておくと、もう一方での変更を古い配置で上書きしてしまう。
 
 **カーソル**
 

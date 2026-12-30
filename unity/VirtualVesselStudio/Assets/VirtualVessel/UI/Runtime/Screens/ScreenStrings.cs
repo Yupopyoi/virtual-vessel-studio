@@ -7,11 +7,13 @@ namespace VirtualVessel.UI.Screens
     public static class ScreenStrings
     {
         public const string Live = "nav.live";
+        public const string StreamScreen = "nav.stream-screen";
         public const string Setup = "nav.setup";
         public const string Lab = "nav.lab";
         public const string Diagnostics = "nav.diagnostics";
 
         public const string LiveTip = "tip.nav.live";
+        public const string StreamScreenTip = "tip.nav.stream-screen";
         public const string SetupTip = "tip.nav.setup";
         public const string LabTip = "tip.nav.lab";
         public const string DiagnosticsTip = "tip.nav.diagnostics";

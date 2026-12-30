@@ -387,7 +387,7 @@ namespace VirtualVessel.UI.Tests
             yield return null;
 
             // Measured on the real styles, so a selector that silently stops matching fails here.
-            foreach (string id in new[] { "live", "setup", "lab", "diagnostics", "gallery" })
+            foreach (string id in new[] { "live", "stream-screen", "setup", "lab", "diagnostics", "gallery" })
             {
                 _root.Shell.Open(id);
                 yield return null;
@@ -408,7 +408,7 @@ namespace VirtualVessel.UI.Tests
             _root.Shell.style.width = 1024;
             yield return null;
 
-            foreach (string id in new[] { "live", "setup", "lab", "diagnostics", "gallery" })
+            foreach (string id in new[] { "live", "stream-screen", "setup", "lab", "diagnostics", "gallery" })
             {
                 _root.Shell.Open(id);
                 yield return null;

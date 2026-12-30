@@ -1,40 +1,79 @@
-using System.Collections.Generic;
 using UnityEngine.UIElements;
-using VirtualVessel.Stage;
 using VirtualVessel.UI.Controls;
 using VirtualVessel.UI.Localization;
-using VirtualVessel.UI.Preview;
-using VirtualVessel.Video;
 
 namespace VirtualVessel.UI.Screens
 {
-    /// <summary>String table keys of the stream screen page (docs/&lt;lang&gt;/ui/screens/setup.md 21).</summary>
+    /// <summary>String table keys of the stream screen editor (docs/&lt;lang&gt;/ui/screens/stream-screen.md).</summary>
     [StringKeys]
     public static class StreamScreenStrings
     {
-        public const string Unavailable = "setup.stream-screen.unavailable";
-        public const string Undo = "setup.stream-screen.undo";
-        public const string UndoTip = "setup.stream-screen.undo.tip";
-        public const string Redo = "setup.stream-screen.redo";
-        public const string RedoTip = "setup.stream-screen.redo.tip";
+        public const string Unavailable = "stream.editor.unavailable";
+        public const string Undo = "stream.editor.undo";
+        public const string UndoTip = "stream.editor.undo.tip";
+        public const string Redo = "stream.editor.redo";
+        public const string RedoTip = "stream.editor.redo.tip";
     }
 
     /// <summary>
-    /// The settings' stream screen page (system design 11.16): everything placed flat on the stream, arranged on a
-    /// large preview. It edits the same placements as the live screen, with the same editor.
+    /// The stream screen editor (system design 11.16): everything placed flat on the stream, arranged on a large
+    /// preview. It edits the same placements as the live screen, with the same editor.
     /// </summary>
-    public sealed class StreamScreenEditor : VisualElement
+    public sealed class StreamScreenEditor : VisualElement, IScreen
     {
         public const string UssClass = "vv-stream-screen";
+        public const string MainClass = UssClass + "__main";
+        public const string SideClass = UssClass + "__side";
         public const string ToolbarClass = UssClass + "__toolbar";
         public const string HintClass = UssClass + "__hint";
 
-        public StreamScreenEditor(IStreamPreviewSource preview, IReadOnlyList<IFrameSource> frames)
+        /// <param name="services">The stream preview and Stage's videos to place; without them a line says so.</param>
+        public StreamScreenEditor(ScreenServices services)
         {
+            services ??= new ScreenServices();
             AddToClassList(UssClass);
-            Placement = new StreamPlacement(preview, frames);
-            Add(Placement.Preview);
+            if (!StreamPlacement.CanEdit(services.StreamPreview, services.FrameSources))
+            {
+                Add(Ui.Text(StreamScreenStrings.Unavailable, PlaceholderScreen.NoteClass, "vv-text-body"));
+                return;
+            }
 
+            Placement = new StreamPlacement(services.StreamPreview, services.FrameSources);
+            var main = new VisualElement();
+            main.AddToClassList(MainClass);
+            main.Add(Placement.Preview);
+            main.Add(CreateToolbar());
+            main.Add(Ui.Text(LiveStrings.Hint, HintClass, "vv-text-body"));
+            Add(main);
+
+            var side = new VisualElement();
+            side.AddToClassList(SideClass);
+            Card layers = Ui.Card(LiveStrings.Layers);
+            layers.Add(Placement.Layers);
+            side.Add(layers);
+            Add(side);
+            Placement.ClearSelectionOutside(this);
+        }
+
+        /// <summary>The placement editor; null when there is nothing to edit.</summary>
+        public StreamPlacement Placement { get; }
+
+        public ActionButton UndoButton { get; private set; }
+
+        public ActionButton RedoButton { get; private set; }
+
+        void IScreen.OnShown()
+        {
+        }
+
+        void IScreen.OnHidden()
+        {
+            // The live screen edits the same placements: an undo kept here would take back what is changed there.
+            Placement?.Canvas.EndEditing();
+        }
+
+        private VisualElement CreateToolbar()
+        {
             // Ctrl+Z works only while the canvas has focus, and nothing says so; the buttons always do.
             UndoButton = Ui.Button(StreamScreenStrings.Undo).WithTooltip(StreamScreenStrings.UndoTip, "Ctrl+Z");
             RedoButton = Ui.Button(StreamScreenStrings.Redo).WithTooltip(StreamScreenStrings.RedoTip, "Ctrl+Y");
@@ -44,22 +83,10 @@ namespace VirtualVessel.UI.Screens
             toolbar.AddToClassList(ToolbarClass);
             toolbar.Add(UndoButton);
             toolbar.Add(RedoButton);
-            Add(toolbar);
             Placement.Canvas.History.Changed += RefreshHistory;
             RefreshHistory();
-
-            Add(Ui.Text(LiveStrings.Hint, HintClass, "vv-text-body"));
-            Card layers = Ui.Card(LiveStrings.Layers);
-            layers.Add(Placement.Layers);
-            Add(layers);
-            Placement.ClearSelectionOutside(this);
+            return toolbar;
         }
-
-        public StreamPlacement Placement { get; }
-
-        public ActionButton UndoButton { get; }
-
-        public ActionButton RedoButton { get; }
 
         private void RefreshHistory()
         {

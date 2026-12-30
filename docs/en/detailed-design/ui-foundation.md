@@ -485,14 +485,14 @@ The delay and the position numbers are current defaults and may change. The numb
 **Layout** (the screen mockup in `styleboard.html`)
 
 - A 200px navigation column (Bg background, 1px Border on its right edge) sits on the left, and the screen area on the right (`AppShell`).
-- The navigation items are Live, Setup, Voice Lab, and Diagnostics, in that order. Each item's tooltip says what the screen is for.
+- The navigation items are Live, Stream screen, Setup, Voice Lab, and Diagnostics, in that order. Each item's tooltip says what the screen is for.
 - The application version (for example `v0.1.0`, monospace, Text 3) sits at the bottom of the navigation. The project name is added when the Project feature is built.
 - Each screen starts with its name as a heading.
-- Screens have XL (40px) padding, and their content is at most 960px wide (1200px for Diagnostics), next to the navigation (`design-system.md` chapter 5).
+- Screens have XL (40px) padding, and their content is at most 960px wide (1200px for Diagnostics, 1520px for Stream screen), next to the navigation (`design-system.md` chapter 5).
 
 **ScreenHost**
 
-- Screens are registered as `ScreenDefinition`s: id, icon, name key, tooltip key, whether it shows only in Developer Mode, and how to create it. The ids are `live`, `setup`, `lab`, and `diagnostics`, and are stored in `lastScreen`.
+- Screens are registered as `ScreenDefinition`s: id, icon, name key, tooltip key, whether it shows only in Developer Mode, and how to create it. The ids are `live`, `stream-screen`, `setup`, `lab`, and `diagnostics`, and are stored in `lastScreen`.
 - A screen is created the first time it opens and kept afterwards. Screens not shown have `display: none`.
 - When a screen implements `IScreen`, `OnShown` is called when it is shown and `OnHidden` when it is hidden. This is for work done only while visible, such as refreshing Diagnostics.
 - The open screen is saved in `lastScreen` and opens at the next start. An unknown id, or a screen that cannot show because Developer Mode is off, opens Live instead (`ScreenNavigation.Choose`, a pure function).
@@ -526,7 +526,7 @@ The delay and the position numbers are current defaults and may change. The numb
 
 **First screens**
 
-Live and Setup follow their screen specifications (`docs/en/ui/screens/live.md`, `setup.md`): Live has the stream preview and placement editing, Setup the capture Cards and the App settings. Voice Lab follows `docs/en/ui/screens/voice-lab.md`: making a voice in numbered steps.
+Live and Setup follow their screen specifications (`docs/en/ui/screens/live.md`, `stream-screen.md`, `setup.md`): Live has the stream preview and placement editing, Setup the capture Cards and the App settings. Voice Lab follows `docs/en/ui/screens/voice-lab.md`: making a voice in numbered steps.
 
 - The composition passes what they need together in `UiRootContext.Screens` (`ScreenServices`): `IStreamPreviewSource` (Video), the list of `IFrameSource` and `IStageLighting` (Stage), `ICaptureSources` (Capture), `ITrackingSource` and `ITrackingRecordings` (Tracking), `IAvatarService` (Avatar), `IFileDialog`, and `ICreditFiles`. Anything missing stays `null`, and that part says it is unavailable or is left out.
 - A new service for the screens is added once to `ScreenServices` and passed only to the Cards that use it. Before, it was a new parameter of `UiRootContext` and of `SetupScreen` in turn, so each new service brought pass-through changes in four places (2026-10-21).
@@ -763,7 +763,7 @@ A development tool that writes the real UI's screens to PNG for the visual revie
 | `fontSet` | `NotoSans` | |
 | `developerMode` | `false` | |
 | `lastScreen` | `live` | |
-| `lastSetupPage` | none (the first page) | The page last opened on the settings screen (`quick`, `video`, `audio`, `stage`, `stream-screen`, `output`, `app`, and for the avatar page its tab: `avatar-registration`, `avatar`, `mascot`; the former `motions` opens as `mascot`) |
+| `lastSetupPage` | none (the first page) | The page last opened on the settings screen (`quick`, `video`, `audio`, `stage`, `output`, `app`, and for the avatar page its tab: `avatar-registration`, `avatar`, `mascot`; the former `motions` opens as `mascot`) |
 | `noticeLevel` | `all` | Which notices show (7.8.1): `all`, `warnings`, `errors`. An unknown value is `all`, with a Warning logged |
 | `stageViewInvertX`, `stageViewInvertY` | false | Whether a drag in the stage view turns it the other way, left-right and up-down (UI `setup.md` 15.2). People find different directions natural (user's request, 2026-11-22) |
 
@@ -897,7 +897,7 @@ flowchart LR
 **Undo**
 
 - Each drag or key operation is recorded as one unit; `Ctrl+Z` undoes and `Ctrl+Y` redoes. Consecutive mouse wheel steps form one unit.
-- The history is kept only while the placement editing screen is open. Going to another screen or page clears it (`FrameCanvas.EndEditing`). The live screen and the "Stream screen" page of Settings edit the same placements, so a history left behind would overwrite the other's changes with old placements.
+- The history is kept only while the placement editing screen is open. Going to another screen or page clears it (`FrameCanvas.EndEditing`). The live screen and the Stream screen edit the same placements, so a history left behind would overwrite the other's changes with old placements.
 
 **Cursors**
 

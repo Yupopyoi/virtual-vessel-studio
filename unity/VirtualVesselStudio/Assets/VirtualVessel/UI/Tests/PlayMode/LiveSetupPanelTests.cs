@@ -464,7 +464,7 @@ namespace VirtualVessel.UI.Tests
         }
 
         [UnityTest]
-        public IEnumerator StreamScreenPage_EditsTheLiveScreensPlacements_AndEachForgetsItsUndoWhenLeft()
+        public IEnumerator StreamScreen_EditsTheLiveScreensPlacements_AndEachForgetsItsUndoWhenLeft()
         {
             Object.Destroy(_host);
             var game = new PlacedSource();
@@ -482,17 +482,14 @@ namespace VirtualVessel.UI.Tests
             live.Canvas.Run(FrameAction.ToggleLock);
             Assert.That(live.Canvas.History.CanUndo, Is.True);
 
-            _root.Shell.Open("setup");
-            var screen = (SetupScreen)_root.Shell.Host.GetScreen("setup");
-            screen.Tabs.value = SetupScreen.StreamScreenPage;
+            _root.Shell.Open("stream-screen");
             yield return null;
             yield return null;
-            Assert.That(_root.Settings.LastSetupPage, Is.EqualTo("stream-screen"));
             Assert.That(live.Canvas.History.CanUndo, Is.False, "An undo there would take back what is edited here.");
 
-            var editor = screen.PageAt(SetupScreen.StreamScreenPage).Q<StreamScreenEditor>();
+            var editor = (StreamScreenEditor)_root.Shell.Host.GetScreen("stream-screen");
             StreamPreview preview = editor.Placement.Preview;
-            Assert.That(preview.worldBound.width, Is.EqualTo(screen.worldBound.width).Within(1f), "As wide as the page.");
+            Assert.That(preview.worldBound.width, Is.EqualTo(preview.parent.worldBound.width).Within(1f), "As wide as its column.");
             Assert.That(preview.worldBound.height, Is.EqualTo(preview.worldBound.width * 9f / 16f).Within(1f));
             Assert.That(editor.UndoButton.enabledSelf, Is.False);
 
@@ -507,20 +504,19 @@ namespace VirtualVessel.UI.Tests
             Submit(editor.RedoButton);
             Assert.That(game.Layout.Value.FlipHorizontal, Is.True);
 
-            screen.Tabs.value = SetupScreen.OutputPage;
+            _root.Shell.Open("setup");
             Assert.That(canvas.History.CanUndo, Is.False);
             Assert.That(editor.UndoButton.enabledSelf, Is.False);
         }
 
         [UnityTest]
-        public IEnumerator StreamScreenPage_WithNothingToPlace_SaysSo()
+        public IEnumerator StreamScreen_WithNothingToPlace_SaysSo()
         {
-            _root.Shell.Open("setup");
+            _root.Shell.Open("stream-screen");
             yield return null;
-            var screen = (SetupScreen)_root.Shell.Host.GetScreen("setup");
-            VisualElement page = screen.PageAt(SetupScreen.StreamScreenPage);
-            Assert.That(page.Q<StreamScreenEditor>(), Is.Null);
-            Assert.That(page.Q<Label>(className: PlaceholderScreen.NoteClass), Is.Not.Null);
+            var editor = (StreamScreenEditor)_root.Shell.Host.GetScreen("stream-screen");
+            Assert.That(editor.Placement, Is.Null);
+            Assert.That(editor.Q<Label>(className: PlaceholderScreen.NoteClass), Is.Not.Null);
         }
 
         [UnityTest]

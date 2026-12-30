@@ -2,7 +2,7 @@
 
 ## 1. Purpose
 
-Designs the parts laid over the stream video (clock and date, elapsed time, telop) and their designs (system design 11.17). Editing where they go is in Stage detailed design 7.6 and UI `setup.md` chapter 21.
+Designs the parts laid over the stream video (clock and date, elapsed time, telop) and their designs (system design 11.17). Editing where they go is in Stage detailed design 7.6 and UI `stream-screen.md`.
 
 Status: design only. Built in the following order, each on its own branch (chapter 11).
 
@@ -70,7 +70,7 @@ A tree of nested elements. A design has at most 64 elements, 8 levels, and 256 K
 
 ## 7. Design Editor
 
-- Select a part on the Stream screen page and open it with "Edit design".
+- Select a part on the Stream screen and open it with "Edit design".
 - It shows the part's look (on a checkerboard and on the stream's backdrop), the list of elements, and the selected element's settings. A change shows at once.
 - Undo, redo, return to the built-in design, and save under another name. Editing a built-in design makes a copy.
 - The screen's details are written in the UI documents when it is built.
@@ -96,6 +96,6 @@ A tree of nested elements. A design has at most 64 elements, 8 levels, and 256 K
 
 ## 11. Order of Implementation
 
-1. The Stream screen page (no parts yet; Stage detailed design 7.6, `setup.md` chapter 21)
+1. The Stream screen (no parts yet; Stage detailed design 7.6, UI `stream-screen.md`)
 2. The parts themselves, with built-in designs for the clock, elapsed time, and telop
 3. The design editor

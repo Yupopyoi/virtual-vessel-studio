@@ -558,6 +558,10 @@ input[type="range"]::-moz-range-thumb { width: 14px; height: 14px; border-radius
           <svg class="nav-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="3" fill="currentColor"/><path d="M5.6 5.6a9 9 0 0 0 0 12.8M18.4 5.6a9 9 0 0 1 0 12.8"/></svg>
           <span data-i18n="nav.live">ライブ</span>
         </button>
+        <button class="nav-item" data-tip="tip.nav.stream-screen">
+          <svg class="nav-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 5h18v14H3Z"/><path d="M12 11h6v5h-6Z"/></svg>
+          <span data-i18n="nav.stream-screen">配信画面編集</span>
+        </button>
         <button class="nav-item" data-tip="tip.nav.setup">
           <svg class="nav-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 7h10M18 7h2M4 17h4M12 17h8"/><circle cx="16" cy="7" r="2"/><circle cx="10" cy="17" r="2"/></svg>
           <span data-i18n="nav.setup">セットアップ</span>
@@ -901,7 +905,7 @@ input[type="range"]::-moz-range-thumb { width: 14px; height: 14px; border-radius
     "subtitle": "Design system preview", "palette": "Palette", "base": "Base", "dark": "Dark", "light": "Light", "lang": "Language",
     "s1.eyebrow": "Screen sample", "s1.title": "The live screen (Live UI)",
     "s1.desc": "Only the controls you touch while streaming. It is built entirely from the colors, type and parts defined below. Toggles and sliders work.",
-    "nav.live": "Live", "nav.setup": "Setup", "nav.diag": "Diagnostics", "nav.quit": "Quit", "nav.project": "Project: Night café chat",
+    "nav.live": "Live", "nav.stream-screen": "Stream screen", "nav.setup": "Setup", "nav.diag": "Diagnostics", "nav.quit": "Quit", "nav.project": "Project: Night café chat",
     "live.title": "Live", "live.onair": "LIVE", "live.preview": "Stream preview", "live.end": "End stream",
     "voice.title": "Voice changer", "voice.toggle": "Convert my voice", "voice.model": "Model: Kirara v3 (RVC)", "voice.pitch": "Pitch",
     "audio.title": "Audio", "audio.mic": "Microphone",
@@ -950,6 +954,7 @@ input[type="range"]::-moz-range-thumb { width: 14px; height: 14px; border-radius
   const tips = {
     ja: {
       "tip.nav.live": ["配信中に使う操作をまとめた画面"],
+      "tip.nav.stream-screen": ["配信の映像に出すものの位置や大きさ、重なりを決めます"],
       "tip.nav.setup": ["アバターや機材を配信前に設定します"],
       "tip.nav.lab": ["自分用の声のモデルを作ります"],
       "tip.nav.diag": ["動作の詳細を確認します（開発者向け）"],
@@ -977,6 +982,7 @@ input[type="range"]::-moz-range-thumb { width: 14px; height: 14px; border-radius
     },
     en: {
       "tip.nav.live": ["Everything you use while streaming"],
+      "tip.nav.stream-screen": ["Arrange what is on the stream video: position, size, and stacking"],
       "tip.nav.setup": ["Set up avatars and devices before you stream"],
       "tip.nav.lab": ["Create your own voice models"],
       "tip.nav.diag": ["Inspect how things are running (for developers)"],

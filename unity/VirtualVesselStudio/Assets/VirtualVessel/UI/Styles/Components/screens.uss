@@ -26,7 +26,32 @@
     color: var(--vv-color-text-2);
 }
 
-/* The settings' stream screen page (setup.md 21): the buttons and the hint between the preview and the layer list. */
+/*
+ * The stream screen editor (stream-screen.md): the preview with its buttons, and a column beside it. Too narrow for
+ * both, the column goes under the preview; the lopsided grow then lets it take the whole width.
+ */
+.vv-stream-screen {
+    flex-direction: row;
+    flex-wrap: wrap;
+    align-items: flex-start;
+    /* -L: USS has no calc(). */
+    margin-right: -24px;
+}
+
+.vv-stream-screen__main {
+    flex-grow: 100;
+    flex-shrink: 1;
+    flex-basis: 560px;
+    margin: 0 var(--vv-space-l) var(--vv-space-m) 0;
+}
+
+.vv-stream-screen__side {
+    flex-grow: 1;
+    flex-shrink: 1;
+    flex-basis: 300px;
+    margin-right: var(--vv-space-l);
+}
+
 .vv-stream-screen__toolbar {
     flex-direction: row;
     flex-wrap: wrap;

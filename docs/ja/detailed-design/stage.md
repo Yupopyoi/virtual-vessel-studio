@@ -359,7 +359,7 @@ public readonly struct StageViewMarker
 - 映像を隠すと板を描かない。取り込みは続くため、表示に戻すとすぐに映る。取り込みを始め直しても、隠したままである。
 - アバターを隠すと、VideoのAvatar Cameraを止める（`IAvatarCamera.SetShown`）。トラッキングとアバターの動きは続く。デスクトップマスコットは自分のカメラで描くため、隠れない。
 - 終了時にはAvatar Cameraを表示に戻す。
-- 配置編集は、ライブ画面と、設定の「配信画面」のページ（UI `setup.md` 21章）の2か所にある。どちらも同じ`Screens`を使い、確定した配置は`Layout`で両方に届く。
+- 配置編集は、ライブ画面と、配信画面編集（UI `stream-screen.md`）の2か所にある。どちらも同じ`Screens`を使い、確定した配置は`Layout`で両方に届く。
 
 ---
 

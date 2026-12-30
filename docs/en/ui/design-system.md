@@ -168,7 +168,7 @@ With near-colorless backgrounds, the palette shows through the following decorat
 
 Spacing is chosen only from these five steps.
 
-Screen content is at most 960px wide and sits next to the navigation, so an item's name and its control never drift far apart on a wide window. Screens with tables (such as Diagnostics) are at most 1200px wide.
+Screen content is at most 960px wide and sits next to the navigation, so an item's name and its control never drift far apart on a wide window. Screens with tables (such as Diagnostics) are at most 1200px wide, and the Stream screen, with a large preview and a column beside it, at most 1520px.
 
 ---
 

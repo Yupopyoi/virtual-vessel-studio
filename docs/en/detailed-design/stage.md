@@ -359,7 +359,7 @@ The user can change the backdrop behind the avatar (the quad of 7.1). It is the 
 - Hiding a video stops drawing its quad. Its capture goes on, so showing it again is at once. Starting the capture again leaves it hidden.
 - Hiding the avatar stops Video's Avatar Camera (`IAvatarCamera.SetShown`). Tracking and the avatar's motion go on. The desktop mascot draws with its own camera and is not hidden.
 - The Avatar Camera is shown again on shutdown.
-- Placement editing is in two places, the live screen and the "Stream screen" page of Settings (UI `setup.md` chapter 21). Both use the same `Screens`, and a confirmed placement reaches both through `Layout`.
+- Placement editing is in two places, the live screen and the Stream screen (UI `stream-screen.md`). Both use the same `Screens`, and a confirmed placement reaches both through `Layout`.
 
 ---
 

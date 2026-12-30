@@ -22,7 +22,6 @@ namespace VirtualVessel.UI.Screens
         public const string Audio = "setup.page.audio";
         public const string Avatar = "setup.page.avatar";
         public const string Stage = "setup.page.stage";
-        public const string StreamScreen = "setup.page.stream-screen";
         public const string Output = "setup.page.output";
         public const string App = "setup.page.app";
 
@@ -36,7 +35,7 @@ namespace VirtualVessel.UI.Screens
     /// The settings screen (id "setup"): pages of Cards under tabs (docs/&lt;lang&gt;/ui/screens/setup.md 2),
     /// so that each subject is found in one place and the screen stays short as features are added.
     /// </summary>
-    public sealed class SetupScreen : VisualElement, IScreen
+    public sealed class SetupScreen : VisualElement
     {
         public const string UssClass = "vv-setup";
         public const string PageClass = UssClass + "__page";
@@ -49,9 +48,8 @@ namespace VirtualVessel.UI.Screens
         public const int AudioPage = 2;
         public const int AvatarPage = 3;
         public const int StagePage = 4;
-        public const int StreamScreenPage = 5;
-        public const int OutputPage = 6;
-        public const int AppPage = 7;
+        public const int OutputPage = 5;
+        public const int AppPage = 6;
 
         /// <summary>
         /// The avatar page's own tabs: registering first, as an avatar is registered before it is set up, then the
@@ -63,7 +61,7 @@ namespace VirtualVessel.UI.Screens
 
         // Stored in lastSetupPage: stable, unlike the order of the tabs. On the avatar page the id is its tab's;
         // "avatar" stays the avatar's settings, the tab it named before registering moved in front of it.
-        private static readonly string[] s_pageIds = { "quick", "video", "audio", "avatar", "stage", "stream-screen", "output", "app" };
+        private static readonly string[] s_pageIds = { "quick", "video", "audio", "avatar", "stage", "output", "app" };
         private static readonly string[] s_avatarTabIds = { "avatar-registration", "avatar", "mascot" };
 
         // "motions", saved while the automatic motions had a tab of their own, opens the tab they are on now.
@@ -83,7 +81,7 @@ namespace VirtualVessel.UI.Screens
             services ??= new ScreenServices();
             AddToClassList(UssClass);
 
-            Tabs = Ui.Tabs(SetupPageStrings.Quick, SetupPageStrings.Video, SetupPageStrings.Audio, SetupPageStrings.Avatar, SetupPageStrings.Stage, SetupPageStrings.StreamScreen, SetupPageStrings.Output, SetupPageStrings.App);
+            Tabs = Ui.Tabs(SetupPageStrings.Quick, SetupPageStrings.Video, SetupPageStrings.Audio, SetupPageStrings.Avatar, SetupPageStrings.Stage, SetupPageStrings.Output, SetupPageStrings.App);
             Add(Tabs);
             for (int i = 0; i < _pages.Length; i++)
             {
@@ -115,7 +113,6 @@ namespace VirtualVessel.UI.Screens
             FillAvatar(_avatarTabs[AvatarInUseTab], services, avatarOperations);
             FillMascot(_avatarTabs[MascotTab], services);
             FillStage(_pages[StagePage], services, viewPreferences);
-            FillStreamScreen(_pages[StreamScreenPage], services);
             FillOutput(_pages[OutputPage], services);
             FillApp(_pages[AppPage], services, appSettings);
 
@@ -304,12 +301,6 @@ namespace VirtualVessel.UI.Screens
             AddOr(page, services.Lighting != null, () => new LightingCard(services.Lighting, services.StreamPreview, services.StageView, viewPreferences), LightingStrings.Unavailable);
         }
 
-        // Where everything goes on the stream (system design 11.16): what the pages before this one set up, arranged together.
-        private static void FillStreamScreen(VisualElement page, ScreenServices services)
-        {
-            AddOr(page, StreamPlacement.CanEdit(services.StreamPreview, services.FrameSources), () => new StreamScreenEditor(services.StreamPreview, services.FrameSources), StreamScreenStrings.Unavailable);
-        }
-
         // The desktop mascot, on a tab of its own (user's request, 2026-12-27), with the automatic motions it plays,
         // which had a tab of their own until 2026-12-29 (user's request): the mascot is where they are seen most.
         // The mascot only on a PC that can show it; the motions wherever avatars move.
@@ -411,31 +402,10 @@ namespace VirtualVessel.UI.Screens
         // its state, and what it follows, while another page is open.
         private void ShowPage(int page)
         {
-            if (page != StreamScreenPage)
-            {
-                EndStreamScreenEditing();
-            }
-
             for (int i = 0; i < _pages.Length; i++)
             {
                 _pages[i].style.display = i == page ? DisplayStyle.Flex : DisplayStyle.None;
             }
-        }
-
-        void IScreen.OnShown()
-        {
-        }
-
-        void IScreen.OnHidden()
-        {
-            EndStreamScreenEditing();
-        }
-
-        // The live screen edits the same placements, so what was edited here is not undone after leaving the page
-        // (UI foundation detailed design 9.3).
-        private void EndStreamScreenEditing()
-        {
-            _pages[StreamScreenPage].Q<StreamScreenEditor>()?.Placement.Canvas.EndEditing();
         }
 
         private void ShowAvatarTab(int tab)
