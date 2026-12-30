@@ -108,21 +108,38 @@ namespace VirtualVessel.Avatar
         public bool CenterGaze { get; set; } = true;
 
         /// <summary>
-        /// How long, in seconds with the eyes open, the gaze's center follows the tracked gaze quickly when
-        /// tracking starts, assuming the person looks at their screen then.
+        /// Where the gaze's center starts when tracking starts: on the user's camera the tracked values read about
+        /// 0.45 down looking at the screen (MediaPipe takes the upper lid over the eye for looking down), and
+        /// little aside. Starting here, nobody has to look at the screen first (user's remark, 2026-12-30).
         /// </summary>
-        public const float GazeCenterLearnSeconds = 2f;
-
-        /// <summary>How fast the center follows at first, the time constant in seconds.</summary>
-        public const float GazeCenterFastSeconds = 0.5f;
+        public static readonly Vector2 GazeCenterStart = new Vector2(0f, -0.45f);
 
         /// <summary>
-        /// How fast the center moves afterward, in tracked units a second, toward where the person looks; a
-        /// fixed step either way tends to the median, so a glance away of ten seconds moves it by at most 0.2.
-        /// Tried on the user's recording (2026-12-30): 0.015 left the center off for long after a start that
-        /// looked aside, 0.03 followed a glance almost all the way.
+        /// How fast the center moves when tracking starts, in tracked units a second; it slows as
+        /// 1 / sqrt(1 + seconds learned) down to <see cref="GazeCenterRate"/>.
+        /// </summary>
+        public const float GazeCenterStepStart = 0.15f;
+
+        /// <summary>
+        /// How fast the center moves at least, in tracked units a second, toward where the person looks; a step
+        /// of fixed size either way tends to the median, so a glance away moves it little. Tried on the user's
+        /// recording (2026-12-30): 0.015 left the center off for long after a start that looked aside, 0.03
+        /// followed a glance almost all the way.
         /// </summary>
         public const float GazeCenterRate = 0.02f;
+
+        /// <summary>
+        /// How far the center may be from the tracked values' zero: aside, and down and up. Only the tracker's
+        /// offset belongs in the center, so a long look away at the start moves it this far at most; on the
+        /// user's recording, 9 s looking aside first left it 0.12 off at most afterward, instead of 0.23.
+        /// </summary>
+        public const float GazeCenterMaxYaw = 0.25f;
+
+        /// <inheritdoc cref="GazeCenterMaxYaw"/>
+        public const float GazeCenterMinPitch = -0.8f;
+
+        /// <inheritdoc cref="GazeCenterMaxYaw"/>
+        public const float GazeCenterMaxPitch = 0f;
 
         /// <summary>
         /// The mapping for the user's <paramref name="tuning"/>: each part's curves made that many times
@@ -433,9 +450,9 @@ namespace VirtualVessel.Avatar
         /// <summary>
         /// The gaze's center after an observation of <paramref name="gaze"/> (yaw and pitch as tracked) with the eyes
         /// open, <paramref name="elapsed"/> seconds after the last; <paramref name="learned"/> counts the seconds
-        /// learned so far. For the first <see cref="GazeCenterLearnSeconds"/> it follows quickly; then it steps
-        /// toward the gaze at <see cref="GazeCenterRate"/>, which tends to where the person looks most and lets a
-        /// glance away move it little. Pure.
+        /// learned so far. It steps toward the gaze by a fixed amount either way, which tends to where the person
+        /// looks most and lets a glance away move it little: quickly at first, then at <see cref="GazeCenterRate"/>,
+        /// and never beyond the tracker's possible offset (<see cref="GazeCenterMaxYaw"/>). Pure.
         /// </summary>
         public static (Vector2 Center, float Learned) NextGazeCenter(Vector2 center, float learned, Vector2 gaze, float elapsed)
         {
@@ -444,16 +461,10 @@ namespace VirtualVessel.Avatar
                 return (center, learned);
             }
 
-            if (learned < GazeCenterLearnSeconds)
-            {
-                float share = 1f - Mathf.Exp(-elapsed / GazeCenterFastSeconds);
-                return (Vector2.Lerp(center, gaze, share), learned + elapsed);
-            }
-
-            float step = GazeCenterRate * elapsed;
+            float step = Mathf.Max(GazeCenterRate, GazeCenterStepStart / Mathf.Sqrt(1f + learned)) * elapsed;
             var next = new Vector2(
-                center.x + Mathf.Clamp(gaze.x - center.x, -step, step),
-                center.y + Mathf.Clamp(gaze.y - center.y, -step, step));
+                Mathf.Clamp(center.x + Mathf.Clamp(gaze.x - center.x, -step, step), -GazeCenterMaxYaw, GazeCenterMaxYaw),
+                Mathf.Clamp(center.y + Mathf.Clamp(gaze.y - center.y, -step, step), GazeCenterMinPitch, GazeCenterMaxPitch));
             return (next, learned + elapsed);
         }
 

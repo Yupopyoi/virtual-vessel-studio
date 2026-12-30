@@ -11,6 +11,9 @@ namespace VirtualVessel.Avatar
         /// <summary>Nothing learned yet.</summary>
         public static readonly FaceMemory None = default;
 
+        /// <summary>When tracking starts: the gaze's center at the tracker's usual offset.</summary>
+        public static readonly FaceMemory Start = new FaceMemory(ExpressionMapping.GazeCenterStart, 0f, 0);
+
         public FaceMemory(Vector2 gazeCenter, float gazeCenterSeconds, int winkSide)
         {
             GazeCenter = gazeCenter;

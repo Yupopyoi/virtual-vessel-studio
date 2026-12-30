@@ -84,29 +84,44 @@ namespace VirtualVessel.Avatar.Tests
         }
 
         [Test]
-        public void TheGazeCenter_FollowsQuicklyAtFirst_ThenOnlyALittle()
+        public void TheGazeCenter_NeedsNoLookAtTheScreenFirst_AndALookAwayMovesItLittle()
         {
-            Vector2 center = Vector2.zero;
-            float learned = 0f;
             var screen = new Vector2(-0.15f, -0.5f);
-            for (int i = 0; i < 60; i++)
+            var aside = new Vector2(-0.6f, -0.3f);
+            Vector2 center = FaceMemory.Start.GazeCenter;
+            float learned = 0f;
+            Assert.That(Vector2.Distance(center, screen), Is.LessThan(0.2f), "It starts near the tracker's usual offset.");
+
+            // Ten seconds looking aside right at the start: the center stays within the tracker's possible offset.
+            for (int i = 0; i < 300; i++)
+            {
+                (center, learned) = ExpressionMapping.NextGazeCenter(center, learned, aside, 1f / 30f);
+            }
+
+            Assert.That(center.x, Is.GreaterThanOrEqualTo(-ExpressionMapping.GazeCenterMaxYaw), "Never beyond the tracker's offset.");
+
+            // Then looking at the screen brings it back within ten seconds.
+            for (int i = 0; i < 300; i++)
             {
                 (center, learned) = ExpressionMapping.NextGazeCenter(center, learned, screen, 1f / 30f);
             }
 
-            Assert.That(Vector2.Distance(center, screen), Is.LessThan(0.03f), "Two seconds of looking at the screen.");
-            while (learned < ExpressionMapping.GazeCenterLearnSeconds)
+            Assert.That(Vector2.Distance(center, screen), Is.LessThan(0.03f), "Back at the screen.");
+
+            // Later, a glance of ten seconds moves it only by the slowest step.
+            for (int i = 0; i < 3000; i++)
             {
                 (center, learned) = ExpressionMapping.NextGazeCenter(center, learned, screen, 1f / 30f);
             }
 
+            // The other way, so the limit does not cut the step short.
             Vector2 before = center;
             for (int i = 0; i < 300; i++)
             {
-                (center, learned) = ExpressionMapping.NextGazeCenter(center, learned, new Vector2(-0.6f, -0.5f), 1f / 30f);
+                (center, learned) = ExpressionMapping.NextGazeCenter(center, learned, new Vector2(0.6f, -0.5f), 1f / 30f);
             }
 
-            Assert.That(before.x - center.x, Is.EqualTo(ExpressionMapping.GazeCenterRate * 10f).Within(1e-3f), "A glance of ten seconds moves it this far.");
+            Assert.That(center.x - before.x, Is.EqualTo(ExpressionMapping.GazeCenterRate * 10f).Within(1e-3f), "A glance of ten seconds moves it this far.");
             Assert.That(ExpressionMapping.NextGazeCenter(center, learned, screen, 0f).Center, Is.EqualTo(center), "No time, no change.");
         }
 
@@ -120,7 +135,7 @@ namespace VirtualVessel.Avatar.Tests
             foreach (float gaze in new[] { 0.5f, 1f, 3f })
             {
                 ExpressionMapping mapping = ExpressionMapping.For(new FaceTuning { Gaze = gaze });
-                FaceMemory memory = FaceMemory.None;
+                FaceMemory memory = FaceMemory.Start;
                 for (int i = 0; i < 90; i++)
                 {
                     memory = mapping.Evaluate(face, false, memory, 1f / 30f, target);

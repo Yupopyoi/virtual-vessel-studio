@@ -23,7 +23,7 @@ namespace VirtualVessel.Avatar
         private readonly FaceTarget _shown = new FaceTarget();
         private readonly FaceTarget _neutral = new FaceTarget();
         private readonly ObservationClock _clock = new ObservationClock();
-        private FaceMemory _memory;
+        private FaceMemory _memory = FaceMemory.Start;
         private double _lastObserved = double.NaN;
 
         public FaceMotion(ExpressionMapping mapping)
