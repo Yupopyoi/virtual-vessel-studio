@@ -23,6 +23,8 @@ namespace VirtualVessel.UI.Screens
         public const string Add = "scenes.add";
         public const string AddTip = "scenes.add.tip";
         public const string Name = "scenes.name";
+        public const string ShortcutHelp = "scenes.shortcut.help";
+        public const string ShortcutTaken = "scenes.shortcut.taken";
         public const string Earlier = "scenes.earlier";
         public const string Later = "scenes.later";
         public const string Delete = "scenes.delete";

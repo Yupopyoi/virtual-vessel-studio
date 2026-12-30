@@ -100,6 +100,13 @@ namespace VirtualVessel.Stage
             return Change(id, settings => SceneRules.WithTransition(settings, id, transition));
         }
 
+        public CrudResult SetShortcut(string id, string shortcut)
+        {
+            return shortcut?.Trim().Length > SceneRules.MaxShortcutLength
+                ? CrudResult.Fail(CrudError.Invalid, "The shortcut is too long.")
+                : Change(id, settings => SceneRules.WithShortcut(settings, id, shortcut));
+        }
+
         public CrudResult Move(string id, int step)
         {
             return Change(id, settings => SceneRules.Moved(settings, id, step));

@@ -873,6 +873,8 @@
         "scenes.add": "シーンを追加",
         "scenes.add.tip": "今のシーンをコピーして、新しいシーンを作ります。置き場所、出す部品、背景をシーンごとに変えられます",
         "scenes.name": "シーンの名前",
+        "scenes.shortcut.help": "クリックしてから、割り当てるキーを押してください。\nCtrl、Alt、Shiftのいずれかとの組み合わせのみ登録可能です。\nDeleteキーでショートカットキーを解除できます。\nほかのアプリを使用している間も、このシーンに切り替えられます。",
+        "scenes.shortcut.taken": "このキーはほかのシーンで使っています。別のキーを選んでください。",
         "scenes.earlier": "前へ",
         "scenes.later": "後ろへ",
         "scenes.delete": "シーンを削除",

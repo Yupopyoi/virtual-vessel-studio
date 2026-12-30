@@ -13,6 +13,7 @@ using VirtualVessel.ProjectData.Records;
 using VirtualVessel.Stage;
 using VirtualVessel.UI.Controls;
 using VirtualVessel.UI.Screens;
+using VirtualVessel.UI.Shortcuts;
 
 namespace VirtualVessel.UI.Tests
 {
@@ -23,17 +24,19 @@ namespace VirtualVessel.UI.Tests
         private GameObject _host;
         private UiRoot _root;
         private FakeStageScenes _scenes;
+        private FakeSceneKeys _keys;
 
         [UnitySetUp]
         public IEnumerator SetUp()
         {
             _directory = Path.Combine(Path.GetTempPath(), "VirtualVesselTests", Guid.NewGuid().ToString("N"));
             _scenes = new FakeStageScenes();
+            _keys = new FakeSceneKeys();
             _host = new GameObject(nameof(ScenesPanelTests));
             _host.AddComponent<UIDocument>();
             _root = _host.AddComponent<UiRoot>();
             _root.SetAssets(UnityEditor.AssetDatabase.LoadAssetAtPath<UiAssets>("Assets/VirtualVessel/UI/UiAssets.asset"));
-            _root.Build(new UiRootContext(_directory, new StopwatchMonotonicClock(), new UtcSystemClock(), null, null, false, screens: new ScreenServices { StreamPreview = new LiveSetupPanelTests.BlankPreview(), FrameSources = LiveSetupPanelTests.PlacedSource.Samples(), StreamParts = new FakeStreamParts(), Scenes = _scenes }));
+            _root.Build(new UiRootContext(_directory, new StopwatchMonotonicClock(), new UtcSystemClock(), null, null, false, screens: new ScreenServices { StreamPreview = new LiveSetupPanelTests.BlankPreview(), FrameSources = LiveSetupPanelTests.PlacedSource.Samples(), StreamParts = new FakeStreamParts(), Scenes = _scenes, Shortcuts = _keys }));
             _root.Settings.SetLanguage("ja");
             _root.Shell.Open("live");
             _root.Shell.Open("stream-screen");
@@ -126,6 +129,45 @@ namespace VirtualVessel.UI.Tests
             Assert.That(Panel.AddButton.worldBound.xMax, Is.LessThanOrEqualTo(Panel.worldBound.xMax + 1f));
         }
 
+        [UnityTest]
+        public IEnumerator KeysGoToOneScene_AndAreToldWhenAnotherAppHasThem()
+        {
+            Press(Panel.AddButton);
+            yield return null;
+            Give("Alpha1");
+            yield return null;
+            Assert.That(_scenes.Scenes.Value[1].Shortcut, Is.EqualTo("Ctrl+1"));
+            Assert.That(Panel.Shortcut.Button.PlainText, Is.EqualTo("Ctrl+1"));
+            Assert.That(Panel.ShortcutProblem.resolvedStyle.display, Is.EqualTo(DisplayStyle.None));
+
+            Press(Panel.AddButton);
+            yield return null;
+            Assert.That(_scenes.Scenes.Value[2].Shortcut, Is.Null, "A copy does not take the keys.");
+            Give("Alpha1");
+            yield return null;
+            Assert.That(_scenes.Scenes.Value[2].Shortcut, Is.Null);
+            Assert.That((Panel.ShortcutProblem.TextKey, Panel.ShortcutProblem.resolvedStyle.display), Is.EqualTo((SceneStrings.ShortcutTaken, DisplayStyle.Flex)));
+
+            _scenes.Use(_scenes.Scenes.Value[1].Id);
+            yield return null;
+            Assert.That(Panel.ShortcutProblem.resolvedStyle.display, Is.EqualTo(DisplayStyle.None), "It was about the other scene.");
+            _keys.Refused = new[] { KeyChord.Parse("Ctrl+1").Value };
+            yield return new WaitForSeconds(0.8f);
+            Assert.That((Panel.ShortcutProblem.TextKey, Panel.ShortcutProblem.resolvedStyle.display), Is.EqualTo((ShortcutStrings.HeldElsewhere, DisplayStyle.Flex)));
+
+            Panel.Shortcut.Start();
+            Panel.Shortcut.Take(KeyCode.Delete, false, false, false);
+            yield return null;
+            Assert.That(_scenes.Scenes.Value[1].Shortcut, Is.Null);
+            Assert.That(Panel.ShortcutProblem.resolvedStyle.display, Is.EqualTo(DisplayStyle.None));
+        }
+
+        private void Give(string key)
+        {
+            Panel.Shortcut.Start();
+            Panel.Shortcut.Take((KeyCode)Enum.Parse(typeof(KeyCode), key), true, false, false);
+        }
+
         [Test]
         public void ANewName_HasTheFirstNumberNotTaken()
         {
@@ -148,6 +190,44 @@ namespace VirtualVessel.UI.Tests
             using NavigationSubmitEvent submit = NavigationSubmitEvent.GetPooled();
             submit.target = target;
             target.SendEvent(submit);
+        }
+    }
+
+    /// <summary>Keys no one presses.</summary>
+    internal sealed class FakeSceneKeys : IGlobalShortcuts
+    {
+        public event Action<KeyChord> Pressed
+        {
+            add
+            {
+            }
+
+            remove
+            {
+            }
+        }
+
+        public event Action RefusedChanged
+        {
+            add
+            {
+            }
+
+            remove
+            {
+            }
+        }
+
+        public IReadOnlyCollection<KeyChord> Refused { get; set; } = Array.Empty<KeyChord>();
+
+        public bool Paused { get; set; }
+
+        public void Listen(IReadOnlyCollection<KeyChord> chords)
+        {
+        }
+
+        public void Dispose()
+        {
         }
     }
 
@@ -192,6 +272,8 @@ namespace VirtualVessel.UI.Tests
         public CrudResult Rename(string id, string name) => Take(SceneRules.Renamed(_settings, id, name));
 
         public CrudResult SetTransition(string id, string transition) => Take(SceneRules.WithTransition(_settings, id, transition));
+
+        public CrudResult SetShortcut(string id, string shortcut) => Take(SceneRules.WithShortcut(_settings, id, shortcut));
 
         public CrudResult Move(string id, int step) => Take(SceneRules.Moved(_settings, id, step));
 

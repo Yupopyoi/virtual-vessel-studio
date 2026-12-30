@@ -20,9 +20,9 @@ namespace VirtualVessel.UI.Shortcuts
     }
 
     /// <summary>
-    /// Shows a sound effect's keys and takes new ones (BGM and SE detailed design 8.3; setup.md 14): pressed, it waits
+    /// Shows the keys of a sound effect or a scene and takes new ones (BGM and SE detailed design 8.3; setup.md 14): pressed, it waits
     /// for keys with Ctrl, Alt, or Shift; Esc cancels and Delete or Backspace removes them. While it waits, the global
-    /// keys are paused, so the keys pressed reach it rather than playing a sound.
+    /// keys are paused, so the keys pressed reach it and do nothing else.
     /// </summary>
     public sealed class ShortcutButton : VisualElement
     {
@@ -30,14 +30,17 @@ namespace VirtualVessel.UI.Shortcuts
         public const string WaitingClass = UssClass + "--waiting";
 
         private readonly IGlobalShortcuts _keys;
+        private readonly string _helpKey;
         private string _shortcut;
 
-        public ShortcutButton(string shortcut, IGlobalShortcuts keys)
+        /// <param name="helpKey">The tooltip's string key.</param>
+        public ShortcutButton(string shortcut, IGlobalShortcuts keys, string helpKey = ShortcutStrings.Help)
         {
+            _helpKey = helpKey;
             _keys = keys;
             _shortcut = shortcut;
             AddToClassList(UssClass);
-            Button = Ui.Button(null).WithTooltip(ShortcutStrings.Help);
+            Button = Ui.Button(null).WithTooltip(helpKey);
             Button.AddToClassList("vv-mono");
             Button.clicked += Toggle;
             Button.RegisterCallback<KeyDownEvent>(OnKeyDown, TrickleDown.TrickleDown);
@@ -120,7 +123,7 @@ namespace VirtualVessel.UI.Shortcuts
             }
 
             RemoveFromClassList(WaitingClass);
-            Button.TooltipKey = ShortcutStrings.Help;
+            Button.TooltipKey = _helpKey;
             Show();
         }
 

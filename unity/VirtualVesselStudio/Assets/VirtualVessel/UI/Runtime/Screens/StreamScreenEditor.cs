@@ -49,7 +49,7 @@ namespace VirtualVessel.UI.Screens
             main.AddToClassList(MainClass);
             if (services.Scenes != null)
             {
-                Scenes = new ScenesPanel(services.Scenes, services.Transitions);
+                Scenes = new ScenesPanel(services.Scenes, services.Transitions, services.Shortcuts);
                 main.Add(Scenes);
             }
 

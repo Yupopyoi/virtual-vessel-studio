@@ -44,6 +44,9 @@ namespace VirtualVessel.Application.Startup
     // One method per service, or group of services, that Create lists, in its order.
     internal static partial class ApplicationComposition
     {
+        // Global keys are Windows' own.
+        private static bool HasShortcuts => UnityEngine.Application.platform == UnityEngine.RuntimePlatform.WindowsPlayer || UnityEngine.Application.platform == UnityEngine.RuntimePlatform.WindowsEditor;
+
         /// <summary>
         /// The services as their factories make them. Factories run in the order they are listed, so a later one reads
         /// an earlier one's instance here; one that did not start stays null.
@@ -59,6 +62,7 @@ namespace VirtualVessel.Application.Startup
             public BgmPlayer Bgm;
             public SoundEffectPlayer SoundEffects;
             public SoundCuePlayer SoundCues;
+            public ShortcutGroups Shortcuts;
             public SoundEffectShortcuts EffectShortcuts;
             public VoiceService Voice;
             public VideoService Video;
@@ -193,17 +197,23 @@ namespace VirtualVessel.Application.Startup
 
             // Keys that play sound effects from any app, so they work while the user is in a game (BGM and SE detailed
             // design 8.3). Windows only; without it, the sound effects still play from their buttons.
-            if (UnityEngine.Application.platform == UnityEngine.RuntimePlatform.WindowsPlayer || UnityEngine.Application.platform == UnityEngine.RuntimePlatform.WindowsEditor)
+            if (HasShortcuts)
             {
+                yield return new ApplicationServiceDescriptor(
+                    ShortcutGroups.ServiceName,
+                    ServiceCriticality.Optional,
+                    () => built.Shortcuts = new ShortcutGroups(new WindowsGlobalShortcuts(built.Log("UI", "Shortcuts"))),
+                    new[] { LoggingService.ServiceName });
+
                 yield return new ApplicationServiceDescriptor(
                     SoundEffectShortcuts.ServiceName,
                     ServiceCriticality.Optional,
                     () =>
                     {
                         ILog log = built.Log("UI", "Shortcuts");
-                        return built.EffectShortcuts = new SoundEffectShortcuts(built.Clips, built.SoundEffects, new WindowsGlobalShortcuts(log), log);
+                        return built.EffectShortcuts = new SoundEffectShortcuts(built.Clips, built.SoundEffects, built.Shortcuts.Add(), log);
                     },
-                    new[] { LoggingService.ServiceName, SoundEffectPlayer.ServiceName });
+                    new[] { LoggingService.ServiceName, SoundEffectPlayer.ServiceName, ShortcutGroups.ServiceName });
             }
 
             // The BGM and SE that come with the app, added once to the library in the system's language.
@@ -333,6 +343,16 @@ namespace VirtualVessel.Application.Startup
                         new StreamPartInputs(context.SystemClock, () => built.Streaming == null ? default : LiveStateOf(built.Streaming.State.Value, built.Streaming.Elapsed), context.DataRoot.GetDirectory(DataRootDirectory.StreamParts)),
                         new StageTransitionInputs(context.SystemClock, context.DataRoot.GetDirectory(DataRootDirectory.Transitions), built.SoundCues == null ? null : new TransitionSounds(built.SoundCues))),
                     new[] { LoggingService.ServiceName, CaptureService.ServiceName, VideoService.ServiceName });
+
+                // Keys that change the scene from any app, as the sound effects' do; without them, the buttons still do.
+                if (HasShortcuts)
+                {
+                    yield return new ApplicationServiceDescriptor(
+                        SceneShortcuts.ServiceName,
+                        ServiceCriticality.Optional,
+                        () => new SceneShortcuts(() => built.Stage?.Scenes, built.Shortcuts.Add(), context.MainThreadDispatcher, built.Log("UI", "Shortcuts")),
+                        new[] { LoggingService.ServiceName, StageService.ServiceName, ShortcutGroups.ServiceName });
+                }
             }
         }
 

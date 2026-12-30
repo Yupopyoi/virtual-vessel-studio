@@ -873,6 +873,8 @@
         "scenes.add": "Add a scene",
         "scenes.add.tip": "Makes a new scene as a copy of this one. Each scene has its own layout, parts, and backdrop",
         "scenes.name": "Scene name",
+        "scenes.shortcut.help": "Click this, then press the keys to assign.\nOnly combinations with Ctrl, Alt, or Shift can be registered.\nPress Delete to remove the shortcut keys.\nThey change to this scene while you use other apps too.",
+        "scenes.shortcut.taken": "Another scene uses these keys. Choose other keys.",
         "scenes.earlier": "Move earlier",
         "scenes.later": "Move later",
         "scenes.delete": "Delete scene",

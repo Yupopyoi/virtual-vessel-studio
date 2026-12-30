@@ -41,6 +41,17 @@ namespace VirtualVessel.Stage.Tests
         }
 
         [Test]
+        public void KeysAreOneScenes_SoACopyDoesNotTakeThem()
+        {
+            StageSettings settings = SceneRules.WithShortcut(new StageSettings(), SceneRules.FirstId, " Ctrl+1 ");
+            Assert.That(SceneRules.ListOf(settings).Single().Shortcut, Is.EqualTo("Ctrl+1"));
+
+            StageSettings added = SceneRules.Added(settings, "scene-b", "B");
+            Assert.That(SceneRules.ListOf(added).Select(scene => scene.Shortcut), Is.EqualTo(new[] { "Ctrl+1", null }));
+            Assert.That(SceneRules.ListOf(SceneRules.WithShortcut(added, SceneRules.FirstId, string.Empty))[0].Shortcut, Is.Null);
+        }
+
+        [Test]
         public void Moving_StopsAtTheEnds_AndTheNeighborComesForADeletedScene()
         {
             StageSettings settings = SceneRules.Added(SceneRules.Added(new StageSettings(), "scene-b", "B"), "scene-c", "C");

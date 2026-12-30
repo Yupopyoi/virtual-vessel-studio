@@ -8,11 +8,12 @@ namespace VirtualVessel.Stage
     /// <summary>One scene of the stream, such as for a game or for talking (system design 11.18).</summary>
     public readonly struct StageScene : IEquatable<StageScene>
     {
-        public StageScene(string id, string name, string transition = null)
+        public StageScene(string id, string name, string transition = null, string shortcut = null)
         {
             Id = id;
             Name = name ?? string.Empty;
             Transition = transition;
+            Shortcut = shortcut;
         }
 
         public string Id { get; }
@@ -23,9 +24,12 @@ namespace VirtualVessel.Stage
         /// <summary>The transition it comes with (<see cref="IStageTransitions"/>); null for the usual one.</summary>
         public string Transition { get; }
 
+        /// <summary>The keys that go to it from any app, as the UI wrote them; null for none.</summary>
+        public string Shortcut { get; }
+
         public bool Equals(StageScene other)
         {
-            return Id == other.Id && Name == other.Name && Transition == other.Transition;
+            return Id == other.Id && Name == other.Name && Transition == other.Transition && Shortcut == other.Shortcut;
         }
 
         public override bool Equals(object obj)
@@ -35,7 +39,7 @@ namespace VirtualVessel.Stage
 
         public override int GetHashCode()
         {
-            return HashCode.Combine(Id, Name, Transition);
+            return HashCode.Combine(Id, Name, Transition, Shortcut);
         }
     }
 
@@ -70,6 +74,9 @@ namespace VirtualVessel.Stage
 
         /// <summary>Chooses the transition a scene comes with; null for the usual one.</summary>
         CrudResult SetTransition(string id, string transition);
+
+        /// <summary>Gives a scene the keys that go to it; null or an empty text for none.</summary>
+        CrudResult SetShortcut(string id, string shortcut);
 
         /// <summary>Moves a scene by <paramref name="step"/> places in the order, as far as it goes.</summary>
         CrudResult Move(string id, int step);

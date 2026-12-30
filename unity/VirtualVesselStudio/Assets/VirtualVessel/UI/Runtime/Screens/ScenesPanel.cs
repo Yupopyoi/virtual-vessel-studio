@@ -10,6 +10,7 @@ using VirtualVessel.UI.Binding;
 using VirtualVessel.UI.Controls;
 using VirtualVessel.UI.Dialogs;
 using VirtualVessel.UI.Localization;
+using VirtualVessel.UI.Shortcuts;
 
 namespace VirtualVessel.UI.Screens
 {
@@ -23,19 +24,27 @@ namespace VirtualVessel.UI.Screens
         public const string RowClass = UssClass + "__row";
         public const string LabelClass = UssClass + "__label";
         public const string SettingsClass = UssClass + "__settings";
+        public const string ShortcutClass = UssClass + "__shortcut";
+
+        // How often it is looked at whether another app has the keys.
+        private const long RefusedIntervalMs = 500;
 
         // The id of the choice that a scene has none of its own.
         private const string Usual = "usual";
 
         private readonly IStageScenes _scenes;
         private readonly IStageTransitions _transitions;
+        private readonly IGlobalShortcuts _keys;
         private readonly VisualElement _settings;
         private string _shownId;
+        private bool _taken;
 
         /// <param name="transitions">What a scene can come with; null leaves that choice out.</param>
-        public ScenesPanel(IStageScenes scenes, IStageTransitions transitions = null)
+        /// <param name="keys">The keys that work from any app; null leaves the scenes' shortcuts out.</param>
+        public ScenesPanel(IStageScenes scenes, IStageTransitions transitions = null, IGlobalShortcuts keys = null)
         {
             _transitions = transitions;
+            _keys = keys;
             _scenes = scenes ?? throw new ArgumentNullException(nameof(scenes));
             AddToClassList(UssClass);
             var row = new VisualElement();
@@ -73,6 +82,20 @@ namespace VirtualVessel.UI.Screens
                 PanelLifetime.WhileAttached(this, _ => transitions.Items.Subscribe(_ => Show()));
             }
 
+            if (keys != null)
+            {
+                Shortcut = new ShortcutButton(null, keys, SceneStrings.ShortcutHelp);
+                Shortcut.Chosen += ChooseShortcut;
+                var shortcut = new VisualElement();
+                shortcut.AddToClassList(ShortcutClass);
+                shortcut.Add(Ui.Text(ShortcutStrings.Column, "vv-text-caption"));
+                shortcut.Add(Shortcut);
+                _settings.Insert(_settings.IndexOf(EarlierButton), shortcut);
+                ShortcutProblem = Ui.Chip(StatusKind.Warning, SceneStrings.ShortcutTaken);
+                Add(ShortcutProblem);
+                PanelLifetime.WhileAttached(this, _ => new DisposeAction(schedule.Execute(ShowProblem).Every(RefusedIntervalMs).Pause));
+            }
+
             PanelLifetime.WhileAttached(this, _ =>
             {
                 Show();
@@ -90,6 +113,12 @@ namespace VirtualVessel.UI.Screens
 
         /// <summary>What the scene shown comes with; null without transitions.</summary>
         public SelectField TransitionChoice { get; }
+
+        /// <summary>The keys that go to the scene shown; null without them.</summary>
+        public ShortcutButton Shortcut { get; }
+
+        /// <summary>Why the keys chosen do nothing: another scene or another app has them.</summary>
+        public StatusChip ShortcutProblem { get; }
 
         public ActionButton EarlierButton { get; }
 
@@ -114,6 +143,31 @@ namespace VirtualVessel.UI.Screens
         {
             string word = UiServices.Find(this)?.Localizer?.Get(SceneStrings.Title) ?? string.Empty;
             Report("Adding a scene", _scenes.Add(NewName(word, _scenes.Scenes.Value.Select(scene => scene.Name))).WithoutValue);
+        }
+
+        private void ChooseShortcut(string shortcut)
+        {
+            _taken = SceneShortcuts.IsTaken(_scenes.Scenes.Value, _scenes.Current.Value, shortcut);
+            if (!_taken)
+            {
+                Report("Choosing a scene's shortcut", _scenes.SetShortcut(_scenes.Current.Value, shortcut));
+            }
+
+            ShowProblem();
+        }
+
+        private void ShowProblem()
+        {
+            if (_keys == null)
+            {
+                return;
+            }
+
+            IReadOnlyList<StageScene> scenes = _scenes.Scenes.Value;
+            KeyChord? chord = KeyChord.Parse(scenes.FirstOrDefault(scene => scene.Id == _scenes.Current.Value).Shortcut);
+            bool elsewhere = chord.HasValue && _keys.Refused.Contains(chord.Value);
+            ShortcutProblem.TextKey = _taken ? SceneStrings.ShortcutTaken : ShortcutStrings.HeldElsewhere;
+            ShortcutProblem.style.display = scenes.Count > 1 && (_taken || elsewhere) ? DisplayStyle.Flex : DisplayStyle.None;
         }
 
         private async Task DeleteAsync()
@@ -154,12 +208,17 @@ namespace VirtualVessel.UI.Screens
                 TransitionChoice.SetValueWithoutNotify(TransitionRules.IsChoice(own, items.Select(item => item.Id)) ? own : Usual);
             }
 
+            Shortcut?.SetShortcut(scenes[index].Shortcut);
+
             // Not while it is typed: the name is kept without the space just typed after it.
             if (_shownId != scenes[index].Id)
             {
                 _shownId = scenes[index].Id;
+                _taken = false;
                 NameInput.SetValueWithoutNotify(scenes[index].Name);
             }
+
+            ShowProblem();
         }
 
         private void Report(string what, CrudResult result)

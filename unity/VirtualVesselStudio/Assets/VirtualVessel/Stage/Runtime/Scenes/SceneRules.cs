@@ -23,6 +23,9 @@ namespace VirtualVessel.Stage
         /// <summary>The transition it comes with (7.8); null for the project's usual one.</summary>
         public string Transition { get; set; }
 
+        /// <summary>The keys that go to it from any app, such as "Ctrl+Alt+1"; null for none.</summary>
+        public string Shortcut { get; set; }
+
         public SceneSettings Clone()
         {
             var copy = (SceneSettings)CloneFields();
@@ -44,6 +47,8 @@ namespace VirtualVessel.Stage
 
         public const int MaxNameLength = 50;
 
+        public const int MaxShortcutLength = 40;
+
         public static string NewId(Guid guid)
         {
             return IdPrefix + guid.ToString("N");
@@ -52,7 +57,7 @@ namespace VirtualVessel.Stage
         /// <summary>The scenes in order; never none.</summary>
         public static IReadOnlyList<StageScene> ListOf(StageSettings settings)
         {
-            return Entries(settings).Select(entry => new StageScene(entry.Id, entry.Name, entry.Transition)).ToArray();
+            return Entries(settings).Select(entry => new StageScene(entry.Id, entry.Name, entry.Transition, entry.Shortcut)).ToArray();
         }
 
         public static string CurrentOf(StageSettings settings)
@@ -80,6 +85,9 @@ namespace VirtualVessel.Stage
             SceneSettings copy = next.Scenes.Find(entry => entry.Id == current).Clone();
             copy.Id = id;
             copy.Name = NameOf(name);
+
+            // Keys go to one scene.
+            copy.Shortcut = null;
             next.Scenes.Add(copy);
             next.Scene = id;
             return next;
@@ -97,6 +105,14 @@ namespace VirtualVessel.Stage
         {
             StageSettings next = Kept(settings);
             next.Scenes.Find(entry => entry.Id == id).Transition = transition;
+            return next;
+        }
+
+        /// <param name="shortcut">Null or empty for none.</param>
+        public static StageSettings WithShortcut(StageSettings settings, string id, string shortcut)
+        {
+            StageSettings next = Kept(settings);
+            next.Scenes.Find(entry => entry.Id == id).Shortcut = string.IsNullOrWhiteSpace(shortcut) ? null : shortcut.Trim();
             return next;
         }
 

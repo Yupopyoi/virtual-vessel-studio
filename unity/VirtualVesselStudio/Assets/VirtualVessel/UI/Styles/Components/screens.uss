@@ -156,6 +156,11 @@
     width: 240px;
 }
 
+.vv-scenes__shortcut > .vv-text-caption {
+    margin-bottom: var(--vv-space-xs);
+    color: var(--vv-color-text-2);
+}
+
 .vv-stream-screen__toolbar {
     flex-direction: row;
     flex-wrap: wrap;
