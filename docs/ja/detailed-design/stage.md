@@ -178,7 +178,7 @@ public interface IStageBackdrop   // Main Threadから
 - 確定（`LayoutCommitted`）のたびに、最後の確定から0.5秒後に保存する。終了時に未保存の分を保存する。
 - `lights`はライトの一覧、`ambientLight`は環境光の倍率（7.3）。変えるまでは`null`で、既定を使う。既定を良くしたとき、変えていない利用者にも届くようにするため。範囲の外の値（手で書き換えたファイル等）は近い端として、数でない値、ない項目、知らない種類と色は既定のライトの値として読む。5つ目からのライトは読まない。Sliderで続けて変えている間は保存せず、最後の変更から0.5秒後に保存する。
 - `lightIntensity`は、ライトが1つだった版（0.3まで）の強さである。`lights`がないときに、1つ目のライトの強さとして読む。ライトを保存するときは`null`にする。強さは`lights`に移っているため、値は失われない。
-- `backdrop`は背景（7.5）。変えるまでは`null`で、画像サンプルの最初を出す。`kind`は`image-sample`、`video-sample`、`image`、`video`で、知らない種類は画像サンプルとして読む。`image`と`video`は`Backdrops/`の中の複製の名前、`imageName`と`videoName`は表示するファイル名、`imageSample`は画像サンプルのId（`night`、`sunset`、`pastel`）、`videoSample`は動画サンプルのId（`aurora`、`stars`、`bokeh`）。知らないIdは最初のもの。`images`と`videos`は、利用者が加えた画像と動画の一覧（古い順、`file`が複製の名前、`name`が表示するファイル名）で、`image`と`video`は表示するもの。一覧より前に書いた`image`（一覧にないもの）は、一覧の1つとして読む。最初のデモが書いた`default`と`animated`（種類）、`animated`（Id）は、サンプルとして読む。
+- `backdrop`は背景（7.5）。変えるまでは`null`で、画像サンプルの最初を出す。`kind`は`image-sample`、`video-sample`、`image`、`video`、`none`で、知らない種類は画像サンプルとして読む。`image`と`video`は`Backdrops/`の中の複製の名前、`imageName`と`videoName`は表示するファイル名、`imageSample`は画像サンプルのId（`night`、`sunset`、`pastel`）、`videoSample`は動画サンプルのId（`aurora`、`stars`、`bokeh`）。知らないIdは最初のもの。`images`と`videos`は、利用者が加えた画像と動画の一覧（古い順、`file`が複製の名前、`name`が表示するファイル名）で、`image`と`video`は表示するもの。一覧より前に書いた`image`（一覧にないもの）は、一覧の1つとして読む。最初のデモが書いた`default`と`animated`（種類）、`animated`（Id）は、サンプルとして読む。
 - 項目を足しただけで、古いファイルもそのまま読めるため、版（`schemaVersion`）は1のままとする。
 
 ### 6.4 名前の翻訳
@@ -343,7 +343,7 @@ public readonly struct StageViewMarker
 
 アバターの後ろの背景（7.1の板）を、利用者が変えられるようにする。3Dの舞台（Stage Scene）ができるまでの背景で、3Dの舞台はこの上に別に設計する（17章）。
 
-- 種類は4つ：「画像サンプル」「動画サンプル」「画像」「動画」（利用者の指示、2026-12-30）。`StageBackdrop`（internal、`IStageBackdrop`を実装）が7.1の板を持ち、選んだものを板に表示する。
+- 種類は5つ：「画像サンプル」「動画サンプル」「画像」「動画」「なし」（利用者の指示、2026-12-30）。「なし」は板を描かず、配信の映像の背景の色（`VideoSettings.BackgroundColor`）だけにする。加えたファイルとサンプルの選択は残る。`StageBackdrop`（internal、`IStageBackdrop`を実装）が7.1の板を持ち、選んだものを板に表示する。
 - 画像サンプルは、7.1の絵を3つの色で描いたもの：夜（7.1のもの、既定）、夕焼け（紫からばら色、低いところに暖かい明るさ。星とハートは暖色。ミントや藤色はばら色の上で灰色に見えたため）、パステル（上からピンク、ラベンダー、水色。アバターの後ろの明るさもピンクにする。白い明るさでは全体が白っぽかったため。星とハートは濃いめのキャンディの色と白。淡い色では背景に溶けて見えなかったため）。`DefaultBackdrop.Palettes`が色（`BackdropPalette`）を返す。夜は起動時に描いて持ち続け、表示できないときにも使う。ほかは選んだときに描き、1つだけ持つ。
 - 画像はPNGとJPEG（64 MBまで）。メモリーに全部読んでからUnityの`ImageConversion`で読むため、大きさを抑える。ミップマップを作り、縮めて描いても粗くしない。
 - 動画はMP4、WebM、MOV（2 GBまで）。Unityの`VideoPlayer`（URLから、`RenderTexture`へ）で、音を出さずに繰り返し再生する。音は配信の音（Audio）に混ぜない。準備ができるまでは夜の画像を出す。再生は`BackdropVideo`が受け持つ。

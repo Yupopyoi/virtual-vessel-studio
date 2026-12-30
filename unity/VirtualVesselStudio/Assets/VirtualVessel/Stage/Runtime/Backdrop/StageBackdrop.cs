@@ -242,8 +242,11 @@ namespace VirtualVessel.Stage
                 StopVideo();
             }
 
+            _renderer.enabled = kind != BackdropKind.None;
             switch (kind)
             {
+                case BackdropKind.None:
+                    break;
                 case BackdropKind.Image:
                     ShowImage();
                     break;

@@ -143,6 +143,12 @@ namespace VirtualVessel.UI.Tests
 
             Assert.That(_backdrop.State.Value.Kind, Is.EqualTo(BackdropKind.VideoSample));
             Assert.That(_backdrop.State.Value.VideoSample, Is.EqualTo("stars"));
+
+            card.Kind.value = "none";
+            yield return null;
+            Assert.That(_backdrop.State.Value.Kind, Is.EqualTo(BackdropKind.None));
+            Assert.That(card.Kind.DisplayedText, Is.EqualTo("なし"));
+            Assert.That(new[] { card.ImageSampleRow, card.VideoSampleRow, card.ImageRow, card.VideoRow }.All(row => row.resolvedStyle.display == DisplayStyle.None), Is.True, "Nothing more to choose.");
             Assert.That(_files.Opened, Is.Zero);
         }
 

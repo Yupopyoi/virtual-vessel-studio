@@ -903,7 +903,7 @@ Chooses the backdrop behind the avatar (Stage detailed design 7.5; the user's re
 
 | Row | Part | Content |
 |---|---|---|
-| Backdrop | Select: Sample picture, Sample video, Picture, Video (help hint) | The stream's backdrop changes at once. Choosing a picture or video with no file chosen yet opens the file-picking screen; cancelling goes back to the earlier kind |
+| Backdrop | Select: Sample picture, Sample video, Picture, Video, None (help hint) | The stream's backdrop changes at once. Choosing a picture or video with no file chosen yet opens the file-picking screen; cancelling goes back to the earlier kind |
 | Sample (picture) | Select: Night (default), Sunset, Pastel (help hint) | Only when the kind is Sample picture |
 | Sample (video) | Select: Aurora, Starry sky, Floating lights (help hint) | Only when the kind is Sample video |
 | Picture file | A select of the added pictures and buttons (Secondary) "Add" and "Remove" (help hint) | Only when the kind is Picture. The select lists the added pictures by their file names as the user chose them (a name used twice gets "(1)", "(2)") and shows the one chosen at once; "None chosen" when there are none. "Add" opens the file-picking screen and adds the file picked to the list, showing it. "Remove" deletes the chosen picture's copy and goes back to the newest of the rest, or the picture sample. The original file stays (the user's request, 2026-12-30) |
@@ -921,11 +921,12 @@ New strings:
 |---|---|---|
 | `setup.backdrop.title` | 背景 | Backdrop |
 | `setup.backdrop.kind` | 背景の種類 | Backdrop |
-| `setup.backdrop.kind.help` | アバターの後ろに表示するものです。サンプルはアプリに入っている背景です。画像と動画は、選んだファイルのコピーをプロジェクトに保存するので、元のファイルを移動しても表示されます。 | What is shown behind the avatar. Samples come with the app. For a picture or a video, a copy of the chosen file is kept in the project, so it still shows after the original file is moved. |
+| `setup.backdrop.kind.help` | アバターの後ろに表示するものです。サンプルはアプリに入っている背景です。「なし」では、暗い1色になります。画像と動画は、選んだファイルのコピーをプロジェクトに保存するので、元のファイルを移動しても表示されます。 | What is shown behind the avatar. Samples come with the app. With None it is one plain dark color. For a picture or a video, a copy of the chosen file is kept in the project, so it still shows after the original file is moved. |
 | `setup.backdrop.kind.image-sample` | 画像サンプル | Sample picture |
 | `setup.backdrop.kind.video-sample` | 動画サンプル | Sample video |
 | `setup.backdrop.kind.image` | 画像 | Picture |
 | `setup.backdrop.kind.video` | 動画 | Video |
+| `setup.backdrop.kind.none` | なし | None |
 | `setup.backdrop.image-sample` | サンプル | Sample |
 | `setup.backdrop.image-sample.help` | アプリに入っている背景の画像です。 | Backdrop pictures that come with the app. |
 | `setup.backdrop.image-sample.night` | 夜（標準） | Night (default) |
