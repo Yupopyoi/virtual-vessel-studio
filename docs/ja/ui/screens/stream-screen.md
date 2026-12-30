@@ -42,10 +42,10 @@
 
 | 部分 | 部品 | 内容 |
 |---|---|---|
-| 追加 | Button（3.1）4つ | 時計、経過時間、テロップ、画像。追加するとすぐ配信の映像に出て、選んだ状態になる。16個あるときは押せず、理由の一文を出す |
+| 部品を新しく登録 | 見出しと、Button（3.1）4つ | 時計、経過時間、テロップ、画像。押すと、その種類の名前（画像はファイル名）で登録し、すぐ配信の映像に出して、選んだ状態にする。16個出ているときは押せず、理由の一文を出す |
 | 登録した部品 | 4.2 | 登録したものがあるときだけ出す |
 | 説明 | 文 | 部品があり、どれも選んでいないときだけ出す |
-| 画像を追加できない、登録できないなどの理由 | Status Chip（3.13）のエラー | ボタンの下。次の操作がうまくいくまで出す |
+| 画像を登録できない、部品を出せないなどの理由 | Status Chip（3.13）のエラー | ボタンの下。次の操作がうまくいくまで出す |
 | 名前 | Text Field（3.7） | 重なり順の一覧に出る。空なら種類の名前を出す |
 | 表示する文字 | Text Field（3.7）、複数行 | テロップのみ。入力するそばから配信に映る。500文字まで |
 | 文字の出し方 | Dropdown（3.6） | テロップのみ。「複数行ですべて表示」と「1行で流す」（配信用の部品詳細設計3.5） |
@@ -53,14 +53,15 @@
 | デザイン | Dropdown（3.6） | その種類のデザインだけを並べる。画像にはない |
 | 曜日の書き方 | Dropdown（3.6） | 時計のみ。追加したときの値は、アプリの言語に合わせる |
 | 色 | 4.1 | 画像にはない |
-| 部品として登録 | Button（3.1） | 今の見た目と置き場所を、名前の欄の名前で登録する（4.2）。名前が空なら種類の名前を使う。登録できたら通知を出す |
-| 削除 | Button（3.1）の危険 | 確認してから消す。元に戻せないため、配置の「元に戻す」の記録も消す |
+| 配信画面から外す | Button（3.1）、Delete | 確認せずに外す。登録は残り、一覧から同じ場所に戻せる。配置の「元に戻す」の記録は消える |
 
-- 名前から削除までは、プレビューか重なり順の一覧で部品を選んでいるときだけ出す。
+- Deleteキーは、文字を入力していなければ、この画面のどこにフォーカスがあっても効く（利用者の要望、2026-12-30）。ライブ画面では効かない。
+- 名前から色までを変えると、登録した部品も変わる（4.2）。
+- 名前から「配信画面から外す」までは、プレビューか重なり順の一覧で部品を選んでいるときだけ出す。
 - 置き場所、大きさ、重なり、表示と非表示は、ほかの映像と同じ操作で変える。部品は左右反転と切り抜きをしない。
 - 部品はライブ画面の配置編集にも出る。追加と設定はこの画面だけで行う。
 
-- 「画像を追加」は、ファイルを選ぶ画面（PNG、JPEG）を開く。ファイルを複製している間は、次の画像を追加できない。
+- 「画像」は、ファイルを選ぶ画面（PNG、JPEG）を開く。ファイルを複製している間は、次の画像を追加できない。
 
 ### 4.1 色
 
@@ -75,13 +76,13 @@
 
 ### 4.2 登録した部品
 
-登録した部品を、どのプロジェクトでも追加できる（配信用の部品詳細設計3.6。利用者の要望、2026-12-30）。1つにつき1行で、登録した順に並べる。
+登録した部品は、どのプロジェクトでも配信画面に出して使える（配信用の部品詳細設計3.6。利用者の決定、2026-12-30）。1つにつき1行で、登録した順に並べる。直すには、配信画面に出して選ぶ。
 
 | 部分 | 部品 | 内容 |
 |---|---|---|
 | 名前 | 文 | 入りきらないときは末尾を省略し、Tooltipで全体を出す |
-| 追加 | Button（3.1） | 登録したときの見た目と場所で追加し、選んだ状態にする。部品が16個あるときは押せない |
-| 削除 | Button（3.1） | 確認してから登録を消す。配信画面に置いた部品は残る |
+| 出す | Button（3.1） | 最後に置いた場所に出し、選んだ状態にする。同じ部品を何度でも出せる。16個出ているときは押せない |
+| 削除 | Button（3.1） | 確認してから登録を消す。配信画面からも消える |
 
 ## 5. 文字列
 
@@ -107,16 +108,13 @@
 | `stage.part.telop` | テロップ | Telop |
 | `stage.part.picture` | 画像 | Picture |
 | `stream.parts.title` | 配信用の部品 | Stream parts |
-| `stream.parts.add-clock` | 時計を追加 | Add clock |
-| `stream.parts.add-elapsed` | 経過時間を追加 | Add elapsed time |
-| `stream.parts.add-telop` | テロップを追加 | Add telop |
-| `stream.parts.add-picture` | 画像を追加 | Add picture |
+| `stream.parts.new` | 部品を新しく登録 | Register a new part |
 | `stream.parts.add-picture.tip` | PNGまたはJPEGの画像を選択してください（64 MBまで）。PNGの透過も有効です | Choose a PNG or JPEG picture (up to 64 MB). Transparent PNGs work too |
 | `stream.parts.picture.filter` | 画像 | Pictures |
 | `stream.parts.picture.invalid` | この画像は使えません。64 MBまでのPNGまたはJPEGの画像を選択してください。 | This picture cannot be used. Choose a PNG or JPEG picture up to 64 MB. |
 | `stream.parts.picture.storage` | 画像を保存または読み込みできませんでした。もう一度選択してください。 | The picture could not be saved or read. Choose it again. |
-| `stream.parts.hint` | 部品を選ぶと、ここで名前やデザインを変えられます。隠している部品は、目のボタンで表示してから選んでください。 | Select a part to change its name or design here. Show a hidden part with the eye button before selecting it. |
-| `stream.parts.full` | 部品は16個まで置けます。追加するには、使わない部品を削除してください。 | There can be up to 16 parts. To add one, delete a part you do not use. |
+| `stream.parts.hint` | 部品を選ぶと、ここで名前やデザインを変えられます。変えた内容は、登録した部品にも保存されます。隠している部品は、目のボタンで表示してから選んでください。 | Select a part to change its name or design here. The changes are saved in the registered part too. Show a hidden part with the eye button before selecting it. |
+| `stream.parts.full` | 配信画面に出せる部品は16個までです。ほかの部品を出すには、使わない部品を外してください。 | There can be up to 16 parts on the stream screen. To show another, take off a part you do not use. |
 | `stream.parts.name` | 名前 | Name |
 | `stream.parts.name.tip` | 重なり順の一覧に出る名前です。配信には映りません | Shown in the stacking order list. It is not on the stream |
 | `stream.parts.design` | デザイン | Design |
@@ -145,18 +143,13 @@
 | `stream.parts.opacity.help` | 0%にすると背景が消え、文字のみが表示されます。 | At 0% the background is gone and only the text shows. |
 | `stream.parts.color.reset` | デザインの色に戻す | Use the design's colors |
 | `stream.parts.color.reset.tip` | 背景、文字、アクセントの色と背景の濃さを、選んでいるデザインのものに戻します | Set the background, text, and accent colors and the background opacity back to the chosen design's |
-| `stream.parts.register` | 部品として登録 | Register as a part |
-| `stream.parts.register.tip` | 今の見た目と置き場所を登録します。ほかのプロジェクトでも、「登録した部品」から追加できます | Registers how it looks now and where it is. You can add it from "Registered parts" in other projects too |
-| `stream.parts.registered` | 「{name}」を登録しました | Registered "{name}" |
-| `stream.parts.register.failed` | 部品を登録できませんでした。空き容量を確かめて、もう一度お試しください。 | The part could not be registered. Check the free space and try again. |
 | `stream.parts.saved` | 登録した部品 | Registered parts |
-| `stream.parts.saved.add` | 追加 | Add |
-| `stream.parts.saved.add-failed` | 登録した部品を追加できませんでした。もう一度お試しください。 | The registered part could not be added. Try again. |
+| `stream.parts.saved.add` | 出す | Show |
+| `stream.parts.saved.add.tip` | 配信画面に出します。前に置いた場所に出ます | Puts it on the stream screen, where it was last |
+| `stream.parts.saved.add-failed` | 登録した部品を出せませんでした。もう一度お試しください。 | The registered part could not be shown. Try again. |
 | `stream.parts.saved.delete` | 削除 | Delete |
 | `stream.parts.saved.delete.title` | 登録した部品を削除しますか？ | Delete this registered part? |
-| `stream.parts.saved.delete.body` | 「{name}」を一覧から削除します。元に戻せません。すでに配信画面に置いた部品は残ります。 | "{name}" is deleted from the list. This cannot be undone. Parts already on the stream screen stay. |
+| `stream.parts.saved.delete.body` | 「{name}」の登録を削除します。配信画面に出ているものも消え、元に戻せません。 | "{name}" is deleted from the registered parts and from the stream screen. This cannot be undone. |
 | `stream.parts.saved.delete-failed` | 登録した部品を削除できませんでした。もう一度お試しください。 | The registered part could not be deleted. Try again. |
-| `stream.parts.remove` | この部品を削除 | Delete this part |
-| `stream.parts.remove.title` | 部品を削除しますか？ | Delete this part? |
-| `stream.parts.remove.body` | 部品が配信画面から消えます。名前や文字の設定も消え、元に戻せません。 | The part disappears from the stream screen. Its name and text are deleted too, and this cannot be undone. |
-| `stream.parts.remove.confirm` | 削除 | Delete |
+| `stream.parts.remove` | 配信画面から外す | Take off the stream screen |
+| `stream.parts.remove.tip` | 登録は残ります。「登録した部品」から、もう一度出せます | It stays registered. You can show it again from Registered parts |

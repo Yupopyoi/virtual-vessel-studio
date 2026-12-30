@@ -457,7 +457,7 @@ namespace VirtualVessel.Stage.Tests
             Assert.That((await stage.Parts.AddPictureAsync(Path.Combine(_directory, "a.gif"))).Error, Is.EqualTo(CrudError.Invalid));
             Assert.That((await stage.Parts.AddPictureAsync(Path.Combine(_directory, "none.png"))).Error, Is.EqualTo(CrudError.StorageFailed));
             Assert.That(Directory.GetFiles(Path.Combine(_directory, StreamPartRules.PictureFolder)), Is.Empty);
-            Assert.That(stage.Parts.Parts.Value, Is.Empty);
+            Assert.That((stage.Parts.Parts.Value.Count, stage.Parts.Saved.Value.Count), Is.EqualTo((0, 0)));
         }
 
         [Test]
@@ -549,43 +549,106 @@ namespace VirtualVessel.Stage.Tests
         }
 
         [Test]
-        public async Task ARegisteredPart_IsAddedAgain_InAnotherProject()
+        public async Task APart_IsRegistered_AndComesBackInAnotherProject_AsItWasLast()
         {
+            var place = new NormalizedRect(0.1, 0.2, 0.5, 0.1);
             using (StageService stage = Start("one"))
             {
-                StreamPart telop = stage.Parts.Add(new StreamPart(null, StreamPartKind.Telop, "builtin-telop-light", text: "Hello")).Value;
-                Assert.That(stage.Parts.Update(telop.WithColors(new PartColors("#102030", 40, null, null)).WithTextMode(PartTextMode.Flow).WithFlowSpeed(200)).Ok, Is.True);
-                IFrameSource screen = stage.Parts.Screens.Value.Single();
-                await screen.CommitLayoutAsync(screen.Layout.Value.WithPlacement(new NormalizedRect(0.1, 0.2, 0.5, 0.1)).WithLocked(true), CancellationToken.None);
+                StreamPart telop = stage.Parts.Add(new StreamPart(null, StreamPartKind.Telop, "builtin-telop-light", name: " Topic ", text: "Hello")).Value;
+                Assert.That(stage.Parts.Add(new StreamPart(null, StreamPartKind.Telop, name: "Topic")).Value.Name, Is.EqualTo("Topic 2"), "They can be told apart.");
+                Assert.That(stage.Parts.Update(telop.WithColors(new PartColors("#102030", 40)).WithTextMode(PartTextMode.Flow).WithFlowSpeed(200)).Ok, Is.True);
+                IFrameSource screen = stage.Parts.Screens.Value[0];
+                await screen.CommitLayoutAsync(screen.Layout.Value.WithPlacement(place).WithLocked(true), CancellationToken.None);
 
-                CrudResult<SavedPart> saved = await stage.Parts.SaveAsync(telop.Id, " Topic ");
-                Assert.That(saved.Ok, Is.True, saved.ToString());
-                Assert.That((await stage.Parts.SaveAsync(telop.Id, "Topic")).Value.Name, Is.EqualTo("Topic 2"), "They can be told apart.");
-                Assert.That((await stage.Parts.SaveAsync(telop.Id, " ")).Error, Is.EqualTo(CrudError.Invalid));
-                Assert.That((await stage.Parts.SaveAsync("part-none", "a")).Error, Is.EqualTo(CrudError.NotFound));
-                Assert.That(stage.Parts.Parts.Value.Single().Name, Is.Empty, "The part itself is left as it is.");
+                Assert.That(stage.Parts.Remove(telop.Id).Ok, Is.True);
+                Assert.That((stage.Parts.Parts.Value.Count, stage.Parts.Saved.Value.Count), Is.EqualTo((1, 2)), "Off the stream, still registered.");
+                stage.ShutdownAsync(CancellationToken.None).Wait();
             }
 
             using (StageService stage = Start("two"))
             {
                 Assert.That(stage.Parts.Parts.Value, Is.Empty);
-                Assert.That(stage.Parts.Saved.Items.Value.Select(item => item.Name), Is.EqualTo(new[] { "Topic", "Topic 2" }));
-                string id = stage.Parts.Saved.Items.Value[0].Id;
+                Assert.That(stage.Parts.Saved.Value.Select(item => item.Name), Is.EqualTo(new[] { "Topic", "Topic 2" }));
+                string id = stage.Parts.Saved.Value[0].Id;
                 StreamPart added = (await stage.Parts.AddSavedAsync(id)).Value;
-                Assert.That((added.Name, added.Text, added.DesignId, added.TextMode, added.FlowSpeed), Is.EqualTo(("Topic", "Hello", "builtin-telop-light", PartTextMode.Flow, 200)));
-                Assert.That(added.Colors, Is.EqualTo(new PartColors("#102030", 40, null, null)));
+                Assert.That((added.SavedId, added.Name, added.Text, added.DesignId, added.TextMode, added.FlowSpeed), Is.EqualTo((id, "Topic", "Hello", "builtin-telop-light", PartTextMode.Flow, 200)));
+                Assert.That(added.Colors, Is.EqualTo(new PartColors("#102030", 40)));
                 FrameLayout first = stage.Parts.Screens.Value[0].Layout.Value;
-                Assert.That((first.Placement, first.Locked), Is.EqualTo((new NormalizedRect(0.1, 0.2, 0.5, 0.1), false)));
+                Assert.That((first.Placement, first.Locked), Is.EqualTo((place, false)));
 
-                Assert.That((await stage.Parts.AddSavedAsync(id)).Value.Id, Is.Not.EqualTo(added.Id));
+                StreamPart again = (await stage.Parts.AddSavedAsync(id)).Value;
                 FrameLayout second = stage.Parts.Screens.Value[1].Layout.Value;
-                Assert.That((second.Placement.X, second.Placement.Y), Is.EqualTo((0.13, 0.23)).Using<(double X, double Y)>((a, b) => Math.Abs(a.X - b.X) + Math.Abs(a.Y - b.Y) < 1e-9 ? 0 : 1), "Not hidden behind the first.");
+                Assert.That(second.Placement.X, Is.EqualTo(0.13).Within(1e-9), "Not hidden behind the first.");
                 Assert.That(second.Order, Is.GreaterThan(first.Order));
 
-                Assert.That(stage.Parts.Saved.Delete(id).Ok, Is.True);
-                Assert.That(stage.Parts.Saved.Delete(id).Error, Is.EqualTo(CrudError.NotFound));
+                Assert.That(stage.Parts.Update(again.WithText("Bye")).Ok, Is.True);
+                Assert.That(stage.Parts.Parts.Value.Select(part => part.Text), Is.EqualTo(new[] { "Bye", "Bye" }), "One registration, one look.");
+                Assert.That(stage.Parts.Parts.Value.Select(part => part.Id), Is.EqualTo(new[] { added.Id, again.Id }));
+                stage.ShutdownAsync(CancellationToken.None).Wait();
+            }
+
+            using (StageService stage = Start("one"))
+            {
+                Assert.That(stage.Parts.Saved.Value[0].Part.Text, Is.EqualTo("Bye"));
+                string id = stage.Parts.Parts.Value.Single().SavedId;
+                Assert.That((await stage.Parts.DeleteSavedAsync(id)).Ok, Is.True);
+                Assert.That((stage.Parts.Parts.Value.Count, stage.Parts.Saved.Value.Count), Is.EqualTo((0, 1)), "Off the stream too.");
+                Assert.That((await stage.Parts.DeleteSavedAsync(id)).Error, Is.EqualTo(CrudError.NotFound));
                 Assert.That((await stage.Parts.AddSavedAsync(id)).Error, Is.EqualTo(CrudError.NotFound));
-                Assert.That((stage.Parts.Parts.Value.Count, stage.Parts.Saved.Items.Value.Count), Is.EqualTo((2, 1)), "The parts made from it stay.");
+                Assert.That(Directory.GetDirectories(SavedFolder), Has.Length.EqualTo(1));
+            }
+        }
+
+        [Test]
+        public async Task AChangeInOneProject_ReachesThePartsOfTheOthers()
+        {
+            string id;
+            using (StageService stage = Start("one"))
+            {
+                id = stage.Parts.Add(new StreamPart(null, StreamPartKind.Telop, text: "Hello")).Value.SavedId;
+                stage.ShutdownAsync(CancellationToken.None).Wait();
+            }
+
+            using (StageService stage = Start("two"))
+            {
+                StreamPart part = (await stage.Parts.AddSavedAsync(id)).Value;
+                Assert.That(stage.Parts.Update(part.WithText("Bye")).Ok, Is.True);
+                stage.ShutdownAsync(CancellationToken.None).Wait();
+            }
+
+            using (StageService stage = Start("one"))
+            {
+                Assert.That(stage.Parts.Parts.Value.Single().Text, Is.EqualTo("Bye"));
+            }
+        }
+
+        [Test]
+        public void APartWithoutItsRegistration_IsRegisteredAgain()
+        {
+            string id;
+            using (StageService stage = Start())
+            {
+                id = stage.Parts.Add(new StreamPart(null, StreamPartKind.Telop, text: "Hello")).Value.SavedId;
+                stage.ShutdownAsync(CancellationToken.None).Wait();
+            }
+
+            Directory.Delete(SavedFolder, recursive: true);
+            using (StageService stage = Start())
+            {
+                Assert.That(stage.Parts.Parts.Value.Single().Text, Is.EqualTo("Hello"));
+                Assert.That(stage.Parts.Saved.Value.Single().Id, Is.EqualTo(id), "The same one, for the other projects that have it.");
+                Assert.That(stage.Parts.Saved.Value.Single().Layout, Is.EqualTo(stage.Parts.Screens.Value.Single().Layout.Value));
+                stage.ShutdownAsync(CancellationToken.None).Wait();
+            }
+
+            // One that is there but cannot be read is not written over.
+            File.WriteAllText(Path.Combine(SavedFolder, id, SavedPartSettings.FileName), "{");
+            Directory.CreateDirectory(Path.Combine(SavedFolder, "saved-mine"));
+            using (StageService stage = Start())
+            {
+                Assert.That(stage.Parts.Saved.Value.Single().Id, Is.Not.EqualTo(id));
+                Assert.That(stage.Parts.Parts.Value.Single().SavedId, Is.EqualTo(stage.Parts.Saved.Value.Single().Id));
+                Assert.That(Directory.Exists(Path.Combine(SavedFolder, id)), Is.True);
             }
         }
 
@@ -594,43 +657,19 @@ namespace VirtualVessel.Stage.Tests
         {
             using StageService stage = Start("one");
             StreamPart part = (await stage.Parts.AddPictureAsync(Picture("Frame.png"))).Value;
-            SavedPart saved = (await stage.Parts.SaveAsync(part.Id, part.Name)).Value;
             Assert.That(stage.Parts.Remove(part.Id).Ok, Is.True);
+            Assert.That(Directory.GetFiles(Path.Combine(_directory, "one", StreamPartRules.PictureFolder)), Is.Empty);
 
-            CrudResult<StreamPart> added = await stage.Parts.AddSavedAsync(saved.Id);
+            CrudResult<StreamPart> added = await stage.Parts.AddSavedAsync(part.SavedId);
             Assert.That(added.Ok, Is.True, added.ToString());
-            Assert.That(added.Value.Picture, Is.Not.EqualTo(part.Picture));
             Assert.That(stage.Parts.Screens.Value.Single().Video.width, Is.EqualTo(40));
+            Assert.That(stage.Parts.Update(added.Value.WithName("Mine")).Ok, Is.True);
+            Assert.That(stage.Parts.Remove(added.Value.Id).Ok, Is.True);
+            Assert.That((await stage.Parts.AddSavedAsync(part.SavedId)).Value.Name, Is.EqualTo("Mine"), "Its picture is still the registration's.");
 
-            Assert.That(stage.Parts.Saved.Delete(saved.Id).Ok, Is.True);
+            Assert.That((await stage.Parts.DeleteSavedAsync(part.SavedId)).Ok, Is.True);
             Assert.That(Directory.GetFileSystemEntries(SavedFolder), Is.Empty);
-            Assert.That(File.Exists(Path.Combine(_directory, "one", StreamPartRules.PictureFolder, added.Value.Picture)), Is.True, "The part on the stream keeps its own.");
-        }
-
-        [Test]
-        public async Task ARegistrationThatFailed_LeavesNothing_AndUnusableOnesAreLeftOut()
-        {
-            using (StageService stage = Start("one"))
-            {
-                StreamPart part = (await stage.Parts.AddPictureAsync(Picture("Frame.png"))).Value;
-                File.Delete(Path.Combine(_directory, "one", StreamPartRules.PictureFolder, part.Picture));
-                Assert.That((await stage.Parts.SaveAsync(part.Id, "a")).Error, Is.EqualTo(CrudError.StorageFailed));
-                Assert.That(Directory.GetFileSystemEntries(SavedFolder), Is.Empty);
-            }
-
-            string damaged = Path.Combine(SavedFolder, SavedPartRules.NewId(Guid.NewGuid()));
-            foreach (string folder in new[] { damaged, Path.Combine(SavedFolder, "saved-mine") })
-            {
-                Directory.CreateDirectory(folder);
-                File.WriteAllText(Path.Combine(folder, SavedPartSettings.FileName), "{");
-            }
-
-            using (StageService stage = Start("one"))
-            {
-                Assert.That(stage.Parts.Saved.Items.Value, Is.Empty);
-                Assert.That(stage.Parts.Saved.Delete("saved-mine").Error, Is.EqualTo(CrudError.NotFound));
-                Assert.That(Directory.Exists(damaged), Is.True);
-            }
+            Assert.That(stage.Parts.Parts.Value, Is.Empty);
         }
 
         [Test]

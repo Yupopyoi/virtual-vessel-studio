@@ -29,7 +29,7 @@ namespace VirtualVessel.Stage
             return new SavedPartSettings
             {
                 AddedAtUtc = saved.AddedAt.UtcDateTime.ToString("O", CultureInfo.InvariantCulture),
-                Part = StreamPartRules.With(new StreamPartsSettings(), saved.Part).Parts[0],
+                Part = StreamPartRules.With(new StreamPartsSettings(), saved.Part.WithId(StreamPartRules.IdPrefix + saved.Id.Substring(IdPrefix.Length))).Parts[0],
                 Layout = saved.Layout.HasValue ? ScreenSettings.From(saved.Layout.Value) : null,
             };
         }
@@ -38,13 +38,19 @@ namespace VirtualVessel.Stage
         public static SavedPart ToSaved(string id, SavedPartSettings settings)
         {
             StreamPart part = StreamPartRules.ToPart(settings?.Part);
-            if (part == null || part.Name.Length == 0 || (part.Kind == StreamPartKind.Picture && part.Picture == null))
+            if (part == null || (part.Kind == StreamPartKind.Picture && part.Picture == null))
             {
                 return null;
             }
 
             DateTimeOffset.TryParse(settings.AddedAtUtc, CultureInfo.InvariantCulture, DateTimeStyles.AssumeUniversal, out DateTimeOffset added);
-            return new SavedPart(id, part, settings.Layout?.ToLayout(), added);
+            return new SavedPart(id, part.WithSaved(null), settings.Layout?.ToLayout(), added);
+        }
+
+        /// <summary>A placed part with the look of its registration, or of another placed part of it: its own id and picture file stay.</summary>
+        public static StreamPart Linked(StreamPart look, StreamPart placed)
+        {
+            return look.WithId(placed.Id).WithSaved(placed.SavedId).WithPicture(placed.Picture);
         }
 
         /// <summary>The name, with a number after it when another registration has it, so that they can be told apart.</summary>

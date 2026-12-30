@@ -143,6 +143,7 @@
     margin-bottom: var(--vv-space-s);
 }
 
+.vv-stream-parts__heading,
 .vv-saved-parts__title {
     margin-bottom: var(--vv-space-xs);
     color: var(--vv-color-text-2);

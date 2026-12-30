@@ -56,6 +56,9 @@ namespace VirtualVessel.Stage
         /// <summary>A picture's copy, by its file name in <see cref="StreamPartRules.PictureFolder"/>.</summary>
         public string Picture { get; set; }
 
+        /// <summary>The registration it is of. The other fields are kept in case that is gone.</summary>
+        public string Saved { get; set; }
+
         public StreamPartSettings Clone()
         {
             return (StreamPartSettings)CloneFields();

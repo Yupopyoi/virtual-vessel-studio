@@ -1,12 +1,11 @@
 using System;
-using System.Collections.Generic;
 using VirtualVessel.Core.Geometry;
-using VirtualVessel.Core.State;
-using VirtualVessel.ProjectData.Records;
 
 namespace VirtualVessel.Stage
 {
-    /// <summary>A part the user registered to add again, in any project (stream parts detailed design 3.6). Immutable.</summary>
+    /// <summary>
+    /// A part as the user made it, to put on the stream in any project (stream parts detailed design 3.6). Immutable.
+    /// </summary>
     public sealed class SavedPart
     {
         public SavedPart(string id, StreamPart part, FrameLayout? layout, DateTimeOffset addedAt)
@@ -22,23 +21,13 @@ namespace VirtualVessel.Stage
 
         public string Name => Part.Name;
 
-        /// <summary>How it looked when registered. A picture's file name is that of the registration's own copy.</summary>
+        /// <summary>How it looks. A picture's file name is that of the registration's own copy.</summary>
         public StreamPart Part { get; }
 
-        /// <summary>Where it was on the stream; null when that cannot be used, which places it like a new part.</summary>
+        /// <summary>Where it was last on the stream; null when that cannot be used, which places it like a new part.</summary>
         public FrameLayout? Layout { get; }
 
         public DateTimeOffset AddedAt { get; }
-    }
-
-    /// <summary>The registered parts, shared by every project. Main thread only.</summary>
-    public interface ISavedParts
-    {
-        /// <summary>In the order they were registered.</summary>
-        IReadOnlyObservable<IReadOnlyList<SavedPart>> Items { get; }
-
-        /// <summary>Deletes a registration. The parts already added from it stay.</summary>
-        CrudResult Delete(string id);
     }
 
     /// <summary>saved-part.json in a registration's folder.</summary>

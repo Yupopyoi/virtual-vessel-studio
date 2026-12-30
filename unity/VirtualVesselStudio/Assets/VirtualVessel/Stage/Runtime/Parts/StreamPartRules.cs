@@ -74,7 +74,8 @@ namespace VirtualVessel.Stage
                 .WithTextMode(saved.TextMode == "flow" ? PartTextMode.Flow : PartTextMode.Lines)
                 .WithFlowSpeed(saved.FlowSpeed ?? DefaultFlowSpeed)
                 .WithColors(new PartColors(saved.BackgroundColor, saved.BackgroundOpacity, saved.TextColor, saved.AccentColor))
-                .WithPicture(saved.Picture));
+                .WithPicture(saved.Picture)
+                .WithSaved(SavedPartRules.IsId(saved.Saved) ? saved.Saved : null));
         }
 
         /// <summary>The parts of the file this version can show, in order; of entries with the same id, the first.</summary>
@@ -111,6 +112,7 @@ namespace VirtualVessel.Stage
             entry.TextColor = part.Colors.Text;
             entry.AccentColor = part.Colors.Accent;
             entry.Picture = part.Picture;
+            entry.Saved = part.SavedId;
             return next;
         }
 

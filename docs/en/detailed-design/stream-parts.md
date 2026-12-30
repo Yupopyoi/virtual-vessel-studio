@@ -18,8 +18,8 @@ Status: built up to step 2 of chapter 11. The design editor (chapter 7) and the 
 | `IPartLook` | Stage | What a part looks like: `DesignLook` draws a design, `PictureLook` shows a picture |
 | `PartRenderer` | Stage | Builds UI Toolkit elements from a design and draws them into the part's target |
 | `StreamLiveState` | Stage | Whether the stream is live, and the elapsed time. Application makes it from Streaming's state and passes it |
-| `StreamPartInputs` | Stage | The clock and the `StreamLiveState` Application passes. Without them there are no parts, and the rest of Stage works as it does |
-| `SavedPartLibrary` (through `ISavedParts`) | Stage | Saves and lists the parts the user registered (3.6). When the application gives no folder, only registering is missing |
+| `StreamPartInputs` | Stage | The clock, the `StreamLiveState`, and the folder of the registered parts Application passes. Without them there are no parts, and the rest of Stage works as it does |
+| `SavedPartLibrary` | Stage | Saves and lists the parts the user registered (3.6) |
 | Adding parts, the design editor | UI | Uses only `IStreamParts`, the interface Stage owns |
 
 - Stage does not reference Streaming (system design 11.17). `IStreamingService.Elapsed` already has the elapsed time.
@@ -42,6 +42,7 @@ Status: built up to step 2 of chapter 11. The design editor (chapter 7) and the 
 | `backgroundColor`, `textColor`, `accentColor` | The user's colors (`#RRGGBB`). Without one, the design's (3.4) |
 | `backgroundOpacity` | The background's opacity (0 to 100%). Without it, the design's |
 | `picture` | A picture part's copy, by its file name (3.3) |
+| `saved` | The id of its registration (3.6) |
 
 - There can be up to 16 parts, as each has a render target of its own. The kind cannot change later.
 - A new part goes in front of everything else, the avatar too, at its own size (pixels on a stream 1920 wide): a clock top left, the elapsed time top right, a telop bottom center, a picture in the middle of the screen. What is larger than the screen is made to fit it in its shape. It goes a little aside when one of its kind is there already. When a change of design changes the shape, the top left corner and the width stay.
@@ -67,7 +68,7 @@ A tree of nested elements. A design has at most 64 elements, 8 levels, and 256 K
 - PNG and JPEG files up to 64 MB can be chosen (as for the backdrop's pictures, Stage detailed design 7.5).
 - The chosen file is copied into `PartPictures/` in the project's folder as `picture-<GUID>.<extension>`. Moving or deleting the original changes nothing.
 - The part's name is the file's name at first, so that it can be told apart in the stacking order list.
-- Deleting the part deletes the copy. Copies no part uses are deleted at startup; only files with a name of the form the application gives are. None are deleted at a startup where `stream-parts.json` was damaged and could not be read.
+- Taking the part off the stream screen deletes the project's copy; the registration's stays (3.6). Copies no part uses are deleted at startup; only files with a name of the form the application gives are. None are deleted at a startup where `stream-parts.json` was damaged and could not be read.
 - A picture has no design, colors, or text. With its background at 0%, a clock over a picture is a clock in a frame of the user's own.
 
 ### 3.4 Colors
@@ -86,14 +87,15 @@ A tree of nested elements. A design has at most 64 elements, 8 levels, and 256 K
 
 ### 3.6 Registered Parts
 
-The user registers a part they made, to add it again any number of times in any project (the user's request and choice, 2026-12-30).
+A part is registered and then shown on the stream screen (the user's decision, 2026-12-30). The registrations are shared by all projects.
 
-- What is registered: the kind, name, design, text and how it shows, day of the week, colors, picture, and the place and size on the stream screen.
-- Where: `StreamParts/saved-<GUID>/` in the Data Root, with `saved-part.json` (with `schemaVersion`; `addedAtUtc`, `part` in the form of 3.1, and `layout` in the form of `screens` in `stage-settings.json`) and, for a picture part, a copy of the picture. It is apart from the project's copy, so the registration stays when the original part is deleted.
-- A registration needs a name. For a part without one, the screen gives its kind's name. When another registration has the name, a number is added, such as "Clock 2". The original part's name does not change.
-- An added part goes where it was when registered, in front of everything else. When a part is there already, it goes a little aside, to the side with room. Being locked or hidden is not carried over.
-- An added part is a copy apart from the registration: it stays when the registration is deleted, and changing it does not change the registration. To change a registration, change a part, register it again, and delete the earlier one.
-- A registration is written in another folder (`.part`) that is then renamed, so that a half-written one is never listed. Only folders with a name of the form the application gives are read or deleted. A registration that cannot be read is not listed, and not deleted either.
+- A new part is registered and on the stream screen at once. When another registration has its name, a number is added, such as "Clock 2".
+- A part on the stream screen names its registration in `saved`. Changing how the part looks (its name, design, text, colors, and so on) changes the registration, and the other parts of the same registration. In other projects it shows when they are opened next.
+- Each part has its own place and size. The registration remembers where it was last put, for the next time it is shown. When a part is there already, it goes a little aside, to the side with room. Being locked or hidden is not carried over.
+- Taking a part off the stream screen leaves it registered. Deleting a registration also takes its parts off the stream screen of the open project.
+- Where: `StreamParts/saved-<GUID>/` in the Data Root, with `saved-part.json` (with `schemaVersion`; `addedAtUtc`, `part` in the form of 3.1, and `layout` in the form of `screens` in `stage-settings.json`) and, for a picture part, a copy of the picture. That is apart from the project's copy, so it stays when the part is taken off. Changes are written together after a moment, as the parts' are.
+- A part on the stream screen is always registered. A part made by an earlier version, or whose registration is gone (reset in the Danger Zone, deleted in another project, and so on), is registered again from what the project's file keeps of it, when the project is opened next. For that, `stream-parts.json` keeps the part's content too. A registration whose folder is there but cannot be read is not written over: the part is registered under a new id.
+- Only folders with a name of the form the application gives are read or deleted. A registration that cannot be read is not listed, and not deleted either.
 
 ## 4. Saving
 
@@ -136,7 +138,7 @@ The user registers a part they made, to add it again any number of times in any 
 | A design cannot be read or is over the limits | Not used; the built-in design shows instead. The stream does not stop |
 | A picture cannot be read (its copy is missing or damaged) | The part stays and shows nothing, and a warning is logged |
 | The chosen file is too large or no picture | No part is added, the screen says why, and no copy is left |
-| Registering, or adding a registered part, fails | Nothing is left, and the screen says so |
+| Registering a picture, or showing a registered part, fails | Nothing is left, and the screen says so |
 | A registered part cannot be read | Not listed; its folder stays, and a warning is logged |
 | The render target cannot be made | That part keeps its earlier picture, and a warning is logged |
 
@@ -148,7 +150,7 @@ The user registers a part they made, to add it again any number of times in any 
 
 ## 10. Testing
 
-- EditMode: insertions (unknown names, `{` in the text), date and weekday, elapsed time, limits, saving and loading, the built-in design when one is missing, a copy with the user's colors, copying, reading back, and deleting pictures, the files refused, and registering a part and adding it in another project.
+- EditMode: insertions (unknown names, `{` in the text), date and weekday, elapsed time, limits, saving and loading, the built-in design when one is missing, a copy with the user's colors, copying, reading back, and deleting pictures, the files refused, registering a part, showing it in another project, a change reaching the registration and its other parts, and registering a part again whose registration is gone.
 - PlayMode: a part is drawn at its place in the stream's target, its background is transparent, and there is no LIVE while not streaming, the user's colors and a clear background, and no color at the edges of a picture's clear parts (read back from pixels).
 - Performance, measured with three parts at 1080p (2026-12-30, in the Editor, medians): a frame that does not draw takes 3.3 ms against about 3.0 ms with the panels taken away, one that draws 3.9 to 4.0 ms (at most 4.9 ms).
 

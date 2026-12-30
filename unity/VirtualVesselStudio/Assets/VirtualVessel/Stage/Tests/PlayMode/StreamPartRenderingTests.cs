@@ -42,7 +42,7 @@ namespace VirtualVessel.Stage.Tests
             var monotonic = new StopwatchMonotonicClock();
             _video = new VideoService(new VideoSettings { Width = Width, Height = Height, BackgroundColor = Color.black }, _cameraObject.AddComponent<Camera>(), _loop, monotonic, null, null);
             _video.InitializeAsync(CancellationToken.None).Wait();
-            _stage = new StageService(new NoSources(), _video, _loop, StageService.CreateStore(_directory, _clock), monotonic, null, parts: new StreamPartInputs(_clock, () => _live));
+            _stage = new StageService(new NoSources(), _video, _loop, StageService.CreateStore(_directory, _clock), monotonic, null, parts: new StreamPartInputs(_clock, () => _live, Path.Combine(_directory, "StreamParts")));
             _stage.InitializeAsync(CancellationToken.None).Wait();
         }
 

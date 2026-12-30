@@ -1,6 +1,8 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using UnityEngine.UIElements;
+using VirtualVessel.Core.State;
 using VirtualVessel.Stage;
 using VirtualVessel.UI.Binding;
 using VirtualVessel.UI.Controls;
@@ -8,7 +10,7 @@ using VirtualVessel.UI.Controls;
 namespace VirtualVessel.UI.Screens
 {
     /// <summary>
-    /// The parts registered for every project, each added again with one press (docs/&lt;lang&gt;/ui/screens/stream-screen.md
+    /// The parts registered for every project, each put on the stream with one press (docs/&lt;lang&gt;/ui/screens/stream-screen.md
     /// 4.2). Not shown while there are none.
     /// </summary>
     public sealed class SavedPartsPanel : VisualElement
@@ -22,7 +24,7 @@ namespace VirtualVessel.UI.Screens
         private readonly VisualElement _list = new VisualElement();
         private bool _canAdd = true;
 
-        public SavedPartsPanel(ISavedParts saved)
+        public SavedPartsPanel(IReadOnlyObservable<IReadOnlyList<SavedPart>> saved)
         {
             if (saved == null)
             {
@@ -34,8 +36,8 @@ namespace VirtualVessel.UI.Screens
             Add(_list);
             PanelLifetime.WhileAttached(this, _ =>
             {
-                Show(saved.Items.Value);
-                return saved.Items.Subscribe(Show);
+                Show(saved.Value);
+                return saved.Subscribe(Show);
             });
         }
 
@@ -58,6 +60,13 @@ namespace VirtualVessel.UI.Screens
 
         private void Show(IReadOnlyList<SavedPart> items)
         {
+            // Changing a part changes its registration with every key typed; the rows show only the names.
+            if (items.Select(item => (item.Id, item.Name)).SequenceEqual(_rows.Select(row => (row.Item.Id, row.Item.Name))))
+            {
+                style.display = items.Count > 0 ? DisplayStyle.Flex : DisplayStyle.None;
+                return;
+            }
+
             _rows.Clear();
             _list.Clear();
             foreach (SavedPart item in items)
@@ -80,11 +89,13 @@ namespace VirtualVessel.UI.Screens
                 Item = item;
                 Root = new VisualElement();
                 Root.AddToClassList(RowClass);
-                Label name = QuietText.Of(new Label(item.Name) { tooltip = item.Name });
+                Label name = item.Name.Length > 0
+                    ? QuietText.Of(new Label(item.Name) { tooltip = item.Name })
+                    : Ui.Text(StreamPartsStrings.KindName(item.Part.Kind));
                 name.AddToClassList(NameClass);
                 name.AddToClassList("vv-text-body");
                 Root.Add(name);
-                AddButton = Ui.Button(StreamPartsStrings.SavedAdd);
+                AddButton = Ui.Button(StreamPartsStrings.SavedAdd).WithTooltip(StreamPartsStrings.SavedAddTip);
                 Root.Add(AddButton);
                 DeleteButton = Ui.Button(StreamPartsStrings.SavedDelete);
                 Root.Add(DeleteButton);

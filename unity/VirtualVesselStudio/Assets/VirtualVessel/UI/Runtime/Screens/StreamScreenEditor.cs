@@ -1,3 +1,4 @@
+using UnityEngine;
 using UnityEngine.UIElements;
 using VirtualVessel.UI.Controls;
 using VirtualVessel.UI.Localization;
@@ -64,6 +65,9 @@ namespace VirtualVessel.UI.Screens
             {
                 Parts = new StreamPartsCard(services.StreamParts, Placement.Canvas, services.FileDialog);
                 side.Add(Parts);
+
+                // Wherever the focus is on this screen, such as on the button that just added the part, except in a text.
+                RegisterCallback<KeyDownEvent>(OnDeleteKey, TrickleDown.TrickleDown);
             }
 
             // Last: a part selected on the stream shows its settings without scrolling past the backdrop's.
@@ -100,6 +104,30 @@ namespace VirtualVessel.UI.Screens
         {
             // The live screen edits the same placements: an undo kept here would take back what is changed there.
             Placement?.Canvas.EndEditing();
+        }
+
+        // Before the canvas, where the key stops a capture; the selected part is no capture.
+        private void OnDeleteKey(KeyDownEvent evt)
+        {
+            if (evt.keyCode == KeyCode.Delete && !evt.ctrlKey && !evt.commandKey && !evt.shiftKey && !evt.altKey && Parts.Selected != null && !IsTextInput(evt.target as VisualElement))
+            {
+                Parts.RemoveSelected();
+                evt.StopPropagation();
+            }
+        }
+
+        /// <summary>Whether keys pressed on an element belong to a text being typed. Pure.</summary>
+        public static bool IsTextInput(VisualElement target)
+        {
+            for (VisualElement element = target; element != null; element = element.parent)
+            {
+                if (element is TextField)
+                {
+                    return true;
+                }
+            }
+
+            return false;
         }
 
         private VisualElement CreateToolbar()

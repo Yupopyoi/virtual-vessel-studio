@@ -76,6 +76,9 @@ namespace VirtualVessel.Stage
         /// <summary>A picture's copy, by its file name in the project's folder for them; null for the other kinds.</summary>
         public string Picture { get; private set; }
 
+        /// <summary>The registration it is of (<see cref="SavedPart"/>); null for a part not added yet.</summary>
+        public string SavedId { get; private set; }
+
         public StreamPart WithId(string id) => With(part => part.Id = id);
 
         public StreamPart WithDesign(string designId) => With(part => part.DesignId = designId);
@@ -92,11 +95,13 @@ namespace VirtualVessel.Stage
 
         public StreamPart WithColors(PartColors colors) => With(part => part.Colors = colors ?? PartColors.None);
 
+        public StreamPart WithSaved(string savedId) => With(part => part.SavedId = savedId);
+
         public StreamPart WithPicture(string picture) => With(part => part.Picture = picture);
 
         public bool Equals(StreamPart other)
         {
-            return other != null && Id == other.Id && Kind == other.Kind && DesignId == other.DesignId && Name == other.Name && Text == other.Text && Weekday == other.Weekday && TextMode == other.TextMode && FlowSpeed == other.FlowSpeed && Colors.Equals(other.Colors) && Picture == other.Picture;
+            return other != null && Id == other.Id && Kind == other.Kind && DesignId == other.DesignId && Name == other.Name && Text == other.Text && Weekday == other.Weekday && TextMode == other.TextMode && FlowSpeed == other.FlowSpeed && Colors.Equals(other.Colors) && Picture == other.Picture && SavedId == other.SavedId;
         }
 
         public override bool Equals(object obj)
@@ -106,7 +111,7 @@ namespace VirtualVessel.Stage
 
         public override int GetHashCode()
         {
-            return HashCode.Combine(Id, Kind, DesignId, Name, Text, (Weekday, TextMode, FlowSpeed), Colors, Picture);
+            return HashCode.Combine(Id, Kind, DesignId, Name, Text, (Weekday, TextMode, FlowSpeed), Colors, (Picture, SavedId));
         }
 
         // Changes the copy only, before anyone else has it.

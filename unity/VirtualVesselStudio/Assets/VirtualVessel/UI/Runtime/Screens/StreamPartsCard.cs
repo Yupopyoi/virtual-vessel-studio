@@ -11,7 +11,6 @@ using VirtualVessel.UI.Controls;
 using VirtualVessel.UI.Dialogs;
 using VirtualVessel.UI.Frames;
 using VirtualVessel.UI.Localization;
-using VirtualVessel.UI.Notifications;
 
 namespace VirtualVessel.UI.Screens
 {
@@ -20,10 +19,7 @@ namespace VirtualVessel.UI.Screens
     public static class StreamPartsStrings
     {
         public const string Title = "stream.parts.title";
-        public const string AddClock = "stream.parts.add-clock";
-        public const string AddElapsed = "stream.parts.add-elapsed";
-        public const string AddTelop = "stream.parts.add-telop";
-        public const string AddPicture = "stream.parts.add-picture";
+        public const string New = "stream.parts.new";
         public const string AddPictureTip = "stream.parts.add-picture.tip";
         public const string PictureInvalid = "stream.parts.picture.invalid";
         public const string PictureStorage = "stream.parts.picture.storage";
@@ -43,21 +39,16 @@ namespace VirtualVessel.UI.Screens
         public const string Weekday = "stream.parts.weekday";
         public const string WeekdayJapanese = "stream.parts.weekday.ja";
         public const string WeekdayEnglish = "stream.parts.weekday.en";
-        public const string Register = "stream.parts.register";
-        public const string RegisterTip = "stream.parts.register.tip";
-        public const string Registered = "stream.parts.registered";
-        public const string RegisterFailed = "stream.parts.register.failed";
         public const string Saved = "stream.parts.saved";
         public const string SavedAdd = "stream.parts.saved.add";
+        public const string SavedAddTip = "stream.parts.saved.add.tip";
         public const string SavedAddFailed = "stream.parts.saved.add-failed";
         public const string SavedDelete = "stream.parts.saved.delete";
         public const string SavedDeleteTitle = "stream.parts.saved.delete.title";
         public const string SavedDeleteBody = "stream.parts.saved.delete.body";
         public const string SavedDeleteFailed = "stream.parts.saved.delete-failed";
         public const string Remove = "stream.parts.remove";
-        public const string RemoveTitle = "stream.parts.remove.title";
-        public const string RemoveBody = "stream.parts.remove.body";
-        public const string RemoveConfirm = "stream.parts.remove.confirm";
+        public const string RemoveTip = "stream.parts.remove.tip";
 
         /// <summary>The names of the kinds, which Stage gives as keys (system design 14.6).</summary>
         public const string Clock = "stage.part.clock";
@@ -72,13 +63,14 @@ namespace VirtualVessel.UI.Screens
     }
 
     /// <summary>
-    /// The clock, elapsed time, telops, and pictures over the stream (docs/&lt;lang&gt;/ui/screens/stream-screen.md 4): adds them, and
-    /// changes the one selected in the placement editor beside it.
+    /// The clock, elapsed time, telops, and pictures over the stream (docs/&lt;lang&gt;/ui/screens/stream-screen.md 4): registers them, puts
+    /// them on the stream, and changes the one selected in the placement editor beside it.
     /// </summary>
     public sealed class StreamPartsCard : VisualElement
     {
         public const string UssClass = "vv-stream-parts";
         public const string AddClass = UssClass + "__add";
+        public const string HeadingClass = UssClass + "__heading";
         public const string HintClass = UssClass + "__hint";
         public const string SettingsClass = UssClass + "__settings";
 
@@ -107,13 +99,13 @@ namespace VirtualVessel.UI.Screens
             Card card = Ui.Card(StreamPartsStrings.Title);
             Add(card);
 
-            AddClock = Ui.Button(StreamPartsStrings.AddClock);
+            AddClock = Ui.Button(StreamPartsStrings.Clock);
             AddClock.clicked += () => AddPart(StreamPartKind.Clock);
-            AddElapsed = Ui.Button(StreamPartsStrings.AddElapsed);
+            AddElapsed = Ui.Button(StreamPartsStrings.Elapsed);
             AddElapsed.clicked += () => AddPart(StreamPartKind.Elapsed);
-            AddTelop = Ui.Button(StreamPartsStrings.AddTelop);
+            AddTelop = Ui.Button(StreamPartsStrings.Telop);
             AddTelop.clicked += () => AddPart(StreamPartKind.Telop);
-            AddPicture = Ui.Button(StreamPartsStrings.AddPicture).WithTooltip(StreamPartsStrings.AddPictureTip);
+            AddPicture = Ui.Button(StreamPartsStrings.Picture).WithTooltip(StreamPartsStrings.AddPictureTip);
             AddPicture.clicked += () => _ = PickPictureAsync();
             var add = new VisualElement();
             add.AddToClassList(AddClass);
@@ -121,19 +113,17 @@ namespace VirtualVessel.UI.Screens
             add.Add(AddElapsed);
             add.Add(AddTelop);
             add.Add(AddPicture);
+            card.Add(Ui.Text(StreamPartsStrings.New, HeadingClass, "vv-text-body"));
             card.Add(add);
             Problem = Ui.Chip(StatusKind.Error, StreamPartsStrings.PictureInvalid);
             Shown(Problem, false);
             card.Add(Problem);
             _full = Ui.Text(StreamPartsStrings.Full, HintClass, "vv-text-body");
             card.Add(_full);
-            if (parts.Saved != null)
-            {
-                Saved = new SavedPartsPanel(parts.Saved);
-                Saved.AddPressed += item => _ = AddSavedAsync(item);
-                Saved.DeletePressed += item => _ = DeleteSavedAsync(item);
-                card.Add(Saved);
-            }
+            Saved = new SavedPartsPanel(parts.Saved);
+            Saved.AddPressed += item => _ = AddSavedAsync(item);
+            Saved.DeletePressed += item => _ = DeleteSavedAsync(item);
+            card.Add(Saved);
 
             _hint = Ui.Text(StreamPartsStrings.Hint, HintClass, "vv-text-body");
             card.Add(_hint);
@@ -170,12 +160,8 @@ namespace VirtualVessel.UI.Screens
             Colors = new PartColorsPanel();
             Colors.Changed += colors => Change(part => part.WithColors(colors));
             _settings.Add(Colors);
-            RegisterButton = Ui.Button(StreamPartsStrings.Register).WithTooltip(StreamPartsStrings.RegisterTip);
-            RegisterButton.clicked += () => _ = RegisterAsync();
-            Shown(RegisterButton, parts.Saved != null);
-            _settings.Add(RegisterButton);
-            RemoveButton = Ui.Button(StreamPartsStrings.Remove, ButtonVariant.Danger);
-            RemoveButton.clicked += Remove;
+            RemoveButton = Ui.Button(StreamPartsStrings.Remove).WithTooltip(StreamPartsStrings.RemoveTip, "Delete");
+            RemoveButton.clicked += RemoveSelected;
             _settings.Add(RemoveButton);
 
             _canvas.SelectionChanged += _ => Show();
@@ -214,11 +200,8 @@ namespace VirtualVessel.UI.Screens
         /// <summary>The colors, for the parts drawn from a design.</summary>
         public PartColorsPanel Colors { get; }
 
-        /// <summary>The parts registered for every project; null without a place to keep them.</summary>
+        /// <summary>The parts registered for every project.</summary>
         public SavedPartsPanel Saved { get; }
-
-        /// <summary>Registers the selected part, under its name or its kind's.</summary>
-        public ActionButton RegisterButton { get; }
 
         public ActionButton RemoveButton { get; }
 
@@ -234,9 +217,10 @@ namespace VirtualVessel.UI.Screens
         private void AddPart(StreamPartKind kind)
         {
             ILocalizer localizer = UiServices.Find(this)?.Localizer;
+            string name = localizer?.Get(StreamPartsStrings.KindName(kind));
             string text = kind == StreamPartKind.Telop ? localizer?.Get(StreamPartsStrings.TextSample) : null;
             PartWeekday weekday = localizer == null || localizer.Locale.Code == Japanese ? PartWeekday.Japanese : PartWeekday.English;
-            CrudResult<StreamPart> added = _parts.Add(new StreamPart(null, kind, text: text, weekday: weekday));
+            CrudResult<StreamPart> added = _parts.Add(new StreamPart(null, kind, name: name, text: text, weekday: weekday));
             if (!added.Ok)
             {
                 Report("Adding a stream part", added.WithoutValue);
@@ -289,35 +273,16 @@ namespace VirtualVessel.UI.Screens
             });
         }
 
-        private Task RegisterAsync()
-        {
-            StreamPart part = Selected;
-            if (part == null)
-            {
-                return Task.CompletedTask;
-            }
-
-            UiServices services = UiServices.Find(this);
-            string kind = StreamPartsStrings.KindName(part.Kind);
-            string name = part.Name.Length > 0 ? part.Name : services?.Localizer?.Get(kind) ?? kind;
-            return WhileBusyAsync(async () =>
-            {
-                CrudResult<SavedPart> saved = await _parts.SaveAsync(part.Id, name);
-                Told("Registering a stream part", saved.WithoutValue, StreamPartsStrings.RegisterFailed);
-                if (saved.Ok)
-                {
-                    services?.Notices?.Show(NoticeKind.Success, new NoticeText(StreamPartsStrings.Registered, ("name", saved.Value.Name)), null);
-                }
-            });
-        }
-
         private async Task DeleteSavedAsync(SavedPart item)
         {
-            IDialogService dialogs = UiServices.Find(this)?.Dialogs;
-            if (dialogs == null || await dialogs.ConfirmAsync(StreamPartsStrings.SavedDeleteTitle, StreamPartsStrings.SavedDeleteBody, StreamPartsStrings.RemoveConfirm, ConfirmStyle.Danger, bodyArgs: new (string, object)[] { ("name", item.Name) }))
+            UiServices services = UiServices.Find(this);
+            string name = item.Name.Length > 0 ? item.Name : services?.Localizer?.Get(StreamPartsStrings.KindName(item.Part.Kind)) ?? string.Empty;
+            if (services?.Dialogs != null && !await services.Dialogs.ConfirmAsync(StreamPartsStrings.SavedDeleteTitle, StreamPartsStrings.SavedDeleteBody, StreamPartsStrings.SavedDelete, ConfirmStyle.Danger, bodyArgs: new (string, object)[] { ("name", name) }))
             {
-                Told("Deleting a registered part", _parts.Saved.Delete(item.Id), StreamPartsStrings.SavedDeleteFailed);
+                return;
             }
+
+            await WhileBusyAsync(async () => Told("Deleting a registered part", await _parts.DeleteSavedAsync(item.Id), StreamPartsStrings.SavedDeleteFailed));
         }
 
         // A large picture takes a moment to copy; what is asked for meanwhile waits for it.
@@ -367,17 +332,17 @@ namespace VirtualVessel.UI.Screens
             }
         }
 
-        private async void Remove()
+        /// <summary>
+        /// Takes the selected part off the stream. Without asking: its registration stays, and it comes back from the
+        /// list to where it was.
+        /// </summary>
+        public void RemoveSelected()
         {
-            // The one the button was pressed for, whatever is selected by the time of the answer.
             string id = Selected?.Id;
-            IDialogService dialogs = UiServices.Find(this)?.Dialogs;
-            if (id == null || (dialogs != null && !await dialogs.ConfirmAsync(StreamPartsStrings.RemoveTitle, StreamPartsStrings.RemoveBody, StreamPartsStrings.RemoveConfirm, ConfirmStyle.Danger)))
+            if (id != null)
             {
-                return;
+                Report("Removing a stream part", _parts.Remove(id));
             }
-
-            Report("Removing a stream part", _parts.Remove(id));
         }
 
         // The buttons offer only what can be done, so a failure is a bug: it goes to the log.
@@ -397,7 +362,6 @@ namespace VirtualVessel.UI.Screens
             AddTelop.SetEnabled(!full);
             AddPicture.SetEnabled(!full && !_busy && _files != null);
             Saved?.SetCanAdd(!full && !_busy);
-            RegisterButton.SetEnabled(!_busy);
             Shown(_full, full);
 
             StreamPart part = Selected;

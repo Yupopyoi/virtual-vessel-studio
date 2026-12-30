@@ -40,31 +40,33 @@ namespace VirtualVessel.Stage
         /// <summary>The designs to choose from, the first of each kind being its default.</summary>
         IReadOnlyList<PartDesignInfo> Designs { get; }
 
-        /// <summary>Adds a part in front of the other videos; the id of <paramref name="part"/> is ignored.</summary>
+        /// <summary>What the user registered, for every project, in the order they were registered.</summary>
+        IReadOnlyObservable<IReadOnlyList<SavedPart>> Saved { get; }
+
+        /// <summary>
+        /// Registers a part and puts it in front of the other videos; the id of <paramref name="part"/> is ignored, and a
+        /// name another registration has gets a number.
+        /// </summary>
         CrudResult<StreamPart> Add(StreamPart part);
 
         /// <summary>
-        /// Adds a picture part from a PNG or JPEG file, copied into the project's folder. Fails with
+        /// Registers and adds a picture part from a PNG or JPEG file, which is copied. Fails with
         /// <see cref="CrudError.Invalid"/> for a file that is too large or no picture.
         /// </summary>
         Task<CrudResult<StreamPart>> AddPictureAsync(string path);
 
-        /// <summary>The parts registered for every project; null when the application gives no folder for them.</summary>
-        ISavedParts Saved { get; }
-
-        /// <summary>
-        /// Registers a part as it is now, with its place and a copy of its picture, so that it can be added again in any
-        /// project. A name another registration has gets a number.
-        /// </summary>
-        Task<CrudResult<SavedPart>> SaveAsync(string id, string name);
-
-        /// <summary>Adds a new part from a registration, where that one was and in front of the other videos.</summary>
+        /// <summary>Puts a registered part on the stream, where it was last and in front of the other videos.</summary>
         Task<CrudResult<StreamPart>> AddSavedAsync(string savedId);
 
-        /// <summary>Replaces the part with the same id. Its kind cannot change.</summary>
+        /// <summary>Deletes a registration, and takes its parts off the stream.</summary>
+        Task<CrudResult> DeleteSavedAsync(string savedId);
+
+        /// <summary>
+        /// Changes the part with the same id, its registration, and the other parts of that. Its kind cannot change.
+        /// </summary>
         CrudResult Update(StreamPart part);
 
-        /// <summary>Removes a part, and the copy of a picture with it.</summary>
+        /// <summary>Takes a part off the stream. Its registration stays, to put it back.</summary>
         CrudResult Remove(string id);
     }
 }

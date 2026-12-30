@@ -511,7 +511,8 @@ Content ───────┘
 - "LIVE" shows only while streaming, not while only recording.
 - Stage does not reference Streaming. Application passes whether the stream is live and the elapsed time as values.
 - A part's text is content the user makes, kept apart from the application's own texts (string tables, 14.6). Its font is chosen from the fonts bundled with the application, whose licenses have been checked.
-- Parts and the user's designs are saved in the project's folder with a format version.
+- Parts are registered and then used (the user's decision, 2026-12-30). The registrations are in the Data Root and shared by all projects. Changing a part on the stream screen changes the registered part, and taking it off the stream screen leaves it registered.
+- Which parts are shown and where, and the user's designs, are saved in the project's folder. All of these carry a format version.
 
 The data's form, how parts are drawn, and the editor's layout are decided in the stream parts detailed design (`detailed-design/stream-parts.md`).
 
