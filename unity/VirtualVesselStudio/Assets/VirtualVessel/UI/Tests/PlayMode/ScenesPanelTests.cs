@@ -61,15 +61,15 @@ namespace VirtualVessel.UI.Tests
         [UnityTest]
         public IEnumerator AnAddedScene_IsShown_AndBothScreensGoBetweenThem()
         {
-            Assert.That(Panel.Buttons.Buttons.Select(Text), Is.EqualTo(new[] { "場面 1" }));
+            Assert.That(Panel.Buttons.Buttons.Select(Text), Is.EqualTo(new[] { "シーン 1" }));
             Assert.That(Panel.DeleteButton.parent.resolvedStyle.display, Is.EqualTo(DisplayStyle.None), "One scene has nothing to set.");
             Assert.That(Live.Scenes.parent.style.display.value, Is.EqualTo(DisplayStyle.None), "One scene has nothing to choose.");
 
             Press(Panel.AddButton);
             yield return null;
-            Assert.That(Panel.Buttons.Buttons.Select(Text), Is.EqualTo(new[] { "場面 1", "場面 2" }));
+            Assert.That(Panel.Buttons.Buttons.Select(Text), Is.EqualTo(new[] { "シーン 1", "シーン 2" }));
             Assert.That(Checked(Panel.Buttons), Is.EqualTo(new[] { false, true }), "By a mark, not by color alone.");
-            Assert.That(Panel.NameInput.value, Is.EqualTo("場面 2"));
+            Assert.That(Panel.NameInput.value, Is.EqualTo("シーン 2"));
 
             _root.Shell.Open("live");
             yield return null;
@@ -94,10 +94,10 @@ namespace VirtualVessel.UI.Tests
             Assert.That((Panel.EarlierButton.enabledSelf, Panel.LaterButton.enabledSelf), Is.EqualTo((true, false)));
             Press(Panel.EarlierButton);
             yield return null;
-            Assert.That(Panel.Buttons.Buttons.Select(Text), Is.EqualTo(new[] { "雑談", "場面 1" }));
+            Assert.That(Panel.Buttons.Buttons.Select(Text), Is.EqualTo(new[] { "雑談", "シーン 1" }));
             Panel.NameInput.value = string.Empty;
             yield return null;
-            Assert.That(Panel.Buttons.Buttons.Select(Text), Is.EqualTo(new[] { "場面 1", "場面 1" }), "One without a name still says something.");
+            Assert.That(Panel.Buttons.Buttons.Select(Text), Is.EqualTo(new[] { "シーン 1", "シーン 1" }), "One without a name still says something.");
             Panel.NameInput.value = "雑談";
             yield return null;
             Assert.That((Panel.EarlierButton.enabledSelf, Panel.LaterButton.enabledSelf), Is.EqualTo((false, true)));
@@ -107,7 +107,7 @@ namespace VirtualVessel.UI.Tests
             Assert.That(_scenes.Scenes.Value.Count, Is.EqualTo(2), "Not before the answer.");
             Press(_root.Dialogs.Current.Confirm);
             yield return new WaitForSeconds(0.5f);
-            Assert.That(Panel.Buttons.Buttons.Select(Text), Is.EqualTo(new[] { "場面 1" }));
+            Assert.That(Panel.Buttons.Buttons.Select(Text), Is.EqualTo(new[] { "シーン 1" }));
             Assert.That(Panel.DeleteButton.parent.resolvedStyle.display, Is.EqualTo(DisplayStyle.None));
         }
 
