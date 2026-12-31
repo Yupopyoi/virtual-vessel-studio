@@ -16,6 +16,18 @@
     margin: 0 var(--vv-space-s) var(--vv-space-xs) 0;
 }
 
+.vv-live__lock {
+    flex-direction: row;
+    align-self: flex-start;
+    margin-top: var(--vv-space-m);
+}
+
+.vv-live__lock-icon {
+    width: 16px;
+    height: 16px;
+    margin-right: var(--vv-space-xs);
+}
+
 .vv-live__layers {
     margin-top: var(--vv-space-m);
 }
@@ -87,6 +99,68 @@
     width: auto;
 }
 
+/* The scenes (stream-screen.md 6): a button each, and under them what is set for the one shown. */
+.vv-scenes {
+    margin-bottom: var(--vv-space-s);
+}
+
+.vv-scenes__row {
+    flex-direction: row;
+    align-items: flex-start;
+}
+
+.vv-scenes__row > .vv-button {
+    margin-bottom: var(--vv-space-xs);
+}
+
+.vv-live__scenes {
+    margin-top: var(--vv-space-m);
+}
+
+.vv-scenes__label {
+    flex-shrink: 0;
+    margin: 8px var(--vv-space-m) 0 0;
+    color: var(--vv-color-text-2);
+}
+
+.vv-scene-buttons {
+    flex-direction: row;
+    flex-wrap: wrap;
+    flex-shrink: 1;
+}
+
+.vv-scene-buttons > .vv-button {
+    flex-direction: row;
+    margin: 0 var(--vv-space-s) var(--vv-space-xs) 0;
+}
+
+.vv-scene-buttons__check {
+    width: 16px;
+    height: 16px;
+    margin-right: var(--vv-space-xs);
+}
+
+.vv-scenes__settings {
+    flex-direction: row;
+    flex-wrap: wrap;
+    align-items: flex-end;
+    margin-top: var(--vv-space-xs);
+}
+
+.vv-scenes__settings > * {
+    margin: 0 var(--vv-space-s) var(--vv-space-xs) 0;
+}
+
+.vv-scenes__settings > .vv-field,
+.vv-scenes__settings > .vv-select {
+    width: 240px;
+}
+
+.vv-scenes__shortcut > .vv-text-caption {
+    margin-bottom: var(--vv-space-xs);
+    color: var(--vv-color-text-2);
+}
+
 .vv-stream-screen__toolbar {
     flex-direction: row;
     flex-wrap: wrap;
@@ -108,8 +182,31 @@
     margin-top: var(--vv-space-m);
 }
 
-.vv-stream-screen__side .vv-backdrop-card {
+.vv-stream-screen__side .vv-backdrop-card,
+.vv-stream-screen__side .vv-transitions {
     margin-top: var(--vv-space-m);
+}
+
+/* The transitions between scenes (stream-screen.md 7). */
+.vv-transitions .vv-button {
+    align-self: flex-start;
+    margin-top: var(--vv-space-m);
+}
+
+.vv-transitions .vv-chip,
+.vv-transitions__settings,
+.vv-transitions__settings > .vv-field,
+.vv-transitions__settings > .vv-slider {
+    margin-top: var(--vv-space-m);
+}
+
+.vv-transitions__buttons {
+    flex-direction: row;
+    flex-wrap: wrap;
+}
+
+.vv-transitions__buttons > .vv-button {
+    margin-right: var(--vv-space-s);
 }
 
 /* In the narrow column the files' list takes a line of its own, with its buttons under it. */
@@ -1119,9 +1216,14 @@
     white-space: normal;
 }
 
-.vv-quick-ready .vv-button {
-    align-self: flex-start;
+.vv-quick-ready__ways {
+    flex-direction: row;
+    flex-wrap: wrap;
     margin-top: var(--vv-space-m);
+}
+
+.vv-quick-ready__ways > .vv-button {
+    margin-right: var(--vv-space-s);
 }
 
 /* The added files' list and its buttons on one line: a wider control than the 260px of a row, and a name too long

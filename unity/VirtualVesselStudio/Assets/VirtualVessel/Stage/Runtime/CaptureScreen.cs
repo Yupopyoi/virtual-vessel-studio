@@ -80,6 +80,13 @@ namespace VirtualVessel.Stage
 
         internal Vector4 TextureScaleOffset => _quad.TextureScaleOffset;
 
+        /// <summary>Shows it where another scene has it, which the caller saves.</summary>
+        public void Show(FrameLayout layout)
+        {
+            _layout.Value = layout;
+            Apply(_layout.Value);
+        }
+
         public void PreviewLayout(FrameLayout layout)
         {
             // Shown at once so the stream follows the pointer; never saved (UI foundation detailed design 9.5).

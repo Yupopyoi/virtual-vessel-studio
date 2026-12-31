@@ -114,6 +114,29 @@ namespace VirtualVessel.UI.Tests
         }
 
         [UnityTest]
+        public IEnumerator ASide_OfWhatTakesAnyShape_MovesAlone_AndACornerKeepsTheShape()
+        {
+            var telop = new FakeSource("telop", new NormalizedRect(0.1, 0.1, 0.4, 0.4)) { KeepsShape = false };
+            _canvas.SetSources(new[] { telop });
+            _canvas.Select(telop);
+            yield return null;
+
+            Vector2 side = At(0.5, 0.3);
+            Pointer(EventType.MouseDown, side);
+            Pointer(EventType.MouseDrag, side + new Vector2(64, 0));
+            AssertRect(_canvas.Frames[0].Shown.Placement, 0.1, 0.1, 0.5, 0.4);
+            Pointer(EventType.MouseUp, side + new Vector2(64, 0));
+            yield return null;
+
+            Vector2 corner = At(0.6, 0.5);
+            Pointer(EventType.MouseDown, corner);
+            Pointer(EventType.MouseDrag, corner + new Vector2(64, 0));
+            AssertRect(_canvas.Frames[0].Shown.Placement, 0.1, 0.1, 0.6, 0.48);
+            Pointer(EventType.MouseUp, corner + new Vector2(64, 0));
+            yield return null;
+        }
+
+        [UnityTest]
         public IEnumerator Move_SnapsToTheCenter_UnlessCtrlIsHeld()
         {
             var game = new FakeSource("game", new NormalizedRect(0.1, 0.1, 0.2, 0.2));
@@ -917,6 +940,8 @@ namespace VirtualVessel.UI.Tests
             public List<FrameLayout> Commits { get; } = new List<FrameLayout>();
 
             public bool Reject { get; set; }
+
+            public bool KeepsShape { get; set; } = true;
 
             public bool Capturing { get; set; }
 

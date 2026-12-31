@@ -49,6 +49,9 @@ namespace VirtualVessel.UI.Settings
         /// <summary>Which notices show (UI foundation detailed design 7.8.1): all, warnings, or errors.</summary>
         public string NoticeLevel { get; set; } = UiSettingsResolver.NoticesAll;
 
+        /// <summary>Whether nothing on the stream can be moved from the live screen (live.md 3).</summary>
+        public bool LivePlacementLocked { get; set; }
+
         /// <summary>The settings for a first start, in <paramref name="language"/> chosen from the OS.</summary>
         public static UiSettings CreateDefault(string language)
         {
@@ -73,7 +76,8 @@ namespace VirtualVessel.UI.Settings
                 && string.Equals(a.LastSetupPage, b.LastSetupPage, StringComparison.Ordinal)
                 && a.StageViewInvertX == b.StageViewInvertX
                 && a.StageViewInvertY == b.StageViewInvertY
-                && string.Equals(a.NoticeLevel, b.NoticeLevel, StringComparison.Ordinal);
+                && string.Equals(a.NoticeLevel, b.NoticeLevel, StringComparison.Ordinal)
+                && a.LivePlacementLocked == b.LivePlacementLocked;
         }
     }
 }

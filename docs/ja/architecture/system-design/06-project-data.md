@@ -357,6 +357,12 @@ DataRoot/
 │     ├─ saved-part.json
 │     └─ picture-<Id>.<拡張子>（画像の部品だけ）
 │
+├─ Transitions/
+│  └─ transition-<Id>/   （登録した切り替えの演出）
+│     ├─ transition.json
+│     ├─ file.<拡張子>   （画像か動画の写し）
+│     └─ sound.wav      （音のある動画だけ）
+│
 ├─ VoiceLab/
 │  ├─ Samples/
 │  ├─ Designs/

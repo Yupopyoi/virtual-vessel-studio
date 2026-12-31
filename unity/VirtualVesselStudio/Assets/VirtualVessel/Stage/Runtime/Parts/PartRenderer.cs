@@ -46,6 +46,9 @@ namespace VirtualVessel.Stage
         /// <summary>The last finished drawing; null before the first.</summary>
         public Texture Texture => _shown;
 
+        /// <summary>Whether a drawing was started and is not finished.</summary>
+        public bool Drawing => _framesLeft > 0;
+
         /// <summary>How many drawings were started; for tests.</summary>
         internal int Drawings { get; private set; }
 

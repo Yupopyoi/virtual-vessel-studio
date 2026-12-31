@@ -74,6 +74,11 @@ flowchart LR
 | `StageBackdrop` | Class (internal) | The backdrop's quad. Shows a picture sample, a video sample, a picture, or a video, copies files into the project, and removes them (7.5) |
 | `BackdropVideo` | Class (internal) | Plays the backdrop's video (`VideoPlayer` and `RenderTexture`, 7.5) |
 | `BackdropRules`, `BackdropSettings` | Static class, class | The backdrop's rules (accepted files, copy names, the kind shown, the cut; pure functions) and what is saved |
+| `IStageScenes`, `StageScene` | Interface, struct | The scenes' interface, and one scene's id and name (7.7) |
+| `StageScenes`, `SceneRules` | Class (internal), static class | The operations on the scenes, and their rules (pure functions, 7.7) |
+| `IStageTransitions`, `SavedTransition` | Interface, class | The transitions' interface, and one registration (7.8) |
+| `StageTransitions`, `TransitionLibrary`, `TransitionPlayer`, `TransitionRules` | Classes (internal), static class | The operations on the transitions, reading and writing registrations, how one goes, and their rules (pure functions, 7.8) |
+| `ITransitionSounds` | Interface | Plays the videos' sounds. Stage does not know Audio, so the application connects them (7.8) |
 | `IAvatarSpawnPoints` | Interface | Where avatars stand (7.1) |
 | `AvatarFrame` | Class (the UI's `IFrameSource`) | The avatar frame; sets the Avatar Camera's framing from its placement (7.2) |
 | `AvatarFramingMath` | Static class | The camera's position and projection from the avatar frame (pure functions, 7.2) |
@@ -101,6 +106,8 @@ public sealed class StageService : IApplicationService, IAvatarSpawnPoints, ISta
     public IReadOnlyObservable<StageLighting> Lighting { get; }  // The lights and the ambient light (7.3)
     public void SetLighting(StageLighting lighting);             // Keeps it in range, applies it at once, and saves; from the main thread
     public IStageBackdrop Backdrop { get; }               // The backdrop (7.5); null before the service starts
+    public IStageScenes Scenes { get; }                   // The scenes (7.7); null before the service starts
+    public IStageTransitions Transitions { get; }         // The transitions (7.8); null before the service starts
 }
 
 // Stage (VirtualVessel.Stage). The UI references Stage to use it
@@ -124,12 +131,25 @@ public interface IStageBackdrop   // From the main thread
     CrudResult UseFile(BackdropKind kind, string copyName);          // Chooses a picture or video added before
     CrudResult RemoveFile(BackdropKind kind, string copyName);       // Deletes one added picture's or video's copy
 }
+
+public interface IStageScenes   // From the main thread
+{
+    IReadOnlyObservable<IReadOnlyList<StageScene>> Scenes { get; }   // In the user's order; never none
+    IReadOnlyObservable<string> Current { get; }                     // The id of the scene on the stream
+    event Action Changing;                                           // Just before another scene comes
+    CrudResult Use(string id);
+    CrudResult<StageScene> Add(string name);                         // Adds a copy of the current scene and goes to it
+    CrudResult Rename(string id, string name);
+    CrudResult Move(string id, int step);
+    CrudResult Delete(string id);                                    // The last one is Invalid
+}
 ```
 
 - The composition passes `Screens` to the UI. The UI sees only `IFrameSource`.
 - The composition passes `SpawnPoints.Default` to Avatar as part of `AvatarPlacement` (Avatar detailed design 3).
 - The composition passes `StageService` to the UI as `IStageLighting`. The lighting Card on the settings screen's stage page changes it (UI `setup.md` 15).
 - The composition passes `Backdrop` to the UI. The backdrop Card on the stream screen editor changes it (UI `setup.md` 20).
+- The composition passes `Scenes` to the UI. The stream screen editor and the live screen use them (UI `stream-screen.md` 6).
 
 ---
 
@@ -179,6 +199,9 @@ public interface IStageBackdrop   // From the main thread
 - `lights` is the list of lights and `ambientLight` the ambient light's scale (7.3). They are `null` until changed, and the defaults are used, so a better default reaches users who never changed them. A value outside the range (a hand-edited file, for example) is read as the nearest end; a value that is not a number, a missing field, and an unknown kind or color take the default light's value. Lights after the fourth are not read. While a slider keeps changing them, nothing is saved; they are saved 0.5 seconds after the last change.
 - `lightIntensity` is the brightness of the one light of the versions up to 0.3. While `lights` is missing, it is read as the first light's brightness. When the lights are saved it is written as `null`; the brightness is then in `lights`, so nothing is lost.
 - `backdrop` is the backdrop (7.5). It is `null` until changed, which shows the first picture sample. `kind` is `image-sample`, `video-sample`, `image`, `video`, or `none`; an unknown kind reads as a picture sample. `image` and `video` are the copies' names in `Backdrops/`, `imageName` and `videoName` the file names to show, `imageSample` the picture sample's id (`night`, `sunset`, `pastel`), and `videoSample` the video sample's id (`aurora`, `stars`, `bokeh`). An unknown id reads as the first. `images` and `videos` list the pictures and videos the user added (oldest first; `file` the copy's name, `name` the file name to show), and `image` and `video` are the ones shown. An `image` written before the list (not in it) reads as one of the list. The kinds `default` and `animated` and the id `animated`, written by the first demo, read as samples.
+- `scene` is the current scene's id and `scenes` the list of scenes (7.7, in the user's order); both are `null` until there is a second one. One scene is `{ "id": "scene-…", "name": "Talk", "screens": { … }, "backdrop": { … } }`. **What the current scene shows is in `screens` and `backdrop` above.** Its entry in the list is brought up to date when another scene comes. An older file, which knows no scenes, is the first scene as it is (`scene-first`, with an empty name).
+- `transition` is the usual transition (7.8): `none`, `fade`, or a registration's id, and `null` (the fade) until chosen. The `transition` of a scene in `scenes` is the one for coming to that scene; `null` uses the usual one.
+- The `shortcut` of a scene in `scenes` is the keys that go to it (as `Ctrl+Alt+1`, up to 40 characters), `null` for none (7.7).
 - Fields were only added and older files read as they are, so the version (`schemaVersion`) stays 1.
 
 ### 6.4 Translating Names
@@ -364,6 +387,58 @@ The user can change the backdrop behind the avatar (the quad of 7.1). It is the 
 - The Avatar Camera is shown again on shutdown.
 - Placement editing is in two places, the live screen and the Stream screen (UI `stream-screen.md`). Both use the same `Screens`, and a confirmed placement reaches both through `Layout`.
 
+### 7.7 Scenes (system design 11.18)
+
+`IStageScenes` is the interface, `SceneRules` are the pure functions that decide how the settings change, and `StageScenes` carries out the operations. There can be 20 scenes, with names of up to 50 characters.
+
+Switching (`Use`), in order:
+
+1. `Changing` is raised. The placement editors confirm an edit under way in the current scene and clear their undo steps.
+2. The placements and the backdrop chosen are put away for the current scene, and the next scene's are taken out (`SceneRules.Switched`).
+3. The videos, the avatar's frame, the backdrop, and the parts get the next scene's. All of it is within one frame, so the stream never shows a mixture.
+4. It is saved after 0.5 seconds (6.3).
+
+- `Add` puts a copy of the current scene at the end and goes to it. `Delete` goes to the scene next to it first (the next one, or the one before the last) when it is the current one. The last scene cannot be deleted (`Invalid`).
+- A scene has only its choice of backdrop. The list of added files is shared, so a scene whose file was removed in another shows the picture sample.
+- The default place of a video never moved is written too when switching: `ConfigFileStore` writes back a field that is gone from the earlier file, so the other scene's place would stay.
+- Each scene's parts are in `stream-parts.json` (stream parts detailed design 4). The same part in two scenes (from starting as a copy) only moves and is not drawn again.
+- The two files are saved apart. If only one was saved before the end, the next start follows the scene in `stage-settings.json`.
+
+With a transition, steps 1 to 3 run behind it (7.8). `Target` is the scene pressed last and changes at the press; `Current` changes when the scenes change places. Adding and deleting go at once, without a transition.
+
+Shortcuts (system design 14.27): the UI's `SceneShortcuts` registers the scenes' keys with Windows and calls `Use` on the main thread when they are pressed. How keys are registered and which are allowed is as for the SE shortcuts (BGM and SE detailed design 8.3). With a single scene nothing is registered: there is nowhere to go, and the keys would only be kept from other apps. An added scene does not take the keys of the one it copies.
+
+### 7.8 Transitions (system design 11.18)
+
+`IStageTransitions` is the interface, `TransitionRules` are the pure functions that work out the timing and decide which files are accepted, and `TransitionPlayer` runs one transition.
+
+| Kind | How it goes | When the scenes change places |
+|---|---|---|
+| None (`none`) | The next scene comes at once | At once |
+| Fade (`fade`) | A copy of the stream as it last looked goes away in 0.5 seconds | At its start |
+| Picture | Comes in 0.3 seconds, stays, and goes in 0.3 seconds; 0.5 to 5 seconds in all (1.5 by default) | In the middle |
+| Video | Plays once; up to 30 seconds | At a time in the video (the middle by default) |
+
+- **Where it is**: every frame, one place in front of the frontmost. It is cropped, keeping its aspect ratio, to cover the whole screen.
+- **Registration**: the Data Root's `Transitions/transition-<GUID>/` holds the copy of the file, `transition.json`, and `sound.wav` for a video's sound. Pictures are PNG and JPEG (up to 64 MB), videos MP4 and WebM (up to 2 GB). The whole folder is removed when registering fails and on deletion, and tried again when it is still in use.
+- **Loaded ahead**: what the project uses (the usual one and the scenes' own) stays loaded. For one that is not ready, the scene comes at once and a warning is logged. The same goes for a video whose first picture does not come within 1 second.
+- **Pressing another scene meanwhile**: before the scenes change places, the same transition ends at the scene pressed last. After that, a fade goes to it from what is on the stream now.
+- **Long frames**: one frame moves a fade or a picture on by at most 0.1 seconds, so a frame made long by reading a backdrop picture, for example, does not skip the fade.
+- **A video's sound**: read when registering, by playing the video once unheard, and written as WAV. Its start and end rise and fall smoothly over 1 second or a quarter of the whole, whichever is shorter. Each registration has a volume of −60 to +12 dB. `ITransitionSounds` plays it; the application connects it to Audio's `SoundCuePlayer` (BGM and SE detailed design 8.6).
+- **`Try`**: plays only the transition, without changing the scene. It is on the stream and in recordings too.
+- **Deletion**: where it was chosen, the usual one is used, or the fade when it was the usual one.
+
+The video formats were decided by measuring a prototype (2026-12-31, 1080p60, the development PC).
+
+| Format | Result |
+|---|---|
+| WebM (VP8, with alpha) | Works. Ready in about 50 ms, first picture 32 ms after starting; frames stay at 16.7 ms. The alpha comes straight (not multiplied in) |
+| MP4 (H.264) | Works. Ready in about 230 ms (about 100 ms the second time), first picture after 17 ms; frames stay at 16.7 ms. No alpha |
+| WebM (VP9) | Unity's `VideoPlayer` cannot open it. Refused when registering |
+| MOV (ProRes, qtrle) | Cannot be opened. Not accepted |
+| Opus sound in WebM | The picture plays but the sound cannot be read. Registered without sound, and the screen says so |
+| Vorbis and AAC sound | Can be read, only as fast as it plays; a higher playback speed changes nothing. So registering takes about as long as the video |
+
 ---
 
 ## 8. Main Sequences
@@ -437,6 +512,9 @@ The user can change the backdrop behind the avatar (the quad of 7.1). It is the 
 | EditMode | `StageViewMath`: the viewpoint's position, the orbit direction, rays, positions on the view, the handle on a sphere (hit and miss). `StageView`: opening creates the camera and a render target apart from the stream's and outside the stack, closing destroys them, dragging a light changes the lighting |
 | PlayMode | The stage view's guides are not drawn into the stream render target (reading pixels back, 7.4.8) |
 | EditMode | `BackdropRules`: the cut, accepted files, copy names (never pointing elsewhere), the kind shown, how the first demo's kinds read, files kept when the kind changes, the list of added files and choosing again, how settings from before the list read, removal going back to the rest or a picture sample, what is left over, the picture samples' colors. `StageBackdrop`: a picture is copied, shown, and read back at the next start; the earlier picture is kept and can be chosen again; an unreadable file is refused and leaves no copy; the picture samples and the video samples (shaders); removal; leftovers deleted at the next start; the Night picture when a copy is missing |
+| EditMode | `SceneRules`: a switch keeps what both scenes show, arguments stay as they were, moving, the neighboring scene, files edited by hand, sharing backdrop files. `StageScenes`: placements, parts, and backdrop stay each scene's and come back at the next start, an edit under way goes to the scene it was made in, deletion and the limit, a picture's copy stays until no scene has it |
+| EditMode | Transitions: the timing, which one is chosen, accepted files, the crop, the sound's rise and fall and WAV, reading and writing registrations, how one goes (when the scenes change places, another scene meanwhile, long frames, a late video) |
+| PlayMode | A transition is frontmost in the stream's render target, the fade starts from the earlier screen, a WebM with alpha plays, and VP9 is refused (pixels read back) |
 
 ---
 
@@ -466,6 +544,9 @@ Assets/VirtualVessel/Stage/
 │  ├─ ScreenPlacementMath.cs        ScreenPlacementMath, StageDefaults
 │  ├─ DefaultBackdrop.cs             The provisional backdrop's picture and colors (BackdropPalette)
 │  ├─ Backdrop/                      IStageBackdrop, BackdropState, BackdropRules, BackdropSettings, StageBackdrop, BackdropVideo (7.5)
+│  ├─ Scenes/                        IStageScenes, StageScene, SceneRules, SceneSettings, StageScenes (7.7)
+│  ├─ Transitions/                   IStageTransitions, ITransitionSounds, TransitionRules, TransitionSettings, TransitionLibrary, TransitionPlayer, TransitionMedia, TransitionScreen, TransitionSound, VideoSoundReader, StageTransitions (7.8)
+│  ├─ Resources/StreamTransition.shader The transitions' quad shader (with alpha, unlit)
 │  ├─ Resources/Backdrops/          The video samples' shaders (Aurora, Stars, Bokeh)
 │  ├─ IAvatarSpawnPoints.cs
 │  ├─ IFrameSource.cs                The placement editor's interface (UI foundation detailed design 9.8)
@@ -485,6 +566,8 @@ References: Core, Diagnostics, ProjectData, Capture, Video. Not the UI.
 
 | Item | Planned handling |
 |---|---|
+| Switching scenes reads a backdrop picture not loaded yet on the main thread | Not loaded ahead (2026-12-31): a long frame does not skip the transition (7.8). Load it ahead if the pause shows with large pictures |
+| Transitions in VP9 WebM and MOV | When requested. They need a reader other than `VideoPlayer` (7.8) |
 | Stage Scenes, Camera Points, Avatar Spawn Points | With the Stage Scene design. How the avatar frame (7.2) fits an avatar standing in the stage is decided then too |
 | Cutting the avatar to its frame | When requested. The Avatar Camera would have to draw into a separate render target that is then laid over (7.2) |
 | Screen Surfaces inside a 3D stage | With the Stage Scene design |

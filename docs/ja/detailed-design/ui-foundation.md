@@ -749,7 +749,8 @@ public interface IUiCommand
   "lastSetupPage": "video",
   "stageViewInvertX": false,
   "stageViewInvertY": false,
-  "noticeLevel": "all"
+  "noticeLevel": "all",
+  "livePlacementLocked": false
 }
 ```
 
@@ -765,6 +766,7 @@ public interface IUiCommand
 | `lastScreen` | `live` | |
 | `lastSetupPage` | なし（先頭のページ） | 設定画面で最後に開いたページ（`quick`、`video`、`audio`、`stage`、`output`、`app`と、アバターのページではそのTabの`avatar-registration`、`avatar`、`mascot`。以前の`motions`は`mascot`として開く） |
 | `noticeLevel` | `all` | 表示するお知らせの範囲（7.8.1）。`all`、`warnings`、`errors`。知らない値は`all`とし、Warningを記録する |
+| `livePlacementLocked` | `false` | ライブ画面の「全部ロック」（`live.md` 4章） |
 | `stageViewInvertX`、`stageViewInvertY` | false | ステージビューでドラッグしたときに視点が回る向きを、左右、上下で反転するか（UI `setup.md` 15.2）。人によって自然に感じる向きが違うため（利用者の要望、2026-11-22） |
 
 - 読み書きはProjectDataの`ConfigFileStore`が行う（8.3）。
@@ -867,7 +869,7 @@ flowchart LR
 **拡大縮小**
 
 - 角のハンドル：縦横比を保ち、反対側の角を固定する。
-- 辺のハンドル：その辺だけを動かし、縦横比を保つ（反対側の辺の中央を固定する）。
+- 辺のハンドル：その辺だけを動かし、縦横比を保つ（反対側の辺の中央を固定する）。形が自由なもの（`IFrameSource.KeepsShape`が`false`。テロップ）は、左右の辺なら幅だけ、上下の辺なら高さだけを変える（利用者の要望、2026-12-30）。
 - `Shift`を押しながら：縦横比を固定しない。
 - `Alt`を押しながら：中心を固定して拡大縮小する。
 
@@ -919,6 +921,8 @@ flowchart LR
 | 一つ前へ／一つ後ろへ | すぐ手前（奥）の枠と順番を入れ替える |
 | 最前面へ／最背面へ | いちばん手前（奥）に移す |
 | 取り込みを停止 | その映像の取り込みを止める（`IFrameSource.StopCapture`。設定の画面の停止と同じ）。取り込んでいない映像とロック中の枠では押せない。元に戻す・やり直すの対象にはせず、再開は設定の画面で行う（利用者の要望、2026-11-15） |
+
+配置編集の画面ごとに、全部をまとめてロックすることもできる（`FrameCanvas.EditingLocked`。ライブ画面の「全部ロック」、`live.md` 4章）。1つずつの`Locked`とは別に持ち、重ねて効く。
 
 Menuの各項目にもTooltipとショートカットを表示する。
 

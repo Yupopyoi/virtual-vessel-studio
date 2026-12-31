@@ -25,6 +25,7 @@
 | 重なり順 | Layer List（3.20）をCardに入れる | 右の列。ライブ画面と同じで、目のButtonで表示と非表示を切り替える |
 | 配信用の部品 | Card。`StreamPartsCard` | 右の列、重なり順の下。部品の追加と、選んだ部品の設定（4章） |
 | 背景 | Card。`BackdropCard`（`setup.md` 20章） | 右の列、配信用の部品の下。配信を見ながら背景を変える（利用者の要望、2026-12-30） |
+| 切り替えの演出 | Card。`TransitionsCard` | 右の列、背景の下。シーンが入れ替わるときの演出を選び、画像や動画を登録する（7章） |
 
 - 中身の幅は最大1520px。右の列は幅320px。全体が880pxより狭いときは、右の列をプレビューの下へ回し、どちらも幅いっぱいに広げる。
 - 画面全体はスクロールせず、右の列だけをスクロールする。配信画面を見ながら設定を変えられるようにするためである（利用者の要望、2026-12-30）。窓が低いときは、プレビューを縮めて収める。右の列を下へ回したときは、画面全体をスクロールする。
@@ -58,7 +59,7 @@
 - Deleteキーは、文字を入力していなければ、この画面のどこにフォーカスがあっても効く（利用者の要望、2026-12-30）。ライブ画面では効かない。
 - 名前から色までを変えると、登録した部品も変わる（4.2）。
 - 名前から「配信画面から外す」までは、プレビューか重なり順の一覧で部品を選んでいるときだけ出す。
-- 置き場所、大きさ、重なり、表示と非表示は、ほかの映像と同じ操作で変える。部品は左右反転と切り抜きをしない。
+- 置き場所、大きさ、重なり、表示と非表示は、ほかの映像と同じ操作で変える。部品は左右反転と切り抜きをしない。テロップは、左右の辺を引くと幅だけ、上下の辺を引くと高さと文字の大きさが変わる。角を引くと、形を保って全体の大きさが変わる。
 - 部品はライブ画面の配置編集にも出る。追加と設定はこの画面だけで行う。
 
 - 「画像」は、ファイルを選ぶ画面（PNG、JPEG）を開く。ファイルを複製している間は、次の画像を追加できない。
@@ -158,3 +159,92 @@
 | `stream.parts.saved.delete-failed` | 登録した部品の削除に失敗しました。もう一度お試しください。 | The registered part could not be deleted. Try again. |
 | `stream.parts.remove` | 配信画面から外す | Take off the stream screen |
 | `stream.parts.remove.tip` | 登録は残ります。「登録した部品」から、もう一度表示できます | It stays registered. You can show it again from Registered parts |
+
+シーン：
+
+| Key | 日本語 | 英語 |
+|---|---|---|
+| `scenes.title` | シーン | Scene |
+| `scenes.first` | シーン 1 | Scene 1 |
+| `scenes.use.tip` | 押すと、配信の画面がこのシーンに変わります | Changes the stream to this scene |
+| `scenes.add` | シーンを追加 | Add a scene |
+| `scenes.add.tip` | 今のシーンをコピーして、新しいシーンを作ります。置き場所、出す部品、背景をシーンごとに変えられます | Makes a new scene as a copy of this one. Each scene has its own layout, parts, and backdrop |
+| `scenes.name` | シーンの名前 | Scene name |
+| `scenes.shortcut.help` | クリックしてから、割り当てるキーを押してください。<br>Ctrl、Alt、Shiftのいずれかとの組み合わせのみ登録可能です。<br>Deleteキーでショートカットキーを解除できます。<br>ほかのアプリを使用している間も、このシーンに切り替えられます。 | Click this, then press the keys to assign.<br>Only combinations with Ctrl, Alt, or Shift can be registered.<br>Press Delete to remove the shortcut keys.<br>They change to this scene while you use other apps too. |
+| `scenes.shortcut.taken` | このキーはほかのシーンで使っています。別のキーを選んでください。 | Another scene uses these keys. Choose other keys. |
+| `scenes.earlier` | 前へ | Move earlier |
+| `scenes.later` | 後ろへ | Move later |
+| `scenes.delete` | シーンを削除 | Delete scene |
+| `scenes.delete.title` | シーンを削除しますか？ | Delete this scene? |
+| `scenes.delete.body` | 「{name}」の置き場所と背景の設定を削除します。登録した部品は残ります。 | The layout and the backdrop of "{name}" are deleted. Registered parts are kept. |
+
+## 6. シーン
+
+配信画面の組み立てを、シーンとして切り替える（方式設計11.18、Stage詳細設計7.7）。プレビューの上に置く（`ScenesPanel`）。
+
+| 部分 | 部品 | 内容 |
+|---|---|---|
+| シーンのButton | Button（3.1）をシーンの数だけ（`SceneButtons`） | 押すと、演出（7章）を出して、配信の画面がそのシーンに変わる。印は、演出を待たずに、押したときに移る。今のシーンはPrimaryとし、チェックの印を付ける（色だけで示さない）。入りきらなければ折り返す |
+| シーンを追加 | Button（3.1） | 今のシーンの写しを作り、そこへ移る。名前は「シーン 2」のように、使っていない番号を付ける。20個あるときは押せない |
+| シーンの名前 | Text Field（3.7） | 今のシーンの名前。50文字まで。空なら「シーン 1」と出す |
+| ショートカット | Button（3.1）。`ShortcutButton`（`setup.md` 14章） | このシーンに移るキー。押してからキーを押すと決まり、Deleteで外れ、Escでやめる。ほかのシーンが使っているキーは受け付けず、理由を下にStatus Chipで出す。ほかのアプリが使っているキーも、同じ場所で伝える |
+| 前へ、後ろへ | Button（3.1）2つ | 今のシーンの並び順を変える。端では押せない |
+| このシーンになるときの演出 | Dropdown（3.6） | いつもの演出（最初の設定）、なし、フェード、登録した演出から選ぶ（7章） |
+| シーンを削除 | Button（3.1） | 確認してから今のシーンを消し、隣のシーンに移る |
+
+- 名前から「シーンを削除」までは、シーンが2つ以上あるときだけ出す。
+- 配置、部品、背景の変更は、今のシーンだけに入る。部品の名前や色などは、登録した部品のものなので、すべてのシーンで変わる。
+- シーンを移ると、配置の「元に戻す」の記録は消える。
+- ライブ画面にも、シーンが2つ以上あるときだけ、シーンのButtonを出す（`live.md` 2章）。
+
+## 7. 切り替えの演出
+
+シーンが入れ替わるときに画面をおおう演出を選び、登録する（方式設計11.18、Stage詳細設計7.8）。
+
+| 部分 | 部品 | 内容 |
+|---|---|---|
+| いつもの演出 | Dropdown（3.6） | なし、フェード（最初の設定）、登録した演出。シーンごとの選択（6章）がないときに使う |
+| 画像・動画を登録 | Button（3.1） | ファイルを選んで登録する。登録中は押せず、時間がかかることを一文で出す |
+| 登録の結果 | Status Chip（3.13） | 使えなかった理由か、音を使えないこと。次の操作まで出す |
+| 登録した演出 | Dropdown（3.6） | 登録したものがあるときだけ、ここから下を出す。選んだものを下で直す |
+| 名前 | Text Field（3.7） | 50文字まで。空なら「画像」「動画」と出す |
+| 出しておく長さ | Slider（3.8） | 画像だけ。0.5〜5秒 |
+| シーンが入れ替わる時刻 | Slider（3.8） | 動画だけ。0秒から動画の長さまで |
+| 音量 | Slider（3.8） | 音のある動画だけ。dBで示す |
+| 試す | Button（3.1） | シーンを変えずに演出だけを出す。配信と録画にも映る |
+| 登録を削除 | Button（3.1） | 確認してから消す |
+
+| キー | 日本語 | English |
+|---|---|---|
+| `transitions.title` | 切り替えの演出 | Transitions |
+| `transitions.usual` | いつもの演出 | Usual transition |
+| `transitions.usual.tip` | シーンを切り替えるときに、画面をおおう演出です。シーンごとに変えることもできます | Covers the screen while the scene changes. Each scene can have its own |
+| `transitions.none` | なし（すぐ切り替え） | None (change at once) |
+| `transitions.fade` | フェード | Fade |
+| `transitions.register` | 画像・動画を登録 | Register a picture or video |
+| `transitions.register.tip` | シーンを切り替えるときに出す画像や動画を登録します。PNG、JPEG、MP4、WebMが使えます | Registers a picture or video to show while the scene changes: PNG, JPEG, MP4, or WebM |
+| `transitions.registering` | 登録しています。動画は、再生するのと同じくらい時間がかかります。 | Registering. A video takes about as long as playing it. |
+| `transitions.filter` | 画像・動画 | Pictures and videos |
+| `transitions.item` | 登録した演出 | Registered transition |
+| `transitions.name` | 名前 | Name |
+| `transitions.unnamed.picture` | 画像 | Picture |
+| `transitions.unnamed.video` | 動画 | Video |
+| `transitions.length` | 出しておく長さ | How long it stays |
+| `transitions.swap-at` | シーンが入れ替わる時刻 | When the scenes change places |
+| `transitions.swap-at.tip` | 動画が画面全体をおおう時刻に合わせます。この時刻に、動画の裏でシーンが入れ替わります | Set it to when the video covers the whole screen. The scenes change places behind it then |
+| `transitions.volume` | 音量 | Volume |
+| `transitions.volume.tip` | 動画の音は、効果音として出ます。設定の「音声」の効果音の音量にも従います | The sound of the video plays as a sound effect, and also follows the sound effect volume in the Audio settings |
+| `transitions.try` | 試す | Try it |
+| `transitions.try.tip` | シーンを変えずに、演出だけを出します。配信中や録画中は、配信や録画にも映ります | Plays only the transition, without changing the scene. While streaming or recording, it shows there too |
+| `transitions.delete` | 登録を削除 | Delete |
+| `transitions.delete.title` | 登録した演出を削除しますか？ | Delete this transition? |
+| `transitions.delete.body` | 「{name}」の登録を削除します。使っているシーンは、いつもの演出かフェードに変わります。元に戻せません。 | \"{name}\" is deleted. Scenes that use it change to the usual transition or the fade. This cannot be undone. |
+| `transitions.delete-failed` | 登録した演出の削除に失敗しました。もう一度お試しください。 | The transition could not be deleted. Try again. |
+| `transitions.sound-lost` | 登録しましたが、この動画の音は使えません。音も出すには、MP4か、音がVorbisのWebMにしてください。 | Registered, but the sound of this video cannot be used. For sound, make it an MP4, or a WebM with Vorbis sound. |
+| `transitions.problem.unreadable` | このファイルは使えません。画像はPNGかJPEG、動画はMP4かWebM（VP8）にしてください。WebMのVP9は使えません。 | This file cannot be used. Choose a PNG or JPEG picture, or an MP4 or WebM (VP8) video. WebM in VP9 cannot be used. |
+| `transitions.problem.too-large` | ファイルが大きすぎます。画像は64 MB、動画は2 GBまでです。 | The file is too large. Pictures can be up to 64 MB, and videos up to 2 GB. |
+| `transitions.problem.too-long` | 動画が長すぎます。30秒までの動画を選んでください。 | The video is too long. Choose one of up to 30 seconds. |
+| `transitions.problem.storage` | ファイルを保存できませんでした。もう一度お試しください。 | The file could not be saved. Try again. |
+| `transitions.of-scene` | このシーンになるときの演出 | Transition to this scene |
+| `transitions.of-scene.tip` | 別のシーンから、このシーンに切り替えるときの演出です | Used when changing from another scene to this one |
+| `transitions.of-scene.usual` | いつもの演出 | Usual transition |

@@ -123,6 +123,45 @@ namespace VirtualVessel.Stage
             return next;
         }
 
+        /// <summary>
+        /// The file's content with the parts of another scene, and those shown until now kept for theirs. A scene the file
+        /// does not know yet has the same parts: it was just added as a copy.
+        /// </summary>
+        public static StreamPartsSettings InScene(StreamPartsSettings settings, string scene)
+        {
+            StreamPartsSettings next = settings.Clone();
+            string before = settings.Scene ?? SceneRules.FirstId;
+            if (before == scene)
+            {
+                return next;
+            }
+
+            next.Scenes ??= new List<ScenePartsSettings>();
+            List<StreamPartSettings> parts = next.Scenes.Find(entry => entry.Id == scene)?.Parts ?? StreamPartsSettings.CloneParts(next.Parts);
+            next.Scenes.RemoveAll(entry => entry.Id == scene || entry.Id == before);
+            next.Scenes.Add(new ScenePartsSettings { Id = before, Parts = next.Parts });
+            next.Scene = scene;
+            next.Parts = parts;
+            return next;
+        }
+
+        /// <summary>The file's content without what it keeps for a scene that is not shown.</summary>
+        public static StreamPartsSettings WithoutScene(StreamPartsSettings settings, string scene)
+        {
+            StreamPartsSettings next = settings.Clone();
+            next.Scenes?.RemoveAll(entry => entry.Id == scene);
+            return next;
+        }
+
+        /// <summary>The file's content without the parts of a registration in any scene: one left would register it again.</summary>
+        public static StreamPartsSettings WithoutSaved(StreamPartsSettings settings, string savedId)
+        {
+            StreamPartsSettings next = settings.Clone();
+            next.Parts.RemoveAll(part => part.Saved == savedId);
+            next.Scenes?.ForEach(entry => entry.Parts.RemoveAll(part => part.Saved == savedId));
+            return next;
+        }
+
         /// <summary>The part with its texts cut to the limits, and no picture that is not a copy's name.</summary>
         public static StreamPart Normalized(StreamPart part)
         {
@@ -150,11 +189,22 @@ namespace VirtualVessel.Stage
                 && Guid.TryParseExact(Path.GetFileNameWithoutExtension(name).Substring(PicturePrefix.Length), "N", out _);
         }
 
-        /// <summary>The copies no entry of the file names, whatever the entry's kind.</summary>
+        /// <summary>The copies no entry of any scene names, whatever the entry's kind.</summary>
         public static IReadOnlyList<string> OrphanPictures(StreamPartsSettings settings, IEnumerable<string> fileNames)
         {
-            var kept = new HashSet<string>(settings.Parts.Where(part => part?.Picture != null).Select(part => part.Picture), StringComparer.OrdinalIgnoreCase);
+            var kept = new HashSet<string>(PicturesOf(settings), StringComparer.OrdinalIgnoreCase);
             return fileNames.Where(name => IsPictureCopy(name) && !kept.Contains(name)).ToArray();
+        }
+
+        /// <summary>The pictures the entries of every scene name.</summary>
+        public static IReadOnlyList<string> PicturesOf(StreamPartsSettings settings)
+        {
+            return settings.Parts
+                .Concat((settings.Scenes ?? new List<ScenePartsSettings>()).SelectMany(scene => scene?.Parts ?? new List<StreamPartSettings>()))
+                .Where(part => part?.Picture != null)
+                .Select(part => part.Picture)
+                .Distinct(StringComparer.OrdinalIgnoreCase)
+                .ToArray();
         }
 
         /// <summary>
@@ -184,23 +234,46 @@ namespace VirtualVessel.Stage
         }
 
         /// <summary>
-        /// The placement after a part changes its design from one <paramref name="oldWidth"/> wide: the same corner, in the
-        /// new shape, with texts as large as before.
+        /// Whether a part of the kind takes any shape: a telop's text has more room in a wider box. The others show in their
+        /// design's or picture's shape.
         /// </summary>
-        public static FrameLayout Reshaped(FrameLayout layout, double oldWidth, (double Width, double Height) size, double streamAspect)
+        public static bool TakesAnyShape(StreamPartKind kind)
+        {
+            return kind == StreamPartKind.Telop;
+        }
+
+        /// <summary>
+        /// The placement after a part changes its design from one of <paramref name="oldSize"/>: the same corner, with texts
+        /// as large as before, in the new shape, or as wide as before for a kind that takes any shape.
+        /// </summary>
+        public static FrameLayout Reshaped(FrameLayout layout, StreamPartKind kind, (double Width, double Height) oldSize, (double Width, double Height) size, double streamAspect)
         {
             NormalizedRect p = layout.Placement;
-            double width = p.Width * size.Width / oldWidth;
+            if (TakesAnyShape(kind))
+            {
+                return layout.WithPlacement(new NormalizedRect(p.X, p.Y, p.Width, p.Height * size.Height / oldSize.Height));
+            }
+
+            double width = p.Width * size.Width / oldSize.Width;
             return layout.WithPlacement(new NormalizedRect(p.X, p.Y, width, HeightFor(width, size, streamAspect)));
         }
 
         /// <summary>
         /// The pixels to draw a design with, for its place on the stream: one of its units per pixel times the scale it is
-        /// shown at, at most <paramref name="longest"/> on the long side.
+        /// shown at, at most <paramref name="longest"/> on the long side. A kind that takes any shape is as large as its
+        /// height says, and its width is room.
         /// </summary>
-        public static (int Width, int Height, float Scale) PixelsFor(FrameLayout layout, PartDesign design, int streamWidth, int longest)
+        public static (int Width, int Height, float Scale) PixelsFor(FrameLayout layout, PartDesign design, (int Width, int Height) stream, int longest)
         {
-            double scale = layout.Placement.Width * streamWidth / design.Width;
+            if (TakesAnyShape(design.Kind))
+            {
+                double boxWidth = layout.Placement.Width * stream.Width;
+                double boxHeight = layout.Placement.Height * stream.Height;
+                double shrink = Math.Min(1, longest / Math.Max(boxWidth, boxHeight));
+                return (Math.Max(1, (int)Math.Round(boxWidth * shrink)), Math.Max(1, (int)Math.Round(boxHeight * shrink)), (float)(boxHeight * shrink / design.Height));
+            }
+
+            double scale = layout.Placement.Width * stream.Width / design.Width;
             scale = Math.Min(scale, longest / Math.Max(design.Width, design.Height));
             int width = Math.Max(1, (int)Math.Round(design.Width * scale));
             int height = Math.Max(1, (int)Math.Round(design.Height * scale));
@@ -226,7 +299,7 @@ namespace VirtualVessel.Stage
         }
 
         // Not between the two halves of a character such as an emoji, which would leave a broken one.
-        private static string Cut(string text, int length)
+        internal static string Cut(string text, int length)
         {
             if (text.Length <= length)
             {

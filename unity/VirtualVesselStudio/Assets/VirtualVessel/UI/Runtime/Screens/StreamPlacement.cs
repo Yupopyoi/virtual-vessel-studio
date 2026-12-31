@@ -19,7 +19,8 @@ namespace VirtualVessel.UI.Screens
         /// <param name="preview">The stream preview; null shows "no video" and no editor.</param>
         /// <param name="frames">Stage's videos to place.</param>
         /// <param name="parts">The stream parts, which come and go; null for none. Without either there is no editor.</param>
-        public StreamPlacement(IStreamPreviewSource preview, IReadOnlyList<IFrameSource> frames, IStreamParts parts = null)
+        /// <param name="scenes">The scenes the placements are of; null when there is only one.</param>
+        public StreamPlacement(IStreamPreviewSource preview, IReadOnlyList<IFrameSource> frames, IStreamParts parts = null, IStageScenes scenes = null)
         {
             Preview = new StreamPreview();
             if (preview != null)
@@ -40,6 +41,13 @@ namespace VirtualVessel.UI.Screens
                     Canvas.SetSources(frames.Concat(parts.Screens.Value));
                     return parts.Screens.Subscribe(screens => Canvas.SetSources(frames.Concat(screens)));
                 });
+            }
+
+            if (scenes != null)
+            {
+                // An edit under way belongs to the scene it was made in, and so do the undo steps.
+                Canvas.RegisterCallback<AttachToPanelEvent>(_ => scenes.Changing += Canvas.EndEditing);
+                Canvas.RegisterCallback<DetachFromPanelEvent>(_ => scenes.Changing -= Canvas.EndEditing);
             }
 
             if (CanEdit(preview, frames, parts))

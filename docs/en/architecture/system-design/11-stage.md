@@ -520,3 +520,36 @@ The data's form, how parts are drawn, and the editor's layout are decided in the
 
 - Loading web (HTML) designs is freer, but needs an embedded browser, and what is loaded is hard to keep safe.
 - Handled as one of Stage's videos, a part uses placement, stacking, streaming, and recording as they are.
+
+---
+
+## 11.18 Scenes
+
+An arrangement of the stream screen (for a game, for talking, for a break) is saved as a scene, and the user switches between them (user's decision, 2026-12-30).
+
+| Each scene's own | The same in all scenes |
+|---|---|
+| Position, size, stacking, and shown or hidden of what is placed flat (11.16) | The avatar and its motion, the voice, BGM and sound effects, the lights |
+| Which parts are shown (11.17) | What the parts contain (their registrations) |
+| The backdrop chosen | The backdrop files added, and starting and stopping captures |
+| The transition chosen for coming to the scene (the project's usual one when none is) | The registered transitions |
+
+- Only Stage holds and saves the scenes. They belong to the project.
+- There is always at least one scene. The placements from before there were scenes are the first scene as they are. A new scene starts as a copy of the current one.
+- The scene edited is always the one on the stream. Preparing another without showing it would mean drawing the video twice, which is heavy.
+- Switching stops neither the stream, a recording, captures, tracking, nor sound.
+- Each scene can have a keyboard shortcut, which works while other apps such as a game are used too (14.27; the same mechanism as the SE shortcuts).
+
+### Transitions
+
+While one scene gives way to another, a transition covers the stream (user's decision, 2026-12-31).
+
+- The kinds are none, a fade (the first setting, about 0.5 seconds), a picture, and a video. The user registers pictures and videos: the application keeps a copy of the file, usable in every project. The choices belong to the project.
+- A transition is in front of everything, the avatar included.
+- A video's sound plays too, rising at its start and falling at its end. It goes through the Audio module; Stage does not reference Audio.
+- A transition never stops the stream, a recording, captures, or sound. When one cannot be shown, the scene changes at once rather than wait.
+- The fade goes to the next scene from a copy (one still picture) of the stream as it last looked. Keeping the earlier scene moving would mean drawing the video twice, which is heavy.
+
+### Rationale
+
+When only the placements change, the avatar and the sound go on as they are. This is not stage switching (11.9): no stage is loaded.

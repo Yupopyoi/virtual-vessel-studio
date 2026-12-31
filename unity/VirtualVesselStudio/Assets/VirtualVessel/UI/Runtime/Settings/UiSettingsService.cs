@@ -146,6 +146,14 @@ namespace VirtualVessel.UI.Settings
             Change(settings => settings.LastSetupPage = page);
         }
 
+        /// <summary>Whether nothing on the stream can be moved from the live screen.</summary>
+        public bool LivePlacementLocked => _stored.LivePlacementLocked;
+
+        public void SetLivePlacementLocked(bool locked)
+        {
+            Change(settings => settings.LivePlacementLocked = locked);
+        }
+
         public bool StageViewInvertX => _stored.StageViewInvertX;
 
         public bool StageViewInvertY => _stored.StageViewInvertY;

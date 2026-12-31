@@ -82,6 +82,14 @@ namespace VirtualVessel.Stage
         /// <summary>The material on the quad now; for tests.</summary>
         internal Material Material => _renderer != null ? _renderer.sharedMaterial : null;
 
+        /// <summary>Shows the backdrop of another scene, which the caller saves.</summary>
+        public void Show(BackdropSettings settings)
+        {
+            _settings = settings?.Clone();
+            _problem = BackdropProblem.None;
+            Show();
+        }
+
         public async Task<CrudResult> AddFileAsync(BackdropKind kind, string path)
         {
             if (!BackdropRules.Accepts(kind, path))

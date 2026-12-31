@@ -23,6 +23,9 @@ namespace VirtualVessel.Stage
         private readonly ObservableValue<bool> _visible;
         private readonly ObservableValue<string> _name;
         private StreamPart _part;
+        private FrameLayout? _previewed;
+        private DateTime _local;
+        private StreamLiveState _live;
 
         /// <param name="quad">The part's own quad, disposed with it, as is <paramref name="look"/>.</param>
         public StreamPartScreen(StreamPart part, IPartLook look, FrameLayout layout, StreamQuad quad, double streamAspect, Action<IFrameSource> committed)
@@ -55,12 +58,14 @@ namespace VirtualVessel.Stage
         /// <summary>From the start, before the first drawing: a part just added is selected at once.</summary>
         public IReadOnlyObservable<bool> Visible => _visible;
 
-        /// <summary>The shape of its place while a picture is not read, or cannot be.</summary>
-        public double SourceAspect => _look.Size is (double width, double height) ? width / height : _layout.Value.Placement.Width * _streamAspect / _layout.Value.Placement.Height;
+        /// <summary>The shape of its place for a kind that takes any shape, and while a picture is not read, or cannot be.</summary>
+        public double SourceAspect => KeepsShape && _look.Size is (double width, double height) ? width / height : _layout.Value.Placement.Width * _streamAspect / _layout.Value.Placement.Height;
 
         public Texture Video => _look.Texture;
 
         public IReadOnlyObservable<FrameLayout> Layout => _layout;
+
+        public bool KeepsShape => !StreamPartRules.TakesAnyShape(_part.Kind);
 
         /// <summary>Mirrored text cannot be read; pictures are as the others.</summary>
         public bool CanFlip => false;
@@ -90,22 +95,43 @@ namespace VirtualVessel.Stage
         /// <returns>False when it could not be drawn.</returns>
         public bool Refresh(DateTime local, StreamLiveState live)
         {
-            return _look.Refresh(_part, _layout.Value, local, live);
+            _local = local;
+            _live = live;
+            return _look.Refresh(_part, _previewed ?? _layout.Value, local, live);
         }
 
         /// <summary>Once a frame: finishes a drawing under way, and moves what moves by itself.</summary>
         public void Tick(double seconds)
         {
             _look.Tick(seconds);
+            if (_previewed is FrameLayout previewed && !_look.Drawing)
+            {
+                // Laid out in the shape it is dragged to, one drawing after another: a stretched one would make its text
+                // look wider, which it will not be.
+                _look.Refresh(_part, previewed, _local, _live);
+                if (previewed == _layout.Value)
+                {
+                    _previewed = null;
+                }
+            }
+
             _quad.Shown = _look.Texture != null && !_layout.Value.Hidden;
+        }
+
+        /// <summary>Shows it where another scene has it, which the caller saves.</summary>
+        public void Show(FrameLayout layout)
+        {
+            Place(Usable(layout));
         }
 
         public void PreviewLayout(FrameLayout layout)
         {
-            // The earlier drawing is stretched while dragging; it is drawn at the new size once confirmed.
+            // In its own shape the earlier drawing only gets larger or smaller while dragging; it is drawn at the new size
+            // once confirmed.
             if (ScreenPlacementMath.IsUsable(layout))
             {
                 _quad.Place(Usable(layout));
+                _previewed = KeepsShape ? null : Usable(layout);
             }
         }
 
@@ -117,10 +143,7 @@ namespace VirtualVessel.Stage
                 throw new UserFacingException(CaptureScreen.InvalidPlacementKey, $"Stream part '{Id}' got an unusable placement.");
             }
 
-            FrameLayout next = Usable(layout);
-            _quad.Place(next);
-            _layout.Value = next;
-            _visible.Value = !next.Hidden;
+            Place(Usable(layout));
             _committed?.Invoke(this);
             return Task.CompletedTask;
         }
@@ -130,6 +153,14 @@ namespace VirtualVessel.Stage
             _look.TextureChanged -= _quad.SetTexture;
             _look.Dispose();
             _quad.Dispose();
+        }
+
+        private void Place(FrameLayout layout)
+        {
+            _previewed = null;
+            _quad.Place(layout);
+            _layout.Value = layout;
+            _visible.Value = !layout.Hidden;
         }
 
         // Neither cropped nor flipped, whatever a file says.

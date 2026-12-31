@@ -735,11 +735,10 @@ BGMのCardの一覧と「ファイルを追加…」の下に、区切りの線�
 | 1 アバター | `QuickAvatarCard`（16.2） | 要る | アバターの状態。アバターのCard（5.1）と同じ |
 | 2 動かし方 | `QuickMotionCard`（16.3） | 要る | おまかせ：Success「おまかせ」。トラッキング：トラッキングの状態。トラッキングのCard（4.1）と同じ |
 | 3 映像の取り込み（ゲーム画面） | `QuickCaptureCard`（16.4） | 要らない（任意） | 取り込みの状態。取り込みのCard（6章）と同じ |
-| 4 背景 | 配信画面編集の背景のCard（`BackdropCard`、20章。16.10） | 要らない（任意） | なし |
-| 5 マイク | `QuickMicrophoneCard`（16.5） | なくても配信できる（推奨） | マイクの状態。音声のCard（11章）と同じ |
-| 6 BGM | 音声のページのBGMのCard（`AudioClipCard`、14章。16.9） | 要らない（任意） | なし |
-| 7 配信 | `QuickStreamingCard`（16.6） | 要る | キーを登録済みで、他のサーバーならURLがRTMPのURLのときSuccess「設定済み」。そうでなければWarning「キー未登録」か「URL未設定」 |
-| 8 動作の軽さ | 描画のCard（18章）。ここではタイトルを「動作の軽さ」にする | 要らない（任意） | なし |
+| 4 マイク | `QuickMicrophoneCard`（16.5） | なくても配信できる（推奨） | マイクの状態。音声のCard（11章）と同じ |
+| 5 BGM | 音声のページのBGMのCard（`AudioClipCard`、14章。16.9） | 要らない（任意） | なし |
+| 6 配信 | `QuickStreamingCard`（16.6） | 要る | キーを登録済みで、他のサーバーならURLがRTMPのURLのときSuccess「設定済み」。そうでなければWarning「キー未登録」か「URL未設定」 |
+| 7 動作の軽さ | 描画のCard（18章）。ここではタイトルを「動作の軽さ」にする | 要らない（任意） | なし |
 
 手順の要る度合い（`QuickStepNeed`）は3つ：要る（Required）、推奨（Recommended）、任意（Optional）。手順は、状態がSuccessのときに準備ができている（`QuickStep.IsReady`）：アバターを表示している、トラッキングが動いて人を見つけている（またはおまかせ）、マイクがオンでミュートしていない、配信先がある。要る手順ができていなければ「未完了」とする。推奨の手順は、できていなくても配信できるため、タイトル部分に「任意」と出すが、準備完了のCardで名前を挙げる（マイクなしでも警告にとどめて配信できるようにする。利用者の要望、2026-12-29）。任意の手順も「任意」と出し、足りないものとして挙げない。
 
@@ -805,9 +804,10 @@ BGMのCardの一覧と「ファイルを追加…」の下に、区切りの線�
 
 最後のCard「準備完了」（`QuickReadyCard`）で、配信に要る手順の準備ができているかを示す：
 
-- すべてできている：タイトル部分の右端にSuccess「準備OK」、本文に「配信の準備ができました。ライブ画面で配信を始めてください。」
-- 要る手順ができていない：Warning「未完了」、本文に「まだ設定していない手順：STEP 1 アバター、STEP 5 配信」のように、できていない要る手順を順に挙げる（`QuickReadyCard.NotReady`）。
+- すべてできている：タイトル部分の右端にSuccess「準備OK」、本文に「配信の準備ができました。配信画面編集で映すものを並べて、ライブ画面で配信を始めてください。」
+- 要る手順ができていない：Warning「未完了」、本文に「まだ設定していない手順：STEP 1 アバター、STEP 6 配信」のように、できていない要る手順を順に挙げる（`QuickReadyCard.NotReady`）。
 - 要る手順はできていて、推奨の手順ができていない：Success「準備OK」、本文に「配信の準備ができました。STEP 4 マイク は設定していませんが、そのまま配信できます。」のように、その手順を挙げる。
+- Button（Secondary）「配信画面編集へ」で、配信画面編集（`stream-screen`）を開く。映すものを並べてから配信を始めるため、「ライブ画面へ」の前に置く（利用者の要望、2026-12-30）。背景は配信画面編集で選ぶため、クイック設定の手順にはしない（同日）。
 - Button（Primary）「ライブ画面へ」で、ライブ画面（`live`）を開く。すべてできていなくても開ける：ライブ画面は、設定してあるもので配信できるため。ページで唯一のPrimaryのButton。
 
 ### 16.8 文字列
@@ -835,19 +835,16 @@ BGMのCardの一覧と「ファイルを追加…」の下に、区切りの線�
 | `setup.quick.ready.title` | 準備完了 | Ready |
 | `setup.quick.ready.ready` | 準備OK | Ready |
 | `setup.quick.ready.not-ready` | 未完了 | Not ready |
-| `setup.quick.ready.ready.text` | 配信の準備ができました。ライブ画面で配信を始めてください。 | You are ready to stream. Start it on the live screen. |
+| `setup.quick.ready.ready.text` | 配信の準備ができました。配信画面編集で映すものを並べて、ライブ画面で配信を始めてください。 | You are ready to stream. Arrange what it shows on the stream screen, then start it on the live screen. |
 | `setup.quick.ready.missing` | まだ設定していない手順：{steps} | Not set yet: {steps} |
 | `setup.quick.ready.without` | 配信の準備ができました。{steps} は設定していませんが、そのまま配信できます。 | You are ready to stream. {steps} is not set, but you can stream without it. |
 | `setup.quick.ready.separator` | 、 | ", "（カンマと空白） |
 | `setup.quick.ready.go` | ライブ画面へ | Go to the live screen |
+| `setup.quick.ready.go-editor` | 配信画面編集へ | Go to the stream screen |
 
 ### 16.9 手順「BGM」
 
 音声のページのBGMのCard（14章、`AudioClipCard`）をそのまま置く。曲の取り込み（「ファイルを追加…」）と再生・停止、並べ替え、ループがここでできる。どちらで変えても両方に出る（同じ一覧と同じ再生）。配信を始めるときにBGMを用意して流すため（利用者の要望、2026-12-29）。BGMの混ぜ方（ダッキング、クロスフェード等、14.1）は音声のページにだけ置く。配信に要らないため任意（16.1）。音声とBGMの一覧があるときだけ出す。
-
-### 16.10 手順「背景」
-
-配信画面編集の背景のCard（20章、`BackdropCard`）をそのまま、映像の取り込み（ゲーム画面）の次に置く。配信に映るものを先にまとめるため（利用者の要望、2026-12-30）。どちらで変えても両方に出る（同じ背景の状態）。既定の背景のまま配信できるため任意（16.1）。背景を使えるときだけ出す。
 
 ## 17. おまかせモーションのCard
 

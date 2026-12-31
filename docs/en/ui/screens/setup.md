@@ -735,11 +735,10 @@ Each step is a Card (`QuickStep`). Its title band has, from the left, the number
 | 1 Avatar | `QuickAvatarCard` (16.2) | Yes | The avatar's state, as on the avatar Card (5.1) |
 | 2 How it moves | `QuickMotionCard` (16.3) | Yes | Automatic: Success, "Automatic". Tracking: the tracking state, as on the tracking Card (4.1) |
 | 3 Capture (game screen) | `QuickCaptureCard` (16.4) | No (optional) | The capture state, as on the capture Card (chapter 6) |
-| 4 Backdrop | The stream screen editor's backdrop Card (`BackdropCard`, chapter 20; 16.10) | No (optional) | None |
-| 5 Microphone | `QuickMicrophoneCard` (16.5) | Streaming goes on without it (recommended) | The microphone's state, as on the audio Card (chapter 11) |
-| 6 BGM | The audio page's BGM Card (`AudioClipCard`, chapter 14; 16.9) | No (optional) | None |
-| 7 Streaming | `QuickStreamingCard` (16.6) | Yes | Success "Set" when the key is registered and, for another server, its URL is an RTMP URL; otherwise Warning "No stream key" or "No server URL" |
-| 8 Lightness | The rendering Card (chapter 18), titled "Lightness" here | No (optional) | None |
+| 4 Microphone | `QuickMicrophoneCard` (16.5) | Streaming goes on without it (recommended) | The microphone's state, as on the audio Card (chapter 11) |
+| 5 BGM | The audio page's BGM Card (`AudioClipCard`, chapter 14; 16.9) | No (optional) | None |
+| 6 Streaming | `QuickStreamingCard` (16.6) | Yes | Success "Set" when the key is registered and, for another server, its URL is an RTMP URL; otherwise Warning "No stream key" or "No server URL" |
+| 7 Lightness | The rendering Card (chapter 18), titled "Lightness" here | No (optional) | None |
 
 How much a step is needed (`QuickStepNeed`) is one of three: required, recommended, or optional. A step is ready when its state is Success (`QuickStep.IsReady`): an avatar shown, tracking running and finding the person (or the automatic motion), the microphone on and not muted, and somewhere to stream. A required step not ready makes it "Not ready". A recommended step not ready does not stop streaming, so it says "Optional" in its title band, but the ready Card names it (streaming without a microphone is only warned about; user's request, 2026-12-29). An optional step says "Optional" too and is never listed as missing.
 
@@ -805,9 +804,10 @@ The format, the bitrate, and the connection test are on the streaming Card.
 
 The last Card, "Ready" (`QuickReadyCard`), says whether the steps needed to stream are ready:
 
-- All ready: Success "Ready" at the right of the title band, and "You are ready to stream. Start it on the live screen."
-- A required step not ready: Warning "Not ready", and "Not set yet: STEP 1 Avatar, STEP 5 Streaming" naming each required step not ready, in order (`QuickReadyCard.NotReady`).
+- All ready: Success "Ready" at the right of the title band, and "You are ready to stream. Arrange what it shows on the stream screen, then start it on the live screen."
+- A required step not ready: Warning "Not ready", and "Not set yet: STEP 1 Avatar, STEP 6 Streaming" naming each required step not ready, in order (`QuickReadyCard.NotReady`).
 - The required steps ready and a recommended one not: Success "Ready", and "You are ready to stream. STEP 4 Microphone is not set, but you can stream without it." naming it.
+- Button (Secondary) "Go to the stream screen" opens the stream screen editor (`stream-screen`). It comes before "Go to the live screen", as what the stream shows is arranged before it starts (user's request, 2026-12-30). The backdrop is chosen there, so it is no step of the quick settings (same day).
 - Button (Primary) "Go to the live screen" opens the live screen (`live`), whether or not all are ready: the live screen can still stream with what is set. It is the page's only Primary button.
 
 ### 16.8 Strings
@@ -835,19 +835,16 @@ New strings:
 | `setup.quick.ready.title` | 準備完了 | Ready |
 | `setup.quick.ready.ready` | 準備OK | Ready |
 | `setup.quick.ready.not-ready` | 未完了 | Not ready |
-| `setup.quick.ready.ready.text` | 配信の準備ができました。ライブ画面で配信を始めてください。 | You are ready to stream. Start it on the live screen. |
+| `setup.quick.ready.ready.text` | 配信の準備ができました。配信画面編集で映すものを並べて、ライブ画面で配信を始めてください。 | You are ready to stream. Arrange what it shows on the stream screen, then start it on the live screen. |
 | `setup.quick.ready.missing` | まだ設定していない手順：{steps} | Not set yet: {steps} |
 | `setup.quick.ready.without` | 配信の準備ができました。{steps} は設定していませんが、そのまま配信できます。 | You are ready to stream. {steps} is not set, but you can stream without it. |
 | `setup.quick.ready.separator` | 、 | ", " (a comma and a space) |
 | `setup.quick.ready.go` | ライブ画面へ | Go to the live screen |
+| `setup.quick.ready.go-editor` | 配信画面編集へ | Go to the stream screen |
 
 ### 16.9 Step "BGM"
 
 The audio page's BGM Card (chapter 14, `AudioClipCard`) as it is: adding tracks ("Add a file…"), playing and stopping them, reordering, and looping are done here, and a change on either shows on both (the same list, the same player), as BGM is readied and played when streaming starts (user's request, 2026-12-29). How BGM is mixed (ducking, crossfades, 14.1) stays on the audio page. Optional (16.1), as streaming does not need it. Only when audio and the BGM list are available.
-
-### 16.10 Step "Backdrop"
-
-The stream screen editor's backdrop Card (chapter 20, `BackdropCard`) as it is, after the capture (game screen), so that what the stream shows comes first (user's request, 2026-12-30). A change on either shows on both (the same backdrop state). Optional (16.1), as streaming goes on with the default backdrop. Only when the backdrop is available.
 
 ## 17. Automatic Motions Card
 

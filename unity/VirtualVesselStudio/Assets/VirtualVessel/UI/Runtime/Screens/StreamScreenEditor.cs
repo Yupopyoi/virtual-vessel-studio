@@ -44,9 +44,15 @@ namespace VirtualVessel.UI.Screens
                 return;
             }
 
-            Placement = new StreamPlacement(services.StreamPreview, services.FrameSources, services.StreamParts);
+            Placement = new StreamPlacement(services.StreamPreview, services.FrameSources, services.StreamParts, services.Scenes);
             var main = new VisualElement();
             main.AddToClassList(MainClass);
+            if (services.Scenes != null)
+            {
+                Scenes = new ScenesPanel(services.Scenes, services.Transitions, services.Shortcuts);
+                main.Add(Scenes);
+            }
+
             main.Add(Placement.Preview);
             main.Add(Placement.Preview.Info);
             main.Add(CreateToolbar());
@@ -70,10 +76,16 @@ namespace VirtualVessel.UI.Screens
                 RegisterCallback<KeyDownEvent>(OnDeleteKey, TrickleDown.TrickleDown);
             }
 
-            // Last: a part selected on the stream shows its settings without scrolling past the backdrop's.
+            // After the parts: a part selected on the stream shows its settings without scrolling past the backdrop's.
             if (services.Backdrop != null)
             {
                 side.Add(new BackdropCard(services.Backdrop, services.FileDialog));
+            }
+
+            if (services.Transitions != null)
+            {
+                Transitions = new TransitionsCard(services.Transitions, services.FileDialog);
+                side.Add(Transitions);
             }
 
             Add(side);
@@ -89,8 +101,14 @@ namespace VirtualVessel.UI.Screens
         /// <summary>The placement editor; null when there is nothing to edit.</summary>
         public StreamPlacement Placement { get; }
 
+        /// <summary>The scenes over the preview; null without them.</summary>
+        public ScenesPanel Scenes { get; }
+
         /// <summary>The Card of the clock, elapsed time, telops, and pictures; null without them.</summary>
         public StreamPartsCard Parts { get; }
+
+        /// <summary>The Card of the transitions between scenes; null without them.</summary>
+        public TransitionsCard Transitions { get; }
 
         public ActionButton UndoButton { get; private set; }
 

@@ -8,6 +8,7 @@ using UnityEngine;
 using UnityEngine.TestTools;
 using UnityEngine.UIElements;
 using VirtualVessel.Capture;
+using VirtualVessel.Core.Geometry;
 using VirtualVessel.Core.State;
 using VirtualVessel.Core.Time;
 using VirtualVessel.Diagnostics.Performance;
@@ -432,15 +433,61 @@ namespace VirtualVessel.UI.Tests
         }
 
         [UnityTest]
+        public IEnumerator Live_LockAll_StopsEditsThere_KeepsEachLock_AndIsRemembered()
+        {
+            Object.Destroy(_host);
+            var game = new PlacedSource();
+            var screens = new ScreenServices { StreamPreview = new BlankPreview(), FrameSources = new[] { game } };
+            BuildRoot(screens);
+            _root.Shell.Open("live");
+            yield return null;
+            yield return null;
+
+            var live = _root.Content.Q<LiveScreen>();
+            FrameLayout before = game.Layout.Value;
+            live.Canvas.Select(game);
+            Submit(live.LockButton);
+            Assert.That(live.PlacementLocked, Is.True);
+            Assert.That(live.Canvas.Selected, Is.Null, "Locking lets go of what was selected.");
+
+            Vector2 point = live.Canvas.worldBound.center;
+            PointerAt(live.Canvas, point, EventType.MouseDown);
+            Assert.That(live.Canvas.Selected, Is.Null);
+            live.Canvas.Run(FrameAction.Center);
+            live.Canvas.MoveInStack(game, 0);
+            Assert.That(game.Layout.Value, Is.EqualTo(before));
+            Assert.That(before.Locked, Is.False, "The video's own lock is not touched.");
+
+            live.Canvas.SetHidden(game, true);
+            Assert.That(live.Canvas.Frames[0].Shown.Hidden, Is.True, "Showing and hiding still work.");
+            live.Canvas.Undo();
+            Assert.That(live.Canvas.Frames[0].Shown.Hidden, Is.True, "Ctrl+Z does not move anything while locked.");
+            live.Canvas.SetHidden(game, false);
+
+            _root.Shell.Open("stream-screen");
+            yield return null;
+            var editor = _root.Content.Q<StreamScreenEditor>();
+            editor.Placement.Canvas.Select(game);
+            Assert.That(editor.Placement.Canvas.Selected, Is.SameAs(game), "The stream screen editor still edits.");
+
+            Object.Destroy(_host);
+            _root.Settings.FlushAsync().Wait();
+            BuildRoot(screens);
+            _root.Shell.Open("live");
+            yield return null;
+            live = _root.Content.Q<LiveScreen>();
+            Assert.That(live.PlacementLocked, Is.True, "Kept for the next start.");
+            Submit(live.LockButton);
+            live.Canvas.Select(game);
+            Assert.That(live.Canvas.Selected, Is.SameAs(game));
+        }
+
+        [UnityTest]
         public IEnumerator Live_APressBesideThePreview_ClearsThePlacementSelection_ButANavItemKeepsIt()
         {
             Object.Destroy(_host);
             var game = new PlacedSource();
-            _host = new GameObject(nameof(LiveSetupPanelTests));
-            _host.AddComponent<UIDocument>();
-            _root = _host.AddComponent<UiRoot>();
-            _root.SetAssets(UnityEditor.AssetDatabase.LoadAssetAtPath<UiAssets>("Assets/VirtualVessel/UI/UiAssets.asset"));
-            _root.Build(new UiRootContext(_directory, new StopwatchMonotonicClock(), new UtcSystemClock(), null, null, false, screens: new ScreenServices { StreamPreview = new BlankPreview(), FrameSources = new[] { game } }));
+            BuildRoot(new ScreenServices { StreamPreview = new BlankPreview(), FrameSources = new[] { game } });
             yield return null;
             _root.Shell.Open("live");
             yield return null;
@@ -468,11 +515,7 @@ namespace VirtualVessel.UI.Tests
         {
             Object.Destroy(_host);
             var game = new PlacedSource();
-            _host = new GameObject(nameof(LiveSetupPanelTests));
-            _host.AddComponent<UIDocument>();
-            _root = _host.AddComponent<UiRoot>();
-            _root.SetAssets(UnityEditor.AssetDatabase.LoadAssetAtPath<UiAssets>("Assets/VirtualVessel/UI/UiAssets.asset"));
-            _root.Build(new UiRootContext(_directory, new StopwatchMonotonicClock(), new UtcSystemClock(), null, null, false, screens: new ScreenServices { StreamPreview = new BlankPreview(), FrameSources = new[] { game } }));
+            BuildRoot(new ScreenServices { StreamPreview = new BlankPreview(), FrameSources = new[] { game } });
             yield return null;
             _root.Shell.Open("live");
             yield return null;
@@ -578,6 +621,15 @@ namespace VirtualVessel.UI.Tests
             Assert.That(CaptureSourceCard.Describe(CaptureState.Unavailable, CaptureProblem.MonitorNotFound), Is.EqualTo((StatusKind.Warning, CaptureStrings.NotFound, CaptureStrings.ProblemNotFound)));
             Assert.That(CaptureSourceCard.Describe(CaptureState.Error, CaptureProblem.PluginMissing), Is.EqualTo((StatusKind.Error, CaptureStrings.Failed, CaptureStrings.ProblemFailed)), "Users see a missing plugin as a failure.");
             Assert.That(CaptureSourceCard.InfoText(default), Is.EqualTo("—"));
+        }
+
+        private void BuildRoot(ScreenServices screens)
+        {
+            _host = new GameObject(nameof(LiveSetupPanelTests));
+            _host.AddComponent<UIDocument>();
+            _root = _host.AddComponent<UiRoot>();
+            _root.SetAssets(UnityEditor.AssetDatabase.LoadAssetAtPath<UiAssets>("Assets/VirtualVessel/UI/UiAssets.asset"));
+            _root.Build(new UiRootContext(_directory, new StopwatchMonotonicClock(), new UtcSystemClock(), null, null, false, screens: screens));
         }
 
         private static void Click(VisualElement target)

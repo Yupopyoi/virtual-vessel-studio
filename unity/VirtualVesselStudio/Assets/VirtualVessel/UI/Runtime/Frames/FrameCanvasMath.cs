@@ -63,6 +63,13 @@ namespace VirtualVessel.UI.Frames
     /// </summary>
     public static class FrameCanvasMath
     {
+        /// <summary>Whether a drag keeps the shape: not with Shift, and not at a side of what takes any shape. Pure.</summary>
+        public static bool KeepsAspect(FrameHandle handle, bool keepsShape, bool shift)
+        {
+            bool side = handle == FrameHandle.Left || handle == FrameHandle.Right || handle == FrameHandle.Top || handle == FrameHandle.Bottom;
+            return !shift && (keepsShape || !side);
+        }
+
         /// <summary>Handles in the order of <see cref="FrameHandle"/>: clockwise from the top left.</summary>
         public static readonly FrameHandle[] Handles =
         {

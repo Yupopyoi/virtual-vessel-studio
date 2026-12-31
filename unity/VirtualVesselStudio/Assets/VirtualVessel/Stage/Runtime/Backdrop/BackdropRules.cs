@@ -296,6 +296,42 @@ namespace VirtualVessel.Stage
             return next;
         }
 
+        /// <summary>What a scene keeps of the backdrop: the choices, without the added files, which the scenes share.</summary>
+        public static BackdropSettings ChoiceOf(BackdropSettings settings)
+        {
+            BackdropSettings choice = settings?.Clone();
+            if (choice != null)
+            {
+                choice.Images = null;
+                choice.Videos = null;
+            }
+
+            return choice;
+        }
+
+        /// <summary>
+        /// The backdrop of a scene that comes: its choices, among the files added until now. A file removed meanwhile is
+        /// no longer chosen, which shows the picture sample.
+        /// </summary>
+        public static BackdropSettings InScene(BackdropSettings current, BackdropSettings choice)
+        {
+            if (current == null && choice == null)
+            {
+                return null;
+            }
+
+            BackdropSettings next = choice?.Clone() ?? new BackdropSettings();
+            foreach (BackdropKind kind in new[] { BackdropKind.Image, BackdropKind.Video })
+            {
+                IReadOnlyList<BackdropFile> files = FilesOf(current, kind);
+                string chosen = CopyOf(next, kind);
+                SetFiles(next, kind, files);
+                Choose(next, kind, files.FirstOrDefault(file => file.File == chosen));
+            }
+
+            return next;
+        }
+
         private static void SetFiles(BackdropSettings settings, BackdropKind kind, IEnumerable<BackdropFile> files)
         {
             List<BackdropFile> list = files.Select(file => new BackdropFile(file.File, file.Name)).ToList();

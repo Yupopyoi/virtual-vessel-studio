@@ -16,5 +16,6 @@ namespace VirtualVessel.ProjectData.DataRoot
         Logs,
         Motions,
         StreamParts,
+        Transitions,
     }
 }

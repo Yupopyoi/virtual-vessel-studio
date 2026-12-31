@@ -22,12 +22,15 @@ namespace VirtualVessel.Stage
     /// default spawn point and lights the user sets up (Stage detailed design 7.1, 7.3), and frames the
     /// avatar where its frame in the placement editor is (7.2). An Optional application service.
     /// </summary>
-    public sealed class StageService : IApplicationService, IAvatarSpawnPoints, IStageLighting, IPartPlacements
+    public sealed class StageService : IApplicationService, IAvatarSpawnPoints, IStageLighting, IPartPlacements, ISceneStage, ITransitionChoices
     {
         public const string ServiceName = "Stage";
 
         /// <summary>The shader of the quads, in a Resources folder so that builds include it.</summary>
         public const string ScreenShaderPath = "StreamScreen";
+
+        /// <summary>The shader of the transitions, in a Resources folder like the other.</summary>
+        internal const string TransitionShaderPath = "StreamTransition";
 
         /// <summary>The avatar's order in files of version 0.4, where nothing could be in front of it.</summary>
         internal const int AlwaysInFront = 1_000_000;
@@ -51,15 +54,19 @@ namespace VirtualVessel.Stage
         private StageLightRig _lights;
         private readonly StageView _view;
         private readonly StreamPartInputs _partInputs;
+        private readonly StageTransitionInputs _transitionInputs;
         private readonly IMonotonicClock _clock;
         private StageBackdrop _backdrop;
         private StreamPartService _parts;
+        private StageScenes _scenes;
+        private StageTransitions _transitions;
         private IDisposable _tick;
 
         /// <param name="avatarCamera">Shoots the avatar to fit its frame; with <paramref name="avatarHeight"/>, the placement editor gets the frame (7.2).</param>
         /// <param name="avatarHeight">The avatar's height, null without one (avatar detailed design 6.5).</param>
         /// <param name="parts">What the stream parts show; null leaves them out (stream parts detailed design 2).</param>
-        public StageService(ICaptureSources captures, IStreamOutput output, IFrameLoop frameLoop, ConfigFileStore<StageSettings> store, IMonotonicClock clock, ILog log, IAvatarCamera avatarCamera = null, IReadOnlyObservable<float?> avatarHeight = null, StreamPartInputs parts = null)
+        /// <param name="transitions">What the transitions between scenes need; null changes scenes at once (7.8).</param>
+        public StageService(ICaptureSources captures, IStreamOutput output, IFrameLoop frameLoop, ConfigFileStore<StageSettings> store, IMonotonicClock clock, ILog log, IAvatarCamera avatarCamera = null, IReadOnlyObservable<float?> avatarHeight = null, StreamPartInputs parts = null, StageTransitionInputs transitions = null)
         {
             _captures = captures ?? throw new ArgumentNullException(nameof(captures));
             _output = output ?? throw new ArgumentNullException(nameof(output));
@@ -69,6 +76,7 @@ namespace VirtualVessel.Stage
             _avatarCamera = avatarCamera;
             _avatarHeight = avatarHeight;
             _partInputs = parts;
+            _transitionInputs = transitions;
             _clock = clock;
             _view = new StageView(this, frameLoop, () => _output.Screens?.Layer ?? -1, () => _output.Camera);
             _saves = new ConfigSaveScheduler<StageSettings>(store, clock, s_saveDelay, failure => _log?.Warning($"Failed to save the stage settings to {store.FilePath}.", failure));
@@ -102,6 +110,32 @@ namespace VirtualVessel.Stage
 
         /// <summary>The clock, elapsed time, and telops over the stream (system design 11.17); null before the service starts and without them.</summary>
         public IStreamParts Parts => _parts;
+
+        /// <summary>The scenes to switch between (system design 11.18); null before the service starts.</summary>
+        public IStageScenes Scenes => _scenes;
+
+        /// <summary>The transitions between scenes (7.8); null before the service starts and without them.</summary>
+        public IStageTransitions Transitions => _transitions;
+
+        string ITransitionChoices.Usual
+        {
+            get => _settings.Transition;
+            set
+            {
+                StageSettings next = _settings.Clone();
+                next.Transition = value;
+                _settings = next;
+                _saves.Changed(next.Clone());
+            }
+        }
+
+        IEnumerable<string> ITransitionChoices.OfScenes => SceneRules.ListOf(_settings).Select(scene => scene.Transition);
+
+        string IPartPlacements.Scene => SceneRules.CurrentOf(_settings);
+
+        StageSettings ISceneStage.SceneSettings => WithPlacements(_settings);
+
+        private double StreamAspect => (double)_output.Size.Width / _output.Size.Height;
 
         int IPartPlacements.FrontOrder => _frames.Count == 0 ? 0 : _frames.Max(frame => frame.Layout.Value.Order);
 
@@ -183,7 +217,7 @@ namespace VirtualVessel.Stage
             _frames.AddRange(_screens);
             if (_avatarCamera != null && _avatarHeight != null)
             {
-                double aspect = (double)_output.Size.Width / _output.Size.Height;
+                double aspect = StreamAspect;
                 _avatarFrame = new AvatarFrame(_avatarCamera, _avatarHeight, StageDefaults.AvatarSpawn, aspect, AvatarLayoutFor(_settings, aspect), OnCommitted);
                 _frames.Add(_avatarFrame);
             }
@@ -196,6 +230,8 @@ namespace VirtualVessel.Stage
             _backdrop = new StageBackdrop(quad, shader, Path.GetDirectoryName(_store.FilePath), _settings.Backdrop, SaveBackdrop, _log);
             PruneTask = _backdrop.PruneAsync();
             _parts = CreateParts(quad);
+            _transitions = CreateTransitions(quad);
+            _scenes = new StageScenes(this, _log);
             PlaceAvatar();
             _tick = _frameLoop.Register(Tick);
             _log?.Information($"Stage started with {_screens.Count} stream screens{(_avatarFrame != null ? " and the avatar frame" : string.Empty)}; placements {loaded.Status} from {_store.FilePath}.");
@@ -252,10 +288,19 @@ namespace VirtualVessel.Stage
         public async Task ShutdownAsync(CancellationToken cancellationToken)
         {
             StreamPartService parts = _parts;
+            StageTransitions transitions = _transitions;
+
+            // A scene on its way is saved as the one shown.
+            transitions?.Finish();
             await _saves.FlushAsync().ConfigureAwait(false);
             if (parts != null)
             {
                 await parts.FlushAsync().ConfigureAwait(false);
+            }
+
+            if (transitions != null)
+            {
+                await transitions.FlushAsync().ConfigureAwait(false);
             }
         }
 
@@ -263,6 +308,8 @@ namespace VirtualVessel.Stage
         {
             _tick?.Dispose();
             _tick = null;
+            _transitions?.Dispose();
+            _transitions = null;
             _output.Screens?.SetAvatarDepth(null);
             foreach (CaptureScreen screen in _screens)
             {
@@ -272,6 +319,7 @@ namespace VirtualVessel.Stage
             _screens.Clear();
             _parts?.Dispose();
             _parts = null;
+            _scenes = null;
             _avatarFrame?.Dispose();
             _avatarFrame = null;
             _frames.Clear();
@@ -290,6 +338,70 @@ namespace VirtualVessel.Stage
         void IPartPlacements.Save(IFrameSource screen)
         {
             OnCommitted(screen);
+        }
+
+        void ISceneStage.SaveScenes(StageSettings settings)
+        {
+            _settings = settings.Clone();
+            _saves.Changed(settings.Clone());
+            _transitions?.Refresh();
+        }
+
+        void ISceneStage.ShowScene(StageSettings settings)
+        {
+            _settings = settings.Clone();
+            foreach (CaptureScreen screen in _screens)
+            {
+                screen.Show(LayoutFor(_settings, screen.Id));
+            }
+
+            _avatarFrame?.Show(AvatarLayoutFor(_settings, StreamAspect));
+            _backdrop.Show(_settings.Backdrop);
+            _parts?.ShowScene(SceneRules.CurrentOf(_settings));
+
+            // With every placement written: the store keeps the earlier scene's for one that is left out.
+            _settings = WithPlacements(_settings);
+            _saves.Changed(_settings.Clone());
+            _transitions?.Refresh();
+
+            // At once, not at the next tick: the stream would show one frame in neither order.
+            PlaceAvatar();
+        }
+
+        void ISceneStage.Cover(string transition, Action land)
+        {
+            if (_transitions == null)
+            {
+                land();
+                return;
+            }
+
+            _transitions.Begin(transition, land);
+
+            // At once, not at the next tick: the avatar would be in front of it for a frame.
+            PlaceAvatar();
+        }
+
+        void ISceneStage.Uncover()
+        {
+            _transitions?.Finish();
+        }
+
+        void ISceneStage.ForgetScene(string id)
+        {
+            _parts?.ForgetScene(id);
+        }
+
+        // The default place of a video never moved is not in the settings.
+        private StageSettings WithPlacements(StageSettings settings)
+        {
+            StageSettings next = settings.Clone();
+            foreach (IFrameSource frame in _frames)
+            {
+                next.Screens[frame.Id] = ScreenSettings.From(frame.Layout.Value);
+            }
+
+            return next;
         }
 
         // Parts are an extra: without them the stage still shows everything else.
@@ -311,27 +423,65 @@ namespace VirtualVessel.Stage
             }
         }
 
+        // An extra like the parts: without them the scenes change at once.
+        private StageTransitions CreateTransitions(Mesh quad)
+        {
+            if (_transitionInputs == null)
+            {
+                return null;
+            }
+
+            Shader shader = Resources.Load<Shader>(TransitionShaderPath);
+            if (shader == null)
+            {
+                _log?.Error($"The shader '{TransitionShaderPath}' is missing from Resources; scenes change at once.");
+                return null;
+            }
+
+            return new StageTransitions(_transitionInputs, this, _output, _clock, quad, shader, _log);
+        }
+
         private void Tick()
         {
             _saves.Tick();
             _parts?.Tick();
+            _transitions?.Tick();
 
             // Videos come and go without a commit, such as a capture that starts or a part that is deleted.
             PlaceAvatar();
         }
 
-        // Puts the avatar at its place among what shows on the flat layer (7.2).
+        // Puts the avatar at its place among what shows on the flat layer (7.2), and a transition in front of it all (7.8).
         private void PlaceAvatar()
         {
+            _shownOrders.Clear();
+            AddShownOrders(_screens);
+            AddShownOrders(_parts?.Shown);
+            if (_transitions != null)
+            {
+                int order = _transitions.PlaceBefore(FrontOf(_shownOrders, _avatarFrame?.Layout.Value.Order ?? 0));
+                if (_transitions.Shown)
+                {
+                    _shownOrders.Add(order);
+                }
+            }
+
             if (_avatarFrame == null)
             {
                 return;
             }
 
-            _shownOrders.Clear();
-            AddShownOrders(_screens);
-            AddShownOrders(_parts?.Shown);
             _output.Screens.SetAvatarDepth(_avatarFrame.Visible.Value ? ScreenPlacementMath.AvatarDepth(_avatarFrame.Layout.Value.Order, _shownOrders) : null);
+        }
+
+        private static int FrontOf(List<int> orders, int least)
+        {
+            foreach (int order in orders)
+            {
+                least = Math.Max(least, order);
+            }
+
+            return least;
         }
 
         // Every frame, so into a list that is kept.

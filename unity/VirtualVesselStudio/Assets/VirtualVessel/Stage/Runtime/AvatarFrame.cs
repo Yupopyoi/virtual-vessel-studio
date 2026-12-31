@@ -65,6 +65,13 @@ namespace VirtualVessel.Stage
         /// <summary>No crop: the frame holds the whole avatar (Stage detailed design 7.2).</summary>
         public bool CanCrop => false;
 
+        /// <summary>Shows it where another scene has it, which the caller saves.</summary>
+        public void Show(FrameLayout layout)
+        {
+            _layout.Value = Usable(layout);
+            Apply(_layout.Value);
+        }
+
         public void PreviewLayout(FrameLayout layout)
         {
             if (ScreenPlacementMath.IsUsable(layout))

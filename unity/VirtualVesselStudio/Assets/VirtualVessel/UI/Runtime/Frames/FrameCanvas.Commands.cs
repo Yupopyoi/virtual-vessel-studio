@@ -89,6 +89,11 @@ namespace VirtualVessel.UI.Frames
 
         public void Undo()
         {
+            if (_editingLocked)
+            {
+                return;
+            }
+
             CommitBursts();
             IReadOnlyList<FrameEdit> step = _history.Undo();
             if (step != null)
@@ -99,6 +104,11 @@ namespace VirtualVessel.UI.Frames
 
         public void Redo()
         {
+            if (_editingLocked)
+            {
+                return;
+            }
+
             CommitBursts();
             IReadOnlyList<FrameEdit> step = _history.Redo();
             if (step != null)
@@ -157,7 +167,7 @@ namespace VirtualVessel.UI.Frames
         public void MoveInStack(IFrameSource source, int position)
         {
             MediaFrame frame = _frames.Find(f => f.Source == source);
-            if (frame == null || frame.Shown.Locked)
+            if (frame == null || frame.Shown.Locked || _editingLocked)
             {
                 return;
             }

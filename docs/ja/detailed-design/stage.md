@@ -74,6 +74,11 @@ flowchart LR
 | `StageBackdrop` | Class（internal） | 背景の板。画像サンプル、動画サンプル、画像、動画を表示し、ファイルをProjectへ複製し、削除する（7.5） |
 | `BackdropVideo` | Class（internal） | 背景の動画の再生（`VideoPlayer`と`RenderTexture`、7.5） |
 | `BackdropRules`、`BackdropSettings` | Static Class、Class | 背景の規則（受け付けるファイル、複製の名前、表示する種類、切り取り。純粋関数）と保存する内容 |
+| `IStageScenes`、`StageScene` | Interface、Struct | シーンの窓口と、1つのシーンのIdと名前（7.7） |
+| `StageScenes`、`SceneRules` | Class（internal）、Static Class | シーンの操作と、シーンの規則（純粋関数、7.7） |
+| `IStageTransitions`、`SavedTransition` | Interface、Class | 切り替えの演出の窓口と、1つの登録（7.8） |
+| `StageTransitions`、`TransitionLibrary`、`TransitionPlayer`、`TransitionRules` | Class（internal）、Static Class | 演出の操作、登録の読み書き、1つの演出の進み方、演出の規則（純粋関数、7.8） |
+| `ITransitionSounds` | Interface | 動画の音を鳴らす窓口。StageはAudioを知らないため、Applicationがつなぐ（7.8） |
 | `IAvatarSpawnPoints` | Interface | アバターの立つ位置（7.1） |
 | `AvatarFrame` | Class（UIの`IFrameSource`） | アバターの枠。配置からAvatar Cameraの写し方を決める（7.2） |
 | `AvatarFramingMath` | Static Class | アバターの枠から、カメラの位置と投影を求める（純粋関数、7.2） |
@@ -101,6 +106,8 @@ public sealed class StageService : IApplicationService, IAvatarSpawnPoints, ISta
     public IReadOnlyObservable<StageLighting> Lighting { get; }  // ライトと環境光（7.3）
     public void SetLighting(StageLighting lighting);             // 範囲に収め、すぐに反映し、保存する。Main Threadから
     public IStageBackdrop Backdrop { get; }               // 背景（7.5）。起動前はnull
+    public IStageScenes Scenes { get; }                   // シーン（7.7）。起動前はnull
+    public IStageTransitions Transitions { get; }         // 切り替えの演出（7.8）。起動前はnull
 }
 
 // Stage（VirtualVessel.Stage）。UIがStageを参照して使う
@@ -124,12 +131,25 @@ public interface IStageBackdrop   // Main Threadから
     CrudResult UseFile(BackdropKind kind, string copyName);          // 前に加えた画像か動画を選ぶ
     CrudResult RemoveFile(BackdropKind kind, string copyName);       // 加えた画像か動画の1つの複製を消す
 }
+
+public interface IStageScenes   // Main Threadから
+{
+    IReadOnlyObservable<IReadOnlyList<StageScene>> Scenes { get; }   // 利用者が決めた順。必ず1つ以上
+    IReadOnlyObservable<string> Current { get; }                     // 配信に出ているシーンのId
+    event Action Changing;                                           // 別のシーンへ移る直前
+    CrudResult Use(string id);
+    CrudResult<StageScene> Add(string name);                         // 今のシーンの写しを加え、そこへ移る
+    CrudResult Rename(string id, string name);
+    CrudResult Move(string id, int step);
+    CrudResult Delete(string id);                                    // 最後の1つはInvalid
+}
 ```
 
 - Compositionは`Screens`をUIへ渡す。UIは`IFrameSource`だけを見る。
 - Compositionは`SpawnPoints.Default`を、`AvatarPlacement`の一部としてAvatarへ渡す（Avatar詳細設計3章）。
 - Compositionは`StageService`を`IStageLighting`としてUIへ渡す。設定画面のステージのページの照明のCardが変える（UI `setup.md` 15章）。
 - Compositionは`Backdrop`をUIへ渡す。配信画面編集の背景のCardが変える（UI `setup.md` 20章）。
+- Compositionは`Scenes`をUIへ渡す。配信画面編集とライブ画面が使う（UI `stream-screen.md` 6章）。
 
 ---
 
@@ -179,6 +199,9 @@ public interface IStageBackdrop   // Main Threadから
 - `lights`はライトの一覧、`ambientLight`は環境光の倍率（7.3）。変えるまでは`null`で、既定を使う。既定を良くしたとき、変えていない利用者にも届くようにするため。範囲の外の値（手で書き換えたファイル等）は近い端として、数でない値、ない項目、知らない種類と色は既定のライトの値として読む。5つ目からのライトは読まない。Sliderで続けて変えている間は保存せず、最後の変更から0.5秒後に保存する。
 - `lightIntensity`は、ライトが1つだった版（0.3まで）の強さである。`lights`がないときに、1つ目のライトの強さとして読む。ライトを保存するときは`null`にする。強さは`lights`に移っているため、値は失われない。
 - `backdrop`は背景（7.5）。変えるまでは`null`で、画像サンプルの最初を出す。`kind`は`image-sample`、`video-sample`、`image`、`video`、`none`で、知らない種類は画像サンプルとして読む。`image`と`video`は`Backdrops/`の中の複製の名前、`imageName`と`videoName`は表示するファイル名、`imageSample`は画像サンプルのId（`night`、`sunset`、`pastel`）、`videoSample`は動画サンプルのId（`aurora`、`stars`、`bokeh`）。知らないIdは最初のもの。`images`と`videos`は、利用者が加えた画像と動画の一覧（古い順、`file`が複製の名前、`name`が表示するファイル名）で、`image`と`video`は表示するもの。一覧より前に書いた`image`（一覧にないもの）は、一覧の1つとして読む。最初のデモが書いた`default`と`animated`（種類）、`animated`（Id）は、サンプルとして読む。
+- `scene`は今のシーンのId、`scenes`はシーンの一覧（7.7。利用者が決めた順）で、2つ目のシーンを作るまでは`null`。1つのシーンは`{ "id": "scene-…", "name": "雑談", "screens": { … }, "backdrop": { … } }`。**今のシーンの内容は、上の`screens`と`backdrop`にある。** 一覧の中の今のシーンの内容は、別のシーンへ移るときに新しくする。シーンを知らない古いファイルは、そのまま最初のシーン（`scene-first`、名前は空）になる。
+- `transition`は、いつもの演出（7.8）。`none`、`fade`、または登録のIdで、選ぶまでは`null`（フェード）。`scenes`の1つのシーンの`transition`は、そのシーンになるときの演出で、`null`ならいつもの演出を使う。
+- `scenes`の1つのシーンの`shortcut`は、そのシーンへ移るキー（`Ctrl+Alt+1`の形、40文字まで）で、ないときは`null`（7.7）。
 - 項目を足しただけで、古いファイルもそのまま読めるため、版（`schemaVersion`）は1のままとする。
 
 ### 6.4 名前の翻訳
@@ -364,6 +387,58 @@ public readonly struct StageViewMarker
 - 終了時にはAvatar Cameraを表示に戻す。
 - 配置編集は、ライブ画面と、配信画面編集（UI `stream-screen.md`）の2か所にある。どちらも同じ`Screens`を使い、確定した配置は`Layout`で両方に届く。
 
+### 7.7 シーン（方式設計11.18）
+
+`IStageScenes`が窓口、`SceneRules`が設定をどう変えるかを決める純粋関数、`StageScenes`が操作である。上限は20、名前は50文字まで。
+
+切り替え（`Use`）の順：
+
+1. `Changing`を知らせる。配置編集は、途中の編集を今のシーンで確定し、元に戻す記録を消す。
+2. 今の配置と背景の選択を今のシーンへしまい、次のシーンのものを取り出す（`SceneRules.Switched`）。
+3. 映像、アバターの枠、背景、部品に、次のシーンの配置を渡す。同じFrameの中で終えるため、混ざった映像は配信に出ない。
+4. 0.5秒後に保存する（6.3）。
+
+- 追加（`Add`）は、今のシーンの写しを最後に加えて、そこへ移る。削除（`Delete`）は、今のシーンなら隣（次、なければ前）へ移ってから消す。最後の1つは消せない（`Invalid`）。
+- 背景は、選択だけをシーンごとに持つ。加えたファイルの一覧は共通なので、別のシーンで削除したファイルを選んでいたシーンは、画像サンプルになる。
+- 一度も動かしていない映像の既定の位置も、切り替えるときに書く。`ConfigFileStore`は、なくなった項目を前のファイルから書き戻すため、書かないと前のシーンの位置が残る。
+- 部品は`stream-parts.json`にシーンごとに持つ（配信用の部品詳細設計4章）。2つのシーンにある同じ部品（写しから始めたもの）は、位置だけを変え、描き直さない。
+- 2つのファイルは別々に保存する。片方だけが保存されて終わったときは、次の起動で`stage-settings.json`のシーンに合わせる。
+
+演出があるときは、1〜3を演出の裏で行う（7.8）。`Target`は最後に押したシーンで、押したときに変わる。`Current`は、入れ替わったときに変わる。追加と削除は、演出を出さずにすぐ行う。
+
+ショートカット（方式設計14.27）：UIの`SceneShortcuts`が、シーンのキーをWindowsに登録し、押されたらメインスレッドで`Use`を呼ぶ。キーの登録と制限は、SEのショートカットと同じ（BGM/SE詳細設計8.3）。シーンが1つのときは登録しない（切り替え先がなく、ほかのアプリのキーを奪うだけになるため）。追加したシーンは、写し元のキーを引き継がない。
+
+### 7.8 切り替えの演出（方式設計11.18）
+
+`IStageTransitions`が窓口、`TransitionRules`が時間の計算と受け付けるファイルを決める純粋関数、`TransitionPlayer`が1つの演出を進める。
+
+| 種類 | 進み方 | シーンが入れ替わる時 |
+|---|---|---|
+| なし（`none`） | すぐ切り替える | すぐ |
+| フェード（`fade`） | 切り替える前の配信の画面の写しを、0.5秒で消していく | 始まり |
+| 画像 | 0.3秒で現れ、とどまり、0.3秒で消える。全体は0.5〜5秒（既定1.5秒） | 真ん中 |
+| 動画 | 1回再生する。30秒まで | 動画の中の時刻（既定は真ん中） |
+
+- **置く場所**：毎Frame、一番手前の重なりより1つ前に置く。画面をすき間なくおおうように、縦横比を保って切り取る。
+- **登録**：Data Rootの`Transitions/transition-<GUID>/`に、ファイルの写し、`transition.json`、動画の音の`sound.wav`を置く。画像はPNGとJPEG（64 MBまで）、動画はMP4とWebM（2 GBまで）。登録に失敗したときと削除したときは、Folderごと消す。使われている間で消せないときは、もう一度試す。
+- **先に読み込む**：プロジェクトが使う演出（いつもの演出と、シーンごとの演出）は、読み込んだままにする。読み込めていないものは待たずに、シーンをすぐ切り替え、警告を記録する。動画の最初の絵が1秒来ないときも、おおわずに切り替える。
+- **演出の途中で別のシーンを押したとき**：入れ替わる前なら、同じ演出のまま、最後に押したシーンになる。入れ替わった後なら、今の見た目からフェードで次へ移る。
+- **長いFrame**：フェードと画像は、1 Frameで進める時間を0.1秒までとする。背景の画像の読み込みなどで1 Frameが長くなっても、フェードが飛ばない。
+- **動画の音**：登録するときに、聞こえないように1回再生して読み取り、WAVにする。始まりと終わりは、1秒と全体の4分の1の短い方で、なめらかに上げ下げする。音量は登録ごとに−60〜+12 dB。再生は`ITransitionSounds`に頼み、ApplicationがAudioの`SoundCuePlayer`へつなぐ（BGM/SE詳細設計8.6）。
+- **試す**（`Try`）：シーンを変えずに演出だけを出す。配信と録画にも映る。
+- **削除**：選んでいたところは、いつもの演出に、いつもの演出そのものを消したときはフェードになる。
+
+動画の形式は、試作で測って決めた（2026-12-31、1080p60、開発用のPC）。
+
+| 形式 | 結果 |
+|---|---|
+| WebM（VP8、透過あり） | 使える。準備は約50 ms、最初の絵まで32 ms。Frameの時間は16.7 msのまま。透過は掛けられていない値（straight alpha）で来る |
+| MP4（H.264） | 使える。準備は約230 ms（2回目は約100 ms）、最初の絵まで17 ms。Frameの時間は16.7 msのまま。透過はない |
+| WebM（VP9） | Unityの`VideoPlayer`で開けない。登録を断る |
+| MOV（ProRes、qtrle） | 開けない。受け付けない |
+| WebMのOpusの音 | 絵は出るが、音は読めない。音なしで登録し、画面で伝える |
+| Vorbis、AACの音 | 読める。速さは再生と同じで、再生の速さを上げても変わらない。そのため、登録に動画の長さと同じくらいかかる |
+
 ---
 
 ## 8. 主要Sequence
@@ -437,6 +512,9 @@ public readonly struct StageViewMarker
 | EditMode | `StageViewMath`：視点の位置、回す向き、光線、画面上の位置、球の上の取っ手（当たる、外れる）。`StageView`：開くとカメラと描画先を作り、配信の描画先と別でStackに入らない、閉じると破棄する、ライトのドラッグが照明の設定を変える |
 | PlayMode | ステージビューの案内の線が、配信の描画先に描かれないこと（画素を読み戻す、7.4.8） |
 | EditMode | `BackdropRules`：切り取り、受け付けるファイル、複製の名前（ほかの場所を指さない）、表示する種類、最初のデモの種類の読み方、種類を変えてもファイルを残すこと、加えたファイルの一覧と選び直し、一覧より前の設定の読み方、削除で残りか画像サンプルに戻ること、消し残しの判定、画像サンプルの色。`StageBackdrop`：画像を複製して表示し、次の起動で読み戻す、前の画像を残して選び直せる、読めないファイルを拒んで複製を残さない、画像サンプルと動画サンプル（Shader）、削除、消し残しを次の起動で消す、複製がないときの夜の画像 |
+| EditMode | `SceneRules`：切り替えで両方のシーンの内容が残る、引数を変えない、並べ替え、隣のシーン、手で書き換えたファイル、背景のファイルの共有。`StageScenes`：配置、部品、背景がシーンごとに残り次の起動でも戻る、途中の編集が元のシーンに入る、削除と上限、画像の複製はどのシーンも使わなくなるまで残る |
+| EditMode | 演出：時間の計算、選択の決め方、受け付けるファイル、切り取り、音の上げ下げとWAV、登録の読み書き、進み方（入れ替わる時、途中で別のシーン、長いFrame、遅い動画） |
+| PlayMode | 演出が配信の描画先で一番手前に出ること、フェードが前の画面から始まること、透過のWebMの再生、VP9を断ること（画素を読み戻す） |
 
 ---
 
@@ -466,6 +544,9 @@ Assets/VirtualVessel/Stage/
 │  ├─ ScreenPlacementMath.cs        ScreenPlacementMath, StageDefaults
 │  ├─ DefaultBackdrop.cs             仮の背景の画像と色（BackdropPalette）
 │  ├─ Backdrop/                      IStageBackdrop, BackdropState, BackdropRules, BackdropSettings, StageBackdrop, BackdropVideo（7.5）
+│  ├─ Scenes/                        IStageScenes, StageScene, SceneRules, SceneSettings, StageScenes（7.7）
+│  ├─ Transitions/                   IStageTransitions, ITransitionSounds, TransitionRules, TransitionSettings, TransitionLibrary, TransitionPlayer, TransitionMedia, TransitionScreen, TransitionSound, VideoSoundReader, StageTransitions（7.8）
+│  ├─ Resources/StreamTransition.shader 演出の板のShader（透明度あり、光を受けない）
 │  ├─ Resources/Backdrops/          動画サンプルのShader（Aurora, Stars, Bokeh）
 │  ├─ IAvatarSpawnPoints.cs
 │  ├─ IFrameSource.cs                配置編集の窓口（UI基盤詳細設計9.8）
@@ -485,6 +566,8 @@ Assets/VirtualVessel/Stage/
 
 | 項目 | 対応予定 |
 |---|---|
+| シーンの切り替えで、読み込んでいない背景の画像をMain Threadで読む | 先には読み込まない（2026-12-31）。長いFrameでも演出は飛ばない（7.8）。大きな画像で止まりが目立つなら、先に読み込む |
+| VP9のWebM、MOVの演出 | 要望が出た時点で。`VideoPlayer`とは別の読み取りが必要になる（7.8） |
 | Stage Scene、Camera Point、Avatar Spawn Point | Stage Sceneの設計時。アバターが舞台の中に立つときに、アバターの枠（7.2）とどう合わせるかも決める |
 | アバターを枠で切り抜く | 要望が出た時点で。Avatar Cameraを別のRender Targetに描いて重ねる必要がある（7.2） |
 | 3Dの舞台の中のScreen Surface | Stage Sceneの設計時 |

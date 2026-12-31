@@ -212,6 +212,29 @@ namespace VirtualVessel.Stage.Tests
         }
 
         [UnityTest]
+        public IEnumerator AWiderTelop_KeepsItsTextSize_AlsoWhileDragged()
+        {
+            StreamPart telop = _stage.Parts.Add(new StreamPart(null, StreamPartKind.Telop, text: "ABC")).Value;
+            StreamPartScreen screen = Screen(telop);
+            Assert.That(screen.KeepsShape, Is.False);
+            var narrow = new NormalizedRect(0, 0, 0.4, 0.1778);
+            yield return Place(telop, narrow);
+            int white = Count(Read(), White);
+            double left = LeftmostWhite(Read());
+
+            screen.PreviewLayout(FrameLayout.Create(new NormalizedRect(0, 0, 0.9, 0.1778)));
+            yield return Frames(6);
+            Color32[] dragged = Read();
+            Assert.That(screen.Video.width, Is.EqualTo(864), "Drawn again before the drag ends.");
+            Assert.That(Count(dragged, White), Is.EqualTo(white).Within(white / 20));
+            Assert.That(LeftmostWhite(dragged), Is.EqualTo(left).Within(0.003));
+
+            screen.PreviewLayout(screen.Layout.Value);
+            yield return Frames(6);
+            Assert.That(screen.Video.width, Is.EqualTo(384), "An edit given up goes back.");
+        }
+
+        [UnityTest]
         public IEnumerator TheEarlierDrawing_ShowsUntilTheNewSizeIsReady()
         {
             StreamPart telop = _stage.Parts.Add(new StreamPart(null, StreamPartKind.Telop, text: "ABC")).Value;

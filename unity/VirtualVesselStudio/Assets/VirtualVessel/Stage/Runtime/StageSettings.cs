@@ -32,21 +32,33 @@ namespace VirtualVessel.Stage
         /// <summary>What the backdrop shows (7.5); null until changed, which shows the default picture.</summary>
         public BackdropSettings Backdrop { get; set; }
 
+        /// <summary>The scene shown, whose placements and backdrop are the fields above; null for the first one (7.7).</summary>
+        public string Scene { get; set; }
+
+        /// <summary>The scenes in the user's order; null until there is a second one.</summary>
+        public List<SceneSettings> Scenes { get; set; }
+
+        /// <summary>The usual transition between scenes (7.8); null until chosen, which is the fade.</summary>
+        public string Transition { get; set; }
+
         public StageSettings Clone()
         {
-            var copy = new StageSettings
+            return new StageSettings
             {
+                Screens = CloneScreens(Screens),
                 LightIntensity = LightIntensity,
                 Lights = Lights?.Select(light => light?.Clone()).ToList(),
                 AmbientLight = AmbientLight,
                 Backdrop = Backdrop?.Clone(),
+                Scene = Scene,
+                Scenes = Scenes?.Where(scene => scene != null).Select(scene => scene.Clone()).ToList(),
+                Transition = Transition,
             };
-            foreach (KeyValuePair<string, ScreenSettings> pair in Screens ?? new Dictionary<string, ScreenSettings>())
-            {
-                copy.Screens[pair.Key] = pair.Value?.Clone();
-            }
+        }
 
-            return copy;
+        internal static Dictionary<string, ScreenSettings> CloneScreens(Dictionary<string, ScreenSettings> screens)
+        {
+            return (screens ?? new Dictionary<string, ScreenSettings>()).ToDictionary(pair => pair.Key, pair => pair.Value?.Clone());
         }
     }
 

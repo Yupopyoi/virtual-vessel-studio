@@ -27,6 +27,8 @@ It has the stream preview, starting and stopping a recording, the sound going in
 |---|---|---|
 | Stream preview | Preview (`components.md` 3.17) | `IStreamPreviewSource` (Video), at 16:9 across the screen's width (at most 960 px) |
 | Placement editing | Media Frame (3.19) | On the preview's overlay; the videos are `IFrameSource` (Stage). It includes the avatar frame: with the same operations as the game screen, it changes the avatar's position and size; the mouse wheel enlarges and shrinks it around the pointer (Stage detailed design 7.2). The avatar can be stacked like the videos but not flipped |
+| Lock all | A Button (3.1); `LiveScreen.LockButton` | Right under the preview's information. One press stops everything on the stream from being moved from this screen (chapter 4), and another undoes it. Locked, it shows a closed padlock, "Unlock", and the Primary look (not by color alone). Left out without placement editing (the user's request, 2026-12-31) |
+| Scenes | A Button (3.1) for each scene; `SceneButtons` | Right under the preview's information. Pressing one changes the stream to that scene with its transition; the current one has a check mark, which moves at the press. Only with two or more scenes. They are made on the stream screen editor (`stream-screen.md` 6) |
 | Streaming | Status Chip (3.13) and Buttons (3.1); `StreamControl` | Under the record control; `IStreamingService` (Streaming). What each state shows and the confirmations to start and end: streaming detailed design 18.1. Left out without streaming |
 | Recording | Status Chip (3.13) and Buttons (3.1); `RecordControl` | Right under the preview; `IRecordingService` (Video). What each state shows, the confirmation to stop, and the saved file: recording detailed design 18.1. Left out without recording |
 | Sound going in | Per source an IconButton (3.2), its name, and a Level Meter (3.5); `AudioStrip` | Under the record control; `IAudioService` (Audio). The microphone, the game audio, BGM, then sound effects. The mute button toggles, and muted shows its icon crossed out (by shape: a note for BGM, a speaker for sound effects, a microphone for the others). The meter is -60 to 0 dB. Left out without audio |
@@ -43,6 +45,7 @@ It has the stream preview, starting and stopping a recording, the sound going in
 | No video being captured | The preview shows only the background; the Layer List marks each video "No video" |
 | Videos being captured | Videos and frames are shown and can be edited |
 | Tracking not running, or no tracking | The arms and hands in view are not shown |
+| Everything locked | The "Unlock" Button, and "Everything is locked. …" in place of how to edit |
 | Streaming | "LIVE" with the elapsed time, the actual bitrate, and "■ End stream"; starting and ending come after a confirmation. While reconnecting, the warning shape and "Reconnecting" |
 | Recording | "● REC" with the elapsed time (redrawn every 0.25 s) and "■ Stop recording"; stopping comes after a Danger confirmation |
 
@@ -52,6 +55,14 @@ It has the stream preview, starting and stopping a recording, the sound going in
 
 Placement editing follows UI foundation detailed design 9.3 and 9.4. With the keyboard alone, Tab selects a frame and the arrow keys move it.
 
+**Lock all** (`FrameCanvas.EditingLocked`; the user's request and decision, 2026-12-31)
+
+- Takes no selecting, moving, resizing, cropping, right-click menu, shortcuts, restacking, or undo. Pressing it clears the selection.
+- The eye Buttons of the layer list (show and hide) and going between scenes still work: they are used while live, and do not change where anything is.
+- The lock of each video (`FrameLayout.Locked`) does not change, so unlocking returns to those locks.
+- It works on the live screen only; the stream screen editor edits as always.
+- Saved as `livePlacementLocked` in `ui-settings.json` and kept for the next start; one for the whole application.
+
 Pressing Go live or Record while Voice Lab is making a voice shows, in place of the usual confirmation, a dialog asking whether to stop making it (`live.voice-lab-busy.*`; system design 14.26). "Cancel it and go live" (or record) stops the build and starts; Cancel does not start and the build goes on. Recording normally starts without asking and asks only then.
 
 ## 5. Strings
@@ -60,6 +71,11 @@ Pressing Go live or Record while Voice Lab is making a voice shows, in place of 
 |---|---|---|
 | `live.layers` | パネルの重なり順 | Panel stacking order |
 | `live.hint` | 映像はドラッグで移動、角のドラッグで大きさを変えられます。右クリックでメニューを開きます。 | Drag a video to move it and drag its corners to resize it. Right-click for more. |
+| `live.lock` (draft, waiting for proofreading) | 全部ロック | Lock all |
+| `live.lock.tip` (draft, waiting for proofreading) | 配信画面に出ているものを、ライブ画面では動かせないようにします。配信画面編集では動かせます | Nothing on the stream can be moved from the live screen. The stream screen editor still moves it |
+| `live.unlock` (draft, waiting for proofreading) | ロックを解除 | Unlock |
+| `live.unlock.tip` (draft, waiting for proofreading) | ライブ画面で、配信画面に出ているものを動かせるようにします。1つずつのロックはそのまま残ります | Lets what is on the stream be moved from the live screen again. Locks set one by one stay |
+| `live.locked.hint` (draft, waiting for proofreading) | 全部ロック中です。動かすときは「ロックを解除」を押してください。 | Everything is locked. Press Unlock to move something. |
 | `live.limbs` | 映っている部分 | In view |
 | `live.limbs.left-arm.seen` | 左腕 | Left arm |
 | `live.limbs.left-arm.partly` | 左腕（手首が見えない） | Left arm (wrist not seen) |

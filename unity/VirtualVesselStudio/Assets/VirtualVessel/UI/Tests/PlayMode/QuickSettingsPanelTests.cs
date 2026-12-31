@@ -323,21 +323,22 @@ namespace VirtualVessel.UI.Tests
                 screen.Q<QuickAvatarCard>().Step,
                 screen.Q<QuickMotionCard>().Step,
                 screen.Q<QuickCaptureCard>().Step,
-                BackdropStep(screen),
                 screen.Q<QuickMicrophoneCard>().Step,
                 BgmStep(screen),
                 screen.Q<QuickStreamingCard>().Step,
             };
-            Assert.That(steps.Select(step => step.NumberText), Is.EqualTo(new[] { "STEP 1", "STEP 2", "STEP 3", "STEP 4", "STEP 5", "STEP 6", "STEP 7" }), "Numbered as shown: the rendering step is not there without its service.");
+            Assert.That(steps.Select(step => step.NumberText), Is.EqualTo(new[] { "STEP 1", "STEP 2", "STEP 3", "STEP 4", "STEP 5", "STEP 6" }), "Numbered as shown: the rendering step is not there without its service.");
             Assert.That(
                 steps.Select(step => step.Need),
-                Is.EqualTo(new[] { QuickStepNeed.Required, QuickStepNeed.Required, QuickStepNeed.Optional, QuickStepNeed.Optional, QuickStepNeed.Recommended, QuickStepNeed.Optional, QuickStepNeed.Required }),
-                "The game screen and the backdrop are optional; streaming goes on without the microphone (user's request, 2026-12-29).");
-            Assert.That(steps.Select(step => step.Card.Q<Label>(className: QuickStep.OptionalClass) != null), Is.EqualTo(new[] { false, false, true, true, true, true, false }), "Every step streaming goes on without says so.");
+                Is.EqualTo(new[] { QuickStepNeed.Required, QuickStepNeed.Required, QuickStepNeed.Optional, QuickStepNeed.Recommended, QuickStepNeed.Optional, QuickStepNeed.Required }),
+                "The game screen is optional; streaming goes on without the microphone (user's request, 2026-12-29).");
+            Assert.That(steps.Select(step => step.Card.Q<Label>(className: QuickStep.OptionalClass) != null), Is.EqualTo(new[] { false, false, true, true, true, false }), "Every step streaming goes on without says so.");
+
+            Assert.That(screen.PageAt(SetupScreen.QuickPage).Q<BackdropCard>(), Is.Null, "On the stream screen editor (user's request, 2026-12-30).");
 
             QuickReadyCard ready = screen.Q<QuickReadyCard>();
             Assert.That(ready.Status.Status, Is.EqualTo(StatusKind.Warning));
-            Assert.That(ready.Message.text, Is.EqualTo("まだ設定していない手順：STEP 1 アバター、STEP 2 動かし方、STEP 7 配信"), "The microphone does not hold streaming back.");
+            Assert.That(ready.Message.text, Is.EqualTo("まだ設定していない手順：STEP 1 アバター、STEP 2 動かし方、STEP 6 配信"), "The microphone does not hold streaming back.");
 
             _avatars.Add("a", "A");
             _avatars.SetMotion(AvatarMotion.Auto);
@@ -346,17 +347,23 @@ namespace VirtualVessel.UI.Tests
             yield return null;
             Assert.That(ready.Status.Status, Is.EqualTo(StatusKind.Success), "Every step needed is ready; the game screen and the microphone are not needed.");
             Assert.That(ready.Status.TextKey, Is.EqualTo(QuickSettingsStrings.Ready));
-            Assert.That(ready.Message.text, Is.EqualTo("配信の準備ができました。STEP 5 マイク は設定していませんが、そのまま配信できます。"), "The microphone is still named.");
+            Assert.That(ready.Message.text, Is.EqualTo("配信の準備ができました。STEP 4 マイク は設定していませんが、そのまま配信できます。"), "The microphone is still named.");
 
             _audio.Microphone.Report(AudioSourceState.Running, AudioProblem.None);
             yield return null;
-            Assert.That(ready.Message.text, Is.EqualTo("配信の準備ができました。ライブ画面で配信を始めてください。"));
+            Assert.That(ready.Message.text, Is.EqualTo("配信の準備ができました。配信画面編集で映すものを並べて、ライブ画面で配信を始めてください。"));
 
             string opened = null;
             _root.Shell.Opened += id => opened = id;
             Submit(ready.GoLive);
             yield return null;
             Assert.That(opened, Is.EqualTo("live"));
+
+            _root.Shell.Open("setup");
+            yield return null;
+            Submit(ready.GoEditor);
+            yield return null;
+            Assert.That(opened, Is.EqualTo("stream-screen"));
         }
 
         [UnityTest]
@@ -440,13 +447,6 @@ namespace VirtualVessel.UI.Tests
             {
                 Object.Destroy(texture);
             }
-        }
-
-        // The backdrop step, after the game screen (user's request, 2026-12-30): the Stage page's Card itself.
-        private static QuickStep BackdropStep(SetupScreen screen)
-        {
-            Card card = screen.PageAt(SetupScreen.QuickPage).Q<BackdropCard>().Card;
-            return screen.Q<QuickReadyCard>().Steps.Single(step => step.Card == card);
         }
 
         private static QuickStep BgmStep(SetupScreen screen)
