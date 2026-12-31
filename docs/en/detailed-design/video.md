@@ -259,7 +259,7 @@ The layers are drawn with the Universal Render Pipeline's camera stack.
 
 ## 10. Configuration
 
-`VideoSettings` (6.1) is passed when `VideoService` is created. Its resolution comes from the streaming profile (recording detailed design 10). A screen to change it comes later. The rendering quality (6.3) is read from the settings folder before `VideoService`, and sets the resolution and `QualityLevel`.
+`VideoSettings` (6.1) is passed when `VideoService` is created. Its resolution comes from the streaming profile (recording detailed design 10). The rendering Card of the setup screen chooses the size (1280×720, 1600×900, 1920×1080, 2560×1440) and the frame rate (30 or 60 fps) from a list (`VideoFormats`; user's decision, 2026-12-30). The recording service writes the profile, so `RecordingService` saves them as `IVideoFormat`, from the next start; this run's recordings and streams keep the values they started with. The rendering quality (6.3) is read from the settings folder before `VideoService`, and sets the resolution and `QualityLevel`.
 
 ---
 
@@ -321,6 +321,7 @@ Assets/VirtualVessel/Video/
 ├─ Runtime/                         VirtualVessel.Video
 │  ├─ IStreamOutput.cs              IStreamOutput, IStreamScreenLayer, VideoSize
 │  ├─ VideoSettings.cs
+│  ├─ VideoFormat.cs                VideoFormat, VideoFormats, IVideoFormat
 │  ├─ VideoQuality.cs               VideoQualityLevel, VideoQualitySettings, VideoQuality, IVideoQuality, VideoQualityChoice
 │  ├─ VideoService.cs
 │  ├─ Recording/                    Recording (recording detailed design 16)

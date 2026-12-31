@@ -90,6 +90,9 @@ namespace VirtualVessel.UI.Screens
         /// <summary>The picture quality on this PC (Video); null leaves the rendering Card out.</summary>
         public IVideoQuality VideoQuality { get; set; }
 
+        /// <summary>The stream video's size and frame rate (Video); null leaves their rows out of the rendering Card.</summary>
+        public IVideoFormat VideoFormat { get; set; }
+
         /// <summary>Recording the stream (Video); null says recording is unavailable.</summary>
         public IRecordingService Recording { get; set; }
 

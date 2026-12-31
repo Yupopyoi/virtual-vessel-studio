@@ -117,6 +117,37 @@ namespace VirtualVessel.Video.Tests
         }
     }
 
+    public sealed class VideoFormatTests
+    {
+        [Test]
+        public void TheChoices_AreTheListedSizesAt30Or60()
+        {
+            Assert.That(VideoFormats.IsChoice(new VideoFormat(1920, 1080, 30)), Is.True);
+            Assert.That(VideoFormats.IsChoice(new VideoFormat(2560, 1440, 60)), Is.True);
+            Assert.That(VideoFormats.IsChoice(new VideoFormat(1920, 1200, 30)), Is.False);
+            Assert.That(VideoFormats.IsChoice(new VideoFormat(1280, 720, 24)), Is.False);
+            Assert.That(VideoFormats.SizeOf(VideoFormats.SizeId(1600, 900)), Is.EqualTo(((int, int)?)(1600, 900)));
+            Assert.That(VideoFormats.SizeOf("1600x901"), Is.Null);
+        }
+
+        [Test]
+        public void WithFormat_SetsTheSizeAndRate_AndKeepsTheRest()
+        {
+            var settings = new RecordingSettings { VideoBitrate = 8_000_000 };
+            RecordingSettings next = RecordingService.WithFormat(settings, new VideoFormat(1280, 720, 60));
+            Assert.That((next.Width, next.Height, next.FrameRate, next.VideoBitrate), Is.EqualTo((1280, 720, 60, 8_000_000)));
+            Assert.That(settings.Width, Is.EqualTo(1920), "The original is not changed.");
+        }
+
+        [Test]
+        public void TheOptions_ShowThisRunsFrameRate()
+        {
+            var saved = new RecordingSettings { FrameRate = 60 };
+            RecordingOptions options = RecordingService.OptionsOf(saved, new VideoSize(1920, 1080), 30, "V", true);
+            Assert.That(options.FrameRate, Is.EqualTo(30), "A choice for the next start does not change this run's recordings.");
+        }
+    }
+
     public sealed class FramePacingTests
     {
         [Test]

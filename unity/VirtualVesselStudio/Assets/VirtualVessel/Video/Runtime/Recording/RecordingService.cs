@@ -17,7 +17,7 @@ namespace VirtualVessel.Video.Recording
     /// file on a worker thread, so the main thread never waits for the encoder. An Optional application
     /// service after Video: without it there is no recording, and everything else runs.
     /// </summary>
-    public sealed class RecordingService : IApplicationService, IRecordingService
+    public sealed class RecordingService : IApplicationService, IRecordingService, IVideoFormat
     {
         public const string ServiceName = "Recording";
 
@@ -36,6 +36,7 @@ namespace VirtualVessel.Video.Recording
         private readonly ObservableValue<RecordingState> _state = new ObservableValue<RecordingState>(RecordingState.Idle);
         private readonly ObservableValue<RecordingProblem> _problem = new ObservableValue<RecordingProblem>(RecordingProblem.None);
         private readonly ObservableValue<RecordingOptions> _options;
+        private readonly ObservableValue<VideoFormat> _chosenFormat;
         private readonly PerfCounter _written;
         private readonly PerfCounter _dropped;
         private readonly PerfCounter _skipped;
@@ -63,7 +64,9 @@ namespace VirtualVessel.Video.Recording
             _clock = clock ?? throw new ArgumentNullException(nameof(clock));
             _environment = environment ?? throw new ArgumentNullException(nameof(environment));
             _log = log;
-            _options = new ObservableValue<RecordingOptions>(OptionsOf(_settings, size, environment.VideosFolder, environment.Av1Available));
+            Started = new VideoFormat(_settings.Width, _settings.Height, _settings.FrameRate);
+            _chosenFormat = new ObservableValue<VideoFormat>(Started);
+            _options = new ObservableValue<RecordingOptions>(OptionsOf(_settings, size, Started.FrameRate, environment.VideosFolder, environment.Av1Available));
             _written = metrics?.Counter("Recording", "FramesWritten");
             _dropped = metrics?.Counter("Recording", "FramesDropped");
             _skipped = metrics?.Counter("Recording", "FramesSkipped");
@@ -87,6 +90,10 @@ namespace VirtualVessel.Video.Recording
 
         public IReadOnlyObservable<RecordingOptions> Options => _options;
 
+        public IReadOnlyObservable<VideoFormat> Chosen => _chosenFormat;
+
+        public VideoFormat Started { get; }
+
         /// <summary>Whether the recording of a run that crashed is still being looked for or finished.</summary>
         internal bool IsLookingAtLeftover => _leftover != null;
 
@@ -98,6 +105,12 @@ namespace VirtualVessel.Video.Recording
         /// <summary>What the user sees of <paramref name="settings"/>. Pure.</summary>
         public static RecordingOptions OptionsOf(RecordingSettings settings, VideoSize size, string videosFolder, bool av1Available)
         {
+            return OptionsOf(settings, size, settings.FrameRate, videosFolder, av1Available);
+        }
+
+        /// <summary>What the user sees of <paramref name="settings"/>, with this run's frame rate, which a saved choice does not change. Pure.</summary>
+        public static RecordingOptions OptionsOf(RecordingSettings settings, VideoSize size, int frameRate, string videosFolder, bool av1Available)
+        {
             return new RecordingOptions(
                 RecordingNames.Folder(settings.RecordingFolder, videosFolder),
                 RecordingNames.QualityOf(settings.VideoBitrate),
@@ -105,7 +118,17 @@ namespace VirtualVessel.Video.Recording
                 av1Available,
                 size.Width,
                 size.Height,
-                settings.FrameRate);
+                frameRate);
+        }
+
+        /// <summary>A copy of <paramref name="settings"/> with the format for the next start. Pure.</summary>
+        public static RecordingSettings WithFormat(RecordingSettings settings, VideoFormat format)
+        {
+            RecordingSettings next = settings.Clone();
+            next.Width = format.Width;
+            next.Height = format.Height;
+            next.FrameRate = format.FrameRate;
+            return next;
         }
 
         /// <summary>
@@ -136,14 +159,30 @@ namespace VirtualVessel.Video.Recording
         {
             _tick = _frameLoop.Register(Tick);
             _leftover = _environment.Marker == null ? null : Task.Run(FinishLeftover);
-            _log?.Information($"Recording ready: {_options.Value.Codec} (AV1 encoder {(_environment.Av1Available ? "found" : "not found")}), {_size.Width}x{_size.Height} at {_settings.FrameRate} fps, {_settings.VideoBitrate / 1000} kbit/s, to {_options.Value.Folder}.");
+            _log?.Information($"Recording ready: {_options.Value.Codec} (AV1 encoder {(_environment.Av1Available ? "found" : "not found")}), {_size.Width}x{_size.Height} at {Started.FrameRate} fps, {_settings.VideoBitrate / 1000} kbit/s, to {_options.Value.Folder}.");
             return Task.CompletedTask;
         }
 
         public void SetOptions(RecordingOptions options)
         {
             _settings = With(_settings, options, _environment.VideosFolder, _environment.Av1Available);
-            _options.Set(OptionsOf(_settings, _size, _environment.VideosFolder, _environment.Av1Available));
+            _options.Set(OptionsOf(_settings, _size, Started.FrameRate, _environment.VideosFolder, _environment.Av1Available));
+            _saves?.Changed(_settings.Clone());
+        }
+
+        /// <summary>
+        /// Saves the stream video's format for the next start (video detailed design 6.1). This service writes the
+        /// streaming profile, so the format is saved here; this run's recordings and streams keep their own.
+        /// </summary>
+        public void Choose(VideoFormat format)
+        {
+            if (!VideoFormats.IsChoice(format) || !_chosenFormat.Set(format))
+            {
+                return;
+            }
+
+            _settings = WithFormat(_settings, format);
+            _log?.Information($"Stream video {format} chosen; it applies from the next start.");
             _saves?.Changed(_settings.Clone());
         }
 
@@ -193,7 +232,7 @@ namespace VirtualVessel.Video.Recording
             string path = RecordingNames.NewFile(folder, _environment.LocalNow(), File.Exists);
             // The stream bus as it is now; without it the recording goes on with video only (recording detailed design 12).
             RecordingAudio audio = _environment.Audio();
-            var format = new EncoderFormat(_size.Width, _size.Height, _settings.FrameRate, _settings.VideoBitrate, _options.Value.Codec).WithAudio(audio, _settings.AudioBitrate);
+            var format = new EncoderFormat(_size.Width, _size.Height, Started.FrameRate, _settings.VideoBitrate, _options.Value.Codec).WithAudio(audio, _settings.AudioBitrate);
             Func<string, EncoderFormat, IVideoEncoder> open = _environment.OpenEncoder;
 
             // Opening starts Media Foundation and the encoder, which can take a moment: not on the main thread.

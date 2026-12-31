@@ -258,7 +258,7 @@ UniversalRenderPipelineのCamera Stackで、層ごとに描く。
 
 ## 10. 設定
 
-6.1の`VideoSettings`を`VideoService`の生成時に渡す。解像度はStreaming Profileから取る（録画詳細設計10章）。変更の画面は後続で決める。描画の品質（6.3）は、`VideoService`の前に設定フォルダーから読み、解像度と`QualityLevel`を決める。
+6.1の`VideoSettings`を`VideoService`の生成時に渡す。解像度はStreaming Profileから取る（録画詳細設計10章）。設定画面の描画のCardで、一覧から解像度（1280×720、1600×900、1920×1080、2560×1440）とフレームレート（30、60 fps）を選ぶ（`VideoFormats`、利用者の決定、2026-12-30）。Profileを書くのは録画のサービスなので、`RecordingService`が`IVideoFormat`として保存し、次の起動から反映する。今の起動の録画と配信は、起動時の値のまま。描画の品質（6.3）は、`VideoService`の前に設定フォルダーから読み、解像度と`QualityLevel`を決める。
 
 ---
 
@@ -320,6 +320,7 @@ Assets/VirtualVessel/Video/
 ├─ Runtime/                         VirtualVessel.Video
 │  ├─ IStreamOutput.cs              IStreamOutput, IStreamScreenLayer, VideoSize
 │  ├─ VideoSettings.cs
+│  ├─ VideoFormat.cs                VideoFormat, VideoFormats, IVideoFormat
 │  ├─ VideoQuality.cs               VideoQualityLevel, VideoQualitySettings, VideoQuality, IVideoQuality, VideoQualityChoice
 │  ├─ VideoService.cs
 │  ├─ Recording/                    録画（録画詳細設計16章）
