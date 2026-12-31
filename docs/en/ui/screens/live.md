@@ -9,40 +9,46 @@ It has the stream preview, starting and stopping a recording, the sound going in
 ## 2. Layout
 
 ```text
-┌ Live ───────────────────────────────┐
-│ ┌ Stream preview (16:9) ──────────┐ │
-│ │  Video (Stream Render Target)   │ │
-│ │  └ Placement editing (overlay)  │ │
-│ └─────────────────────────────────┘ │
-│ [● REC 00:12:34] [■ Stop recording] │
-│ [🎤] Mic ▮▮▮▯  [🎤] Game ▮▯▯▯       │
-│ In view: [✓ Left arm] [○ Left hand]… │
-│ ┌ Stacking order ─┐ How to edit      │
-│ │ Layer List      │                  │
-│ └─────────────────┘                  │
-└─────────────────────────────────────┘
+┌ Live ────────────────────────────────────────┐
+│ ┌ Stream preview (16:9) ─────┐ ┌─┐ [Lock all]  │
+│ │  └ Placement editing       │ │>│             │
+│ │                            │ │ │ ┌ Scene ───┐ │
+│ │                            │ └─┘ ├ Audio ───┤ │
+│ └────────────────────────────┘     ├ BGM ─────┤ │
+│ [● Go live] [● Record]             └ In view ─┘ │
+│ fps, format                                  │
+└──────────────────────────────────────────────┘
 ```
 
 | Part | Component | Content |
 |---|---|---|
-| Stream preview | Preview (`components.md` 3.17) | `IStreamPreviewSource` (Video), at 16:9 across the screen's width (at most 960 px) |
-| Placement editing | Media Frame (3.19) | On the preview's overlay; the videos are `IFrameSource` (Stage). It includes the avatar frame: with the same operations as the game screen, it changes the avatar's position and size; the mouse wheel enlarges and shrinks it around the pointer (Stage detailed design 7.2). The avatar frame is always in front and cannot be flipped |
-| Streaming | Status Chip (3.13) and Buttons (3.1); `StreamControl` | Under the record control; `IStreamingService` (Streaming). What each state shows and the confirmations to start and end: streaming detailed design 18.1. Left out without streaming |
-| Recording | Status Chip (3.13) and Buttons (3.1); `RecordControl` | Right under the preview; `IRecordingService` (Video). What each state shows, the confirmation to stop, and the saved file: recording detailed design 18.1. Left out without recording |
-| Sound going in | Per source an IconButton (3.2), its name, and a Level Meter (3.5); `AudioStrip` | Under the record control; `IAudioService` (Audio). The microphone, the game audio, BGM, then sound effects. The mute button toggles, and muted shows its icon crossed out (by shape: a note for BGM, a speaker for sound effects, a microphone for the others). The meter is -60 to 0 dB. Left out without audio |
-| In view | Status Chips (3.13), one per arm and hand | Under the preview, while tracking runs: which of the person's arms and hands the camera sees, by the person's own sides, as the avatar uses them (`LimbStatusRow`, refreshed every 0.2 s). An arm is seen with its shoulder, elbow, and wrist seen and in the image, or without only the elbow (check); partly without the wrist (warning, "wrist not seen"); otherwise not in view (outline). A hand is seen when the hand tracking finds it. The user asked to see why an arm or a hand rests (2026-10-25) |
-| BGM and sound effects | Card. The BGM row: a Select of the tracks (Dropdown 3.6), Play or Stop, a Playing Status Chip (its place kept when nothing plays, so what follows does not move), the time and length ("0:12 / 0:47", monospaced), and a Slider for the BGM volume (the mixer's BGM row's value). The sound effects row: a Button per registered sound effect (each press plays it from its start, overlapping; disabled until loaded), a Slider for the sound effects volume (the mixer's sound effects row's value), and Stop sound effects. `AudioPlayersPanel` | Under the parts in view. `IBgmPlayer`, `ISoundEffectPlayer`, `IAudioClipLibrary` (Audio; BGM and SE detailed design). Files are registered on the setup screen (`setup.md` chapter 14); without any, a line says so. Another track can be chosen while one plays: the button then reads Switch, and pressing it brings the old track down while the new one comes up (`bgm-se.md` 8.5; 2026-11-23). A track started on the setup screen is shown chosen. At the end of the BGM row is the Toggle "Automatically lower the BGM volume while I talk" (the same name and value as setup screen 14.1; one name everywhere, the user's instruction, 2026-11-23). The buttons carry the user's own names, shown as they are (not read as rich text); a sound effect with shortcut keys has them in its tooltip. The track choice and the buttons are in the order set on the setup screen |
-| Stacking order | Layer List (3.20) in a Card | Below the preview; the video in front is at the top |
-| How to edit | Description (Text 2) | "Drag a video to move it and drag its corners to resize it. Right-click for more." |
+| Stream preview | Preview (`components.md` 3.17) | `IStreamPreviewSource` (Video), at 16:9 across the width the panel leaves |
+| Placement editing | Media Frame (3.19) | On the preview's overlay; the videos are `IFrameSource` (Stage). It includes the avatar frame: with the same operations as the game screen, it changes the avatar's position and size; the mouse wheel enlarges and shrinks it around the pointer (Stage detailed design 7.2). The avatar can be stacked like the videos but not flipped |
+| Streaming | Status Chip (3.13) and Buttons (3.1); `StreamControl` | Right under the preview, first on the first line; `IStreamingService` (Streaming). What each state shows and the confirmations to start and end: streaming detailed design 18.1. Left out without streaming |
+| Recording | Status Chip (3.13) and Buttons (3.1); `RecordControl` | Right of the stream; `IRecordingService` (Video). What each state shows, the confirmation to stop, and the saved file: recording detailed design 18.1. Left out without recording |
+| Numbers | The frame rate's Status Chip (3.13) and the video format; `Preview.Info` | On the line right under the stream and the recording, always, so that starting either does not move them (the user's request, 2026-12-31) |
+| Lock all | A Button (3.1); `LiveScreen.LockButton` | At the top of the panel. One press stops everything on the stream from being moved from this screen (chapter 4), and another undoes it. Locked, it shows a closed padlock, "Unlock", and the Primary look (not by color alone). Left out without placement editing (the user's request, 2026-12-31) |
+| Scenes | A Button (3.1) for each scene; `SceneButtons` | A Card in the panel. Pressing one changes the stream to that scene with its transition; the current one has a check mark, which moves at the press. Only with two or more scenes. They are made on the stream screen editor (`stream-screen.md` 6) |
+| Sound going in | Per source an IconButton (3.2), a volume Slider with its name (3.8), and a Level Meter under it (3.5); the volume is the same value as the mixer's row (the user's request, 2026-12-31); `AudioStrip` | The Card "Audio" in the panel; `IAudioService` (Audio). The microphone, the game audio, BGM, sound effects, then the monitor. The game audio shows only while it goes in, or while its device is there but cannot be opened (`AudioStrip.Shows`; the user's request, 2026-12-31). The monitor is what the user hears; muting it changes neither the stream nor recordings. Without an output both are disabled, and the Button's Tooltip says where to choose one (the user's request, 2026-12-31). The mute button toggles, and muted shows its icon crossed out (by shape: a note for BGM, a speaker for sound effects, headphones for the monitor, a microphone for the others). The meter is -60 to 0 dB. Left out without audio |
+| BGM and sound effects | Card. The BGM row: a Select of the tracks (Dropdown 3.6), Play or Stop, a Playing Status Chip (its place kept when nothing plays, so what follows does not move), and the time and length ("0:12 / 0:47", monospaced). The sound effects row: a Button per registered sound effect (each press plays it from its start, overlapping; disabled until loaded) and Stop sound effects. The volumes are only in the sound going in, above (the user's instruction, 2026-12-31). `AudioPlayersPanel` | Under the sound going in. `IBgmPlayer`, `ISoundEffectPlayer`, `IAudioClipLibrary` (Audio; BGM and SE detailed design). Files are registered on the setup screen (`setup.md` chapter 14); without any, a line says so. Another track can be chosen while one plays: the button then reads Switch, and pressing it brings the old track down while the new one comes up (`bgm-se.md` 8.5; 2026-11-23). A track started on the setup screen is shown chosen. At the end of the BGM row is the Toggle "Automatically lower the BGM volume while I talk" (the same name and value as setup screen 14.1; one name everywhere, the user's instruction, 2026-11-23). The buttons carry the user's own names, shown as they are (not read as rich text); a sound effect with shortcut keys has them in its tooltip. The track choice and the buttons are in the order set on the setup screen |
+| In view | Status Chips (3.13), one per arm and hand | A Card in the panel, while tracking runs: which of the person's arms and hands the camera sees, by the person's own sides, as the avatar uses them (`LimbStatusRow`, refreshed every 0.2 s). An arm is seen with its shoulder, elbow, and wrist seen and in the image, or without only the elbow (check); partly without the wrist (warning, "wrist not seen"); otherwise not in view (outline). A hand is seen when the hand tracking finds it. The user asked to see why an arm or a hand rests (2026-10-25) |
+
+- The screen does not scroll. Under the preview are only a line with the stream and the recording and a line with the numbers; the rest is in the panel at the right (the user's decision, 2026-12-31).
+- A tall tab (Button (3.1), `LiveScreen.PanelTab`) opens and closes the panel; the preview gets smaller by its width. On a screen narrower than 640px it lies over the preview. It is open at first, and kept as `livePanelOpen` in `ui-settings.json`.
+- From its top the panel has Lock all, the scenes, the sound, BGM and sound effects, and what is in view. In a low window only the panel scrolls.
+- The content is at most 1520px wide and the panel 320px. In a low window the preview shrinks to fit.
+- Problems of the stream and the recording, the bitrate, and the saved file show right under the line with the numbers (`Notes`).
+- There is no stacking order list. The stacking order and showing or hiding are changed on the stream screen editor (`stream-screen.md`; the user's decision, 2026-12-31).
 
 ## 3. States
 
 | State | Display |
 |---|---|
 | No video (no Video module) | The Preview's "No video". No placement editing |
-| No video being captured | The preview shows only the background; the Layer List marks each video as hidden |
+| No video being captured | The preview shows only the background |
 | Videos being captured | Videos and frames are shown and can be edited |
-| Tracking not running, or no tracking | The arms and hands in view are not shown |
+| Tracking not running, no tracking, or "Face and torso" for what moves | The arms and hands in view are not shown |
+| Everything locked | The "Unlock" Button |
 | Streaming | "LIVE" with the elapsed time, the actual bitrate, and "■ End stream"; starting and ending come after a confirmation. While reconnecting, the warning shape and "Reconnecting" |
 | Recording | "● REC" with the elapsed time (redrawn every 0.25 s) and "■ Stop recording"; stopping comes after a Danger confirmation |
 
@@ -52,6 +58,14 @@ It has the stream preview, starting and stopping a recording, the sound going in
 
 Placement editing follows UI foundation detailed design 9.3 and 9.4. With the keyboard alone, Tab selects a frame and the arrow keys move it.
 
+**Lock all** (`FrameCanvas.EditingLocked`; the user's request and decision, 2026-12-31)
+
+- Takes no selecting, moving, resizing, cropping, right-click menu, shortcuts, restacking, or undo. Pressing it clears the selection.
+- Going between scenes still works: it is used while live, and does not change where anything is.
+- The lock of each video (`FrameLayout.Locked`) does not change, so unlocking returns to those locks.
+- It works on the live screen only; the stream screen editor edits as always.
+- Saved as `livePlacementLocked` in `ui-settings.json` and kept for the next start; one for the whole application.
+
 Pressing Go live or Record while Voice Lab is making a voice shows, in place of the usual confirmation, a dialog asking whether to stop making it (`live.voice-lab-busy.*`; system design 14.26). "Cancel it and go live" (or record) stops the build and starts; Cancel does not start and the build goes on. Recording normally starts without asking and asks only then.
 
 ## 5. Strings
@@ -60,6 +74,12 @@ Pressing Go live or Record while Voice Lab is making a voice shows, in place of 
 |---|---|---|
 | `live.layers` | パネルの重なり順 | Panel stacking order |
 | `live.hint` | 映像はドラッグで移動、角のドラッグで大きさを変えられます。右クリックでメニューを開きます。 | Drag a video to move it and drag its corners to resize it. Right-click for more. |
+| `live.lock` (draft, waiting for proofreading) | 全部ロック | Lock all |
+| `live.lock.tip` (draft, waiting for proofreading) | 配信画面に出ているものを、ライブ画面では動かせないようにします。配信画面編集では動かせます | Nothing on the stream can be moved from the live screen. The stream screen editor still moves it |
+| `live.unlock` (draft, waiting for proofreading) | ロックを解除 | Unlock |
+| `live.unlock.tip` (draft, waiting for proofreading) | ライブ画面で、配信画面に出ているものを動かせるようにします。1つずつのロックはそのまま残ります | Lets what is on the stream be moved from the live screen again. Locks set one by one stay |
+| `live.panel.open`（下書き、校正待ち） | 操作パネルを開く | Open the control panel |
+| `live.panel.close`（下書き、校正待ち） | 操作パネルを閉じる | Close the control panel |
 | `live.limbs` | 映っている部分 | In view |
 | `live.limbs.left-arm.seen` | 左腕 | Left arm |
 | `live.limbs.left-arm.partly` | 左腕（手首が見えない） | Left arm (wrist not seen) |
@@ -72,6 +92,8 @@ Pressing Go live or Record while Voice Lab is making a voice shows, in place of 
 | `live.limbs.right-hand.seen` | 右手 | Right hand |
 | `live.limbs.right-hand.unseen` | 右手（映っていない） | Right hand (not in view) |
 | `live.stream.start` | ● 配信を開始 | ● Go live |
+| `live.stream.start.youtube` | ● YouTube配信を開始 | ● Go live on YouTube |
+| `live.stream.start.twitch` | ● Twitch配信を開始 | ● Go live on Twitch |
 | `live.stream.connecting` | 接続しています… | Connecting… |
 | `live.stream.ending` | 配信を終了しています… | Ending the stream… |
 | `live.stream.stop` | ■ 配信を終了 | ■ End stream |
@@ -81,7 +103,7 @@ Pressing Go live or Record while Voice Lab is making a voice shows, in place of 
 | `live.stream.reconnecting` | 再接続中 | Reconnecting |
 | `live.stream.failed` | 配信の問題 | Stream problem |
 | `live.stream.confirm-start.title` | 配信を開始しますか？ | Go live? |
-| `live.stream.confirm-start.body` | YouTubeの設定によっては、即座に公開されます。 | Depending on your YouTube settings, it may go public immediately. |
+| `live.stream.confirm-start.body` | 配信先やその設定によっては、即座に公開されます。 | Depending on the destination and its settings, it may go public immediately. |
 | `live.stream.confirm-start.start` | 配信を開始 | Go live |
 | `live.stream.confirm-stop.title` | 配信を終了しますか？ | End the stream? |
 | `live.stream.confirm-stop.body` | 配信が停止します（録画は継続）。 | The stream stops (recording continues). |
@@ -90,7 +112,7 @@ Pressing Go live or Record while Voice Lab is making a voice shows, in place of 
 | `live.stream.slow` | 回線速度が追いついていません。設定のビットレートを下げてください。 | The connection speed cannot keep up. Lower the bitrate in the settings. |
 | `live.stream.problem.no-key` | ストリームキーが登録されていません。セットアップ画面の「配信」で登録してください。 | No stream key is registered. Register it under Streaming on the setup screen. |
 | `live.stream.problem.unreachable` | サーバーに接続できません。インターネット接続とURLを確認してください。 | The server cannot be reached. Check the internet connection and the URL. |
-| `live.stream.problem.rejected` | 配信が拒否されました。YouTube Studioでストリームキーを確認してください。 | The stream was refused. Check the stream key in YouTube Studio. |
+| `live.stream.problem.rejected` | 配信が拒否されました。配信先のサイトで、ストリームキーを確認してください。 | The stream was refused. Check the stream key on the destination's site. |
 | `live.stream.problem.lost` | 接続が切れました。自動で再接続しています。録画は続きます。 | The connection was lost. Reconnecting automatically. Recording goes on. |
 | `live.stream.problem.encoder` | エンコーダーを使えません。もう一度試すか、診断画面のログを確認してください。 | The encoder cannot be used. Try again, or check the log on the Diagnostics screen. |
 | `live.stream.problem.audio` | 音声なしで配信しています。 | Streaming without audio. |
@@ -125,8 +147,6 @@ Pressing Go live or Record while Voice Lab is making a voice shows, in place of 
 | `live.players.switch` | 切り替え | Switch |
 | `live.players.ducking` | 話している間に自動でBGMの音量を下げる | Automatically lower the BGM volume while I talk |
 | `live.players.ducking.help` | 話している間だけBGMの音量を下げます。下げる音量などは、設定画面の「音声」で変更してください。 | Lowers the BGM volume only while you talk. Change how far on the Audio page of Settings. |
-| `live.players.volume` | BGMの音量です。配信と録画、自分に聞こえる音のすべてに効きます。 | The BGM volume, for the stream, recordings, and what you hear. |
-| `live.players.effects-volume` | 効果音の音量です。配信と録画、自分に聞こえる音のすべてに効きます。 | The sound effects volume, for the stream, recordings, and what you hear. |
 | `live.players.stop-effects` | 効果音を停止 | Stop sound effects |
 | `live.players.no-bgm` | BGMは、設定画面の「音声」で追加します。 | Add BGM on the Audio page of Settings. |
 | `live.players.no-effects` | 効果音は、設定画面の「音声」で追加します。 | Add sound effects on the Audio page of Settings. |
@@ -134,5 +154,11 @@ Pressing Go live or Record while Voice Lab is making a voice shows, in place of 
 | `live.audio.sound-effect` | 効果音 | SE |
 | `live.audio.mute` | ミュート | Mute |
 | `live.audio.unmute` | ミュートを解除 | Unmute |
+| `live.audio.volume` | この音の音量です。配信と録画の音量も変わります | The volume of this sound, on the stream and recordings too |
+| `live.audio.monitor` | モニター | Monitor |
+| `live.audio.monitor.mute` | 自分に聞こえる音をミュートします。配信と録画には影響しません | Mute what you hear. It does not change the stream or recordings |
+| `live.audio.monitor.unmute` | 自分に聞こえる音のミュートを解除します | Unmute what you hear |
+| `live.audio.monitor.volume` | 自分に聞こえる音の音量です。配信と録画には影響しません | How loud you hear everything. It does not change the stream or recordings |
+| `live.audio.monitor.off` | 出力先がありません。設定の「音声」で「モニター」のデバイスを選んでください | No output. Choose a device for Monitor on the Audio page of Settings |
 | `stage.screen.game` | ゲーム画面 | Game screen |
 | `stage.screen.subscreen` | サブモニター | Sub monitor |

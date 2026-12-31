@@ -70,7 +70,10 @@ DataRoot/
 │  └─ <ProjectId>/
 │     ├─ project.json       Project（下記）
 │     ├─ avatar-settings.json   使うアバターと表情の調整（Avatar詳細設計10章）
-│     └─ stage-settings.json    配信画面の配置とライト（Stage詳細設計6.3）
+│     ├─ stage-settings.json    配信画面の配置、ライト、背景（Stage詳細設計6.3）
+│     ├─ stream-parts.json      配信用の部品（配信用の部品詳細設計4章）
+│     ├─ PartPictures/          画像の部品の複製（配信用の部品詳細設計3.3）
+│     └─ Backdrops/             背景に選んだ画像と動画の複製（Stage詳細設計7.5）
 └─ Profiles/
    ├─ Tracking/<ProfileId>.json   トラッキングの設定（Tracking詳細設計10章）
    └─ Capture/<ProfileId>.json    取り込みの設定（Capture詳細設計10章）
@@ -109,6 +112,7 @@ DataRoot/
   | `motions` | Data Rootの`Motions` | 組み込みのモーションの状態も中にあるため、もう一度追加される |
   | `bgm` | Data Rootの`Audio`のBGMのフォルダー（`AudioClipLibrary.FolderOf`）。サンプルの記録（`Audio/built-in-audio.json`）は残す。その登録が消えるため、サンプルは足りないものとして数えられ、「サンプルを追加」で戻せる（BGM・効果音詳細設計6.3） | |
   | `sound-effects` | Data Rootの`Audio`の効果音のフォルダー。同じように扱う | |
+  | `stream-parts` | Data Rootの`StreamParts`（登録した配信用の部品。配信用の部品詳細設計3.6）と`Transitions`（登録した切り替えの演出。Stage詳細設計7.8。選んでいたところはフェードになる）。配信画面に出ている部品はプロジェクトの中にあり（`settings`）、次の起動でもう一度登録される | |
   | `voices` | Data Rootの`VoiceModels`のうち`voice-*`のフォルダーだけ（`VoiceModelStore.IdPrefix`）。Voice Labの有効化が置いた共有のモデル（`Shared`）と開発者用の試作は残す。環境を残す間、変換に前者が要るため | |
   | `voice-lab-records` | Data Rootの`VoiceLab` | |
   | `settings` | Configのファイルとフォルダー（残すものを除く）、Data Rootの`Profiles`と`Projects`。`bootstrap.json`は残し、利用者が移したData Rootを見失わないようにする | |

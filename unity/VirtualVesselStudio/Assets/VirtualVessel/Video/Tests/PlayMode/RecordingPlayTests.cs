@@ -39,6 +39,7 @@ namespace VirtualVessel.Video.Tests
             }
 
             _folder = Path.Combine(Path.GetTempPath(), "vv-recording-play-" + Guid.NewGuid().ToString("N"));
+            Directory.CreateDirectory(_folder);
             _cameraObject = new GameObject("TestMainCamera");
             Camera camera = _cameraObject.AddComponent<Camera>();
             _loop = new FrameLoop();
@@ -51,7 +52,7 @@ namespace VirtualVessel.Video.Tests
                 _video.Size,
                 _loop,
                 clock,
-                RecordingEnvironment.Native(_video.Video, clock, StreamBus),
+                RecordingEnvironment.Native(_video.Video, clock, StreamBus, new RecordingMarker(_folder)),
                 null,
                 null);
             _recording.InitializeAsync(CancellationToken.None).Wait();
@@ -122,6 +123,57 @@ namespace VirtualVessel.Video.Tests
                 Debug.Log($"Recorded audio {audioName}: {audioPackets} packets, {audioSeconds:0.00} s.");
                 Assert.That(audioName, Is.EqualTo("aac"));
                 Assert.That(audioSeconds, Is.EqualTo(2.0).Within(0.3), "AAC packets are 1024 frames at 48 kHz.");
+            }
+        }
+
+        // The copy taken while recording is what a power cut leaves, and the marker is still there.
+        [UnityTest]
+        public IEnumerator AFileLeftByACrash_IsFinishedAtTheNextStart()
+        {
+            _recording.Start();
+            yield return Until(RecordingState.Recording);
+            string left = Path.Combine(_folder, "left.mp4");
+            var recorded = Stopwatch.StartNew();
+            while (recorded.Elapsed < TimeSpan.FromSeconds(4))
+            {
+                _loop.Tick(e => throw e);
+                yield return null;
+            }
+
+            string recording = new RecordingMarker(_folder).Read();
+            using (var from = new FileStream(recording, FileMode.Open, FileAccess.Read, FileShare.ReadWrite))
+            using (var to = new FileStream(left, FileMode.Create))
+            {
+                from.CopyTo(to);
+            }
+
+            _recording.Stop();
+            yield return Until(RecordingState.Idle);
+            Assert.That(new RecordingMarker(_folder).Read(), Is.Null);
+
+            new RecordingMarker(_folder).Write(left);
+            var clock = new StopwatchMonotonicClock();
+            var next = new RecordingService(new RecordingSettings { RecordingFolder = _folder }, null, _video.Size, _loop, clock, RecordingEnvironment.Native(_video.Video, clock, null, new RecordingMarker(_folder)), null, null);
+            next.InitializeAsync(CancellationToken.None).Wait();
+            var waited = Stopwatch.StartNew();
+            while (next.Interrupted == null)
+            {
+                Assert.That(waited.Elapsed, Is.LessThan(TimeSpan.FromSeconds(10)));
+                _loop.Tick(e => throw e);
+                yield return null;
+            }
+
+            InterruptedRecording found = next.Interrupted;
+            next.ShutdownAsync(CancellationToken.None).Wait();
+            next.Dispose();
+            Assert.That(found.File, Is.EqualTo(left));
+            Assert.That(found.Playable, Is.True);
+            Assert.That(found.Length.TotalSeconds, Is.InRange(1.5, 4.5), "All but the last moments.");
+            if (Probe(left) is (string _, int frames, double seconds))
+            {
+                Debug.Log($"Left by a crash: {frames} frames over {seconds:0.00} s.");
+                Assert.That(seconds, Is.EqualTo(found.Length.TotalSeconds).Within(0.1));
+                Assert.That(frames, Is.EqualTo(seconds * 30).Within(8));
             }
         }
 

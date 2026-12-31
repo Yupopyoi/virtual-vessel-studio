@@ -308,6 +308,7 @@ Because the logging service starts first, it stops last. Logs produced while oth
 ```text
 <Data Root>/Logs/
 ├─ session.lock
+├─ recording.lock                     only while recording (recording detailed design 8.3)
 ├─ Application/                       Runs of the built application
 │  ├─ 20261010-120000_3f2a9c1b_001.jsonl
 │  └─ 20261010-120000_3f2a9c1b_002.jsonl

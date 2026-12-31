@@ -6,8 +6,10 @@ using VirtualVessel.Core.Lifecycle;
 using VirtualVessel.Diagnostics.Logging;
 using VirtualVessel.ProjectData.Config;
 using VirtualVessel.ProjectData.Credentials;
+using VirtualVessel.ProjectData.DataRoot;
 using VirtualVessel.Stage;
 using VirtualVessel.Streaming;
+using VirtualVessel.UI.Shortcuts;
 using VirtualVessel.Video;
 using VirtualVessel.Video.Recording;
 
@@ -16,6 +18,12 @@ namespace VirtualVessel.Application.Startup
     // The stream video and what builds on it: the stage, recording, and streaming.
     internal static partial class ApplicationComposition
     {
+        // Read once, by whichever needs it first: Video for its size and level, Tracking for its first parts.
+        private static VideoQualityChoice VideoQualityOf(ApplicationCompositionContext context, Built built)
+        {
+            return built.VideoQuality ??= LoadVideoQuality(context, built.Log("Video", "Stream"));
+        }
+
         // Video renders the stream with the persistent scene's Main Camera (video detailed design 7.1), and recording,
         // streaming, and the stage build on it. Optional: without it there is no stream video, and everything else runs.
         private static IEnumerable<ApplicationServiceDescriptor> VideoDescriptors(ApplicationCompositionContext context, Built built)
@@ -59,7 +67,7 @@ namespace VirtualVessel.Application.Startup
                     built.Video.Size,
                     context.FrameLoop,
                     context.MonotonicClock,
-                    RecordingEnvironment.Native(built.Video.Video, context.MonotonicClock, () => RecordingAudioOf(built.Audio)),
+                    RecordingEnvironment.Native(built.Video.Video, context.MonotonicClock, () => RecordingAudioOf(built.Audio), new RecordingMarker(context.DataRoot.GetDirectory(DataRootDirectory.Logs))),
                     built.Metrics,
                     built.Log("Video", "Recording")),
                 new[] { LoggingService.ServiceName, VideoService.ServiceName });
@@ -99,15 +107,21 @@ namespace VirtualVessel.Application.Startup
                         context.MonotonicClock,
                         built.Log("Stage", "Screens"),
                         built.Video,
-                        built.AvatarHeight),
+                        built.AvatarHeight,
+                        new StreamPartInputs(context.SystemClock, () => built.Streaming == null ? default : LiveStateOf(built.Streaming.State.Value, built.Streaming.Elapsed), context.DataRoot.GetDirectory(DataRootDirectory.StreamParts)),
+                        new StageTransitionInputs(context.SystemClock, context.DataRoot.GetDirectory(DataRootDirectory.Transitions), built.SoundCues == null ? null : new TransitionSounds(built.SoundCues))),
                     new[] { LoggingService.ServiceName, CaptureService.ServiceName, VideoService.ServiceName });
-            }
-        }
 
-        // Read once, by whichever needs it first: Video for its size and level, Tracking for its first parts.
-        private static VideoQualityChoice VideoQualityOf(ApplicationCompositionContext context, Built built)
-        {
-            return built.VideoQuality ??= LoadVideoQuality(context, built.Log("Video", "Stream"));
+                // Keys that change the scene from any app, as the sound effects' do; without them, the buttons still do.
+                if (HasShortcuts)
+                {
+                    yield return new ApplicationServiceDescriptor(
+                        SceneShortcuts.ServiceName,
+                        ServiceCriticality.Optional,
+                        () => new SceneShortcuts(() => built.Stage?.Scenes, built.Shortcuts.Add(), context.MainThreadDispatcher, built.Log("UI", "Shortcuts")),
+                        new[] { LoggingService.ServiceName, StageService.ServiceName, ShortcutGroups.ServiceName });
+                }
+            }
         }
     }
 }

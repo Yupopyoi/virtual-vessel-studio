@@ -22,6 +22,7 @@ namespace VirtualVessel.UI.Screens
         public const string Destination = "setup.streaming.destination";
         public const string DestinationHelp = "setup.streaming.destination.help";
         public const string DestinationYouTube = "setup.streaming.destination.youtube";
+        public const string DestinationTwitch = "setup.streaming.destination.twitch";
         public const string DestinationCustom = "setup.streaming.destination.custom";
         public const string Url = "setup.streaming.url";
         public const string UrlHelp = "setup.streaming.url.help";
@@ -71,6 +72,9 @@ namespace VirtualVessel.UI.Screens
         public const string NoteClass = UssClass + "__note";
         public const string ButtonsClass = UssClass + "__buttons";
 
+        // The order the destinations are offered in; the enum's values only grow at its end.
+        private static readonly StreamDestinationKind[] s_destinations = { StreamDestinationKind.YouTube, StreamDestinationKind.Twitch, StreamDestinationKind.CustomRtmp };
+
         private const float MegabitsToBits = 1_000_000f;
         private const float MinMegabits = 2f;
         private const float MaxMegabits = 12f;
@@ -79,7 +83,7 @@ namespace VirtualVessel.UI.Screens
         private readonly IStreamingService _streaming;
         private readonly KeyedText _keyText;
         private readonly StreamUrlRow _url;
-        private readonly KeyedText _testText;
+        private readonly StreamTestRow _test;
         private readonly KeyedText _lockedText;
         private UiServices _services;
 
@@ -93,8 +97,7 @@ namespace VirtualVessel.UI.Screens
             Locked = Note(card);
             _lockedText = new KeyedText(Locked, text => Locked.text = text);
 
-            Destination = Ui.Segmented(StreamingCardStrings.DestinationYouTube, StreamingCardStrings.DestinationCustom);
-            Destination.RegisterValueChangedCallback(evt => _streaming.SetOptions(_streaming.Options.Value.WithDestination((StreamDestinationKind)evt.newValue)));
+            Destination = DestinationChoice(streaming);
             Rows.Add(AddRow(card, StreamingCardStrings.Destination, StreamingCardStrings.DestinationHelp, Destination));
 
             _url = new StreamUrlRow(streaming);
@@ -130,13 +133,9 @@ namespace VirtualVessel.UI.Screens
             Bitrate.RegisterValueChangedCallback(evt => _streaming.SetOptions(_streaming.Options.Value.WithVideoBitrate(Bits(evt.newValue))));
             Rows.Add(AddRow(card, StreamingCardStrings.Bitrate, StreamingCardStrings.BitrateHelp, Bitrate));
 
-            TestButton = Ui.Button(StreamingCardStrings.TestRun).Bind(new UiCommand(TestAsync));
-            SettingRow test = Ui.SettingRow(StreamingCardStrings.Test, helpKey: StreamingCardStrings.TestHelp);
-            test.Add(TestButton);
-            TestResult = Note(test.TextArea);
-            _testText = new KeyedText(TestResult, text => TestResult.text = text);
-            card.Add(test);
-            Rows.Add(test);
+            _test = new StreamTestRow(streaming);
+            card.Add(_test.Row);
+            Rows.Add(_test.Row);
 
             PanelLifetime.WhileAttached(this, Attach);
         }
@@ -162,9 +161,9 @@ namespace VirtualVessel.UI.Screens
 
         public ValueSlider Bitrate { get; }
 
-        public ActionButton TestButton { get; }
+        public ActionButton TestButton => _test.Button;
 
-        public Label TestResult { get; }
+        public Label TestResult => _test.Result;
 
         private List<VisualElement> Rows { get; } = new List<VisualElement>();
 
@@ -178,6 +177,26 @@ namespace VirtualVessel.UI.Screens
         public static string UrlNoteKey(string url)
         {
             return StreamingOptions.IsUnencrypted(url) ? StreamingCardStrings.UrlUnencrypted : null;
+        }
+
+        /// <summary>The destination at a place of the choice: YouTube, Twitch, another server. Pure.</summary>
+        public static StreamDestinationKind DestinationAt(int index)
+        {
+            return s_destinations[Math.Max(0, Math.Min(index, s_destinations.Length - 1))];
+        }
+
+        /// <summary>The place of a destination in the choice. Pure.</summary>
+        public static int DestinationIndex(StreamDestinationKind kind)
+        {
+            return Math.Max(0, Array.IndexOf(s_destinations, kind));
+        }
+
+        /// <summary>The choice of destination, on this Card and on the quick settings.</summary>
+        internal static Segmented DestinationChoice(IStreamingService streaming)
+        {
+            Segmented choice = Ui.Segmented(StreamingCardStrings.DestinationYouTube, StreamingCardStrings.DestinationTwitch, StreamingCardStrings.DestinationCustom);
+            choice.RegisterValueChangedCallback(evt => streaming.SetOptions(streaming.Options.Value.WithDestination(DestinationAt(evt.newValue))));
+            return choice;
         }
 
         /// <summary>Whether settings can change. Pure.</summary>
@@ -260,21 +279,9 @@ namespace VirtualVessel.UI.Screens
             bool? registered = await RegisterKeyAsync(_streaming, _services?.Dialogs, cancellationToken);
             if (registered.HasValue)
             {
+                _test.Clear();
                 ShowKey(registered.Value ? null : StreamingCardStrings.KeyFailed);
             }
-        }
-
-        private async Task TestAsync(CancellationToken cancellationToken)
-        {
-            ShowTest(null);
-            StreamingProblem problem = await _streaming.TestConnectionAsync();
-            ShowTest(problem == StreamingProblem.None ? StreamingCardStrings.TestOk : StreamControl.ProblemKey(problem));
-        }
-
-        private void ShowTest(string key)
-        {
-            _testText.Key = key;
-            TestResult.style.display = key != null ? DisplayStyle.Flex : DisplayStyle.None;
         }
 
         private void ShowKey(string failureKey)
@@ -297,13 +304,15 @@ namespace VirtualVessel.UI.Screens
             _lockedText.Key = editable ? null : StreamingCardStrings.Locked;
             Locked.style.display = editable ? DisplayStyle.None : DisplayStyle.Flex;
 
-            Destination.SetValueWithoutNotify((int)options.Destination);
+            Destination.SetValueWithoutNotify(DestinationIndex(options.Destination));
             _url.Show(options);
+            _test.Show(options);
 
             ShowKey(null);
             Codec.SetItemEnabled((int)StreamingCodec.Av1, options.Av1Available);
             Codec.SetValueWithoutNotify((int)options.Codec);
             CodecRow.DescriptionKey = options.Av1Available ? null : StreamingCardStrings.CodecNoAv1;
+            Bitrate.HighValue = StreamDestination.MaxVideoBitrateOf(options.Destination) / MegabitsToBits;
             Bitrate.SetValueWithoutNotify(options.VideoBitrate / MegabitsToBits);
         }
     }

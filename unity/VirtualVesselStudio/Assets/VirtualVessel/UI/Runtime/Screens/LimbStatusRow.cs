@@ -41,7 +41,7 @@ namespace VirtualVessel.UI.Screens
     /// Which of the person's arms and hands the camera sees, on the live screen (docs/&lt;lang&gt;/ui/screens/live.md
     /// 2): a chip each, by the person's own sides, with a shape and a word, never color alone. The same
     /// test the avatar uses (<see cref="BodyPose.IsSeen(BodyJoint)"/>), so the user can tell why an arm or a
-    /// hand rests. Shown only while tracking runs.
+    /// hand rests. Shown only while tracking runs, and not when the arms are left out.
     /// </summary>
     public sealed class LimbStatusRow : VisualElement
     {
@@ -56,7 +56,8 @@ namespace VirtualVessel.UI.Screens
         {
             _tracking = tracking ?? throw new ArgumentNullException(nameof(tracking));
             AddToClassList(UssClass);
-            Add(Ui.Text(LimbStrings.Title, UssClass + "__title", "vv-text-caption"));
+            Card card = Ui.Card(LimbStrings.Title);
+            Add(card);
             LeftArm = Ui.Chip(StatusKind.Idle, LimbStrings.LeftArmUnseen);
             LeftHand = Ui.Chip(StatusKind.Idle, LimbStrings.LeftHandUnseen);
             RightArm = Ui.Chip(StatusKind.Idle, LimbStrings.RightArmUnseen);
@@ -64,7 +65,7 @@ namespace VirtualVessel.UI.Screens
             foreach (StatusChip chip in new[] { LeftArm, LeftHand, RightArm, RightHand })
             {
                 chip.AddToClassList(UssClass + "__chip");
-                Add(chip);
+                card.Add(chip);
             }
 
             Refresh();
@@ -117,7 +118,7 @@ namespace VirtualVessel.UI.Screens
 
         private void Refresh()
         {
-            bool running = _tracking.State.Value == TrackingState.Running;
+            bool running = _tracking.State.Value == TrackingState.Running && _tracking.Options.Value.BodyRange != BodyRange.FaceAndTorso;
             style.display = running ? DisplayStyle.Flex : DisplayStyle.None;
             if (!running)
             {

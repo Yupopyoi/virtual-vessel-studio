@@ -27,6 +27,9 @@ namespace VirtualVessel.Application.Startup
     // One method per service, or group of services, that Create lists, in its order.
     internal static partial class ApplicationComposition
     {
+        // Global keys are Windows' own.
+        private static bool HasShortcuts => UnityEngine.Application.platform == UnityEngine.RuntimePlatform.WindowsPlayer || UnityEngine.Application.platform == UnityEngine.RuntimePlatform.WindowsEditor;
+
         /// <summary>
         /// The services as their factories make them. Factories run in the order they are listed, so a later one reads
         /// an earlier one's instance here; one that did not start stays null.
@@ -42,6 +45,8 @@ namespace VirtualVessel.Application.Startup
             public BuiltInAudioClips Samples;
             public BgmPlayer Bgm;
             public SoundEffectPlayer SoundEffects;
+            public SoundCuePlayer SoundCues;
+            public ShortcutGroups Shortcuts;
             public SoundEffectShortcuts EffectShortcuts;
             public VoiceService Voice;
             public VideoService Video;

@@ -36,6 +36,15 @@ namespace VirtualVessel.UI.Screens
         /// <summary>The videos to place on the live screen (Stage).</summary>
         public IReadOnlyList<IFrameSource> FrameSources { get; set; } = Array.Empty<IFrameSource>();
 
+        /// <summary>The clock, elapsed time, and telops over the stream (Stage); null leaves them out.</summary>
+        public IStreamParts StreamParts { get; set; }
+
+        /// <summary>The scenes to switch between (Stage); null leaves them out.</summary>
+        public IStageScenes Scenes { get; set; }
+
+        /// <summary>What covers the stream as the scenes change (Stage); null leaves them out.</summary>
+        public IStageTransitions Transitions { get; set; }
+
         /// <summary>The avatar's frame among them (Stage), so the face picture zooms about the avatar; null zooms about the stream's middle.</summary>
         public IFrameSource AvatarFrame { get; set; }
 
@@ -85,6 +94,9 @@ namespace VirtualVessel.UI.Screens
         /// <summary>The picture quality on this PC (Video); null leaves the rendering Card out.</summary>
         public IVideoQuality VideoQuality { get; set; }
 
+        /// <summary>The stream video's size and frame rate (Video); null leaves their rows out of the rendering Card.</summary>
+        public IVideoFormat VideoFormat { get; set; }
+
         /// <summary>Recording the stream (Video); null says recording is unavailable.</summary>
         public IRecordingService Recording { get; set; }
 
@@ -123,5 +135,8 @@ namespace VirtualVessel.UI.Screens
 
         /// <summary>The space the app's data uses, deleting its logs, and resetting it; null leaves that Card out.</summary>
         public IAppStorage Storage { get; set; }
+
+        /// <summary>What the stage shows behind the avatar (Stage detailed design 7.5); null leaves it out.</summary>
+        public IStageBackdrop Backdrop { get; set; }
     }
 }

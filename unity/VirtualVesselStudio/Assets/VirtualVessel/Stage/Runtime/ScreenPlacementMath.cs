@@ -1,4 +1,6 @@
 using System;
+using System.Collections.Generic;
+using System.Linq;
 using UnityEngine;
 using VirtualVessel.Core.Geometry;
 
@@ -18,6 +20,16 @@ namespace VirtualVessel.Stage
         {
             var position = new Vector3((float)(placement.X + (placement.Width * 0.5)), (float)(placement.Y + (placement.Height * 0.5)), -order * OrderDepth);
             return (position, new Vector3((float)placement.Width, (float)-placement.Height, 1f));
+        }
+
+        /// <summary>
+        /// Where the avatar stands on the flat video layer (Stage detailed design 7.2): just in front of its own
+        /// order's place, so what has a larger order is in front of it. Null when nothing shown is in front of it.
+        /// </summary>
+        /// <param name="shown">The orders of what shows on the layer.</param>
+        public static float? AvatarDepth(int avatarOrder, IEnumerable<int> shown)
+        {
+            return shown.Any(order => order > avatarOrder) ? -(avatarOrder + 0.5f) * OrderDepth : (float?)null;
         }
 
         /// <summary>
@@ -58,13 +70,16 @@ namespace VirtualVessel.Stage
     /// <summary>Placements for the first use (Stage detailed design 6.5).</summary>
     public static class StageDefaults
     {
+        /// <summary>The frontmost order among the default placements of the videos.</summary>
+        public const int FrontOrder = 2;
+
         public static FrameLayout For(string screenId)
         {
             return screenId switch
             {
                 "game" => new FrameLayout(NormalizedRect.Full, NormalizedRect.Full, order: 0),
                 "subscreen" => new FrameLayout(new NormalizedRect(0.66, 0.04, 0.3, 0.3), NormalizedRect.Full, order: 1),
-                _ => new FrameLayout(new NormalizedRect(0.25, 0.25, 0.5, 0.5), NormalizedRect.Full, order: 2),
+                _ => new FrameLayout(new NormalizedRect(0.25, 0.25, 0.5, 0.5), NormalizedRect.Full, order: FrontOrder),
             };
         }
 

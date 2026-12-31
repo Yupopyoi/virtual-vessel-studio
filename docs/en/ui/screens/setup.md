@@ -19,7 +19,7 @@ The Cards are divided into pages by subject, switched by Tabs at the top of the 
 | Video | `setup.page.video` | Capture (game screen, sub monitor) |
 | Audio | `setup.page.audio` | Audio (chapter 11; without audio, the line "Audio is not available."), BGM, sound effects (chapter 14), voice conversion (chapter 13) |
 | Avatar | `setup.page.avatar` | Three tabs of its own (below) |
-| Stage | `setup.page.stage` | Lighting (chapter 15; without Stage, the line `setup.lighting.unavailable` 「照明は使用できません。」 / "Lighting is not available." (draft)). Moved off the avatar page (user's request, 2026-12-29); the stage (background) is added later |
+| Stage | `setup.page.stage` | Lighting (chapter 15; without Stage, the line `setup.lighting.unavailable` 「照明は使用できません。」 / "Lighting is not available." (draft)). Moved off the avatar page (user's request, 2026-12-29). The backdrop is changed on the stream screen editor (chapter 20) |
 | Streaming and recording | `setup.page.output` | Rendering (chapter 18), recording (chapter 10; without recording, the line "Recording is not available."), streaming (chapter 12) |
 | App | `setup.page.app` | App settings, credits and licenses (chapter 8), danger zone (chapter 19) |
 
@@ -74,7 +74,7 @@ Shows `ITrackingSource` (Tracking) and the tracking camera (Capture's `camera`) 
 | Avatar motion | Segmented (Tracking, Automatic) | What moves the avatar (avatar detailed design 7.12). With Automatic, the avatar moves by the added motions (chapter 17), and the camera and tracking stop. Turning Track on goes back to Tracking. Only when avatars are available |
 | Track | Toggle | On starts tracking (opening the camera), off stops it. Whether it was on is saved and restored at the next start |
 | Mirror | Toggle | On by default. Flips the camera image and points left to right, like a mirror. The avatar follows the same setting (Tracking detailed design chapter 10) |
-| What moves | Segmented (Upper body, Full body (soon)) | The upper body. Full body cannot be chosen yet; it is shown in the disabled color so users know it is coming (Tracking detailed design 6.5, `components.md` 3.18). Japanese: 上半身, 全身（準備中） |
+| What moves | Segmented (Face and torso, Upper body, Full body (soon)) | The upper body at first. With Face and torso, the arms and hands stay down, and the hands under "Parts to use" are off and disabled, their choice kept (user's request, 2026-12-31). Full body cannot be chosen yet; it is shown in the disabled color so users know it is coming (Tracking detailed design 6.5, `components.md` 3.18). Japanese: 顔と胴体, 上半身, 全身（準備中） |
 | Parts tracked | Toggles "Face", "Body", "Hands", one under another | All on by default. A part turned off is not inferred, which lowers the load, and does not move (Tracking detailed design 6.5). "Hands" covers both hands and the fingers. One under another so they fit a row's control (at most 260px) in every language. A change applies at once and is saved |
 | Body movement | Segmented (3D, 2D) | 3D by default. 2D moves the avatar only by the movement seen from the front, without the body's depth (Tracking detailed design 8.6). A change applies at once and is saved |
 | Movement speed | Slider (1 to 10, steps of 1) | The smoothing level (Tracking detailed design 8.2). 5 by default (on 2026-10-24 the levels moved two steps and then four more, making a level steady within about 300 ms lag the new 5). A change applies at once and is saved |
@@ -382,22 +382,23 @@ Under a row, only when there is a problem, what happened and what to do; when mi
 | `setup.streaming.unavailable` | 配信は使えません。 | Streaming is not available. |
 | `setup.streaming.locked` | 配信中は変更できません。 | These cannot change while streaming. |
 | `setup.streaming.destination` | 配信先 | Destination |
-| `setup.streaming.destination.help` | YouTubeか、ほかのRTMP(S)のサーバーを選択します。 | Choose YouTube or another RTMP(S) server. |
+| `setup.streaming.destination.help` | YouTube、Twitch、ほかのRTMP(S)のサーバーから選択します。 | Choose YouTube, Twitch, or another RTMP(S) server. |
 | `setup.streaming.destination.youtube` | YouTube | YouTube |
+| `setup.streaming.destination.twitch` | Twitch | Twitch |
 | `setup.streaming.destination.custom` | 他のサーバー | Other server |
 | `setup.streaming.url` | サーバーのURL | Server URL |
-| `setup.streaming.url.help` | YouTubeは既定のままで使用できます。ほかのサーバーでは、rtmp:// か rtmps:// で始まるURLを入力してください。 | YouTube works with the default. For another server, enter a URL that starts with rtmp:// or rtmps://. |
+| `setup.streaming.url.help` | YouTubeとTwitchは既定のままで使用できます。<br>ほかのサーバーでは、rtmp:// または rtmps:// で始まるURLを入力してください。 | YouTube and Twitch work with the default.<br>For another server, enter a URL that starts with rtmp:// or rtmps://. |
 | `setup.streaming.url.placeholder` | rtmps://example.com/live | rtmps://example.com/live |
 | `setup.streaming.url.invalid` | rtmp:// または rtmps:// で始まるURLを入力してください。 | Enter a URL that starts with rtmp:// or rtmps://. |
 | `setup.streaming.url.unencrypted` | rtmp:// は暗号化されません。ストリームキーも暗号化されずに送られます。rtmps:// を使用することを推奨します。 | rtmp:// is not encrypted, and neither is the stream key sent over it. rtmps:// is recommended. |
 | `setup.streaming.key` | ストリームキー | Stream key |
-| `setup.streaming.key.help` | YouTube Studioの「ライブ配信」に表示されるキーです。キーを知っている人は、このチャンネルで配信できるため、ほかの人に見せないでください。アプリはWindowsの資格情報マネージャーに保存し、登録したあとは表示しません。 | The key shown under Go live in YouTube Studio. Anyone who knows it can stream on your channel, so do not show it to others. The app saves it in Windows Credential Manager and does not show it after it is registered. |
+| `setup.streaming.key.help` | 配信先のサイトに表示されるキーです<br>YouTube Studioの場合：「ライブ配信」<br>Twitchの場合：クリエイターダッシュボードから「設定」→「配信」<br>キーを知っている人は、このチャンネルで配信できるため、ほかの人に見せないでください。アプリはWindowsの資格情報マネージャーに保存し、登録したあとは表示しません。 | The key shown by the destination<br>YouTube Studio: Go live<br>Twitch: Settings > Stream in the Creator Dashboard<br>Anyone who knows it can stream on your channel, so do not show it to others. The app saves it in Windows Credential Manager and does not show it after it is registered. |
 | `setup.streaming.key.registered` | 登録済み | Registered |
 | `setup.streaming.key.not-registered` | 未登録 | Not registered |
 | `setup.streaming.key.register` | 登録… | Register… |
 | `setup.streaming.key.remove` | 削除 | Remove |
 | `setup.streaming.key.dialog.title` | ストリームキーの登録 | Register the stream key |
-| `setup.streaming.key.dialog.body` | YouTube Studioのストリームキーを入力してください。 | Enter the stream key from YouTube Studio. |
+| `setup.streaming.key.dialog.body` | 配信先のストリームキーを入力してください。 | Enter the stream key from the destination. |
 | `setup.streaming.key.dialog.field` | ストリームキー | Stream key |
 | `setup.streaming.key.dialog.confirm` | 登録 | Register |
 | `setup.streaming.key.change` | 変更… | Change… |
@@ -414,7 +415,7 @@ Under a row, only when there is a problem, what happened and what to do; when mi
 | `setup.streaming.codec.av1` | AV1 | AV1 |
 | `setup.streaming.codec.h264` | H.264 | H.264 |
 | `setup.streaming.bitrate` | 映像のビットレート | Video bitrate |
-| `setup.streaming.bitrate.help` | 1080p 30 fpsの場合は、6 Mbpsを推奨します。回線の上りの速度より低くしてください。高くするほどきれいに映りますが、回線に余裕がないと配信が途切れます。 | 6 Mbps is recommended for 1080p at 30 fps. Keep it below your connection's upload speed. Higher looks better, but without room on the connection the stream breaks up. |
+| `setup.streaming.bitrate.help` | 1920×1080・30 fpsの場合は6 Mbps、1280×720・30 fpsの場合は3 Mbpsを推奨します。60 fpsの場合は、その1.5倍が目安です。回線の上りの速度より低くしてください。高くするほどきれいに映りますが、回線に余裕がないと配信が途切れます。 | 6 Mbps is recommended for 1920×1080 at 30 fps, and 3 Mbps for 1280×720 at 30 fps. At 60 fps, about one and a half times that. Keep it below your connection's upload speed. Higher looks better, but without room on the connection the stream breaks up. |
 | `setup.streaming.test` | 接続テスト | Connection test |
 | `setup.streaming.test.help` | サーバーに接続できるかを確認します。配信は開始しません。 | Checks that the server can be reached. The stream does not start. |
 | `setup.streaming.test.run` | テスト | Test |
@@ -441,7 +442,7 @@ A status chip at the right end of the title (Running ✓, Loading ○, Off ○, 
 The Help Hint of "Convert my voice" also says that voice conversion uses the GPU (the user's request, 2026-11-11: keep the screen's text short).
 
 - Without a usable GPU: the Card starts with "Voice conversion cannot be used on this PC" and why, and every row is disabled (13.3).
-- Without a voice: the Card starts with "No voice" and "Open Voice Lab", and the other rows are disabled.
+- Without a voice: the Card starts with "No voice" and "Open Voice Lab", and the other rows are disabled. While Voice Lab is off in the settings, a sentence says where to turn it on instead of the Button.
 - Stopped, or the voice cannot load: the Card starts with what stopped, that the microphone is kept out of the stream and recordings, that turning it off and on tries again, and that left off your own voice goes out (2026-11-15). It comes before "No voice", as it says what the stream gets. With `onFailure` set to `PassThrough`, it says your own voice goes out.
 - What you hear (13.4), If conversion stops, and Read the notes on use come later: they need a change to the audio stage, the failure behavior, and the terms (Voice Lab detailed design 8.2).
 
@@ -473,6 +474,7 @@ The converted voice is heard about 0.38 s late, which makes rhythm hard when sin
 | `setup.voice.state.stopped` | 停止 | Stopped |
 | `setup.voice.no-voice` | 声がありません | No voice |
 | `setup.voice.no-voice.body` | Voice Labで声を作成すると、変換先の声を選択できるようになります。 | Make a voice in Voice Lab to choose the voice to convert to. |
+| `setup.voice.no-voice.body-lab-off` | 声は、開発中の機能「Voice Lab」で作成します。「アプリ」の設定で「Voice Labを使う」をオンにすると、画面が表示されます。 | Voices are made in Voice Lab, which is still in development. Turn on "Use Voice Lab" in the App settings to show it. |
 | `setup.voice.open-lab` | Voice Labを開く | Open Voice Lab |
 | `setup.voice.no-gpu` | このPCでは声の変換を使用できません | Voice conversion cannot be used on this PC |
 | `setup.voice.no-gpu.body` | 声の変換にはGPUが必要です。使用できるGPUが見つかりませんでした。 | It needs a GPU, and no usable GPU was found. |
@@ -530,8 +532,8 @@ Under the audio Card (chapter 11) on the Audio page are the BGM Card and the sou
 | `setup.clips.gain` | 音量 | Volume |
 | `setup.clips.add` | ファイルを追加… | Add a file… |
 | `setup.clips.samples` | サンプルを追加 | Add samples |
-| `setup.bgm.samples.help` | アプリに付いているBGMを追加します。配信や動画で自由に使えます。消したものだけを、もう一度追加します。 | Adds the BGM that comes with the app, free to use in streams and videos. Only the ones deleted are added again. |
-| `setup.se.samples.help` | アプリに付いている効果音を追加します。配信や動画で自由に使えます。消したものだけを、もう一度追加します。 | Adds the sound effects that come with the app, free to use in streams and videos. Only the ones deleted are added again. |
+| `setup.bgm.samples.help` | アプリに付いているBGMを追加します。配信や動画で自由に使えます。 | Adds the BGM that comes with the app, free to use in streams and videos. |
+| `setup.se.samples.help` | アプリに付いている効果音を追加します。配信や動画で自由に使えます。 | Adds the sound effects that come with the app, free to use in streams and videos. |
 | `setup.clips.rename` | 名前を変更 | Rename |
 | `setup.clips.save` | 保存 | Save |
 | `setup.clips.delete` | 削除 | Delete |
@@ -669,21 +671,22 @@ Builds the stage's lights (Stage detailed design 7.3). It replaces the provision
 | `setup.lighting.temperature` | 色温度 | Color temperature |
 | `setup.lighting.temperature.help` | 白い光の色合いです。小さくするほど暖かい色（電球の色）に、大きくするほど冷たい色になります。6500 Kが昼の光です。 | The shade of the white light. Lower is warmer, like a light bulb; higher is cooler. 6500 K is daylight. |
 | `setup.lighting.white-only` | 色が「白」のときに使います。 | Used when the color is White. |
-| `setup.lighting.code` | カラーコード | Color code |
-| `setup.lighting.code.help` | 光の色を「#FF88CC」のような形で入力します。 | Enter the light's color like "#FF88CC". |
-| `setup.lighting.code.invalid` | 「#」と6桁の英数字（0〜9、A〜F）で入力してください。 | Enter # and six characters from 0–9 and A–F. |
-| `setup.lighting.channels` | 色の指定 | Color by |
-| `setup.lighting.channels.help` | RGBとHSVのどちらで指定するかを選択します。 | Choose whether to set the color as RGB or HSV. |
-| `setup.lighting.channels.rgb` | RGB | RGB |
-| `setup.lighting.channels.hsv` | HSV | HSV |
-| `setup.lighting.hsv.h` | H | H |
-| `setup.lighting.hsv.s` | S | S |
-| `setup.lighting.hsv.v` | V | V |
-| `setup.lighting.hsv.help` | 光の色を、色相（H、0〜360°）、彩度（S、0〜100%）、明度（V、0〜100%）で指定します。 | Sets the light's color by hue (H, 0–360°), saturation (S, 0–100%), and value (V, 0–100%). |
-| `setup.lighting.rgb.help` | 光の色を、赤（R）、緑（G）、青（B）の強さ（0〜255）で指定します。 | Sets the light's color by how much red (R), green (G), and blue (B) it has, from 0 to 255. |
-| `setup.lighting.rgb.r` | R | R |
-| `setup.lighting.rgb.g` | G | G |
-| `setup.lighting.rgb.b` | B | B |
+| `color.pick.tip` | 色の一覧と、鮮やかさ、明るさ、色合いから選びます | Choose from a set of colors, or by how vivid and bright it is and its hue |
+| `color.code` | カラーコード | Color code |
+| `color.code.help` | 色を「#FF88CC」のような形（カラーコード）で入力します。 | Enter the color as a color code like "#FF88CC". |
+| `color.code.invalid` | 「#」と6桁の英数字（0〜9、A〜F）で入力してください。 | Enter # and six characters from 0–9 and A–F. |
+| `color.channels` | 色の指定 | Color by |
+| `color.channels.help` | RGBとHSVのどちらで指定するかを選択します。 | Choose whether to set the color as RGB or HSV. |
+| `color.channels.rgb` | RGB | RGB |
+| `color.channels.hsv` | HSV | HSV |
+| `color.hsv.h` | H | H |
+| `color.hsv.s` | S | S |
+| `color.hsv.v` | V | V |
+| `color.hsv.help` | 色を、色相（H、0〜360°）、彩度（S、0〜100%）、明度（V、0〜100%）で指定します。 | Sets the color by hue (H, 0–360°), saturation (S, 0–100%), and value (V, 0–100%). |
+| `color.rgb.help` | 色を、赤（R）、緑（G）、青（B）の強さ（0〜255）で指定します。 | Sets the color by how much red (R), green (G), and blue (B) it has, from 0 to 255. |
+| `color.rgb.r` | R | R |
+| `color.rgb.g` | G | G |
+| `color.rgb.b` | B | B |
 | `setup.lighting.custom-only` | 色が「カスタム」のときに使います。 | Used when the color is Custom. |
 | `setup.lighting.ambient` | 環境光 | Ambient light |
 | `setup.lighting.ambient.help` | ライトが当たらない影の側の明るさです。下げると影が濃くなり、スポットライトが目立ちます。すべてのライトに共通です。 | How bright the shade is where no light reaches. Lower makes the shadows deeper and a spot stand out. It is shared by all lights. |
@@ -749,7 +752,7 @@ How much a step is needed (`QuickStepNeed`) is one of three: required, recommend
 
 | Row | Part | Content |
 |---|---|---|
-| Add an avatar | Button (Secondary) "Register an avatar…", Button (Secondary) "Use the sample avatar" (`AvatarRegistering`) | Registers here, with the same buttons and confirmation as "Register" on the registration tab (5.5), without moving to another page (user's request, 2026-12-29). The file button is Secondary, as the page's one Primary is "Go to the live screen". As on the registration tab, the avatar registered becomes the one in use only when none is (user's decision, 2026-12-29). First, as it is what a new user does first |
+| Add an avatar | Button (Secondary) "Register an avatar…", Button (Secondary) "Use the sample avatar" (`AvatarRegistering`) | Registers here, with the same buttons and confirmation as "Register" on the registration tab (5.5), without moving to another page (user's request, 2026-12-29). The file button is Secondary, as the page's one Primary is "Go to the stream screen". As on the registration tab, the avatar registered becomes the one in use only when none is (user's decision, 2026-12-29). First, as it is what a new user does first |
 | Avatar to use | Dropdown | As "Avatar to use" on the avatar Card (chapter 5) |
 
 Only when avatars are available. Where the avatar is shown (the desktop mascot) does not change the stream, so it is not here, only on the avatar page's desktop mascot tab (user's request, 2026-12-29).
@@ -762,7 +765,8 @@ The tracking problem's explanation comes first, as on the tracking Card. What mo
 |---|---|---|
 | Camera | Dropdown, with Button (Secondary) "Search again" beside it | The tracking camera, as on the tracking Card |
 | Track | Switch | As "Track" on the tracking Card |
-| Move the hands and fingers | Switch | The hands part of "Parts to use" on the tracking Card. Off leaves the hands and fingers still and makes the app lighter |
+| What moves | Segmented (Face and torso, Upper body) | As "What moves" on the tracking Card, without the full body, which cannot be chosen yet (user's request, 2026-12-31) |
+| Move the hands and fingers | Switch | Disabled with Face and torso. The hands part of "Parts to use" on the tracking Card. Off leaves the hands and fingers still and makes the app lighter |
 | Mirror | Switch | As "Mirror" on the tracking Card (user's request, 2026-12-29) |
 | Check it works | Folding Card (Alternate), folded at first | "Camera": the camera's picture with the points and bones found, and what each part tracks (`TrackingPreview`, the tracking Card's own part). Beside it "Avatar (the stream)": the stream's video (`StreamVideoPreview`), to see the avatar move with the person; it goes below when narrow. Opened to see that the camera, tracking, and the avatar's movement work (user's request, 2026-12-29) |
 
@@ -797,20 +801,20 @@ As on the streaming Card (chapter 12). While streaming none can change, and the 
 
 | Row | Part | Content |
 |---|---|---|
-| Destination | Segmented (YouTube, Other server) | As on the streaming Card |
-| Server URL | Text input | Only for another server: YouTube's is already set. As on the streaming Card, with what is wrong with the URL and the warning that rtmp:// is not encrypted (`StreamUrlRow`) |
+| Destination | Segmented (YouTube, Twitch, Other server) | As on the streaming Card |
+| Server URL | Text input | Only for another server: YouTube's and Twitch's are already set. As on the streaming Card, with what is wrong with the URL and the warning that rtmp:// is not encrypted (`StreamUrlRow`) |
 | Stream key | "Registered" or "Not registered", Buttons "Register…" ("Change…" once registered) and "Remove" | The same masked dialog as on the streaming Card; the key's value is never shown. "Remove" shows only while a key is registered, and removes it after the streaming Card's confirmation dialog (user's request, 2026-12-29) |
 
-The format, the bitrate, and the connection test are on the streaming Card.
+The connection test is the same row as on the streaming Card (`StreamTestRow`), with the result under the name (user's request, 2026-12-31). The result goes away when the destination, the URL, or the key changes. The format and the bitrate are on the streaming Card.
 
 ### 16.7 Ready
 
 The last Card, "Ready" (`QuickReadyCard`), says whether the steps needed to stream are ready:
 
-- All ready: Success "Ready" at the right of the title band, and "You are ready to stream. Start it on the live screen."
-- A required step not ready: Warning "Not ready", and "Not set yet: STEP 1 Avatar, STEP 5 Streaming" naming each required step not ready, in order (`QuickReadyCard.NotReady`).
+- All ready: Success "Ready" at the right of the title band, and "You are ready to stream. Arrange what it shows on the stream screen, then start it on the live screen."
+- A required step not ready: Warning "Not ready", and "Not set yet: STEP 1 Avatar, STEP 6 Streaming" naming each required step not ready, in order (`QuickReadyCard.NotReady`).
 - The required steps ready and a recommended one not: Success "Ready", and "You are ready to stream. STEP 4 Microphone is not set, but you can stream without it." naming it.
-- Button (Primary) "Go to the live screen" opens the live screen (`live`), whether or not all are ready: the live screen can still stream with what is set. It is the page's only Primary button.
+- Button (Primary) "Go to the stream screen" opens the stream screen editor (`stream-screen`), whether or not all are ready. It is the page's only Primary button. What the stream shows is arranged before it starts on the live screen, so this is the only way on, without a button to the live screen (user's requests, 2026-12-30 and 2026-12-31). The backdrop is chosen there, so it is no step of the quick settings (same day).
 
 ### 16.8 Strings
 
@@ -837,11 +841,11 @@ New strings:
 | `setup.quick.ready.title` | 準備完了 | Ready |
 | `setup.quick.ready.ready` | 準備OK | Ready |
 | `setup.quick.ready.not-ready` | 未完了 | Not ready |
-| `setup.quick.ready.ready.text` | 配信の準備ができました。ライブ画面で配信を始めてください。 | You are ready to stream. Start it on the live screen. |
+| `setup.quick.ready.ready.text` | 配信の準備ができました。配信画面編集で映すものを並べて、ライブ画面で配信を始めてください。 | You are ready to stream. Arrange what it shows on the stream screen, then start it on the live screen. |
 | `setup.quick.ready.missing` | まだ設定していない手順：{steps} | Not set yet: {steps} |
 | `setup.quick.ready.without` | 配信の準備ができました。{steps} は設定していませんが、そのまま配信できます。 | You are ready to stream. {steps} is not set, but you can stream without it. |
 | `setup.quick.ready.separator` | 、 | ", " (a comma and a space) |
-| `setup.quick.ready.go` | ライブ画面へ | Go to the live screen |
+| `setup.quick.ready.go-editor` | 配信画面編集へ | Go to the stream screen |
 
 ### 16.9 Step "BGM"
 
@@ -880,6 +884,7 @@ The picture quality on this PC (video detailed design 6.3), first on the streami
 
 - One row, "Rendering quality" (Help Hint), with a Select: "Automatic (standard on this PC)" or "Automatic (light on this PC)", "Standard", and "Light". The automatic choice names what it gives on this PC. It did not fit a control's 260px and its last character went to a second line, so this row's control takes up to 300px (`RenderingCard.QualityClass`, 2026-12-29).
 - A choice is saved at once and applies from the next start: the stream size is handed to recording and streaming at startup. While the choice gives another quality than this run's, the row says "This changes from the next start of the app." under it.
+- A second row, "Resolution" (Help Hint), with a Select: 1280×720, 1600×900, 1920×1080, and 2560×1440; a third, "Frame rate" (Help Hint), with a Segmented: 30 fps and 60 fps. They are chosen from a list rather than typed, so a size a destination refuses cannot be entered (user's decision, 2026-12-30). The values are saved in the streaming profile's `width`, `height`, and `frameRate` and, like the quality, apply from the next start; while they differ from this run's, the row says "This changes from the next start of the app." under it. A size edited in the file to one not in the list is offered too. The light quality brings the chosen size down to 720 lines. Without the recording service these two rows are left out.
 - The Card is left out when there is no stream video.
 
 New strings:
@@ -894,17 +899,23 @@ New strings:
 | `setup.rendering.standard` | 標準 | Standard |
 | `setup.rendering.light` | 軽量 | Light |
 | `setup.rendering.next-start` | 次にアプリを起動したときから設定が適用されます。 | The setting applies from the next start of the app. |
+| `setup.rendering.size` | 解像度 | Resolution |
+| `setup.rendering.size.help` | 配信と録画の映像の大きさです。大きくするほどきれいに映りますが、PCの負荷と、必要なビットレートが増えます。描画の品質が軽量のときは、縦720の大きさになります。 | The size of the stream and recording video. Larger looks sharper, but needs more of the PC and a higher bitrate. With the light picture quality, it is 720 lines high. |
+| `setup.rendering.frame-rate` | フレームレート | Frame rate |
+| `setup.rendering.frame-rate.help` | 1秒あたりのコマ数です。60 fpsにすると動きがなめらかになりますが、PCの負荷と、必要なビットレートが増えます。 | Pictures per second. 60 fps moves more smoothly, but needs more of the PC and a higher bitrate. |
+| `setup.rendering.frame-rate.30` | 30 fps | 30 fps |
+| `setup.rendering.frame-rate.60` | 60 fps | 60 fps |
 
 ## 19. Danger Zone Card
 
-The last Card of the app page, below the licenses (user's request, 2026-12-30; also for resetting in tests). What it deletes is split into parts, each chosen on its own with the space it uses, so a test can reset only the avatars, the BGM, or the sound effects (user's decision, 2026-12-30). It comes last to keep it apart from the everyday settings; every button that deletes is Danger and runs after a confirmation dialog (`components.md` 3.11, Danger). Shown to every user (user's decision). How it works is in the project data detailed design 6.1. The text is a draft awaiting the user's proofreading.
+The last Card of the app page, below the licenses (user's request, 2026-12-30; also for resetting in tests). What it deletes is split into parts, each chosen on its own with the space it uses, so a test can reset only the avatars, the BGM, or the sound effects (user's decision, 2026-12-30). It comes last to keep it apart from the everyday settings; every button that deletes is Danger and runs after a confirmation dialog (`components.md` 3.11, Danger). Shown to every user (user's decision). How it works is in the project data detailed design 6.1. The Card is collapsible and closed at first, so nothing in it is pressed by chance (user's request, 2026-12-30). The text is a draft awaiting the user's proofreading.
 
 | Row | Part | Content |
 |---|---|---|
 | Logs | Row "Logs" (Help Hint), the size (Text 2), Button (Danger) "Delete logs…" | Deletes the Data Root's Logs at once. The log being written stays, which is not a failure. Disabled when there are no logs |
 | Voice-making environment (Python) | The same row as on the Voice Lab screen (Voice Lab detailed design 11) | The size of the environment the app built, and "Delete". Not shown without an environment; left out without Voice Lab |
 | What to reset | Row "What to reset" (Help Hint), Button (Secondary) "Select all" and "Deselect all" | Turns every part's Switch on or off |
-| One row per part | The part's name (Help Hint), the size (Text 2), Switch "Reset" | In this order: avatars (with their outfits), automatic motions, BGM, sound effects (with their shortcuts), voices, voice-making records, settings, stream keys, cache, logs. Every Switch is off at first, so what is deleted is always chosen. The stream keys have no size, as they are not files |
+| One row per part | The part's name (Help Hint), the size (Text 2), Switch "Reset" | In this order: avatars (with their outfits), automatic motions, BGM, sound effects (with their shortcuts), registered parts, voices, voice-making records, settings, stream keys, cache, logs. Every Switch is off at first, so what is deleted is always chosen. The stream keys have no size, as they are not files |
 | Reset the app | Row "Reset the app" (Help Hint), "{count} chosen ({size})" (Text 2), Button (Danger) "Reset…" | Deletes the parts chosen. After the confirmation the app ends, and the next start deletes them before reading anything. Disabled with nothing chosen, with the tooltip "Choose what to reset"; the count line is then empty |
 
 - **What always stays:** the voice-making environment (it has its own row), the shared voice models it placed, the developer's prototype voice models, recorded files (in the Videos folder), and where the Data Root is (`bootstrap.json`).
@@ -918,7 +929,7 @@ Strings (draft):
 
 | Key | Japanese | English |
 |---|---|---|
-| `setup.danger.title` | Danger Zone | Danger zone |
+| `setup.danger.title` | Danger Zone（データの削除） | Danger zone (deleting data) |
 | `setup.danger.live` | 配信中・録画中は操作できません。配信・録画の終了後に操作できるようになります。 | Not available while streaming or recording. It can be used once they end. |
 | `setup.danger.logs` | ログ | Logs |
 | `setup.danger.logs.help` | 問題が起きたときに原因を調べるための記録です。削除しても、設定やデータには影響しません。 | Records for finding the cause when something goes wrong. Deleting them does not change any settings or data. |
@@ -944,9 +955,11 @@ Strings (draft):
 | `setup.danger.part.motions` | おまかせモーション | Automatic motions |
 | `setup.danger.part.motions.help` | 追加したモーションです。アプリに付いているモーションは、次の起動でもう一度追加されます。 | The motions added. Those that come with the app are added again at the next start. |
 | `setup.danger.part.bgm` | BGM | BGM |
-| `setup.danger.part.bgm.help` | 登録したBGMです。アプリに付いているBGMは、「音声」のページの「サンプルを追加」でもう一度追加できます。 | The registered BGM. The BGM that comes with the app can be added again with Add samples on the Audio page. |
+| `setup.danger.part.bgm.help` | 登録したBGMです。アプリに付いているBGMは、「音声」のページの「サンプルを追加」で追加できます。 | The registered BGM. The BGM that comes with the app can be added with Add samples on the Audio page. |
 | `setup.danger.part.sound-effects` | 効果音 | Sound effects |
-| `setup.danger.part.sound-effects.help` | 登録した効果音とショートカットです。アプリに付いている効果音は、「音声」のページの「サンプルを追加」でもう一度追加できます。 | The registered sound effects and their shortcuts. Those that come with the app can be added again with Add samples on the Audio page. |
+| `setup.danger.part.sound-effects.help` | 登録した効果音とショートカットです。アプリに付いている効果音は、「音声」のページの「サンプルを追加」で追加できます。 | The registered sound effects and their shortcuts. Those that come with the app can be added with Add samples on the Audio page. |
+| `setup.danger.part.stream-parts` | 登録した部品と演出 | Registered parts and transitions |
+| `setup.danger.part.stream-parts.help` | 「配信画面編集」で登録した部品と、切り替えの演出です。配信画面に出ている部品は残ります。 | The parts and transitions registered on the Stream screen. The parts shown on it stay. |
 | `setup.danger.part.voices` | 声 | Voices |
 | `setup.danger.part.voices.help` | Voice Labで作成して登録した声です。 | The voices made and registered in Voice Lab. |
 | `setup.danger.part.voice-lab-records` | 声の作成の記録 | Voice-making records |
@@ -959,3 +972,56 @@ Strings (draft):
 | `setup.danger.part.cache.help` | 作り直せる一時的なデータです。開発者向けのトラッキングの録画も含みます。 | Temporary data that can be made again, including the developer tracking recordings. |
 | `setup.danger.part.logs` | ログ | Logs |
 | `setup.danger.part.logs.help` | 問題が起きたときに原因を調べるための記録です。 | Records for finding the cause when something goes wrong. |
+
+## 20. Backdrop Card
+
+Chooses the backdrop behind the avatar (Stage detailed design 7.5; the user's request, 2026-12-30). In the right column of the stream screen editor, so that it can be changed while looking at the stream (`stream-screen.md` 2; the user's request, 2026-12-30; at first it was on the stage page). Not shown without Stage. The texts are drafts awaiting the user's proofreading.
+
+| Row | Part | Content |
+|---|---|---|
+| Backdrop | Select: Sample picture, Sample video, Picture, Video, None (help hint) | The stream's backdrop changes at once. Choosing a picture or video with no file chosen yet opens the file-picking screen; cancelling goes back to the earlier kind |
+| Sample (picture) | Select: Night (default), Sunset, Pastel (help hint) | Only when the kind is Sample picture |
+| Sample (video) | Select: Aurora, Starry sky, Floating lights (help hint) | Only when the kind is Sample video |
+| Picture file | A select of the added pictures and buttons (Secondary) "Add" and "Remove" (help hint) | Only when the kind is Picture. The select lists the added pictures by their file names as the user chose them (a name used twice gets "(1)", "(2)") and shows the one chosen at once; "None chosen" when there are none. "Add" opens the file-picking screen and adds the file picked to the list, showing it. "Remove" deletes the chosen picture's copy and goes back to the newest of the rest, or the picture sample. The original file stays (the user's request, 2026-12-30) |
+| Video file | As above | Only when the kind is Video |
+| Problem | Status Chip (Error: a shape icon and a sentence) | Only when it cannot be shown (unreadable, too large, cannot be saved). Never by color alone |
+
+- The select and the buttons share one line. This row's control may use up to 480px, and a long file name ends in an ellipsis rather than wrapping a few characters onto a second line. The right column of the stream screen editor is too narrow for one line, so the buttons go under the select (`BackdropCard.FileRowClass`; the user's remark, 2026-12-30).
+- While a file is copied (a video can take a few seconds), the kind, the samples, the select of added files, "Add", and "Remove" cannot be changed.
+- Without a file-picking screen (in tests, for example), "Add" is disabled.
+- The first demo's Default and Moving read as Sample picture and Sample video (Stage detailed design 6.3).
+
+New strings:
+
+| Key | Japanese | English |
+|---|---|---|
+| `setup.backdrop.title` | 背景 | Backdrop |
+| `setup.backdrop.kind` | 背景の種類 | Backdrop |
+| `setup.backdrop.kind.help` | アバターの後ろに表示するものです。サンプルはアプリに入っている背景です。「なし」では、暗い1色になります。画像と動画は、選んだファイルのコピーをプロジェクトに保存するので、元のファイルを移動しても表示されます。 | What is shown behind the avatar. Samples come with the app. With None it is one plain dark color. For a picture or a video, a copy of the chosen file is kept in the project, so it still shows after the original file is moved. |
+| `setup.backdrop.kind.image-sample` | 画像サンプル | Sample picture |
+| `setup.backdrop.kind.video-sample` | 動画サンプル | Sample video |
+| `setup.backdrop.kind.image` | 画像 | Picture |
+| `setup.backdrop.kind.video` | 動画 | Video |
+| `setup.backdrop.kind.none` | なし | None |
+| `setup.backdrop.image-sample` | サンプル | Sample |
+| `setup.backdrop.image-sample.help` | アプリに入っている背景の画像です。 | Backdrop pictures that come with the app. |
+| `setup.backdrop.image-sample.night` | 夜（標準） | Night (default) |
+| `setup.backdrop.image-sample.sunset` | 夕焼け | Sunset |
+| `setup.backdrop.image-sample.pastel` | パステル | Pastel |
+| `setup.backdrop.video-sample` | サンプル | Sample |
+| `setup.backdrop.video-sample.help` | PCの負荷が少ない、ゆっくり動く背景です。 | Slowly moving backdrops that put little load on the PC. |
+| `setup.backdrop.video-sample.aurora` | オーロラ | Aurora |
+| `setup.backdrop.video-sample.stars` | 星空 | Starry sky |
+| `setup.backdrop.video-sample.bokeh` | 光の粒 | Floating lights |
+| `setup.backdrop.image` | 画像ファイル | Picture file |
+| `setup.backdrop.image.help` | PNGまたはJPEGの画像です（64 MBまで）。画面からはみ出す部分は切り取られます。追加した画像は一覧に残るので、あとから選び直せます。「削除」で消えるのは選んでいる画像のプロジェクト内のコピーだけで、元のファイルは残ります。 | A PNG or JPEG picture, up to 64 MB. What does not fit the screen is cut off. Added pictures stay in the list to choose again. Remove deletes only the chosen picture's copy in the project; the original file stays. |
+| `setup.backdrop.video` | 動画ファイル | Video file |
+| `setup.backdrop.video.help` | MP4、WebM、MOVの動画です（2 GBまで）。音は出さずに繰り返し再生します。画面からはみ出す部分は切り取られます。追加した動画は一覧に残るので、あとから選び直せます。「削除」で消えるのは選んでいる動画のプロジェクト内のコピーだけで、元のファイルは残ります。 | An MP4, WebM, or MOV video, up to 2 GB. It plays over and over without sound. What does not fit the screen is cut off. Added videos stay in the list to choose again. Remove deletes only the chosen video's copy in the project; the original file stays. |
+| `setup.backdrop.choose` | 追加 | Add |
+| `setup.backdrop.remove` | 削除 | Remove |
+| `setup.backdrop.no-file` | 未選択 | None chosen |
+| `setup.backdrop.filter.image` | 画像 | Pictures |
+| `setup.backdrop.filter.video` | 動画 | Videos |
+| `setup.backdrop.problem.unreadable` | このファイルは表示できません。別のファイルを選んでください。 | This file cannot be shown. Choose another file. |
+| `setup.backdrop.problem.too-large` | ファイルが大きすぎます。画像は64 MB、動画は2 GBまでです。 | The file is too large. Pictures can be up to 64 MB, and videos up to 2 GB. |
+| `setup.backdrop.problem.storage` | ファイルを保存または読み込みできませんでした。もう一度選んでください。 | The file could not be saved or read. Choose it again. |

@@ -28,6 +28,7 @@ namespace VirtualVessel.Application.Startup
                 // missing and "Add samples" brings them back (BGM and SE detailed design 6.3).
                 new AppDataPart(AppDataPartIds.Bgm, at => new[] { AudioClipLibrary.FolderOf(In(at, DataRootDirectory.Audio), AudioClipKind.Bgm) }),
                 new AppDataPart(AppDataPartIds.SoundEffects, at => new[] { AudioClipLibrary.FolderOf(In(at, DataRootDirectory.Audio), AudioClipKind.SoundEffect) }),
+                new AppDataPart(AppDataPartIds.StreamParts, at => new[] { In(at, DataRootDirectory.StreamParts), In(at, DataRootDirectory.Transitions) }),
                 new AppDataPart(AppDataPartIds.Voices, RegisteredVoices),
                 new AppDataPart(AppDataPartIds.VoiceLabRecords, at => new[] { In(at, DataRootDirectory.VoiceLab) }),
                 new AppDataPart(AppDataPartIds.Settings, Settings),

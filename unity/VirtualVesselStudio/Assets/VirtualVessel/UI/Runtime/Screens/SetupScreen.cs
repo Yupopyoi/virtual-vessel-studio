@@ -75,8 +75,8 @@ namespace VirtualVessel.UI.Screens
         /// <param name="pageId">The page to open with: the one saved last time, or null for the first.</param>
         /// <param name="pageChanged">Called with the id of a page the user opens.</param>
         /// <param name="viewPreferences">Which way a drag turns the lighting's stage view (setup.md 15.2); null shows no choice.</param>
-        /// <param name="openLive">Opens the live screen, from the end of the quick settings (setup.md 16.7); null leaves out the button.</param>
-        public SetupScreen(ScreenServices services, VisualElement appSettings, string pageId = null, Action<string> pageChanged = null, IStageViewPreferences viewPreferences = null, Action openLive = null)
+        /// <param name="openEditor">Opens the stream screen editor, from the end of the quick settings (setup.md 16.7); null leaves out the button.</param>
+        public SetupScreen(ScreenServices services, VisualElement appSettings, string pageId = null, Action<string> pageChanged = null, IStageViewPreferences viewPreferences = null, Action openEditor = null)
         {
             services ??= new ScreenServices();
             AddToClassList(UssClass);
@@ -106,7 +106,7 @@ namespace VirtualVessel.UI.Screens
             // The game screen's device is chosen on its Card and in the quick settings, each showing the other's choice.
             ICaptureDeviceSource game = services.Captures?.Sources.FirstOrDefault(source => source.Kind == CaptureSourceKind.GameCapture) as ICaptureDeviceSource;
             CaptureDeviceChoice gameChoice = game == null ? null : new CaptureDeviceChoice(game, offersWindows: true, EmptyChoiceKey(game), GameSound(services.Audio));
-            FillQuick(_pages[QuickPage], services, avatarOperations, game, gameChoice, openLive);
+            FillQuick(_pages[QuickPage], services, avatarOperations, game, gameChoice, openEditor);
             FillVideo(_pages[VideoPage], services, gameChoice);
             FillAudio(_pages[AudioPage], services, _pages[VideoPage].Q<GameAudioRow>() != null);
             FillRegistration(_avatarTabs[AvatarRegistrationTab], services, avatarOperations);
@@ -157,7 +157,7 @@ namespace VirtualVessel.UI.Screens
         // The steps to start streaming, each also on its own page (user's request, 2026-12-29): set from the top,
         // they are enough to stream. A service that is not there leaves its step out, and the steps after it
         // move up; its own page says why.
-        private static void FillQuick(VisualElement page, ScreenServices services, AvatarOperations avatarOperations, ICaptureDeviceSource game, CaptureDeviceChoice gameChoice, Action openLive)
+        private static void FillQuick(VisualElement page, ScreenServices services, AvatarOperations avatarOperations, ICaptureDeviceSource game, CaptureDeviceChoice gameChoice, Action openEditor)
         {
             var steps = new List<QuickStep>();
             void AddStep(VisualElement card, QuickStep step)
@@ -220,7 +220,7 @@ namespace VirtualVessel.UI.Screens
                 AddStep(rendering, new QuickStep(rendering.Card, null, QuickStepNeed.Optional));
             }
 
-            page.Add(new QuickReadyCard(steps, openLive));
+            page.Add(new QuickReadyCard(steps, openEditor));
         }
 
         // The game audio follows the game screen's device chosen, where the audio has it.
@@ -287,7 +287,8 @@ namespace VirtualVessel.UI.Screens
             }
         }
 
-        // The stage the avatar stands on (user's request, 2026-12-29): its lighting now, and the stages to come.
+        // The stage the avatar stands on (user's request, 2026-12-29): its lighting now, and the stages to come. The backdrop
+        // is changed on the stream screen editor, looking at the stream (user's request, 2026-12-30).
         private static void FillStage(VisualElement page, ScreenServices services, IStageViewPreferences viewPreferences)
         {
             AddOr(page, services.Lighting != null, () => new LightingCard(services.Lighting, services.StreamPreview, services.StageView, viewPreferences), LightingStrings.Unavailable);
@@ -320,7 +321,7 @@ namespace VirtualVessel.UI.Screens
             // First: it sets the size of what the recording and streaming Cards below send (setup.md 18).
             if (services.VideoQuality != null)
             {
-                page.Add(new RenderingCard(services.VideoQuality));
+                page.Add(new RenderingCard(services.VideoQuality, services.VideoFormat));
             }
 
             AddOr(page, services.Recording != null, () => new RecordingCard(services.Recording, services.FileDialog, services.Explorer), RecordingCardStrings.Unavailable);

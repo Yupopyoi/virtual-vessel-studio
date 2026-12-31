@@ -108,6 +108,7 @@ public interface IStreamOutput
 public interface IAvatarCamera
 {
     void SetFraming(AvatarFraming? framing);      // アバターの写し方（7.6）。nullでMain Cameraに合わせる
+    void SetShown(bool shown);                    // 配信の映像にアバターを描くか（Stage詳細設計7.6）。既定は描く
 }
 
 public interface IStreamScreenLayer
@@ -115,6 +116,7 @@ public interface IStreamScreenLayer
     // 子のlocalPositionで、x：左0〜右1、y：上0〜下1が配信画面になる。zが小さいほど手前に描く。
     Transform Root { get; }
     int Layer { get; }                            // 子のGameObjectに設定するUnityの層
+    void SetAvatarDepth(float? z);                // アバターが立つ奥行き。zがこれより小さい子はアバターの前、ほかは後ろ。nullは全部後ろ（既定）
 }
 
 public readonly struct VideoSize
@@ -124,8 +126,8 @@ public readonly struct VideoSize
 }
 ```
 
-- `IStreamScreenLayer.Root`の子に置いた物は、Screen Cameraだけが描く。置く物の`layer`は`Layer`にする。
-- 平面の映像の層は、舞台の上、アバターの下に描く（7.2）。
+- `IStreamScreenLayer.Root`の子に置いた物は、2つのScreen Cameraだけが描く。置く物の`layer`は`Layer`にする。
+- 平面の映像の層は、舞台の上に、アバターの後ろと前に分けて描く（7.2）。
 - Avatarは、アバターの全部の部分に`AvatarLayer`を設定する。Avatar Cameraだけが描くようにするため。CompositionがAvatarへ渡す（Avatar詳細設計3章）。
 - `Camera`は、ステージビューが配信のカメラの印を描くために読む（Stage詳細設計7.4.6）。読むだけで、Main Cameraを動かす窓口ではない。アバターの枠で写すときのAvatar Cameraの位置（7.6）は含まない。
 
@@ -196,11 +198,14 @@ UniversalRenderPipelineのCamera Stackで、層ごとに描く。
 | 順 | カメラ | 種類 | 描く物 | 消去 |
 |---|---|---|---|---|
 | 1 | Main Camera | Base、透視投影 | 舞台（下の2つの層以外） | 背景色 |
-| 2 | Screen Camera | Overlay、正射影 | 平面の映像の層（`StreamScreens`） | なし |
+| 2 | Screen Camera | Overlay、正射影 | 平面の映像の層（`StreamScreens`）のうち、アバターより後ろ | なし |
 | 3 | Avatar Camera | Overlay、Main Cameraと同じ位置と画角。アバターの枠があればその写し方（7.6） | アバターの層（`Avatar`） | 深度だけ |
+| 4 | Front Screen Camera | Overlay、正射影。アバターの前に映像があるときだけ動かす | 平面の映像の層のうち、アバターより前 | 深度だけ |
 
-- 平面の映像はアバターの後ろに出す（利用者の決定、2026-10-17）。映像ごとに前後を選ぶ機能は後で足せるよう、層の順は表で管理する。
-- Screen CameraはMain Cameraの子にしない。正射影で原点に置き、配信画面の範囲だけを描く。Main Cameraが動いても平面の映像は動かない。
+- アバターは、平面の映像の重なり順の中に1つとして入る（利用者の報告、2026-12-30：重なり順の一覧でアバターだけ動かせなかった）。それまでは、平面の映像は全部アバターの後ろに出していた（利用者の決定、2026-10-17）。
+- 2つのScreen Cameraは同じ層を見て、描く距離の範囲だけを分ける：1つはアバターの奥行きから奥、もう1つはそこから手前（`ScreenLayerMath.Split`、純粋関数）。映像は奥行き（z）を変えるだけで前後が入れ替わり、Unityの層は1つで足りる。
+- アバターの前に映像がないとき、Front Screen Cameraは止める。URPは止めたOverlayのカメラをStackから外すので、描く量は前と同じである。
+- 2つのScreen CameraはMain Cameraの子にしない。正射影で原点に置き、配信画面の範囲だけを描く。Main Cameraが動いても平面の映像は動かない。
 - Unityの層`StreamScreens`と`Avatar`をProject設定に追加する。Main Cameraはどちらも描かない。
 - Avatar CameraはMain Cameraの子とし、舞台のカメラと同じ所からアバターを見る。画角と描く距離の範囲は毎FrameMain Cameraに合わせる。URPのOverlayのカメラは既定で深度を消去する（この設定はCodeからは読み取り専用）。そのため、舞台の深度がアバターを隠すことはない。
 - Main CameraがStream Render Targetへ描くため、アプリのウィンドウへ描くカメラがなくなる。ウィンドウに描くカメラがないと、その上に描くUIが表示されない。そのため、何も描かずに消去だけするWindow Camera（描く層なし、黒で消去）を置く。
@@ -238,7 +243,7 @@ UniversalRenderPipelineのCamera Stackで、層ごとに描く。
 
 1. `ApplicationBootstrap`がPersistent SceneのMain CameraをCompositionへ渡す。
 2. `VideoService.InitializeAsync`：Stream Render Targetを作り、Main Cameraの`targetTexture`に設定する。描く層から`StreamScreens`を外し、背景色で消去する。
-3. Screen Cameraを作り、Main CameraのCamera Stackへ加える。
+3. 2つのScreen CameraとAvatar Cameraを作り、Main CameraのCamera Stackへ加える。
 4. `StageService`（Stage詳細設計）が`IStreamScreenLayer.Root`の下へ平面の映像を置く。
 5. UIの`StreamPreview`が`StreamPreviewSource.Video`を表示する。配信と同じTextureなので、見えている物がそのまま配信される。
 
@@ -253,7 +258,7 @@ UniversalRenderPipelineのCamera Stackで、層ごとに描く。
 
 ## 10. 設定
 
-6.1の`VideoSettings`を`VideoService`の生成時に渡す。解像度はStreaming Profileから取る（録画詳細設計10章）。変更の画面は後続で決める。描画の品質（6.3）は、`VideoService`の前に設定フォルダーから読み、解像度と`QualityLevel`を決める。
+6.1の`VideoSettings`を`VideoService`の生成時に渡す。解像度はStreaming Profileから取る（録画詳細設計10章）。設定画面の描画のCardで、一覧から解像度（1280×720、1600×900、1920×1080、2560×1440）とフレームレート（30、60 fps）を選ぶ（`VideoFormats`、利用者の決定、2026-12-30）。Profileを書くのは録画のサービスなので、`RecordingService`が`IVideoFormat`として保存し、次の起動から反映する。今の起動の録画と配信は、起動時の値のまま。描画の品質（6.3）は、`VideoService`の前に設定フォルダーから読み、解像度と`QualityLevel`を決める。
 
 ---
 
@@ -315,6 +320,7 @@ Assets/VirtualVessel/Video/
 ├─ Runtime/                         VirtualVessel.Video
 │  ├─ IStreamOutput.cs              IStreamOutput, IStreamScreenLayer, VideoSize
 │  ├─ VideoSettings.cs
+│  ├─ VideoFormat.cs                VideoFormat, VideoFormats, IVideoFormat
 │  ├─ VideoQuality.cs               VideoQualityLevel, VideoQualitySettings, VideoQuality, IVideoQuality, VideoQualityChoice
 │  ├─ VideoService.cs
 │  ├─ Recording/                    録画（録画詳細設計16章）

@@ -65,8 +65,12 @@ namespace VirtualVessel.Application.Startup
             {
                 StreamPreview = built.Video?.Preview,
                 VideoQuality = built.VideoQuality,
+                VideoFormat = built.Recording,
                 FrameSources = built.Stage?.Screens,
                 AvatarFrame = built.Stage?.AvatarFrameSource,
+                StreamParts = built.Stage?.Parts,
+                Scenes = built.Stage?.Scenes,
+                Transitions = built.Stage?.Transitions,
                 Captures = built.Capture,
                 Audio = built.Audio,
                 Voice = built.Voice,
@@ -94,6 +98,7 @@ namespace VirtualVessel.Application.Startup
                 Lighting = built.Stage,
                 StageView = built.Stage?.View,
                 Storage = new AppStorage(context.ConfigDirectory, context.DataRoot, AppDataParts.Create(null), () => ResetKeeps(voiceLab), () => context.UiRoot?.QuitWithoutAsking()),
+                Backdrop = built.Stage?.Backdrop,
             };
         }
 

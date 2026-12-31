@@ -104,7 +104,27 @@ namespace VirtualVessel.Stage.Tests
             Assert.That(Green(ReadBack((RenderTexture)_video.Video.Value)), Is.Zero, "The stream does not.");
         }
 
-        private static Color32[] ReadBack(RenderTexture texture)
+        [UnityTest]
+        public IEnumerator EachMovingBackdrop_IsDrawnOnTheStream_AndMoves()
+        {
+            yield return null;
+            Color32[] still = ReadBack((RenderTexture)_video.Video.Value);
+            foreach (string id in BackdropRules.VideoSampleIds)
+            {
+                Assert.That(_stage.Backdrop.UseSample(BackdropKind.VideoSample, id).Ok, Is.True, id);
+                yield return null;
+                Color32[] first = ReadBack((RenderTexture)_video.Video.Value);
+                yield return new WaitForSeconds(1.5f);
+                Color32[] later = ReadBack((RenderTexture)_video.Video.Value);
+
+                // The left half: the right half is the blue video.
+                int Changed(Color32[] a, Color32[] b) => Enumerable.Range(0, a.Length).Count(i => i % 64 < 30 && (a[i].r != b[i].r || a[i].g != b[i].g || a[i].b != b[i].b));
+                Assert.That(Changed(still, first), Is.GreaterThan(0), $"{id}: not the default picture.");
+                Assert.That(Changed(first, later), Is.GreaterThan(0), $"{id}: it moves.");
+            }
+        }
+
+        internal static Color32[] ReadBack(RenderTexture texture)
         {
             RenderTexture active = RenderTexture.active;
             var read = new Texture2D(texture.width, texture.height, TextureFormat.RGBA32, false);

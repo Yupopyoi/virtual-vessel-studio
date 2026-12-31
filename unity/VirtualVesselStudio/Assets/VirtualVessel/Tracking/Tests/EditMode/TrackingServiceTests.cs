@@ -58,6 +58,8 @@ namespace VirtualVessel.Tracking.Tests
         {
             Assert.That(TrackingOptions.Available(BodyRange.FullBody), Is.EqualTo(BodyRange.UpperBody));
             Assert.That(TrackingOptions.Available(BodyRange.UpperBody), Is.EqualTo(BodyRange.UpperBody));
+            Assert.That(TrackingOptions.Available(BodyRange.FaceAndTorso), Is.EqualTo(BodyRange.FaceAndTorso));
+            Assert.That(TrackingOptions.Available((BodyRange)99), Is.EqualTo(BodyRange.UpperBody), "A range of a later version.");
         }
     }
 
@@ -164,6 +166,37 @@ namespace VirtualVessel.Tracking.Tests
         }
 
         [Test]
+        public void WithTheFaceAndTorso_TheArmsAreNotSeen_AndTheHandsAreOff_ButTheirChoiceAndRecordingsAreKept()
+        {
+            _service = Create();
+            _service.SetOptions(_service.Options.Value.WithBodyRange(BodyRange.FaceAndTorso));
+            var recorded = new List<float>();
+            _service.Observed += frame => recorded.Add(frame.Body.JointConfidence[(int)BodyJoint.RightWrist]);
+            _service.Start();
+            for (int i = 0; i < 20; i++)
+            {
+                Frame();
+            }
+
+            BodyPose body = _service.Current.Body;
+            Assert.That(body.IsUsable, Is.True);
+            Assert.That(body.IsSeen(BodyJoint.RightShoulder), Is.True);
+            Assert.That(body.IsArmSeen(BodyJoint.RightShoulder, BodyJoint.RightElbow, BodyJoint.RightWrist), Is.False);
+            Assert.That(body.IsArmSeen(BodyJoint.LeftShoulder, BodyJoint.LeftElbow, BodyJoint.LeftWrist), Is.False);
+            Assert.That(_service.Options.Value.ActiveRegions, Is.EqualTo(TrackingRegions.Face | TrackingRegions.Body), "No inference for the hands.");
+            Assert.That(_service.Options.Value.Regions, Is.EqualTo(TrackingRegions.All), "The hands come back with the arms.");
+            Assert.That(recorded, Has.All.GreaterThanOrEqualTo(BodyPose.MinVisibility), "What the provider observed, for recordings.");
+
+            _service.SetOptions(_service.Options.Value.WithBodyRange(BodyRange.UpperBody));
+            for (int i = 0; i < 20; i++)
+            {
+                Frame();
+            }
+
+            Assert.That(_service.Current.Body.IsArmSeen(BodyJoint.RightShoulder, BodyJoint.RightElbow, BodyJoint.RightWrist), Is.True);
+        }
+
+        [Test]
         public void ADisabledPart_IsReportedDisabled()
         {
             _service = Create();
@@ -232,6 +265,7 @@ namespace VirtualVessel.Tracking.Tests
                 .WithSmoothing(3)
                 .WithMirror(false)
                 .WithBodyDepth(BodyDepth.Flat)
+                .WithBodyRange(BodyRange.FaceAndTorso)
                 .WithRegions(TrackingRegions.Face | TrackingRegions.Body)
                 .WithPoseModel(PoseModel.Lite));
             _service.Start();
@@ -246,6 +280,7 @@ namespace VirtualVessel.Tracking.Tests
             Assert.That(saved.Mirror, Is.False);
             Assert.That(saved.BodyDepth, Is.EqualTo(BodyDepth.Flat));
             Assert.That(saved.PoseModel, Is.EqualTo(PoseModel.Lite));
+            Assert.That(saved.GetOptions().BodyRange, Is.EqualTo(BodyRange.FaceAndTorso));
 
             _camera = new FakeCamera();
             _service = Create(saved);

@@ -11,7 +11,7 @@ namespace VirtualVessel.Core.Geometry
     /// </remarks>
     public readonly struct FrameLayout : IEquatable<FrameLayout>
     {
-        public FrameLayout(NormalizedRect placement, NormalizedRect crop, bool flipHorizontal = false, bool locked = false, bool allowOutside = false, int order = 0)
+        public FrameLayout(NormalizedRect placement, NormalizedRect crop, bool flipHorizontal = false, bool locked = false, bool allowOutside = false, int order = 0, bool hidden = false)
         {
             Placement = placement;
             Crop = crop;
@@ -19,6 +19,7 @@ namespace VirtualVessel.Core.Geometry
             Locked = locked;
             AllowOutside = allowOutside;
             Order = order;
+            Hidden = hidden;
         }
 
         /// <summary>Position and size on the stream screen, which is 0 to 1 on each axis.</summary>
@@ -38,6 +39,9 @@ namespace VirtualVessel.Core.Geometry
         /// <summary>Stacking order; larger values are in front.</summary>
         public int Order { get; }
 
+        /// <summary>When true, the user keeps it off the stream; its place is kept for when it is shown again.</summary>
+        public bool Hidden { get; }
+
         public static FrameLayout Create(NormalizedRect placement)
         {
             return new FrameLayout(placement, NormalizedRect.Full);
@@ -45,32 +49,37 @@ namespace VirtualVessel.Core.Geometry
 
         public FrameLayout WithPlacement(NormalizedRect placement)
         {
-            return new FrameLayout(placement, Crop, FlipHorizontal, Locked, AllowOutside, Order);
+            return new FrameLayout(placement, Crop, FlipHorizontal, Locked, AllowOutside, Order, Hidden);
         }
 
         public FrameLayout WithCrop(NormalizedRect crop)
         {
-            return new FrameLayout(Placement, crop, FlipHorizontal, Locked, AllowOutside, Order);
+            return new FrameLayout(Placement, crop, FlipHorizontal, Locked, AllowOutside, Order, Hidden);
         }
 
         public FrameLayout WithFlipHorizontal(bool flipHorizontal)
         {
-            return new FrameLayout(Placement, Crop, flipHorizontal, Locked, AllowOutside, Order);
+            return new FrameLayout(Placement, Crop, flipHorizontal, Locked, AllowOutside, Order, Hidden);
         }
 
         public FrameLayout WithLocked(bool locked)
         {
-            return new FrameLayout(Placement, Crop, FlipHorizontal, locked, AllowOutside, Order);
+            return new FrameLayout(Placement, Crop, FlipHorizontal, locked, AllowOutside, Order, Hidden);
         }
 
         public FrameLayout WithAllowOutside(bool allowOutside)
         {
-            return new FrameLayout(Placement, Crop, FlipHorizontal, Locked, allowOutside, Order);
+            return new FrameLayout(Placement, Crop, FlipHorizontal, Locked, allowOutside, Order, Hidden);
         }
 
         public FrameLayout WithOrder(int order)
         {
-            return new FrameLayout(Placement, Crop, FlipHorizontal, Locked, AllowOutside, order);
+            return new FrameLayout(Placement, Crop, FlipHorizontal, Locked, AllowOutside, order, Hidden);
+        }
+
+        public FrameLayout WithHidden(bool hidden)
+        {
+            return new FrameLayout(Placement, Crop, FlipHorizontal, Locked, AllowOutside, Order, hidden);
         }
 
         public bool Equals(FrameLayout other)
@@ -80,7 +89,8 @@ namespace VirtualVessel.Core.Geometry
                 && FlipHorizontal == other.FlipHorizontal
                 && Locked == other.Locked
                 && AllowOutside == other.AllowOutside
-                && Order == other.Order;
+                && Order == other.Order
+                && Hidden == other.Hidden;
         }
 
         public override bool Equals(object obj)
@@ -98,6 +108,7 @@ namespace VirtualVessel.Core.Geometry
                 hash = (hash * 397) ^ (Locked ? 2 : 0);
                 hash = (hash * 397) ^ (AllowOutside ? 4 : 0);
                 hash = (hash * 397) ^ Order;
+                hash = (hash * 397) ^ (Hidden ? 8 : 0);
                 return hash;
             }
         }

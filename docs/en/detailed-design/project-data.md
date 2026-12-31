@@ -70,7 +70,10 @@ DataRoot/
 │  └─ <ProjectId>/
 │     ├─ project.json       the project (below)
 │     ├─ avatar-settings.json   the avatar in use and the face tuning (Avatar detailed design 10)
-│     └─ stage-settings.json    the stream screen's layout and the light (Stage detailed design 6.3)
+│     ├─ stage-settings.json    the stream screen's layout, the lights, and the backdrop (Stage detailed design 6.3)
+│     ├─ stream-parts.json      the stream parts (stream parts detailed design 4)
+│     ├─ PartPictures/          copies of the picture parts' files (stream parts detailed design 3.3)
+│     └─ Backdrops/             copies of the pictures and videos chosen for the backdrop (Stage detailed design 7.5)
 └─ Profiles/
    ├─ Tracking/<ProfileId>.json   the tracking settings (Tracking detailed design 10)
    └─ Capture/<ProfileId>.json    the capture settings (Capture detailed design 10)
@@ -109,6 +112,7 @@ The settings screen's danger zone (UI `setup.md` 19) deletes the logs and resets
   | `motions` | Data Root `Motions` | The built-in motions' state is inside, so they are added again |
   | `bgm` | The BGM folder of Data Root `Audio` (`AudioClipLibrary.FolderOf`). The samples' record (`Audio/built-in-audio.json`) stays: its registrations are gone, so the samples count as missing and "Add samples" brings them back (BGM and SE detailed design 6.3) | |
   | `sound-effects` | The sound effects folder of Data Root `Audio`, the same way | |
+  | `stream-parts` | Data Root `StreamParts` (the registered stream parts, stream parts detailed design 3.6) and `Transitions` (the registered transitions, Stage detailed design 7.8; the fade is used where one was chosen). Parts shown on the stream screen are in the project (`settings`) and are registered again at the next start | |
   | `voices` | Only the `voice-*` folders of Data Root `VoiceModels` (`VoiceModelStore.IdPrefix`). The shared models Voice Lab's activation placed (`Shared`) and the developer's prototypes stay: conversion needs the former while the environment stays | |
   | `voice-lab-records` | Data Root `VoiceLab` | |
   | `settings` | The files and folders of Config, but those to keep, and Data Root `Profiles` and `Projects`. `bootstrap.json` stays, so a Data Root the user moved stays known | |

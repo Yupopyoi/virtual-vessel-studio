@@ -36,12 +36,12 @@ namespace VirtualVessel.UI.Tests
             screen.Add(layers);
             layers.Add(layer);
 
-            Assert.That(Screens.LiveScreen.ClearsSelection(screen, canvas, layers), Is.True, "The screen's background, or around it.");
-            Assert.That(Screens.LiveScreen.ClearsSelection(text, canvas, layers), Is.True, "Text on a Card.");
-            Assert.That(Screens.LiveScreen.ClearsSelection(buttonText, canvas, layers), Is.False, "A control keeps it.");
-            Assert.That(Screens.LiveScreen.ClearsSelection(canvas, canvas, layers), Is.False, "The canvas decides by what is under the press.");
-            Assert.That(Screens.LiveScreen.ClearsSelection(layer, canvas, layers), Is.False, "The layer list selects.");
-            Assert.That(Screens.LiveScreen.ClearsSelection(null, canvas, layers), Is.False);
+            Assert.That(Screens.StreamPlacement.ClearsSelection(screen, canvas, layers), Is.True, "The screen's background, or around it.");
+            Assert.That(Screens.StreamPlacement.ClearsSelection(text, canvas, layers), Is.True, "Text on a Card.");
+            Assert.That(Screens.StreamPlacement.ClearsSelection(buttonText, canvas, layers), Is.False, "A control keeps it.");
+            Assert.That(Screens.StreamPlacement.ClearsSelection(canvas, canvas, layers), Is.False, "The canvas decides by what is under the press.");
+            Assert.That(Screens.StreamPlacement.ClearsSelection(layer, canvas, layers), Is.False, "The layer list selects.");
+            Assert.That(Screens.StreamPlacement.ClearsSelection(null, canvas, layers), Is.False);
         }
 
         [Test]
@@ -189,6 +189,11 @@ namespace VirtualVessel.UI.Tests
             Assert.That(FrameCommands.MoveTo(layouts, 2, 1), Is.EqualTo(new[] { 0, 2, 1 }));
             Assert.That(FrameCommands.MoveTo(layouts, 1, 1), Is.EqualTo(new[] { 0, 1, 2 }), "Already there: unchanged.");
             Assert.That(FrameCommands.MoveTo(layouts, 2, 9), Is.EqualTo(new[] { 1, 2, 0 }), "Past the end: clamped to the back.");
+
+            var inUse = new[] { true, false, true };
+            Assert.That(FrameCommands.MoveTo(layouts, 0, 0, inUse), Is.EqualTo(new[] { 2, 1, 0 }), "What is not in use keeps its place and is not counted.");
+            Assert.That(FrameCommands.Restack(layouts, 0, StackMove.Forward, inUse), Is.EqualTo(new[] { 2, 1, 0 }), "One step passes the next one in the list.");
+            Assert.That(FrameCommands.Restack(layouts, 2, StackMove.Forward, inUse), Is.EqualTo(new[] { 0, 1, 2 }));
         }
 
         [Test]
@@ -212,9 +217,10 @@ namespace VirtualVessel.UI.Tests
             Assert.That(LayerListMath.NextVisible(visible, 2, 1), Is.EqualTo(-1));
             Assert.That(LayerListMath.NextVisible(visible, -1, 1), Is.EqualTo(0));
             Assert.That(LayerListMath.NextVisible(visible, -1, -1), Is.EqualTo(2));
-            Assert.That(LayerListMath.StateKey(false, true), Is.EqualTo(FrameStrings.Hidden));
-            Assert.That(LayerListMath.StateKey(true, true), Is.EqualTo(FrameStrings.Locked));
-            Assert.That(LayerListMath.StateKey(true, false), Is.Null);
+            Assert.That(LayerListMath.StateKey(false, true, true), Is.EqualTo(FrameStrings.Hidden));
+            Assert.That(LayerListMath.StateKey(false, false, true), Is.EqualTo(FrameStrings.NoVideo), "Not hidden by the user: nothing to show.");
+            Assert.That(LayerListMath.StateKey(true, false, true), Is.EqualTo(FrameStrings.Locked));
+            Assert.That(LayerListMath.StateKey(true, false, false), Is.Null);
         }
 
         [Test]

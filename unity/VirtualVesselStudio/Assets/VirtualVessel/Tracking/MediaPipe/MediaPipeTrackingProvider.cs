@@ -118,7 +118,7 @@ namespace VirtualVessel.Tracking.MediaPipe
         public void SetOptions(TrackingOptions options)
         {
             // All tasks run once started; a disabled one is simply not given images.
-            _regions = options.Regions;
+            _regions = options.ActiveRegions;
         }
 
         public void Tick()

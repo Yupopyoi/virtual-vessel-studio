@@ -469,43 +469,43 @@ namespace VirtualVessel.UI.Tests
         {
             LightingCard card = ShowLighting();
             yield return null;
-            Assert.That(card.CodeField.enabledSelf, Is.False, "Only for a custom color.");
-            Assert.That(card.CodeField.value, Is.EqualTo(StageLightColors.ToCode(StageLightColors.ColorOf(StageLight.Default))), "A named color's code can be read.");
+            Assert.That(card.CustomColor.CodeField.enabledSelf, Is.False, "Only for a custom color.");
+            Assert.That(card.CustomColor.CodeField.value, Is.EqualTo(StageLightColors.ToCode(StageLightColors.ColorOf(StageLight.Default))), "A named color's code can be read.");
 
             card.ColorChoice.value = StageLightColors.Pink;
             card.ColorChoice.value = StageLightColors.Custom;
             Assert.That(_lighting.Lighting.Value.Lights[0].ColorId, Is.EqualTo(StageLightColors.ToCode(StageLightColors.ColorOf(StageLight.Default.WithColor(StageLightColors.Pink)))), "Starts from the color it had.");
-            Assert.That(card.CodeField.enabledSelf, Is.True);
+            Assert.That(card.CustomColor.CodeField.enabledSelf, Is.True);
             Assert.That(card.Temperature.enabledSelf, Is.False);
 
-            card.CodeField.value = "#nope";
-            PressEnter(card.CodeField);
+            card.CustomColor.CodeField.value = "#nope";
+            PressEnter(card.CustomColor.CodeField);
 
             yield return null;
-            Assert.That(card.CodeField.ErrorKey, Is.EqualTo(LightingStrings.CodeInvalid));
-            card.CodeField.value = "#00ff80";
-            PressEnter(card.CodeField);
+            Assert.That(card.CustomColor.CodeField.ErrorKey, Is.EqualTo(ColorInputStrings.CodeInvalid));
+            card.CustomColor.CodeField.value = "#00ff80";
+            PressEnter(card.CustomColor.CodeField);
 
             yield return null;
-            Assert.That(card.CodeField.ErrorKey, Is.Null);
+            Assert.That(card.CustomColor.CodeField.ErrorKey, Is.Null);
             Assert.That(_lighting.Lighting.Value.Lights[0].ColorId, Is.EqualTo("#00FF80"));
-            Assert.That(card.GreenSlider.value, Is.EqualTo(255f));
+            Assert.That(card.CustomColor.SecondSlider.value, Is.EqualTo(255f));
 
-            card.RedSlider.value = 16f;
+            card.CustomColor.FirstSlider.value = 16f;
             Assert.That(_lighting.Lighting.Value.Lights[0].ColorId, Is.EqualTo("#10FF80"));
-            Assert.That(LightingCard.WithChannel(new Color(1f, 0f, 0f), 2, 255), Is.EqualTo("#FF00FF"));
+            Assert.That(ColorInput.WithChannel(new Color(1f, 0f, 0f), 2, 255), Is.EqualTo("#FF00FF"));
 
             // The same sliders as hue, saturation, and value.
-            card.ChannelMode.value = "hsv";
-            Assert.That(card.RedSlider.LabelKey, Is.EqualTo(LightingStrings.Hue));
-            Assert.That(card.RedSlider.HighValue, Is.EqualTo(360f));
-            card.CodeField.value = "#FF0000";
-            PressEnter(card.CodeField);
-            Assert.That(card.BlueSlider.value, Is.EqualTo(100f), "Full value.");
-            card.RedSlider.value = 120f;
+            card.CustomColor.ChannelMode.value = "hsv";
+            Assert.That(card.CustomColor.FirstSlider.LabelKey, Is.EqualTo(ColorInputStrings.Hue));
+            Assert.That(card.CustomColor.FirstSlider.HighValue, Is.EqualTo(360f));
+            card.CustomColor.CodeField.value = "#FF0000";
+            PressEnter(card.CustomColor.CodeField);
+            Assert.That(card.CustomColor.ThirdSlider.value, Is.EqualTo(100f), "Full value.");
+            card.CustomColor.FirstSlider.value = 120f;
             Assert.That(_lighting.Lighting.Value.Lights[0].ColorId, Is.EqualTo("#00FF00"), "Hue 120° is green.");
-            Assert.That(LightingCard.WithHsvChannel(new Color(1f, 0f, 0f), 1, 0f), Is.EqualTo("#FFFFFF"), "No saturation is white.");
-            Assert.That(LightingCard.ToHsv(new Color(0f, 0f, 1f)), Is.EqualTo(new Vector3(240f, 100f, 100f)));
+            Assert.That(ColorInput.WithHsvChannel(new Color(1f, 0f, 0f), 1, 0f), Is.EqualTo("#FFFFFF"), "No saturation is white.");
+            Assert.That(ColorInput.ToHsv(new Color(0f, 0f, 1f)), Is.EqualTo(new Vector3(240f, 100f, 100f)));
         }
 
         private static void PressEnter(VisualElement target)

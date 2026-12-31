@@ -22,12 +22,13 @@ namespace VirtualVessel.UI.Frames
             return FrameCanvasMath.HandleAt(_selected.Shown.Placement, p.x, p.y, size.x, size.y, HandleRadius);
         }
 
-        private MediaFrame FrameUnder(Vector2 panelPosition)
+        private MediaFrame FrameUnder(Vector2 panelPosition, bool forMenu)
         {
             Vector2 p = StreamPixels(panelPosition);
             Vector2 size = StreamSize();
             List<MediaFrame> visible = VisibleFrames();
-            int index = FrameCanvasMath.FrameAt(visible.ConvertAll(f => f.Shown), p.x / size.x, p.y / size.y);
+            List<FrameLayout> layouts = visible.ConvertAll(f => f.Shown);
+            int index = forMenu ? FrameCanvasMath.FrameAt(layouts, p.x / size.x, p.y / size.y) : FrameCanvasMath.PressedFrameAt(layouts, p.x / size.x, p.y / size.y);
             return index < 0 ? null : visible[index];
         }
 
@@ -35,7 +36,8 @@ namespace VirtualVessel.UI.Frames
         /// The frame a press acts on. In crop mode the frame being cropped wins over frames in front of
         /// it; <paramref name="onVideo"/> tells a press on its faint whole video, outside the window.
         /// </summary>
-        private MediaFrame PressTarget(Vector2 panelPosition, out bool onVideo)
+        /// <param name="forMenu">The menu opens for the frontmost frame even when it is locked, so that it can be unlocked.</param>
+        private MediaFrame PressTarget(Vector2 panelPosition, out bool onVideo, bool forMenu = false)
         {
             onVideo = false;
             if (_cropMode && _selected != null)
@@ -50,7 +52,7 @@ namespace VirtualVessel.UI.Frames
                 }
             }
 
-            return FrameUnder(panelPosition);
+            return FrameUnder(panelPosition, forMenu);
         }
 
         // ------------------------------------------------------------------ Pointer
@@ -65,8 +67,13 @@ namespace VirtualVessel.UI.Frames
             }
 
             Focus();
+            if (_editingLocked)
+            {
+                return;
+            }
+
             CommitBursts();
-            MediaFrame hit = PressTarget(evt.position, out bool onVideo);
+            MediaFrame hit = PressTarget(evt.position, out bool onVideo, forMenu: evt.button == 1);
             if (evt.button == 1)
             {
                 if (hit != null)
@@ -177,7 +184,7 @@ namespace VirtualVessel.UI.Frames
                     hit = onVideo ? null : hit;
                 }
 
-                CursorService.Set(FrameCanvasMath.CursorFor(handle, hit != null, hit != null && hit.Shown.Locked));
+                CursorService.Set(FrameCanvasMath.CursorFor(handle, hit != null, hit != null && (hit.Shown.Locked || _editingLocked)));
                 return;
             }
 
@@ -200,7 +207,7 @@ namespace VirtualVessel.UI.Frames
                     SnapLines snap = snapOff ? SnapLines.None : FrameEditMath.CreateSnapLines(OtherPlacements(_gesture.Frame), SnapDistance / size.x, SnapDistance / size.y);
                     FrameEditResult result = _gesture.Kind == GestureKind.Move
                         ? FrameEditMath.MoveWithSnap(s.Placement, dx, dy, s.AllowOutside, snap)
-                        : FrameEditMath.Resize(s.Placement, _gesture.Handle, dx, dy, new ResizeOptions(keepAspect: !evt.shiftKey, fromCenter: evt.altKey), OutputSize, s.AllowOutside, snap);
+                        : FrameEditMath.Resize(s.Placement, _gesture.Handle, dx, dy, new ResizeOptions(keepAspect: FrameCanvasMath.KeepsAspect(_gesture.Handle, _gesture.Frame.Source.KeepsShape, evt.shiftKey), fromCenter: evt.altKey), OutputSize, s.AllowOutside, snap);
                     next = s.WithPlacement(result.Rect);
                     guideX = result.GuideX;
                     guideY = result.GuideY;
@@ -274,7 +281,8 @@ namespace VirtualVessel.UI.Frames
 
         private void OnWheel(WheelEvent evt)
         {
-            if (evt.target != this)
+            // Locked, the wheel scrolls the screen instead.
+            if (evt.target != this || _editingLocked)
             {
                 return;
             }

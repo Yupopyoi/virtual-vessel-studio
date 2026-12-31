@@ -105,6 +105,17 @@ namespace VirtualVessel.UI.Tests
         }
 
         [Test]
+        public void AnInterruptedRecording_SaysHowMuchIsSaved_AndWhere()
+        {
+            NoticeSpec saved = AppNoticeRules.Interrupted(new InterruptedRecording(@"C:\Videos\clip.mp4", true, TimeSpan.FromSeconds(754.6)));
+            Assert.That(saved.Body.Key, Is.EqualTo(AppNoticeRules.RecordingInterruptedBody));
+            Assert.That(saved.Body.Args.Select(a => a.Value), Is.EqualTo(new object[] { "00:12:34", @"C:\Videos\clip.mp4" }));
+
+            NoticeSpec broken = AppNoticeRules.Interrupted(new InterruptedRecording(@"C:\Videos\clip.mp4", false, TimeSpan.Zero));
+            Assert.That(broken.Body.Key, Is.EqualTo(AppNoticeRules.RecordingInterruptedUnplayableBody));
+        }
+
+        [Test]
         public void ARecording_TellsItsStartTheFileItSavedAndFailures()
         {
             Assert.That(Key(AppNoticeRules.Recording(RecordingState.Starting, RecordingState.Recording, RecordingProblem.None, null)), Is.EqualTo(AppNoticeRules.RecordingStarted));

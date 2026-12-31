@@ -13,7 +13,7 @@ namespace VirtualVessel.UI.Screens
 {
     /// <summary>
     /// Step "How it moves" of the quick settings (setup.md 16.3): tracking's camera, whether it runs, whether the
-    /// hands move, mirroring, and the camera image with the tracked points. Each is the same setting as on the
+    /// arms move and the hands too, mirroring, and the camera image with the tracked points. Each is the same setting as on the
     /// tracking Card, shown from the same service. The choice of the automatic motion is left to the tracking Card
     /// (user's request, 2026-12-29); while it moves the avatar, the step says so and offers nothing.
     /// </summary>
@@ -74,6 +74,11 @@ namespace VirtualVessel.UI.Screens
                 Track.RegisterValueChangedCallback(evt => TrackingCard.SetTracking(_tracking, _avatars, evt.newValue));
                 AddTrackingRow(card, Ui.ControlRow(TrackingStrings.Track, Track, helpKey: TrackingStrings.TrackHelp));
 
+                // Without the full body, which cannot be chosen yet: the tracking Card tells that it is coming.
+                Range = Ui.Segmented(TrackingStrings.RangeTorso, TrackingStrings.RangeUpper);
+                Range.RegisterValueChangedCallback(evt => _tracking.SetOptions(_tracking.Options.Value.WithBodyRange(TrackingCard.RangeAt(evt.newValue))));
+                AddTrackingRow(card, Ui.ControlRow(TrackingStrings.Range, Range, helpKey: TrackingStrings.RangeHelp));
+
                 Hands = new SwitchToggle();
                 Hands.RegisterValueChangedCallback(evt => _tracking.SetOptions(_tracking.Options.Value.WithRegions(WithHands(_tracking.Options.Value.Regions, evt.newValue))));
                 AddTrackingRow(card, Ui.ControlRow(QuickSettingsStrings.Hands, Hands, helpKey: QuickSettingsStrings.HandsHelp));
@@ -126,6 +131,9 @@ namespace VirtualVessel.UI.Screens
 
         /// <summary>Whether tracking runs, as <see cref="TrackingCard.Track"/>; absent without tracking.</summary>
         public SwitchToggle Track { get; }
+
+        /// <summary>How much of the body moves, as <see cref="TrackingCard.Range"/>; absent without tracking.</summary>
+        public Segmented Range { get; }
 
         /// <summary>Whether the hands are tracked, as the hands of <see cref="TrackingCard.HandsToggle"/>; absent without tracking.</summary>
         public SwitchToggle Hands { get; }
@@ -222,7 +230,9 @@ namespace VirtualVessel.UI.Screens
             if (_tracking != null)
             {
                 Track.SetValueWithoutNotify(_tracking.State.Value != TrackingState.Stopped);
-                Hands.SetValueWithoutNotify((_tracking.Options.Value.Regions & TrackingRegions.Hands) != 0);
+                Range.SetValueWithoutNotify(TrackingCard.IndexOf(_tracking.Options.Value.BodyRange));
+                Hands.SetEnabled(_tracking.Options.Value.BodyRange != BodyRange.FaceAndTorso);
+                Hands.SetValueWithoutNotify((_tracking.Options.Value.ActiveRegions & TrackingRegions.Hands) != 0);
                 Mirror.SetValueWithoutNotify(_tracking.Options.Value.Mirror);
             }
 

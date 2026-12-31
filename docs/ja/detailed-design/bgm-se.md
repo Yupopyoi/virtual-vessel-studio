@@ -48,6 +48,7 @@
 | `IBgmPlayer` | Interface | BGMの再生、停止、今の状態（`BgmStatus`：`BgmPlayState`と曲のID） |
 | `IBgmSequence` | Interface | 次に流す曲を決める。最初の版は`SingleTrack`（1曲、ループするかしないか） |
 | `ISoundEffectPlayer` | Interface | SEを鳴らす、全部止める |
+| `SoundCuePlayer` | Class（Service） | ほかのModuleが持つ音のファイルを、SEとして鳴らす（8.6） |
 | `AudioSourceRole.Music`、`SoundEffect` | Enumの値 | ミキサーの行になる音の元（Audio詳細設計4章で予定していたもの） |
 | ネイティブのBGMのデッキ | C++ | デコード用のスレッドがファイルを先読みし、リングへ書く。混ぜ合わせのスレッドがそこから読む |
 | ネイティブのSEのボイス | C++ | メモリーに置いたSEを、決まった数まで重ねて鳴らす |
@@ -237,6 +238,7 @@ StreamingAssets/Audio/BuiltIn/
 5. ほかのアプリが同じキーを持っているとWindowsが断る。断られたキーは`Refused`に入り、設定画面の行に出す（`setup.md` 14章）。キーの組み合わせを変えるたびに、断られたキーをもう一度試す。
 6. 設定画面でキーを割り当てている間は、すべてのキーの登録を外す（`Paused`）。押したキーが効果音を鳴らさず、画面に届くようにするためである。
 
+- キーの登録は、アプリの中で1つの`ShortcutGroups`が持ち、SEとシーン（Stage詳細設計7.7）が分け合う。Windowsは1つのキーを1つの登録にしか渡さないため、別々に登録すると、同じキーの片方が断られるからである。SEとシーンに同じキーを割り当てると、両方が動く。`Paused`は両方を止める。
 - RegisterHotKeyは、登録したキーが押されたことだけを知らせる。ほかのキーの入力は読まない。キーの入力を記録もしない。
 - 終了時は、スレッドがキーの登録をすべて外してから終わる。外さないと、ほかのアプリがそのキーを使えないままになる。
 
@@ -265,6 +267,18 @@ StreamingAssets/Audio/BuiltIn/
 - 音量は直線で動かす。音の大きさをそろえた同梱のBGM（6.3）では、重なる間に大きく膨らまない。
 - ネイティブのAPI：`vv_audio_bgm_set_crossfade(engine, milliseconds)`（API version 13）。次の切り替えから効く。
 - 2つ目のデッキのぶん、リング（約1.6 MB）とデコード用のスレッドが1つ増える。使っていない間、スレッドは待つだけである。
+
+### 8.6 ほかのModuleが持つ音を鳴らす
+
+シーンの切り替えの演出の動画の音（Stage詳細設計7.8）のように、ライブラリーに登録しない音のファイルを鳴らす。`SoundCuePlayer`が、ファイルのパスを受け取る。
+
+1. `Load(path)`で、メインスレッドの外でデコードし、SEと同じくメモリーに置く。`Play(path, gainDb)`は、頭からすぐ鳴らす。`Unload(path)`で手放す。頼まれた順に行う。
+2. 鳴らす先は、SEの音の元とする。SEの音量とミュートに従い、配信、録画、モニターへSEと同じように届く。SEをすべて止めると、この音も止まる。
+3. 読み込んでいない音の`Play`は、何もせず`false`を返す。
+
+- 音の元を新しく作らずにSEの音の元を使うのは、ネイティブの変更が要らず、利用者が合わせる音量が増えないためである。別の音量が必要になったら、音の元を分ける。
+- 音は、ネイティブのSEの置き場所を1つ使う。長さは、頼む側が抑える（切り替えの演出は30秒まで。48 kHzのfloatのステレオで約11 MB）。
+- `VirtualVessel.Audio`はほかのModuleを知らない。つなぐのはApplicationの`TransitionSounds`である。
 
 ## 9. Threadと非同期
 
@@ -330,8 +344,8 @@ native/audio/include/    vv_audio.h（API version 13）
 Audio/Runtime/Clips/     IAudioClipLibrary、AudioClipLibrary、AudioClipRecord、BuiltInAudioClips
 StreamingAssets/Audio/BuiltIn/  同梱のBGMとSE（6.3）
 tools/audio/             同梱の音源を作るスクリプト
-Audio/Runtime/Playback/  IBgmPlayer、BgmPlayer、IBgmSequence、SingleTrack、ISoundEffectPlayer
-UI/Runtime/Shortcuts/    KeyChord、IGlobalShortcuts、WindowsGlobalShortcuts、SoundEffectShortcuts、ShortcutButton
+Audio/Runtime/Playback/  IBgmPlayer、BgmPlayer、IBgmSequence、SingleTrack、ISoundEffectPlayer、SoundCuePlayer
+UI/Runtime/Shortcuts/    KeyChord、IGlobalShortcuts、WindowsGlobalShortcuts、ShortcutGroups、SoundEffectShortcuts、SceneShortcuts、ShortcutButton
 UI/Runtime/Commands/     PlaySoundEffectCommand
 UI/Runtime/Screens/      BGMとSEのCard（設定画面）、ライブ画面の操作
 ```
@@ -343,7 +357,7 @@ UI/Runtime/Screens/      BGMとSEのCard（設定画面）、ライブ画面の�
 1. ネイティブ：ステレオのデコード、BGMのデッキ（ループ、終わりの知らせ、フェード）、SEのボイス。完了（2026-11-17）。
 2. マネージド：音の元、ライブラリ（CRUD）、`BgmPlayer`、`SingleTrack`、`SoundEffectPlayer`。完了。BGMは、UIから各プレイヤーのメソッドを直接呼ぶ。
 3. 設定画面：ミキサーの行、BGMとSEのCard（`setup.md` 14章）。完了。
-4. ライブ画面：BGMの選択、再生、停止、音量。SEのボタン（`live.md`）。完了。
+4. ライブ画面：BGMの選択、再生、停止。SEのボタン。音量は「音声」のCard（`live.md`）。完了。
 5. 同梱のBGMとSE（6.3）。完了（2026-11-17）。
 6. SEのショートカット（8.3）。完了（2026-11-21）。
 7. ダッキング（8.4）と曲の切り替えのクロスフェード（8.5）。ライブ画面で再生中に曲を切り替えられるようにする。完了（2026-11-23）。

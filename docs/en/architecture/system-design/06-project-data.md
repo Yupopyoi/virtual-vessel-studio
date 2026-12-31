@@ -344,6 +344,17 @@ DataRoot/
 │  │  └─ motion-profile.json
 │  └─ built-in-motions.json (the IDs of built-in motions added)
 │
+├─ StreamParts/
+│  └─ saved-<Id>/        (a registered stream part)
+│     ├─ saved-part.json
+│     └─ picture-<Id>.<extension> (picture parts only)
+│
+├─ Transitions/
+│  └─ transition-<Id>/   (a registered transition)
+│     ├─ transition.json
+│     ├─ file.<extension> (the copy of the picture or video)
+│     └─ sound.wav      (videos with sound only)
+│
 ├─ VoiceLab/
 │  ├─ Samples/
 │  ├─ Designs/

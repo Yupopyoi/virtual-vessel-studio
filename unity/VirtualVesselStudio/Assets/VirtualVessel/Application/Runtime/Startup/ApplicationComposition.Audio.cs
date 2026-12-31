@@ -66,19 +66,32 @@ namespace VirtualVessel.Application.Startup
                 () => built.SoundEffects = new SoundEffectPlayer(() => built.Audio?.PlayerEngine, built.Clips, built.Log("Audio", "SoundEffects"), built.Metrics),
                 new[] { LoggingService.ServiceName, AudioService.ServiceName, BgmPlayer.ServiceName });
 
+            // Sounds other modules bring, such as a scene transition's: before Stage, so it closes after it.
+            yield return new ApplicationServiceDescriptor(
+                SoundCuePlayer.ServiceName,
+                ServiceCriticality.Optional,
+                () => built.SoundCues = new SoundCuePlayer(() => built.Audio?.PlayerEngine, built.Log("Audio", "SoundCues")),
+                new[] { LoggingService.ServiceName, AudioService.ServiceName });
+
             // Keys that play sound effects from any app, so they work while the user is in a game (BGM and SE detailed
             // design 8.3). Windows only; without it, the sound effects still play from their buttons.
-            if (UnityEngine.Application.platform == UnityEngine.RuntimePlatform.WindowsPlayer || UnityEngine.Application.platform == UnityEngine.RuntimePlatform.WindowsEditor)
+            if (HasShortcuts)
             {
+                yield return new ApplicationServiceDescriptor(
+                    ShortcutGroups.ServiceName,
+                    ServiceCriticality.Optional,
+                    () => built.Shortcuts = new ShortcutGroups(new WindowsGlobalShortcuts(built.Log("UI", "Shortcuts"))),
+                    new[] { LoggingService.ServiceName });
+
                 yield return new ApplicationServiceDescriptor(
                     SoundEffectShortcuts.ServiceName,
                     ServiceCriticality.Optional,
                     () =>
                     {
                         ILog log = built.Log("UI", "Shortcuts");
-                        return built.EffectShortcuts = new SoundEffectShortcuts(built.Clips, built.SoundEffects, new WindowsGlobalShortcuts(log), log);
+                        return built.EffectShortcuts = new SoundEffectShortcuts(built.Clips, built.SoundEffects, built.Shortcuts.Add(), log);
                     },
-                    new[] { LoggingService.ServiceName, SoundEffectPlayer.ServiceName });
+                    new[] { LoggingService.ServiceName, SoundEffectPlayer.ServiceName, ShortcutGroups.ServiceName });
             }
 
             // The BGM and SE that come with the app, added to the library in the system's language when the user asks.
