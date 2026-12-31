@@ -89,9 +89,9 @@ def edit(f0, envelope, aperiodicity, sample_rate, settings):
     out_f0 = np.where(voiced, f0 * 2.0 ** (settings.pitch / 12.0), 0.0)
     bins = envelope.shape[1]
     hz = np.linspace(0.0, sample_rate / 2.0, bins)
-    ratio = formant_ratio(settings.age)
     out_env = envelope
-    if ratio != 1.0:
+    if settings.age:
+        ratio = formant_ratio(settings.age)
         # A bin at frequency f takes the envelope from f / ratio, so the formants move up by the ratio.
         source = np.arange(bins) / ratio
         out_env = np.array([np.interp(source, np.arange(bins), frame) for frame in envelope])

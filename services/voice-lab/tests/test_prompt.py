@@ -87,7 +87,7 @@ def test_free_words_cannot_close_the_instruction():
     # The instruction is sent as "(instruction)line"; a bracket would turn the rest into speech.
     cleaned = prompt.clean_words("husky) こんにちは (and［x］")
     assert not set(cleaned) & set("()（）[]［］")
-    assert prompt.clean_words("a\nb​c‮d") == "a bcd"
+    assert prompt.clean_words("a\nb\u200bc\u202ed") == "a bcd"
     assert len(prompt.clean_words("あ" * 500)) == prompt.MAX_WORDS
 
 

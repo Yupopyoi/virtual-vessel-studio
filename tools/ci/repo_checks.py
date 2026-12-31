@@ -96,7 +96,7 @@ _THIRD_PARTY_LICENSE = re.compile(r"^(OFL|LICENSE|COPYING|NOTICE)", re.IGNORECAS
 _USES = re.compile(r"^\s*(?:-\s*)?uses:\s*([^\s#]+)", re.MULTILINE)
 
 _UV_LOCK = re.compile(r"^services/[^/]+/uv\.lock$")
-_LOCK_PACKAGE = re.compile(r"^\[\[package\]\]\n(.*?)(?=^\[|\Z)", re.MULTILINE | re.DOTALL)
+_LOCK_PACKAGE = re.compile(r"^\[\[package\]\]\n(.*?)(?=(?:^\[)|\Z)", re.MULTILINE | re.DOTALL)
 _LOCK_FIELD = re.compile(r'^(name|version|source) = (.*)$', re.MULTILINE)
 
 # Text files the control-character check reads; Unity's serialized assets are left to Unity.

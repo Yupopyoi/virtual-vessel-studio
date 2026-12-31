@@ -14,6 +14,7 @@
 
 #include <algorithm>
 #include <cwctype>
+#include <exception>
 #include <functional>
 #include <iterator>
 #include <mutex>
@@ -141,12 +142,12 @@ namespace vv::capture
             target[length] = L'\0';
         }
 
-        // The HRESULT of the exception being handled.
-        HRESULT CurrentError()
+        // The HRESULT that stands for a caught exception (std::current_exception in a handler).
+        HRESULT ErrorOf(const std::exception_ptr& exception)
         {
             try
             {
-                throw;
+                std::rethrow_exception(exception);
             }
             catch (const winrt::hresult_error& error)
             {
@@ -388,7 +389,7 @@ namespace vv::capture
             }
             catch (...)
             {
-                hr = CurrentError();
+                hr = ErrorOf(std::current_exception());
             }
 
             if (IsWindow(window))

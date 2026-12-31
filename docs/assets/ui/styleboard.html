@@ -313,7 +313,7 @@ input[type="range"]::-moz-range-thumb { width: 14px; height: 14px; border-radius
 .meter i.on.peak { background: var(--error-fill); }
 
 .field { display: grid; gap: 6px; min-width: 0; }
-.field label { font-size: 12px; color: var(--text-2); font-weight: 500; }
+.field label, .field .field-label { font-size: 12px; color: var(--text-2); font-weight: 500; }
 .input, .select {
   width: 100%; min-width: 0; background: var(--bg); border: 1px solid var(--border); border-radius: var(--radius-s);
   padding: 8px 12px; color: var(--text);
@@ -478,7 +478,7 @@ input[type="range"]::-moz-range-thumb { width: 14px; height: 14px; border-radius
   background: var(--bg); border: 1px solid var(--border); color: var(--text-2);
 }
 @media (prefers-reduced-motion: reduce) { .tooltip { transition: none; transform: none; } }
-.tip-demo { display: inline-flex; padding: 6px 10px; border-radius: var(--radius-s); border: 1px dashed var(--border); color: var(--text-2); font-size: 12px; }
+.tip-demo { display: inline-flex; font: inherit; background: none; padding: 6px 10px; border-radius: var(--radius-s); border: 1px dashed var(--border); color: var(--text-2); font-size: 12px; }
 
 /* Preview full screen */
 .fs-btn {
@@ -603,7 +603,7 @@ input[type="range"]::-moz-range-thumb { width: 14px; height: 14px; border-radius
 
         <div>
         <div class="preview" id="preview">
-          <canvas id="avatar" aria-hidden="true"></canvas>
+          <canvas id="avatar">Avatar preview</canvas>
           <span class="fs-hint" hidden data-i18n="fs.hint">Esc で全画面を終了</span>
           <button class="fs-btn" id="fs-btn" data-tip="tip.fs" aria-label="Full screen">
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" id="fs-ico"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg>
@@ -765,7 +765,7 @@ input[type="range"]::-moz-range-thumb { width: 14px; height: 14px; border-radius
         <div class="cell">
           <span class="cap" data-i18n="c.tooltip">ツールチップ</span>
           <div class="inline">
-            <span class="tip-demo" tabindex="0" data-tip="tip.demo" data-i18n="c.tipdemo">ここにカーソルを合わせる</span>
+            <button type="button" class="tip-demo" data-tip="tip.demo" data-i18n="c.tipdemo">ここにカーソルを合わせる</button>
           </div>
           <p class="note" data-i18n="c.tipnote">0.5 秒ほど止めると出ます。キーボードで選んだときも出ます。操作の説明とショートカットだけを短く書き、無効なボタンには押せない理由を出します。</p>
         </div>
@@ -833,7 +833,7 @@ input[type="range"]::-moz-range-thumb { width: 14px; height: 14px; border-radius
           <div class="notice success"><span class="bullet"></span><div><b data-i18n="c.ok">音声モデルを登録しました</b><span data-i18n="c.okd">Kirara v3 がライブ画面で選べるようになりました。</span></div></div>
           <div class="notice error"><span class="bullet"></span><div><b data-i18n="c.err">カメラが見つかりません</b><span data-i18n="c.errd">USB の接続を確認してから、もう一度お試しください。</span></div></div>
           <div class="notice info"><span class="bullet"></span><div><b data-i18n="c.prog">声を作っています</b><span data-i18n="c.progd">声を学習しています</span><div class="progress"><i></i></div></div></div>
-          <div class="field"><label data-i18n="c.progress">RVC 学習 · エポック 120 / 300</label><div class="progress"><i></i></div></div>
+          <div class="field"><span class="field-label" data-i18n="c.progress">RVC 学習 · エポック 120 / 300</span><div class="progress"><i></i></div></div>
         </div>
         <div class="cell">
           <span class="cap" data-i18n="c.dialog">確認ダイアログ</span>
