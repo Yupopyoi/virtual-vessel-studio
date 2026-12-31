@@ -131,6 +131,11 @@ namespace VirtualVessel.UI.Settings
             Change(settings => settings.DeveloperMode = enabled);
         }
 
+        public void SetVoiceLab(bool shown)
+        {
+            Change(settings => settings.VoiceLab = shown);
+        }
+
         public void SetNoticeLevel(NoticeLevel level)
         {
             Change(settings => settings.NoticeLevel = UiSettingsResolver.ToText(level));

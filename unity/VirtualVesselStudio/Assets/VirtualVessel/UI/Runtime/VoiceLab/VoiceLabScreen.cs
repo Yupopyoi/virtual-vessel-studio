@@ -74,7 +74,11 @@ namespace VirtualVessel.UI.VoiceLab
     /// </summary>
     public sealed partial class VoiceLabScreen : VisualElement, IScreen, IVoiceLabFlow
     {
+        /// <summary>Its id in the navigation.</summary>
+        public const string Id = "lab";
+
         public const string UssClass = "vv-lab";
+        public const string DevelopmentClass = UssClass + "__development";
         public const string PanelClass = UssClass + "__panel";
         public const string LeadClass = UssClass + "__lead";
         public const string ActionsClass = UssClass + "__actions";
@@ -136,6 +140,13 @@ namespace VirtualVessel.UI.VoiceLab
             bool hasLibrary = _services.VoiceLabLibrary != null;
             AddToClassList(UssClass);
 
+            // Always there, so that nobody takes it for finished (the user's request, 2026-12-31).
+            Development = new VisualElement();
+            Development.AddToClassList(DevelopmentClass);
+            Development.Add(Ui.Chip(StatusKind.Warning, VoiceLabStrings.InDevelopment));
+            Development.Add(Ui.Text(VoiceLabStrings.InDevelopmentBody, NoteClass, "vv-text-body"));
+            Add(Development);
+
             // In place of everything while a stream or a recording runs; a build in progress was stopped or kept when
             // it started (BuildGuardedStart).
             LiveLock = Ui.Card(VoiceLabStrings.LiveLockTitle);
@@ -193,6 +204,9 @@ namespace VirtualVessel.UI.VoiceLab
 
             FollowCanMake();
         }
+
+        /// <summary>Says that Voice Lab is still being developed.</summary>
+        public VisualElement Development { get; }
 
         /// <summary>Preparing Voice Lab on this PC; null without setup.</summary>
         public VoiceLabSetupView Setup { get; }

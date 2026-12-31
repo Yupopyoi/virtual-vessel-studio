@@ -497,6 +497,7 @@ The delay and the position numbers are current defaults and may change. The numb
 - When a screen implements `IScreen`, `OnShown` is called when it is shown and `OnHidden` when it is hidden. This is for work done only while visible, such as refreshing Diagnostics.
 - The open screen is saved in `lastScreen` and opens at the next start. An unknown id, or a screen that cannot show because Developer Mode is off, opens Live instead (`ScreenNavigation.Choose`, a pure function).
 - When Developer Mode is turned off while Diagnostics is open, Live opens.
+- Voice Lab shows only while "Use Voice Lab (in development)" is on in the app settings (`voiceLab`, `AppShell.SetOn`). It is still being developed and streaming does not need it, so it is off at first (the user's request, 2026-12-31). Turning it off while it is open opens Live. This only hides it: the voices made and their data stay and can be used for voice conversion, and a voice being made goes on.
 - When creating a screen fails, its area shows "This screen couldn't be shown" and an error is recorded. The other screens keep working (chapter 13).
 - Navigation items are buttons, operated with Tab and Enter. The Up and Down keys also move between items (`components.md` 3.16).
 
@@ -520,6 +521,7 @@ The delay and the position numbers are current defaults and may change. The numb
 | Background | Segmented | Dark, Light |
 | UI size | Dropdown (five or more choices) | Automatic, 100%, 110%, 125%, 150%, 175%, 200% |
 | Reduce motion | Dropdown (a long choice) | Match Windows settings, On (reduce motion), Off. "On" alone did not say what is on, so the brackets add it (user decision, 2026-11-22). The Help Hint says motion stops when Animation effects is off in Windows |
+| Use Voice Lab (in development) | Toggle | Shows the Voice Lab screen. Above Developer Mode |
 | Developer Mode | Toggle | Shows the Diagnostics screen |
 
 - A chosen value goes to `UiSettingsService`, which applies and saves it (7.9). When a setting changes elsewhere, the controls follow with `SetValueWithoutNotify`.
@@ -745,6 +747,7 @@ A development tool that writes the real UI's screens to PNG for the visual revie
   "reducedMotion": "system",
   "fontSet": "NotoSans",
   "developerMode": false,
+  "voiceLab": false,
   "lastScreen": "live",
   "lastSetupPage": "video",
   "stageViewInvertX": false,
@@ -764,6 +767,7 @@ A development tool that writes the real UI's screens to PNG for the visual revie
 | `reducedMotion` | `system` | `system`, `on`, `off` |
 | `fontSet` | `NotoSans` | |
 | `developerMode` | `false` | |
+| `voiceLab` | `false` | Whether the Voice Lab screen shows. Also off for an earlier file without it |
 | `lastScreen` | `live` | |
 | `lastSetupPage` | none (the first page) | The page last opened on the settings screen (`quick`, `video`, `audio`, `stage`, `output`, `app`, and for the avatar page its tab: `avatar-registration`, `avatar`, `mascot`; the former `motions` opens as `mascot`) |
 | `noticeLevel` | `all` | Which notices show (7.8.1): `all`, `warnings`, `errors`. An unknown value is `all`, with a Warning logged |

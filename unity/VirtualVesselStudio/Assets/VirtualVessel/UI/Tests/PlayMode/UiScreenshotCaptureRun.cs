@@ -47,7 +47,7 @@ namespace VirtualVessel.UI.Tests
 
             string config = Path.Combine(Path.GetTempPath(), "VirtualVesselCapture", Guid.NewGuid().ToString("N"));
             Directory.CreateDirectory(config);
-            File.WriteAllText(Path.Combine(config, "ui-settings.json"), "{ \"schemaVersion\": 1, \"developerMode\": true }");
+            File.WriteAllText(Path.Combine(config, "ui-settings.json"), "{ \"schemaVersion\": 1, \"developerMode\": true, \"voiceLab\": true }");
             var host = new GameObject(nameof(UiScreenshotCaptureRun));
             host.AddComponent<UIDocument>();
             UiRoot root = host.AddComponent<UiRoot>();

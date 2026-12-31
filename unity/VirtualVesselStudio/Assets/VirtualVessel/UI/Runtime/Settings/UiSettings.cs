@@ -35,6 +35,12 @@ namespace VirtualVessel.UI.Settings
 
         public bool DeveloperMode { get; set; }
 
+        /// <summary>
+        /// Whether Voice Lab shows. Off unless turned on, also for a file of an earlier version: it is still being
+        /// developed, and streaming does not need it (the user's decision, 2026-12-31).
+        /// </summary>
+        public bool VoiceLab { get; set; }
+
         public string LastScreen { get; set; } = UiSettingsResolver.DefaultScreen;
 
         /// <summary>The page last open on the settings screen, or null for the first.</summary>
@@ -75,6 +81,7 @@ namespace VirtualVessel.UI.Settings
                 && string.Equals(a.ReducedMotion, b.ReducedMotion, StringComparison.Ordinal)
                 && string.Equals(a.FontSet, b.FontSet, StringComparison.Ordinal)
                 && a.DeveloperMode == b.DeveloperMode
+                && a.VoiceLab == b.VoiceLab
                 && string.Equals(a.LastScreen, b.LastScreen, StringComparison.Ordinal)
                 && string.Equals(a.LastSetupPage, b.LastSetupPage, StringComparison.Ordinal)
                 && a.StageViewInvertX == b.StageViewInvertX

@@ -15,6 +15,7 @@ using VirtualVessel.UI.Localization;
 using VirtualVessel.UI.Screens;
 using VirtualVessel.UI.Settings;
 using VirtualVessel.UI.Theme;
+using VirtualVessel.UI.VoiceLab;
 using Object = UnityEngine.Object;
 
 namespace VirtualVessel.UI.Tests
@@ -380,9 +381,36 @@ namespace VirtualVessel.UI.Tests
         }
 
         [UnityTest]
+        public IEnumerator VoiceLab_ShowsOnlyWhenTurnedOn_AndSaysItIsInDevelopment()
+        {
+            WriteSettings("{ \"schemaVersion\": 1, \"lastScreen\": \"lab\" }");
+            Build();
+            yield return null;
+            Assert.That(_root.Shell.Host.Current, Is.EqualTo("live"), "Off for a file of an earlier version, so the last screen cannot open.");
+            Assert.That(_root.Shell.Items[3].style.display.value, Is.EqualTo(DisplayStyle.None));
+
+            _root.Shell.Open("setup");
+            yield return null;
+            var card = _root.Shell.Host.GetScreen("setup").Q<AppSettingsCard>();
+            Assert.That(card.VoiceLab.value, Is.False);
+            card.VoiceLab.value = true;
+            Assert.That(_root.Shell.Items[3].style.display.value, Is.EqualTo(DisplayStyle.Flex), "At once.");
+            Assert.That(_root.Shell.Host.Current, Is.EqualTo("setup"), "Without going there.");
+
+            _root.Shell.Open("lab");
+            yield return null;
+            var lab = (VoiceLabScreen)_root.Shell.Host.GetScreen("lab");
+            Assert.That(lab.Development.Q<StatusChip>().TextKey, Is.EqualTo(VoiceLabStrings.InDevelopment));
+            Assert.That(lab.Development.resolvedStyle.display, Is.EqualTo(DisplayStyle.Flex));
+
+            _root.Settings.SetVoiceLab(false);
+            Assert.That(_root.Shell.Host.Current, Is.EqualTo("live"), "Turned off while open.");
+        }
+
+        [UnityTest]
         public IEnumerator EveryScreen_HasTheSamePaddingFromTheNavigationAndTheTop()
         {
-            WriteSettings("{ \"schemaVersion\": 1, \"developerMode\": true }");
+            WriteSettings("{ \"schemaVersion\": 1, \"developerMode\": true, \"voiceLab\": true }");
             Build();
             yield return null;
 
@@ -403,7 +431,7 @@ namespace VirtualVessel.UI.Tests
         public IEnumerator AtTheSmallestWindow_NothingSpillsOutOfAnyScreen()
         {
             _metrics.Counter("Audio", "Underruns").Add(1);
-            WriteSettings("{ \"schemaVersion\": 1, \"developerMode\": true }");
+            WriteSettings("{ \"schemaVersion\": 1, \"developerMode\": true, \"voiceLab\": true }");
             Build();
             _root.Shell.style.width = 1024;
             yield return null;

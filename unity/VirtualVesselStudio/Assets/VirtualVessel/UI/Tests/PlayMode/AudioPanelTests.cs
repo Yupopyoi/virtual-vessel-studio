@@ -447,8 +447,12 @@ namespace VirtualVessel.UI.Tests
             var voice = new FakeVoice();
             yield return WithVoice(voice);
             VoiceCard card = _root.Content.Q<VoiceCard>();
+            ActionButton openLab = card.Query<ActionButton>().Where(b => b.TextKey == VoiceCardStrings.OpenLab).First();
             Assert.That((card.Status.Status, card.Status.TextKey), Is.EqualTo((StatusKind.Error, VoiceCardStrings.StateUnavailable)));
-            Assert.That(card.Query<ActionButton>().Where(b => b.TextKey == VoiceCardStrings.OpenLab).First().resolvedStyle.display, Is.EqualTo(DisplayStyle.Flex));
+            Assert.That(openLab.resolvedStyle.display, Is.EqualTo(DisplayStyle.None), "Voice Lab is off, so it could not open.");
+            _root.Settings.SetVoiceLab(true);
+            yield return new WaitForSeconds(0.5f);
+            Assert.That(openLab.resolvedStyle.display, Is.EqualTo(DisplayStyle.Flex));
             Assert.That(card.EnabledToggle.enabledInHierarchy, Is.False);
 
             var noGpu = new FakeVoice { GpuAvailable = false };
