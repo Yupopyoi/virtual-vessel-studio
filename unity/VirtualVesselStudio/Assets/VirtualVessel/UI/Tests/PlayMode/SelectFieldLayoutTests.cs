@@ -76,6 +76,37 @@ namespace VirtualVessel.UI.Tests
         }
 
         [UnityTest]
+        public IEnumerator OneLineOfText_KeepsTheBoxAtItsOneLineHeight()
+        {
+            // One line of text, yet the box was 45px for its 32px: the chosen text kept a Label's default padding and
+            // margins (2026-12-30).
+            var row = new VisualElement();
+            row.style.flexDirection = FlexDirection.Row;
+            _holder.Add(row);
+            foreach (string[] texts in new[]
+            {
+                new[] { "画像サンプル", "動画サンプル", "画像", "動画" },
+                new[] { "Picture sample", "Video sample", "Picture", "Video" },
+            })
+            {
+                SelectField select = Ui.Select(null);
+                select.SetChoices(new[]
+                {
+                    SelectChoice.FromText("a", texts[0]), SelectChoice.FromText("b", texts[1]),
+                    SelectChoice.FromText("c", texts[2]), SelectChoice.FromText("d", texts[3]),
+                });
+                row.Add(select);
+                VisualElement box = select.Q(className: SelectField.UssClass + "__box");
+                foreach (string value in new[] { "b", "a", "c", "b" })
+                {
+                    select.SetValueWithoutNotify(value);
+                    yield return Frames(4);
+                    Assert.That(box.layout.height, Is.EqualTo(32f).Within(0.5f), $"\"{select.DisplayedText}\" fits on one line.");
+                }
+            }
+        }
+
+        [UnityTest]
         public IEnumerator ADeviceRow_GivesTheChoiceAControlsWidth_WithTheButtonBeside()
         {
             SelectField devices = Select();

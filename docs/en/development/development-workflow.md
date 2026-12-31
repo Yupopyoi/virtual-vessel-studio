@@ -899,7 +899,7 @@ For now only light checks that need no Unity run (part of Phase 2). GitHub Actio
 | String tables | Each locale's JSON parses, and every locale has the same keys |
 | Japanese and English docs | `docs/ja` and `docs/en` contain the same documents |
 | Control characters | No source or text file holds a control character other than tab, line feed, and carriage return. A script that writes `\v` or the like into a path without a raw string leaves one, and the path no longer exists (`build-release.ps1` could not ship Voice Lab's scripts for that reason, 2026-11-14) |
-| SBOM | `sbom/virtual-vessel-studio.cdx.json` lists every Unity package (at its locked version), every folder of `Assets/ThirdParty`, every GitHub Action the workflows use, and every package in a Python component's `services/*/uv.lock` (at its locked version, including those that never install on Windows), each with a version, a license, and a scope (`required` / `excluded`). Fetched dependencies (`tools/deps/*.json`, embedded packages) are listed at the version pinned there, with the same download URL and SHA-256 |
+| SBOM | `sbom/virtual-vessel-studio.cdx.json` lists every Unity package (at its locked version), every folder of `Assets/ThirdParty`, every GitHub Action the workflows use, and every package in a Python component's `services/*/uv.lock` (at its locked version, including those that never install on Windows), each with a version, a license, and a scope (`required` / `excluded`). Fetched dependencies (`tools/deps/*.json`, embedded packages) are listed at the version pinned there, with the same download URL and SHA-256. The application itself has the project version (`bundleVersion`) |
 | Fetched dependencies | Each `tools/deps/*.json` has a package name, a version, an `https` download URL, and SHA-256 values (also for contents such as models) |
 | License files | `tools/release/license-files.json` maps each license file shipped in the package to its source file. Every file an SBOM entry names (18.1.2) is in it, every license file of `Assets/ThirdParty` is shipped, and the sources kept in Git exist |
 | Module references | The runtime assembly definitions of `Assets/VirtualVessel` reference other modules only in the directions of system design 2.5 (from a higher layer to a lower one; between feature modules, only the listed pairs). Test and Editor assemblies are not checked |
@@ -1073,7 +1073,7 @@ flowchart LR
 
 Steps:
 
-1. On `develop`, raise the project version (`PlayerSettings.bundleVersion`, chapter 22) in a pull request and merge it.
+1. On `develop`, raise the project version (`PlayerSettings.bundleVersion`, chapter 22) and the application's version in the SBOM (`metadata.component.version`, which the credits screen shows) in a pull request and merge it.
 2. Create the release PR from `develop` into `main` and merge it.
 3. Tag the merge commit on `main` as `vX.Y.Z` and push the tag (the user does this, or Claude Code with approval).
 4. The GitHub Actions workflow `Release` (`.github/workflows/release.yml`) checks the tag's form, that it matches the project version, that it is on `main`, and the repository checks, then creates a draft GitHub Release (with notes generated from the pull requests).

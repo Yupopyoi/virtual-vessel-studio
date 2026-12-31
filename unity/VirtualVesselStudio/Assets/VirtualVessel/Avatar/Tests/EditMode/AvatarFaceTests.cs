@@ -24,7 +24,8 @@ namespace VirtualVessel.Avatar.Tests
         }
 
         [TestCase(1f, 0.8f, true, 0.9f, 0.9f, true)]
-        [TestCase(1f, 0.2f, true, 1f, 0.2f, false)]
+        [TestCase(1f, 0.2f, true, 1f, 0f, false)]
+        [TestCase(0.4f, 1f, true, 0f, 1f, false)]
         [TestCase(1f, 0.8f, false, 1f, 0.8f, false)]
         public void Eyes_CloseTogether_UnlessOneClearlyWinks(float left, float right, bool sync, float expectedLeft, float expectedRight, bool together)
         {
@@ -33,6 +34,125 @@ namespace VirtualVessel.Avatar.Tests
             Assert.That(l, Is.EqualTo(expectedLeft).Within(Tolerance));
             Assert.That(r, Is.EqualTo(expectedRight).Within(Tolerance));
             Assert.That(t, Is.EqualTo(together));
+        }
+
+        [Test]
+        public void AWink_IsToldBeforeTheBlinkCurveTopsOut_AndTheOtherEyeStaysOpen()
+        {
+            // Both eyes show fully closed after the curve, but the tracked closing differs clearly.
+            (float l, float r, bool t) = ExpressionMapping.Eyes(1f, 1f, 0.95f, 0.6f, true, 0.3f);
+            Assert.That(t, Is.False);
+            Assert.That(l, Is.EqualTo(1f));
+            Assert.That(r, Is.EqualTo(0f), "The squint a wink brings to the other eye does not close it.");
+
+            var face = new FacePose();
+            var target = new FaceTarget();
+            face[FaceShape.EyeBlinkLeft] = 0.95f;
+            face[FaceShape.EyeBlinkRight] = 0.6f;
+            ExpressionMapping.For(new FaceTuning().WithWinks(true)).Evaluate(face, false, target);
+            Assert.That(target[AvatarExpression.BlinkLeft], Is.EqualTo(1f).Within(Tolerance));
+            Assert.That(target[AvatarExpression.BlinkRight], Is.EqualTo(0f).Within(Tolerance));
+            Assert.That(target[AvatarExpression.Blink], Is.EqualTo(0f), "Not a blink of both eyes.");
+
+            ExpressionMapping.For(new FaceTuning()).Evaluate(face, false, target);
+            Assert.That(target[AvatarExpression.Blink], Is.EqualTo(1f).Within(Tolerance), "Winks not allowed: both eyes close alike.");
+        }
+
+        [Test]
+        public void AWinkAsTheUsersCameraReadsIt_IsTold_AndHeldWhileItFlickers()
+        {
+            // From the user's recording (2026-12-30): a closed eye read about 0.65 and the open one about 0.4.
+            float wink = ExpressionMapping.Default.WinkDifference;
+            (_, float open, bool together) = ExpressionMapping.Eyes(1f, 0.6f, 0.65f, 0.42f, true, wink, 0, out int side);
+            Assert.That(together, Is.False);
+            Assert.That(side, Is.EqualTo(-1));
+            Assert.That(open, Is.EqualTo(0f), "The open eye stays open.");
+
+            // The difference dips below it for a frame: the wink is held.
+            (_, _, together) = ExpressionMapping.Eyes(1f, 1f, 0.66f, 0.55f, true, wink, side, out int held);
+            Assert.That(together, Is.False);
+            Assert.That(held, Is.EqualTo(-1));
+
+            // A blink with the eyes a little apart, before and after the curve, is no wink.
+            (_, _, together) = ExpressionMapping.Eyes(0.7f, 1f, 0.45f, 0.55f, true, wink, 0, out int none);
+            Assert.That(together, Is.True);
+            Assert.That(none, Is.Zero);
+
+            // Nor is it held for the other eye.
+            (_, _, together) = ExpressionMapping.Eyes(1f, 1f, 0.5f, 0.6f, true, wink, -1, out _);
+            Assert.That(together, Is.True);
+        }
+
+        [Test]
+        public void TheGazeCenter_NeedsNoLookAtTheScreenFirst_AndALookAwayMovesItLittle()
+        {
+            var screen = new Vector2(-0.15f, -0.5f);
+            var aside = new Vector2(-0.6f, -0.3f);
+            Vector2 center = FaceMemory.Start.GazeCenter;
+            float learned = 0f;
+            Assert.That(Vector2.Distance(center, screen), Is.LessThan(0.2f), "It starts near the tracker's usual offset.");
+
+            // Ten seconds looking aside right at the start: the center stays within the tracker's possible offset.
+            for (int i = 0; i < 300; i++)
+            {
+                (center, learned) = ExpressionMapping.NextGazeCenter(center, learned, aside, 1f / 30f);
+            }
+
+            Assert.That(center.x, Is.GreaterThanOrEqualTo(-ExpressionMapping.GazeCenterMaxYaw), "Never beyond the tracker's offset.");
+
+            // Then looking at the screen brings it back within ten seconds.
+            for (int i = 0; i < 300; i++)
+            {
+                (center, learned) = ExpressionMapping.NextGazeCenter(center, learned, screen, 1f / 30f);
+            }
+
+            Assert.That(Vector2.Distance(center, screen), Is.LessThan(0.03f), "Back at the screen.");
+
+            // Later, a glance of ten seconds moves it only by the slowest step.
+            for (int i = 0; i < 3000; i++)
+            {
+                (center, learned) = ExpressionMapping.NextGazeCenter(center, learned, screen, 1f / 30f);
+            }
+
+            // The other way, so the limit does not cut the step short.
+            Vector2 before = center;
+            for (int i = 0; i < 300; i++)
+            {
+                (center, learned) = ExpressionMapping.NextGazeCenter(center, learned, new Vector2(0.6f, -0.5f), 1f / 30f);
+            }
+
+            Assert.That(center.x - before.x, Is.EqualTo(ExpressionMapping.GazeCenterRate * 10f).Within(1e-3f), "A glance of ten seconds moves it this far.");
+            Assert.That(ExpressionMapping.NextGazeCenter(center, learned, screen, 0f).Center, Is.EqualTo(center), "No time, no change.");
+        }
+
+        [Test]
+        public void LookingAtTheScreen_KeepsTheEyesAtRest_WhateverTheGazeSetting()
+        {
+            var face = new FacePose();
+            face[FaceShape.EyeLookDownLeft] = 0.5f;
+            face[FaceShape.EyeLookDownRight] = 0.5f;
+            var target = new FaceTarget();
+            foreach (float gaze in new[] { 0.5f, 1f, 3f })
+            {
+                ExpressionMapping mapping = ExpressionMapping.For(new FaceTuning { Gaze = gaze });
+                FaceMemory memory = FaceMemory.Start;
+                for (int i = 0; i < 90; i++)
+                {
+                    memory = mapping.Evaluate(face, false, memory, 1f / 30f, target);
+                }
+
+                Assert.That(target.LookPitch, Is.EqualTo(0f).Within(0.02f), $"Gaze {gaze}: at rest looking at the screen.");
+
+                face[FaceShape.EyeLookDownLeft] = 0.3f;
+                face[FaceShape.EyeLookDownRight] = 0.3f;
+                mapping.Evaluate(face, false, memory, 1f / 30f, target);
+                Assert.That(target.LookPitch, Is.GreaterThan(0f), $"Gaze {gaze}: looking up from there.");
+                face[FaceShape.EyeLookDownLeft] = 0.5f;
+                face[FaceShape.EyeLookDownRight] = 0.5f;
+            }
+
+            ExpressionMapping.Motion.Evaluate(face, false, FaceMemory.None, 1f, target);
+            Assert.That(target.LookPitch, Is.LessThan(-0.5f), "The automatic motion's gaze is taken as it is.");
         }
 
         [Test]

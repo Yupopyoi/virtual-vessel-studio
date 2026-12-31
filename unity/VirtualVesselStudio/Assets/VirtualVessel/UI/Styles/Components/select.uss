@@ -19,8 +19,11 @@
     border-color: var(--vv-color-accent-line);
 }
 
-/* Long option text wraps instead of being cut (components.md 3.6). */
+/* Long option text wraps instead of being cut (components.md 3.6). No Label padding or margins: with them one line
+   made the box 45px instead of its 32px. */
 .vv-select__current {
+    margin: 0;
+    padding: 0;
     flex-grow: 1;
     flex-shrink: 1;
     white-space: normal;

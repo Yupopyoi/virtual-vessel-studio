@@ -29,7 +29,7 @@ The avatar page grew past one subject, so it has Tabs of its own under the scree
 |---|---|---|
 | Registration | `setup.page.avatar.registration` | Avatar registration (5.5) |
 | Avatar settings | `setup.page.avatar.settings` | Avatar (chapter 5), tracking (chapter 4), face tuning (chapter 9; only when avatars are available) |
-| Desktop mascot | `setup.page.mascot` | Desktop mascot (desktop mascot detailed design; moved off the avatar tab, user's request, 2026-12-27). On a PC that cannot show it, or without avatars, the line `setup.mascot.unavailable` 「デスクトップマスコットは使用できません。」 / "The desktop mascot is not available." (draft). Then the automatic motions (chapter 17; without them, the line "Automatic motions are not available.") |
+| Desktop mascot | `setup.page.mascot` | Desktop mascot (desktop mascot detailed design; moved off the avatar tab, user's request, 2026-12-27). On a PC that cannot show it, or without avatars, the line `setup.mascot.unavailable` 「デスクトップマスコットは使用できません。」 / "The desktop mascot is not available." (draft). The mascot's Card also has the row "Avatar motion" (tracking or automatic, chapter 4), the same as the tracking Card's, as the mascot often moves without the camera (user's request, 2026-12-30); either changes the same setting. Then the automatic motions (chapter 17; without them, the line "Automatic motions are not available.") |
 
 Registration is the first tab, as an avatar is registered before it is set up, then "Avatar settings" (the former "Avatar"). The automatic motions no longer have a tab of their own: they are on the desktop mascot's (user's request, 2026-12-29).
 

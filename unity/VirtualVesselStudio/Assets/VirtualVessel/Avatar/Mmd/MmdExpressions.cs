@@ -26,12 +26,26 @@ namespace VirtualVessel.Avatar.Mmd
 
         public const float BothEyesPitchDegrees = 40f;
 
+        // How far the bone for both eyes turns at the edge of the range on this model, degrees.
+        private readonly float _bothYaw;
+        private readonly float _bothPitch;
+
         // The names to try for each expression, the most exact first. MMD's ウィンク closes the left eye.
         private static readonly Dictionary<AvatarExpression, string[]> s_names = new Dictionary<AvatarExpression, string[]>
         {
             [AvatarExpression.Blink] = new[] { "blink" },
-            [AvatarExpression.BlinkLeft] = new[] { "winkLeft", "leftWink", "blinkLeft", "leftBlink", "wink" },
-            [AvatarExpression.BlinkRight] = new[] { "winkRight", "rightWink", "blinkRight", "rightBlink" },
+            // The PMX reader names each spelling apart (PMXRenameLists.json): ウィンク becomes "wink", ウインク "wink0",
+            // the half-width ones "wink1" and "wink2". A model spelling ウインク had no eye of its own to close, so a
+            // wink closed both (2026-12-30).
+            [AvatarExpression.BlinkLeft] = new[]
+            {
+                "winkLeft", "winkLeft0", "winkLeft1", "winkLeft2", "leftWink", "leftWink0", "blinkLeft", "leftBlink",
+                "wink", "wink0", "wink1", "wink2",
+            },
+            [AvatarExpression.BlinkRight] = new[]
+            {
+                "winkRight", "winkRight0", "winkRight1", "winkRight2", "rightWink", "rightWink0", "blinkRight", "rightBlink",
+            },
             [AvatarExpression.Aa] = new[] { "aa" },
             [AvatarExpression.Ih] = new[] { "ih" },
             [AvatarExpression.Ou] = new[] { "ou" },
@@ -53,8 +67,10 @@ namespace VirtualVessel.Avatar.Mmd
         private float _yaw;
         private float _pitch;
 
-        private MmdExpressions(List<(SkinnedMeshRenderer, int)>[] shapes, Eye head, Eye leftEye, Eye rightEye, Eye bothEyes)
+        private MmdExpressions(List<(SkinnedMeshRenderer, int)>[] shapes, Eye head, Eye leftEye, Eye rightEye, Eye bothEyes, float bothEyesShare)
         {
+            _bothYaw = BothEyesTurn(LookYawDegrees, BothEyesYawDegrees, bothEyesShare);
+            _bothPitch = BothEyesTurn(LookPitchDegrees, BothEyesPitchDegrees, bothEyesShare);
             _shapes = shapes;
             _weights = new float[shapes.Length];
             _head = head;
@@ -68,8 +84,9 @@ namespace VirtualVessel.Avatar.Mmd
         /// <param name="root">The model's root, which the bones' rest rotations are taken in.</param>
         /// <param name="head">The head bone, or null; the eyes turn only with it and both eyes.</param>
         /// <param name="bothEyes">The bone both eyes take a share of their turn from (両目), or null.</param>
+        /// <param name="bothEyesShare">The share of that bone's turn the eyes take (the PMX bones' rotation grant), 0 for unknown.</param>
         public static MmdExpressions Build(
-            IEnumerable<SkinnedMeshRenderer> renderers, Transform root, Transform head, Transform leftEye, Transform rightEye, Transform bothEyes)
+            IEnumerable<SkinnedMeshRenderer> renderers, Transform root, Transform head, Transform leftEye, Transform rightEye, Transform bothEyes, float bothEyesShare = 0f)
         {
             bool eyes = root != null && head != null && leftEye != null && rightEye != null;
             Quaternion inverseRoot = root != null ? Quaternion.Inverse(root.rotation) : Quaternion.identity;
@@ -96,7 +113,18 @@ namespace VirtualVessel.Avatar.Mmd
                 }
             }
 
-            return new MmdExpressions(shapes, At(head), At(leftEye), At(rightEye), bothEyes != null ? At(bothEyes) : default);
+            return new MmdExpressions(shapes, At(head), At(leftEye), At(rightEye), bothEyes != null ? At(bothEyes) : default, bothEyesShare);
+        }
+
+        /// <summary>
+        /// How far the bone for both eyes turns at the edge of the range, degrees: <paramref name="most"/>, or less
+        /// on a model whose eyes take so large a share of it that the eyes would turn past
+        /// <paramref name="eyeDegrees"/>. A model that gives the eyes the bone's whole turn looked far to the
+        /// side at full gaze (2026-12-30). An unknown share keeps <paramref name="most"/>. Pure.
+        /// </summary>
+        public static float BothEyesTurn(float eyeDegrees, float most, float share)
+        {
+            return share > 0f ? Mathf.Min(most, eyeDegrees / share) : most;
         }
 
         /// <summary>
@@ -107,6 +135,12 @@ namespace VirtualVessel.Avatar.Mmd
         public static Quaternion EyeRotation(Quaternion head, Quaternion headRest, Quaternion look, Quaternion eyeRest)
         {
             return head * Quaternion.Inverse(headRest) * look * eyeRest;
+        }
+
+        /// <summary>The morph names tried for <paramref name="expression"/>, the most exact first; none for one not looked for.</summary>
+        public static IReadOnlyList<string> NamesOf(AvatarExpression expression)
+        {
+            return s_names.TryGetValue(expression, out string[] names) ? names : Array.Empty<string>();
         }
 
         /// <summary>The index in <paramref name="shapeNames"/> of the first of <paramref name="wanted"/> found, any case; -1 for none. Pure.</summary>
@@ -164,7 +198,7 @@ namespace VirtualVessel.Avatar.Mmd
             Quaternion eyesLook = Quaternion.identity;
             if (_bothEyes.Bone != null)
             {
-                Quaternion bothLook = Quaternion.Euler(-_pitch * BothEyesPitchDegrees, _yaw * BothEyesYawDegrees, 0f);
+                Quaternion bothLook = Quaternion.Euler(-_pitch * _bothPitch, _yaw * _bothYaw, 0f);
                 _bothEyes.Bone.rotation = EyeRotation(head, _head.Rest, bothLook, _bothEyes.Rest);
             }
             else
