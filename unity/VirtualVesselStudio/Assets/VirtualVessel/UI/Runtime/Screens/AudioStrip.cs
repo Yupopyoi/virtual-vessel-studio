@@ -11,13 +11,14 @@ namespace VirtualVessel.UI.Screens
     /// <summary>
     /// The sound going in, on the live screen next to recording (audio detailed design 18; live.md 3): per
     /// source a mute button, its name, and a compact meter, so the user sees the voice and the game are heard
-    /// while recording. The last row is the monitor, what the user hears. The button's icon shows mute by its shape (crossed out), not by color alone.
+    /// while recording. The last row is the monitor, what the user hears, with its volume under it. The button's icon shows mute by its shape (crossed out), not by color alone.
     /// </summary>
     public sealed class AudioStrip : VisualElement
     {
         public const string UssClass = "vv-audio-strip";
         public const string SourceClass = UssClass + "__source";
         public const string MeterClass = UssClass + "__meter";
+        public const string VolumeClass = UssClass + "__volume";
 
         private readonly List<Entry> _entries = new List<Entry>();
 
@@ -41,6 +42,8 @@ namespace VirtualVessel.UI.Screens
                 var monitor = new Entry(audio.Monitor);
                 _entries.Add(monitor);
                 Add(monitor.Root);
+                MonitorVolume = VolumeOf(audio.Monitor);
+                Add(MonitorVolume);
             }
 
             PanelLifetime.WhileAttached(this, _ =>
@@ -51,6 +54,12 @@ namespace VirtualVessel.UI.Screens
                     subscriptions.Add(entry.Attach());
                 }
 
+                if (MonitorVolume != null)
+                {
+                    subscriptions.Add(audio.Monitor.Options.Subscribe(options => MonitorVolume.SetValueWithoutNotify(options.GainDb)));
+                    subscriptions.Add(audio.Monitor.State.Subscribe(state => MonitorVolume.SetEnabled(state != AudioSourceState.Off)));
+                }
+
                 return new DisposeAll(subscriptions);
             });
         }
@@ -59,6 +68,9 @@ namespace VirtualVessel.UI.Screens
         public IReadOnlyList<IconButton> MuteButtons => _entries.ConvertAll(entry => entry.Mute);
 
         public IReadOnlyList<LevelMeter> Meters => _entries.ConvertAll(entry => entry.Meter);
+
+        /// <summary>How loud the user hears everything, the same value as the mixer's Monitor row (the user's request, 2026-12-31); null without a monitor.</summary>
+        public ValueSlider MonitorVolume { get; }
 
         /// <summary>
         /// Whether a source has a row. The game's sound has one only while it goes in, or when it cannot although it is
@@ -78,6 +90,18 @@ namespace VirtualVessel.UI.Screens
                 AudioSourceState.Starting => shown,
                 _ => false,
             };
+        }
+
+        private static ValueSlider VolumeOf(IAudioMonitor monitor)
+        {
+            ValueSlider slider = Ui.Slider(null, AudioSourceOptions.MinGainDb, AudioSourceOptions.MaxGainDb, "dB");
+            slider.AddToClassList(VolumeClass);
+            slider.Step = 1f;
+            slider.Signed = true;
+            slider.TooltipKey = AudioStrings.LiveMonitorVolume;
+            slider.SetValueWithoutNotify(monitor.Options.Value.GainDb);
+            slider.RegisterValueChangedCallback(evt => monitor.SetOptions(monitor.Options.Value.WithGain(evt.newValue)));
+            return slider;
         }
 
         private sealed class Entry

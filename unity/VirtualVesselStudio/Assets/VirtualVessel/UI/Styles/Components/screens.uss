@@ -532,6 +532,10 @@
     width: 120px;
 }
 
+.vv-audio-strip__volume {
+    width: 100%;
+}
+
 /* The audio Card (setup.md 11): a group per source, its name and state, then its rows. */
 .vv-audio-card__group {
     padding: var(--vv-space-xs) 0;

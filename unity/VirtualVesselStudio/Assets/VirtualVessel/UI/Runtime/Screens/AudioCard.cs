@@ -63,6 +63,7 @@ namespace VirtualVessel.UI.Screens
         public const string LiveMonitor = "live.audio.monitor";
         public const string LiveMonitorMute = "live.audio.monitor.mute";
         public const string LiveMonitorUnmute = "live.audio.monitor.unmute";
+        public const string LiveMonitorVolume = "live.audio.monitor.volume";
         public const string LiveMonitorOff = "live.audio.monitor.off";
 
         /// <summary>A source's name in the mixer. Pure.</summary>

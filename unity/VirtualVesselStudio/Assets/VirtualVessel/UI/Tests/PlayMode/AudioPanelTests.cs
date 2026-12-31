@@ -404,8 +404,18 @@ namespace VirtualVessel.UI.Tests
             Assert.That(_audio.Microphone.Options.Value.Muted, Is.False, "The stream keeps its sound.");
             Assert.That((mute.IconName, mute.TooltipKey), Is.EqualTo((IconName.HeadphonesOff, AudioStrings.LiveMonitorUnmute)));
 
+            strip.MonitorVolume.value = -12f;
+            yield return null;
+            Assert.That(_audio.Monitor.Options.Value.GainDb, Is.EqualTo(-12f));
+            Assert.That(_audio.Monitor.Options.Value.Muted, Is.True, "Only the volume changes.");
+            _audio.Monitor.SetOptions(_audio.Monitor.Options.Value.WithGain(-3f));
+            Assert.That(strip.MonitorVolume.value, Is.EqualTo(-3f), "It follows the mixer on the setup screen.");
+            Assert.That(strip.MonitorVolume.worldBound.yMin, Is.GreaterThanOrEqualTo(mute.worldBound.yMax));
+            Assert.That(strip.MonitorVolume.worldBound.xMax, Is.LessThanOrEqualTo(strip.worldBound.xMax + 0.5f));
+
             ((FakeMonitor)_audio.Monitor).Report(AudioSourceState.Off);
             yield return null;
+            Assert.That(strip.MonitorVolume.enabledSelf, Is.False);
             Assert.That(mute.enabledSelf, Is.False);
             Assert.That(mute.TooltipKey, Is.EqualTo(AudioStrings.LiveMonitorOff));
         }
