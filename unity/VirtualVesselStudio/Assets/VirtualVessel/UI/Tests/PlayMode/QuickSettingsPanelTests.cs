@@ -178,6 +178,16 @@ namespace VirtualVessel.UI.Tests
             Assert.That(screen.AvatarTabAt(SetupScreen.MascotTab).resolvedStyle.display, Is.EqualTo(DisplayStyle.Flex));
             Assert.That(screen.AvatarTabAt(SetupScreen.AvatarInUseTab).Q<DesktopMascotCard>(), Is.Null);
             Assert.That(_root.Settings.LastSetupPage, Is.EqualTo("mascot"));
+
+            // What moves the avatar, chosen here too (user's request, 2026-12-30), the same choice as the tracking settings'.
+            DesktopMascotCard mascot = screen.AvatarTabAt(SetupScreen.MascotTab).Q<DesktopMascotCard>();
+            mascot.Motion.value = 1;
+            yield return null;
+            Assert.That(_avatars.Motion.Value, Is.EqualTo(AvatarMotion.Auto));
+            Assert.That(_root.Content.Q<TrackingCard>().Motion.value, Is.EqualTo(1), "The tracking settings show the same.");
+            _avatars.SetMotion(AvatarMotion.Tracking);
+            yield return null;
+            Assert.That(mascot.Motion.value, Is.EqualTo(0), "And it follows a choice made elsewhere.");
         }
 
         [UnityTest]

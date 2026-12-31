@@ -52,10 +52,19 @@ namespace VirtualVessel.UI.Screens
             card.Add(Ui.ControlRow(DesktopMascotStrings.Show, ShowButton, DesktopMascotStrings.ShowDescription, DesktopMascotStrings.ShowHelp));
             _needsAvatar = Ui.Text(DesktopMascotStrings.NeedsAvatar, CaptureSourceCard.InfoClass, "vv-text-body");
             card.Add(_needsAvatar);
+
+            // What moves the mascot, the same choice as in the tracking settings (user's request, 2026-12-30):
+            // the mascot often moves by itself, without the camera.
+            Motion = Ui.Segmented(TrackingStrings.MotionTracking, TrackingStrings.MotionAuto);
+            Motion.RegisterValueChangedCallback(evt => _avatars.SetMotion(TrackingCard.MotionAt(evt.newValue)));
+            card.Add(Ui.ControlRow(TrackingStrings.Motion, Motion, helpKey: TrackingStrings.MotionHelp));
             PanelLifetime.WhileAttached(this, services => Attach(services));
         }
 
         public ActionButton ShowButton { get; }
+
+        /// <summary>What moves the avatar: tracking (0) or the automatic motion (1), as <see cref="TrackingCard.Motion"/>.</summary>
+        public Segmented Motion { get; }
 
         /// <summary>Whether the mascot can go out now: an avatar is on the stream and it is not out already. Pure.</summary>
         public static bool CanEnter(AvatarState avatar, bool active)
@@ -70,6 +79,7 @@ namespace VirtualVessel.UI.Screens
             {
                 _avatars.State.Subscribe(_ => Refresh()),
                 _mascot.Active.Subscribe(_ => Refresh()),
+                _avatars.Motion.Subscribe(_ => Refresh()),
             };
             return new DisposeAll(subscriptions);
         }
@@ -79,6 +89,7 @@ namespace VirtualVessel.UI.Screens
             bool avatar = _avatars.State.Value == AvatarState.Ready;
             ShowButton.SetEnabled(CanEnter(_avatars.State.Value, _mascot.Active.Value));
             _needsAvatar.style.display = avatar ? DisplayStyle.None : DisplayStyle.Flex;
+            Motion.SetValueWithoutNotify(TrackingCard.MotionIndex(_avatars.Motion.Value));
         }
 
         private void Enter()
