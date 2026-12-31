@@ -149,9 +149,49 @@ namespace VirtualVessel.UI.Tests
             Resize(1536, 900);
             yield return null;
             yield return null;
-            float[] tops = new VisualElement[] { Editor.Scenes.Buttons, Editor.Scenes.Settings, Editor.Scenes.Contents, Editor.Placement.Layers, Editor.Parts, Editor.Q<BackdropCard>(), Editor.Transitions }.Select(part => part.worldBound.yMin).ToArray();
+            float[] tops = new VisualElement[] { Editor.Scenes.Buttons, Editor.Scenes.Settings, Editor.Scenes.Contents, Editor.Q<BackdropCard>(), Editor.Parts, Editor.Placement.Layers, Editor.Transitions }.Select(part => part.worldBound.yMin).ToArray();
             Assert.That(tops, Is.Ordered.Ascending);
             Assert.That(Editor.Placement.Preview.worldBound.yMin, Is.LessThanOrEqualTo(Editor.Scenes.worldBound.yMin + 1f), "Nothing is over the preview.");
+        }
+
+        [UnityTest]
+        public IEnumerator APartsSettings_OpenFromTheList_InView_AndCloseAgain()
+        {
+            Resize(1536, 900);
+            yield return null;
+            foreach (ActionButton add in new[] { Editor.Parts.AddTelop, Editor.Parts.AddClock })
+            {
+                Press(add);
+                yield return null;
+            }
+
+            SavedPartsPanel.Row telop = Editor.Parts.Saved.Rows[0];
+            Editor.Placement.Canvas.Select(null);
+            Editor.Q<ScrollView>(className: StreamScreenEditor.SideClass).scrollOffset = Vector2.zero;
+            yield return null;
+            Press(telop.SettingsButton);
+            yield return new WaitForSeconds(0.2f);
+            Assert.That(Editor.Parts.Selected.SavedId, Is.EqualTo(telop.Item.Id));
+            Assert.That(Editor.Placement.Canvas.Selected.Id, Is.EqualTo(Editor.Parts.Selected.Id), "Selected on the preview too.");
+            Assert.That(Editor.Parts.NameInput.worldBound.yMin, Is.GreaterThan(0f));
+            Assert.That(Editor.Parts.NameInput.worldBound.yMax, Is.LessThan(900f));
+            Assert.That(telop.SettingsButton.TextKey, Is.EqualTo(StreamPartsStrings.SavedSettingsClose));
+
+            Press(telop.SettingsButton);
+            yield return null;
+            Assert.That(Editor.Parts.Selected, Is.Null);
+            Assert.That(telop.SettingsButton.TextKey, Is.EqualTo(StreamPartsStrings.SavedSettings));
+
+            Press(telop.ShowButton);
+            yield return null;
+            Assert.That(telop.SettingsButton.enabledSelf, Is.False, "Off the stream, its changes could not be seen.");
+        }
+
+        private static void Press(ActionButton button)
+        {
+            using NavigationSubmitEvent submit = NavigationSubmitEvent.GetPooled();
+            submit.target = button;
+            button.SendEvent(submit);
         }
 
         [UnityTest]

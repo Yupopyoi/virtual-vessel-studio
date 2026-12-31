@@ -196,19 +196,40 @@
 }
 
 /* The scenes (stream-screen.md 6): a button each, over what belongs to the one shown. */
-.vv-scenes {
-    margin-bottom: var(--vv-space-m);
-}
-
 .vv-scenes__row > .vv-button {
     align-self: flex-start;
     margin-top: var(--vv-space-s);
 }
 
+/* Whose contents follow: an icon and the name on a line across the column. */
 .vv-scenes__contents {
+    flex-direction: row;
+    align-items: center;
     margin-top: var(--vv-space-l);
-    white-space: normal;
+}
+
+.vv-scenes__contents-icon {
+    flex-shrink: 0;
+    width: 18px;
+    height: 18px;
+    margin-right: var(--vv-space-s);
+    color: var(--vv-color-primary);
+}
+
+.vv-scenes__contents > Label {
+    flex-shrink: 1;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
     color: var(--vv-color-text);
+}
+
+.vv-scenes__contents-line {
+    flex-grow: 1;
+    min-width: 24px;
+    height: 2px;
+    margin-left: var(--vv-space-m);
+    background-color: var(--vv-color-accent-line);
 }
 
 .vv-scene-buttons {
@@ -240,7 +261,11 @@
 .vv-scenes__settings > .vv-scenes__order {
     flex-direction: row;
     flex-wrap: wrap;
-    margin-bottom: 0;
+}
+
+.vv-scenes__settings > .vv-scenes__order-title {
+    margin-bottom: var(--vv-space-xs);
+    color: var(--vv-color-text-2);
 }
 
 .vv-scenes__order > .vv-button {
@@ -284,6 +309,7 @@
     margin-top: var(--vv-space-m);
 }
 
+.vv-stream-screen__layers,
 .vv-stream-screen__side .vv-backdrop-card,
 .vv-stream-screen__side .vv-scenes-card,
 .vv-stream-screen__side .vv-transitions {
@@ -344,30 +370,39 @@
 }
 
 .vv-stream-parts__heading,
-.vv-saved-parts__title {
-    margin-bottom: var(--vv-space-xs);
+.vv-saved-parts__title > Label {
     color: var(--vv-color-text-2);
 }
 
-.vv-saved-parts__row {
+.vv-stream-parts__heading,
+.vv-saved-parts__title {
+    margin-bottom: var(--vv-space-xs);
+}
+
+.vv-saved-parts__title {
     flex-direction: row;
     align-items: center;
-    margin-bottom: var(--vv-space-xs);
+}
+
+.vv-saved-parts__row {
+    margin-bottom: var(--vv-space-s);
+}
+
+.vv-saved-parts__buttons {
+    flex-direction: row;
+    flex-wrap: wrap;
 }
 
 .vv-saved-parts__name {
     color: var(--vv-color-text);
-    flex-grow: 1;
-    flex-shrink: 1;
-    flex-basis: 0;
+    margin-bottom: var(--vv-space-xs);
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
 }
 
-.vv-saved-parts__row > .vv-button {
-    flex-shrink: 0;
-    margin-left: var(--vv-space-s);
+.vv-saved-parts__buttons > .vv-button {
+    margin: 0 var(--vv-space-s) var(--vv-space-xs) 0;
 }
 
 .vv-stream-parts__hint {

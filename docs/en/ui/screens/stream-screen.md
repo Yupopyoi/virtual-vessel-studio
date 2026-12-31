@@ -14,8 +14,8 @@ Arranges everything placed flat on the stream video (the game screen, the sub mo
 │ │                             │ └────────────┘ │
 │ │                             │ ▸ Scene settings
 │ └─────────────────────────────┘ What is on "…" │
-│ fps, format        [Undo] [Redo] Stacking      │
-│ How to operate it                Parts, backdrop
+│ fps, format        [Undo] [Redo] Backdrop, parts
+│ How to operate it                Stacking      │
 │                                  Transitions   │
 └────────────────────────────────────────────────┘
 ```
@@ -25,12 +25,12 @@ Arranges everything placed flat on the stream video (the game screen, the sub mo
 | Stream preview | Preview (`components.md` 3.17) and Media Frame (3.19) | 16:9, as wide as the left column. Operated like the live screen's placement editing (UI foundation detailed design 9) |
 | Undo, Redo | Two Buttons (3.1) | Under the preview, at the right end of the line with its numbers. Disabled when there is nothing to take back. The Tooltip shows that `Ctrl+Z` and `Ctrl+Y` do the same |
 | How to operate it | Text | The same as on the live screen (`live.hint`) |
-| Scene | Card. `ScenesPanel` | At the top of the right column. Chooses and adds scenes (chapter 6). It comes first because the stacking order, parts, and backdrop under it are the current scene's (the user's request, 2026-12-31) |
+| Scene | Card. `ScenesPanel` | At the top of the right column. Chooses and adds scenes (chapter 6). It comes first because the backdrop, parts, and stacking order under it are the current scene's (the user's request, 2026-12-31) |
 | Scene settings | Collapsible Card. `ScenesPanel.Settings` | In the right column, under the scenes. Normally closed. Only with two or more scenes (chapter 6) |
-| What is on "(scene name)" | Heading | In the right column. Says that everything from here to the backdrop is the current scene's. Only with two or more scenes |
-| Stacking order | Layer List (3.20) in a Card | In the right column, under the heading. The eye Button shows or hides. Only here, not on the live screen |
-| Stream parts | Card. `StreamPartsCard` | In the right column, under the stacking order. Adds parts and sets the selected one (chapter 4) |
-| Backdrop | Card. `BackdropCard` (`setup.md` chapter 20) | In the right column, under the stream parts. Changes the backdrop while looking at the stream (the user's request, 2026-12-30) |
+| What is on "(scene name)" | A divider: an icon, the text, and a line | In the right column. Says that everything from here to the stacking order is the current scene's. Only with two or more scenes |
+| Backdrop | Card. `BackdropCard` (`setup.md` chapter 20) | In the right column, under the divider. What follows goes from the back to the front: backdrop, parts, stacking order (the user's request, 2026-12-31). Changes the backdrop while looking at the stream (the user's request, 2026-12-30) |
+| Stream parts | Card. `StreamPartsCard` | In the right column, under the backdrop. Adds parts and sets the selected one (chapter 4) |
+| Stacking order | Layer List (3.20) in a Card | In the right column, under the stream parts. The eye Button shows or hides. Only here, not on the live screen |
 | Transitions | Card. `TransitionsCard` | Last in the right column. What is registered can be used by every scene, so the name says "(for all scenes)". Registers and adjusts the pictures and videos shown while scenes change (chapter 7) |
 
 - The content is at most 1520px wide. The right column is 320px wide. When the whole is narrower than 880px, the right column goes under the preview and both take the whole width.
@@ -51,8 +51,7 @@ A clock, the elapsed time, telops, and pictures laid over the stream (system des
 | Part | Component | Content |
 |---|---|---|
 | Register a new part | A heading and four Buttons (3.1) | Clock, elapsed time, telop, picture. Registers the part under its kind's name (a picture under its file's), shows it on the stream video at once, and selects it. With 32 parts shown they are disabled and a line says why |
-| Registered parts | Chapter 4.2 | Only when there are any |
-| Explanation | Text | Only when there are parts and none is selected |
+| Registered parts | Chapter 4.2 | Only when there are any. How to use them is in a Help Hint (3.28) after the heading (the user's request, 2026-12-31) |
 | Why a picture was not registered, a part not shown, and so on | Status Chip (3.13), error | Under the buttons, until something is done without a failure |
 | Name | Text Field (3.7) | Shown in the stacking order list. Empty shows the kind's name |
 | Text to show | Text Field (3.7), multiline | Telop only. On the stream as it is typed. Up to 500 characters |
@@ -66,7 +65,7 @@ A clock, the elapsed time, telops, and pictures laid over the stream (system des
 
 - The Delete key works wherever the focus is on this screen, except while text is typed (the user's request, 2026-12-30). It does not on the live screen.
 - Changing anything from the name to the colors changes the registered part too (4.2).
-- From the name to "Take off the stream screen", they show only while a part is selected, on the preview or in the stacking order list.
+- From the name to "Take off the stream screen", they show only while a part is selected on the preview or in the stacking order list, or was opened with Settings in the registered parts.
 - Position, size, stacking, and showing or hiding work as for the other videos. Parts are not flipped or cropped. Dragging a telop's left or right side changes only its width, and its top or bottom side its height and text size; a corner changes the whole size in its shape.
 - Parts are in the live screen's placement editing too. They are added and set only here.
 
@@ -85,11 +84,12 @@ A clock, the elapsed time, telops, and pictures laid over the stream (system des
 
 ### 4.2 Registered Parts
 
-Registered parts can be shown on the stream screen in any project (stream parts detailed design 3.6; the user's decision, 2026-12-30). One row each, in the order they were registered. To change one, show it and select it.
+Registered parts can be shown on the stream screen in any project (stream parts detailed design 3.6; the user's decision, 2026-12-30). In the order they were registered, each a name with its Buttons under it.
 
 | Part | Component | Content |
 |---|---|---|
 | Name | Text | Cut at the end when it does not fit, with the whole name in a tooltip |
+| Settings, Close | Button (3.1) | Selects the part and scrolls to where its settings (from the name on in the table of chapter 4) are in view. Pressed again, it closes them. It also opens a part hidden with the eye Button. Disabled for a part not on the stream screen, whose changes could not be seen (the user's request, 2026-12-31) |
 | Show, Hide | Button (3.1) | Puts it where it was last, and selects it. Disabled with 32 parts shown. While it is shown the button is Hide, which takes it off the stream screen and leaves it registered. The same part can be shown only once (the user's request, 2026-12-30) |
 | Delete | Button (3.1) | Deletes the registration after a confirmation. It disappears from the stream screen too |
 
@@ -122,7 +122,6 @@ Stream parts (drafts, waiting for proofreading):
 | `stream.parts.picture.filter` | 画像 | Pictures |
 | `stream.parts.picture.invalid` | この画像は使えません。64 MBまでのPNGまたはJPEGの画像を選択してください。 | This picture cannot be used. Choose a PNG or JPEG picture up to 64 MB. |
 | `stream.parts.picture.storage` | 画像を保存または読み込みできませんでした。もう一度選択してください。 | The picture could not be saved or read. Choose it again. |
-| `stream.parts.hint` | 部品を選ぶと、ここで名前やデザインを変えられます。変えた内容は、登録した部品にも保存されます。隠している部品は、目のボタンで表示してから選んでください。 | Select a part to change its name or design here. The changes are saved in the registered part too. Show a hidden part with the eye button before selecting it. |
 | `stream.parts.full` | 配信画面に出せる部品は32個までです。ほかの部品を出すには、使用しない部品を外してください。 | There can be up to 32 parts on the stream screen. To show another, take off a part you do not use. |
 | `stream.parts.name` | 名前 | Name |
 | `stream.parts.name.tip` | 重なり順の一覧に出る名前です。配信には映りません | Shown in the stacking order list. It is not on the stream |
@@ -161,6 +160,11 @@ Stream parts (drafts, waiting for proofreading):
 | `stream.parts.color.reset` | デザインの色に戻す | Use the design's colors |
 | `stream.parts.color.reset.tip` | 背景、文字、アクセントの色と背景の濃さを、選んでいるデザインのものに戻します | Set the background, text, and accent colors and the background opacity back to the chosen design's |
 | `stream.parts.saved` | 登録した部品 | Registered parts |
+| `stream.parts.saved.help` | 「設定」を押すか、プレビューで部品を選ぶと、名前やデザインを変えられます。変えた内容は、登録した部品にも保存されます。表示していない部品は、先に「表示する」を押してください。 | Press Settings, or select a part on the preview, to change its name or design. The changes are saved in the registered part too. Show a part first if it is not on the stream screen. |
+| `stream.parts.saved.settings` | 設定 | Settings |
+| `stream.parts.saved.settings.tip` | 名前やデザインなどを変えます | Changes its name, design, and so on |
+| `stream.parts.saved.settings.close` | 閉じる | Close |
+| `stream.parts.saved.settings.close.tip` | この部品の設定を閉じます | Closes the settings of this part |
 | `stream.parts.saved.add` | 表示する | Show |
 | `stream.parts.saved.add.tip` | 配信画面に表示します | Shows it on the stream screen |
 | `stream.parts.saved.hide` | 表示をやめる | Hide |
@@ -201,10 +205,10 @@ Arrangements of the stream screen to switch between (system design 11.18, Stage 
 | Add a scene | Button (3.1) | Makes a copy of the current scene and goes to it, named with a number not taken, such as "Scene 2". Disabled with 20 scenes |
 | Scene name | Text Field (3.7) | The current scene's name, up to 50 characters. Empty shows "Scene 1" |
 | Shortcut | Button (3.1); `ShortcutButton` (`setup.md` 14) | The keys that go to this scene. As wide as the Card, while waiting and with any keys. Press it, then the keys; Delete removes them and Esc cancels. Keys another scene has are not taken, and a Status Chip below says why. It also tells when another app has them |
-| Move earlier, Move later | Two Buttons (3.1) | Change the current scene's place in the order. Disabled at the ends |
+| Order of the scenes: Move earlier, Move later | A small heading and two Buttons (3.1) | Change the current scene's place in the order. Disabled at the ends |
 | The transition for coming to this scene | Dropdown (3.6) | None, the fade (the first setting), or a registered one (chapter 7). A new scene starts with that of the scene it copies |
 | Use for all scenes | Button (3.1) | Gives every scene the transition of the current one. Disabled when they already have it |
-| Delete scene | Button (3.1) | Deletes the current scene after a confirmation and goes to the one next to it |
+| Delete scene | Button (3.1), Danger | Deletes the current scene after a confirmation and goes to the one next to it |
 
 - "Scene settings" shows only with two or more scenes. It is normally closed; pressing "Add a scene" opens it, so that the scene can be named.
 - Changes to the placement, the parts shown, and the backdrop go into the current scene only. A part's name, colors, and so on are its registration's, so they change in every scene.

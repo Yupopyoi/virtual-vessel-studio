@@ -9,6 +9,7 @@ using VirtualVessel.Stage;
 using VirtualVessel.UI.Binding;
 using VirtualVessel.UI.Controls;
 using VirtualVessel.UI.Dialogs;
+using VirtualVessel.UI.Icons;
 using VirtualVessel.UI.Localization;
 using VirtualVessel.UI.Shortcuts;
 
@@ -24,9 +25,12 @@ namespace VirtualVessel.UI.Screens
         public const string UssClass = "vv-scenes";
         public const string RowClass = UssClass + "__row";
         public const string ContentsClass = UssClass + "__contents";
+        public const string ContentsIconClass = ContentsClass + "-icon";
+        public const string ContentsLineClass = ContentsClass + "-line";
         public const string CardClass = "vv-scenes-card";
         public const string SettingsClass = UssClass + "__settings";
         public const string OrderClass = UssClass + "__order";
+        public const string OrderTitleClass = OrderClass + "-title";
         public const string ShortcutClass = UssClass + "__shortcut";
 
         // How often it is looked at whether another app has the keys.
@@ -94,6 +98,7 @@ namespace VirtualVessel.UI.Screens
                 PanelLifetime.WhileAttached(this, _ => new DisposeAction(schedule.Execute(ShowProblem).Every(RefusedIntervalMs).Pause));
             }
 
+            settings.Add(Ui.Text(SceneStrings.Order, OrderTitleClass, "vv-text-caption"));
             var order = new VisualElement();
             order.AddToClassList(OrderClass);
             EarlierButton = Ui.Button(SceneStrings.Earlier);
@@ -102,16 +107,26 @@ namespace VirtualVessel.UI.Screens
             LaterButton = Ui.Button(SceneStrings.Later);
             LaterButton.clicked += () => Report("Moving a scene", _scenes.Move(_scenes.Current.Value, 1));
             order.Add(LaterButton);
-            DeleteButton = Ui.Button(SceneStrings.Delete);
-            DeleteButton.clicked += () => _ = DeleteAsync();
-            order.Add(DeleteButton);
             settings.Add(order);
+            DeleteButton = Ui.Button(SceneStrings.Delete, ButtonVariant.Danger);
+            DeleteButton.clicked += () => _ = DeleteAsync();
+            settings.Add(DeleteButton);
             Add(Settings);
 
-            Contents = new Label();
+            // A line across the column with the name on it: a break between the scenes and what is on one.
+            Contents = new VisualElement();
             Contents.AddToClassList(ContentsClass);
-            Contents.AddToClassList("vv-text-heading");
-            _contents = new KeyedText(Contents, value => Contents.text = value);
+            var icon = new Icon(IconName.StreamScreen);
+            icon.AddToClassList(ContentsIconClass);
+            Contents.Add(icon);
+            ContentsLabel = QuietText.Of(new Label());
+            ContentsLabel.AddToClassList("vv-text-body");
+            ContentsLabel.AddToClassList("vv-bold");
+            Contents.Add(ContentsLabel);
+            var line = new VisualElement();
+            line.AddToClassList(ContentsLineClass);
+            Contents.Add(line);
+            _contents = new KeyedText(ContentsLabel, value => ContentsLabel.text = value);
             Add(Contents);
 
             PanelLifetime.WhileAttached(this, _ =>
@@ -126,7 +141,9 @@ namespace VirtualVessel.UI.Screens
         public Card Settings { get; }
 
         /// <summary>The heading over what is on the scene shown, which the screen places under this.</summary>
-        public Label Contents { get; }
+        public VisualElement Contents { get; }
+
+        public Label ContentsLabel { get; }
 
         public SceneButtons Buttons { get; }
 

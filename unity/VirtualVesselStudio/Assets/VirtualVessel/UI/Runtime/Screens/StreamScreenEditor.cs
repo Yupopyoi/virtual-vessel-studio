@@ -27,6 +27,7 @@ namespace VirtualVessel.UI.Screens
         public const string MainClass = UssClass + "__main";
         public const string SideClass = UssClass + "__side";
         public const string SideContentClass = UssClass + "__side-content";
+        public const string LayersClass = UssClass + "__layers";
         public const string FooterClass = UssClass + "__footer";
         public const string ToolbarClass = UssClass + "__toolbar";
         public const string HintClass = UssClass + "__hint";
@@ -65,16 +66,19 @@ namespace VirtualVessel.UI.Screens
             side.contentContainer.AddToClassList(SideContentClass);
             ScreenHost.FloatScroller(side);
 
-            // The scene first: the stacking order, the parts, and the backdrop under it are the scene's (the user's request, 2026-12-31).
+            // The scene first: the backdrop, the parts, and the stacking order under it are the scene's (the user's request, 2026-12-31).
             if (services.Scenes != null)
             {
                 Scenes = new ScenesPanel(services.Scenes, services.Transitions, services.Shortcuts);
                 side.Add(Scenes);
             }
 
-            Card layers = Ui.Card(LiveStrings.Layers);
-            layers.Add(Placement.Layers);
-            side.Add(layers);
+            // From the back of the stream to the front: the backdrop, the parts, then how everything is stacked (the user's request, 2026-12-31).
+            if (services.Backdrop != null)
+            {
+                side.Add(new BackdropCard(services.Backdrop, services.FileDialog));
+            }
+
             if (services.StreamParts != null)
             {
                 Parts = new StreamPartsCard(services.StreamParts, Placement.Canvas, services.FileDialog);
@@ -84,11 +88,10 @@ namespace VirtualVessel.UI.Screens
                 RegisterCallback<KeyDownEvent>(OnDeleteKey, TrickleDown.TrickleDown);
             }
 
-            // After the parts: a part selected on the stream shows its settings without scrolling past the backdrop's.
-            if (services.Backdrop != null)
-            {
-                side.Add(new BackdropCard(services.Backdrop, services.FileDialog));
-            }
+            Card layers = Ui.Card(LiveStrings.Layers);
+            layers.Add(Placement.Layers);
+            layers.AddToClassList(LayersClass);
+            side.Add(layers);
 
             // Last, as every scene shares them.
             if (services.Transitions != null)

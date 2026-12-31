@@ -24,7 +24,6 @@ namespace VirtualVessel.UI.Screens
         public const string PictureInvalid = "stream.parts.picture.invalid";
         public const string PictureStorage = "stream.parts.picture.storage";
         public const string PictureFilter = "stream.parts.picture.filter";
-        public const string Hint = "stream.parts.hint";
         public const string Full = "stream.parts.full";
         public const string Name = "stream.parts.name";
         public const string NameTip = "stream.parts.name.tip";
@@ -44,6 +43,11 @@ namespace VirtualVessel.UI.Screens
         public const string WeekdayJapanese = "stream.parts.weekday.ja";
         public const string WeekdayEnglish = "stream.parts.weekday.en";
         public const string Saved = "stream.parts.saved";
+        public const string SavedHelp = "stream.parts.saved.help";
+        public const string SavedSettings = "stream.parts.saved.settings";
+        public const string SavedSettingsTip = "stream.parts.saved.settings.tip";
+        public const string SavedSettingsClose = "stream.parts.saved.settings.close";
+        public const string SavedSettingsCloseTip = "stream.parts.saved.settings.close.tip";
         public const string SavedAdd = "stream.parts.saved.add";
         public const string SavedAddTip = "stream.parts.saved.add.tip";
         public const string SavedHide = "stream.parts.saved.hide";
@@ -87,10 +91,12 @@ namespace VirtualVessel.UI.Screens
         private readonly IStreamParts _parts;
         private readonly FrameCanvas _canvas;
         private readonly IFileDialog _files;
-        private readonly Label _hint;
         private readonly Label _full;
         private readonly VisualElement _settings;
         private string _shownId;
+
+        // A part whose settings were opened from the list though the canvas cannot select it, such as a hidden one.
+        private string _openedId;
         private bool _busy;
 
         /// <param name="canvas">The placement editor the parts are selected in; it must already follow the parts.</param>
@@ -128,11 +134,9 @@ namespace VirtualVessel.UI.Screens
             Saved = new SavedPartsPanel(parts.Saved);
             Saved.AddPressed += item => _ = AddSavedAsync(item);
             Saved.HidePressed += Hide;
+            Saved.SettingsPressed += ToggleSettings;
             Saved.DeletePressed += item => _ = DeleteSavedAsync(item);
             card.Add(Saved);
-
-            _hint = Ui.Text(StreamPartsStrings.Hint, HintClass, "vv-text-body");
-            card.Add(_hint);
 
             _settings = new VisualElement();
             _settings.AddToClassList(SettingsClass);
@@ -179,7 +183,11 @@ namespace VirtualVessel.UI.Screens
             RemoveButton.clicked += RemoveSelected;
             _settings.Add(RemoveButton);
 
-            _canvas.SelectionChanged += _ => Show();
+            _canvas.SelectionChanged += _ =>
+            {
+                _openedId = null;
+                Show();
+            };
             PanelLifetime.WhileAttached(this, _ =>
             {
                 Show();
@@ -223,8 +231,8 @@ namespace VirtualVessel.UI.Screens
 
         public ActionButton RemoveButton { get; }
 
-        /// <summary>The part selected in the placement editor; null when none is.</summary>
-        public StreamPart Selected => PartOf(_parts.Parts.Value, _canvas.Selected?.Id);
+        /// <summary>The part whose settings show: the one selected in the placement editor, or opened from the list; null when none is.</summary>
+        public StreamPart Selected => PartOf(_parts.Parts.Value, _canvas.Selected?.Id ?? _openedId);
 
         /// <summary>The part with an id; null for a video that is not a part. Pure.</summary>
         public static StreamPart PartOf(IReadOnlyList<StreamPart> parts, string id)
@@ -251,6 +259,32 @@ namespace VirtualVessel.UI.Screens
         private void Select(StreamPart part)
         {
             _canvas.Select(_parts.Screens.Value.FirstOrDefault(screen => screen.Id == part.Id));
+        }
+
+        // Opens the settings of a registered part that is on the stream, or closes them when they are open.
+        private void ToggleSettings(SavedPart item)
+        {
+            StreamPart part = _parts.Parts.Value.FirstOrDefault(candidate => candidate.SavedId == item.Id);
+            bool open = part != null && Selected?.Id != part.Id;
+            _canvas.Select(null);
+            _openedId = null;
+            if (open)
+            {
+                Select(part);
+                _openedId = _canvas.Selected == null ? part.Id : null;
+            }
+
+            Show();
+            if (open)
+            {
+                // Laid out only from the next frame on. The name last, so that it is in view in a low window too.
+                schedule.Execute(() =>
+                {
+                    var column = GetFirstAncestorOfType<UnityEngine.UIElements.ScrollView>();
+                    column?.ScrollTo(_settings);
+                    column?.ScrollTo(NameInput);
+                });
+            }
         }
 
         private async Task PickPictureAsync()
@@ -391,7 +425,7 @@ namespace VirtualVessel.UI.Screens
             Shown(_full, full);
 
             StreamPart part = Selected;
-            Shown(_hint, part == null && _parts.Parts.Value.Count > 0);
+            Saved.SetOpen(part?.SavedId);
             Shown(_settings, part != null);
             bool same = part?.Id == _shownId;
             _shownId = part?.Id;

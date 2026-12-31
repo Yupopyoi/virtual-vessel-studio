@@ -19,11 +19,13 @@ namespace VirtualVessel.UI.Screens
         public const string TitleClass = UssClass + "__title";
         public const string RowClass = UssClass + "__row";
         public const string NameClass = UssClass + "__name";
+        public const string ButtonsClass = UssClass + "__buttons";
 
         private readonly List<Row> _rows = new List<Row>();
         private readonly VisualElement _list = new VisualElement();
         private readonly HashSet<string> _shown = new HashSet<string>();
         private bool _canAdd = true;
+        private string _open;
 
         public SavedPartsPanel(IReadOnlyObservable<IReadOnlyList<SavedPart>> saved)
         {
@@ -33,7 +35,11 @@ namespace VirtualVessel.UI.Screens
             }
 
             AddToClassList(UssClass);
-            Add(Ui.Text(StreamPartsStrings.Saved, TitleClass, "vv-text-body"));
+            var title = new VisualElement();
+            title.AddToClassList(TitleClass);
+            title.Add(Ui.Text(StreamPartsStrings.Saved, "vv-text-body"));
+            title.Add(new HelpHint(StreamPartsStrings.SavedHelp));
+            Add(title);
             Add(_list);
             PanelLifetime.WhileAttached(this, _ =>
             {
@@ -47,6 +53,9 @@ namespace VirtualVessel.UI.Screens
 
         /// <summary>One is to be taken off the stream.</summary>
         public event Action<SavedPart> HidePressed;
+
+        /// <summary>The settings of one are to be opened, or closed while they are open.</summary>
+        public event Action<SavedPart> SettingsPressed;
 
         public event Action<SavedPart> DeletePressed;
 
@@ -65,6 +74,16 @@ namespace VirtualVessel.UI.Screens
             }
         }
 
+        /// <param name="id">The registration whose settings show; null for none.</param>
+        public void SetOpen(string id)
+        {
+            _open = id;
+            foreach (Row row in _rows)
+            {
+                row.ShowOpen(row.Item.Id == id);
+            }
+        }
+
         private void Show(IReadOnlyList<SavedPart> items)
         {
             // Changing a part changes its registration with every key typed; the rows show only the names.
@@ -80,6 +99,8 @@ namespace VirtualVessel.UI.Screens
             {
                 var row = new Row(item);
                 row.Show(_shown.Contains(item.Id), _canAdd);
+                row.ShowOpen(item.Id == _open);
+                row.SettingsButton.clicked += () => SettingsPressed?.Invoke(item);
                 row.ShowButton.clicked += () => (row.Shown ? HidePressed : AddPressed)?.Invoke(item);
                 row.DeleteButton.clicked += () => DeletePressed?.Invoke(item);
                 _rows.Add(row);
@@ -102,15 +123,23 @@ namespace VirtualVessel.UI.Screens
                 name.AddToClassList(NameClass);
                 name.AddToClassList("vv-text-body");
                 Root.Add(name);
+                var buttons = new VisualElement();
+                buttons.AddToClassList(ButtonsClass);
+                Root.Add(buttons);
+                SettingsButton = Ui.Button(StreamPartsStrings.SavedSettings);
+                buttons.Add(SettingsButton);
                 ShowButton = Ui.Button(StreamPartsStrings.SavedAdd).WithTooltip(StreamPartsStrings.SavedAddTip);
-                Root.Add(ShowButton);
+                buttons.Add(ShowButton);
                 DeleteButton = Ui.Button(StreamPartsStrings.SavedDelete);
-                Root.Add(DeleteButton);
+                buttons.Add(DeleteButton);
             }
 
             public SavedPart Item { get; }
 
             public VisualElement Root { get; }
+
+            /// <summary>Opens and closes its settings; only while it is on the stream, where the changes can be seen.</summary>
+            public ActionButton SettingsButton { get; }
 
             /// <summary>Puts it on the stream, or takes it off while it is there.</summary>
             public ActionButton ShowButton { get; }
@@ -125,6 +154,13 @@ namespace VirtualVessel.UI.Screens
                 ShowButton.TextKey = shown ? StreamPartsStrings.SavedHide : StreamPartsStrings.SavedAdd;
                 ShowButton.TooltipKey = shown ? StreamPartsStrings.RemoveTip : StreamPartsStrings.SavedAddTip;
                 ShowButton.SetEnabled(shown || canAdd);
+                SettingsButton.SetEnabled(shown);
+            }
+
+            internal void ShowOpen(bool open)
+            {
+                SettingsButton.TextKey = open ? StreamPartsStrings.SavedSettingsClose : StreamPartsStrings.SavedSettings;
+                SettingsButton.TooltipKey = open ? StreamPartsStrings.SavedSettingsCloseTip : StreamPartsStrings.SavedSettingsTip;
             }
         }
     }
