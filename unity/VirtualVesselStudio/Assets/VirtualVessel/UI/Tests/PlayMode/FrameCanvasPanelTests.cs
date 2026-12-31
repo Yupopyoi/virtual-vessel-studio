@@ -804,6 +804,7 @@ namespace VirtualVessel.UI.Tests
         {
             var game = new FakeSource("game", new FrameLayout(new NormalizedRect(0.1, 0.1, 0.4, 0.4), NormalizedRect.Full, order: 1));
             var hidden = new FakeSource("hidden", new FrameLayout(new NormalizedRect(0.1, 0.1, 0.4, 0.4), NormalizedRect.Full, order: 0).WithHidden(true));
+            hidden.Shown.Value = false;
             _canvas.SetSources(new[] { game, hidden });
             var list = new LayerList(_canvas);
             _streamArea.parent.Add(list);
