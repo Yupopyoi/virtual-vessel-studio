@@ -1303,7 +1303,6 @@
         "setup.quick.ready.missing": "Not set yet: {steps}",
         "setup.quick.ready.without": "You are ready to stream. {steps} is not set, but you can stream without it.",
         "setup.quick.ready.separator": ", ",
-        "setup.quick.ready.go": "Go to the live screen",
         "setup.quick.ready.go-editor": "Go to the stream screen",
         "mascot.menu.leave": "Back to the app",
         "mascot.menu.topmost": "Always on top",

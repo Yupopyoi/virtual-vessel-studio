@@ -13,9 +13,8 @@ namespace VirtualVessel.UI.Screens
 {
     /// <summary>
     /// Step "Streaming" of the quick settings (setup.md 16.6): the destination, the server URL of another
-    /// server, and registering the stream key, as on the streaming Card (setup.md 12), and removing the key after a confirmation. While
-    /// streaming none can change, and the Card says why. The format, the bitrate, and the connection test are on
-    /// the streaming Card.
+    /// server, registering and removing the stream key, and the connection test, as on the streaming Card (setup.md 12). While
+    /// streaming none can change, and the Card says why. The format and the bitrate are on the streaming Card.
     /// </summary>
     public sealed class QuickStreamingCard : VisualElement
     {
@@ -23,6 +22,7 @@ namespace VirtualVessel.UI.Screens
 
         private readonly IStreamingService _streaming;
         private readonly StreamUrlRow _url;
+        private readonly StreamTestRow _test;
         private readonly KeyedText _lockedText;
         private readonly KeyedText _keyText;
         private readonly List<VisualElement> _rows = new List<VisualElement>();
@@ -70,6 +70,11 @@ namespace VirtualVessel.UI.Screens
             card.Add(key);
             _rows.Add(key);
 
+            // The user's request (2026-12-31): know that the key works before leaving the quick settings.
+            _test = new StreamTestRow(streaming);
+            card.Add(_test.Row);
+            _rows.Add(_test.Row);
+
             PanelLifetime.WhileAttached(this, Attach);
         }
 
@@ -93,6 +98,10 @@ namespace VirtualVessel.UI.Screens
 
         /// <summary>Removes the registered key after a confirmation; shown only while one is registered.</summary>
         public ActionButton RemoveButton { get; }
+
+        public ActionButton TestButton => _test.Button;
+
+        public Label TestResult => _test.Result;
 
         /// <summary>Whether the server URL is asked for here: only for another server, as YouTube's is set. Pure.</summary>
         public static bool AsksUrl(StreamDestinationKind destination)
@@ -130,6 +139,7 @@ namespace VirtualVessel.UI.Screens
             bool? registered = await StreamingCard.RegisterKeyAsync(_streaming, _services?.Dialogs, cancellationToken);
             if (registered.HasValue)
             {
+                _test.Clear();
                 ShowKey(registered.Value ? null : StreamingCardStrings.KeyFailed);
             }
         }
@@ -155,6 +165,7 @@ namespace VirtualVessel.UI.Screens
             Locked.style.display = editable ? DisplayStyle.None : DisplayStyle.Flex;
             Destination.SetValueWithoutNotify((int)options.Destination);
             _url.Show(options);
+            _test.Show(options);
             _url.Row.style.display = AsksUrl(options.Destination) ? DisplayStyle.Flex : DisplayStyle.None;
             ShowKey(null);
             (StatusKind kind, string stateKey) = Describe(options);

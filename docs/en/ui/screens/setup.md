@@ -747,7 +747,7 @@ How much a step is needed (`QuickStepNeed`) is one of three: required, recommend
 
 | Row | Part | Content |
 |---|---|---|
-| Add an avatar | Button (Secondary) "Register an avatar…", Button (Secondary) "Use the sample avatar" (`AvatarRegistering`) | Registers here, with the same buttons and confirmation as "Register" on the registration tab (5.5), without moving to another page (user's request, 2026-12-29). The file button is Secondary, as the page's one Primary is "Go to the live screen". As on the registration tab, the avatar registered becomes the one in use only when none is (user's decision, 2026-12-29). First, as it is what a new user does first |
+| Add an avatar | Button (Secondary) "Register an avatar…", Button (Secondary) "Use the sample avatar" (`AvatarRegistering`) | Registers here, with the same buttons and confirmation as "Register" on the registration tab (5.5), without moving to another page (user's request, 2026-12-29). The file button is Secondary, as the page's one Primary is "Go to the stream screen". As on the registration tab, the avatar registered becomes the one in use only when none is (user's decision, 2026-12-29). First, as it is what a new user does first |
 | Avatar to use | Dropdown | As "Avatar to use" on the avatar Card (chapter 5) |
 
 Only when avatars are available. Where the avatar is shown (the desktop mascot) does not change the stream, so it is not here, only on the avatar page's desktop mascot tab (user's request, 2026-12-29).
@@ -799,7 +799,7 @@ As on the streaming Card (chapter 12). While streaming none can change, and the 
 | Server URL | Text input | Only for another server: YouTube's is already set. As on the streaming Card, with what is wrong with the URL and the warning that rtmp:// is not encrypted (`StreamUrlRow`) |
 | Stream key | "Registered" or "Not registered", Buttons "Register…" ("Change…" once registered) and "Remove" | The same masked dialog as on the streaming Card; the key's value is never shown. "Remove" shows only while a key is registered, and removes it after the streaming Card's confirmation dialog (user's request, 2026-12-29) |
 
-The format, the bitrate, and the connection test are on the streaming Card.
+The connection test is the same row as on the streaming Card (`StreamTestRow`), with the result under the name (user's request, 2026-12-31). The result goes away when the destination, the URL, or the key changes. The format and the bitrate are on the streaming Card.
 
 ### 16.7 Ready
 
@@ -808,8 +808,7 @@ The last Card, "Ready" (`QuickReadyCard`), says whether the steps needed to stre
 - All ready: Success "Ready" at the right of the title band, and "You are ready to stream. Arrange what it shows on the stream screen, then start it on the live screen."
 - A required step not ready: Warning "Not ready", and "Not set yet: STEP 1 Avatar, STEP 6 Streaming" naming each required step not ready, in order (`QuickReadyCard.NotReady`).
 - The required steps ready and a recommended one not: Success "Ready", and "You are ready to stream. STEP 4 Microphone is not set, but you can stream without it." naming it.
-- Button (Secondary) "Go to the stream screen" opens the stream screen editor (`stream-screen`). It comes before "Go to the live screen", as what the stream shows is arranged before it starts (user's request, 2026-12-30). The backdrop is chosen there, so it is no step of the quick settings (same day).
-- Button (Primary) "Go to the live screen" opens the live screen (`live`), whether or not all are ready: the live screen can still stream with what is set. It is the page's only Primary button.
+- Button (Primary) "Go to the stream screen" opens the stream screen editor (`stream-screen`), whether or not all are ready. It is the page's only Primary button. What the stream shows is arranged before it starts on the live screen, so this is the only way on, without a button to the live screen (user's requests, 2026-12-30 and 2026-12-31). The backdrop is chosen there, so it is no step of the quick settings (same day).
 
 ### 16.8 Strings
 
@@ -840,7 +839,6 @@ New strings:
 | `setup.quick.ready.missing` | まだ設定していない手順：{steps} | Not set yet: {steps} |
 | `setup.quick.ready.without` | 配信の準備ができました。{steps} は設定していませんが、そのまま配信できます。 | You are ready to stream. {steps} is not set, but you can stream without it. |
 | `setup.quick.ready.separator` | 、 | ", " (a comma and a space) |
-| `setup.quick.ready.go` | ライブ画面へ | Go to the live screen |
 | `setup.quick.ready.go-editor` | 配信画面編集へ | Go to the stream screen |
 
 ### 16.9 Step "BGM"

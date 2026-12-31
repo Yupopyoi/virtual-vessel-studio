@@ -1303,7 +1303,6 @@
         "setup.quick.ready.missing": "まだ設定していない手順：{steps}",
         "setup.quick.ready.without": "配信の準備ができました。{steps} は設定していませんが、そのまま配信できます。",
         "setup.quick.ready.separator": "、",
-        "setup.quick.ready.go": "ライブ画面へ",
         "setup.quick.ready.go-editor": "配信画面編集へ",
         "mascot.menu.leave": "アプリの画面に戻る",
         "mascot.menu.topmost": "常に手前に表示",
