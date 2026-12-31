@@ -16,6 +16,7 @@ Checks the files tracked by git:
   URL must pin a tag (#v1.2.3), and the SBOM records that version. Every package of a Python
   component's uv.lock (services/*/uv.lock) is listed as pypi:<name> with its locked version, even
   one that a platform marker keeps off Windows, since the lock is what the build resolves from.
+  The application itself has the project version (bundleVersion), which the credits screen shows from here.
 * Fetched dependencies: each tools/deps manifest is well formed (an https URL, SHA-256 values),
   and the SBOM entry of its package records the same download URL and SHA-256.
 * License files: tools/release/license-files.json maps each shipped license file to its source.
@@ -44,6 +45,7 @@ ASSETS_ROOT = "unity/VirtualVesselStudio/Assets"
 STRING_TABLE_DIRS = ("unity/VirtualVesselStudio/Assets/VirtualVessel/UI/Strings",)
 DOC_LANGUAGES = ("ja", "en")
 SBOM_PATH = "sbom/virtual-vessel-studio.cdx.json"
+PROJECT_SETTINGS = "unity/VirtualVesselStudio/ProjectSettings/ProjectSettings.asset"
 PACKAGES_LOCK = "unity/VirtualVesselStudio/Packages/packages-lock.json"
 THIRD_PARTY_ROOT = "unity/VirtualVesselStudio/Assets/ThirdParty"
 WORKFLOWS_DIR = ".github/workflows"
@@ -381,6 +383,21 @@ def check_sbom(sbom: str, required: Mapping[str, str | None]) -> list[str]:
     return errors
 
 
+def check_sbom_application_version(sbom: str, project_settings: str) -> list[str]:
+    """The application's version in the SBOM, which the credits screen shows, is the project version."""
+    try:
+        version = json.loads(sbom).get("metadata", {}).get("component", {}).get("version")
+    except json.JSONDecodeError:
+        return []  # Reported by check_sbom.
+
+    match = re.search(r"^\s*bundleVersion:\s*(\S+)\s*$", project_settings, re.MULTILINE)
+    if match is None:
+        return [f"{PROJECT_SETTINGS}: no bundleVersion"]
+    if version != match.group(1):
+        return [f"SBOM: the application is {version}, but the project version is {match.group(1)}"]
+    return []
+
+
 def sbom_license_files(sbom: str) -> dict[str, list[str]]:
     """The license files each SBOM component names, by bom-ref, including the application itself."""
     try:
@@ -550,6 +567,7 @@ def run(repository: Path) -> list[str]:
         sbom = (repository / SBOM_PATH).read_text(encoding="utf-8")
         errors += check_sbom(sbom, required)
         errors += check_pinned_sbom(sbom, manifests)
+        errors += check_sbom_application_version(sbom, (repository / PROJECT_SETTINGS).read_text(encoding="utf-8"))
         if LICENSE_FILES_PATH in tracked:
             license_files = (repository / LICENSE_FILES_PATH).read_text(encoding="utf-8")
             errors += check_license_files(license_files, sbom_license_files(sbom), tracked)
