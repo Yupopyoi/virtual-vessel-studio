@@ -13,6 +13,7 @@ namespace VirtualVessel.ProjectData.Storage
         public const string Motions = "motions";
         public const string Bgm = "bgm";
         public const string SoundEffects = "sound-effects";
+        public const string StreamParts = "stream-parts";
         public const string Voices = "voices";
         public const string VoiceLabRecords = "voice-lab-records";
         public const string Settings = "settings";

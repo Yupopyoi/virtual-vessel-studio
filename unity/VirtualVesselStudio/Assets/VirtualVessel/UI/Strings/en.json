@@ -955,6 +955,8 @@
         "setup.danger.part.bgm.help": "The registered BGM. The BGM that comes with the app can be added with Add samples on the Audio page.",
         "setup.danger.part.sound-effects": "Sound effects",
         "setup.danger.part.sound-effects.help": "The registered sound effects and their shortcuts. Those that come with the app can be added with Add samples on the Audio page.",
+        "setup.danger.part.stream-parts": "Registered parts and transitions",
+        "setup.danger.part.stream-parts.help": "The parts and transitions registered on the Stream screen. The parts shown on it stay.",
         "setup.danger.part.voices": "Voices",
         "setup.danger.part.voices.help": "The voices made and registered in Voice Lab.",
         "setup.danger.part.voice-lab-records": "Voice-making records",
