@@ -356,3 +356,20 @@ At the last step of the upper body, an arm bone (upper arm, forearm, hand) turns
   - The two avatars whose head is large for their arms without hair raise their arms as before, about 30° further out than the person's (known limit, detailed design 7.6).
   - Raised hands touching above the head meet more: the wrists' median gap on "hands up" 26 cm in 3D (35 cm before, 19 cm at first) and 23 cm in 2D (30 cm); of the frames where the person's fingertips meet, those with the avatar's over a palm apart 51% in 3D (63%, 28% at first) and 39% in 2D (52%, 27%).
   - The other recordings as before: hearts (5 recordings, the same per recording in 3D and 2D), the hands in the face (over 5 mm in, 2.2% of the frames by the face in 3D and 1.7% in 2D; the avatar with the shortest arms for its head as at first, 6.7% and 6.5% over 15 mm). The hands from the person's, all recordings: median and 90th percentile 0.55 and 1.29 palms in 3D (0.56 and 1.39 before, 0.51 and 1.09 at first) and 0.63 and 1.58 in 2D (0.64 and 1.68, 0.61 and 1.51), changed from before on "hands up" alone; steps over 3 cm a frame beyond the person's 31.3 a minute in 3D and 29.2 in 2D.
+
+## 7.5 The Inside of a Heart (2027-01-01)
+
+- After the thumbs were bent the way the camera sees them, the user found the hearts better, but their inside crushed, and recorded it ("ハート２", 2026-12-31).
+- Why, measured on that recording:
+  - the person's fingers went on straight from the palm and bent 77–97° at the middle joint; the avatar's bent 48° and 45°, as the total is shared as in a fist. The total was right, but the heart was flat;
+  - the tracked positions read the tips of the thumb and the index finger 0.46–0.51 palms apart, the image 0.65–0.73;
+  - a thumb sent to a target nearer than its own end ran past it, so the two thumbs crossed below.
+- Change, only as far as the hands touch: the base and middle joints share their total as the image shows it while the hand is seen from its side; the thumb's place from the index fingertip is read in the image; and the thumb's target goes to where the thumb ends, at most 40% further or 10% nearer than the person's. The first two are readings. The last one is the only compensation, kept small as the user asked.
+- Result, on 13 avatars and three recordings, replayed in 3D before and after (the inside is the height of the opening in palms, median):
+  - on the user's avatar 0.29 to 0.39 on "ハート２" (the person's 0.44) and 0.34 to 0.46 on "ハート_親指" (the person's 0.51);
+  - on the 11 avatars it widened, by 11–36% and 9–33%; some of them now open wider than the person's;
+  - on the avatar with small hands it stayed as before (0.39 and 0.48), and one avatar has no finger bones the probe could measure;
+  - with the hands apart nothing changed: the recording of arm motion is identical, and the heart recordings differ by at most 0.002 palms.
+- Cost: in hearts the hands' movement from frame to frame grew by up to 11%, and large single-frame steps from 69 to 74 and 64 to 67 on the user's avatar. Touching hands that make no heart change too, by 0.15–0.32 palms at the median; they looked natural in the images checked.
+- Tried and dropped: choosing between the two places where the thumb's reach crosses the line, which made the thumb jump (64 large steps became 102), and letting the target come 40% nearer, which narrowed the heart of the avatar with small hands by 14%.
+- Not measured: a live camera, and the 2D mode.

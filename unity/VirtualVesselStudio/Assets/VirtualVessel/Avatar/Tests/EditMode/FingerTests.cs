@@ -574,6 +574,77 @@ namespace VirtualVessel.Avatar.Tests
             Assert.That(Vector2.Distance(apart, new Vector2(0.2f, -0.5f)), Is.LessThan(1e-4f), "Depth left out.");
             Assert.That(Vector2.Distance(FingerRetargeting.ThumbFromIndex(hand, mirror: true).Value, new Vector2(-0.2f, -0.5f)), Is.LessThan(1e-4f));
             Assert.That(FingerRetargeting.ThumbFromIndex(null, false), Is.Null);
+
+            // In the image the palm is 0.1 of its height long, and the thumb's tip 0.03 to the left of and 0.07 below the index finger's.
+            SeenAt(hand, HandJoint.Wrist, 0.5f, 0.6f);
+            SeenAt(hand, HandJoint.MiddleMcp, 0.5f, 0.5f);
+            SeenAt(hand, HandJoint.IndexTip, 0.6f, 0.4f);
+            SeenAt(hand, HandJoint.ThumbTip, 0.57f, 0.47f);
+            Assert.That(Vector2.Distance(FingerRetargeting.ThumbFromIndex(hand, mirror: true, seen: 1f).Value, new Vector2(-0.3f, -0.7f)), Is.LessThan(1e-4f), "As the camera sees it.");
+            Assert.That(Vector2.Distance(FingerRetargeting.ThumbFromIndex(hand, mirror: false, seen: 1f).Value, new Vector2(0.3f, -0.7f)), Is.LessThan(1e-4f));
+            Assert.That(Vector2.Distance(FingerRetargeting.ThumbFromIndex(hand, mirror: true, seen: 0.5f).Value, new Vector2(-0.25f, -0.6f)), Is.LessThan(1e-4f), "Halfway between.");
+        }
+
+        [Test]
+        public void TheBasesShareOfTheBends_IsReadInTheImage_OnEitherSide_AndNotWhileStraight()
+        {
+            foreach (float side in new[] { 1f, -1f })
+            {
+                Assert.That(FingerRetargeting.SeenBaseShare(SeenFingers(30f * side, 60f * side), HandPose.ImageAspect).Value, Is.EqualTo(1f / 3f).Within(0.001f));
+                Assert.That(FingerRetargeting.SeenBaseShare(SeenFingers(-10f * side, 90f * side), HandPose.ImageAspect).Value, Is.EqualTo(0f), "Bent back at the base.");
+            }
+
+            Assert.That(FingerRetargeting.SeenBaseShare(SeenFingers(5f, 10f), HandPose.ImageAspect), Is.Null, "Too straight to tell.");
+        }
+
+        [Test]
+        public void SharingTheBendsAnew_KeepsTheirTotalAndTheEndJoints_WithinTheMiddleJointsLimit()
+        {
+            var pose = new FingerPose();
+            pose.SetBend(Finger.Index, 0, 50f);
+            pose.SetBend(Finger.Index, 1, 40f);
+            pose.SetBend(Finger.Index, 2, 30f);
+            pose.SetBend(Finger.Ring, 0, 80f);
+            pose.SetBend(Finger.Ring, 1, 70f);
+            FingerRetargeting.ShareBends(0f, 0.5f, pose);
+            Assert.That(pose.Bend(Finger.Index, 0), Is.EqualTo(25f).Within(Tolerance), "Halfway.");
+            Assert.That(pose.Bend(Finger.Index, 1), Is.EqualTo(65f).Within(Tolerance));
+
+            FingerRetargeting.ShareBends(0f, 1f, pose);
+            Assert.That(pose.Bend(Finger.Index, 0), Is.EqualTo(0f).Within(Tolerance));
+            Assert.That(pose.Bend(Finger.Index, 1), Is.EqualTo(90f).Within(Tolerance));
+            Assert.That(pose.Bend(Finger.Index, 2), Is.EqualTo(30f));
+            Assert.That(pose.Bend(Finger.Ring, 1), Is.EqualTo(FingerRetargeting.MaxMiddleBend).Within(Tolerance), "The rest stays at the base.");
+            Assert.That(pose.Bend(Finger.Ring, 0), Is.EqualTo(50f).Within(Tolerance));
+
+            FingerRetargeting.ShareBends(null, 1f, pose);
+            FingerRetargeting.ShareBends(1f, 0f, pose);
+            Assert.That(pose.Bend(Finger.Index, 1), Is.EqualTo(90f).Within(Tolerance), "Not read, or not counted: as it was.");
+        }
+
+        [Test]
+        public void TheImagesShare_Counts_OnlyForTouchingHandsSeenFromTheirSide()
+        {
+            // The hand faces up or down with its fingers along the camera's axis, so its knuckles lie across the view until turned.
+            HandPose across = Hand(bends: 40f, middleBends: 60f, endBends: 0f, spread: 0f, thumbOpen: 45f, thumbBends: 0f);
+            HandPose sideOn = Hand(bends: 40f, middleBends: 60f, endBends: 0f, spread: 0f, thumbOpen: 45f, thumbBends: 0f);
+            for (int i = 0; i < HandPose.JointCount; i++)
+            {
+                sideOn.Positions[i] = Quaternion.Euler(0f, 90f, 0f) * sideOn.Positions[i];
+            }
+
+            SeenFingers(0f, 90f).CopyTo(across.ImagePositions, 0);
+            SeenFingers(0f, 90f).CopyTo(sideOn.ImagePositions, 0);
+            float BaseBend(HandPose hand, float touching)
+            {
+                var pose = new FingerPose();
+                FingerRetargeting.TryMeasure(hand, left: false, pose, touching: touching);
+                return pose.Bend(Finger.Index, 0);
+            }
+
+            Assert.That(BaseBend(sideOn, 0f), Is.GreaterThan(30f), "Apart: shared as in a fist.");
+            Assert.That(BaseBend(across, 1f), Is.EqualTo(BaseBend(across, 0f)).Within(Tolerance), "Its bends are not seen truly.");
+            Assert.That(BaseBend(sideOn, 1f), Is.LessThan(BaseBend(sideOn, 0f) - 25f), "Touching and seen from its side: as the camera sees it.");
         }
 
         [Test]
@@ -587,8 +658,21 @@ namespace VirtualVessel.Avatar.Tests
             Assert.That(Vector3.Cross(target - index, apart).magnitude, Is.LessThan(1e-5f), "On the line from the index tip.");
             Assert.That(Vector3.Dot(target - index, apart), Is.GreaterThan(0f), "The person's way from it.");
 
-            Assert.That(FingerRetargeting.ThumbTarget(thumbBase, 0.5f, index, apart), Is.EqualTo(index + apart), "In reach: where the person's is.");
-            Assert.That(FingerRetargeting.ThumbTarget(thumbBase, 0.05f, index, apart), Is.EqualTo(index + apart), "Out of reach: where the person's is.");
+            Vector3 further = FingerRetargeting.ThumbTarget(thumbBase, 0.13f, index, apart);
+            Assert.That(Vector3.Distance(further, thumbBase), Is.EqualTo(0.13f).Within(1e-4f), "A longer thumb ends further along the line instead of running past it.");
+            Assert.That(Vector3.Distance(further, index), Is.GreaterThan(apart.magnitude));
+            Assert.That(Vector3.Distance(FingerRetargeting.ThumbTarget(thumbBase, 0.5f, index, apart), index + (apart * (1f + FingerRetargeting.ThumbTargetStretch))), Is.LessThan(1e-6f), "But not much further than the person's.");
+            Assert.That(Vector3.Distance(FingerRetargeting.ThumbTarget(thumbBase, 0.13f, index, apart * 0.01f), index), Is.LessThan(0.002f), "Pinching the index finger, it stays on it.");
+            Assert.That(Vector3.Distance(FingerRetargeting.ThumbTarget(thumbBase, 0.05f, index, apart), index + (apart * (1f - FingerRetargeting.ThumbTargetShrink))), Is.LessThan(1e-6f), "Out of reach: toward where the line passes nearest.");
+
+            // As the person's thumb moves, the target never jumps, in and out of reach.
+            Vector3 last = FingerRetargeting.ThumbTarget(thumbBase, 0.09f, index, new Vector3(-0.1f, -0.02f, 0f));
+            for (int i = 1; i <= 400; i++)
+            {
+                Vector3 next = FingerRetargeting.ThumbTarget(thumbBase, 0.09f, index, new Vector3(-0.1f + (i * 0.0005f), -0.02f - (i * 0.0002f), 0f));
+                Assert.That(Vector3.Distance(next, last), Is.LessThan(0.01f), $"Step {i}.");
+                last = next;
+            }
 
             (Vector3 left, Vector3 right) = FingerRetargeting.TargetsMeeting(Vector3.zero, Vector3.right, 0.5f);
             Assert.That(left.x, Is.EqualTo(0.25f).Within(1e-6f));
@@ -833,6 +917,33 @@ namespace VirtualVessel.Avatar.Tests
             }
 
             return image;
+        }
+
+        /// <summary>Image positions (16:9) of a palm and four fingers to the right, turned by <paramref name="atBase"/> and then <paramref name="atMiddle"/> degrees at the joints.</summary>
+        private static Vector2[] SeenFingers(float atBase, float atMiddle)
+        {
+            var image = new Vector2[HandPose.JointCount];
+            Vector2 Along(float degrees) => new Vector2(Mathf.Cos(degrees * Mathf.Deg2Rad), Mathf.Sin(degrees * Mathf.Deg2Rad)) * 0.05f;
+            for (int first = (int)HandJoint.IndexMcp; first <= (int)HandJoint.LittleMcp; first += 4)
+            {
+                image[first] = Along(0f);
+                image[first + 1] = image[first] + Along(atBase);
+                image[first + 2] = image[first + 1] + Along(atBase + atMiddle);
+                image[first + 3] = image[first + 2] + Along(atBase + atMiddle);
+            }
+
+            for (int i = 0; i < image.Length; i++)
+            {
+                image[i] = new Vector2(image[i].x / HandPose.ImageAspect, image[i].y);
+            }
+
+            return image;
+        }
+
+        // Puts the joint in the image at x and y, both in the image's heights.
+        private static void SeenAt(HandPose hand, HandJoint joint, float x, float y)
+        {
+            hand.ImagePositions[(int)joint] = new Vector2(x / HandPose.ImageAspect, y);
         }
 
         /// <summary>The same hand reflected through X = 0: the person's left hand.</summary>
