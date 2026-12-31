@@ -26,6 +26,218 @@
     color: var(--vv-color-text-2);
 }
 
+/*
+ * The stream screen editor (stream-screen.md): the preview with its buttons, and a column beside it. Too narrow for
+ * both, the column goes under the preview (StreamScreenEditor.StackedWidth).
+ */
+.vv-stream-screen {
+    flex-direction: row;
+    flex-grow: 1;
+    flex-shrink: 1;
+    flex-basis: 0;
+    min-height: 0;
+}
+
+.vv-stream-screen--stacked {
+    flex-direction: column;
+    flex-grow: 0;
+    flex-shrink: 0;
+    flex-basis: auto;
+}
+
+.vv-stream-screen__main {
+    flex-grow: 1;
+    flex-shrink: 1;
+    flex-basis: 0;
+    margin: 0 var(--vv-space-l) var(--vv-space-m) 0;
+}
+
+.vv-stream-screen--stacked > .vv-stream-screen__main {
+    flex-grow: 0;
+    flex-shrink: 0;
+    flex-basis: auto;
+    margin-right: 0;
+}
+
+/* In a low window the preview gets smaller; the rest under it keeps its size. */
+.vv-stream-screen__main > * {
+    flex-shrink: 0;
+}
+
+.vv-stream-screen__main > .vv-preview {
+    flex-shrink: 1;
+    min-height: 160px;
+}
+
+/* 320px for the Cards, and room for the scroll bar beside them. */
+.vv-stream-screen__side {
+    flex-shrink: 0;
+    width: 336px;
+}
+
+.vv-stream-screen__side-content {
+    padding-right: 16px;
+}
+
+.vv-stream-screen--stacked > .vv-stream-screen__side > * .vv-stream-screen__side-content {
+    padding-right: 0;
+}
+
+.vv-stream-screen--stacked > .vv-stream-screen__side {
+    width: auto;
+}
+
+.vv-stream-screen__toolbar {
+    flex-direction: row;
+    flex-wrap: wrap;
+    margin-top: var(--vv-space-m);
+}
+
+.vv-stream-screen__toolbar > * {
+    margin: 0 var(--vv-space-s) var(--vv-space-xs) 0;
+}
+
+.vv-stream-screen__hint {
+    margin: var(--vv-space-s) 0 var(--vv-space-m) 0;
+    white-space: normal;
+    color: var(--vv-color-text-2);
+}
+
+/* The backdrop (stream-screen.md 2) and the stream parts (4) under the layer list, in the same column. */
+.vv-stream-parts {
+    margin-top: var(--vv-space-m);
+}
+
+.vv-stream-screen__side .vv-backdrop-card {
+    margin-top: var(--vv-space-m);
+}
+
+/* In the narrow column the files' list takes a line of its own, with its buttons under it. */
+.vv-stream-screen__side .vv-backdrop-card .vv-setting-row__control {
+    max-width: 100%;
+}
+
+.vv-stream-screen__side .vv-backdrop-card .vv-setting-row__controls {
+    flex-wrap: wrap;
+}
+
+.vv-stream-screen__side .vv-backdrop-card .vv-setting-row__controls > * {
+    margin-bottom: var(--vv-space-s);
+}
+
+.vv-stream-screen__side .vv-backdrop-card__file-choice {
+    width: 276px;
+}
+
+.vv-stream-parts__add {
+    flex-direction: row;
+    flex-wrap: wrap;
+}
+
+.vv-stream-parts__add > .vv-button {
+    margin: 0 var(--vv-space-s) var(--vv-space-s) 0;
+}
+
+/* The registered parts (stream-screen.md 4.2): a name with its buttons, long names cut. */
+.vv-saved-parts {
+    margin-bottom: var(--vv-space-s);
+}
+
+.vv-stream-parts__heading,
+.vv-saved-parts__title {
+    margin-bottom: var(--vv-space-xs);
+    color: var(--vv-color-text-2);
+}
+
+.vv-saved-parts__row {
+    flex-direction: row;
+    align-items: center;
+    margin-bottom: var(--vv-space-xs);
+}
+
+.vv-saved-parts__name {
+    color: var(--vv-color-text);
+    flex-grow: 1;
+    flex-shrink: 1;
+    flex-basis: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.vv-saved-parts__row > .vv-button {
+    flex-shrink: 0;
+    margin-left: var(--vv-space-s);
+}
+
+.vv-stream-parts__hint {
+    white-space: normal;
+    color: var(--vv-color-text-2);
+}
+
+.vv-stream-parts__settings > .vv-field,
+.vv-stream-parts__settings > .vv-select,
+.vv-stream-parts__settings > .vv-button {
+    margin-top: var(--vv-space-m);
+}
+
+.vv-stream-parts__settings > .vv-button {
+    align-self: flex-start;
+}
+
+/* A part's colors (stream-screen.md 4.1): the swatch beside the choice of which one, then its controls. */
+.vv-part-colors {
+    margin-top: var(--vv-space-m);
+}
+
+.vv-part-colors__target {
+    flex-direction: row;
+    align-items: center;
+    margin-top: var(--vv-space-s);
+}
+
+.vv-part-colors__target > .vv-segmented {
+    flex-grow: 1;
+    margin-left: var(--vv-space-s);
+}
+
+/* In the narrow column the code and the choice of RGB or HSV share a line, each under its name. */
+.vv-part-colors .vv-color-input__how {
+    flex-direction: row;
+    margin-top: var(--vv-space-s);
+}
+
+.vv-part-colors .vv-color-input__how > .vv-setting-row {
+    flex-direction: column;
+    flex-wrap: nowrap;
+    align-items: flex-start;
+    flex-grow: 1;
+    flex-shrink: 1;
+    flex-basis: 0;
+    padding: 0;
+    border-bottom-width: 0;
+}
+
+.vv-part-colors .vv-color-input__how .vv-setting-row__text {
+    flex-grow: 0;
+    flex-basis: auto;
+    min-width: 0;
+    margin-right: 0;
+}
+
+.vv-part-colors .vv-color-input__how .vv-setting-row__control {
+    margin-top: var(--vv-space-s);
+}
+
+.vv-part-colors .vv-slider {
+    margin-top: var(--vv-space-s);
+}
+
+.vv-part-colors > .vv-button {
+    align-self: flex-start;
+    margin-top: var(--vv-space-m);
+}
+
 /* The record control under the stream preview (live.md 3): the state chip and the button in one row. */
 .vv-record {
     margin-top: var(--vv-space-s);
@@ -685,14 +897,85 @@
     display: none;
 }
 
-/* Lighting (setup.md 15): the light's color beside its name, framed so white shows on a light background. */
-.vv-lighting-card__swatch {
+/* A color beside its name, framed so white shows on a light background: the lights (setup.md 15), stream parts. */
+.vv-color-swatch {
     width: 24px;
     height: 24px;
     flex-shrink: 0;
     border-width: 1px;
     border-color: var(--vv-color-border);
     border-radius: var(--vv-radius-s);
+}
+
+/* The swatch that opens the color picker (components.md 3.30). */
+.vv-color-swatch-button {
+    margin: 0;
+    padding: 0;
+    width: 32px;
+    height: 32px;
+    border-width: 2px;
+}
+
+.vv-color-swatch-button:hover {
+    border-color: var(--vv-color-accent-line);
+}
+
+.vv-color-picker {
+    width: 266px;
+    padding: 12px;
+    border-width: 1px;
+    border-radius: var(--vv-radius-m);
+    border-color: var(--vv-color-border);
+    background-color: var(--vv-color-surface);
+}
+
+.vv-color-picker__presets {
+    flex-direction: row;
+    flex-wrap: wrap;
+}
+
+.vv-color-picker__preset {
+    width: 22px;
+    height: 22px;
+    margin: 0 8px 8px 0;
+    padding: 0;
+    border-width: 1px;
+    border-color: var(--vv-color-border);
+    border-radius: 6px;
+}
+
+.vv-color-picker__preset:hover {
+    border-width: 2px;
+    border-color: var(--vv-color-accent-line);
+}
+
+.vv-color-picker__area,
+.vv-color-picker__hue {
+    width: 240px;
+    background-size: 100% 100%;
+    border-radius: 6px;
+}
+
+.vv-color-picker__area {
+    height: 140px;
+    margin-top: var(--vv-space-xs);
+}
+
+.vv-color-picker__hue {
+    height: 20px;
+    margin-top: 12px;
+}
+
+/* White in a black ring, so that it shows on any color. */
+.vv-color-picker__thumb {
+    position: absolute;
+    width: 14px;
+    height: 14px;
+    margin: -7px 0 0 -7px;
+    border-width: 3px;
+    border-radius: 7px;
+    border-color: rgb(255, 255, 255);
+    background-color: rgb(0, 0, 0);
 }
 
 .vv-lighting-card .vv-setting-row__controls > .vv-select {

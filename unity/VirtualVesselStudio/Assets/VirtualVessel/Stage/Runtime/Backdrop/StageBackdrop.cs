@@ -19,6 +19,7 @@ namespace VirtualVessel.Stage
     internal sealed class StageBackdrop : IStageBackdrop, IDisposable
     {
         private const string AspectProperty = "_Aspect";
+        private const string ImageName = "StageBackdropImage";
 
         private readonly string _folder;
         private readonly Action<BackdropSettings> _save;
@@ -71,41 +72,7 @@ namespace VirtualVessel.Stage
         /// </summary>
         public Task PruneAsync()
         {
-            IReadOnlyList<string> orphans;
-            try
-            {
-                orphans = Directory.Exists(_folder)
-                    ? BackdropRules.Orphans(_settings, Directory.EnumerateFiles(_folder).Select(Path.GetFileName).ToList())
-                    : Array.Empty<string>();
-            }
-            catch (Exception exception) when (CrudResult.IsStorage(exception))
-            {
-                _log?.Warning("The backdrop copies could not be listed.", exception);
-                return Task.CompletedTask;
-            }
-
-            if (orphans.Count == 0)
-            {
-                return Task.CompletedTask;
-            }
-
-            string folder = _folder;
-            ILog log = _log;
-            return Task.Run(() =>
-            {
-                foreach (string name in orphans)
-                {
-                    try
-                    {
-                        File.Delete(Path.Combine(folder, name));
-                        log?.Information($"A backdrop copy no longer used was deleted: {name}.");
-                    }
-                    catch (Exception exception) when (CrudResult.IsStorage(exception))
-                    {
-                        log?.Warning($"A backdrop copy no longer used could not be deleted; it is tried again at the next start: {name}.", exception);
-                    }
-                }
-            });
+            return PictureFiles.PruneAsync(_folder, names => BackdropRules.Orphans(_settings, names), _log);
         }
 
         public GameObject Object { get; private set; }
@@ -122,16 +89,13 @@ namespace VirtualVessel.Stage
                 return CrudResult.Fail(CrudError.Invalid, $"Not a {BackdropRules.KindId(kind)} file: {Path.GetFileName(path ?? string.Empty)}.");
             }
 
-            long length;
-            try
+            CrudResult<long> size = PictureFiles.LengthOf(path);
+            if (!size.Ok)
             {
-                length = new FileInfo(path).Length;
-            }
-            catch (Exception exception) when (CrudResult.IsStorage(exception))
-            {
-                return CrudResult.Fail(CrudError.StorageFailed, "Reading the file failed: " + exception.Message);
+                return size.WithoutValue;
             }
 
+            long length = size.Value;
             if (length > BackdropRules.MaxBytes(kind))
             {
                 SetProblem(BackdropProblem.TooLarge);
@@ -140,17 +104,11 @@ namespace VirtualVessel.Stage
 
             string copyName = BackdropRules.CopyName(kind, path, Guid.NewGuid());
             string copy = Path.Combine(_folder, copyName);
-            CrudResult copied = await Task.Run(() => CrudResult.Run(
-                () =>
-                {
-                    Directory.CreateDirectory(_folder);
-                    File.Copy(path, copy, overwrite: false);
-                },
-                "Copying the backdrop file"));
+            CrudResult copied = await PictureFiles.CopyAsync(path, copy);
             if (Object == null)
             {
                 // Shut down while copying.
-                Delete(copy);
+                PictureFiles.Delete(copy, _log);
                 return CrudResult.Fail(CrudError.Busy, "The stage shut down while the file was copied.");
             }
 
@@ -162,11 +120,11 @@ namespace VirtualVessel.Stage
 
             if (kind == BackdropKind.Image)
             {
-                Texture2D picture = await ReadImageAsync(copy);
+                Texture2D picture = await PictureFiles.ReadAsync(copy, ImageName);
                 if (Object == null || picture == null)
                 {
                     StageObjects.Destroy(picture);
-                    Delete(copy);
+                    PictureFiles.Delete(copy, _log);
                     if (Object != null)
                     {
                         SetProblem(BackdropProblem.Unreadable);
@@ -253,7 +211,7 @@ namespace VirtualVessel.Stage
 
             _settings = BackdropRules.WithoutFile(_settings, kind, copy);
             _save(_settings.Clone());
-            Delete(Path.Combine(_folder, copy));
+            PictureFiles.Delete(Path.Combine(_folder, copy), _log);
             _log?.Information($"Backdrop {BackdropRules.KindId(kind)} removed from the project.");
             _problem = BackdropProblem.None;
             Show();
@@ -284,8 +242,11 @@ namespace VirtualVessel.Stage
                 StopVideo();
             }
 
+            _renderer.enabled = kind != BackdropKind.None;
             switch (kind)
             {
+                case BackdropKind.None:
+                    break;
                 case BackdropKind.Image:
                     ShowImage();
                     break;
@@ -317,7 +278,7 @@ namespace VirtualVessel.Stage
             if (_image == null || _imageFile != name)
             {
                 // Read at start, or when going back to the picture; a picture is at most 64 MB.
-                Texture2D picture = ReadImage(Path.Combine(_folder, name));
+                Texture2D picture = PictureFiles.Read(Path.Combine(_folder, name), ImageName);
                 if (picture == null)
                 {
                     Fallback(File.Exists(Path.Combine(_folder, name)) ? BackdropProblem.Unreadable : BackdropProblem.StorageFailed);
@@ -484,64 +445,6 @@ namespace VirtualVessel.Stage
             texture.SetPixels32(DefaultBackdrop.Render(DefaultBackdrop.Width, DefaultBackdrop.Height, palette));
             texture.Apply(updateMipmaps: true, makeNoLongerReadable: true);
             return texture;
-        }
-
-        private static async Task<Texture2D> ReadImageAsync(string path)
-        {
-            byte[] bytes;
-            try
-            {
-                bytes = await Task.Run(() => File.ReadAllBytes(path));
-            }
-            catch (Exception exception) when (CrudResult.IsStorage(exception))
-            {
-                return null;
-            }
-
-            return Decode(bytes);
-        }
-
-        private static Texture2D ReadImage(string path)
-        {
-            try
-            {
-                return Decode(File.ReadAllBytes(path));
-            }
-            catch (Exception exception) when (CrudResult.IsStorage(exception))
-            {
-                return null;
-            }
-        }
-
-        // Decoding needs the main thread; mipmaps keep a large picture smooth when drawn smaller.
-        private static Texture2D Decode(byte[] bytes)
-        {
-            var picture = new Texture2D(2, 2, TextureFormat.RGBA32, mipChain: true, linear: false)
-            {
-                name = "StageBackdropImage",
-                wrapMode = TextureWrapMode.Clamp,
-                filterMode = FilterMode.Trilinear,
-            };
-            if (!picture.LoadImage(bytes, markNonReadable: true))
-            {
-                StageObjects.Destroy(picture);
-                return null;
-            }
-
-            return picture;
-        }
-
-        private void Delete(string path)
-        {
-            try
-            {
-                File.Delete(path);
-            }
-            catch (Exception exception) when (CrudResult.IsStorage(exception))
-            {
-                // A copy left behind takes space but changes nothing shown.
-                _log?.Warning($"A backdrop copy could not be deleted: {Path.GetFileName(path)}.", exception);
-            }
         }
     }
 }

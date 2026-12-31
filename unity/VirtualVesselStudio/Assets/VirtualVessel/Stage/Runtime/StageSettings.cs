@@ -65,6 +65,9 @@ namespace VirtualVessel.Stage
 
         public int Order { get; set; }
 
+        /// <summary>Kept off the stream by the user (6.3). A file without it shows the video, as before.</summary>
+        public bool Hidden { get; set; }
+
         public static ScreenSettings From(FrameLayout layout)
         {
             return new ScreenSettings
@@ -75,6 +78,7 @@ namespace VirtualVessel.Stage
                 Locked = layout.Locked,
                 AllowOutside = layout.AllowOutside,
                 Order = layout.Order,
+                Hidden = layout.Hidden,
             };
         }
 
@@ -88,7 +92,7 @@ namespace VirtualVessel.Stage
                 return null;
             }
 
-            var layout = new FrameLayout(placement.Value, crop.Value, FlipHorizontal, Locked, AllowOutside, Order);
+            var layout = new FrameLayout(placement.Value, crop.Value, FlipHorizontal, Locked, AllowOutside, Order, Hidden);
             return ScreenPlacementMath.IsUsable(layout) ? layout : (FrameLayout?)null;
         }
 

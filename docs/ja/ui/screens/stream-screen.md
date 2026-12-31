@@ -1,0 +1,160 @@
+# 配信画面編集
+
+## 1. 目的
+
+配信の映像に平面で置くもの（ゲーム画面、サブモニター、アバターの枠、配信用の部品）を、大きなプレビューの上で並べる（方式設計11.16）。ナビゲーションの、ライブとセットアップの間に置く。組み立てるものが多く、設定の1ページには収まらないためである（利用者の決定、2026-12-30）。
+
+## 2. 構成
+
+```text
+┌ 配信画面編集 ───────────────────────────────┐
+│ ┌ 配信プレビュー（16:9） ─────┐ ┌ 重なり順 ─┐ │
+│ │  └ 配置編集（Overlay）      │ │ Layer List │ │
+│ └─────────────────────────────┘ └────────────┘ │
+│ [元に戻す] [やり直す]           ┌ 部品 ─────┐ │
+│ 操作の説明                      │ 追加、設定 │ │
+│                                 └────────────┘ │
+└────────────────────────────────────────────────┘
+```
+
+| 部分 | 部品 | 内容 |
+|---|---|---|
+| 配信プレビュー | Preview（`components.md` 3.17）とMedia Frame（3.19） | 左の列の幅いっぱいに16:9で置く。操作はライブ画面の配置編集と同じ（UI基盤詳細設計9章） |
+| 元に戻す、やり直す | Button（3.1）2つ | プレビューの下。戻せる変更がないときは押せない。`Ctrl+Z`と`Ctrl+Y`でもできることをTooltipに示す |
+| 操作の説明 | 文 | ライブ画面と同じ（`live.hint`） |
+| 重なり順 | Layer List（3.20）をCardに入れる | 右の列。ライブ画面と同じで、目のButtonで表示と非表示を切り替える |
+| 配信用の部品 | Card。`StreamPartsCard` | 右の列、重なり順の下。部品の追加と、選んだ部品の設定（4章） |
+| 背景 | Card。`BackdropCard`（`setup.md` 20章） | 右の列、配信用の部品の下。配信を見ながら背景を変える（利用者の要望、2026-12-30） |
+
+- 中身の幅は最大1520px。右の列は幅320px。全体が880pxより狭いときは、右の列をプレビューの下へ回し、どちらも幅いっぱいに広げる。
+- 画面全体はスクロールせず、右の列だけをスクロールする。配信画面を見ながら設定を変えられるようにするためである（利用者の要望、2026-12-30）。窓が低いときは、プレビューを縮めて収める。右の列を下へ回したときは、画面全体をスクロールする。
+- 配信の映像がないとき、または置くものも配信用の部品の機能もないときは、一文`stream.editor.unavailable`だけを出す。
+
+## 3. 動作
+
+- ライブ画面と同じ配置を編集する。どちらで変えても、もう一方にすぐ現れる。
+- 元に戻せるのは、この画面を開いている間の変更だけとする。ほかの画面へ移ると、記録を消す（UI基盤詳細設計9.3）。
+- 配信中も操作できる（方式設計11.9）。
+
+## 4. 配信用の部品
+
+時計、経過時間、テロップ、画像を配信に重ねる（方式設計11.17、配信用の部品詳細設計）。
+
+| 部分 | 部品 | 内容 |
+|---|---|---|
+| 部品を新規登録 | 見出しと、Button（3.1）4つ | 時計、経過時間、テロップ、画像。押すと、その種類の名前（画像はファイル名）で登録し、すぐ配信の映像に出して、選んだ状態にする。32個出ているときは押せず、理由の一文を出す |
+| 登録した部品 | 4.2 | 登録したものがあるときだけ出す |
+| 説明 | 文 | 部品があり、どれも選んでいないときだけ出す |
+| 画像を登録できない、部品を出せないなどの理由 | Status Chip（3.13）のエラー | ボタンの下。次の操作がうまくいくまで出す |
+| 名前 | Text Field（3.7） | 重なり順の一覧に出る。空なら種類の名前を出す |
+| 表示する文字 | Text Field（3.7）、複数行 | テロップのみ。入力するそばから配信に映る。500文字まで |
+| 文字の出し方 | Dropdown（3.6） | テロップのみ。「複数行ですべて表示」と「1行で流す」（配信用の部品詳細設計3.5） |
+| 流れる速さ | Slider（3.8） | 1行で流すときだけ出す。20〜400 px/s、10刻み |
+| デザイン | Dropdown（3.6） | その種類のデザインだけを並べる。画像にはない |
+| 曜日の書き方 | Dropdown（3.6） | 時計のみ。追加したときの値は、アプリの言語に合わせる |
+| 色 | 4.1 | 画像にはない |
+| 配信画面から外す | Button（3.1）、Delete | 確認せずに外す。登録は残り、一覧から同じ場所に戻せる。配置の「元に戻す」の記録は消える |
+
+- Deleteキーは、文字を入力していなければ、この画面のどこにフォーカスがあっても効く（利用者の要望、2026-12-30）。ライブ画面では効かない。
+- 名前から色までを変えると、登録した部品も変わる（4.2）。
+- 名前から「配信画面から外す」までは、プレビューか重なり順の一覧で部品を選んでいるときだけ出す。
+- 置き場所、大きさ、重なり、表示と非表示は、ほかの映像と同じ操作で変える。部品は左右反転と切り抜きをしない。
+- 部品はライブ画面の配置編集にも出る。追加と設定はこの画面だけで行う。
+
+- 「画像」は、ファイルを選ぶ画面（PNG、JPEG）を開く。ファイルを複製している間は、次の画像を追加できない。
+
+### 4.1 色
+
+| 部分 | 部品 | 内容 |
+|---|---|---|
+| どの色か | Segmented（3.18）と、その横の色の見本（Color Picker、3.30） | 背景、文字、アクセント。下の操作は、選んだ色を変える。色の見本を押すと、色を選ぶパレットが開く（利用者の要望、2026-12-30） |
+| 背景の濃さ | Slider（3.8） | 背景を選んでいるときだけ出す。0〜100% |
+| カラーコード、色の指定、3つのSlider | `ColorInput`。照明のCard（`setup.md` 15章）と共通 | 決めていない色は、デザインの色を出す |
+| デザインの色に戻す | Button（3.1） | ここで決めた色と濃さをすべて外す。何も決めていなければ無効 |
+
+- 変えるとすぐに配信へ映る。
+
+### 4.2 登録した部品
+
+登録した部品は、どのプロジェクトでも配信画面に出して使える（配信用の部品詳細設計3.6。利用者の決定、2026-12-30）。1つにつき1行で、登録した順に並べる。直すには、配信画面に出して選ぶ。
+
+| 部分 | 部品 | 内容 |
+|---|---|---|
+| 名前 | 文 | 入りきらないときは末尾を省略し、Tooltipで全体を出す |
+| 表示する、表示をやめる | Button（3.1） | 最後に置いた場所に出し、選んだ状態にする。32個出ているときは押せない。出ている間は「表示をやめる」になり、押すと配信画面から外す。登録は残る。同じ部品は1つだけ出せる（利用者の要望、2026-12-30） |
+| 削除 | Button（3.1） | 確認してから登録を消す。配信画面からも消える |
+
+## 5. 文字列
+
+| Key | 日本語 | 英語 |
+|---|---|---|
+| `nav.stream-screen` | 配信画面編集 | Stream screen |
+| `tip.nav.stream-screen`（下書き、校正待ち） | 配信の映像に出すものの位置や大きさ、重なりを決めます | Arrange what is on the stream video: position, size, and stacking |
+| `stream.editor.unavailable` | 配信画面の編集は使用できません。 | Editing the stream screen is not available. |
+| `stream.editor.undo` | 元に戻す | Undo |
+| `stream.editor.undo.tip` | 配置の変更を1つ前に戻します | Take back the last change to the layout |
+| `stream.editor.redo` | やり直す | Redo |
+| `stream.editor.redo.tip` | 元に戻した変更をやり直します | Make the change that was undone again |
+| `frame.no-video` | 映像なし | No video |
+| `frame.hide.tip` | 配信の映像から隠します。取り込みやトラッキングは続きます | Hide it from the stream video. Capture and tracking go on |
+| `frame.show.tip` | 配信の映像に表示します | Show it on the stream video |
+
+配信用の部品（下書き、校正待ち）：
+
+| Key | 日本語 | 英語 |
+|---|---|---|
+| `stage.part.clock` | 時計 | Clock |
+| `stage.part.elapsed` | 経過時間 | Elapsed time |
+| `stage.part.telop` | テロップ | Telop |
+| `stage.part.picture` | 画像 | Picture |
+| `stream.parts.title` | 配信用の部品 | Stream parts |
+| `stream.parts.new` | 部品を新規登録 | Register a new part |
+| `stream.parts.add-picture.tip` | PNGまたはJPEGの画像を選択してください（64 MBまで）。PNGの透過も有効です | Choose a PNG or JPEG picture (up to 64 MB). Transparent PNGs work too |
+| `stream.parts.picture.filter` | 画像 | Pictures |
+| `stream.parts.picture.invalid` | この画像は使えません。64 MBまでのPNGまたはJPEGの画像を選択してください。 | This picture cannot be used. Choose a PNG or JPEG picture up to 64 MB. |
+| `stream.parts.picture.storage` | 画像を保存または読み込みできませんでした。もう一度選択してください。 | The picture could not be saved or read. Choose it again. |
+| `stream.parts.hint` | 部品を選ぶと、ここで名前やデザインを変えられます。変えた内容は、登録した部品にも保存されます。隠している部品は、目のボタンで表示してから選んでください。 | Select a part to change its name or design here. The changes are saved in the registered part too. Show a hidden part with the eye button before selecting it. |
+| `stream.parts.full` | 配信画面に出せる部品は32個までです。ほかの部品を出すには、使用しない部品を外してください。 | There can be up to 32 parts on the stream screen. To show another, take off a part you do not use. |
+| `stream.parts.name` | 名前 | Name |
+| `stream.parts.name.tip` | 重なり順の一覧に出る名前です。配信には映りません | Shown in the stacking order list. It is not on the stream |
+| `stream.parts.design` | デザイン | Design |
+| `stream.parts.design.builtin-clock-dark` | ダーク（横並び） | Dark, side by side |
+| `stream.parts.design.builtin-clock-light` | ライト（横並び） | Light, side by side |
+| `stream.parts.design.builtin-clock-time-above-dark` | ダーク（時刻が上） | Dark, time above |
+| `stream.parts.design.builtin-clock-time-above-light` | ライト（時刻が上） | Light, time above |
+| `stream.parts.design.builtin-clock-date-above-dark` | ダーク（日付が上） | Dark, date above |
+| `stream.parts.design.builtin-clock-date-above-light` | ライト（日付が上） | Light, date above |
+| `stream.parts.design.builtin-elapsed-dark` | ダーク | Dark |
+| `stream.parts.design.builtin-elapsed-light` | ライト | Light |
+| `stream.parts.design.builtin-telop-dark` | ダーク | Dark |
+| `stream.parts.design.builtin-telop-light` | ライト | Light |
+| `stream.parts.text` | 表示する文字 | Text to show |
+| `stream.parts.text.tip` | 入力した文字は、すぐに配信へ映ります。長い文字は、枠に収まるように小さくなります | What you type is on the stream at once. Long text gets smaller to fit its box |
+| `stream.parts.text.sample` | ここに文字を入力 | Type your text here |
+| `stream.parts.text-mode` | 文字の出し方 | How the text shows |
+| `stream.parts.text-mode.lines` | 複数行ですべて表示 | All of it, on several lines |
+| `stream.parts.text-mode.flow` | 1行で流す | Flowing on one line |
+| `stream.parts.flow-speed` | 流れる速さ | Flow speed |
+| `stream.parts.weekday` | 曜日の書き方 | Day of the week |
+| `stream.parts.weekday.ja` | 日本語（木） | Japanese (木) |
+| `stream.parts.weekday.en` | 英語（Thu） | English (Thu) |
+| `stream.parts.color` | 色 | Color |
+| `stream.parts.color.help` | 「アクセント」は、LIVEの表示やテロップの線の色です。 | Accent is the color of the LIVE sign and of a telop's line. |
+| `stream.parts.color.background` | 背景 | Background |
+| `stream.parts.color.text` | 文字 | Text |
+| `stream.parts.color.accent` | アクセント | Accent |
+| `stream.parts.opacity` | 背景の濃さ | Background opacity |
+| `stream.parts.opacity.help` | 0%にすると背景が消え、文字のみが表示されます。 | At 0% the background is gone and only the text shows. |
+| `stream.parts.color.reset` | デザインの色に戻す | Use the design's colors |
+| `stream.parts.color.reset.tip` | 背景、文字、アクセントの色と背景の濃さを、選んでいるデザインのものに戻します | Set the background, text, and accent colors and the background opacity back to the chosen design's |
+| `stream.parts.saved` | 登録した部品 | Registered parts |
+| `stream.parts.saved.add` | 表示する | Show |
+| `stream.parts.saved.add.tip` | 配信画面に表示します | Shows it on the stream screen |
+| `stream.parts.saved.hide` | 表示をやめる | Hide |
+| `stream.parts.saved.add-failed` | 登録した部品の表示に失敗しました。もう一度お試しください。 | The registered part could not be shown. Try again. |
+| `stream.parts.saved.delete` | 削除 | Delete |
+| `stream.parts.saved.delete.title` | 登録した部品を削除しますか？ | Delete this registered part? |
+| `stream.parts.saved.delete.body` | 「{name}」の登録を削除します。配信画面に出ているものも消え、元に戻せません。 | "{name}" is deleted from the registered parts and from the stream screen. This cannot be undone. |
+| `stream.parts.saved.delete-failed` | 登録した部品の削除に失敗しました。もう一度お試しください。 | The registered part could not be deleted. Try again. |
+| `stream.parts.remove` | 配信画面から外す | Take off the stream screen |
+| `stream.parts.remove.tip` | 登録は残ります。「登録した部品」から、もう一度表示できます | It stays registered. You can show it again from Registered parts |

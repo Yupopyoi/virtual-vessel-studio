@@ -229,6 +229,24 @@ namespace VirtualVessel.Stage.Tests
         }
 
         [Test]
+        public void None_ShowsNothing_IsSaved_AndASampleComesBack()
+        {
+            Assert.That(_stage.Backdrop.UseSample(BackdropKind.ImageSample, "pastel").Ok, Is.True);
+            Assert.That(_stage.Backdrop.Use(BackdropKind.None).Ok, Is.True);
+            Assert.That(_stage.BackdropObject.GetComponent<Renderer>().enabled, Is.False);
+
+            _stage.ShutdownAsync(CancellationToken.None).Wait();
+            _stage.Dispose();
+            _stage = Create();
+            Assert.That(_stage.Backdrop.State.Value.Kind, Is.EqualTo(BackdropKind.None));
+            Assert.That(_stage.BackdropObject.GetComponent<Renderer>().enabled, Is.False);
+
+            Assert.That(_stage.Backdrop.Use(BackdropKind.ImageSample).Ok, Is.True);
+            Assert.That(_stage.Backdrop.State.Value.ImageSample, Is.EqualTo("pastel"), "The choice is kept.");
+            Assert.That(_stage.BackdropObject.GetComponent<Renderer>().enabled, Is.True);
+        }
+
+        [Test]
         public async Task APicture_IsCopiedIntoTheProject_Shown_AndReadBackNextTime()
         {
             string picture = Picture("sky.png", 40, 10);

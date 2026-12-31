@@ -485,14 +485,14 @@ The delay and the position numbers are current defaults and may change. The numb
 **Layout** (the screen mockup in `styleboard.html`)
 
 - A 200px navigation column (Bg background, 1px Border on its right edge) sits on the left, and the screen area on the right (`AppShell`).
-- The navigation items are Live, Setup, Voice Lab, and Diagnostics, in that order. Each item's tooltip says what the screen is for.
+- The navigation items are Live, Stream screen, Setup, Voice Lab, and Diagnostics, in that order. Each item's tooltip says what the screen is for.
 - The application version (for example `v0.1.0`, monospace, Text 3) sits at the bottom of the navigation. The project name is added when the Project feature is built.
 - Each screen starts with its name as a heading.
-- Screens have XL (40px) padding, and their content is at most 960px wide (1200px for Diagnostics), next to the navigation (`design-system.md` chapter 5).
+- Screens have XL (40px) padding, and their content is at most 960px wide (1200px for Diagnostics, 1520px for Stream screen), next to the navigation (`design-system.md` chapter 5).
 
 **ScreenHost**
 
-- Screens are registered as `ScreenDefinition`s: id, icon, name key, tooltip key, whether it shows only in Developer Mode, and how to create it. The ids are `live`, `setup`, `lab`, and `diagnostics`, and are stored in `lastScreen`.
+- Screens are registered as `ScreenDefinition`s: id, icon, name key, tooltip key, whether it shows only in Developer Mode, and how to create it. The ids are `live`, `stream-screen`, `setup`, `lab`, and `diagnostics`, and are stored in `lastScreen`.
 - A screen is created the first time it opens and kept afterwards. Screens not shown have `display: none`.
 - When a screen implements `IScreen`, `OnShown` is called when it is shown and `OnHidden` when it is hidden. This is for work done only while visible, such as refreshing Diagnostics.
 - The open screen is saved in `lastScreen` and opens at the next start. An unknown id, or a screen that cannot show because Developer Mode is off, opens Live instead (`ScreenNavigation.Choose`, a pure function).
@@ -526,7 +526,7 @@ The delay and the position numbers are current defaults and may change. The numb
 
 **First screens**
 
-Live and Setup follow their screen specifications (`docs/en/ui/screens/live.md`, `setup.md`): Live has the stream preview and placement editing, Setup the capture Cards and the App settings. Voice Lab follows `docs/en/ui/screens/voice-lab.md`: making a voice in numbered steps.
+Live and Setup follow their screen specifications (`docs/en/ui/screens/live.md`, `stream-screen.md`, `setup.md`): Live has the stream preview and placement editing, Setup the capture Cards and the App settings. Voice Lab follows `docs/en/ui/screens/voice-lab.md`: making a voice in numbered steps.
 
 - The composition passes what they need together in `UiRootContext.Screens` (`ScreenServices`): `IStreamPreviewSource` (Video), the list of `IFrameSource` and `IStageLighting` (Stage), `ICaptureSources` (Capture), `ITrackingSource` and `ITrackingRecordings` (Tracking), `IAvatarService` (Avatar), `IFileDialog`, and `ICreditFiles`. Anything missing stays `null`, and that part says it is unavailable or is left out.
 - A new service for the screens is added once to `ScreenServices` and passed only to the Cards that use it. Before, it was a new parameter of `UiRootContext` and of `SetupScreen` in turn, so each new service brought pass-through changes in four places (2026-10-21).
@@ -790,6 +790,7 @@ Represents the placement of one video (game screen, second monitor, and so on) o
 | `Locked` | `bool` | Disallows moving and resizing |
 | `AllowOutside` | `bool` | Allows extending beyond the stream screen |
 | `Order` | `int` | Stacking order; larger is in front |
+| `Hidden` | `bool` | The user keeps it off the stream video (9.7). Its placement is kept |
 
 Position and size are stored as ratios so that the values do not depend on the stream resolution.
 
@@ -896,7 +897,7 @@ flowchart LR
 **Undo**
 
 - Each drag or key operation is recorded as one unit; `Ctrl+Z` undoes and `Ctrl+Y` redoes. Consecutive mouse wheel steps form one unit.
-- The history is kept only while the placement editing screen is open.
+- The history is kept only while the placement editing screen is open. Going to another screen or page clears it (`FrameCanvas.EndEditing`). The live screen and the Stream screen edit the same placements, so a history left behind would overwrite the other's changes with old placements.
 
 **Cursors**
 
@@ -908,7 +909,7 @@ flowchart LR
 | Item | Contents |
 |---|---|
 | Flip horizontally | Toggles `FlipHorizontal` |
-| Lock | Toggles `Locked`. While locked, moving, resizing, and cropping are not accepted |
+| Lock | Toggles `Locked`. While locked, moving, resizing, and cropping are not accepted. A click or the wheel on a locked frame goes through to an unlocked frame behind it, if there is one (`FrameCanvasMath.PressedFrameAt`), so that what is behind a picture over the whole stream can be moved. A right-click opens the menu of the frontmost frame, which unlocks it |
 | Allow outside the screen | Toggles `AllowOutside` |
 | Fit to screen | Largest size that fits in the stream screen, keeping the aspect ratio |
 | Fill screen | Size that covers the stream screen, keeping the aspect ratio |
@@ -951,6 +952,9 @@ This allows the results of operations to be checked thoroughly with EditMode tes
 - `LayerListMath` (pure functions) computes where a row lands and its new position. A press becomes a drag after moving 4px; anything shorter is a click (select). The landing line is drawn over the rows rather than inserted between them: inserting it would shift the rows, move their centers, and make the landing row flicker at a boundary. Row positions are measured once, when the drag starts.
 - From the keyboard, up and down move the selection, and `Ctrl`+up or down moves the selected video one step forward or backward, the same as `]` and `[` in the preview, so the mouse and the keyboard can do the same things.
 - A locked video is not reordered (as in the menu). A hidden video is listed but cannot be selected.
+- What is not in use is not listed: a capture that is stopped, and the avatar's frame without an avatar (`IFrameSource.InUse`; the user's remark, 2026-12-30: a sub monitor that was not captured was listed as "No video"). It is listed once its capture starts, as "No video" until a video comes. The stacking commands count only what is in use and leave the others in their places.
+- The eye Button at the right end of a row shows or hides the video (`FrameCanvas.SetHidden`, `FrameLayout.Hidden`). One press is one undo unit. A hidden video cannot be selected, so nothing on the preview could bring it back; it is therefore not in the menu or the shortcuts, and the same Button does both.
+- Rows are put in place again only when the order changes: doing so takes the focus from the Button in a row.
 
 ### 9.8 Implementation (FrameCanvas and IFrameSource)
 
@@ -972,13 +976,11 @@ public interface IFrameSource
     Task CommitLayoutAsync(FrameLayout layout, CancellationToken cancellationToken);  // LayoutCommitted
     bool CanStopCapture => false;                      // whether its capture can be stopped (Del and the menu)
     void StopCapture() { }
-    bool StaysInFront => false;                        // always in front; its stacking order cannot change (the avatar frame, Stage detailed design 7.2)
     bool CanFlip => true;                              // whether it can be flipped
     bool CanCrop => true;                              // whether part of it can be cut out
 }
 ```
 
-- A `StaysInFront` frame stays at the top of the stacking list, and bringing forward, sending back, and dragging to reorder are not accepted for it. It is left out when the other frames' `Order` is renumbered. Stage keeps its `Order` frontmost, so hit testing needs no change.
 - A frame whose `CanFlip` is false cannot be flipped (the menu and `H`).
 - A frame whose `CanCrop` is false (the avatar's) has no crop mode: no mode switch, and crop mode and Reset Crop are unavailable (the menu, `C`, `R`, and double-click).
 
@@ -995,6 +997,7 @@ public interface IFrameSource
 
 - Put it inside the element that shows the stream screen. `FrameCanvas` is 12px larger than the stream screen on every side, so handles on the edges can still be grabbed. That size is part of how the canvas works rather than its look, so it is set in code, not USS.
 - It holds the output resolution (`OutputSize`, 1920 × 1080 by default), which aspect ratios, minimum sizes, and the one-pixel arrow-key step are based on.
+- When a frame reaches past the stream screen, as the avatar's does, its handles and the "Locked" badge sit on the corners and edges of the part on the screen (`FrameCanvasMath.OnScreen`). Outside the screen they could not be grabbed, so the frame could not be resized (the user's report, 2026-12-30). The outline is cut where `FrameCanvas` ends.
 - A handle can be grabbed within 12px of its center (a 24px target, `components.md` 2). Where a corner and an edge handle are close, the corner wins.
 - Hit testing and display decisions (handles and frames under the pointer, the cursor shape, the position and size text, the Tab order) are in `FrameCanvasMath` (pure functions).
 
@@ -1014,7 +1017,7 @@ public interface IFrameSource
 **Undo**
 
 - `FrameHistory` records the `FrameLayout` before and after an edit (up to 100 edits). When one action changes several frames, as a stacking change does, they are recorded together as one edit. Undo and redo send the recorded layout to `IFrameSource` as a commit.
-- The history is cleared when the placement editor leaves its panel.
+- The history is cleared when the placement editor leaves its panel, and when its screen or page is left.
 
 **Right-click menu and shortcuts**
 
@@ -1045,6 +1048,7 @@ public interface IStreamPreviewSource
 - The video is clipped to the rounded screen, but `Overlay` is not, so placement handles can still be grabbed beyond the screen's edge.
 - In full screen, the screen moves to a layer at the top of the UI (the nearest `vv-root`) and moves back when leaving. The stream output is not affected (system design 14.23). `F` and `Esc` are handled on the screen, so they work in full screen too.
 - The placement editor gets `Esc` first. It steps back one layer at a time: the drag, crop mode, then the selection. Only when there is nothing left does `Esc` reach `StreamPreview`, which leaves full screen.
+- The frame rate, resolution, and bitrate are in `StreamPreview.Info`, not over the video; the screen that shows the preview puts it outside, right under it.
 - The number texts and the frame rate status (`PreviewMath.FrameRateText`, `FormatText`, `FrameRateStatus`) are pure functions. They contain only numbers and units, so they read the same in every language.
 
 ---

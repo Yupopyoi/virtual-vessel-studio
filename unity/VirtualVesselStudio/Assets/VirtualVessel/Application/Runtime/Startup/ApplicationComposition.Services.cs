@@ -320,7 +320,8 @@ namespace VirtualVessel.Application.Startup
                         context.MonotonicClock,
                         built.Log("Stage", "Screens"),
                         built.Video,
-                        built.AvatarHeight),
+                        built.AvatarHeight,
+                        new StreamPartInputs(context.SystemClock, () => built.Streaming == null ? default : LiveStateOf(built.Streaming.State.Value, built.Streaming.Elapsed), context.DataRoot.GetDirectory(DataRootDirectory.StreamParts))),
                     new[] { LoggingService.ServiceName, CaptureService.ServiceName, VideoService.ServiceName });
             }
         }
@@ -470,6 +471,7 @@ namespace VirtualVessel.Application.Startup
                 VideoQuality = built.VideoQuality,
                 FrameSources = built.Stage?.Screens,
                 AvatarFrame = built.Stage?.AvatarFrameSource,
+                StreamParts = built.Stage?.Parts,
                 Captures = built.Capture,
                 Audio = built.Audio,
                 Voice = built.Voice,

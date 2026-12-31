@@ -485,14 +485,14 @@ public interface IUiCommand
 **画面の構成**（`styleboard.html`の「画面の見本」）
 
 - 左に幅200pxのナビゲーション（背景Bg、右端に1pxのBorder）、右に画面の領域を置く（`AppShell`）。
-- ナビゲーションの項目は、ライブ、セットアップ、Voice Lab、診断の順とする。各項目のTooltipで、その画面の役割を示す。
+- ナビゲーションの項目は、ライブ、配信画面編集、セットアップ、Voice Lab、診断の順とする。各項目のTooltipで、その画面の役割を示す。
 - ナビゲーションの下端に、Applicationの版（例：`v0.1.0`、等幅、Text 3）を表示する。プロジェクト名は、Projectの機能を作るときに加える。
 - 各画面の上端に、画面の名前を見出しとして置く。
-- 画面の内側の余白はXL（40px）、中身の幅は最大960px（診断は1200px）とし、ナビゲーション側に寄せる（`design-system.md` 5章）。
+- 画面の内側の余白はXL（40px）、中身の幅は最大960px（診断は1200px、配信画面編集は1520px）とし、ナビゲーション側に寄せる（`design-system.md` 5章）。
 
 **ScreenHost**
 
-- 画面は`ScreenDefinition`（Id、アイコン、名前のKey、TooltipのKey、Developer Modeのときだけ表示するか、画面を作る処理）として登録する。Idは`live`、`setup`、`lab`、`diagnostics`とし、`lastScreen`に保存する。
+- 画面は`ScreenDefinition`（Id、アイコン、名前のKey、TooltipのKey、Developer Modeのときだけ表示するか、画面を作る処理）として登録する。Idは`live`、`stream-screen`、`setup`、`lab`、`diagnostics`とし、`lastScreen`に保存する。
 - 画面は初めて開いたときに作り、以後は保持する。表示していない画面は`display: none`にする。
 - 画面が`IScreen`を実装していれば、表示したときに`OnShown`、隠したときに`OnHidden`を呼ぶ。表示中だけ行う処理（Diagnosticsの更新など）に使う。
 - 開いた画面を`lastScreen`へ保存し、次の起動ではその画面を開く。知らないIdや、Developer Modeがオフで表示できない画面の場合は、ライブを開く（`ScreenNavigation.Choose`、純粋関数）。
@@ -526,7 +526,7 @@ public interface IUiCommand
 
 **最初に作る画面**
 
-ライブとセットアップは、画面の仕様（`docs/ja/ui/screens/live.md`、`setup.md`）に従う。ライブは配信プレビューと配置編集、セットアップは映像の取り込みのCardとアプリの設定を置く。Voice Labは`docs/ja/ui/screens/voice-lab.md`に従い、段階に分けて声を作る。
+ライブとセットアップは、画面の仕様（`docs/ja/ui/screens/live.md`、`stream-screen.md`、`setup.md`）に従う。ライブは配信プレビューと配置編集、セットアップは映像の取り込みのCardとアプリの設定を置く。Voice Labは`docs/ja/ui/screens/voice-lab.md`に従い、段階に分けて声を作る。
 
 - 必要な相手は、Compositionが`UiRootContext.Screens`（`ScreenServices`）にまとめて渡す：`IStreamPreviewSource`（Video）、`IFrameSource`の一覧と`IStageLighting`（Stage）、`ICaptureSources`（Capture）、`ITrackingSource`と`ITrackingRecordings`（Tracking）、`IAvatarService`（Avatar）、`IFileDialog`、`ICreditFiles`。ないものは`null`のままにし、その部分は「使えません」と表示するか、置かない。
 - 画面に新しい相手を足すときは、`ScreenServices`に1つ足し、使うCardへ渡すだけにする。以前は`UiRootContext`と`SetupScreen`の引数を順に足しており、相手を1つ足すたびに受け渡しだけの変更が4か所に出た（2026-10-21）。
@@ -790,6 +790,7 @@ public interface IUiCommand
 | `Locked` | `bool` | 移動と拡大縮小を禁止する |
 | `AllowOutside` | `bool` | 配信画面の外へはみ出すことを許す |
 | `Order` | `int` | 重なりの順序。大きいほど手前 |
+| `Hidden` | `bool` | 利用者が配信の映像に出さないことにした（9.7）。配置は保つ |
 
 配信画面の解像度に依存しない値とするため、位置と大きさは比率で持つ。
 
@@ -896,7 +897,7 @@ flowchart LR
 **元に戻す**
 
 - 1回のドラッグやキー操作を1つの単位として記録し、`Ctrl+Z`で元に戻し、`Ctrl+Y`でやり直す。連続したMouse Wheelの操作は1つの単位にまとめる。
-- 記録は配置編集の画面を開いている間だけ保持する。
+- 記録は配置編集の画面を開いている間だけ保持する。別の画面やページへ移ったら消す（`FrameCanvas.EndEditing`）。ライブ画面と配信画面編集は同じ配置を編集するため、残しておくと、もう一方での変更を古い配置で上書きしてしまう。
 
 **カーソル**
 
@@ -908,7 +909,7 @@ flowchart LR
 | 項目 | 内容 |
 |---|---|
 | 左右反転 | `FlipHorizontal`を切り替える |
-| ロック | `Locked`を切り替える。ロック中は移動、拡大縮小、切り抜きを受け付けない |
+| ロック | `Locked`を切り替える。ロック中は移動、拡大縮小、切り抜きを受け付けない。ロック中の枠へのクリックとWheelは、後ろにロックしていない枠があればそちらへ通す（`FrameCanvasMath.PressedFrameAt`）。画面いっぱいの画像を手前に置いても、後ろを動かせるようにするためである。右クリックは一番手前の枠のメニューを開くので、そこでロックを外せる |
 | 画面の外へのはみ出しを許可 | `AllowOutside`を切り替える |
 | 画面に合わせる | 縦横比を保って、配信画面に収まる最大の大きさにする |
 | 画面いっぱいに広げる | 縦横比を保って、配信画面を覆う大きさにする |
@@ -951,6 +952,9 @@ Menuの各項目にもTooltipとショートカットを表示する。
 - 落ちる位置と移動先の計算は`LayerListMath`（純粋関数）で行う。押してから4px以上動かしたときにドラッグとし、それより短い操作はクリック（選択）とする。落ちる位置の線は行のあいだに挿入せず、行の上に重ねて描く。挿入すると行がずれて中心の位置が変わり、境目で落ちる位置が行ったり来たりするためである。行の位置はドラッグの開始時に1回だけ測る。
 - キーボードでは、上下キーで選択を移し、`Ctrl`+上下キーで選択中の映像を1つ前（後ろ）へ動かす。プレビューの`]`・`[`と同じ動きとし、マウスとキーボードのどちらでも同じことができるようにする。
 - ロック中の映像は並べ替えない（メニューと同じ）。非表示の映像は一覧に表示するが選べない。
+- 使っていないものは一覧に出さない：止めている取り込みと、アバターがないときのアバターの枠（`IFrameSource.InUse`。利用者の指摘、2026-12-30。取り込んでいないサブモニターが「映像なし」と並んでいた）。取り込みを始めると出る。始めたが映像がまだ来ないものは「映像なし」と出す。重ね順の操作は使っているものだけを数え、使っていないものの位置は変えない。
+- 行の右端の目のButtonで、映像の表示と非表示を切り替える（`FrameCanvas.SetHidden`、`FrameLayout.Hidden`）。1回を元に戻すの1単位とする。非表示の映像は選べず、プレビューでの操作では戻せないため、メニューとショートカットには置かず、同じButtonで両方を行う。
+- 行は、並びが変わったときだけ並べ直す。並べ直すと、行の中のButtonからFocusが外れるためである。
 
 ### 9.8 実装（FrameCanvasとIFrameSource）
 
@@ -972,13 +976,11 @@ public interface IFrameSource
     Task CommitLayoutAsync(FrameLayout layout, CancellationToken cancellationToken);  // LayoutCommitted
     bool CanStopCapture => false;                      // 取り込みを止められるか（Delとメニュー）
     void StopCapture() { }
-    bool StaysInFront => false;                        // 常に一番手前。重なり順を変えられない（アバターの枠、Stage詳細設計7.2）
     bool CanFlip => true;                              // 左右反転できるか
     bool CanCrop => true;                              // 一部を切り抜けるか
 }
 ```
 
-- `StaysInFront`の枠は、重なり順の一覧で一番上に固定し、手前へ・奥へとドラッグでの並べ替えを受け付けない。ほかの枠の`Order`の振り直しにも入れない。`Order`はStageが一番手前の値に保つので、当たり判定は変えなくてよい。
 - `CanFlip`がfalseの枠では、左右反転（Menuと`H`）を使えない。
 - `CanCrop`がfalseの枠（アバターの枠）には、切り抜きのモードがない。モードの切り替えを出さず、切り抜きのモードと切り抜きを戻す操作（Menu、`C`、`R`、ダブルクリック）を使えない。
 
@@ -995,6 +997,7 @@ public interface IFrameSource
 
 - 配信画面を表す要素の中に置く。`FrameCanvas`は配信画面より上下左右に12px大きく、端のハンドルもつかめる。この大きさは見た目ではなく動作に関わるため、USSではなくコードで指定する。
 - 出力の解像度（`OutputSize`、既定1920×1080）を持ち、縦横比、最小の大きさ、矢印キーの1pxはこれを基準にする。
+- 枠が配信画面からはみ出しているとき（アバターの枠等）、ハンドルと「ロック中」の表示は、枠のうち配信画面に入っている部分の角と辺に置く（`FrameCanvasMath.OnScreen`）。画面の外にあるとつかめず、大きさを変えられなかった（利用者の報告、2026-12-30）。外枠の線は`FrameCanvas`の端で切る。
 - ハンドルは中心から12px以内でつかめる（24pxの的、`components.md` 2）。角と辺が近いときは角を優先する。
 - 判定と表示の計算（ハンドルと枠の当たり判定、カーソルの形、位置と大きさの文字、Tabの順序）は`FrameCanvasMath`（純粋関数）で行う。
 
@@ -1014,7 +1017,7 @@ public interface IFrameSource
 **元に戻す**
 
 - `FrameHistory`が、編集前と編集後の`FrameLayout`を記録する（最大100件）。重ね順の変更のように、1回の操作で複数の枠が変わる場合は、まとめて1件とする。元に戻すとやり直しは、記録した配置を確定として`IFrameSource`に送る。
-- 配置編集の画面がPanelから外れたときに記録を消す。
+- 配置編集の画面がPanelから外れたときと、画面やページを離れたときに記録を消す。
 
 **右クリックMenuとショートカット**
 
@@ -1045,6 +1048,7 @@ public interface IStreamPreviewSource
 - 映像は角丸の枠で切り取るが、`Overlay`は切り取らない。配置編集のハンドルが枠の外までつかめるようにするためである。
 - 全画面表示では、映像の枠をUIの一番外側（最も近い`vv-root`）の層へ移し、終えたら元に戻す。配信出力には影響しない（方式設計14.23）。`F`と`Esc`は映像の枠で受けるため、全画面中も効く。
 - `Esc`は配置編集が先に受け取る。ドラッグの取り消し、切り抜きモードの終了、選択の解除の順に1段ずつ戻り、どれもないときだけ`StreamPreview`へ渡り、全画面を終える。
+- フレームレート、解像度、ビットレートは、映像に重ねず`StreamPreview.Info`にまとめ、プレビューを置く画面がその外（すぐ下）に置く。
 - 数値の文字とフレームレートの状態（`PreviewMath.FrameRateText`、`FormatText`、`FrameRateStatus`）は純粋関数で作る。数値と単位だけなので、言語によらず同じ表記とする。
 
 ---

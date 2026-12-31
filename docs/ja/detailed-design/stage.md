@@ -129,7 +129,7 @@ public interface IStageBackdrop   // Main Threadから
 - Compositionは`Screens`をUIへ渡す。UIは`IFrameSource`だけを見る。
 - Compositionは`SpawnPoints.Default`を、`AvatarPlacement`の一部としてAvatarへ渡す（Avatar詳細設計3章）。
 - Compositionは`StageService`を`IStageLighting`としてUIへ渡す。設定画面のステージのページの照明のCardが変える（UI `setup.md` 15章）。
-- Compositionは`Backdrop`をUIへ渡す。ステージのページの背景のCardが変える（UI `setup.md` 20章）。
+- Compositionは`Backdrop`をUIへ渡す。配信画面編集の背景のCardが変える（UI `setup.md` 20章）。
 
 ---
 
@@ -143,7 +143,7 @@ public interface IStageBackdrop   // Main Threadから
 | 名前 | 文字列表のKey（`stage.screen.game`、`stage.screen.subscreen`）。UIが利用者の言語で表示する（6.4） |
 | 映像 | `IVideoCaptureSource.Texture` |
 | 縦横比 | `IVideoCaptureSource.Info`の解像度。分からないときは16:9 |
-| 配信に出ているか（`Visible`） | 映像（Texture）があるとき |
+| 配信に出ているか（`Visible`） | 映像（Texture）があり、利用者が隠していないとき（7.6） |
 | 配置 | `FrameLayout`（Core）。編集中の値と確定値を分けて持つ |
 
 ### 6.2 板への反映
@@ -160,8 +160,8 @@ public interface IStageBackdrop   // Main Threadから
 {
   "schemaVersion": 1,
   "screens": {
-    "game": { "placement": [0, 0, 1, 1], "crop": [0, 0, 1, 1], "flipHorizontal": false, "locked": false, "allowOutside": false, "order": 0 },
-    "subscreen": { "placement": [0.66, 0.04, 0.3, 0.3], "crop": [0, 0, 1, 1], "flipHorizontal": false, "locked": false, "allowOutside": false, "order": 1 }
+    "game": { "placement": [0, 0, 1, 1], "crop": [0, 0, 1, 1], "flipHorizontal": false, "locked": false, "allowOutside": false, "order": 0, "hidden": false },
+    "subscreen": { "placement": [0.66, 0.04, 0.3, 0.3], "crop": [0, 0, 1, 1], "flipHorizontal": false, "locked": false, "allowOutside": false, "order": 1, "hidden": false }
   },
   "lightIntensity": null,
   "lights": [
@@ -178,7 +178,7 @@ public interface IStageBackdrop   // Main Threadから
 - 確定（`LayoutCommitted`）のたびに、最後の確定から0.5秒後に保存する。終了時に未保存の分を保存する。
 - `lights`はライトの一覧、`ambientLight`は環境光の倍率（7.3）。変えるまでは`null`で、既定を使う。既定を良くしたとき、変えていない利用者にも届くようにするため。範囲の外の値（手で書き換えたファイル等）は近い端として、数でない値、ない項目、知らない種類と色は既定のライトの値として読む。5つ目からのライトは読まない。Sliderで続けて変えている間は保存せず、最後の変更から0.5秒後に保存する。
 - `lightIntensity`は、ライトが1つだった版（0.3まで）の強さである。`lights`がないときに、1つ目のライトの強さとして読む。ライトを保存するときは`null`にする。強さは`lights`に移っているため、値は失われない。
-- `backdrop`は背景（7.5）。変えるまでは`null`で、画像サンプルの最初を出す。`kind`は`image-sample`、`video-sample`、`image`、`video`で、知らない種類は画像サンプルとして読む。`image`と`video`は`Backdrops/`の中の複製の名前、`imageName`と`videoName`は表示するファイル名、`imageSample`は画像サンプルのId（`night`、`sunset`、`pastel`）、`videoSample`は動画サンプルのId（`aurora`、`stars`、`bokeh`）。知らないIdは最初のもの。`images`と`videos`は、利用者が加えた画像と動画の一覧（古い順、`file`が複製の名前、`name`が表示するファイル名）で、`image`と`video`は表示するもの。一覧より前に書いた`image`（一覧にないもの）は、一覧の1つとして読む。最初のデモが書いた`default`と`animated`（種類）、`animated`（Id）は、サンプルとして読む。
+- `backdrop`は背景（7.5）。変えるまでは`null`で、画像サンプルの最初を出す。`kind`は`image-sample`、`video-sample`、`image`、`video`、`none`で、知らない種類は画像サンプルとして読む。`image`と`video`は`Backdrops/`の中の複製の名前、`imageName`と`videoName`は表示するファイル名、`imageSample`は画像サンプルのId（`night`、`sunset`、`pastel`）、`videoSample`は動画サンプルのId（`aurora`、`stars`、`bokeh`）。知らないIdは最初のもの。`images`と`videos`は、利用者が加えた画像と動画の一覧（古い順、`file`が複製の名前、`name`が表示するファイル名）で、`image`と`video`は表示するもの。一覧より前に書いた`image`（一覧にないもの）は、一覧の1つとして読む。最初のデモが書いた`default`と`animated`（種類）、`animated`（Id）は、サンプルとして読む。
 - 項目を足しただけで、古いファイルもそのまま読めるため、版（`schemaVersion`）は1のままとする。
 
 ### 6.4 名前の翻訳
@@ -191,7 +191,7 @@ public interface IStageBackdrop   // Main Threadから
 |---|---|---|
 | ゲーム画面 | 配信画面全体（0, 0, 1, 1） | 0（奥） |
 | サブモニター | 右上（0.66, 0.04, 0.3, 0.3） | 1 |
-| アバター | 中央、高さいっぱい（7.2） | 常に一番手前 |
+| アバター | 中央、高さいっぱい（7.2） | 一番手前（並べ替えられる） |
 
 ---
 
@@ -220,7 +220,10 @@ public interface IStageBackdrop   // Main Threadから
   - 投影の中心をずらした透視投影（off-center）で、範囲の中心を枠の中心へ、範囲の高さを枠の高さへ合わせる。幅は高さから決まり、伸び縮みしない。
 - 範囲は身長に対する割合なので、身長の違うモデルでも、同じ枠に同じ部分が収まる（Avatar詳細設計17章「身長の違うモデルの写り方」）。
 - 枠はアバターを切り抜かない。枠の外へ出た手なども描く。URPのOverlayのカメラは、描く範囲を絞れないためである。腰から下を隠すには、枠の下端を配信画面の下端に合わせるか、はみ出しを許して下へ出す。
-- アバターは平面の映像より常に手前に描く（Video詳細設計7.2）。そのため、枠は重なり順の一覧で常に一番上にあり、並べ替えられない（`IFrameSource.StaysInFront`）。`Order`はStageが固定の大きな値（`AvatarFrame.FrontOrder`）にする。左右反転はできない（`IFrameSource.CanFlip`がfalse）。ロックとはみ出しの許可は使える。
+- アバターも、ほかの映像と同じ重なり順の中で並べ替えられる（利用者の報告、2026-12-30）。`Order`がアバターより大きい映像はアバターの前に出る。Stageは、映っている映像の`Order`からアバターの奥行きを求め（`ScreenPlacementMath.AvatarDepth`、純粋関数）、`IStreamScreenLayer.SetAvatarDepth`で渡す（Video詳細設計7.2）。確定した時と毎Frameに見直す。取り込みの開始や部品の削除は、配置の確定なしに起きるためである。
+- 最初は一番手前に置く。前の版は常に一番手前で、保存した`Order`は1,000,000だった。その値は、ほかのどれより1つ大きい値に読み替える（`StageService.AvatarLayoutFor`）。
+- 枠の幅は高さの半分とし、腕を下ろしたアバターの幅に近くする（`AvatarFramingMath.AroundAvatar`、`FrameWidthPerHeight`）。正方形のままだと、何もない両脇が隣の映像を選ぶクリックを受けてしまった（利用者の報告、2026-12-30）。写し方は枠の高さと中心だけで決まるので、写り方は変わらない。正方形で保存された枠も、読むときに直す。
+- 左右反転はできない（`IFrameSource.CanFlip`がfalse）。ロックとはみ出しの許可は使える。
 - 保存がないときの配置は、これまでの写り方に近い中央の上半身とする。範囲は(0.21, 0, 0.58, 0.58)、枠は配信画面の高さいっぱいで中央（16:9では(0.219, 0, 0.5625, 1)）。
 - 切り抜きはしない（利用者の決定、2026-11-30）：アバターの枠は、常に正方形の全体を持つ（`Crop`は(0, 0, 1, 1)。`IFrameSource.CanCrop`がfalseで、配置編集に切り抜きのモードがない）。アバターは枠で切り抜かれないため、切り抜きは拡大とずらしをするだけで、枠の大きさと位置でも同じことができる。また、あるアバターで決めた範囲が、別のアバターでは違う部分を写した。切り抜きつきで保存された配置は、写していた部分のまわりの正方形全体の枠に直す（`AvatarFramingMath.WholeSquare`）。写り方は前と同じで、正方形が配信画面からはみ出すときは、はみ出しを許す。保存がないときの配置も、前の既定を同じように直したもの（上半身が配信画面の高さいっぱい、枠は下へはみ出す）。ほかの枠では切り抜きを拡大・縮小するMouse Wheelは、アバターの枠ではPointerを中心に枠の大きさを変える。これでアバターを大きくも小さくもできる（UI基盤詳細設計9.3）。
   - カメラの高さは、正方形全体の中央ではなく、枠のうち配信画面に写っている部分の中央とする（枠は画面の端からはみ出せる）。顔を大きく写しても、正面から見る。
@@ -340,7 +343,7 @@ public readonly struct StageViewMarker
 
 アバターの後ろの背景（7.1の板）を、利用者が変えられるようにする。3Dの舞台（Stage Scene）ができるまでの背景で、3Dの舞台はこの上に別に設計する（17章）。
 
-- 種類は4つ：「画像サンプル」「動画サンプル」「画像」「動画」（利用者の指示、2026-12-30）。`StageBackdrop`（internal、`IStageBackdrop`を実装）が7.1の板を持ち、選んだものを板に表示する。
+- 種類は5つ：「画像サンプル」「動画サンプル」「画像」「動画」「なし」（利用者の指示、2026-12-30）。「なし」は板を描かず、配信の映像の背景の色（`VideoSettings.BackgroundColor`）だけにする。加えたファイルとサンプルの選択は残る。`StageBackdrop`（internal、`IStageBackdrop`を実装）が7.1の板を持ち、選んだものを板に表示する。
 - 画像サンプルは、7.1の絵を3つの色で描いたもの：夜（7.1のもの、既定）、夕焼け（紫からばら色、低いところに暖かい明るさ。星とハートは暖色。ミントや藤色はばら色の上で灰色に見えたため）、パステル（上からピンク、ラベンダー、水色。アバターの後ろの明るさもピンクにする。白い明るさでは全体が白っぽかったため。星とハートは濃いめのキャンディの色と白。淡い色では背景に溶けて見えなかったため）。`DefaultBackdrop.Palettes`が色（`BackdropPalette`）を返す。夜は起動時に描いて持ち続け、表示できないときにも使う。ほかは選んだときに描き、1つだけ持つ。
 - 画像はPNGとJPEG（64 MBまで）。メモリーに全部読んでからUnityの`ImageConversion`で読むため、大きさを抑える。ミップマップを作り、縮めて描いても粗くしない。
 - 動画はMP4、WebM、MOV（2 GBまで）。Unityの`VideoPlayer`（URLから、`RenderTexture`へ）で、音を出さずに繰り返し再生する。音は配信の音（Audio）に混ぜない。準備ができるまでは夜の画像を出す。再生は`BackdropVideo`が受け持つ。
@@ -352,6 +355,14 @@ public readonly struct StageViewMarker
 - `stage-settings.json`の`backdrop`（6.3）に、種類、複製の名前、利用者が選んだときのファイル名（表示用）、サンプルのIdを保存する。複製の名前は`Backdrops/`の中の名前だけを受け付ける（`BackdropRules.IsCopyName`）。手で書き換えたファイルで、ほかの場所のファイルを読ませないため。
 - 表示できないとき（複製がない、読めない、再生できない）は、夜の画像を出し、状態（`BackdropState.Problem`）に理由を持つ。選んだ種類は保存したまま残す。ファイルが戻れば次の起動で出る。
 - 配信中も変えられる（方式設計11.9）。板の材質を替えるだけで、配信の映像の流れは止めない。
+
+### 7.6 表示と非表示（方式設計11.16）
+
+- 映像とアバターの枠は、利用者が配信の映像から隠せる（`FrameLayout.Hidden`）。`stage-settings.json`の`hidden`に保存し、次の起動でも隠したままにする。この項目がないファイルは、これまでどおり表示する。
+- 映像を隠すと板を描かない。取り込みは続くため、表示に戻すとすぐに映る。取り込みを始め直しても、隠したままである。
+- アバターを隠すと、VideoのAvatar Cameraを止める（`IAvatarCamera.SetShown`）。トラッキングとアバターの動きは続く。デスクトップマスコットは自分のカメラで描くため、隠れない。
+- 終了時にはAvatar Cameraを表示に戻す。
+- 配置編集は、ライブ画面と、配信画面編集（UI `stream-screen.md`）の2か所にある。どちらも同じ`Screens`を使い、確定した配置は`Layout`で両方に届く。
 
 ---
 
@@ -444,6 +455,9 @@ Assets/VirtualVessel/Stage/
 ├─ Runtime/                          VirtualVessel.Stage
 │  ├─ StageService.cs
 │  ├─ CaptureScreen.cs
+│  ├─ StreamQuad.cs                  板と材質（CaptureScreenと部品が使う）
+│  ├─ Parts/                         配信用の部品（配信用の部品詳細設計）
+│  ├─ Resources/StreamParts/         部品のデザイン、書体とPanelの参照
 │  ├─ StageSettings.cs               StageSettings, ScreenSettings, LightSettings
 │  ├─ StageLightRig.cs               StageLightPlacement, StageLightRig（7.3）
 │  ├─ StageView.cs                   StageView, StageViewMath, IStageViewItem, LightViewItem（7.4）
@@ -476,7 +490,7 @@ Assets/VirtualVessel/Stage/
 | 3Dの舞台の中のScreen Surface | Stage Sceneの設計時 |
 | 3Dの舞台を背景にする | 3Dの舞台（glTF）の設計（レビュー待ち）で決める。7.5の板は、3Dの舞台がないときの背景として残す |
 | 背景の動画の音を配信に出す | 要望が出た時点で。Audioの音源として扱う（CLAUDE.md 6章と同じ考え方） |
-| 映像を配信に出さずに取り込みだけ続ける切り替え | 要望が出た時点で |
+| 映像を配信に出さずに取り込みだけ続ける切り替え | 完了（2026-12-30）：配置の非表示（7.6） |
 | 配置をProject / Profileへ移す | 完了（2026-10-27）：配置はProjectのものなので、`stage-settings.json`はProjectのフォルダーにある（Project Data詳細設計6章） |
 | Stage Sceneの照明と利用者のライト | Stage Sceneの設計時。利用者のライト（7.3）を、Stage Sceneのライトに足すか、置き換えるかを決める |
 | ステージビューで動かした位置の保存先 | Stage Sceneの設計時。Projectの舞台の設定か、Stageの定義か（7.4.7） |

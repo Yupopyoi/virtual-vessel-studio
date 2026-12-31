@@ -171,8 +171,8 @@ For each component, the following states are defined:
 ### 3.17 Preview
 
 - The stream video preview. Keeps 16:9 and uses Radius M.
-- The frame rate is shown at the top right as a status indicator (3.13): Success while it keeps the set frame rate, Warning below it, with a tooltip explaining what it means.
-- Resolution and bitrate are shown at the bottom left, such as "Stream preview · 1920×1080 · 6,000 kbps", on a pill with a Surface background and a 1px border so they read on any video. The bitrate is left out while nothing is being encoded.
+- The numbers are not over the video but in a row right under the preview, because they covered what is placed in its corners (the user's request, 2026-12-30). The row starts with the frame rate as a status indicator (3.13): Success while it keeps the set frame rate, Warning below it, with a tooltip explaining what it means.
+- To its right are the resolution and bitrate in Text 2, such as "Stream preview · 1920×1080 · 6,000 kbps". The bitrate is left out while nothing is being encoded.
 - While there is no stream video yet, "No stream video yet" is shown in the middle and the numbers are hidden.
 - A full-screen icon button sits at the bottom right. In full screen, only the video fills the screen; `Esc`, the same button, or the `F` key returns. The same button or `F` also enters it, so entering and leaving match. Right after entering, "Press Esc or F to return" shows for a moment.
 - While a video is selected, `Esc` first clears the selection (placement editing, UI foundation detailed design 9.8); with nothing selected it leaves full screen.
@@ -190,22 +190,23 @@ For each component, the following states are defined:
 
 The frame for editing the placement of a video (game screen, second monitor, and so on) on the stream screen. Operation details are in Chapter 9 of the UI foundation detailed design.
 
-- A selected frame shows a 2px Primary outline and eight handles (12px circles) at the corners and edges.
+- A selected frame shows a 2px Primary outline and eight handles (12px circles) at the corners and edges. When the frame reaches past the stream screen, the handles sit on the corners and edges of the part that shows.
 - Placement editing has two modes, "Layout" and "Crop". The current mode is always shown as "Mode [Layout | Crop]" at the top left of the preview, where it can also be switched.
 - In crop mode, the outline and handles turn Secondary and the handles become bars along the edges. The whole video is shown faintly to indicate how far it can be uncropped.
 - Pointing at a handle changes the cursor to ↔ ↕ ⤡ ⤢. Inside the frame it becomes the move shape, and over a locked frame the not-allowed shape.
 - While operating, position and size (or zoom) are shown small above the frame.
-- A locked frame shows "Locked" and no handles.
+- A locked frame shows "Locked" and no handles. A left click selects the frame behind it, if there is one. A right-click can unlock it.
 
 ### 3.20 Layer List
 
-- Lists the videos on the stream screen from front to back. The top is in front.
+- Lists the videos on the stream screen from front to back. The top is in front. What is not in use, such as a stopped capture, is left out.
 - A small "Top is in front" note sits above the list.
-- Each row shows "≡" to indicate it can be grabbed, a small picture of the video (thumbnail, 40 × 23px, Radius 4px), the name, and its state (locked, hidden). The thumbnail makes it easy to match a row with the video on the preview; without the video it is plain (Surface 3).
+- Each row shows "≡" to indicate it can be grabbed, a small picture of the video (thumbnail, 40 × 23px, Radius 4px), the name, and its state (hidden, no video, locked). The thumbnail makes it easy to match a row with the video on the preview; without the video it is plain (Surface 3).
+- At the right end of a row, an eye Icon Button (28px) shows or hides the video. Hidden is an eye struck through (told by shape). The same Button does both, and both can be undone. It works on a locked video too. A video that is not on the stream because there is none ("No video") is told apart by the text.
 - Clicking a row selects it; dragging it up or down changes the stacking order. While dragging, an Accent Line shows where it will land.
 - Reordering can be undone (`Ctrl+Z`).
 - From the keyboard, up and down move the selection, and `Ctrl`+up or down moves the selected video one step forward or backward, the same as `]` and `[` in the preview.
-- The selected row has a Tint background and a 3px Accent Line on the left (as a Navigation Item). Hidden rows show a faint name and thumbnail and cannot be selected. A locked video cannot be reordered.
+- The selected row has a Tint background and a 3px Accent Line on the left (as a Navigation Item). Rows that are hidden or have no video show the name in Text 3 and a faint thumbnail and cannot be selected. A locked video cannot be reordered.
 
 ### 3.21 Key Hint
 
@@ -215,6 +216,7 @@ The frame for editing the placement of a video (game screen, second monitor, and
 ### 3.22 Scroll Bar
 
 - No arrow buttons. An 8px-wide thumb with 4px radius sits in a 12px-wide bar.
+- On whole screens and in the right column of the stream screen editor, the bar lies over the padding at the right instead of beside the content, so the content keeps its width when the bar appears. A changing width changed the height of the preview, which follows it, and the bar kept coming and going (the user's report, 2026-12-30).
 - The thumb is Primary at 55% opacity, and 90% while hovered. The track is a rounded Surface 2.
 - It stays quiet against the screen while the palette color keeps it cute.
 
@@ -283,6 +285,14 @@ The frame for editing the placement of a video (game screen, second monitor, and
 - They take keyboard focus and are pressed with Enter or Space.
 - Not shown on a page with fewer than two Cards.
 - It scrolls with the screen (not fixed).
+
+### 3.30 Color Picker
+
+- A 32px square button filled with the current color opens it below, or above without room below. Pressing the button again, pressing outside, or `Esc` closes it.
+- From the top: 24 colors to choose at once (neutrals, pale colors, strong colors), an area for how vivid (left to right) and how bright (bottom to top) the color is, and a bar for the hue. Pressing or dragging on any of them changes the color at once, and the picker stays open.
+- The thumbs are black dots in a white ring, so they show on any color.
+- With the keyboard, `Tab` moves between them, and the arrow keys move in the area and on the bar by 2%.
+- Passing through a gray or black does not lose the hue chosen.
 
 ## 4. Adding a Component
 

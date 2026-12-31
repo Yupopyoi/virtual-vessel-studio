@@ -352,6 +352,11 @@ DataRoot/
 │  │  └─ motion-profile.json
 │  └─ built-in-motions.json（加えた内蔵モーションのId）
 │
+├─ StreamParts/
+│  └─ saved-<Id>/        （登録した配信用の部品）
+│     ├─ saved-part.json
+│     └─ picture-<Id>.<拡張子>（画像の部品だけ）
+│
 ├─ VoiceLab/
 │  ├─ Samples/
 │  ├─ Designs/

@@ -24,7 +24,7 @@ namespace VirtualVessel.UI.Frames
                 return;
             }
 
-            if (!FrameCanvasMath.Supports(action, frame.Source.CanFlip, frame.Source.StaysInFront, frame.Source.CanCrop))
+            if (!FrameCanvasMath.Supports(action, frame.Source.CanFlip, frame.Source.CanCrop))
             {
                 return;
             }
@@ -71,6 +71,22 @@ namespace VirtualVessel.UI.Frames
             RefreshSelectionParts();
         }
 
+        /// <summary>
+        /// Keeps a video off the stream, or shows it again, as one undoable step (UI foundation detailed design 9.7).
+        /// Its place stays, so a locked video can be hidden too.
+        /// </summary>
+        public void SetHidden(IFrameSource source, bool hidden)
+        {
+            MediaFrame frame = _frames.Find(f => f.Source == source);
+            if (frame == null || frame.Shown.Hidden == hidden)
+            {
+                return;
+            }
+
+            CommitBursts();
+            Commit(frame, frame.Shown, frame.Shown.WithHidden(hidden), record: true);
+        }
+
         public void Undo()
         {
             CommitBursts();
@@ -100,9 +116,9 @@ namespace VirtualVessel.UI.Frames
             }
 
             _menu?.Close();
-            int[] frontToBack = FrameCanvasMath.FrontToBack(ShownLayouts());
-            int position = Array.IndexOf(frontToBack, _frames.IndexOf(_selected));
-            _menu = PopupMenu.Show(this, panelPosition, MenuEntries(_selected.Shown, _cropMode, position, frontToBack.Length), () => Focus());
+            List<int> stack = FrameCommands.InUse(FrameCanvasMath.FrontToBack(ShownLayouts()), FramesInUse());
+            int position = stack.IndexOf(_frames.IndexOf(_selected));
+            _menu = PopupMenu.Show(this, panelPosition, MenuEntries(_selected.Shown, _cropMode, position, stack.Count), () => Focus());
         }
 
         /// <summary>The layout a command that changes one frame produces. Pure.</summary>
@@ -141,21 +157,26 @@ namespace VirtualVessel.UI.Frames
         public void MoveInStack(IFrameSource source, int position)
         {
             MediaFrame frame = _frames.Find(f => f.Source == source);
-            if (frame == null || frame.Shown.Locked || source.StaysInFront)
+            if (frame == null || frame.Shown.Locked)
             {
                 return;
             }
 
             CommitBursts();
             List<FrameLayout> layouts = ShownLayouts();
-            ApplyOrders(frame, layouts, FrameCommands.MoveTo(layouts, _frames.IndexOf(frame), position));
+            ApplyOrders(frame, layouts, FrameCommands.MoveTo(layouts, _frames.IndexOf(frame), position, FramesInUse()));
         }
 
         /// <summary>Changes the stacking order as one undoable step, which may renumber several frames.</summary>
         private void Restack(MediaFrame frame, StackMove move)
         {
             List<FrameLayout> layouts = ShownLayouts();
-            ApplyOrders(frame, layouts, FrameCommands.Restack(layouts, _frames.IndexOf(frame), move));
+            ApplyOrders(frame, layouts, FrameCommands.Restack(layouts, _frames.IndexOf(frame), move, FramesInUse()));
+        }
+
+        private List<bool> FramesInUse()
+        {
+            return _frames.ConvertAll(frame => frame.IsInUse);
         }
 
         private void ApplyOrders(MediaFrame frame, List<FrameLayout> layouts, int[] orders)
@@ -166,9 +187,8 @@ namespace VirtualVessel.UI.Frames
             {
                 for (int i = 0; i < _frames.Count; i++)
                 {
-                    // A frame that stays in front keeps its order; the others are renumbered under it.
                     bool moved = _frames[i] == frame;
-                    if (moved == (pass == 0) && orders[i] != layouts[i].Order && !_frames[i].Source.StaysInFront)
+                    if (moved == (pass == 0) && orders[i] != layouts[i].Order)
                     {
                         edits.Add(new FrameEdit(_frames[i].Source, layouts[i], layouts[i].WithOrder(orders[i])));
                     }
@@ -184,7 +204,7 @@ namespace VirtualVessel.UI.Frames
 
         private void Restore(IReadOnlyList<FrameEdit> step, bool after)
         {
-            bool selected = false;
+            IFrameSource first = null;
             foreach (FrameEdit edit in step)
             {
                 MediaFrame frame = _frames.Find(f => f.Source == edit.Source);
@@ -194,13 +214,19 @@ namespace VirtualVessel.UI.Frames
                     continue;
                 }
 
-                if (!selected)
+                if (first == null)
                 {
-                    Select(edit.Source);
-                    selected = true;
+                    first = edit.Source;
+                    Select(first);
                 }
 
                 Commit(frame, frame.Shown, after ? edit.After : edit.Before, record: false);
+            }
+
+            // Again for a video that was hidden until now, which could not be selected before.
+            if (first != null)
+            {
+                Select(first);
             }
 
             RefreshSelectionParts();
@@ -216,7 +242,7 @@ namespace VirtualVessel.UI.Frames
 
             MenuEntry Stack(FrameAction action, StackMove move, string textKey, string tooltipKey, string shortcut)
             {
-                return Entry(action, textKey, tooltipKey, shortcut, possible: FrameCommands.CanRestack(position, count, move) && !_selected.Source.StaysInFront);
+                return Entry(action, textKey, tooltipKey, shortcut, possible: FrameCommands.CanRestack(position, count, move));
             }
 
             return new[]

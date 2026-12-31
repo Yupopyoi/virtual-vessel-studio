@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using System.Globalization;
 using UnityEngine;
 using VirtualVessel.Core.Geometry;
@@ -86,18 +87,33 @@ namespace VirtualVessel.UI.Frames
         }
 
         /// <summary>
+        /// The part of a frame on the stream screen, whose corners and edges hold the handles: those of a frame reaching
+        /// past the screen, such as the avatar's, would be out of the canvas and could not be grabbed (the user's report,
+        /// 2026-12-30). The frame itself when none of it is on the screen.
+        /// </summary>
+        public static NormalizedRect OnScreen(NormalizedRect placement)
+        {
+            double left = Math.Max(0, placement.Left);
+            double top = Math.Max(0, placement.Top);
+            double width = Math.Min(1, placement.Right) - left;
+            double height = Math.Min(1, placement.Bottom) - top;
+            return width > 0 && height > 0 ? new NormalizedRect(left, top, width, height) : placement;
+        }
+
+        /// <summary>
         /// The handle under a point, or null. Coordinates are pixels in the stream area of
         /// <paramref name="areaWidth"/> × <paramref name="areaHeight"/>; a handle can be grabbed within
         /// <paramref name="radius"/> pixels of its center on each axis. Corners win over edges.
         /// </summary>
         public static FrameHandle? HandleAt(NormalizedRect placement, double x, double y, double areaWidth, double areaHeight, double radius)
         {
+            NormalizedRect grab = OnScreen(placement);
             FrameHandle? edge = null;
             foreach (FrameHandle handle in Handles)
             {
                 (double fx, double fy) = HandleFraction(handle);
-                double hx = (placement.X + placement.Width * fx) * areaWidth;
-                double hy = (placement.Y + placement.Height * fy) * areaHeight;
+                double hx = (grab.X + grab.Width * fx) * areaWidth;
+                double hy = (grab.Y + grab.Height * fy) * areaHeight;
                 if (Math.Abs(x - hx) > radius || Math.Abs(y - hy) > radius)
                 {
                     continue;
@@ -131,6 +147,24 @@ namespace VirtualVessel.UI.Frames
             }
 
             return found;
+        }
+
+        /// <summary>
+        /// The index of the frame a press at the normalized point is for, or -1: the frontmost, but one that is locked
+        /// only when nothing else is there. A picture over the whole stream, once locked, leaves what is behind it free
+        /// to move.
+        /// </summary>
+        public static int PressedFrameAt(IReadOnlyList<FrameLayout> layouts, double x, double y)
+        {
+            int front = FrameAt(layouts, x, y);
+            if (front < 0 || !layouts[front].Locked)
+            {
+                return front;
+            }
+
+            List<int> free = Enumerable.Range(0, layouts.Count).Where(i => !layouts[i].Locked).ToList();
+            int found = FrameAt(free.ConvertAll(i => layouts[i]), x, y);
+            return found < 0 ? front : free[found];
         }
 
         /// <summary>
@@ -300,10 +334,10 @@ namespace VirtualVessel.UI.Frames
         }
 
         /// <summary>
-        /// Whether a frame takes <paramref name="action"/>: one that cannot flip refuses flipping, and one that stays in
-        /// front refuses changes to the stacking order (UI foundation detailed design 9.8). Pure.
+        /// Whether a frame takes <paramref name="action"/>: one that cannot flip refuses flipping, and one that cannot be
+        /// cropped refuses crop mode (UI foundation detailed design 9.8). Pure.
         /// </summary>
-        public static bool Supports(FrameAction action, bool canFlip, bool staysInFront, bool canCrop = true)
+        public static bool Supports(FrameAction action, bool canFlip, bool canCrop)
         {
             switch (action)
             {
@@ -312,11 +346,6 @@ namespace VirtualVessel.UI.Frames
                 case FrameAction.ToggleCropMode:
                 case FrameAction.ResetCrop:
                     return canCrop;
-                case FrameAction.BringForward:
-                case FrameAction.SendBackward:
-                case FrameAction.BringToFront:
-                case FrameAction.SendToBack:
-                    return !staysInFront;
                 default:
                     return true;
             }

@@ -145,6 +145,7 @@ namespace VirtualVessel.Stage
                 BackdropKind.Image => "image",
                 BackdropKind.Video => "video",
                 BackdropKind.VideoSample => "video-sample",
+                BackdropKind.None => "none",
                 _ => "image-sample",
             };
         }
@@ -156,6 +157,7 @@ namespace VirtualVessel.Stage
                 "image" => BackdropKind.Image,
                 "video" => BackdropKind.Video,
                 "video-sample" or "animated" => BackdropKind.VideoSample,
+                "none" => BackdropKind.None,
                 _ => BackdropKind.ImageSample,
             };
         }

@@ -20,6 +20,9 @@ namespace VirtualVessel.Stage
 
         /// <summary>A video file the user added, looped without sound.</summary>
         Video,
+
+        /// <summary>Nothing: the stream's plain background color.</summary>
+        None,
     }
 
     /// <summary>Why the backdrop could not show what was chosen; it shows the default picture sample meanwhile.</summary>

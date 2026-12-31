@@ -41,6 +41,9 @@ namespace VirtualVessel.UI.Frames
 
         public int UndoCount => _undo.Count;
 
+        /// <summary>Raised when what can be undone or redone changes.</summary>
+        public event Action Changed;
+
         /// <summary>Records a one-frame step.</summary>
         public void Record(IFrameSource source, FrameLayout before, FrameLayout after)
         {
@@ -78,6 +81,8 @@ namespace VirtualVessel.UI.Frames
             {
                 _undo.RemoveAt(0);
             }
+
+            Changed?.Invoke();
         }
 
         /// <summary>The step to revert (apply each <see cref="FrameEdit.Before"/>), or null.</summary>
@@ -96,9 +101,10 @@ namespace VirtualVessel.UI.Frames
         {
             _undo.Clear();
             _redo.Clear();
+            Changed?.Invoke();
         }
 
-        private static FrameEdit[] Move(List<FrameEdit[]> from, List<FrameEdit[]> to)
+        private FrameEdit[] Move(List<FrameEdit[]> from, List<FrameEdit[]> to)
         {
             if (from.Count == 0)
             {
@@ -108,6 +114,7 @@ namespace VirtualVessel.UI.Frames
             FrameEdit[] step = from[from.Count - 1];
             from.RemoveAt(from.Count - 1);
             to.Add(step);
+            Changed?.Invoke();
             return step;
         }
     }

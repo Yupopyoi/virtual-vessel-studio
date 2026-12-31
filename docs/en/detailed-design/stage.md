@@ -129,7 +129,7 @@ public interface IStageBackdrop   // From the main thread
 - The composition passes `Screens` to the UI. The UI sees only `IFrameSource`.
 - The composition passes `SpawnPoints.Default` to Avatar as part of `AvatarPlacement` (Avatar detailed design 3).
 - The composition passes `StageService` to the UI as `IStageLighting`. The lighting Card on the settings screen's stage page changes it (UI `setup.md` 15).
-- The composition passes `Backdrop` to the UI. The backdrop Card on the stage page changes it (UI `setup.md` 20).
+- The composition passes `Backdrop` to the UI. The backdrop Card on the stream screen editor changes it (UI `setup.md` 20).
 
 ---
 
@@ -143,7 +143,7 @@ public interface IStageBackdrop   // From the main thread
 | Name | A string table key (`stage.screen.game`, `stage.screen.subscreen`); the UI shows it in the user's language (6.4) |
 | Video | `IVideoCaptureSource.Texture` |
 | Aspect ratio | The resolution in `IVideoCaptureSource.Info`; 16:9 when unknown |
-| On the stream (`Visible`) | While there is a video (texture) |
+| On the stream (`Visible`) | While there is a video (texture) and the user has not hidden it (7.6) |
 | Placement | `FrameLayout` (Core); the value being edited and the confirmed value are kept apart |
 
 ### 6.2 Applying a Placement to the Quad
@@ -160,8 +160,8 @@ public interface IStageBackdrop   // From the main thread
 {
   "schemaVersion": 1,
   "screens": {
-    "game": { "placement": [0, 0, 1, 1], "crop": [0, 0, 1, 1], "flipHorizontal": false, "locked": false, "allowOutside": false, "order": 0 },
-    "subscreen": { "placement": [0.66, 0.04, 0.3, 0.3], "crop": [0, 0, 1, 1], "flipHorizontal": false, "locked": false, "allowOutside": false, "order": 1 }
+    "game": { "placement": [0, 0, 1, 1], "crop": [0, 0, 1, 1], "flipHorizontal": false, "locked": false, "allowOutside": false, "order": 0, "hidden": false },
+    "subscreen": { "placement": [0.66, 0.04, 0.3, 0.3], "crop": [0, 0, 1, 1], "flipHorizontal": false, "locked": false, "allowOutside": false, "order": 1, "hidden": false }
   },
   "lightIntensity": null,
   "lights": [
@@ -178,7 +178,7 @@ public interface IStageBackdrop   // From the main thread
 - After each confirmation (`LayoutCommitted`), the file is saved 0.5 seconds after the last one. Anything unsaved is saved at shutdown.
 - `lights` is the list of lights and `ambientLight` the ambient light's scale (7.3). They are `null` until changed, and the defaults are used, so a better default reaches users who never changed them. A value outside the range (a hand-edited file, for example) is read as the nearest end; a value that is not a number, a missing field, and an unknown kind or color take the default light's value. Lights after the fourth are not read. While a slider keeps changing them, nothing is saved; they are saved 0.5 seconds after the last change.
 - `lightIntensity` is the brightness of the one light of the versions up to 0.3. While `lights` is missing, it is read as the first light's brightness. When the lights are saved it is written as `null`; the brightness is then in `lights`, so nothing is lost.
-- `backdrop` is the backdrop (7.5). It is `null` until changed, which shows the first picture sample. `kind` is `image-sample`, `video-sample`, `image`, or `video`; an unknown kind reads as a picture sample. `image` and `video` are the copies' names in `Backdrops/`, `imageName` and `videoName` the file names to show, `imageSample` the picture sample's id (`night`, `sunset`, `pastel`), and `videoSample` the video sample's id (`aurora`, `stars`, `bokeh`). An unknown id reads as the first. `images` and `videos` list the pictures and videos the user added (oldest first; `file` the copy's name, `name` the file name to show), and `image` and `video` are the ones shown. An `image` written before the list (not in it) reads as one of the list. The kinds `default` and `animated` and the id `animated`, written by the first demo, read as samples.
+- `backdrop` is the backdrop (7.5). It is `null` until changed, which shows the first picture sample. `kind` is `image-sample`, `video-sample`, `image`, `video`, or `none`; an unknown kind reads as a picture sample. `image` and `video` are the copies' names in `Backdrops/`, `imageName` and `videoName` the file names to show, `imageSample` the picture sample's id (`night`, `sunset`, `pastel`), and `videoSample` the video sample's id (`aurora`, `stars`, `bokeh`). An unknown id reads as the first. `images` and `videos` list the pictures and videos the user added (oldest first; `file` the copy's name, `name` the file name to show), and `image` and `video` are the ones shown. An `image` written before the list (not in it) reads as one of the list. The kinds `default` and `animated` and the id `animated`, written by the first demo, read as samples.
 - Fields were only added and older files read as they are, so the version (`schemaVersion`) stays 1.
 
 ### 6.4 Translating Names
@@ -191,7 +191,7 @@ public interface IStageBackdrop   // From the main thread
 |---|---|---|
 | Game screen | The whole stream screen (0, 0, 1, 1) | 0 (back) |
 | Sub monitor | Top right (0.66, 0.04, 0.3, 0.3) | 1 |
-| Avatar | Middle, full height (7.2) | Always in front |
+| Avatar | Middle, full height (7.2) | In front (can be moved) |
 
 ---
 
@@ -220,7 +220,10 @@ The user's request (2026-11-18): put the avatar on the right of the screen and t
   - A perspective projection with a shifted center (off-center) puts the center of the part shown at the frame's center, and its height at the frame's height. The width follows the height and is never stretched.
 - The part shown is a fraction of the height, so models of different heights show the same part in the same frame (avatar detailed design chapter 17, "how models of different heights are framed").
 - The frame does not cut the avatar: hands and the like outside the frame are still drawn, as URP overlay cameras cannot limit where they draw. To hide the body below the waist, put the frame's bottom on the stream's bottom edge, or allow it outside and move it down.
-- The avatar is always drawn in front of the flat videos (Video detailed design 7.2). So its frame is always at the top of the stacking list and cannot be reordered (`IFrameSource.StaysInFront`); Stage keeps its `Order` at a fixed large value (`AvatarFrame.FrontOrder`). It cannot be flipped (`IFrameSource.CanFlip` is false). Locking and allowing outside work.
+- The avatar can be moved in the same stacking order as the videos (the user's report, 2026-12-30). A video with a larger `Order` than the avatar's is in front of it. Stage works out the avatar's depth from the `Order` of the videos that show (`ScreenPlacementMath.AvatarDepth`, a pure function) and passes it with `IStreamScreenLayer.SetAvatarDepth` (Video detailed design 7.2). It does so on each commit and every frame, because a capture starts and a part is deleted without a commit.
+- It starts in front of everything. In earlier versions it always was, with a saved `Order` of 1,000,000; that value is read as one more than any other (`StageService.AvatarLayoutFor`).
+- The frame is half as wide as it is high, about the width of an avatar with its arms lowered (`AvatarFramingMath.AroundAvatar`, `FrameWidthPerHeight`). As a square, its empty sides took the clicks meant for the videos beside it (the user's report, 2026-12-30). Only the frame's height and middle set how the avatar is shot, so it shows as before. A frame saved as a square is corrected when it is read.
+- It cannot be flipped (`IFrameSource.CanFlip` is false). Locking and allowing outside work.
 - Without a saved placement, it is close to how the avatar was shown before: the upper body in the middle. The part shown is (0.21, 0, 0.58, 0.58), and the frame is the stream's full height, centered ((0.219, 0, 0.5625, 1) at 16:9).
 - No crop (user's decision, 2026-11-30): the avatar's frame always holds the whole square (`Crop` is (0, 0, 1, 1); `IFrameSource.CanCrop` is false, so the editor has no crop mode for it). As the avatar is not cut by its frame, a crop only zoomed and shifted it, which the frame's size and place already do, and a crop kept from one avatar showed another avatar's different part. A layout saved with a crop becomes the frame of the whole square around the part it showed (`AvatarFramingMath.WholeSquare`), which shows the avatar as before; outside is allowed when the square reaches past the stream. The default is the old default converted the same way: the upper body fills the stream's height, and the frame hangs below the stream. The mouse wheel, which zooms a crop on other frames, changes the avatar frame's size around the pointer instead, so the avatar can be made smaller as well as larger (UI foundation detailed design 9.3).
   - The camera stands level with the middle of what the stream shows of the frame (the frame may reach past the stream's edges), not the middle of the whole square, so a close shot still looks straight at the face.
@@ -340,7 +343,7 @@ public readonly struct StageViewMarker
 
 The user can change the backdrop behind the avatar (the quad of 7.1). It is the backdrop until 3D stages (Stage Scenes) come; 3D stages are designed separately on top of it (17).
 
-- Four kinds: Picture sample, Video sample, Picture, and Video (the user's request, 2026-12-30). `StageBackdrop` (internal, implementing `IStageBackdrop`) owns the quad of 7.1 and shows the chosen one on it.
+- Five kinds: Picture sample, Video sample, Picture, Video, and None (the user's request, 2026-12-30). None does not draw the quad, which leaves the stream's background color (`VideoSettings.BackgroundColor`). The added files and the chosen samples are kept. `StageBackdrop` (internal, implementing `IStageBackdrop`) owns the quad of 7.1 and shows the chosen one on it.
 - The picture samples are the picture of 7.1 in three colors: Night (that of 7.1, the default), Sunset (purple to rose with a warm glow low down; the stars and hearts are warm, because mint and lavender looked gray on rose), and Pastel (pink above, lavender, baby blue below, with a pink glow behind the avatar, because a white one left the picture whitish; the stars and hearts in deeper candy colors and white, because pastel ones melted into the background). `DefaultBackdrop.Palettes` returns the colors (`BackdropPalette`). Night is drawn at start and kept, and is also used when nothing else can be shown; the others are drawn when chosen, one kept at a time.
 - Pictures are PNG and JPEG, up to 64 MB: they are read whole into memory and decoded with Unity's `ImageConversion`, so their size is kept down. Mipmaps are made so that a picture drawn smaller stays smooth.
 - Videos are MP4, WebM, and MOV, up to 2 GB. Unity's `VideoPlayer` (from a URL into a `RenderTexture`) plays them over and over without sound; the sound is not mixed into the stream's audio (Audio). The Night picture shows until the video is ready. `BackdropVideo` does the playing.
@@ -352,6 +355,14 @@ The user can change the backdrop behind the avatar (the quad of 7.1). It is the 
 - `backdrop` in `stage-settings.json` (6.3) keeps the kind, the copies' names, the file names as the user chose them (to show), and the samples' ids. A copy's name is accepted only as a name inside `Backdrops/` (`BackdropRules.IsCopyName`), so that a hand-edited file cannot make the app read files elsewhere.
 - When it cannot be shown (the copy is missing, unreadable, or cannot be played), the Night picture shows and the state (`BackdropState.Problem`) carries the reason. The chosen kind stays saved, so the file shows again at the next start once it is back.
 - It can be changed while streaming (system design 11.9): only the quad's material changes, and the stream's video goes on.
+
+### 7.6 Showing and Hiding (system design 11.16)
+
+- The user can hide a video or the avatar's frame from the stream video (`FrameLayout.Hidden`). It is saved as `hidden` in `stage-settings.json` and stays hidden at the next start. A file without the item shows it, as before.
+- Hiding a video stops drawing its quad. Its capture goes on, so showing it again is at once. Starting the capture again leaves it hidden.
+- Hiding the avatar stops Video's Avatar Camera (`IAvatarCamera.SetShown`). Tracking and the avatar's motion go on. The desktop mascot draws with its own camera and is not hidden.
+- The Avatar Camera is shown again on shutdown.
+- Placement editing is in two places, the live screen and the Stream screen (UI `stream-screen.md`). Both use the same `Screens`, and a confirmed placement reaches both through `Layout`.
 
 ---
 
@@ -444,6 +455,9 @@ Assets/VirtualVessel/Stage/
 ├─ Runtime/                          VirtualVessel.Stage
 │  ├─ StageService.cs
 │  ├─ CaptureScreen.cs
+│  ├─ StreamQuad.cs                  the quad and its material (CaptureScreen and the parts use it)
+│  ├─ Parts/                         the stream parts (stream parts detailed design)
+│  ├─ Resources/StreamParts/         the parts' designs, and references to their fonts and panel
 │  ├─ StageSettings.cs               StageSettings, ScreenSettings, LightSettings
 │  ├─ StageLightRig.cs               StageLightPlacement, StageLightRig (7.3)
 │  ├─ StageView.cs                   StageView, StageViewMath, IStageViewItem, LightViewItem (7.4)
@@ -476,7 +490,7 @@ References: Core, Diagnostics, ProjectData, Capture, Video. Not the UI.
 | Screen Surfaces inside a 3D stage | With the Stage Scene design |
 | A 3D stage as the backdrop | Decided in the 3D stage (glTF) design, awaiting review. The quad of 7.5 stays as the backdrop when there is no 3D stage |
 | Putting a backdrop video's sound on the stream | When requested. It would be an audio source of Audio (as in CLAUDE.md 6) |
-| Keeping a capture running without showing it on the stream | When it is asked for |
+| Keeping a capture running without showing it on the stream | Done (2026-12-30): hiding it in the layout (7.6) |
 | Moving placements into Project / Profile | Done (2026-10-27): `stage-settings.json` is in the project's folder, as the layout belongs to the project (project data detailed design 6) |
 | Stage Scene lighting and the user's lights | With the Stage Scene design. Decide whether the user's lights (7.3) are added to a Stage Scene's lights or replace them |
 | Where positions moved in the stage view are saved | With the Stage Scene design: the project's stage settings or the stage's definition (7.4.7) |

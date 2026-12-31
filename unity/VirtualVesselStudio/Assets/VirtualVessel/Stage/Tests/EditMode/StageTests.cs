@@ -17,6 +17,17 @@ namespace VirtualVessel.Stage.Tests
 {
     public sealed class ScreenPlacementMathTests
     {
+        [Test]
+        public void AvatarDepth_IsBetweenItsOrderAndTheNext_AndNullWithNothingInFront()
+        {
+            Assert.That(ScreenPlacementMath.AvatarDepth(3, new[] { 0, 1, 3 }), Is.Null);
+            Assert.That(ScreenPlacementMath.AvatarDepth(3, new int[0]), Is.Null);
+
+            float depth = ScreenPlacementMath.AvatarDepth(1, new[] { 0, 2 }).Value;
+            Assert.That(depth, Is.LessThan(ScreenPlacementMath.Quad(NormalizedRect.Full, 0).Position.z), "In front of the one behind.");
+            Assert.That(depth, Is.GreaterThan(ScreenPlacementMath.Quad(NormalizedRect.Full, 2).Position.z), "Behind the one in front.");
+        }
+
         [TestCase(CaptureSourceKind.GameCapture, true)]
         [TestCase(CaptureSourceKind.SubScreenCapture, true)]
         [TestCase(CaptureSourceKind.Camera, false)]
@@ -69,7 +80,7 @@ namespace VirtualVessel.Stage.Tests
         [Test]
         public void ALayout_SurvivesTheFile()
         {
-            var layout = new FrameLayout(new NormalizedRect(0.1, 0.2, 0.3, 0.4), new NormalizedRect(0, 0.5, 1, 0.5), flipHorizontal: true, locked: true, allowOutside: true, order: 3);
+            var layout = new FrameLayout(new NormalizedRect(0.1, 0.2, 0.3, 0.4), new NormalizedRect(0, 0.5, 1, 0.5), flipHorizontal: true, locked: true, allowOutside: true, order: 3, hidden: true);
 
             Assert.That(ScreenSettings.From(layout).ToLayout(), Is.EqualTo(layout));
         }
@@ -358,6 +369,42 @@ namespace VirtualVessel.Stage.Tests
         }
 
         [Test]
+        public void AScreen_IsInUse_UnlessItsCaptureIsStopped()
+        {
+            IFrameSource screen = _stage.Screens[0];
+            Assert.That(screen.InUse.Value, Is.False);
+            foreach (CaptureState state in new[] { CaptureState.Starting, CaptureState.Capturing, CaptureState.Unavailable, CaptureState.Error })
+            {
+                _game.CurrentState.Value = state;
+                Assert.That(screen.InUse.Value, Is.True, state.ToString());
+            }
+
+            _game.CurrentState.Value = CaptureState.Stopped;
+            Assert.That(screen.InUse.Value, Is.False);
+        }
+
+        [Test]
+        public void AScreenHiddenByTheUser_StaysOffTheStream_WhileItsCaptureGoesOn()
+        {
+            var screen = (CaptureScreen)_stage.Screens[0];
+            _game.SetVideo(true);
+            FrameLayout shown = screen.Layout.Value;
+
+            screen.CommitLayoutAsync(shown.WithHidden(true), CancellationToken.None).Wait();
+            Assert.That(screen.QuadShown, Is.False);
+            Assert.That(screen.Visible.Value, Is.False);
+            Assert.That(screen.Video, Is.Not.Null, "Still captured.");
+
+            _game.SetVideo(false);
+            _game.SetVideo(true);
+            Assert.That(screen.QuadShown, Is.False, "A capture started again does not show it.");
+
+            screen.CommitLayoutAsync(shown, CancellationToken.None).Wait();
+            Assert.That(screen.QuadShown, Is.True);
+            Assert.That(screen.Visible.Value, Is.True);
+        }
+
+        [Test]
         public void APreview_MovesTheQuad_ButIsNotConfirmed()
         {
             var screen = (CaptureScreen)_stage.Screens[1];
@@ -439,7 +486,9 @@ namespace VirtualVessel.Stage.Tests
 
         public CaptureSourceKind Kind => CaptureSourceKind.GameCapture;
 
-        public IReadOnlyObservable<CaptureState> State { get; } = new ObservableValue<CaptureState>(CaptureState.Stopped);
+        public ObservableValue<CaptureState> CurrentState { get; } = new ObservableValue<CaptureState>(CaptureState.Stopped);
+
+        public IReadOnlyObservable<CaptureState> State => CurrentState;
 
         public IReadOnlyObservable<CaptureProblem> Problem { get; } = new ObservableValue<CaptureProblem>(CaptureProblem.None);
 
@@ -536,6 +585,13 @@ namespace VirtualVessel.Stage.Tests
         public int Layer { get; }
 
         public int AvatarLayer => 0;
+
+        public float? AvatarDepth { get; private set; }
+
+        public void SetAvatarDepth(float? z)
+        {
+            AvatarDepth = z;
+        }
 
         public StreamCameraPose? Camera { get; set; }
     }

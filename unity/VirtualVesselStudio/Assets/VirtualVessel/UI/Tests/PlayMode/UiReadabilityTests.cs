@@ -57,6 +57,9 @@ namespace VirtualVessel.UI.Tests
                 VoiceLabLibrary = new FakeLibrary(),
                 Avatars = Avatars(),
                 Tracking = new LiveSetupPanelTests.FakeTracking(),
+                StreamPreview = new LiveSetupPanelTests.BlankPreview(),
+                FrameSources = LiveSetupPanelTests.PlacedSource.Samples(),
+                StreamParts = FakeStreamParts.Samples(),
             }));
             yield return null;
         }
@@ -243,6 +246,12 @@ namespace VirtualVessel.UI.Tests
             foreach (string screen in UiShotPlan.AllScreens)
             {
                 _root.Shell.Open(screen);
+                if (_root.Shell.Host.GetScreen(screen) is StreamScreenEditor editor)
+                {
+                    // A part's settings show while it is selected.
+                    editor.Placement.Canvas.Select(editor.Placement.Canvas.Frames[^1].Source);
+                }
+
                 yield return new WaitForSeconds(SettleSeconds);
                 if (screen == "setup")
                 {

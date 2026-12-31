@@ -124,7 +124,7 @@ namespace VirtualVessel.Stage.Tests
             }
         }
 
-        private static Color32[] ReadBack(RenderTexture texture)
+        internal static Color32[] ReadBack(RenderTexture texture)
         {
             RenderTexture active = RenderTexture.active;
             var read = new Texture2D(texture.width, texture.height, TextureFormat.RGBA32, false);

@@ -44,5 +44,11 @@ namespace VirtualVessel.Video
     {
         /// <summary>Shoots the avatar as <paramref name="framing"/> says; null follows the Main Camera (video detailed design 7.2).</summary>
         void SetFraming(AvatarFraming? framing);
+
+        /// <summary>
+        /// Whether the avatar is drawn on the stream; shown until told otherwise. Only the stream's camera: the desktop
+        /// mascot has its own, and the avatar keeps moving.
+        /// </summary>
+        void SetShown(bool shown);
     }
 }

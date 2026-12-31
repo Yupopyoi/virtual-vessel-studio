@@ -18,13 +18,13 @@ namespace VirtualVessel.UI.Screens
     public static class BackdropStrings
     {
         public const string Title = "setup.backdrop.title";
-        public const string Unavailable = "setup.backdrop.unavailable";
         public const string Kind = "setup.backdrop.kind";
         public const string KindHelp = "setup.backdrop.kind.help";
         public const string KindImageSample = "setup.backdrop.kind.image-sample";
         public const string KindVideoSample = "setup.backdrop.kind.video-sample";
         public const string KindImage = "setup.backdrop.kind.image";
         public const string KindVideo = "setup.backdrop.kind.video";
+        public const string KindNone = "setup.backdrop.kind.none";
         public const string ImageSample = "setup.backdrop.image-sample";
         public const string ImageSampleHelp = "setup.backdrop.image-sample.help";
         public const string VideoSample = "setup.backdrop.video-sample";
@@ -48,8 +48,8 @@ namespace VirtualVessel.UI.Screens
 
     /// <summary>
     /// What the stage shows behind the avatar (docs/&lt;lang&gt;/ui/screens/setup.md 20): a sample picture or video
-    /// that comes with the app, or one of the pictures or videos the user added, which are kept to choose again and
-    /// can be removed. Choosing a picture or video while none was added opens the file-picking screen; cancelling
+    /// that comes with the app, one of the pictures or videos the user added, which are kept to choose again and
+    /// can be removed, or nothing. Choosing a picture or video while none was added opens the file-picking screen; cancelling
     /// it goes back to what was shown.
     /// </summary>
     public sealed class BackdropCard : VisualElement
@@ -59,7 +59,7 @@ namespace VirtualVessel.UI.Screens
         public const string FileRowClass = UssClass + "__file-row";
         public const string FileChoiceClass = UssClass + "__file-choice";
 
-        private static readonly BackdropKind[] s_kinds = { BackdropKind.ImageSample, BackdropKind.VideoSample, BackdropKind.Image, BackdropKind.Video };
+        private static readonly BackdropKind[] s_kinds = { BackdropKind.ImageSample, BackdropKind.VideoSample, BackdropKind.Image, BackdropKind.Video, BackdropKind.None };
 
         private readonly IStageBackdrop _backdrop;
         private readonly IFileDialog _files;
@@ -161,6 +161,7 @@ namespace VirtualVessel.UI.Screens
                 BackdropKind.Image => BackdropStrings.KindImage,
                 BackdropKind.Video => BackdropStrings.KindVideo,
                 BackdropKind.VideoSample => BackdropStrings.KindVideoSample,
+                BackdropKind.None => BackdropStrings.KindNone,
                 _ => BackdropStrings.KindImageSample,
             };
         }

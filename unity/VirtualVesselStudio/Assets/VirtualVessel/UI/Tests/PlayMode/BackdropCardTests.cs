@@ -40,6 +40,8 @@ namespace VirtualVessel.UI.Tests
             _root.SetAssets(UnityEditor.AssetDatabase.LoadAssetAtPath<UiAssets>("Assets/VirtualVessel/UI/UiAssets.asset"));
             _root.Build(new UiRootContext(_directory, new StopwatchMonotonicClock(), new UtcSystemClock(), null, null, false, screens: new ScreenServices
             {
+                StreamPreview = new LiveSetupPanelTests.BlankPreview(),
+                StreamParts = new FakeStreamParts(),
                 Backdrop = _backdrop,
                 FileDialog = _files,
             }));
@@ -141,6 +143,12 @@ namespace VirtualVessel.UI.Tests
 
             Assert.That(_backdrop.State.Value.Kind, Is.EqualTo(BackdropKind.VideoSample));
             Assert.That(_backdrop.State.Value.VideoSample, Is.EqualTo("stars"));
+
+            card.Kind.value = "none";
+            yield return null;
+            Assert.That(_backdrop.State.Value.Kind, Is.EqualTo(BackdropKind.None));
+            Assert.That(card.Kind.DisplayedText, Is.EqualTo("なし"));
+            Assert.That(new[] { card.ImageSampleRow, card.VideoSampleRow, card.ImageRow, card.VideoRow }.All(row => row.resolvedStyle.display == DisplayStyle.None), Is.True, "Nothing more to choose.");
             Assert.That(_files.Opened, Is.Zero);
         }
 
@@ -221,10 +229,8 @@ namespace VirtualVessel.UI.Tests
 
         private BackdropCard Open()
         {
-            _root.Shell.Open("setup");
-            var screen = (SetupScreen)_root.Shell.Host.GetScreen("setup");
-            screen.Tabs.value = SetupScreen.StagePage;
-            return screen.PageAt(SetupScreen.StagePage).Q<BackdropCard>();
+            _root.Shell.Open("stream-screen");
+            return _root.Shell.Host.GetPage("stream-screen").Q<BackdropCard>();
         }
 
         /// <summary>The backdrop's rules over settings in memory, without files or a quad.</summary>

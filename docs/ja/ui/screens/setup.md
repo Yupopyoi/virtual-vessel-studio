@@ -19,7 +19,7 @@ Cardを主題ごとのページに分け、画面の上のTab（`components.md` 
 | 映像 | `setup.page.video` | 映像の取り込み（ゲーム画面、サブモニター） |
 | 音声 | `setup.page.audio` | 音声（11章。音声を使えないときは「音声は使えません。」の一文）、BGM、効果音（14章）、声の変換（13章） |
 | アバター | `setup.page.avatar` | 自分の3つのTab（下） |
-| ステージ | `setup.page.stage` | 照明（15章。Stageを使えないときは一文`setup.lighting.unavailable`「照明は使用できません。」/ "Lighting is not available."（下書き））。アバターのページから移した（利用者の要望、2026-12-29）。背景（20章。Stageを使えないときは一文`setup.backdrop.unavailable`） |
+| ステージ | `setup.page.stage` | 照明（15章。Stageを使えないときは一文`setup.lighting.unavailable`「照明は使用できません。」/ "Lighting is not available."（下書き））。アバターのページから移した（利用者の要望、2026-12-29）。背景は配信画面編集で変える（20章） |
 | 配信・録画 | `setup.page.output` | 描画（18章）、録画（10章。録画を使えないときは「録画は使えません。」の一文）、配信（12章） |
 | アプリ | `setup.page.app` | アプリの設定、クレジットとライセンス（8章） |
 
@@ -665,21 +665,22 @@ BGMのCardの一覧と「ファイルを追加…」の下に、区切りの線�
 | `setup.lighting.temperature` | 色温度 | Color temperature |
 | `setup.lighting.temperature.help` | 白い光の色合いです。小さくするほど暖かい色（電球の色）に、大きくするほど冷たい色になります。6500 Kが昼の光です。 | The shade of the white light. Lower is warmer, like a light bulb; higher is cooler. 6500 K is daylight. |
 | `setup.lighting.white-only` | 色が「白」のときに使います。 | Used when the color is White. |
-| `setup.lighting.code` | カラーコード | Color code |
-| `setup.lighting.code.help` | 光の色を「#FF88CC」のような形で入力します。 | Enter the light's color like "#FF88CC". |
-| `setup.lighting.code.invalid` | 「#」と6桁の英数字（0〜9、A〜F）で入力してください。 | Enter # and six characters from 0–9 and A–F. |
-| `setup.lighting.channels` | 色の指定 | Color by |
-| `setup.lighting.channels.help` | RGBとHSVのどちらで指定するかを選択します。 | Choose whether to set the color as RGB or HSV. |
-| `setup.lighting.channels.rgb` | RGB | RGB |
-| `setup.lighting.channels.hsv` | HSV | HSV |
-| `setup.lighting.hsv.h` | H | H |
-| `setup.lighting.hsv.s` | S | S |
-| `setup.lighting.hsv.v` | V | V |
-| `setup.lighting.hsv.help` | 光の色を、色相（H、0〜360°）、彩度（S、0〜100%）、明度（V、0〜100%）で指定します。 | Sets the light's color by hue (H, 0–360°), saturation (S, 0–100%), and value (V, 0–100%). |
-| `setup.lighting.rgb.help` | 光の色を、赤（R）、緑（G）、青（B）の強さ（0〜255）で指定します。 | Sets the light's color by how much red (R), green (G), and blue (B) it has, from 0 to 255. |
-| `setup.lighting.rgb.r` | R | R |
-| `setup.lighting.rgb.g` | G | G |
-| `setup.lighting.rgb.b` | B | B |
+| `color.pick.tip` | 色の一覧と、鮮やかさ、明るさ、色合いから選びます | Choose from a set of colors, or by how vivid and bright it is and its hue |
+| `color.code` | カラーコード | Color code |
+| `color.code.help` | 色を「#FF88CC」のような形（カラーコード）で入力します。 | Enter the color as a color code like "#FF88CC". |
+| `color.code.invalid` | 「#」と6桁の英数字（0〜9、A〜F）で入力してください。 | Enter # and six characters from 0–9 and A–F. |
+| `color.channels` | 色の指定 | Color by |
+| `color.channels.help` | RGBとHSVのどちらで指定するかを選択します。 | Choose whether to set the color as RGB or HSV. |
+| `color.channels.rgb` | RGB | RGB |
+| `color.channels.hsv` | HSV | HSV |
+| `color.hsv.h` | H | H |
+| `color.hsv.s` | S | S |
+| `color.hsv.v` | V | V |
+| `color.hsv.help` | 色を、色相（H、0〜360°）、彩度（S、0〜100%）、明度（V、0〜100%）で指定します。 | Sets the color by hue (H, 0–360°), saturation (S, 0–100%), and value (V, 0–100%). |
+| `color.rgb.help` | 色を、赤（R）、緑（G）、青（B）の強さ（0〜255）で指定します。 | Sets the color by how much red (R), green (G), and blue (B) it has, from 0 to 255. |
+| `color.rgb.r` | R | R |
+| `color.rgb.g` | G | G |
+| `color.rgb.b` | B | B |
 | `setup.lighting.custom-only` | 色が「カスタム」のときに使います。 | Used when the color is Custom. |
 | `setup.lighting.ambient` | 環境光 | Ambient light |
 | `setup.lighting.ambient.help` | ライトが当たらない影の側の明るさです。下げると影が濃くなり、スポットライトが目立ちます。すべてのライトに共通です。 | How bright the shade is where no light reaches. Lower makes the shadows deeper and a spot stand out. It is shared by all lights. |
@@ -734,7 +735,7 @@ BGMのCardの一覧と「ファイルを追加…」の下に、区切りの線�
 | 1 アバター | `QuickAvatarCard`（16.2） | 要る | アバターの状態。アバターのCard（5.1）と同じ |
 | 2 動かし方 | `QuickMotionCard`（16.3） | 要る | おまかせ：Success「おまかせ」。トラッキング：トラッキングの状態。トラッキングのCard（4.1）と同じ |
 | 3 映像の取り込み（ゲーム画面） | `QuickCaptureCard`（16.4） | 要らない（任意） | 取り込みの状態。取り込みのCard（6章）と同じ |
-| 4 背景 | ステージのページの背景のCard（`BackdropCard`、20章。16.10） | 要らない（任意） | なし |
+| 4 背景 | 配信画面編集の背景のCard（`BackdropCard`、20章。16.10） | 要らない（任意） | なし |
 | 5 マイク | `QuickMicrophoneCard`（16.5） | なくても配信できる（推奨） | マイクの状態。音声のCard（11章）と同じ |
 | 6 BGM | 音声のページのBGMのCard（`AudioClipCard`、14章。16.9） | 要らない（任意） | なし |
 | 7 配信 | `QuickStreamingCard`（16.6） | 要る | キーを登録済みで、他のサーバーならURLがRTMPのURLのときSuccess「設定済み」。そうでなければWarning「キー未登録」か「URL未設定」 |
@@ -846,7 +847,7 @@ BGMのCardの一覧と「ファイルを追加…」の下に、区切りの線�
 
 ### 16.10 手順「背景」
 
-ステージのページの背景のCard（20章、`BackdropCard`）をそのまま、映像の取り込み（ゲーム画面）の次に置く。配信に映るものを先にまとめるため（利用者の要望、2026-12-30）。どちらで変えても両方に出る（同じ背景の状態）。既定の背景のまま配信できるため任意（16.1）。背景を使えるときだけ出す。
+配信画面編集の背景のCard（20章、`BackdropCard`）をそのまま、映像の取り込み（ゲーム画面）の次に置く。配信に映るものを先にまとめるため（利用者の要望、2026-12-30）。どちらで変えても両方に出る（同じ背景の状態）。既定の背景のまま配信できるため任意（16.1）。背景を使えるときだけ出す。
 
 ## 17. おまかせモーションのCard
 
@@ -898,18 +899,18 @@ BGMのCardの一覧と「ファイルを追加…」の下に、区切りの線�
 
 ## 20. 背景のCard
 
-アバターの後ろの背景を選ぶ（Stage詳細設計7.5、利用者の要望、2026-12-30）。ステージのページの照明の上に置く（利用者の指示、2026-12-30）。Stageがないときは、Cardの代わりに「背景は使用できません。」の一文を置く。文言は下書きで、利用者の校正を待つ。
+アバターの後ろの背景を選ぶ（Stage詳細設計7.5、利用者の要望、2026-12-30）。配信を見ながら変えられるよう、配信画面編集の右の列に置く（`stream-screen.md` 2章。利用者の要望、2026-12-30。最初はステージのページに置いた）。Stageがないときは出さない。文言は下書きで、利用者の校正を待つ。
 
 | 行 | 部品 | 内容 |
 |---|---|---|
-| 背景の種類 | Select「画像サンプル」「動画サンプル」「画像」「動画」（Help Hint） | 選ぶとすぐに配信の背景が変わる。まだファイルを選んでいない画像か動画を選ぶと、ファイルを選ぶ画面を開く。取り消すと、前の種類に戻る |
+| 背景の種類 | Select「画像サンプル」「動画サンプル」「画像」「動画」「なし」（Help Hint） | 選ぶとすぐに配信の背景が変わる。まだファイルを選んでいない画像か動画を選ぶと、ファイルを選ぶ画面を開く。取り消すと、前の種類に戻る |
 | サンプル（画像） | Select「夜（標準）」「夕焼け」「パステル」（Help Hint） | 種類が画像サンプルのときだけ出す |
 | サンプル（動画） | Select「オーロラ」「星空」「光の粒」（Help Hint） | 種類が動画サンプルのときだけ出す |
 | 画像ファイル | 加えた画像のSelectと、Button（Secondary）「追加」「削除」（Help Hint） | 種類が画像のときだけ出す。Selectは加えた画像を、利用者が選んだときのファイル名で並べ（同じ名前は「(1)」「(2)」を付ける）、選ぶとすぐに表示する。1つもなければ「未選択」。「追加」はファイルを選ぶ画面を開き、選んだものを一覧に加えて表示する。「削除」は選んでいる画像の複製を消し、残りのいちばん新しいもの、なければ画像サンプルに戻す。元のファイルは残す（利用者の指示、2026-12-30） |
 | 動画ファイル | 同上 | 種類が動画のときだけ出す |
 | 問題 | Status Chip（Error：形のIconと文） | 表示できないとき（読めない、大きすぎる、保存できない）だけ出す。色だけで伝えない |
 
-- SelectとButtonは1行に置く。この行の操作部品は480pxまで使い、長いファイル名は数文字だけを次の行に回さず、末尾を「…」で省略する（`BackdropCard.FileRowClass`、利用者の指摘、2026-12-30）。
+- SelectとButtonは1行に置く。この行の操作部品は480pxまで使い、長いファイル名は数文字だけを次の行に回さず、末尾を「…」で省略する。配信画面編集の右の列では幅が足りないので、Selectの下にButtonを並べる（`BackdropCard.FileRowClass`、利用者の指摘、2026-12-30）。
 - ファイルの複製の間（動画は数秒かかることがある）は、種類、サンプル、加えたファイルのSelect、「追加」、「削除」を操作できなくする。
 - ファイルを選ぶ画面がないとき（テスト等）は、「追加」を無効にする。
 - 最初のデモの「標準」「動く背景」は、それぞれ画像サンプル、動画サンプルとして読む（Stage詳細設計6.3）。
@@ -919,13 +920,13 @@ BGMのCardの一覧と「ファイルを追加…」の下に、区切りの線�
 | Key | 日本語 | 英語 |
 |---|---|---|
 | `setup.backdrop.title` | 背景 | Backdrop |
-| `setup.backdrop.unavailable` | 背景は使用できません。 | The backdrop is not available. |
 | `setup.backdrop.kind` | 背景の種類 | Backdrop |
-| `setup.backdrop.kind.help` | アバターの後ろに表示するものです。サンプルはアプリに入っている背景です。画像と動画は、選んだファイルのコピーをプロジェクトに保存するので、元のファイルを移動しても表示されます。 | What is shown behind the avatar. Samples come with the app. For a picture or a video, a copy of the chosen file is kept in the project, so it still shows after the original file is moved. |
+| `setup.backdrop.kind.help` | アバターの後ろに表示するものです。サンプルはアプリに入っている背景です。「なし」では、暗い1色になります。画像と動画は、選んだファイルのコピーをプロジェクトに保存するので、元のファイルを移動しても表示されます。 | What is shown behind the avatar. Samples come with the app. With None it is one plain dark color. For a picture or a video, a copy of the chosen file is kept in the project, so it still shows after the original file is moved. |
 | `setup.backdrop.kind.image-sample` | 画像サンプル | Sample picture |
 | `setup.backdrop.kind.video-sample` | 動画サンプル | Sample video |
 | `setup.backdrop.kind.image` | 画像 | Picture |
 | `setup.backdrop.kind.video` | 動画 | Video |
+| `setup.backdrop.kind.none` | なし | None |
 | `setup.backdrop.image-sample` | サンプル | Sample |
 | `setup.backdrop.image-sample.help` | アプリに入っている背景の画像です。 | Backdrop pictures that come with the app. |
 | `setup.backdrop.image-sample.night` | 夜（標準） | Night (default) |

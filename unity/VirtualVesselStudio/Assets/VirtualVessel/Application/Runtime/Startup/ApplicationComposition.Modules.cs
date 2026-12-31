@@ -20,6 +20,7 @@ using VirtualVessel.ProjectData.Config;
 using VirtualVessel.ProjectData.DataRoot;
 using VirtualVessel.ProjectData.Projects;
 using VirtualVessel.Stage;
+using VirtualVessel.Streaming;
 using VirtualVessel.Tracking;
 using VirtualVessel.Tracking.Recording;
 #if VV_MEDIAPIPE
@@ -182,6 +183,15 @@ namespace VirtualVessel.Application.Startup
             }
 
             return new RecordingAudio(audio.StreamingTap.Context, audio.StreamingTap.Read, audio.StreamLatency);
+        }
+
+        /// <summary>
+        /// Whether the stream is live, for the parts on it (stream parts detailed design 6). Reconnecting is: the viewers'
+        /// stream goes on, and so does its time. Recording alone is not.
+        /// </summary>
+        internal static StreamLiveState LiveStateOf(StreamingState state, TimeSpan elapsed)
+        {
+            return state == StreamingState.Live || state == StreamingState.Reconnecting ? new StreamLiveState(true, elapsed) : default;
         }
 
         private static AudioService CreateAudio(ApplicationCompositionContext context, OpenedProject project, IPerformanceMetrics metrics, ILog log)

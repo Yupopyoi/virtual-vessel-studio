@@ -19,7 +19,7 @@ The Cards are divided into pages by subject, switched by Tabs at the top of the 
 | Video | `setup.page.video` | Capture (game screen, sub monitor) |
 | Audio | `setup.page.audio` | Audio (chapter 11; without audio, the line "Audio is not available."), BGM, sound effects (chapter 14), voice conversion (chapter 13) |
 | Avatar | `setup.page.avatar` | Three tabs of its own (below) |
-| Stage | `setup.page.stage` | Lighting (chapter 15; without Stage, the line `setup.lighting.unavailable` 「照明は使用できません。」 / "Lighting is not available." (draft)). Moved off the avatar page (user's request, 2026-12-29). The backdrop (chapter 20; without Stage, the line `setup.backdrop.unavailable`) |
+| Stage | `setup.page.stage` | Lighting (chapter 15; without Stage, the line `setup.lighting.unavailable` 「照明は使用できません。」 / "Lighting is not available." (draft)). Moved off the avatar page (user's request, 2026-12-29). The backdrop is changed on the stream screen editor (chapter 20) |
 | Streaming and recording | `setup.page.output` | Rendering (chapter 18), recording (chapter 10; without recording, the line "Recording is not available."), streaming (chapter 12) |
 | App | `setup.page.app` | App settings, credits and licenses (chapter 8) |
 
@@ -665,21 +665,22 @@ Builds the stage's lights (Stage detailed design 7.3). It replaces the provision
 | `setup.lighting.temperature` | 色温度 | Color temperature |
 | `setup.lighting.temperature.help` | 白い光の色合いです。小さくするほど暖かい色（電球の色）に、大きくするほど冷たい色になります。6500 Kが昼の光です。 | The shade of the white light. Lower is warmer, like a light bulb; higher is cooler. 6500 K is daylight. |
 | `setup.lighting.white-only` | 色が「白」のときに使います。 | Used when the color is White. |
-| `setup.lighting.code` | カラーコード | Color code |
-| `setup.lighting.code.help` | 光の色を「#FF88CC」のような形で入力します。 | Enter the light's color like "#FF88CC". |
-| `setup.lighting.code.invalid` | 「#」と6桁の英数字（0〜9、A〜F）で入力してください。 | Enter # and six characters from 0–9 and A–F. |
-| `setup.lighting.channels` | 色の指定 | Color by |
-| `setup.lighting.channels.help` | RGBとHSVのどちらで指定するかを選択します。 | Choose whether to set the color as RGB or HSV. |
-| `setup.lighting.channels.rgb` | RGB | RGB |
-| `setup.lighting.channels.hsv` | HSV | HSV |
-| `setup.lighting.hsv.h` | H | H |
-| `setup.lighting.hsv.s` | S | S |
-| `setup.lighting.hsv.v` | V | V |
-| `setup.lighting.hsv.help` | 光の色を、色相（H、0〜360°）、彩度（S、0〜100%）、明度（V、0〜100%）で指定します。 | Sets the light's color by hue (H, 0–360°), saturation (S, 0–100%), and value (V, 0–100%). |
-| `setup.lighting.rgb.help` | 光の色を、赤（R）、緑（G）、青（B）の強さ（0〜255）で指定します。 | Sets the light's color by how much red (R), green (G), and blue (B) it has, from 0 to 255. |
-| `setup.lighting.rgb.r` | R | R |
-| `setup.lighting.rgb.g` | G | G |
-| `setup.lighting.rgb.b` | B | B |
+| `color.pick.tip` | 色の一覧と、鮮やかさ、明るさ、色合いから選びます | Choose from a set of colors, or by how vivid and bright it is and its hue |
+| `color.code` | カラーコード | Color code |
+| `color.code.help` | 色を「#FF88CC」のような形（カラーコード）で入力します。 | Enter the color as a color code like "#FF88CC". |
+| `color.code.invalid` | 「#」と6桁の英数字（0〜9、A〜F）で入力してください。 | Enter # and six characters from 0–9 and A–F. |
+| `color.channels` | 色の指定 | Color by |
+| `color.channels.help` | RGBとHSVのどちらで指定するかを選択します。 | Choose whether to set the color as RGB or HSV. |
+| `color.channels.rgb` | RGB | RGB |
+| `color.channels.hsv` | HSV | HSV |
+| `color.hsv.h` | H | H |
+| `color.hsv.s` | S | S |
+| `color.hsv.v` | V | V |
+| `color.hsv.help` | 色を、色相（H、0〜360°）、彩度（S、0〜100%）、明度（V、0〜100%）で指定します。 | Sets the color by hue (H, 0–360°), saturation (S, 0–100%), and value (V, 0–100%). |
+| `color.rgb.help` | 色を、赤（R）、緑（G）、青（B）の強さ（0〜255）で指定します。 | Sets the color by how much red (R), green (G), and blue (B) it has, from 0 to 255. |
+| `color.rgb.r` | R | R |
+| `color.rgb.g` | G | G |
+| `color.rgb.b` | B | B |
 | `setup.lighting.custom-only` | 色が「カスタム」のときに使います。 | Used when the color is Custom. |
 | `setup.lighting.ambient` | 環境光 | Ambient light |
 | `setup.lighting.ambient.help` | ライトが当たらない影の側の明るさです。下げると影が濃くなり、スポットライトが目立ちます。すべてのライトに共通です。 | How bright the shade is where no light reaches. Lower makes the shadows deeper and a spot stand out. It is shared by all lights. |
@@ -734,7 +735,7 @@ Each step is a Card (`QuickStep`). Its title band has, from the left, the number
 | 1 Avatar | `QuickAvatarCard` (16.2) | Yes | The avatar's state, as on the avatar Card (5.1) |
 | 2 How it moves | `QuickMotionCard` (16.3) | Yes | Automatic: Success, "Automatic". Tracking: the tracking state, as on the tracking Card (4.1) |
 | 3 Capture (game screen) | `QuickCaptureCard` (16.4) | No (optional) | The capture state, as on the capture Card (chapter 6) |
-| 4 Backdrop | The Stage page's backdrop Card (`BackdropCard`, chapter 20; 16.10) | No (optional) | None |
+| 4 Backdrop | The stream screen editor's backdrop Card (`BackdropCard`, chapter 20; 16.10) | No (optional) | None |
 | 5 Microphone | `QuickMicrophoneCard` (16.5) | Streaming goes on without it (recommended) | The microphone's state, as on the audio Card (chapter 11) |
 | 6 BGM | The audio page's BGM Card (`AudioClipCard`, chapter 14; 16.9) | No (optional) | None |
 | 7 Streaming | `QuickStreamingCard` (16.6) | Yes | Success "Set" when the key is registered and, for another server, its URL is an RTMP URL; otherwise Warning "No stream key" or "No server URL" |
@@ -846,7 +847,7 @@ The audio page's BGM Card (chapter 14, `AudioClipCard`) as it is: adding tracks 
 
 ### 16.10 Step "Backdrop"
 
-The Stage page's backdrop Card (chapter 20, `BackdropCard`) as it is, after the capture (game screen), so that what the stream shows comes first (user's request, 2026-12-30). A change on either shows on both (the same backdrop state). Optional (16.1), as streaming goes on with the default backdrop. Only when the backdrop is available.
+The stream screen editor's backdrop Card (chapter 20, `BackdropCard`) as it is, after the capture (game screen), so that what the stream shows comes first (user's request, 2026-12-30). A change on either shows on both (the same backdrop state). Optional (16.1), as streaming goes on with the default backdrop. Only when the backdrop is available.
 
 ## 17. Automatic Motions Card
 
@@ -898,18 +899,18 @@ New strings:
 
 ## 20. Backdrop Card
 
-Chooses the backdrop behind the avatar (Stage detailed design 7.5; the user's request, 2026-12-30). On the stage page, above the lighting (the user's request, 2026-12-30). Without Stage, the line 「背景は使用できません。」 / "The backdrop is not available." takes the Card's place. The texts are drafts awaiting the user's proofreading.
+Chooses the backdrop behind the avatar (Stage detailed design 7.5; the user's request, 2026-12-30). In the right column of the stream screen editor, so that it can be changed while looking at the stream (`stream-screen.md` 2; the user's request, 2026-12-30; at first it was on the stage page). Not shown without Stage. The texts are drafts awaiting the user's proofreading.
 
 | Row | Part | Content |
 |---|---|---|
-| Backdrop | Select: Sample picture, Sample video, Picture, Video (help hint) | The stream's backdrop changes at once. Choosing a picture or video with no file chosen yet opens the file-picking screen; cancelling goes back to the earlier kind |
+| Backdrop | Select: Sample picture, Sample video, Picture, Video, None (help hint) | The stream's backdrop changes at once. Choosing a picture or video with no file chosen yet opens the file-picking screen; cancelling goes back to the earlier kind |
 | Sample (picture) | Select: Night (default), Sunset, Pastel (help hint) | Only when the kind is Sample picture |
 | Sample (video) | Select: Aurora, Starry sky, Floating lights (help hint) | Only when the kind is Sample video |
 | Picture file | A select of the added pictures and buttons (Secondary) "Add" and "Remove" (help hint) | Only when the kind is Picture. The select lists the added pictures by their file names as the user chose them (a name used twice gets "(1)", "(2)") and shows the one chosen at once; "None chosen" when there are none. "Add" opens the file-picking screen and adds the file picked to the list, showing it. "Remove" deletes the chosen picture's copy and goes back to the newest of the rest, or the picture sample. The original file stays (the user's request, 2026-12-30) |
 | Video file | As above | Only when the kind is Video |
 | Problem | Status Chip (Error: a shape icon and a sentence) | Only when it cannot be shown (unreadable, too large, cannot be saved). Never by color alone |
 
-- The select and the buttons share one line. This row's control may use up to 480px, and a long file name ends in an ellipsis rather than wrapping a few characters onto a second line (`BackdropCard.FileRowClass`; the user's remark, 2026-12-30).
+- The select and the buttons share one line. This row's control may use up to 480px, and a long file name ends in an ellipsis rather than wrapping a few characters onto a second line. The right column of the stream screen editor is too narrow for one line, so the buttons go under the select (`BackdropCard.FileRowClass`; the user's remark, 2026-12-30).
 - While a file is copied (a video can take a few seconds), the kind, the samples, the select of added files, "Add", and "Remove" cannot be changed.
 - Without a file-picking screen (in tests, for example), "Add" is disabled.
 - The first demo's Default and Moving read as Sample picture and Sample video (Stage detailed design 6.3).
@@ -919,13 +920,13 @@ New strings:
 | Key | Japanese | English |
 |---|---|---|
 | `setup.backdrop.title` | 背景 | Backdrop |
-| `setup.backdrop.unavailable` | 背景は使用できません。 | The backdrop is not available. |
 | `setup.backdrop.kind` | 背景の種類 | Backdrop |
-| `setup.backdrop.kind.help` | アバターの後ろに表示するものです。サンプルはアプリに入っている背景です。画像と動画は、選んだファイルのコピーをプロジェクトに保存するので、元のファイルを移動しても表示されます。 | What is shown behind the avatar. Samples come with the app. For a picture or a video, a copy of the chosen file is kept in the project, so it still shows after the original file is moved. |
+| `setup.backdrop.kind.help` | アバターの後ろに表示するものです。サンプルはアプリに入っている背景です。「なし」では、暗い1色になります。画像と動画は、選んだファイルのコピーをプロジェクトに保存するので、元のファイルを移動しても表示されます。 | What is shown behind the avatar. Samples come with the app. With None it is one plain dark color. For a picture or a video, a copy of the chosen file is kept in the project, so it still shows after the original file is moved. |
 | `setup.backdrop.kind.image-sample` | 画像サンプル | Sample picture |
 | `setup.backdrop.kind.video-sample` | 動画サンプル | Sample video |
 | `setup.backdrop.kind.image` | 画像 | Picture |
 | `setup.backdrop.kind.video` | 動画 | Video |
+| `setup.backdrop.kind.none` | なし | None |
 | `setup.backdrop.image-sample` | サンプル | Sample |
 | `setup.backdrop.image-sample.help` | アプリに入っている背景の画像です。 | Backdrop pictures that come with the app. |
 | `setup.backdrop.image-sample.night` | 夜（標準） | Night (default) |

@@ -34,6 +34,7 @@ namespace VirtualVessel.UI.Frames
         private readonly VisualElement[] _handles = new VisualElement[FrameCanvasMath.Handles.Length];
         private FrameLayout _confirmed;
         private FrameLayout? _pending;
+        private readonly Label _badge;
         private int _pendingVersion;
         private FrameHandle? _hoverHandle;
         private bool _visible;
@@ -50,18 +51,16 @@ namespace VirtualVessel.UI.Frames
             Add(outline);
             for (int i = 0; i < _handles.Length; i++)
             {
-                (double fx, double fy) = FrameCanvasMath.HandleFraction(FrameCanvasMath.Handles[i]);
                 var handle = new VisualElement { pickingMode = PickingMode.Ignore };
                 handle.AddToClassList(HandleClass);
                 handle.AddToClassList(HandleClass + "--" + HandleShape(FrameCanvasMath.Handles[i]));
                 handle.style.position = Position.Absolute;
-                handle.style.left = Length.Percent((float)(fx * 100));
-                handle.style.top = Length.Percent((float)(fy * 100));
                 _handles[i] = handle;
                 Add(handle);
             }
 
             Label badge = QuietText.Of(new Label { pickingMode = PickingMode.Ignore });
+            _badge = badge;
             badge.AddToClassList(LockBadgeClass);
             badge.AddToClassList("vv-text-caption");
             badge.AddToClassList("vv-bold");
@@ -87,6 +86,19 @@ namespace VirtualVessel.UI.Frames
                     VisibleChanged?.Invoke();
                 }
             });
+
+            IsInUse = source.InUse?.Value ?? true;
+            if (source.InUse != null)
+            {
+                this.Bind(source.InUse, inUse =>
+                {
+                    if (inUse != IsInUse)
+                    {
+                        IsInUse = inUse;
+                        InUseChanged?.Invoke();
+                    }
+                });
+            }
         }
 
         public IFrameSource Source { get; }
@@ -108,6 +120,12 @@ namespace VirtualVessel.UI.Frames
 
         /// <summary>Whether the video is on the stream; a hidden frame is not drawn and cannot be grabbed.</summary>
         public bool IsVisible => _visible;
+
+        /// <summary>Whether there is anything to place (<see cref="IFrameSource.InUse"/>).</summary>
+        public bool IsInUse { get; private set; }
+
+        /// <summary>Raised when <see cref="IsInUse"/> changes.</summary>
+        public event Action InUseChanged;
 
         /// <summary>Raised when <see cref="IsVisible"/> changes.</summary>
         public event Action VisibleChanged;
@@ -179,10 +197,28 @@ namespace VirtualVessel.UI.Frames
             style.display = _visible ? DisplayStyle.Flex : DisplayStyle.None;
         }
 
+        // The handles and the badge sit on the part of the frame on the screen; positions are in the frame's own percents.
+        private void PlaceHandles(NormalizedRect placement)
+        {
+            NormalizedRect grab = FrameCanvasMath.OnScreen(placement);
+            double left = (grab.X - placement.X) / placement.Width;
+            double top = (grab.Y - placement.Y) / placement.Height;
+            for (int i = 0; i < _handles.Length; i++)
+            {
+                (double fx, double fy) = FrameCanvasMath.HandleFraction(FrameCanvasMath.Handles[i]);
+                _handles[i].style.left = Length.Percent((float)((left + (grab.Width / placement.Width * fx)) * 100));
+                _handles[i].style.top = Length.Percent((float)((top + (grab.Height / placement.Height * fy)) * 100));
+            }
+
+            _badge.style.left = Length.Percent((float)(left * 100));
+            _badge.style.top = Length.Percent((float)(top * 100));
+        }
+
         private void Refresh()
         {
             FrameLayout shown = Shown;
             Place(this, shown.Placement);
+            PlaceHandles(shown.Placement);
             EnableInClassList(LockedClass, shown.Locked);
             ShownChanged?.Invoke();
         }

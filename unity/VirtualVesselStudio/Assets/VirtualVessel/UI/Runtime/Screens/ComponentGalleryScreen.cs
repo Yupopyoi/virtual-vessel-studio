@@ -6,6 +6,7 @@ using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.UIElements;
 using VirtualVessel.Core.State;
+using VirtualVessel.Stage;
 using VirtualVessel.UI.Commands;
 using VirtualVessel.UI.Controls;
 using VirtualVessel.UI.Dialogs;
@@ -218,6 +219,9 @@ namespace VirtualVessel.UI.Screens
                 PopupMenu.Show(open, new Vector2(bounds.xMin, bounds.yMax + 4f), MenuEntries(), () => open.Focus());
             };
             yield return Row(open);
+            var swatch = new ColorSwatchButton();
+            swatch.Changed += code => swatch.Show(StageLightColors.TryParse(code, out Color color) ? color : Color.white);
+            yield return swatch;
         }
 
         private static IReadOnlyList<MenuEntry> MenuEntries()

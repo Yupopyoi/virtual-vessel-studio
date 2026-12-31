@@ -511,7 +511,7 @@ In VRM, the author writes the conditions for using the avatar (who may use it as
 - Until Stage Scene spawn points exist, Stage provides one default spawn point (`IAvatarSpawnPoints`, Stage detailed design 7.1): at the origin, facing the camera (-Z). The default Main Camera position is set so the upper body fits the stream (Video detailed design 7.5).
 - The avatar's height (from the feet to the top of the head in the reference pose, in m) is given as `IAvatarService.Height`, from the highest point of the head and what grows from it (ears, a hat, hair tufts) in the body shape measured on loading (`AvatarBodyShape`, 7.6). The head's box (for keeping the arms off the head) leaves outlying points out, and with it tall ears and hats fell outside the frame (user's report, 2026-11-30); null without an avatar. Stage uses it for the avatar frame (Stage detailed design 7.2).
 - Placing puts every part on the `Avatar` layer, moves it to the spawn point, and lowers the arms (`AvatarRestPose`, 70° by default) before showing it. Loading happens hidden, so it never shows for a moment at the origin or on the wrong layer.
-- It is drawn on the Unity layer `Avatar`, by Video's Avatar Camera (Video detailed design 7.2: same position and field of view as the Main Camera, overlay). It appears in front of the flat videos (user's decision, 2026-10-17).
+- It is drawn on the Unity layer `Avatar`, by Video's Avatar Camera (Video detailed design 7.2: same position and field of view as the Main Camera, overlay). It takes its place in the stacking order of the flat videos, in front at first (Stage detailed design 7.2).
 
 ### 6.6 Mirroring
 
