@@ -433,28 +433,46 @@ namespace VirtualVessel.UI.Tests
         }
 
         [UnityTest]
-        public IEnumerator Live_TheStream_TheRecording_TheNumbers_AndTheLock_AreOneLine_ThenTheScenes_TheSound_AndTracking()
+        public IEnumerator Live_ThePanel_OpensAndCloses_AndThePreviewTakesTheRoom()
         {
             Object.Destroy(_host);
-            BuildRoot(new ScreenServices
+            var screens = new ScreenServices
             {
                 StreamPreview = new BlankPreview(), FrameSources = new[] { new PlacedSource() }, Scenes = FakeStageScenes.Samples(),
                 Streaming = new StreamPanelTests.FakeStreaming(), Recording = new RecordPanelTests.FakeRecording(),
-            });
+            };
+            BuildRoot(screens);
+            var window = new RenderTexture(1536, 900, 24);
+            _root.Panel.scaleMode = PanelScaleMode.ConstantPixelSize;
+            _root.Panel.scale = 1f;
+            _root.Panel.targetTexture = window;
             _root.Shell.Open("live");
             yield return null;
             yield return null;
 
             var live = _root.Content.Q<LiveScreen>();
-            var line = new VisualElement[] { live.Stream.StartButton, live.Record.StartButton, live.LockButton };
-            Assert.That(line.Select(control => control.worldBound.xMin), Is.Ordered);
-            foreach (VisualElement control in line)
-            {
-                Assert.That(control.worldBound.center.y, Is.EqualTo(line[0].worldBound.center.y).Within(2f));
-            }
+            Assert.That(live.PanelOpen, Is.True, "At first, so that it is found.");
+            Assert.That(live.Stream.StartButton.worldBound.center.y, Is.EqualTo(live.Record.StartButton.worldBound.center.y).Within(2f));
+            Assert.That(live.Stream.StartButton.worldBound.xMax, Is.LessThan(live.Record.StartButton.worldBound.xMin));
+            Assert.That(live.Preview.worldBound.xMax, Is.LessThanOrEqualTo(live.PanelTab.worldBound.xMin));
+            Assert.That(live.LockButton.worldBound.xMin, Is.GreaterThan(live.PanelTab.worldBound.xMax));
+            float beside = live.Preview.worldBound.width;
 
-            Assert.That(live.Preview.Info.parent.IndexOf(live.Preview.Info), Is.EqualTo(live.LockButton.parent.IndexOf(live.LockButton) - 1), "The numbers before the lock.");
-            Assert.That(live.Scenes.worldBound.yMin, Is.GreaterThanOrEqualTo(line[0].worldBound.yMax));
+            Submit(live.PanelTab);
+            yield return null;
+            yield return null;
+            Assert.That(live.PanelOpen, Is.False);
+            Assert.That(live.Preview.worldBound.width, Is.GreaterThan(beside + 300f));
+            Assert.That(live.Record.StartButton.worldBound.width, Is.GreaterThan(0f), "Still in sight.");
+            _root.Panel.targetTexture = null;
+            Object.Destroy(window);
+
+            Object.Destroy(_host);
+            _root.Settings.FlushAsync().Wait();
+            BuildRoot(screens);
+            _root.Shell.Open("live");
+            yield return null;
+            Assert.That(_root.Content.Q<LiveScreen>().PanelOpen, Is.False, "Kept for the next start.");
         }
 
         [UnityTest]

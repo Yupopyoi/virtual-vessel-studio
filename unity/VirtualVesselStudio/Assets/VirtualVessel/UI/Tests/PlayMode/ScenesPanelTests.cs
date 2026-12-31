@@ -67,7 +67,7 @@ namespace VirtualVessel.UI.Tests
             Assert.That(Panel.Buttons.Buttons.Select(Text), Is.EqualTo(new[] { "シーン 1" }));
             Assert.That(Panel.Settings.resolvedStyle.display, Is.EqualTo(DisplayStyle.None), "One scene has nothing to set.");
             Assert.That(Panel.Settings.parent, Is.Not.Null, "It has a place on the screen.");
-            Assert.That(Live.Scenes.parent.style.display.value, Is.EqualTo(DisplayStyle.None), "One scene has nothing to choose.");
+            Assert.That(Live.Scenes.GetFirstAncestorOfType<Card>().style.display.value, Is.EqualTo(DisplayStyle.None), "One scene has nothing to choose.");
 
             Press(Panel.AddButton);
             yield return null;
@@ -77,7 +77,7 @@ namespace VirtualVessel.UI.Tests
 
             _root.Shell.Open("live");
             yield return null;
-            Assert.That(Live.Scenes.parent.resolvedStyle.display, Is.EqualTo(DisplayStyle.Flex));
+            Assert.That(Live.Scenes.GetFirstAncestorOfType<Card>().resolvedStyle.display, Is.EqualTo(DisplayStyle.Flex));
             Press(Live.Scenes.Buttons[0]);
             yield return null;
             Assert.That(_scenes.Current.Value, Is.EqualTo(SceneRules.FirstId));

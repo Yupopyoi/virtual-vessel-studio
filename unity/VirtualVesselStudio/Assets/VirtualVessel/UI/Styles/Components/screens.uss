@@ -1,22 +1,106 @@
 /* The live and setup screens (docs/<lang>/ui/screens/). Layout only; the components bring their own styles. */
 
-.vv-limbs {
+/*
+ * The live screen (live.md 2): the preview with the stream's and the recording's controls under it, a tab, and the
+ * panel it opens. As high as the window: the preview gives way, and only the panel scrolls.
+ */
+.vv-live {
     flex-direction: row;
-    flex-wrap: wrap;
-    align-items: center;
-    margin-top: var(--vv-space-s);
+    flex-grow: 1;
+    flex-shrink: 1;
+    flex-basis: 0;
+    min-height: 0;
 }
 
-.vv-limbs__title {
-    margin-right: var(--vv-space-s);
-    color: var(--vv-color-text-2);
+.vv-live__main {
+    flex-grow: 1;
+    flex-shrink: 1;
+    flex-basis: 0;
+    min-width: 0;
+}
+
+.vv-live__main > * {
+    flex-shrink: 0;
+}
+
+.vv-live__main > .vv-preview {
+    flex-shrink: 1;
+    min-height: 120px;
+}
+
+.vv-live__panel-tab {
+    align-self: center;
+    width: 24px;
+    height: 96px;
+    padding: 0;
+    margin: 0 0 0 var(--vv-space-s);
+}
+
+/* The arrow points where the panel goes: left to open, right to close. */
+.vv-live__panel-tab-icon {
+    width: 16px;
+    height: 16px;
+    rotate: 90deg;
+}
+
+.vv-live--panel-open .vv-live__panel-tab-icon {
+    rotate: -90deg;
+}
+
+.vv-live__side {
+    flex-shrink: 0;
+    width: 336px;
+    margin-left: var(--vv-space-s);
+}
+
+.vv-live__side-content {
+    padding-right: 16px;
+}
+
+/* Left of the tab, over the preview. */
+.vv-live--narrow > .vv-live__side {
+    position: absolute;
+    top: 0;
+    right: 32px;
+    bottom: 0;
+    background-color: var(--vv-color-surface);
+}
+
+.vv-live__side .vv-players .vv-switch {
+    width: 100%;
+    margin-right: 0;
+}
+
+.vv-live__side .vv-players .vv-switch__label {
+    flex-shrink: 1;
+    white-space: normal;
+}
+
+.vv-live__side .vv-card {
+    margin-top: var(--vv-space-m);
+}
+
+.vv-live__side .vv-players,
+.vv-live__side .vv-audio-strip {
+    margin-top: 0;
+}
+
+/* In the narrow panel a source takes a line, with the meters under each other. */
+.vv-live__side .vv-audio-strip__source {
+    width: 100%;
+    margin-right: 0;
+}
+
+.vv-live__side .vv-audio-strip__source > .vv-text-caption {
+    flex-grow: 1;
 }
 
 .vv-limbs__chip {
-    margin: 0 var(--vv-space-s) var(--vv-space-xs) 0;
+    align-self: flex-start;
+    margin: 0 0 var(--vv-space-xs) 0;
 }
 
-/* The stream, the recording, the preview's numbers, and the lock (live.md 2); what they have to say goes under them. */
+/* The stream, the recording, and the preview's numbers; what they have to say goes under them. */
 .vv-live__controls {
     flex-direction: row;
     flex-wrap: wrap;
@@ -29,13 +113,13 @@
     margin-top: 0;
 }
 
-.vv-live__controls > .vv-preview-info,
-.vv-live__controls > .vv-live__lock {
+.vv-live__controls > .vv-preview-info {
     margin: 0 var(--vv-space-s) var(--vv-space-xs) 0;
 }
 
 .vv-live__lock {
     flex-direction: row;
+    align-self: flex-start;
 }
 
 .vv-live__lock-icon {
@@ -123,10 +207,6 @@
 
 .vv-scenes__row > .vv-button {
     margin-bottom: var(--vv-space-xs);
-}
-
-.vv-live__scenes {
-    margin-top: var(--vv-space-s);
 }
 
 .vv-scenes__label {

@@ -8,6 +8,7 @@ using VirtualVessel.UI.Frames;
 using VirtualVessel.UI.Icons;
 using VirtualVessel.UI.Localization;
 using VirtualVessel.UI.Preview;
+using VirtualVessel.UI.Settings;
 
 namespace VirtualVessel.UI.Screens
 {
@@ -21,41 +22,78 @@ namespace VirtualVessel.UI.Screens
         public const string LockTip = "live.lock.tip";
         public const string Unlock = "live.unlock";
         public const string UnlockTip = "live.unlock.tip";
-        public const string LockedHint = "live.locked.hint";
+        public const string OpenPanel = "live.panel.open";
+        public const string ClosePanel = "live.panel.close";
     }
 
     /// <summary>
-    /// The live screen: the stream preview with placement editing on it, and under it what is used while live: the
-    /// stream and the recording, the scenes, the sound, and tracking (docs/&lt;lang&gt;/ui/screens/live.md). Capture is started
-    /// and stopped on the setup screen, and the stacking order is on the stream screen editor.
+    /// The live screen: the stream preview with placement editing on it, under it the stream and the
+    /// recording, and beside it a panel that opens and closes with the lock, the scenes, the sound, and tracking
+    /// (docs/&lt;lang&gt;/ui/screens/live.md). The screen never scrolls; the preview takes the room the panel leaves. Capture
+    /// is started and stopped on the setup screen, and the stacking order is on the stream screen editor.
     /// </summary>
     public sealed class LiveScreen : VisualElement, IScreen
     {
         public const string UssClass = "vv-live";
         public const string PreviewClass = UssClass + "__preview";
+        public const string MainClass = UssClass + "__main";
         public const string ControlsClass = UssClass + "__controls";
+        public const string PanelTabClass = UssClass + "__panel-tab";
+        public const string PanelOpenClass = UssClass + "--panel-open";
+        public const string NarrowClass = UssClass + "--narrow";
+        public const string SideClass = UssClass + "__side";
+        public const string SideContentClass = UssClass + "__side-content";
         public const string ScenesClass = UssClass + "__scenes";
+        public const string SoundClass = UssClass + "__sound";
         public const string LockClass = UssClass + "__lock";
         public const string HintClass = UssClass + "__hint";
 
+        /// <summary>Narrower than this, the open panel lies over the preview, which would get too small to see beside it.</summary>
+        public const float NarrowWidth = 640f;
+
         private readonly StreamPlacement _placement;
         private readonly Icon _lockIcon;
-        private readonly KeyedText _hintText;
+        private readonly VisualElement _side;
+        private readonly Label _hint;
 
         /// <param name="services">
         /// The stream preview (null shows "no video"), Stage's videos to place (none leaves out placement
         /// editing), recording, and tracking for the arms and hands in view; a service that is null is left out.
         /// </param>
-        /// <param name="locked">Whether everything is locked at first (<see cref="PlacementLocked"/>).</param>
-        /// <param name="lockChanged">Told when the user locks or unlocks everything, to keep it for the next start.</param>
-        public LiveScreen(ScreenServices services, bool locked = false, Action<bool> lockChanged = null)
+        /// <param name="settings">Keeps the lock and whether the panel is open for the next start; null keeps neither.</param>
+        public LiveScreen(ScreenServices services, UiSettingsService settings = null)
         {
             services ??= new ScreenServices();
             ITrackingSource tracking = services.Tracking;
             AddToClassList(UssClass);
             _placement = new StreamPlacement(services.StreamPreview, services.FrameSources, services.StreamParts, services.Scenes);
             Preview.AddToClassList(PreviewClass);
-            Add(Preview);
+
+            var main = new VisualElement();
+            main.AddToClassList(MainClass);
+            main.Add(Preview);
+            Add(main);
+
+            PanelTab = Ui.Button(null);
+            PanelTab.AddToClassList(PanelTabClass);
+            var arrow = new Icon(IconName.ChevronDown) { pickingMode = PickingMode.Ignore };
+            arrow.AddToClassList(PanelTabClass + "-icon");
+            PanelTab.Add(arrow);
+            PanelTab.clicked += () =>
+            {
+                PanelOpen = !PanelOpen;
+                settings?.SetLivePanelOpen(PanelOpen);
+            };
+            Add(PanelTab);
+
+            // Only the panel scrolls, when a low window cannot hold it (the user's request, 2026-12-31).
+            var side = new ScrollView(ScrollViewMode.Vertical) { horizontalScrollerVisibility = ScrollerVisibility.Hidden };
+            side.AddToClassList(SideClass);
+            side.contentContainer.AddToClassList(SideContentClass);
+            ScreenHost.FloatScroller(side);
+            Add(side);
+            _side = side;
+
             LockButton = Ui.Button(null);
             LockButton.AddToClassList(LockClass);
             _lockIcon = new Icon(IconName.Unlock) { pickingMode = PickingMode.Ignore };
@@ -64,47 +102,47 @@ namespace VirtualVessel.UI.Screens
             LockButton.clicked += () =>
             {
                 PlacementLocked = !PlacementLocked;
-                lockChanged?.Invoke(PlacementLocked);
+                settings?.SetLivePlacementLocked(PlacementLocked);
             };
 
-            // One line in the order the user asked for (2026-12-31): the stream, the recording, the numbers, the lock.
+            // The only controls that stay in sight with the panel closed (the user's decision, 2026-12-31).
             var controls = new VisualElement();
             controls.AddToClassList(ControlsClass);
-            Add(controls);
+            main.Add(controls);
             if (services.Streaming != null)
             {
                 Stream = new StreamControl(services.Streaming, services.VoiceLab);
                 controls.Add(Stream);
-                Add(Stream.Notes);
+                main.Add(Stream.Notes);
             }
 
             if (services.Recording != null)
             {
                 Record = new RecordControl(services.Recording, services.Explorer, services.VoiceLab);
                 controls.Add(Record);
-                Add(Record.Notes);
+                main.Add(Record.Notes);
             }
 
             controls.Add(Preview.Info);
+            _hint = Ui.Text(LiveStrings.Hint, HintClass, "vv-text-body");
             if (Canvas.parent != null)
             {
-                controls.Add(LockButton);
+                side.Add(LockButton);
+                side.Add(_hint);
             }
 
             // Scenes are made on the stream screen editor; one alone leaves nothing to choose.
             if (services.Scenes != null)
             {
                 Scenes = new SceneButtons(services.Scenes);
-                var row = new VisualElement();
-                row.AddToClassList(ScenesPanel.RowClass);
-                row.AddToClassList(ScenesClass);
-                row.Add(Ui.Text(SceneStrings.Title, ScenesPanel.LabelClass, "vv-text-body"));
-                row.Add(Scenes);
-                Add(row);
-                PanelLifetime.WhileAttached(row, _ =>
+                Card card = Ui.Card(SceneStrings.Title);
+                card.AddToClassList(ScenesClass);
+                card.Add(Scenes);
+                side.Add(card);
+                PanelLifetime.WhileAttached(card, _ =>
                 {
-                    ShowScenes(row, services.Scenes.Scenes.Value.Count);
-                    return services.Scenes.Scenes.Subscribe(scenes => ShowScenes(row, scenes.Count));
+                    ShowScenes(card, services.Scenes.Scenes.Value.Count);
+                    return services.Scenes.Scenes.Subscribe(scenes => ShowScenes(card, scenes.Count));
                 });
             }
 
@@ -112,7 +150,10 @@ namespace VirtualVessel.UI.Screens
             if (services.Audio != null && services.Audio.Sources.Count > 0)
             {
                 Audio = new AudioStrip(services.Audio);
-                Add(Audio);
+                Card card = Ui.Card(AudioStrings.Title);
+                card.AddToClassList(SoundClass);
+                card.Add(Audio);
+                side.Add(card);
             }
 
             // BGM and SE played while live (BGM and SE detailed design); they are registered on the setup screen.
@@ -127,24 +168,21 @@ namespace VirtualVessel.UI.Screens
                 }
 
                 Players = new AudioPlayersPanel(services.AudioClips, services.Bgm, services.SoundEffects, music, effects, services.Audio);
-                Add(Players);
+                side.Add(Players);
             }
 
             // Tracking after the sound: an arm that rests can be told from one the camera does not see.
             if (tracking != null)
             {
                 Limbs = new LimbStatusRow(tracking);
-                Add(Limbs);
+                side.Add(Limbs);
             }
 
-            Label hint = QuietText.Of(new Label { pickingMode = PickingMode.Ignore });
-            hint.AddToClassList(HintClass);
-            hint.AddToClassList("vv-text-body");
-            _hintText = new KeyedText(hint, text => hint.text = text);
-            Add(hint);
-            PlacementLocked = locked;
-
+            PlacementLocked = settings?.LivePlacementLocked ?? false;
+            PanelOpen = settings?.LivePanelOpen ?? true;
             _placement.ClearSelectionOutside(this);
+            RegisterCallback<AttachToPanelEvent>(_ => ScreenHost.SetFill(this, true));
+            RegisterCallback<GeometryChangedEvent>(evt => EnableInClassList(NarrowClass, evt.newRect.width < NarrowWidth));
         }
 
         // What can be undone is only what was edited here: the settings' stream screen page edits the same placements
@@ -177,7 +215,22 @@ namespace VirtualVessel.UI.Screens
                 LockButton.TextKey = value ? LiveStrings.Unlock : LiveStrings.Lock;
                 LockButton.WithTooltip(value ? LiveStrings.UnlockTip : LiveStrings.LockTip);
                 LockButton.Variant = value ? ButtonVariant.Primary : ButtonVariant.Secondary;
-                _hintText.Key = value ? LiveStrings.LockedHint : LiveStrings.Hint;
+                _hint.style.display = value ? DisplayStyle.None : DisplayStyle.Flex;
+            }
+        }
+
+        /// <summary>Opens and closes the panel; at the panel's edge, or the screen's while it is closed.</summary>
+        public ActionButton PanelTab { get; }
+
+        /// <summary>Whether the panel beside the preview shows; the preview is smaller then.</summary>
+        public bool PanelOpen
+        {
+            get => _side.style.display.value != DisplayStyle.None;
+            private set
+            {
+                _side.style.display = value ? DisplayStyle.Flex : DisplayStyle.None;
+                EnableInClassList(PanelOpenClass, value);
+                PanelTab.WithTooltip(value ? LiveStrings.ClosePanel : LiveStrings.OpenPanel);
             }
         }
 
@@ -200,9 +253,9 @@ namespace VirtualVessel.UI.Screens
 
         public FrameCanvas Canvas => _placement.Canvas;
 
-        private static void ShowScenes(VisualElement row, int count)
+        private static void ShowScenes(VisualElement card, int count)
         {
-            row.style.display = count > 1 ? DisplayStyle.Flex : DisplayStyle.None;
+            card.style.display = count > 1 ? DisplayStyle.Flex : DisplayStyle.None;
         }
     }
 }

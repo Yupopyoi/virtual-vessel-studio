@@ -52,6 +52,9 @@ namespace VirtualVessel.UI.Settings
         /// <summary>Whether nothing on the stream can be moved from the live screen (live.md 3).</summary>
         public bool LivePlacementLocked { get; set; }
 
+        /// <summary>Whether the panel beside the live screen's preview is open (live.md 2).</summary>
+        public bool LivePanelOpen { get; set; } = true;
+
         /// <summary>The settings for a first start, in <paramref name="language"/> chosen from the OS.</summary>
         public static UiSettings CreateDefault(string language)
         {
@@ -77,7 +80,8 @@ namespace VirtualVessel.UI.Settings
                 && a.StageViewInvertX == b.StageViewInvertX
                 && a.StageViewInvertY == b.StageViewInvertY
                 && string.Equals(a.NoticeLevel, b.NoticeLevel, StringComparison.Ordinal)
-                && a.LivePlacementLocked == b.LivePlacementLocked;
+                && a.LivePlacementLocked == b.LivePlacementLocked
+                && a.LivePanelOpen == b.LivePanelOpen;
         }
     }
 }

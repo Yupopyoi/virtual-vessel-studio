@@ -504,7 +504,7 @@ namespace VirtualVessel.UI
             IPerformanceMetrics metrics = context.Metrics;
             var screens = new List<ScreenDefinition>
             {
-                new ScreenDefinition("live", IconName.Live, ScreenStrings.Live, ScreenStrings.LiveTip, () => new LiveScreen(context.Screens, settings.LivePlacementLocked, settings.SetLivePlacementLocked)),
+                new ScreenDefinition("live", IconName.Live, ScreenStrings.Live, ScreenStrings.LiveTip, () => new LiveScreen(context.Screens, settings)),
                 new ScreenDefinition("stream-screen", IconName.StreamScreen, ScreenStrings.StreamScreen, ScreenStrings.StreamScreenTip, () => new StreamScreenEditor(context.Screens)),
                 new ScreenDefinition("setup", IconName.Setup, ScreenStrings.Setup, ScreenStrings.SetupTip, () => new SetupScreen(context.Screens, new AppSettingsCard(settings, _localizer.Locales, _assets.Theme), settings.LastSetupPage, settings.SetLastSetupPage, settings, () => Shell.Open("live"), () => Shell.Open("stream-screen"))),
                 new ScreenDefinition("lab", IconName.Lab, ScreenStrings.Lab, ScreenStrings.LabTip, () => new VoiceLabScreen(context.Screens)),

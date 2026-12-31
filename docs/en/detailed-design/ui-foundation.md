@@ -488,7 +488,7 @@ The delay and the position numbers are current defaults and may change. The numb
 - The navigation items are Live, Stream screen, Setup, Voice Lab, and Diagnostics, in that order. Each item's tooltip says what the screen is for.
 - The application version (for example `v0.1.0`, monospace, Text 3) sits at the bottom of the navigation. The project name is added when the Project feature is built.
 - Each screen starts with its name as a heading.
-- Screens have XL (40px) padding, and their content is at most 960px wide (1200px for Diagnostics, 1520px for Stream screen), next to the navigation (`design-system.md` chapter 5).
+- Screens have XL (40px) padding, and their content is at most 960px wide (1200px for Diagnostics, 1520px for Live and Stream screen), next to the navigation (`design-system.md` chapter 5).
 
 **ScreenHost**
 
@@ -750,7 +750,8 @@ A development tool that writes the real UI's screens to PNG for the visual revie
   "stageViewInvertX": false,
   "stageViewInvertY": false,
   "noticeLevel": "all",
-  "livePlacementLocked": false
+  "livePlacementLocked": false,
+  "livePanelOpen": true
 }
 ```
 
@@ -767,6 +768,7 @@ A development tool that writes the real UI's screens to PNG for the visual revie
 | `lastSetupPage` | none (the first page) | The page last opened on the settings screen (`quick`, `video`, `audio`, `stage`, `output`, `app`, and for the avatar page its tab: `avatar-registration`, `avatar`, `mascot`; the former `motions` opens as `mascot`) |
 | `noticeLevel` | `all` | Which notices show (7.8.1): `all`, `warnings`, `errors`. An unknown value is `all`, with a Warning logged |
 | `livePlacementLocked` | `false` | Lock all on the live screen (`live.md` 4) |
+| `livePanelOpen` | `true` | Whether the panel at the right of the live screen is open (`live.md` 2) |
 | `stageViewInvertX`, `stageViewInvertY` | false | Whether a drag in the stage view turns it the other way, left-right and up-down (UI `setup.md` 15.2). People find different directions natural (user's request, 2026-11-22) |
 
 - ProjectData's `ConfigFileStore` reads and writes the file (8.3).

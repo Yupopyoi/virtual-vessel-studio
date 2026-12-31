@@ -488,7 +488,7 @@ public interface IUiCommand
 - ナビゲーションの項目は、ライブ、配信画面編集、セットアップ、Voice Lab、診断の順とする。各項目のTooltipで、その画面の役割を示す。
 - ナビゲーションの下端に、Applicationの版（例：`v0.1.0`、等幅、Text 3）を表示する。プロジェクト名は、Projectの機能を作るときに加える。
 - 各画面の上端に、画面の名前を見出しとして置く。
-- 画面の内側の余白はXL（40px）、中身の幅は最大960px（診断は1200px、配信画面編集は1520px）とし、ナビゲーション側に寄せる（`design-system.md` 5章）。
+- 画面の内側の余白はXL（40px）、中身の幅は最大960px（診断は1200px、ライブと配信画面編集は1520px）とし、ナビゲーション側に寄せる（`design-system.md` 5章）。
 
 **ScreenHost**
 
@@ -750,7 +750,8 @@ public interface IUiCommand
   "stageViewInvertX": false,
   "stageViewInvertY": false,
   "noticeLevel": "all",
-  "livePlacementLocked": false
+  "livePlacementLocked": false,
+  "livePanelOpen": true
 }
 ```
 
@@ -767,6 +768,7 @@ public interface IUiCommand
 | `lastSetupPage` | なし（先頭のページ） | 設定画面で最後に開いたページ（`quick`、`video`、`audio`、`stage`、`output`、`app`と、アバターのページではそのTabの`avatar-registration`、`avatar`、`mascot`。以前の`motions`は`mascot`として開く） |
 | `noticeLevel` | `all` | 表示するお知らせの範囲（7.8.1）。`all`、`warnings`、`errors`。知らない値は`all`とし、Warningを記録する |
 | `livePlacementLocked` | `false` | ライブ画面の「全部ロック」（`live.md` 4章） |
+| `livePanelOpen` | `true` | ライブ画面の右のパネルを開いているか（`live.md` 2章） |
 | `stageViewInvertX`、`stageViewInvertY` | false | ステージビューでドラッグしたときに視点が回る向きを、左右、上下で反転するか（UI `setup.md` 15.2）。人によって自然に感じる向きが違うため（利用者の要望、2026-11-22） |
 
 - 読み書きはProjectDataの`ConfigFileStore`が行う（8.3）。

@@ -73,6 +73,15 @@ namespace VirtualVessel.UI.Tests
                 Resize(width, height);
                 yield return null;
             }
+
+            Resize(width, 640);
+            yield return null;
+            yield return null;
+            var page = (ScrollView)_root.Shell.Host.GetPage(screen);
+            if (screen == "live")
+            {
+                Assert.That(page.verticalScroller.highValue, Is.LessThan(1f), "The live screen never scrolls (the user's request, 2026-12-31).");
+            }
         }
 
         [UnityTest]

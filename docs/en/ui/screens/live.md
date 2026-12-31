@@ -9,35 +9,34 @@ It has the stream preview, starting and stopping a recording, the sound going in
 ## 2. Layout
 
 ```text
-┌ Live ───────────────────────────────┐
-│ ┌ Stream preview (16:9) ──────────┐ │
-│ │  Video (Stream Render Target)   │ │
-│ │  └ Placement editing (overlay)  │ │
-│ └─────────────────────────────────┘ │
-│ [● Go live] [● Record] fps [Lock]   │
-│ Scene [✓ Main] [Waiting]            │
-│ [🎤] Mic ▮▮▮▯  [🎤] Game ▮▯▯▯       │
-│ BGM and sound effects               │
-│ In view: [✓ Left arm] [○ Left hand]… │
-│ How to edit                         │
-└─────────────────────────────────────┘
+┌ Live ────────────────────────────────────────┐
+│ ┌ Stream preview (16:9) ─────┐ ┌─┐ [Lock all]  │
+│ │  └ Placement editing       │ │>│ How to edit │
+│ │                            │ │ │ ┌ Scene ───┐ │
+│ │                            │ └─┘ ├ Audio ───┤ │
+│ └────────────────────────────┘     ├ BGM ─────┤ │
+│ [● Go live] [● Record] fps         └ In view ─┘ │
+└──────────────────────────────────────────────┘
 ```
 
 | Part | Component | Content |
 |---|---|---|
-| Stream preview | Preview (`components.md` 3.17) | `IStreamPreviewSource` (Video), at 16:9 across the screen's width (at most 960 px) |
+| Stream preview | Preview (`components.md` 3.17) | `IStreamPreviewSource` (Video), at 16:9 across the width the panel leaves |
 | Placement editing | Media Frame (3.19) | On the preview's overlay; the videos are `IFrameSource` (Stage). It includes the avatar frame: with the same operations as the game screen, it changes the avatar's position and size; the mouse wheel enlarges and shrinks it around the pointer (Stage detailed design 7.2). The avatar can be stacked like the videos but not flipped |
 | Streaming | Status Chip (3.13) and Buttons (3.1); `StreamControl` | Right under the preview, first on the first line; `IStreamingService` (Streaming). What each state shows and the confirmations to start and end: streaming detailed design 18.1. Left out without streaming |
 | Recording | Status Chip (3.13) and Buttons (3.1); `RecordControl` | Right of the stream; `IRecordingService` (Video). What each state shows, the confirmation to stop, and the saved file: recording detailed design 18.1. Left out without recording |
 | Numbers | The frame rate's Status Chip (3.13) and the video format; `Preview.Info` | Right of the recording |
-| Lock all | A Button (3.1); `LiveScreen.LockButton` | Right of the numbers, last on the first line. One press stops everything on the stream from being moved from this screen (chapter 4), and another undoes it. Locked, it shows a closed padlock, "Unlock", and the Primary look (not by color alone). Left out without placement editing (the user's request, 2026-12-31) |
-| Scenes | A Button (3.1) for each scene; `SceneButtons` | Under the first line. Pressing one changes the stream to that scene with its transition; the current one has a check mark, which moves at the press. Only with two or more scenes. They are made on the stream screen editor (`stream-screen.md` 6) |
-| Sound going in | Per source an IconButton (3.2), its name, and a Level Meter (3.5); `AudioStrip` | Under the scenes; `IAudioService` (Audio). The microphone, the game audio, BGM, then sound effects. The mute button toggles, and muted shows its icon crossed out (by shape: a note for BGM, a speaker for sound effects, a microphone for the others). The meter is -60 to 0 dB. Left out without audio |
+| Lock all | A Button (3.1); `LiveScreen.LockButton` | At the top of the panel. One press stops everything on the stream from being moved from this screen (chapter 4), and another undoes it. Locked, it shows a closed padlock, "Unlock", and the Primary look (not by color alone). Left out without placement editing (the user's request, 2026-12-31) |
+| Scenes | A Button (3.1) for each scene; `SceneButtons` | A Card in the panel. Pressing one changes the stream to that scene with its transition; the current one has a check mark, which moves at the press. Only with two or more scenes. They are made on the stream screen editor (`stream-screen.md` 6) |
+| Sound going in | Per source an IconButton (3.2), its name, and a Level Meter (3.5); `AudioStrip` | The Card "Audio" in the panel; `IAudioService` (Audio). The microphone, the game audio, BGM, then sound effects. The mute button toggles, and muted shows its icon crossed out (by shape: a note for BGM, a speaker for sound effects, a microphone for the others). The meter is -60 to 0 dB. Left out without audio |
 | BGM and sound effects | Card. The BGM row: a Select of the tracks (Dropdown 3.6), Play or Stop, a Playing Status Chip (its place kept when nothing plays, so what follows does not move), the time and length ("0:12 / 0:47", monospaced), and a Slider for the BGM volume (the mixer's BGM row's value). The sound effects row: a Button per registered sound effect (each press plays it from its start, overlapping; disabled until loaded), a Slider for the sound effects volume (the mixer's sound effects row's value), and Stop sound effects. `AudioPlayersPanel` | Under the sound going in. `IBgmPlayer`, `ISoundEffectPlayer`, `IAudioClipLibrary` (Audio; BGM and SE detailed design). Files are registered on the setup screen (`setup.md` chapter 14); without any, a line says so. Another track can be chosen while one plays: the button then reads Switch, and pressing it brings the old track down while the new one comes up (`bgm-se.md` 8.5; 2026-11-23). A track started on the setup screen is shown chosen. At the end of the BGM row is the Toggle "Automatically lower the BGM volume while I talk" (the same name and value as setup screen 14.1; one name everywhere, the user's instruction, 2026-11-23). The buttons carry the user's own names, shown as they are (not read as rich text); a sound effect with shortcut keys has them in its tooltip. The track choice and the buttons are in the order set on the setup screen |
-| In view | Status Chips (3.13), one per arm and hand | Under the sound, while tracking runs: which of the person's arms and hands the camera sees, by the person's own sides, as the avatar uses them (`LimbStatusRow`, refreshed every 0.2 s). An arm is seen with its shoulder, elbow, and wrist seen and in the image, or without only the elbow (check); partly without the wrist (warning, "wrist not seen"); otherwise not in view (outline). A hand is seen when the hand tracking finds it. The user asked to see why an arm or a hand rests (2026-10-25) |
-| How to edit | Description (Text 2) | "Drag a video to move it and drag its corners to resize it. Right-click for more." |
+| In view | Status Chips (3.13), one per arm and hand | A Card in the panel, while tracking runs: which of the person's arms and hands the camera sees, by the person's own sides, as the avatar uses them (`LimbStatusRow`, refreshed every 0.2 s). An arm is seen with its shoulder, elbow, and wrist seen and in the image, or without only the elbow (check); partly without the wrist (warning, "wrist not seen"); otherwise not in view (outline). A hand is seen when the hand tracking finds it. The user asked to see why an arm or a hand rests (2026-10-25) |
+| How to edit | Description (Text 2) | Under Lock all: "Drag a video to move it and drag its corners to resize it. Right-click for more." Not shown while everything is locked (the user's request, 2026-12-31) |
 
-- Under the preview come one line for the stream and the recording, the scenes, the sound, then tracking (the user's decision, 2026-12-31). The line wraps when the window is too narrow or when more shows while streaming or recording.
+- The screen does not scroll. Under the preview is only one line with the stream, the recording, and the numbers; the rest is in the panel at the right (the user's decision, 2026-12-31).
+- A tall tab (Button (3.1), `LiveScreen.PanelTab`) opens and closes the panel; the preview gets smaller by its width. On a screen narrower than 640px it lies over the preview. It is open at first, and kept as `livePanelOpen` in `ui-settings.json`.
+- From its top the panel has Lock all, the scenes, the sound, BGM and sound effects, and what is in view. In a low window only the panel scrolls.
+- The content is at most 1520px wide and the panel 320px. In a low window the preview shrinks to fit.
 - Problems of the stream and the recording, the bitrate, and the saved file show right under the first line (`Notes`).
 - There is no stacking order list. The stacking order and showing or hiding are changed on the stream screen editor (`stream-screen.md`; the user's decision, 2026-12-31).
 
@@ -49,7 +48,7 @@ It has the stream preview, starting and stopping a recording, the sound going in
 | No video being captured | The preview shows only the background |
 | Videos being captured | Videos and frames are shown and can be edited |
 | Tracking not running, or no tracking | The arms and hands in view are not shown |
-| Everything locked | The "Unlock" Button, and "Everything is locked. …" in place of how to edit |
+| Everything locked | The "Unlock" Button, without how to edit |
 | Streaming | "LIVE" with the elapsed time, the actual bitrate, and "■ End stream"; starting and ending come after a confirmation. While reconnecting, the warning shape and "Reconnecting" |
 | Recording | "● REC" with the elapsed time (redrawn every 0.25 s) and "■ Stop recording"; stopping comes after a Danger confirmation |
 
@@ -79,7 +78,8 @@ Pressing Go live or Record while Voice Lab is making a voice shows, in place of 
 | `live.lock.tip` (draft, waiting for proofreading) | 配信画面に出ているものを、ライブ画面では動かせないようにします。配信画面編集では動かせます | Nothing on the stream can be moved from the live screen. The stream screen editor still moves it |
 | `live.unlock` (draft, waiting for proofreading) | ロックを解除 | Unlock |
 | `live.unlock.tip` (draft, waiting for proofreading) | ライブ画面で、配信画面に出ているものを動かせるようにします。1つずつのロックはそのまま残ります | Lets what is on the stream be moved from the live screen again. Locks set one by one stay |
-| `live.locked.hint` (draft, waiting for proofreading) | 全部ロック中です。動かすときは「ロックを解除」を押してください。 | Everything is locked. Press Unlock to move something. |
+| `live.panel.open`（下書き、校正待ち） | 操作パネルを開く | Open the control panel |
+| `live.panel.close`（下書き、校正待ち） | 操作パネルを閉じる | Close the control panel |
 | `live.limbs` | 映っている部分 | In view |
 | `live.limbs.left-arm.seen` | 左腕 | Left arm |
 | `live.limbs.left-arm.partly` | 左腕（手首が見えない） | Left arm (wrist not seen) |
