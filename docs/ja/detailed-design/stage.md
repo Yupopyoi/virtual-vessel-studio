@@ -72,6 +72,7 @@ flowchart LR
 | `DefaultBackdrop`、`BackdropPalette` | Static Class、Struct | 仮の背景の画像をコードで描く。画像サンプルは同じ絵の色違い（純粋関数、7.1、7.5） |
 | `IStageBackdrop`、`BackdropState` | Interface、Struct | 背景の窓口と、表示している種類、ファイル名、サンプル、問題（7.5） |
 | `StageBackdrop` | Class（internal） | 背景の板。画像サンプル、動画サンプル、画像、動画を表示し、ファイルをProjectへ複製し、削除する（7.5） |
+| `BackdropPictures` | Class（internal） | 背景の画像とサンプル。どのシーンのものも先に読み、使わなくなったものを放す（7.5） |
 | `BackdropVideo` | Class（internal） | 背景の動画の再生（`VideoPlayer`と`RenderTexture`、7.5） |
 | `BackdropRules`、`BackdropSettings` | Static Class、Class | 背景の規則（受け付けるファイル、複製の名前、表示する種類、切り取り。純粋関数）と保存する内容 |
 | `IStageScenes`、`StageScene` | Interface、Struct | シーンの窓口と、1つのシーンのIdと名前（7.7） |
@@ -370,6 +371,7 @@ public readonly struct StageViewMarker
 - 画像サンプルは、7.1の絵を3つの色で描いたもの：夜（7.1のもの、既定）、夕焼け（紫からばら色、低いところに暖かい明るさ。星とハートは暖色。ミントや藤色はばら色の上で灰色に見えたため）、パステル（上からピンク、ラベンダー、水色。アバターの後ろの明るさもピンクにする。白い明るさでは全体が白っぽかったため。星とハートは濃いめのキャンディの色と白。淡い色では背景に溶けて見えなかったため）。`DefaultBackdrop.Palettes`が色（`BackdropPalette`）を返す。夜は起動時に描いて持ち続け、表示できないときにも使う。ほかは選んだときに描き、1つだけ持つ。
 - 画像はPNGとJPEG（64 MBまで）。メモリーに全部読んでからUnityの`ImageConversion`で読むため、大きさを抑える。ミップマップを作り、縮めて描いても粗くしない。
 - 動画はMP4、WebM、MOV（2 GBまで）。Unityの`VideoPlayer`（URLから、`RenderTexture`へ）で、音を出さずに繰り返し再生する。音は配信の音（Audio）に混ぜない。準備ができるまでは夜の画像を出す。再生は`BackdropVideo`が受け持つ。
+- どのシーンの背景も先に用意しておき、シーンの切り替えで待たせない（利用者の要望、2026-12-31）。`StageBackdrop.KeepReady`を、背景かシーンが変わるたびに呼ぶ。画像はファイルをMain Threadの外で読み、サンプルはMain Threadの外で描いて、テクスチャにするところだけをMain Threadで1枚ずつ行う（`BackdropPictures`）。動画は最初のFrameで止めて待たせ、映したときに続きから再生する。どのシーンも使わなくなったものは放す。読み終わる前に切り替えたときは、その場で読む。
 - 画像と動画は、板（16:9に近い4.27×2.4）を覆うように中央で切り取る（CSSの`cover`。`BackdropRules.Cover`、純粋関数）。伸び縮みさせない。
 - 動画サンプルは、Resources/BackdropsのShader（オーロラ、星空、光の粒）で描く。時間（`_Time`）だけで動き、Textureを使わないため、PCの負荷が少ない。板の縦横比を`_Aspect`で渡す。
 - 選んだファイルは、Projectのフォルダーの`Backdrops/`へ複製する（`<種類>-<GUID>.<拡張子>`）。元のファイルを移したり消したりしても背景が変わらないようにするため（方式設計11.10の、利用者の舞台を管理する単位として持つ考え方）。複製は別のThreadで行い、画面を止めない。利用者の元のファイルには触れない。
@@ -522,7 +524,7 @@ public readonly struct StageViewMarker
 
 - 板1枚に材質1つ。映像の更新はTextureの差し替えだけで、毎Frameの処理はない。
 - 編集中の反映は板の`Transform`と材質の値の変更だけである。
-- 背景の画像は選んだときと起動時に1回読む。動画は`VideoPlayer`が別に復号し、毎Frameの処理はない。動画サンプルはShaderだけで、CPUの処理はない。画像サンプルは選んだときに1回描く（夜と同じく約0.4秒）。
+- 背景の画像は選んだときと起動時に1回読む。動画は`VideoPlayer`が別に復号し、毎Frameの処理はない。動画サンプルはShaderだけで、CPUの処理はない。画像サンプルは選んだときに1回描く（夜と同じく約0.4秒）。ほかのシーンの背景は、起動時とシーンを変えたときに先に用意し、切り替えでは読まない（7.5）。その分、シーンごとの背景のテクスチャがメモリに残る（1920×1080の画像で約11 MB、待っている動画はそのFrame1枚と復号器）。
 
 ---
 
@@ -543,7 +545,7 @@ Assets/VirtualVessel/Stage/
 │  ├─ Resources/StageGuide.shader    案内の線のShader（光を受けない）
 │  ├─ ScreenPlacementMath.cs        ScreenPlacementMath, StageDefaults
 │  ├─ DefaultBackdrop.cs             仮の背景の画像と色（BackdropPalette）
-│  ├─ Backdrop/                      IStageBackdrop, BackdropState, BackdropRules, BackdropSettings, StageBackdrop, BackdropVideo（7.5）
+│  ├─ Backdrop/                      IStageBackdrop, BackdropState, BackdropRules, BackdropSettings, StageBackdrop, BackdropPictures, BackdropVideo（7.5）
 │  ├─ Scenes/                        IStageScenes, StageScene, SceneRules, SceneSettings, StageScenes（7.7）
 │  ├─ Transitions/                   IStageTransitions, ITransitionSounds, TransitionRules, TransitionSettings, TransitionLibrary, TransitionPlayer, TransitionMedia, TransitionScreen, TransitionSound, VideoSoundReader, StageTransitions（7.8）
 │  ├─ Resources/StreamTransition.shader 演出の板のShader（透明度あり、光を受けない）
@@ -566,7 +568,6 @@ Assets/VirtualVessel/Stage/
 
 | 項目 | 対応予定 |
 |---|---|
-| シーンの切り替えで、読み込んでいない背景の画像をMain Threadで読む | 先には読み込まない（2026-12-31）。長いFrameでも演出は飛ばない（7.8）。大きな画像で止まりが目立つなら、先に読み込む |
 | VP9のWebM、MOVの演出 | 要望が出た時点で。`VideoPlayer`とは別の読み取りが必要になる（7.8） |
 | Stage Scene、Camera Point、Avatar Spawn Point | Stage Sceneの設計時。アバターが舞台の中に立つときに、アバターの枠（7.2）とどう合わせるかも決める |
 | アバターを枠で切り抜く | 要望が出た時点で。Avatar Cameraを別のRender Targetに描いて重ねる必要がある（7.2） |

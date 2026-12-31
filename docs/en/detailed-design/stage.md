@@ -72,6 +72,7 @@ flowchart LR
 | `DefaultBackdrop`, `BackdropPalette` | Static class, struct | The provisional backdrop's picture, drawn in code; the picture samples are the same picture in other colors (pure functions, 7.1, 7.5) |
 | `IStageBackdrop`, `BackdropState` | Interface, struct | The backdrop's interface, and the kind shown, the file names, the samples, and the problem (7.5) |
 | `StageBackdrop` | Class (internal) | The backdrop's quad. Shows a picture sample, a video sample, a picture, or a video, copies files into the project, and removes them (7.5) |
+| `BackdropPictures` | Class (internal) | The backdrops' pictures and samples: reads those of every scene ahead, and lets go of those no longer used (7.5) |
 | `BackdropVideo` | Class (internal) | Plays the backdrop's video (`VideoPlayer` and `RenderTexture`, 7.5) |
 | `BackdropRules`, `BackdropSettings` | Static class, class | The backdrop's rules (accepted files, copy names, the kind shown, the cut; pure functions) and what is saved |
 | `IStageScenes`, `StageScene` | Interface, struct | The scenes' interface, and one scene's id and name (7.7) |
@@ -370,6 +371,7 @@ The user can change the backdrop behind the avatar (the quad of 7.1). It is the 
 - The picture samples are the picture of 7.1 in three colors: Night (that of 7.1, the default), Sunset (purple to rose with a warm glow low down; the stars and hearts are warm, because mint and lavender looked gray on rose), and Pastel (pink above, lavender, baby blue below, with a pink glow behind the avatar, because a white one left the picture whitish; the stars and hearts in deeper candy colors and white, because pastel ones melted into the background). `DefaultBackdrop.Palettes` returns the colors (`BackdropPalette`). Night is drawn at start and kept, and is also used when nothing else can be shown; the others are drawn when chosen, one kept at a time.
 - Pictures are PNG and JPEG, up to 64 MB: they are read whole into memory and decoded with Unity's `ImageConversion`, so their size is kept down. Mipmaps are made so that a picture drawn smaller stays smooth.
 - Videos are MP4, WebM, and MOV, up to 2 GB. Unity's `VideoPlayer` (from a URL into a `RenderTexture`) plays them over and over without sound; the sound is not mixed into the stream's audio (Audio). The Night picture shows until the video is ready. `BackdropVideo` does the playing.
+- Every scene's backdrop is kept ready, so that switching scenes does not wait (the user's request, 2026-12-31). `StageBackdrop.KeepReady` is called whenever the backdrop or the scenes change. Picture files are read and samples are drawn off the main thread; only making the texture is on it, one at a time (`BackdropPictures`). Videos wait at their first frame and go on when shown. What no scene uses any more is let go. A scene switched to before its picture is ready reads it then.
 - Pictures and videos cover the quad (4.27 × 2.4, near 16:9), cut centered (as CSS's `cover`; `BackdropRules.Cover`, pure). They are never stretched.
 - Video samples are drawn by the shaders in Resources/Backdrops (aurora, starry sky, floating lights). They move with time (`_Time`) alone and use no texture, so they put little load on the PC. The quad's aspect is passed in `_Aspect`.
 - A chosen file is copied into the project's folder, `Backdrops/` (`<kind>-<GUID>.<extension>`), so that moving or deleting the original does not change the backdrop (as system design 11.10 keeps the user's stages as managed units). The copy runs on another thread and does not hold the screen. The user's original file is never touched.
@@ -522,7 +524,7 @@ The video formats were decided by measuring a prototype (2026-12-31, 1080p60, th
 
 - One material per quad. Updating the video only swaps a texture; there is no per-frame work.
 - Showing an edit only changes the quad's `Transform` and material values.
-- A backdrop picture is read once when chosen and once at start. `VideoPlayer` decodes videos on its own, with no per-frame work here. Video samples are shaders only, with no CPU work. A picture sample is drawn once when chosen (about 0.4 s, as Night).
+- A backdrop picture is read once when chosen and once at start. `VideoPlayer` decodes videos on its own, with no per-frame work here. Video samples are shaders only, with no CPU work. A picture sample is drawn once when chosen (about 0.4 s, as Night). The other scenes' backdrops are made ready at start and when the scenes change, and are not read when switching (7.5). In return, a texture per scene's backdrop stays in memory (about 11 MB for a 1920 × 1080 picture; a waiting video keeps its one frame and its decoder).
 
 ---
 
@@ -543,7 +545,7 @@ Assets/VirtualVessel/Stage/
 │  ├─ Resources/StageGuide.shader    The guides' shader (unlit)
 │  ├─ ScreenPlacementMath.cs        ScreenPlacementMath, StageDefaults
 │  ├─ DefaultBackdrop.cs             The provisional backdrop's picture and colors (BackdropPalette)
-│  ├─ Backdrop/                      IStageBackdrop, BackdropState, BackdropRules, BackdropSettings, StageBackdrop, BackdropVideo (7.5)
+│  ├─ Backdrop/                      IStageBackdrop, BackdropState, BackdropRules, BackdropSettings, StageBackdrop, BackdropPictures, BackdropVideo (7.5)
 │  ├─ Scenes/                        IStageScenes, StageScene, SceneRules, SceneSettings, StageScenes (7.7)
 │  ├─ Transitions/                   IStageTransitions, ITransitionSounds, TransitionRules, TransitionSettings, TransitionLibrary, TransitionPlayer, TransitionMedia, TransitionScreen, TransitionSound, VideoSoundReader, StageTransitions (7.8)
 │  ├─ Resources/StreamTransition.shader The transitions' quad shader (with alpha, unlit)
@@ -566,7 +568,6 @@ References: Core, Diagnostics, ProjectData, Capture, Video. Not the UI.
 
 | Item | Planned handling |
 |---|---|
-| Switching scenes reads a backdrop picture not loaded yet on the main thread | Not loaded ahead (2026-12-31): a long frame does not skip the transition (7.8). Load it ahead if the pause shows with large pictures |
 | Transitions in VP9 WebM and MOV | When requested. They need a reader other than `VideoPlayer` (7.8) |
 | Stage Scenes, Camera Points, Avatar Spawn Points | With the Stage Scene design. How the avatar frame (7.2) fits an avatar standing in the stage is decided then too |
 | Cutting the avatar to its frame | When requested. The Avatar Camera would have to draw into a separate render target that is then laid over (7.2) |

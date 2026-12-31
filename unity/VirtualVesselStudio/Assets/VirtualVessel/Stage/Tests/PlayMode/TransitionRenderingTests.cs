@@ -9,6 +9,7 @@ using System.Threading.Tasks;
 using NUnit.Framework;
 using UnityEngine;
 using UnityEngine.TestTools;
+using UnityEngine.Video;
 using VirtualVessel.Capture;
 using VirtualVessel.Core.Lifecycle;
 using VirtualVessel.Core.Time;
@@ -88,6 +89,34 @@ namespace VirtualVessel.Stage.Tests
             Assert.That(Difference(after, before), Is.GreaterThan(20f));
             yield return Frames(5);
             Assert.That(Difference(Read(), after), Is.LessThan(1f), "It is over.");
+        }
+
+        [UnityTest]
+        public IEnumerator Switching_LeavesTheActiveRenderTexture_AsItWas()
+        {
+            yield return Frames(5);
+            RenderTexture.active = null;
+            _stage.Scenes.Use(SceneRules.FirstId);
+            Assert.That(RenderTexture.active == null, Is.True, "The app's window is drawn into it next: it was black for a frame.");
+        }
+
+        [UnityTest]
+        public IEnumerator AVideoBackdropOfAnotherScene_WaitsReady_AndShowsAtOnce()
+        {
+            Task<CrudResult> adding = _stage.Backdrop.AddFileAsync(BackdropKind.Video, Media("half-clear-vp8.webm"));
+            yield return Until(() => adding.IsCompleted);
+            Assert.That(adding.Result.Ok, Is.True, adding.Result.Detail);
+            yield return Until(() => ShowsVideo());
+
+            _stage.Scenes.Use(SceneRules.FirstId);
+            yield return Frames(3);
+            Assert.That(ShowsVideo(), Is.False);
+            VideoPlayer player = _stage.BackdropObject.GetComponent<VideoPlayer>();
+            Assert.That((player.isPrepared, player.isPlaying), Is.EqualTo((true, false)), "It waits without decoding.");
+
+            _stage.Scenes.Use(_second);
+            Assert.That(ShowsVideo(), Is.True, "In the same frame.");
+            yield return Until(() => player.isPlaying);
         }
 
         [UnityTest]
@@ -193,6 +222,22 @@ namespace VirtualVessel.Stage.Tests
         }
 
         // The files are kept as .bytes, or Unity would import them; a user's are played as they are.
+        private bool ShowsVideo()
+        {
+            return _stage.BackdropMaterial.mainTexture.name == "StageBackdropVideo";
+        }
+
+        private static IEnumerator Until(Func<bool> done)
+        {
+            float until = Time.realtimeSinceStartup + 15f;
+            while (!done() && Time.realtimeSinceStartup < until)
+            {
+                yield return null;
+            }
+
+            Assert.That(done(), Is.True);
+        }
+
         private string Media(string name, [CallerFilePath] string file = null)
         {
             string copy = Path.Combine(_directory, name);

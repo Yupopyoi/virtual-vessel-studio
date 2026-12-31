@@ -389,6 +389,42 @@ namespace VirtualVessel.Stage.Tests
         }
 
         [Test]
+        public async Task TheBackdropsOfOtherScenes_StayReady_AndAreReadAheadAtStart()
+        {
+            Assert.That(_stage.Backdrop.UseSample(BackdropKind.ImageSample, "pastel").Ok, Is.True);
+            Texture pastel = _stage.BackdropMaterial.mainTexture;
+            string second = _stage.Scenes.Add("B").Value.Id;
+            await _stage.Backdrop.AddFileAsync(BackdropKind.Image, Picture("sky.png", 40, 10));
+            Texture sky = _stage.BackdropMaterial.mainTexture;
+            string skyKey = BackdropPictures.FileKey(_stage.Backdrop.State.Value.Image);
+
+            _stage.Scenes.Use(SceneRules.FirstId);
+            Assert.That(_stage.BackdropMaterial.mainTexture, Is.SameAs(pastel), "Not drawn again.");
+            _stage.Scenes.Use(second);
+            Assert.That(_stage.BackdropMaterial.mainTexture, Is.SameAs(sky), "Not read again.");
+            _stage.Scenes.Use(SceneRules.FirstId);
+
+            Reopen();
+            await _stage.BackdropPictures.Reading;
+            Assert.That(_stage.BackdropPictures.Has(skyKey), Is.True, "The scene not shown yet.");
+
+            Assert.That(_stage.Scenes.Delete(second).Ok, Is.True);
+            Assert.That(_stage.BackdropPictures.Has(skyKey), Is.False, "No scene shows it.");
+        }
+
+        [Test]
+        public async Task APictureNoLongerNeededWhileItIsRead_IsNotKept()
+        {
+            string sunset = BackdropPictures.SampleKey("sunset");
+            string pastel = BackdropPictures.SampleKey("pastel");
+            using var pictures = new BackdropPictures(_files, null);
+            pictures.Keep(new[] { sunset, pastel });
+            pictures.Keep(new[] { pastel });
+            await pictures.Reading;
+            Assert.That((pictures.Has(sunset), pictures.Has(pastel)), Is.EqualTo((false, true)));
+        }
+
+        [Test]
         public void APictureWhoseCopyIsGone_ShowsTheDefault_WithAProblem()
         {
             Directory.CreateDirectory(_directory);

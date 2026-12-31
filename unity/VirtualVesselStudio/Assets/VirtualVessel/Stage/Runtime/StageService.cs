@@ -131,6 +131,9 @@ namespace VirtualVessel.Stage
         /// <summary>The material on the backdrop's quad; for tests.</summary>
         internal Material BackdropMaterial => _backdrop?.Material;
 
+        /// <summary>The backdrops' pictures read; for tests.</summary>
+        internal BackdropPictures BackdropPictures => _backdrop?.Pictures;
+
         /// <summary>The deleting of backdrop copies no longer used, started with the stage; for tests.</summary>
         internal Task PruneTask { get; private set; } = Task.CompletedTask;
 
@@ -213,7 +216,7 @@ namespace VirtualVessel.Stage
             _lights.Apply(_lighting.Value);
 
             // Until a Stage Scene brings its own (7.1, 7.5). Its files are in the project's folder, beside this file.
-            _backdrop = new StageBackdrop(quad, shader, Path.GetDirectoryName(_store.FilePath), _settings.Backdrop, SaveBackdrop, _log);
+            _backdrop = new StageBackdrop(quad, shader, Path.GetDirectoryName(_store.FilePath), _settings.Backdrop, SaveBackdrop, () => SceneRules.OtherBackdrops(_settings), _log);
             PruneTask = _backdrop.PruneAsync();
             _parts = CreateParts(quad);
             _transitions = CreateTransitions(quad);
@@ -330,6 +333,7 @@ namespace VirtualVessel.Stage
         {
             _settings = settings.Clone();
             _saves.Changed(settings.Clone());
+            _backdrop?.KeepReady();
             _transitions?.Refresh();
         }
 
