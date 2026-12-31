@@ -115,6 +115,28 @@ namespace VirtualVessel.Video.Recording
     }
 
     /// <summary>
+    /// A recording that the application's crash or a power cut ended, found at the next start (recording detailed
+    /// design 8.3).
+    /// </summary>
+    public sealed class InterruptedRecording
+    {
+        public InterruptedRecording(string file, bool playable, TimeSpan length)
+        {
+            File = file;
+            Playable = playable;
+            Length = length;
+        }
+
+        public string File { get; }
+
+        /// <summary>Whether what was recorded until then plays; otherwise the file is left as it was found.</summary>
+        public bool Playable { get; }
+
+        /// <summary>How much of it there is; zero when it does not play.</summary>
+        public TimeSpan Length { get; }
+    }
+
+    /// <summary>
     /// Recording the stream video to a file (recording detailed design 5). The Video module implements
     /// it; the live screen starts and stops it, and the setup screen sets its options.
     /// </summary>
@@ -129,6 +151,9 @@ namespace VirtualVessel.Video.Recording
 
         /// <summary>The last finished file, for "Open folder"; null before the first.</summary>
         string LastFile { get; }
+
+        /// <summary>The recording the last run did not end by itself; null when there is none, or until it was looked at.</summary>
+        InterruptedRecording Interrupted { get; }
 
         IReadOnlyObservable<RecordingOptions> Options { get; }
 

@@ -636,6 +636,7 @@ New notices go on the side nearest the corner: at the bottom for the bottom corn
 | An unstable stream (new detection) | Warning | 30 or more frames dropped within 10 seconds; none again for 5 minutes after one (`DropWatch`) |
 | A recording starting, being saved | Success | The saved file's name in the body |
 | A recording failing | Error | The same advice as the Live screen (`RecordControl.ProblemKey`) |
+| The last recording ended partway, as after a crash (`IRecordingService.Interrupted`) | Warning | The length saved and the full path; when it could not be finished, that it may not play, and the path. Shown once after the start |
 | Little space left for recordings (new detection) | Warning | Free space is read when a recording starts and every minute while it runs; once below 5 GB, warned once |
 | Problems of capture, tracking, and sound | Warning, Error | The same decision as the cards (`CaptureSourceCard.Describe` and so on), shown when a problem begins. Titled "{feature}: {state}", with the card's "what to do" as the body |
 | Loading an avatar | Progress | Only while it loads; a failure replaces it with an Error |

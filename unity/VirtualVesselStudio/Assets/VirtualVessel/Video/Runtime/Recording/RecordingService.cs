@@ -44,6 +44,7 @@ namespace VirtualVessel.Video.Recording
         private RecordingSettings _settings;
         private Session _session;
         private IDisposable _tick;
+        private Task<InterruptedRecording> _leftover;
 
         public RecordingService(
             RecordingSettings settings,
@@ -82,7 +83,12 @@ namespace VirtualVessel.Video.Recording
 
         public string LastFile { get; private set; }
 
+        public InterruptedRecording Interrupted { get; private set; }
+
         public IReadOnlyObservable<RecordingOptions> Options => _options;
+
+        /// <summary>Whether the recording of a run that crashed is still being looked for or finished.</summary>
+        internal bool IsLookingAtLeftover => _leftover != null;
 
         public static ConfigFileStore<RecordingSettings> CreateStore(string directory, ISystemClock clock, string fileName = RecordingSettings.FileName)
         {
@@ -129,6 +135,7 @@ namespace VirtualVessel.Video.Recording
         public Task InitializeAsync(CancellationToken cancellationToken)
         {
             _tick = _frameLoop.Register(Tick);
+            _leftover = _environment.Marker == null ? null : Task.Run(FinishLeftover);
             _log?.Information($"Recording ready: {_options.Value.Codec} (AV1 encoder {(_environment.Av1Available ? "found" : "not found")}), {_size.Width}x{_size.Height} at {_settings.FrameRate} fps, {_settings.VideoBitrate / 1000} kbit/s, to {_options.Value.Folder}.");
             return Task.CompletedTask;
         }
@@ -190,7 +197,11 @@ namespace VirtualVessel.Video.Recording
             Func<string, EncoderFormat, IVideoEncoder> open = _environment.OpenEncoder;
 
             // Opening starts Media Foundation and the encoder, which can take a moment: not on the main thread.
-            _session = new Session(path, format, Task.Run(() => open(path, format)));
+            _session = new Session(path, format, Task.Run(() =>
+            {
+                Mark(path);
+                return open(path, format);
+            }));
             _problem.Set(audio.IsValid ? RecordingProblem.None : RecordingProblem.AudioUnavailable);
             _state.Set(RecordingState.Starting);
         }
@@ -216,6 +227,12 @@ namespace VirtualVessel.Video.Recording
         {
             _tick?.Dispose();
             _tick = null;
+            if (_leftover != null)
+            {
+                // A second of work at most; left alone, it could write the file while the process ends.
+                await _leftover.ConfigureAwait(false);
+            }
+
             Session session = _session;
             if (session != null)
             {
@@ -226,6 +243,7 @@ namespace VirtualVessel.Video.Recording
                     IVideoEncoder encoder = session.Encoder ?? await session.Opening.ConfigureAwait(false);
                     Task<EncoderStatus> closing = session.Closing ?? Task.Run(() => encoder.Close());
                     EncoderStatus status = await closing.ConfigureAwait(false);
+                    Unmark(session.Path);
                     LogFinished(session, status, RecordingProblem.None);
                 }
                 catch (Exception exception)
@@ -252,6 +270,7 @@ namespace VirtualVessel.Video.Recording
             {
                 _session.Reader?.Release();
                 _session.Encoder.Close();
+                Unmark(_session.Path);
             }
 
             _session = null;
@@ -261,6 +280,7 @@ namespace VirtualVessel.Video.Recording
         internal void Tick()
         {
             _saves?.Tick();
+            LookAtLeftover();
             Session session = _session;
             if (session == null)
             {
@@ -294,6 +314,7 @@ namespace VirtualVessel.Video.Recording
             {
                 _log?.Error($"Recording cannot start: the encoder did not open for {Path.GetFileName(session.Path)}.", session.Opening.Exception?.GetBaseException());
                 _session = null;
+                Unmark(session.Path);
                 Fail(RecordingProblem.EncoderFailed);
                 return;
             }
@@ -379,6 +400,7 @@ namespace VirtualVessel.Video.Recording
             {
                 EncoderStatus status = session.Closing.Result;
                 Count(session, status);
+                Unmark(session.Path);
                 problem = problem == RecordingProblem.None && status.Failed ? RecordingProblem.EncoderFailed : problem;
                 LogFinished(session, status, problem);
             }
@@ -395,6 +417,109 @@ namespace VirtualVessel.Video.Recording
             else
             {
                 Fail(problem);
+            }
+        }
+
+        /// <summary>
+        /// Finishes the file named by the marker of a run that did not end its recording, on a worker thread. Null when
+        /// there is none, or nothing to tell the user. The marker stays when the plugin is missing, for a later start.
+        /// </summary>
+        private InterruptedRecording FinishLeftover()
+        {
+            string path = _environment.Marker.Read();
+            if (path == null)
+            {
+                return null;
+            }
+
+            string name = Path.GetFileName(path);
+            try
+            {
+                if (!File.Exists(path))
+                {
+                    _log?.Warning($"The last run did not end its recording, and {name} is not there any more.");
+                    Unmark(path);
+                    return null;
+                }
+
+                if (InUse(path))
+                {
+                    // Another copy of the application is recording it.
+                    _log?.Warning($"{name} is in use; it is looked at again at the next start.");
+                    return null;
+                }
+
+                (LeftoverResult result, TimeSpan length) = _environment.FinishLeftover(path);
+                Unmark(path);
+                _log?.Warning($"The last run did not end its recording {name}: {result}, {length.TotalSeconds:0.0} s.");
+                return result == LeftoverResult.AlreadyFinished ? null : new InterruptedRecording(path, result == LeftoverResult.Finished, length);
+            }
+            catch (EncoderException exception)
+            {
+                _log?.Warning($"The recording {name} the last run did not end cannot be finished now.", exception);
+                return null;
+            }
+        }
+
+        private static bool InUse(string path)
+        {
+            try
+            {
+                using var file = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.Read);
+                return false;
+            }
+            catch (UnauthorizedAccessException)
+            {
+                return false;
+            }
+            catch (IOException)
+            {
+                return true;
+            }
+        }
+
+        private void LookAtLeftover()
+        {
+            if (_leftover == null || !_leftover.IsCompleted)
+            {
+                return;
+            }
+
+            if (_leftover.IsFaulted)
+            {
+                _log?.Error("The recording the last run did not end could not be looked at.", _leftover.Exception?.GetBaseException());
+            }
+            else
+            {
+                Interrupted = _leftover.Result;
+                LastFile ??= Interrupted?.File;
+            }
+
+            _leftover = null;
+        }
+
+        // Without the marker a recording works the same; only the next start would not know of it.
+        private void Mark(string path)
+        {
+            try
+            {
+                _environment.Marker?.Write(path);
+            }
+            catch (Exception exception) when (exception is IOException || exception is UnauthorizedAccessException)
+            {
+                _log?.Warning("The recording in progress could not be noted; after a crash its file would not be finished.", exception);
+            }
+        }
+
+        private void Unmark(string path)
+        {
+            try
+            {
+                _environment.Marker?.Delete(path);
+            }
+            catch (Exception exception) when (exception is IOException || exception is UnauthorizedAccessException)
+            {
+                _log?.Warning("The note of the recording in progress could not be deleted.", exception);
             }
         }
 
@@ -426,6 +551,10 @@ namespace VirtualVessel.Video.Recording
             string encoder = status.Hardware ? "hardware" : "software";
             string outcome = problem == RecordingProblem.None ? "finished" : $"ended early ({problem})";
             _log?.Information($"Recording {outcome}: {Path.GetFileName(session.Path)}, {bytes / (1024 * 1024)} MB, {status.Written} frames written, {status.Dropped} dropped, {session.Reader?.Skipped ?? 0} skipped, {encoder} encoder, {status.AudioFrames / 48000.0:0.0} s of audio ({status.AudioSilenceFrames / 48000.0:0.0} s filled with silence).");
+            if (status.Fragmented)
+            {
+                _log?.Warning($"{Path.GetFileName(session.Path)} could not be made an ordinary MP4; it plays, and some editors may not read it.");
+            }
         }
 
         private long Ticks(TimeSpan span)
