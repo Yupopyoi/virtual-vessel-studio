@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.Diagnostics;
 using System.IO;
 using System.Threading;
@@ -191,6 +192,8 @@ namespace VirtualVessel.Video.Tests
         private Exception _openFailure;
         private bool _av1;
         private RecordingAudio _audio;
+        private List<string> _finished;
+        private Func<(LeftoverResult Result, TimeSpan Length)> _leftover;
 
         [SetUp]
         public void SetUp()
@@ -203,6 +206,8 @@ namespace VirtualVessel.Video.Tests
             _free = 100 * Gigabyte;
             _openFailure = null;
             _av1 = true;
+            _finished = new List<string>();
+            _leftover = () => (LeftoverResult.Finished, TimeSpan.FromSeconds(90));
             _audio = new RecordingAudio(new IntPtr(1), new IntPtr(2), TimeSpan.FromMilliseconds(30));
         }
 
@@ -442,6 +447,163 @@ namespace VirtualVessel.Video.Tests
             }
         }
 
+        [Test]
+        public void TheMarker_NamesTheRecordingWhileItRuns()
+        {
+            using RecordingService service = Create();
+            service.Start();
+            TickUntil(service, RecordingState.Recording);
+            Assert.That(new RecordingMarker(_folder).Read(), Is.EqualTo(_encoder.Path));
+
+            service.Stop();
+            TickUntil(service, RecordingState.Idle);
+            Assert.That(File.Exists(Path.Combine(_folder, RecordingMarker.FileName)), Is.False);
+        }
+
+        [Test]
+        public void TheMarker_IsGone_AfterAShutdownWhileRecording_AndAFailedStart()
+        {
+            RecordingService service = Create();
+            service.Start();
+            TickUntil(service, RecordingState.Recording);
+            service.ShutdownAsync(CancellationToken.None).GetAwaiter().GetResult();
+            service.Dispose();
+            Assert.That(new RecordingMarker(_folder).Read(), Is.Null);
+
+            _openFailure = new EncoderException("No encoder.");
+            using RecordingService failing = Create();
+            failing.Start();
+            TickUntil(failing, RecordingState.Failed);
+            Assert.That(new RecordingMarker(_folder).Read(), Is.Null);
+        }
+
+        [Test]
+        public void ARecordingACrashLeft_IsFinished_AndKnown()
+        {
+            string left = Leave("left.mp4");
+            using RecordingService service = Create();
+            TickUntilLookedAt(service);
+
+            Assert.That(_finished, Is.EqualTo(new[] { left }));
+            Assert.That(service.Interrupted.File, Is.EqualTo(left));
+            Assert.That(service.Interrupted.Playable, Is.True);
+            Assert.That(service.Interrupted.Length, Is.EqualTo(TimeSpan.FromSeconds(90)));
+            Assert.That(service.LastFile, Is.EqualTo(left), "For \"Open folder\".");
+            Assert.That(service.State.Value, Is.EqualTo(RecordingState.Idle));
+            Assert.That(new RecordingMarker(_folder).Read(), Is.Null, "Told once.");
+        }
+
+        [TestCase(LeftoverResult.Empty)]
+        [TestCase(LeftoverResult.Failed)]
+        public void ARecordingThatCannotBeFinished_IsKept_AndSaidSo(LeftoverResult result)
+        {
+            string left = Leave("left.mp4");
+            _leftover = () => (result, TimeSpan.Zero);
+            using RecordingService service = Create();
+            TickUntilLookedAt(service);
+
+            Assert.That(service.Interrupted.Playable, Is.False);
+            Assert.That(File.Exists(left), Is.True, "The user's own file.");
+        }
+
+        [Test]
+        public void ARecordingThatWasFinishedOrIsGone_IsNothingToTell()
+        {
+            Leave("left.mp4");
+            _leftover = () => (LeftoverResult.AlreadyFinished, TimeSpan.Zero);
+            using (RecordingService service = Create())
+            {
+                TickUntilLookedAt(service);
+                Assert.That(service.Interrupted, Is.Null);
+            }
+
+            File.Delete(Leave("gone.mp4"));
+            _finished.Clear();
+            using RecordingService second = Create();
+            TickUntilLookedAt(second);
+            Assert.That(second.Interrupted, Is.Null);
+            Assert.That(_finished, Is.Empty);
+            Assert.That(new RecordingMarker(_folder).Read(), Is.Null);
+        }
+
+        [Test]
+        public void WithoutThePlugin_TheMarkerStaysForALaterStart()
+        {
+            string left = Leave("left.mp4");
+            _leftover = () => throw new EncoderException("No plugin.");
+            using RecordingService service = Create();
+            TickUntilLookedAt(service);
+
+            Assert.That(service.Interrupted, Is.Null);
+            Assert.That(new RecordingMarker(_folder).Read(), Is.EqualTo(left));
+        }
+
+        [Test]
+        public void ARecordingAnotherCopyIsWriting_IsLeftAlone()
+        {
+            string left = Leave("left.mp4");
+            using var writing = new FileStream(left, FileMode.Open, FileAccess.ReadWrite, FileShare.ReadWrite);
+            using RecordingService service = Create();
+            TickUntilLookedAt(service);
+
+            Assert.That(_finished, Is.Empty);
+            Assert.That(service.Interrupted, Is.Null);
+            Assert.That(new RecordingMarker(_folder).Read(), Is.EqualTo(left));
+        }
+
+        [Test]
+        public void ARecordingStartedWhileTheOldOneIsFinished_KeepsItsMarker()
+        {
+            Leave("left.mp4");
+            using var gate = new ManualResetEventSlim();
+            _leftover = () =>
+            {
+                gate.Wait(TimeSpan.FromSeconds(5));
+                return (LeftoverResult.Finished, TimeSpan.FromSeconds(1));
+            };
+            using RecordingService service = Create();
+            service.Start();
+            TickUntil(service, RecordingState.Recording);
+            gate.Set();
+            TickUntilLookedAt(service);
+
+            Assert.That(service.Interrupted, Is.Not.Null);
+            Assert.That(new RecordingMarker(_folder).Read(), Is.EqualTo(_encoder.Path));
+        }
+
+        [TestCase("C:\\Videos\\a.mp4", "C:\\Videos\\a.mp4")]
+        [TestCase("  C:\\動画\\a.MP4\r\n", "C:\\動画\\a.MP4")]
+        [TestCase("a.mp4", null)]
+        [TestCase("C:\\Videos\\a.txt", null)]
+        [TestCase("\0\0\0\0", null)]
+        [TestCase("", null)]
+        [TestCase(null, null)]
+        public void AMarker_HoldsAWholePathOfARecording_OrNothing(string text, string expected)
+        {
+            Assert.That(RecordingMarker.Parse(text), Is.EqualTo(expected));
+        }
+
+        /// <summary>What a run that crashed while recording leaves; returns the recording's path.</summary>
+        private string Leave(string name)
+        {
+            Directory.CreateDirectory(_folder);
+            string path = Path.Combine(_folder, name);
+            File.WriteAllBytes(path, new byte[] { 1 });
+            new RecordingMarker(_folder).Write(path);
+            return path;
+        }
+
+        private void TickUntilLookedAt(RecordingService service)
+        {
+            var waited = Stopwatch.StartNew();
+            while (service.IsLookingAtLeftover)
+            {
+                Assert.That(waited.Elapsed, Is.LessThan(TimeSpan.FromSeconds(5)));
+                _loop.Tick(e => throw e);
+                Thread.Sleep(1);
+            }
+        }
+
         private RecordingService Create()
         {
             var environment = new RecordingEnvironment(
@@ -460,7 +622,13 @@ namespace VirtualVessel.Video.Tests
                 () => new DateTime(2026, 10, 27, 22, 30, 5),
                 _folder,
                 _av1,
-                () => _audio);
+                () => _audio,
+                new RecordingMarker(_folder),
+                path =>
+                {
+                    _finished.Add(path);
+                    return _leftover();
+                });
             var settings = new RecordingSettings { RecordingFolder = _folder };
             var service = new RecordingService(settings, null, new VideoSize(1920, 1080), _loop, _clock, environment, null, null);
             service.InitializeAsync(CancellationToken.None).GetAwaiter().GetResult();

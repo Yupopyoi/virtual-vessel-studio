@@ -35,6 +35,9 @@ namespace VirtualVessel.UI.Screens
     /// </summary>
     public sealed class RenderingCard : VisualElement
     {
+        /// <summary>The quality's row, whose choice "Automatic (light on this PC)" takes more than a control's 260px.</summary>
+        public const string QualityClass = "vv-rendering-card__quality";
+
         private readonly IVideoQuality _quality;
         private readonly IVideoFormat _format;
 
@@ -43,8 +46,8 @@ namespace VirtualVessel.UI.Screens
         {
             _format = format;
             _quality = quality ?? throw new ArgumentNullException(nameof(quality));
-            Card card = Ui.Card(RenderingCardStrings.Title);
-            Add(card);
+            Card = Ui.Card(RenderingCardStrings.Title);
+            Add(Card);
 
             Choice = Ui.Select(null);
             Choice.SetChoices(new[]
@@ -55,7 +58,8 @@ namespace VirtualVessel.UI.Screens
             });
             Choice.RegisterValueChangedCallback(evt => _quality.Choose(evt.newValue));
             Row = Ui.ControlRow(RenderingCardStrings.Quality, Choice, helpKey: RenderingCardStrings.QualityHelp);
-            card.Add(Row);
+            Row.AddToClassList(QualityClass);
+            Card.Add(Row);
 
             if (format != null)
             {
@@ -64,12 +68,12 @@ namespace VirtualVessel.UI.Screens
                 Size.SetChoices(SizeChoices(format.Started));
                 Size.RegisterValueChangedCallback(evt => ChooseSize(evt.newValue));
                 SizeRow = Ui.ControlRow(RenderingCardStrings.Size, Size, helpKey: RenderingCardStrings.SizeHelp);
-                card.Add(SizeRow);
+                Card.Add(SizeRow);
 
                 FrameRate = Ui.Segmented(RenderingCardStrings.FrameRate30, RenderingCardStrings.FrameRate60);
                 FrameRate.RegisterValueChangedCallback(evt => Choose(_format.Chosen.Value.WithFrameRate(FrameRateAt(evt.newValue))));
                 FrameRateRow = Ui.ControlRow(RenderingCardStrings.FrameRate, FrameRate, helpKey: RenderingCardStrings.FrameRateHelp);
-                card.Add(FrameRateRow);
+                Card.Add(FrameRateRow);
             }
 
             PanelLifetime.WhileAttached(this, _ => new DisposeAll(new List<IDisposable>
@@ -140,6 +144,9 @@ namespace VirtualVessel.UI.Screens
             _format.Choose(format);
             Show();
         }
+
+        /// <summary>The Card, which the quick settings retitle and number (setup.md 16.1).</summary>
+        public Card Card { get; }
 
         public SelectField Choice { get; }
 

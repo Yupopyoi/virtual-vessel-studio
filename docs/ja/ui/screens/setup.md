@@ -15,10 +15,11 @@ Cardを主題ごとのページに分け、画面の上のTab（`components.md` 
 
 | ページ | Key | Card |
 |---|---|---|
-| クイック設定 | `setup.page.quick` | アバター、ゲーム画面、マイク、配信（16章。アバターもトラッキングも使えないときは、最初のCardの代わりに「アバターとトラッキングは使用できません。」の一文） |
+| クイック設定 | `setup.page.quick` | 配信を始める手順：アバター、動かし方、ゲーム画面、マイク、配信、動作の軽さと、すべての準備ができているか（16章。アバターもトラッキングも使えないときは、最初の2枚のCardの代わりに「アバターとトラッキングは使用できません。」の一文） |
 | 映像 | `setup.page.video` | 映像の取り込み（ゲーム画面、サブモニター） |
 | 音声 | `setup.page.audio` | 音声（11章。音声を使えないときは「音声は使えません。」の一文）、BGM、効果音（14章）、声の変換（13章） |
-| アバター | `setup.page.avatar` | 自分の4つのTab（下） |
+| アバター | `setup.page.avatar` | 自分の3つのTab（下） |
+| ステージ | `setup.page.stage` | 照明（15章。Stageを使えないときは一文`setup.lighting.unavailable`「照明は使用できません。」/ "Lighting is not available."（下書き））。アバターのページから移した（利用者の要望、2026-12-29）。背景は配信画面編集で変える（20章） |
 | 配信・録画 | `setup.page.output` | 描画（18章）、録画（10章。録画を使えないときは「録画は使えません。」の一文）、配信（12章） |
 | アプリ | `setup.page.app` | アプリの設定、クレジットとライセンス（8章） |
 
@@ -26,12 +27,13 @@ Cardを主題ごとのページに分け、画面の上のTab（`components.md` 
 
 | Tab | Key | Card |
 |---|---|---|
-| アバター | `setup.page.avatar` | アバター（5章）、トラッキング（4章）、表情の調整（9章。アバターを使えるときだけ）、照明（15章。Stageを使えるときだけ） |
 | アバター登録 | `setup.page.avatar.registration` | アバター登録（5.5） |
-| おまかせモーション | `setup.page.motions` | おまかせモーション（17章。使えないときは「おまかせモーションは使用できません。」の一文） |
-| デスクトップマスコット | `setup.page.mascot` | デスクトップマスコット（デスクトップマスコット詳細設計。アバターのTabから移した。利用者の要望、2026-12-27）。出せないPCと、アバターを使えないときは、一文`setup.mascot.unavailable`「デスクトップマスコットは使用できません。」/ "The desktop mascot is not available."（下書き） |
+| アバター設定 | `setup.page.avatar.settings` | アバター（5章）、トラッキング（4章）、表情の調整（9章。アバターを使えるときだけ） |
+| デスクトップマスコット | `setup.page.mascot` | デスクトップマスコット（デスクトップマスコット詳細設計。アバターのTabから移した。利用者の要望、2026-12-27）。出せないPCと、アバターを使えないときは、一文`setup.mascot.unavailable`「デスクトップマスコットは使用できません。」/ "The desktop mascot is not available."（下書き）。続けて、おまかせモーション（17章。使えないときは「おまかせモーションは使用できません。」の一文） |
 
-- 最後に開いたページを`ui-settings.json`の`lastSetupPage`に保存し、次はそのページを開く（UI基盤詳細設計8.1）。値は`quick`、`video`、`audio`、`output`、`app`と、アバターのページではそのTabの`avatar`、`avatar-registration`、`motions`、`mascot`。知らない値のときと、何も保存していないときは、先頭のページを開く。先頭はクイック設定で、クイック設定ができる前に保存した値（`video`など）は、そのままそのページを開く（2026-12-26）。おまかせモーションがページだったときに保存した`motions`は、そのTabを開く。
+Tabは、登録してから設定するため「アバター登録」を先頭に、続けて「アバター設定」（以前の「アバター」）を置く。おまかせモーションは自分のTabをやめ、デスクトップマスコットのTabに入れた（利用者の要望、2026-12-29）。
+
+- 最後に開いたページを`ui-settings.json`の`lastSetupPage`に保存し、次はそのページを開く（UI基盤詳細設計8.1）。値は`quick`、`video`、`audio`、`stage`、`output`、`app`と、アバターのページではそのTabの`avatar-registration`、`avatar`（アバター設定）、`mascot`。知らない値のときと、何も保存していないときは、先頭のページを開く。先頭はクイック設定で、クイック設定ができる前に保存した値（`video`など）は、そのままそのページを開く（2026-12-26）。おまかせモーションがページやTabだったときに保存した`motions`は、デスクトップマスコットのTabを開く（2026-12-29）。アバターのページを、保存したTabなしで開くと、先頭の「アバター登録」を開く。
 - 各ページの上に、そのページのCardへのリンク（Page Index、`components.md` 3.29）を置く（利用者の要望、2026-11-22）。アバターのページでは、それぞれのTabに置く。
 - ページはすべて作っておき、開いているページだけを表示する。ページを切り替えても、Cardの状態は失われない。
 - トラッキング用カメラは、取り込みのCardを持たない。トラッキングのCardで選ぶ。
@@ -49,9 +51,8 @@ Capture Sourceごとに1枚。`ICaptureDeviceSource`（Capture）を直接表示
 | 映像 | 画像（256×144、16:9に収める） | 取り込んだ映像を小さく表示し、選んだ機器が合っているか確かめられるようにする。映像がないときは「映像なし」 |
 | 取り込む | Toggle | オンで開始、オフで停止。開始していたかは保存し、次の起動で戻す |
 | 入力元（ゲーム画面のみ） | Dropdown（キャプチャーボード、このPCのウィンドウ） | ゲーム画面を何から取り込むか（Capture詳細設計8.6）。「このPCのウィンドウ」では、「機器」にこのPCで開いているウィンドウを、プログラムごとに1つ（いちばん大きいもの）並べる。選んでいる機器があれば、その種類を示す。種類を変えると、ほかの種類の機器の選択を外す。 |
-| 機器 | Dropdown | 見つかった機器。ゲーム画面は先頭に「カメラを選択」（ウィンドウでは「ゲームのウィンドウを選択」）、サブモニターは先頭に「自動（メイン以外のモニター）」。ウィンドウは「タイトル (プログラム名)」と表示する。見つからないときは「機器が見つかりません」（ウィンドウでは「ウィンドウが見つかりません」） |
+| 機器 | Dropdownと、その横にButton（Secondary）「探し直す」（`DeviceRow`） | 見つかった機器。ゲーム画面は先頭に「カメラを選択」（ウィンドウでは「ゲームのウィンドウを選択」）、サブモニターは先頭に「自動（メイン以外のモニター）」。ウィンドウは「タイトル (プログラム名)」と表示する。見つからないときは「機器が見つかりません」（ウィンドウでは「ウィンドウが見つかりません」）。「探し直す」で機器の一覧を取り直す。機器を選ぶ場所で探し直せるよう、行を分けない（利用者の要望、2026-12-29） |
 | 音声（ゲーム画面のみ） | Dropdown | ゲームの音を取り込む音声の機器（`GameAudioRow`）。音声のCard（11章）の「ゲームの音声」のデバイスと同じ設定で、どちらから変えてもよい。映像の機器を選ぶと、名前が一致する音声の機器を自動で選ぶ。ウィンドウを選ぶと、それまでの音声の機器に関わらず、そのゲームの音だけ（「game.exe の音」、Audio詳細設計8.7）を選び、ウィンドウを選んでいる間は一覧にもそれを出す。モニターへは送らない。ゲームの音はPCから直接聞こえているので、送ると二重に聞こえる。キャプチャーボードに戻すと、モニターへ送る。音声がないときは行を置かない |
-| 機器の一覧 | Button（Secondary）「探し直す」 | 機器の一覧を取り直す |
 | 左右反転 | Toggle | 映像の向きを直す |
 | 上下反転 | Toggle | 映像の向きを直す |
 | マウスカーソルを表示（サブモニターのみ） | Toggle | 既定はオン |
@@ -73,13 +74,12 @@ Capture Sourceごとに1枚。`ICaptureDeviceSource`（Capture）を直接表示
 | アバターの動かし方 | Segmented（トラッキング、おまかせ） | アバターを何で動かすか（Avatar詳細設計7.12）。「おまかせ」では、取り込んだモーション（17章）でアバターが動き、カメラとトラッキングは止まる。「トラッキングする」をオンにすると「トラッキング」に戻る。アバターを使えるときだけ出す |
 | トラッキングする | Toggle | オンで開始（カメラも開く）、オフで停止。開始していたかは保存し、次の起動で戻す |
 | 鏡写しにする | Toggle | 既定はオン。カメラの映像と点を左右反転して、鏡のように見せる。アバターも同じ設定に従う（Tracking詳細設計10章） |
-| 動かす範囲 | Segmented（上半身、全身（準備中）） | 上半身。全身はまだ選べないが、今後対応することが分かるよう、無効の色で表示する（Tracking詳細設計6.5、`components.md` 3.18）。英語：Upper body、Full body (soon) |
+| 動かす範囲 | Segmented（顔と胴体、上半身、全身（準備中）） | 既定は上半身。「顔と胴体」では、腕と手は動かず下ろしたままになり、「使う部分」の「手」はオフの無効になる（選択は残る。利用者の要望、2026-12-31）。全身はまだ選べないが、今後対応することが分かるよう、無効の色で表示する（Tracking詳細設計6.5、`components.md` 3.18）。英語：Face and torso、Upper body、Full body (soon) |
 | 使う部分 | Toggle「顔」「体」「手」を縦に並べる | 既定はすべてオン。切った部分は推論しないため負荷が下がり、その部分は動かない（Tracking詳細設計6.5）。「手」は両手と指をまとめて切り替える。どの言語でも行のControl（最大260px）に収まるよう、縦に並べる。変えるとすぐに反映し、保存する |
 | 体の動き | Segmented（3D、2D） | 既定は3D。2Dでは、体の奥行きを使わず、正面から見た動きだけでアバターを動かす（Tracking詳細設計8.6）。変えるとすぐに反映し、保存する |
 | 動きの速さ | Slider（1〜10、1刻み） | 平滑化の段階（Tracking詳細設計8.2）。既定は5（2026-10-24に段階を2つ、さらに4つずらし、遅れ300ms程度までの安定な段階を5とした）。変えるとすぐに反映し、保存する |
 | 体の検出 | Segmented（軽量、標準） | Poseのモデル（Tracking詳細設計10章）。既定は標準。トラッキング中に変えると、新しいモデルで開始し直す。保存する。Heavy（「高精度」）は出さない。利用者のカメラでは標準より悪くなった（2026-10-26） |
-| カメラ | Dropdown | 見つかった機器。先頭に「カメラを選択」。選ぶまでカメラは開かない |
-| 機器の一覧 | Button（Secondary）「探し直す」 | 機器の一覧を取り直す |
+| カメラ | Dropdownと、その横にButton（Secondary）「探し直す」（`DeviceRow`） | 見つかった機器。先頭に「カメラを選択」。選ぶまでカメラは開かない。「探し直す」で機器の一覧を取り直す。取り込みのCardと同じく、行を分けない |
 
 ### 4.1 トラッキングの状態の表示
 
@@ -165,7 +165,7 @@ Capture Sourceごとに1枚。`ICaptureDeviceSource`（Capture）を直接表示
 
 ### 5.4 モーションの欄
 
-おまかせモーションのTabへ移した（17章、2026-12-26）。モーションはアバターではなくアプリ全体のもので、一度に多く追加されるため。
+おまかせモーションのCardへ移した（17章、2026-12-26。そのCardは今はデスクトップマスコットのTabにある）。モーションはアバターではなくアプリ全体のもので、一度に多く追加されるため。
 
 ### 5.5 アバター登録のCard
 
@@ -186,6 +186,7 @@ Capture Sourceごとに1枚。`ICaptureDeviceSource`（Capture）を直接表示
 | Key | 日本語 | 英語 |
 |---|---|---|
 | `setup.page.avatar.registration` | アバター登録 | Registration |
+| `setup.page.avatar.settings` | アバター設定 | Avatar settings |
 | `setup.avatar.registration.title` | アバター登録 | Avatar registration |
 | `setup.avatar.registered` | 登録済みのアバター | Registered avatars |
 | `setup.avatar.registered.help` | このアプリに登録したアバターです。登録を解除すると、アプリに保存したモデルの複製を削除します。元のファイルは残ります。 | The avatars registered in this app. Unregistering one deletes the copy of its model saved in the app; the original file stays. |
@@ -216,7 +217,7 @@ Capture Sourceごとに1枚。`ICaptureDeviceSource`（Capture）を直接表示
 
 ## 7. 文字列
 
-Keyは、クイック設定のアバターのCardが`setup.quick.*`（クイック設定のほかのCardは、それぞれのCardのKeyを使う）、取り込みのCardが`setup.capture.*`、トラッキングのCardが`setup.tracking.*`、アバターのCardとアバター登録のCardが`setup.avatar.*`（自分のTabへ移ったモーションは`setup.avatar.motions.*`と`setup.motions.*`）、表情の調整のCardが`setup.face.*`、クレジットのCardが`setup.credits.*`とする。文言は3〜6章、8章、9章の表のとおり（英語は同じ意味で書く）。
+Keyは、クイック設定にだけあるものが`setup.quick.*`（クイック設定のほかの行は、それぞれのCardのKeyを使う）、取り込みのCardが`setup.capture.*`、トラッキングのCardが`setup.tracking.*`、アバターのCardとアバター登録のCardが`setup.avatar.*`（自分のTabへ移ったモーションは`setup.avatar.motions.*`と`setup.motions.*`）、表情の調整のCardが`setup.face.*`、クレジットのCardが`setup.credits.*`とする。文言は3〜6章、8章、9章の表のとおり（英語は同じ意味で書く）。
 
 ## 8. クレジットとライセンスのCard
 
@@ -373,7 +374,7 @@ Cardは2枚に分け、アプリの設定のページの最後に、次の順で
 
 ## 12. 配信のCard
 
-`IStreamingService`（Streaming）を直接表示する（`StreamingCard`）。行と動きは配信詳細設計18.2。ストリームキーの値は表示せず、登録するダイアログは伏せ字で入力する。配信中はどの行も変更できず、その理由を示す。
+`IStreamingService`（Streaming）を直接表示する（`StreamingCard`）。行と動きは配信詳細設計18.2。ストリームキーの値は表示せず、登録するダイアログは伏せ字で入力する。登録済みのときは「登録…」を「変更…」にし、ダイアログも「ストリームキーの変更」として、今のキーと置き換わることを示す（もう一度登録すると、保存したキーが新しいキーに置き換わるため。利用者の質問、2026-12-29。「変更」の文は利用者が校正した）。配信中はどの行も変更できず、その理由を示す。
 
 | Key | 日本語 | English |
 |---|---|---|
@@ -381,24 +382,29 @@ Cardは2枚に分け、アプリの設定のページの最後に、次の順で
 | `setup.streaming.unavailable` | 配信は使えません。 | Streaming is not available. |
 | `setup.streaming.locked` | 配信中は変更できません。 | These cannot change while streaming. |
 | `setup.streaming.destination` | 配信先 | Destination |
-| `setup.streaming.destination.help` | YouTubeか、ほかのRTMP(S)のサーバーを選択します。 | Choose YouTube or another RTMP(S) server. |
+| `setup.streaming.destination.help` | YouTube、Twitch、ほかのRTMP(S)のサーバーから選択します。 | Choose YouTube, Twitch, or another RTMP(S) server. |
 | `setup.streaming.destination.youtube` | YouTube | YouTube |
+| `setup.streaming.destination.twitch` | Twitch | Twitch |
 | `setup.streaming.destination.custom` | 他のサーバー | Other server |
 | `setup.streaming.url` | サーバーのURL | Server URL |
-| `setup.streaming.url.help` | YouTubeは既定のままで使用できます。ほかのサーバーでは、rtmp:// か rtmps:// で始まるURLを入力してください。 | YouTube works with the default. For another server, enter a URL that starts with rtmp:// or rtmps://. |
+| `setup.streaming.url.help` | YouTubeとTwitchは既定のままで使用できます。<br>ほかのサーバーでは、rtmp:// または rtmps:// で始まるURLを入力してください。 | YouTube and Twitch work with the default.<br>For another server, enter a URL that starts with rtmp:// or rtmps://. |
 | `setup.streaming.url.placeholder` | rtmps://example.com/live | rtmps://example.com/live |
 | `setup.streaming.url.invalid` | rtmp:// または rtmps:// で始まるURLを入力してください。 | Enter a URL that starts with rtmp:// or rtmps://. |
 | `setup.streaming.url.unencrypted` | rtmp:// は暗号化されません。ストリームキーも暗号化されずに送られます。rtmps:// を使用することを推奨します。 | rtmp:// is not encrypted, and neither is the stream key sent over it. rtmps:// is recommended. |
 | `setup.streaming.key` | ストリームキー | Stream key |
-| `setup.streaming.key.help` | YouTube Studioの「ライブ配信」に表示されるキーです。キーを知っている人は、このチャンネルで配信できるため、ほかの人に見せないでください。アプリはWindowsの資格情報マネージャーに保存し、登録したあとは表示しません。 | The key shown under Go live in YouTube Studio. Anyone who knows it can stream on your channel, so do not show it to others. The app saves it in Windows Credential Manager and does not show it after it is registered. |
+| `setup.streaming.key.help` | 配信先のサイトに表示されるキーです<br>YouTube Studioの場合：「ライブ配信」<br>Twitchの場合：クリエイターダッシュボードから「設定」→「配信」<br>キーを知っている人は、このチャンネルで配信できるため、ほかの人に見せないでください。アプリはWindowsの資格情報マネージャーに保存し、登録したあとは表示しません。 | The key shown by the destination<br>YouTube Studio: Go live<br>Twitch: Settings > Stream in the Creator Dashboard<br>Anyone who knows it can stream on your channel, so do not show it to others. The app saves it in Windows Credential Manager and does not show it after it is registered. |
 | `setup.streaming.key.registered` | 登録済み | Registered |
 | `setup.streaming.key.not-registered` | 未登録 | Not registered |
 | `setup.streaming.key.register` | 登録… | Register… |
 | `setup.streaming.key.remove` | 削除 | Remove |
 | `setup.streaming.key.dialog.title` | ストリームキーの登録 | Register the stream key |
-| `setup.streaming.key.dialog.body` | YouTube Studioのストリームキーを入力してください。 | Enter the stream key from YouTube Studio. |
+| `setup.streaming.key.dialog.body` | 配信先のストリームキーを入力してください。 | Enter the stream key from the destination. |
 | `setup.streaming.key.dialog.field` | ストリームキー | Stream key |
 | `setup.streaming.key.dialog.confirm` | 登録 | Register |
+| `setup.streaming.key.change` | 変更… | Change… |
+| `setup.streaming.key.change.title` | ストリームキーの変更 | Change the stream key |
+| `setup.streaming.key.change.body` | 新しいストリームキーを入力してください。今登録しているキーを上書きします。 | Enter the new stream key. It overwrites the key registered now. |
+| `setup.streaming.key.change.confirm` | 変更 | Change |
 | `setup.streaming.key.failed` | 登録できませんでした。もう一度試してください。 | It could not be registered. Please try again. |
 | `setup.streaming.key.remove.title` | ストリームキーを削除しますか？ | Remove the stream key? |
 | `setup.streaming.key.remove.body` | 配信するには、もう一度登録が必要です。 | You will need to register it again to stream. |
@@ -436,7 +442,7 @@ Cardは2枚に分け、アプリの設定のページの最後に、次の順で
 「声を変換する」のHelp Hintで、声の変換にGPUを使うことも伝える（利用者の要望、2026-11-11。画面の文字を増やさない）。
 
 - 使えるGPUがないとき：Cardの先頭に「このPCでは声の変換を使用できません」とその理由を出し、すべての行を無効にする（13.3）。
-- 声がないとき：Cardの先頭に「声がありません」と「Voice Labを開く」を出し、ほかの行を無効にする。
+- 声がないとき：Cardの先頭に「声がありません」と「Voice Labを開く」を出し、ほかの行を無効にする。Voice Labを使わない設定のときは、Buttonの代わりに、アプリの設定でオンにできることを文で伝える。
 - 止まったとき、または声を読み込めないとき：Cardの先頭に、止まったことと、配信と録画にマイクの音を入れていないこと、やり直すにはオフにしてからオンにすること、オフのままなら元の声が入ることを出す（2026-11-15）。「声がありません」より先に出す。配信に入るものを伝えるためである。`onFailure`が`PassThrough`のときは、元の声が流れていることを出す。
 - 「自分に聞こえる声」（13.4）、「変換できないとき」、「利用上の注意を見る」は、後の段階で加える。音声の処理の段の変更、変換できないときの扱い、規約（Voice Lab詳細設計8.2）がそれぞれ要るためである。
 
@@ -468,6 +474,7 @@ GPUが足りないPCでは、この機能を使うべきでない（利用者の
 | `setup.voice.state.stopped` | 停止 | Stopped |
 | `setup.voice.no-voice` | 声がありません | No voice |
 | `setup.voice.no-voice.body` | Voice Labで声を作成すると、変換先の声を選択できるようになります。 | Make a voice in Voice Lab to choose the voice to convert to. |
+| `setup.voice.no-voice.body-lab-off` | 声は、開発中の機能「Voice Lab」で作成します。「アプリ」の設定で「Voice Labを使う」をオンにすると、画面が表示されます。 | Voices are made in Voice Lab, which is still in development. Turn on "Use Voice Lab" in the App settings to show it. |
 | `setup.voice.open-lab` | Voice Labを開く | Open Voice Lab |
 | `setup.voice.no-gpu` | このPCでは声の変換を使用できません | Voice conversion cannot be used on this PC |
 | `setup.voice.no-gpu.body` | 声の変換にはGPUが必要です。使用できるGPUが見つかりませんでした。 | It needs a GPU, and no usable GPU was found. |
@@ -587,7 +594,7 @@ BGMのCardの一覧と「ファイルを追加…」の下に、区切りの線�
 
 ## 15. 照明のCard
 
-舞台のライトを組み立てる（Stage詳細設計7.3）。強さだけを変えられた仮のSlider（表情の調整のCardにあった。2026-10-21）を置き換える（利用者の要望、2026-11-22）。アバターのページの、表情の調整の下に置く。どちらも配信の顔を見て決めるため。Stageがないときは置かない。
+舞台のライトを組み立てる（Stage詳細設計7.3）。強さだけを変えられた仮のSlider（表情の調整のCardにあった。2026-10-21）を置き換える（利用者の要望、2026-11-22）。ステージのページに置く（利用者の要望、2026-12-29。以前はアバターのページの表情の調整の下）。照明はアバターではなくステージのもので、ステージの設定は後でこのページに加えるため。Stageがないときは、Cardの代わりに「照明は使用できません。」の一文を置く。
 
 | 行 | 部品 | 内容 |
 |---|---|---|
@@ -619,6 +626,8 @@ BGMのCardの一覧と「ファイルを追加…」の下に、区切りの線�
 | Key | 日本語 | English |
 |---|---|---|
 | `setup.lighting.title` | 照明 | Lighting |
+| `setup.lighting.unavailable` | 照明は使用できません。 | Lighting is not available. |
+| `setup.page.stage` | ステージ | Stage |
 | `setup.lighting.light` | ライト | Light |
 | `setup.lighting.light.help` | 下の設定を変えるライトを選択します。ライトは4つまで追加できます。 | Choose the light the settings below change. Up to four lights can be added. |
 | `setup.lighting.light.1` | 1 | 1 |
@@ -658,21 +667,22 @@ BGMのCardの一覧と「ファイルを追加…」の下に、区切りの線�
 | `setup.lighting.temperature` | 色温度 | Color temperature |
 | `setup.lighting.temperature.help` | 白い光の色合いです。小さくするほど暖かい色（電球の色）に、大きくするほど冷たい色になります。6500 Kが昼の光です。 | The shade of the white light. Lower is warmer, like a light bulb; higher is cooler. 6500 K is daylight. |
 | `setup.lighting.white-only` | 色が「白」のときに使います。 | Used when the color is White. |
-| `setup.lighting.code` | カラーコード | Color code |
-| `setup.lighting.code.help` | 光の色を「#FF88CC」のような形で入力します。 | Enter the light's color like "#FF88CC". |
-| `setup.lighting.code.invalid` | 「#」と6桁の英数字（0〜9、A〜F）で入力してください。 | Enter # and six characters from 0–9 and A–F. |
-| `setup.lighting.channels` | 色の指定 | Color by |
-| `setup.lighting.channels.help` | RGBとHSVのどちらで指定するかを選択します。 | Choose whether to set the color as RGB or HSV. |
-| `setup.lighting.channels.rgb` | RGB | RGB |
-| `setup.lighting.channels.hsv` | HSV | HSV |
-| `setup.lighting.hsv.h` | H | H |
-| `setup.lighting.hsv.s` | S | S |
-| `setup.lighting.hsv.v` | V | V |
-| `setup.lighting.hsv.help` | 光の色を、色相（H、0〜360°）、彩度（S、0〜100%）、明度（V、0〜100%）で指定します。 | Sets the light's color by hue (H, 0–360°), saturation (S, 0–100%), and value (V, 0–100%). |
-| `setup.lighting.rgb.help` | 光の色を、赤（R）、緑（G）、青（B）の強さ（0〜255）で指定します。 | Sets the light's color by how much red (R), green (G), and blue (B) it has, from 0 to 255. |
-| `setup.lighting.rgb.r` | R | R |
-| `setup.lighting.rgb.g` | G | G |
-| `setup.lighting.rgb.b` | B | B |
+| `color.pick.tip` | 色の一覧と、鮮やかさ、明るさ、色合いから選びます | Choose from a set of colors, or by how vivid and bright it is and its hue |
+| `color.code` | カラーコード | Color code |
+| `color.code.help` | 色を「#FF88CC」のような形（カラーコード）で入力します。 | Enter the color as a color code like "#FF88CC". |
+| `color.code.invalid` | 「#」と6桁の英数字（0〜9、A〜F）で入力してください。 | Enter # and six characters from 0–9 and A–F. |
+| `color.channels` | 色の指定 | Color by |
+| `color.channels.help` | RGBとHSVのどちらで指定するかを選択します。 | Choose whether to set the color as RGB or HSV. |
+| `color.channels.rgb` | RGB | RGB |
+| `color.channels.hsv` | HSV | HSV |
+| `color.hsv.h` | H | H |
+| `color.hsv.s` | S | S |
+| `color.hsv.v` | V | V |
+| `color.hsv.help` | 色を、色相（H、0〜360°）、彩度（S、0〜100%）、明度（V、0〜100%）で指定します。 | Sets the color by hue (H, 0–360°), saturation (S, 0–100%), and value (V, 0–100%). |
+| `color.rgb.help` | 色を、赤（R）、緑（G）、青（B）の強さ（0〜255）で指定します。 | Sets the color by how much red (R), green (G), and blue (B) it has, from 0 to 255. |
+| `color.rgb.r` | R | R |
+| `color.rgb.g` | G | G |
+| `color.rgb.b` | B | B |
 | `setup.lighting.custom-only` | 色が「カスタム」のときに使います。 | Used when the color is Custom. |
 | `setup.lighting.ambient` | 環境光 | Ambient light |
 | `setup.lighting.ambient.help` | ライトが当たらない影の側の明るさです。下げると影が濃くなり、スポットライトが目立ちます。すべてのライトに共通です。 | How bright the shade is where no light reaches. Lower makes the shadows deeper and a spot stand out. It is shared by all lights. |
@@ -716,62 +726,130 @@ BGMのCardの一覧と「ファイルを追加…」の下に、区切りの線�
 
 ## 16. クイック設定
 
-よく使う設定（アバター、ゲーム画面、マイク、配信先）を、設定画面の先頭のページ（`setup.page.quick`）に集める（利用者の要望、2026-12-26）。どれもそれぞれのページの設定と同じもので、同じサービスを表示するため、どちらで変えても両方に出る。サービスがないCardは出さない。理由はそれぞれのページで示す。ほかのページと同じく、ページの上にPage Indexを置く。文章は下書きで、利用者の校正を待っている。
+設定画面の先頭のページ（`setup.page.quick`）に、配信を始めるのに要るものを番号付きの手順として集める。上から順に設定すれば配信できる（利用者の要望、2026-12-29。最初に集めたのは2026-12-26）。どの設定もそれぞれのページの設定と同じもので、同じサービスを表示するため、どちらで変えても両方に出る。サービスがない手順は出さず、後の手順が繰り上がる。理由はそれぞれのページで示す。ほかのページと同じく、ページの上にPage Indexを置く。文章は利用者が校正した（2026-12-29）。
 
-Card「アバター」：
+### 16.1 手順
+
+手順はそれぞれ1つのCard（`QuickStep`）。タイトル部分には左から、番号「STEP n」（components.mdの3.26 Step Indicatorと同じ：等幅、13px、Radius S、背景はSurface 3。`common.step`）、タイトル、なくても配信できる手順（任意と推奨）には「任意」（Text 2、13px。11pxでは小さかった。利用者の要望、2026-12-29）、右端に手順の状態（Status Indicator。形・色・文字を合わせ、色だけで示さない）を置く。番号は出している手順を数えるため、欠けない。
+
+| 手順 | Card | 配信に要る | 示す状態 |
+|---|---|---|---|
+| 1 アバター | `QuickAvatarCard`（16.2） | 要る | アバターの状態。アバターのCard（5.1）と同じ |
+| 2 動かし方 | `QuickMotionCard`（16.3） | 要る | おまかせ：Success「おまかせ」。トラッキング：トラッキングの状態。トラッキングのCard（4.1）と同じ |
+| 3 映像の取り込み（ゲーム画面） | `QuickCaptureCard`（16.4） | 要らない（任意） | 取り込みの状態。取り込みのCard（6章）と同じ |
+| 4 マイク | `QuickMicrophoneCard`（16.5） | なくても配信できる（推奨） | マイクの状態。音声のCard（11章）と同じ |
+| 5 BGM | 音声のページのBGMのCard（`AudioClipCard`、14章。16.9） | 要らない（任意） | なし |
+| 6 配信 | `QuickStreamingCard`（16.6） | 要る | キーを登録済みで、他のサーバーならURLがRTMPのURLのときSuccess「設定済み」。そうでなければWarning「キー未登録」か「URL未設定」 |
+| 7 動作の軽さ | 描画のCard（18章）。ここではタイトルを「動作の軽さ」にする | 要らない（任意） | なし |
+
+手順の要る度合い（`QuickStepNeed`）は3つ：要る（Required）、推奨（Recommended）、任意（Optional）。手順は、状態がSuccessのときに準備ができている（`QuickStep.IsReady`）：アバターを表示している、トラッキングが動いて人を見つけている（またはおまかせ）、マイクがオンでミュートしていない、配信先がある。要る手順ができていなければ「未完了」とする。推奨の手順は、できていなくても配信できるため、タイトル部分に「任意」と出すが、準備完了のCardで名前を挙げる（マイクなしでも警告にとどめて配信できるようにする。利用者の要望、2026-12-29）。任意の手順も「任意」と出し、足りないものとして挙げない。
+
+### 16.2 手順「アバター」
 
 | 行 | 部品 | 内容 |
 |---|---|---|
-| 使うアバター | Dropdown | アバターのCard（5章）の「使うアバター」と同じ。アバターを使えるときだけ出す |
-| アバターの表示先 | Segmented（アプリの画面、デスクトップ） | 「デスクトップ」で、デスクトップマスコットのCardの「デスクトップに出す」と同じく、デスクトップマスコットを出す（デスクトップマスコット詳細設計）。その間アプリの画面は最小化されるため、戻るのはマスコットの右クリックメニューの「アプリの画面に戻る」で、戻ると選択も「アプリの画面」に戻る。開けなかったときも「アプリの画面」のまま。アバターを表示するまで「デスクトップ」は選べず、Segmentedのツールチップで理由（「アバターを表示してから使えます。」）を示す。マスコットを出せるPCだけに出す |
-| アバターの動かし方 | Segmented（トラッキング、おまかせ） | トラッキングのCard（4章）と同じ。アバターを使えるときだけ出す |
-| トラッキングする | Status IndicatorとSwitch | トラッキングのCardの「トラッキングする」と同じ。「おまかせ」の間は出さない（おまかせはトラッキングを使わない）。カメラをまだ選んでいないときなどが分かるよう、Switchの前にトラッキングの状態（4.1のChip）を置く。トラッキングを使えるときだけ出す |
+| アバターを追加 | Button（Secondary）「アバターを登録…」、Button（Secondary）「サンプルのアバターを使う」（`AvatarRegistering`） | 登録のタブ（5.5）の「登録」と同じボタンと確認で、その場で登録する。別のページへは移らない（利用者の要望、2026-12-29）。ファイルのボタンは、ページで唯一のPrimaryが「配信画面編集へ」のためSecondaryにする。登録したアバターは、登録のタブと同じく、使っているアバターがないときだけ使うアバターになる（利用者の決定、2026-12-29）。初めての利用者が最初にすることのため、先頭に置く |
+| 使うアバター | Dropdown | アバターのCard（5章）の「使うアバター」と同じ |
 
-Card「映像の取り込み（ゲーム画面）」（`QuickCaptureCard`）。取り込みのCard（3章）と同じく、状態をタイトル部分の右端に、問題の説明を本文の先頭に置く：
+アバターを使えるときだけ出す。アバターの表示先（デスクトップマスコット）は配信に関わらないため、ここには置かず、アバターのページのデスクトップマスコットのタブにだけ置く（利用者の要望、2026-12-29）。
+
+### 16.3 手順「動かし方」
+
+トラッキングのCardと同じく、トラッキングの問題の説明を本文の先頭に置く。アバターの動かし方（トラッキング、おまかせ）はここに置かず、トラッキングのCard（4章）で選ぶ（利用者の要望、2026-12-29）。おまかせを選んでいる間は、状態に「おまかせ」と出し、行は出さない（おまかせはトラッキングを使わない。アバター詳細設計7.12）。
+
+| 行 | 部品 | 内容 |
+|---|---|---|
+| カメラ | Dropdownと、その横にButton（Secondary）「探し直す」 | トラッキングのカメラ。トラッキングのCardと同じ |
+| トラッキングする | Switch | トラッキングのCardの「トラッキングする」と同じ |
+| 動かす範囲 | Segmented（顔と胴体、上半身） | トラッキングのCardの「動かす範囲」と同じ。まだ選べない全身は出さない（利用者の要望、2026-12-31） |
+| 手指も動作させる | Switch | 「顔と胴体」では無効。トラッキングのCardの「使う部分」の手。オフにすると手指は動かず、動作が軽くなる |
+| 鏡写しにする | Switch | トラッキングのCardの「鏡写しにする」と同じ（利用者の要望、2026-12-29） |
+| 動作の確認 | 折りたためるCard（Alternate）。最初は閉じている | 「カメラ」：カメラの映像と、取れている点と骨、部位ごとの検出（`TrackingPreview`。トラッキングのCardと同じ部品）。その横に「アバター（配信の映像）」：配信の映像（`StreamVideoPreview`）で、アバターが人に合わせて動くかを見る。狭いときは下に回る。カメラとトラッキング、アバターの動きを、開いて確かめる（利用者の要望、2026-12-29） |
+
+トラッキングを使えるときだけ出す。カメラがないときは、カメラと動作の確認を出さない。
+
+### 16.4 手順「映像の取り込み（ゲーム画面）」
+
+取り込みのCard（3章）と同じく、問題の説明を本文の先頭に置く：
 
 | 行 | 部品 | 内容 |
 |---|---|---|
 | 取り込む | Switch | 取り込みのCardと同じく、オンで開始、オフで停止 |
 | 入力元 | Dropdown（キャプチャーボード、このPCのウィンドウ） | 取り込みのCardと同じ |
-| 機器 | Dropdown | 入力元の機器。機器を選ぶとその音も選ぶのは、取り込みのCardと同じ。選択は両方の場所で1つ：止まっているSourceは機器を選んでも何も知らせないため、それぞれが`CaptureDeviceChoice`を通してもう一方の選択を表示し、機器を選んでいない間も同じ入力元を表示する |
-| 機器の一覧 | Button（Secondary）「探し直す」 | 取り込みのCardと同じ。ゲームのウィンドウは設定を開いた後に開くことが多いため |
+| 機器 | Dropdownと、その横にButton（Secondary）「探し直す」 | 入力元の機器。機器を選ぶとその音も選ぶのは、取り込みのCardと同じ。選択は両方の場所で1つ：止まっているSourceは機器を選んでも何も知らせないため、それぞれが`CaptureDeviceChoice`を通してもう一方の選択を表示し、機器を選んでいない間も同じ入力元を表示する。「探し直す」は取り込みのCardと同じ。ゲームのウィンドウは設定を開いた後に開くことが多いため |
 
 プレビュー、反転、ゲームの音声は、取り込みのCardにある。
 
-Card「マイク」（`QuickMicrophoneCard`）。音声のCard（11章）と同じく、状態をタイトル部分の右端に、問題の説明を本文の先頭に置く。音声にマイクがあるときだけ出す：
+### 16.5 手順「マイク」
+
+音声のCard（11章）と同じく、問題の説明を本文の先頭に置く。音声にマイクがあるときだけ出す：
 
 | 行 | 部品 | 内容 |
 |---|---|---|
 | デバイス | Dropdown | 先頭に「なし」、続けて入力デバイス。選んでいて接続されていないデバイスも残す |
 | ミュート | Switch | 音声のCardと同じ |
 
-音量、聞く、ノイズ除去、レベルは、音声のCardにある。
+音量、聞く、ノイズ除去、レベルは、音声のCardにある。この手順は推奨（16.1）：マイクがなくても配信できるため「任意」と出し、準備完了のCardが名前を挙げる。
 
-Card「配信」（`QuickStreamingCard`）。配信のCard（12章）と同じく、配信中はどれも変えられず、Cardでその理由を示す：
+### 16.6 手順「配信」
+
+配信のCard（12章）と同じく、配信中はどれも変えられず、Cardでその理由を示す：
 
 | 行 | 部品 | 内容 |
 |---|---|---|
-| 配信先 | Segmented（YouTube、他のサーバー） | 配信のCardと同じ |
-| サーバーのURL | 文字の入力 | 他のサーバーのときだけ出す（YouTubeは設定済み）。配信のCardと同じく、URLの誤りと、rtmp:// は暗号化されないことの注意を出す（`StreamUrlRow`） |
-| ストリームキー | 「登録済み」か「未登録」、Button「登録…」 | 配信のCardと同じ伏せ字のダイアログ。キーの値は出さない |
+| 配信先 | Segmented（YouTube、Twitch、他のサーバー） | 配信のCardと同じ |
+| サーバーのURL | 文字の入力 | 他のサーバーのときだけ出す（YouTubeとTwitchは設定済み）。配信のCardと同じく、URLの誤りと、rtmp:// は暗号化されないことの注意を出す（`StreamUrlRow`） |
+| ストリームキー | 「登録済み」か「未登録」、Button「登録…」（登録済みでは「変更…」）と「削除」 | 配信のCardと同じ伏せ字のダイアログ。キーの値は出さない。「削除」は登録済みのときだけ出し、配信のCardと同じ確認のダイアログの後に消す（利用者の要望、2026-12-29） |
 
-形式、ビットレート、接続テスト、キーの削除は、配信のCardにある。
+接続テストは配信のCardと同じ行（`StreamTestRow`）で、結果を名前の下に出す（利用者の要望、2026-12-31）。配信先、URL、キーを変えると、前の結果は消える。形式とビットレートは、配信のCardにある。
 
-新しい文字列（下書き）：
+### 16.7 準備完了
+
+最後のCard「準備完了」（`QuickReadyCard`）で、配信に要る手順の準備ができているかを示す：
+
+- すべてできている：タイトル部分の右端にSuccess「準備OK」、本文に「配信の準備ができました。配信画面編集で映すものを並べて、ライブ画面で配信を始めてください。」
+- 要る手順ができていない：Warning「未完了」、本文に「まだ設定していない手順：STEP 1 アバター、STEP 6 配信」のように、できていない要る手順を順に挙げる（`QuickReadyCard.NotReady`）。
+- 要る手順はできていて、推奨の手順ができていない：Success「準備OK」、本文に「配信の準備ができました。STEP 4 マイク は設定していませんが、そのまま配信できます。」のように、その手順を挙げる。
+- Button（Primary）「配信画面編集へ」で、配信画面編集（`stream-screen`）を開く。すべてできていなくても開ける。ページで唯一のPrimaryのButton。映すものを並べてからライブ画面で配信を始めるため、次へ進むButtonはこれだけにし、「ライブ画面へ」は置かない（利用者の要望、2026-12-30、2026-12-31）。背景は配信画面編集で選ぶため、クイック設定の手順にはしない（同日）。
+
+### 16.8 文字列
+
+新しい文字列：
 
 | Key | 日本語 | 英語 |
 |---|---|---|
 | `setup.page.quick` | クイック設定 | Quick settings |
 | `setup.quick.title` | アバター | Avatar |
 | `setup.quick.unavailable` | アバターとトラッキングは使用できません。 | Avatars and tracking are not available. |
-| `setup.quick.where` | アバターの表示先 | Show the avatar in |
-| `setup.quick.where.help` | アバターを表示する場所です。「デスクトップ」では、アプリの画面を隠し、アバターだけをデスクトップに表示します。配信と録画は継続します。アプリに戻るときは、アバターかアイコンを右クリックして「アプリの画面に戻る」を選択してください。 | Where the avatar is shown. Desktop hides the app's window and shows only the avatar on the desktop. Streaming and recording continue. To go back to the app, right-click the avatar or the icon and choose "Back to the app". |
-| `setup.quick.where.app` | アプリの画面 | App window |
-| `setup.quick.where.desktop` | デスクトップ | Desktop |
+| `setup.quick.optional` | 任意 | Optional |
+| `setup.quick.add` | アバターを追加 | Add an avatar |
+| `setup.quick.motion.title` | 動かし方 | How it moves |
+| `setup.quick.motion.auto` | おまかせ | Automatic |
+| `setup.quick.hands` | 手指も動作させる | Move the hands and fingers |
+| `setup.quick.check` | 動作の確認 | Check it works |
+| `setup.quick.check.camera` | カメラ | Camera |
+| `setup.quick.check.avatar` | アバター（配信の映像） | Avatar (the stream) |
+| `setup.quick.hands.help` | 「オフ」にすると、手指は動きませんが、動作が軽くなります。 | Off leaves the hands and fingers still, but makes the app lighter. |
+| `setup.quick.streaming.set` | 設定済み | Set |
+| `setup.quick.streaming.no-key` | キー未登録 | No stream key |
+| `setup.quick.streaming.no-url` | URL未設定 | No server URL |
+| `setup.quick.rendering.title` | 動作の軽さ | Lightness |
+| `setup.quick.ready.title` | 準備完了 | Ready |
+| `setup.quick.ready.ready` | 準備OK | Ready |
+| `setup.quick.ready.not-ready` | 未完了 | Not ready |
+| `setup.quick.ready.ready.text` | 配信の準備ができました。配信画面編集で映すものを並べて、ライブ画面で配信を始めてください。 | You are ready to stream. Arrange what it shows on the stream screen, then start it on the live screen. |
+| `setup.quick.ready.missing` | まだ設定していない手順：{steps} | Not set yet: {steps} |
+| `setup.quick.ready.without` | 配信の準備ができました。{steps} は設定していませんが、そのまま配信できます。 | You are ready to stream. {steps} is not set, but you can stream without it. |
+| `setup.quick.ready.separator` | 、 | ", "（カンマと空白） |
+| `setup.quick.ready.go-editor` | 配信画面編集へ | Go to the stream screen |
+
+### 16.9 手順「BGM」
+
+音声のページのBGMのCard（14章、`AudioClipCard`）をそのまま置く。曲の取り込み（「ファイルを追加…」）と再生・停止、並べ替え、ループがここでできる。どちらで変えても両方に出る（同じ一覧と同じ再生）。配信を始めるときにBGMを用意して流すため（利用者の要望、2026-12-29）。BGMの混ぜ方（ダッキング、クロスフェード等、14.1）は音声のページにだけ置く。配信に要らないため任意（16.1）。音声とBGMの一覧があるときだけ出す。
 
 ## 17. おまかせモーションのCard
 
-「おまかせ」（4章「アバターの動かし方」）で流すモーション（Avatar詳細設計6.9、7.12）を、アバターのページの自分のTab（`setup.page.motions`）に置く。モーションはアバターではなくアプリ全体のもので、1つのzipから一度に多く追加されるため（利用者の要望、2026-12-26）。Cardは「おまかせモーション」。文章は下書きで、利用者の校正を待っている。
+「おまかせ」（4章「アバターの動かし方」）で流すモーション（Avatar詳細設計6.9、7.12）を、アバターのページのデスクトップマスコットのTabに、デスクトップマスコットのCardの下に置く（利用者の要望、2026-12-29。2026-12-26からは自分のTab`setup.page.motions`にあった）。モーションはアバターではなくアプリ全体のもので、1つのzipから一度に多く追加される。デスクトップマスコットもおまかせで動くため、同じTabにまとめた。Cardは「おまかせモーション」。文章は下書きで、利用者の校正を待っている。
 
 - 先頭の行「モーション」（Help Hint）にButton「モーションを追加」。VMD、VRMA、zip、unitypackageだけを選べるファイルの画面（「モーションのファイルを選択」、種類の名前は「モーション（VMD、VRMA、zip、unitypackage）」）を開く。
 - 追加の前に確認のダイアログ（「モーションを追加しますか？」）を出す。本文は「モーションを {count} 個追加します。」と、モーションのファイルには利用条件が書かれていないので作者の利用規約を確認する注意。読み込めないファイルがあれば、その数（カメラや表情だけのモーション等）を添える。zipに利用規約らしいファイル（readme等）があれば、その名前を並べる。実行ボタンは「追加」。
@@ -787,7 +865,6 @@ Card「配信」（`QuickStreamingCard`）。配信のCard（12章）と同じ�
 
 | Key | 日本語 | 英語 |
 |---|---|---|
-| `setup.page.motions` | おまかせモーション | Automatic motions |
 | `setup.motions.title` | おまかせモーション | Automatic motions |
 | `setup.motions.unavailable` | おまかせモーションは使用できません。 | Automatic motions are not available. |
 | `setup.avatar.motions.list` | モーション一覧 | Motion list |
@@ -799,28 +876,81 @@ Card「配信」（`QuickStreamingCard`）。配信のCard（12章）と同じ�
 
 ## 18. 描画のCard
 
-このPCの描画の品質（Video詳細設計6.3）。配信・録画のページの先頭に置く。下のCardで録画し配信する映像の大きさが、これで決まるためである。内蔵GPU（Intel UHD Graphics）のノートPCでは10fpsも出なかった（利用者の報告、2026-12-28）。文言は下書きで、利用者の校正を待つ。
+このPCの描画の品質（Video詳細設計6.3）。配信・録画のページの先頭に置く。下のCardで録画し配信する映像の大きさが、これで決まるためである。内蔵GPU（Intel UHD Graphics）のノートPCでは10fpsも出なかった（利用者の報告、2026-12-28）。文言は利用者が校正した（2026-12-29）。
 
-- 1行「描画の品質」（Help Hint）に、Selectで「自動（このPCでは標準）」または「自動（このPCでは軽量）」、「標準」、「軽量」。自動の選択肢には、このPCで何になるかを書く。
+- 1行「描画の品質」（Help Hint）に、Selectで「自動（このPCでは標準）」または「自動（このPCでは軽量）」、「標準」、「軽量」。自動の選択肢には、このPCで何になるかを書く。自動の選択肢が操作部品の260pxに収まらず、最後の1文字だけが次の行に回っていたため、この行の操作部品は300pxまで使う（`RenderingCard.QualityClass`、2026-12-29）。
 - 選んだ値はすぐ保存し、次の起動から反映する。映像の大きさは、起動時に録画と配信へ渡すためである。選んだ値が今の起動と違う品質になるあいだは、行の下に「次にアプリを起動したときから変わります。」と出す。
 - 2行目「解像度」（Help Hint）に、Selectで1280×720、1600×900、1920×1080、2560×1440。3行目「フレームレート」（Help Hint）に、Segmentedで30 fpsと60 fps。数字の入力でなく一覧から選ぶ。配信先が受け付けない大きさを入れられないため（利用者の決定、2026-12-30）。値は配信プロファイルの`width`、`height`、`frameRate`に保存し、品質と同じく次の起動から反映する。今の起動と違うあいだは、その行の下に「次にアプリを起動したときから変わります。」と出す。ファイルを直して一覧にない大きさになっているときは、その大きさも選択肢に出す。軽量の品質では、選んだ大きさを縦720に縮める。録画のサービスがないときは、この2行を置かない。
 - 配信映像がないときは、Cardを置かない。
 
-新しい文字列（下書き）：
+新しい文字列：
 
 | Key | 日本語 | 英語 |
 |---|---|---|
 | `setup.rendering.title` | 描画 | Rendering |
 | `setup.rendering.quality` | 描画の品質 | Rendering quality |
-| `setup.rendering.quality.help` | 軽量にすると、配信と録画の映像が1280×720になり、物の陰と影が簡単になります。内蔵GPUのノートPCなどで動きが遅いときに選んでください。自動では、内蔵GPUのPCで軽量になります。 | Light makes the streamed and recorded video 1280×720 and simplifies shading and shadows. Choose it when the app runs slowly, such as on a laptop with an integrated GPU. Automatic chooses light on a PC with an integrated GPU. |
-| `setup.rendering.auto.standard` | 自動（このPCでは標準） | Automatic (standard on this PC) |
-| `setup.rendering.auto.light` | 自動（このPCでは軽量） | Automatic (light on this PC) |
+| `setup.rendering.quality.help` | 「軽量」とすると、配信と録画の映像が1280×720になり、シェーダの描画が簡易になります。<br>内蔵GPUのノートPCなどを使用しているなど、動きが遅いときに選択してください。<br>なお、「自動」とすると使用PCに応じて自動で選択します。 | Light makes the streamed and recorded video 1280×720 and draws with simpler shaders.<br>Choose it when the app runs slowly, such as on a laptop with an integrated GPU.<br>Automatic chooses for the PC in use. |
+| `setup.rendering.auto.standard` | 自動（このPCでは標準となります） | Automatic (standard on this PC) |
+| `setup.rendering.auto.light` | 自動（このPCでは軽量となります） | Automatic (light on this PC) |
 | `setup.rendering.standard` | 標準 | Standard |
 | `setup.rendering.light` | 軽量 | Light |
-| `setup.rendering.next-start` | 次にアプリを起動したときから変わります。 | This changes from the next start of the app. |
+| `setup.rendering.next-start` | 次にアプリを起動したときから設定が適用されます。 | The setting applies from the next start of the app. |
 | `setup.rendering.size` | 解像度 | Resolution |
 | `setup.rendering.size.help` | 配信と録画の映像の大きさです。大きくするほどきれいに映りますが、PCの負荷と、必要なビットレートが増えます。描画の品質が軽量のときは、縦720の大きさになります。 | The size of the stream and recording video. Larger looks sharper, but needs more of the PC and a higher bitrate. With the light picture quality, it is 720 lines high. |
 | `setup.rendering.frame-rate` | フレームレート | Frame rate |
 | `setup.rendering.frame-rate.help` | 1秒あたりのコマ数です。60 fpsにすると動きがなめらかになりますが、PCの負荷と、必要なビットレートが増えます。 | Pictures per second. 60 fps moves more smoothly, but needs more of the PC and a higher bitrate. |
 | `setup.rendering.frame-rate.30` | 30 fps | 30 fps |
 | `setup.rendering.frame-rate.60` | 60 fps | 60 fps |
+
+## 20. 背景のCard
+
+アバターの後ろの背景を選ぶ（Stage詳細設計7.5、利用者の要望、2026-12-30）。配信を見ながら変えられるよう、配信画面編集の右の列に置く（`stream-screen.md` 2章。利用者の要望、2026-12-30。最初はステージのページに置いた）。Stageがないときは出さない。文言は下書きで、利用者の校正を待つ。
+
+| 行 | 部品 | 内容 |
+|---|---|---|
+| 背景の種類 | Select「画像サンプル」「動画サンプル」「画像」「動画」「なし」（Help Hint） | 選ぶとすぐに配信の背景が変わる。まだファイルを選んでいない画像か動画を選ぶと、ファイルを選ぶ画面を開く。取り消すと、前の種類に戻る |
+| サンプル（画像） | Select「夜（標準）」「夕焼け」「パステル」（Help Hint） | 種類が画像サンプルのときだけ出す |
+| サンプル（動画） | Select「オーロラ」「星空」「光の粒」（Help Hint） | 種類が動画サンプルのときだけ出す |
+| 画像ファイル | 加えた画像のSelectと、Button（Secondary）「追加」「削除」（Help Hint） | 種類が画像のときだけ出す。Selectは加えた画像を、利用者が選んだときのファイル名で並べ（同じ名前は「(1)」「(2)」を付ける）、選ぶとすぐに表示する。1つもなければ「未選択」。「追加」はファイルを選ぶ画面を開き、選んだものを一覧に加えて表示する。「削除」は選んでいる画像の複製を消し、残りのいちばん新しいもの、なければ画像サンプルに戻す。元のファイルは残す（利用者の指示、2026-12-30） |
+| 動画ファイル | 同上 | 種類が動画のときだけ出す |
+| 問題 | Status Chip（Error：形のIconと文） | 表示できないとき（読めない、大きすぎる、保存できない）だけ出す。色だけで伝えない |
+
+- SelectとButtonは1行に置く。この行の操作部品は480pxまで使い、長いファイル名は数文字だけを次の行に回さず、末尾を「…」で省略する。配信画面編集の右の列では幅が足りないので、Selectの下にButtonを並べる（`BackdropCard.FileRowClass`、利用者の指摘、2026-12-30）。
+- ファイルの複製の間（動画は数秒かかることがある）は、種類、サンプル、加えたファイルのSelect、「追加」、「削除」を操作できなくする。
+- ファイルを選ぶ画面がないとき（テスト等）は、「追加」を無効にする。
+- 最初のデモの「標準」「動く背景」は、それぞれ画像サンプル、動画サンプルとして読む（Stage詳細設計6.3）。
+
+新しい文字列：
+
+| Key | 日本語 | 英語 |
+|---|---|---|
+| `setup.backdrop.title` | 背景 | Backdrop |
+| `setup.backdrop.kind` | 背景の種類 | Backdrop |
+| `setup.backdrop.kind.help` | アバターの後ろに表示するものです。サンプルはアプリに入っている背景です。「なし」では、暗い1色になります。画像と動画は、選んだファイルのコピーをプロジェクトに保存するので、元のファイルを移動しても表示されます。 | What is shown behind the avatar. Samples come with the app. With None it is one plain dark color. For a picture or a video, a copy of the chosen file is kept in the project, so it still shows after the original file is moved. |
+| `setup.backdrop.kind.image-sample` | 画像サンプル | Sample picture |
+| `setup.backdrop.kind.video-sample` | 動画サンプル | Sample video |
+| `setup.backdrop.kind.image` | 画像 | Picture |
+| `setup.backdrop.kind.video` | 動画 | Video |
+| `setup.backdrop.kind.none` | なし | None |
+| `setup.backdrop.image-sample` | サンプル | Sample |
+| `setup.backdrop.image-sample.help` | アプリに入っている背景の画像です。 | Backdrop pictures that come with the app. |
+| `setup.backdrop.image-sample.night` | 夜（標準） | Night (default) |
+| `setup.backdrop.image-sample.sunset` | 夕焼け | Sunset |
+| `setup.backdrop.image-sample.pastel` | パステル | Pastel |
+| `setup.backdrop.video-sample` | サンプル | Sample |
+| `setup.backdrop.video-sample.help` | PCの負荷が少ない、ゆっくり動く背景です。 | Slowly moving backdrops that put little load on the PC. |
+| `setup.backdrop.video-sample.aurora` | オーロラ | Aurora |
+| `setup.backdrop.video-sample.stars` | 星空 | Starry sky |
+| `setup.backdrop.video-sample.bokeh` | 光の粒 | Floating lights |
+| `setup.backdrop.image` | 画像ファイル | Picture file |
+| `setup.backdrop.image.help` | PNGまたはJPEGの画像です（64 MBまで）。画面からはみ出す部分は切り取られます。追加した画像は一覧に残るので、あとから選び直せます。「削除」で消えるのは選んでいる画像のプロジェクト内のコピーだけで、元のファイルは残ります。 | A PNG or JPEG picture, up to 64 MB. What does not fit the screen is cut off. Added pictures stay in the list to choose again. Remove deletes only the chosen picture's copy in the project; the original file stays. |
+| `setup.backdrop.video` | 動画ファイル | Video file |
+| `setup.backdrop.video.help` | MP4、WebM、MOVの動画です（2 GBまで）。音は出さずに繰り返し再生します。画面からはみ出す部分は切り取られます。追加した動画は一覧に残るので、あとから選び直せます。「削除」で消えるのは選んでいる動画のプロジェクト内のコピーだけで、元のファイルは残ります。 | An MP4, WebM, or MOV video, up to 2 GB. It plays over and over without sound. What does not fit the screen is cut off. Added videos stay in the list to choose again. Remove deletes only the chosen video's copy in the project; the original file stays. |
+| `setup.backdrop.choose` | 追加 | Add |
+| `setup.backdrop.remove` | 削除 | Remove |
+| `setup.backdrop.no-file` | 未選択 | None chosen |
+| `setup.backdrop.filter.image` | 画像 | Pictures |
+| `setup.backdrop.filter.video` | 動画 | Videos |
+| `setup.backdrop.problem.unreadable` | このファイルは表示できません。別のファイルを選んでください。 | This file cannot be shown. Choose another file. |
+| `setup.backdrop.problem.too-large` | ファイルが大きすぎます。画像は64 MB、動画は2 GBまでです。 | The file is too large. Pictures can be up to 64 MB, and videos up to 2 GB. |
+| `setup.backdrop.problem.storage` | ファイルを保存または読み込みできませんでした。もう一度選んでください。 | The file could not be saved or read. Choose it again. |

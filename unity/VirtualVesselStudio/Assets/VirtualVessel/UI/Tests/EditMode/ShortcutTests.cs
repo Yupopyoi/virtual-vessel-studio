@@ -7,7 +7,10 @@ using NUnit.Framework;
 using UnityEngine;
 using VirtualVessel.Audio.Clips;
 using VirtualVessel.Audio.Playback;
+using VirtualVessel.Core.State;
+using VirtualVessel.Core.Threading;
 using VirtualVessel.ProjectData.Records;
+using VirtualVessel.Stage;
 using VirtualVessel.UI.Shortcuts;
 
 namespace VirtualVessel.UI.Tests
@@ -136,6 +139,88 @@ namespace VirtualVessel.UI.Tests
             Assert.That(keys.Disposed, Is.True);
         }
 
+        [Test]
+        public void Groups_ShareTheKeys_AndEachHearsItsOwn()
+        {
+            var keys = new FakeKeys();
+            var groups = new ShortcutGroups(keys);
+            IGlobalShortcuts sounds = groups.Add();
+            IGlobalShortcuts scenes = groups.Add();
+            var heard = new List<string>();
+            sounds.Pressed += chord => heard.Add("sound " + chord);
+            scenes.Pressed += chord => heard.Add("scene " + chord);
+
+            sounds.Listen(Chords("Ctrl+1", "Ctrl+2"));
+            scenes.Listen(Chords("Ctrl+2", "Ctrl+3"));
+            Assert.That(keys.Listened.Select(chord => chord.ToString()), Is.EquivalentTo(new[] { "Ctrl+1", "Ctrl+2", "Ctrl+3" }));
+            keys.Press("Ctrl+1");
+            keys.Press("Ctrl+2");
+            Assert.That(heard, Is.EqualTo(new[] { "sound Ctrl+1", "sound Ctrl+2", "scene Ctrl+2" }));
+
+            scenes.Paused = true;
+            Assert.That((keys.Paused, sounds.Paused), Is.EqualTo((true, true)), "Keys being assigned do nothing anywhere.");
+            sounds.Dispose();
+            Assert.That(keys.Listened.Select(chord => chord.ToString()), Is.EquivalentTo(new[] { "Ctrl+2", "Ctrl+3" }));
+            Assert.That(keys.Disposed, Is.False, "The others still listen.");
+            groups.Dispose();
+            Assert.That(keys.Disposed, Is.True);
+        }
+
+        [Test]
+        public void SceneBindings_TakeTheFirstOfTwoWithTheSameKeys_AndNoneForASingleScene()
+        {
+            var scenes = new[] { new StageScene("a", "A", shortcut: "Ctrl+1"), new StageScene("b", "B", shortcut: "ctrl+1"), new StageScene("c", "C", shortcut: "Ctrl+3"), new StageScene("d", "D", shortcut: "not keys") };
+
+            IReadOnlyDictionary<KeyChord, string> bindings = SceneShortcuts.Bindings(scenes);
+
+            Assert.That(bindings.ToDictionary(pair => pair.Key.ToString(), pair => pair.Value), Is.EquivalentTo(new Dictionary<string, string> { ["Ctrl+1"] = "a", ["Ctrl+3"] = "c" }));
+            Assert.That(SceneShortcuts.Bindings(new[] { scenes[0] }), Is.Empty);
+            Assert.That(SceneShortcuts.IsTaken(scenes, "a", "Ctrl+3"), Is.True);
+            Assert.That(SceneShortcuts.IsTaken(scenes, "c", "Ctrl+3"), Is.False, "Its own.");
+            Assert.That(SceneShortcuts.IsTaken(scenes, "a", string.Empty), Is.False);
+        }
+
+        [Test]
+        public void APress_GoesToItsScene_OnTheMainThread_AndTheKeysFollowTheScenes()
+        {
+            var scenes = new FakeScenes(new StageScene("a", "A"), new StageScene("b", "B", shortcut: "Ctrl+2"));
+            var keys = new FakeKeys();
+            var main = new FakeDispatcher();
+            var shortcuts = new SceneShortcuts(() => scenes, keys, main, null);
+            shortcuts.InitializeAsync(CancellationToken.None).Wait();
+
+            keys.Press("Ctrl+2");
+            Assert.That(scenes.Used, Is.Empty, "The scenes are the main thread's.");
+            main.Run();
+            Assert.That(scenes.Used, Is.EqualTo(new[] { "b" }));
+
+            scenes.List.Value = new[] { new StageScene("a", "A", shortcut: "Ctrl+1"), new StageScene("b", "B") };
+            Assert.That(keys.Listened.Select(chord => chord.ToString()), Is.EqualTo(new[] { "Ctrl+1" }));
+
+            keys.Press("Ctrl+1");
+            shortcuts.ShutdownAsync(CancellationToken.None).Wait();
+            main.Run();
+            Assert.That(scenes.Used, Is.EqualTo(new[] { "b" }), "Nothing after shutdown.");
+            Assert.That(keys.Listened, Is.Empty);
+            shortcuts.Dispose();
+        }
+
+        [Test]
+        public void WithoutScenes_NothingIsListenedTo()
+        {
+            var keys = new FakeKeys();
+            using var shortcuts = new SceneShortcuts(() => null, keys, new FakeDispatcher(), null);
+
+            shortcuts.InitializeAsync(CancellationToken.None).Wait();
+
+            Assert.That(keys.Listened, Is.Empty);
+        }
+
+        private static KeyChord[] Chords(params string[] chords)
+        {
+            return chords.Select(chord => KeyChord.Parse(chord).Value).ToArray();
+        }
+
         private static bool WaitFor(Func<bool> condition)
         {
             DateTime until = DateTime.UtcNow.AddSeconds(3);
@@ -150,6 +235,73 @@ namespace VirtualVessel.UI.Tests
         private static AudioClipRecord Effect(string id, string shortcut)
         {
             return new AudioClipRecord(id, AudioClipKind.SoundEffect, id, new AudioClipSettings(0f, false, shortcut), new AudioClipFile(id, id, TimeSpan.FromSeconds(1), DateTimeOffset.UnixEpoch));
+        }
+
+        private sealed class FakeDispatcher : IMainThreadDispatcher
+        {
+            private readonly List<Action> _posted = new List<Action>();
+
+            public bool IsMainThread => false;
+
+            public void Post(Action action)
+            {
+                _posted.Add(action);
+            }
+
+            public void Run()
+            {
+                _posted.ForEach(action => action());
+                _posted.Clear();
+            }
+        }
+
+        private sealed class FakeScenes : IStageScenes
+        {
+            public FakeScenes(params StageScene[] scenes)
+            {
+                List = new ObservableValue<IReadOnlyList<StageScene>>(scenes);
+            }
+
+            public event Action Changing
+            {
+                add
+                {
+                }
+
+                remove
+                {
+                }
+            }
+
+            public ObservableValue<IReadOnlyList<StageScene>> List { get; }
+
+            public List<string> Used { get; } = new List<string>();
+
+            public IReadOnlyObservable<IReadOnlyList<StageScene>> Scenes => List;
+
+            public IReadOnlyObservable<string> Current { get; } = new ObservableValue<string>("a");
+
+            public IReadOnlyObservable<string> Target => Current;
+
+            public CrudResult Use(string id)
+            {
+                Used.Add(id);
+                return CrudResult.Success;
+            }
+
+            public CrudResult<StageScene> Add(string name) => throw new NotSupportedException();
+
+            public CrudResult Rename(string id, string name) => throw new NotSupportedException();
+
+            public CrudResult SetTransition(string id, string transition) => throw new NotSupportedException();
+
+            public CrudResult SetTransitionOfAll(string transition) => throw new NotSupportedException();
+
+            public CrudResult SetShortcut(string id, string shortcut) => throw new NotSupportedException();
+
+            public CrudResult Move(string id, int step) => throw new NotSupportedException();
+
+            public CrudResult Delete(string id) => throw new NotSupportedException();
         }
 
         private sealed class FakeKeys : IGlobalShortcuts

@@ -12,6 +12,7 @@ using VirtualVessel.Core.State;
 using VirtualVessel.Stage;
 using VirtualVessel.UI.Controls;
 using VirtualVessel.UI.Frames;
+using VirtualVessel.UI.Icons;
 using VirtualVessel.UI.Localization;
 
 namespace VirtualVessel.UI.Tests
@@ -36,7 +37,7 @@ namespace VirtualVessel.UI.Tests
             var localizer = new Localizer(
                 new[]
                 {
-                    new StringTable(new LocaleInfo("ja", "ja", null), new Dictionary<string, string> { { "frame.locked", "ロック中" }, { "frame.hidden", "非表示" } }),
+                    new StringTable(new LocaleInfo("ja", "ja", null), new Dictionary<string, string> { { "frame.locked", "ロック中" }, { "frame.hidden", "非表示" }, { "frame.no-video", "映像なし" } }),
                 },
                 "ja",
                 null);
@@ -109,6 +110,29 @@ namespace VirtualVessel.UI.Tests
             Pointer(EventType.MouseDrag, corner + new Vector2(64, 0), EventModifiers.Shift);
             Assert.That(_canvas.Frames[0].Shown.Placement.Height, Is.EqualTo(0.4).Within(1e-6), "Shift frees the aspect ratio.");
             Pointer(EventType.MouseUp, corner + new Vector2(64, 0), EventModifiers.Shift);
+            yield return null;
+        }
+
+        [UnityTest]
+        public IEnumerator ASide_OfWhatTakesAnyShape_MovesAlone_AndACornerKeepsTheShape()
+        {
+            var telop = new FakeSource("telop", new NormalizedRect(0.1, 0.1, 0.4, 0.4)) { KeepsShape = false };
+            _canvas.SetSources(new[] { telop });
+            _canvas.Select(telop);
+            yield return null;
+
+            Vector2 side = At(0.5, 0.3);
+            Pointer(EventType.MouseDown, side);
+            Pointer(EventType.MouseDrag, side + new Vector2(64, 0));
+            AssertRect(_canvas.Frames[0].Shown.Placement, 0.1, 0.1, 0.5, 0.4);
+            Pointer(EventType.MouseUp, side + new Vector2(64, 0));
+            yield return null;
+
+            Vector2 corner = At(0.6, 0.5);
+            Pointer(EventType.MouseDown, corner);
+            Pointer(EventType.MouseDrag, corner + new Vector2(64, 0));
+            AssertRect(_canvas.Frames[0].Shown.Placement, 0.1, 0.1, 0.6, 0.48);
+            Pointer(EventType.MouseUp, corner + new Vector2(64, 0));
             yield return null;
         }
 
@@ -590,7 +614,7 @@ namespace VirtualVessel.UI.Tests
 
             Assert.That(RowNames(list), Is.EqualTo(new[] { "front", "middle", "back" }), "Top is the front.");
             Assert.That(RowState(list, 1), Is.EqualTo("ロック中"));
-            Assert.That(RowState(list, 2), Is.EqualTo("非表示"));
+            Assert.That(RowState(list, 2), Is.EqualTo("映像なし"));
 
             ClickRow(list.Rows[0]);
             Assert.That(_canvas.Selected, Is.SameAs(front), "Clicking a row selects its video.");
@@ -601,6 +625,78 @@ namespace VirtualVessel.UI.Tests
 
             front.Name.Value = "Game";
             Assert.That(RowNames(list)[0], Is.EqualTo("Game"), "Names follow Stage.");
+        }
+
+        [UnityTest]
+        public IEnumerator LayerList_LeavesOutWhatIsNotInUse_UntilItIs()
+        {
+            FakeSource At(string id, int order) => new FakeSource(id, new FrameLayout(new NormalizedRect(0, 0, 0.3, 0.3), NormalizedRect.Full, order: order));
+            FakeSource back = At("back", 0);
+            FakeSource stopped = At("stopped", 1);
+            FakeSource front = At("front", 2);
+            stopped.Used.Value = false;
+            stopped.Shown.Value = false;
+            _canvas.SetSources(new[] { back, stopped, front });
+            var list = new LayerList(_canvas);
+            _streamArea.parent.Add(list);
+            yield return null;
+            Assert.That(RowNames(list), Is.EqualTo(new[] { "front", "back" }));
+
+            _canvas.MoveInStack(back, 0);
+            Assert.That(RowNames(list), Is.EqualTo(new[] { "back", "front" }));
+            Assert.That(stopped.Commits, Is.Empty, "It stays where it was.");
+
+            stopped.Used.Value = true;
+            Assert.That(RowNames(list), Is.EqualTo(new[] { "back", "stopped", "front" }), "Listed when its capture starts, even before a video comes.");
+            Assert.That(RowState(list, 1), Is.EqualTo("映像なし"));
+
+            stopped.Used.Value = false;
+            Assert.That(RowNames(list), Is.EqualTo(new[] { "back", "front" }));
+        }
+
+        [UnityTest]
+        public IEnumerator LayerList_TheEye_HidesAndShows_AsUndoableSteps_EvenWhenLocked()
+        {
+            var game = new FakeSource("game", new FrameLayout(new NormalizedRect(0.1, 0.1, 0.3, 0.3), NormalizedRect.Full, locked: true));
+            _canvas.SetSources(new[] { game });
+            var list = new LayerList(_canvas);
+            _streamArea.parent.Add(list);
+            yield return null;
+            _canvas.Select(game);
+            var eye = list.Rows[0].Q<IconButton>(className: LayerList.EyeClass);
+            FrameLayout before = game.Layout.Value;
+
+            eye.Focus();
+            Submit(eye);
+            yield return null;
+            Assert.That(game.Layout.Value, Is.EqualTo(before.WithHidden(true)), "Only hidden; its place is kept.");
+            Assert.That(RowState(list, 0), Is.EqualTo("非表示"));
+            Assert.That(eye.IconName, Is.EqualTo(IconName.EyeOff));
+            Assert.That(_canvas.Selected, Is.Null);
+            Assert.That(eye.focusController.focusedElement, Is.SameAs(eye), "The focus stays, so the same key shows it again.");
+
+            Submit(eye);
+            Assert.That(game.Layout.Value, Is.EqualTo(before));
+            Assert.That(eye.IconName, Is.EqualTo(IconName.Eye));
+
+            _canvas.Undo();
+            Assert.That(game.Layout.Value.Hidden, Is.True);
+            _canvas.Undo();
+            Assert.That(game.Layout.Value, Is.EqualTo(before));
+            Assert.That(_canvas.Selected, Is.SameAs(game), "Undo selects what it brought back.");
+
+            _canvas.EndEditing();
+            Assert.That(_canvas.History.CanUndo, Is.False, "Forgotten once the editor is left.");
+            Assert.That(_canvas.History.CanRedo, Is.False);
+        }
+
+        private static void Submit(VisualElement element)
+        {
+            using (NavigationSubmitEvent evt = NavigationSubmitEvent.GetPooled())
+            {
+                evt.target = element;
+                element.SendEvent(evt);
+            }
         }
 
         [UnityTest]
@@ -703,15 +799,40 @@ namespace VirtualVessel.UI.Tests
             return list.Rows[index].Q<Label>(className: LayerList.UssClass + "__state").text;
         }
 
+        [UnityTest]
+        public IEnumerator LayerList_RightClick_OpensTheVideosMenu_AsOnThePreview()
+        {
+            var game = new FakeSource("game", new FrameLayout(new NormalizedRect(0.1, 0.1, 0.4, 0.4), NormalizedRect.Full, order: 1));
+            var hidden = new FakeSource("hidden", new FrameLayout(new NormalizedRect(0.1, 0.1, 0.4, 0.4), NormalizedRect.Full, order: 0).WithHidden(true));
+            hidden.Shown.Value = false;
+            _canvas.SetSources(new[] { game, hidden });
+            var list = new LayerList(_canvas);
+            _streamArea.parent.Add(list);
+            yield return null;
+
+            RowPointer(list.Rows[1], EventType.MouseDown, list.Rows[1].worldBound.center, button: 1);
+            Assert.That(_canvas.Menu, Is.Null, "A hidden video has nothing to change on the preview.");
+
+            RowPointer(list.Rows[0], EventType.MouseDown, list.Rows[0].worldBound.center, button: 1);
+            yield return null;
+            Assert.That(_canvas.Selected, Is.SameAs(game));
+            Assert.That(_canvas.Menu, Is.Not.Null);
+            Assert.That(_canvas.Menu.IsOpen, Is.True);
+
+            RowPointer(list.Rows[0], EventType.MouseUp, list.Rows[0].worldBound.center, button: 1);
+            Assert.That(_canvas.Menu.IsOpen, Is.True, "Letting go of the button leaves it open.");
+            _canvas.Menu.Close();
+        }
+
         private static void ClickRow(VisualElement row)
         {
             RowPointer(row, EventType.MouseDown, row.worldBound.center);
             RowPointer(row, EventType.MouseUp, row.worldBound.center);
         }
 
-        private static void RowPointer(VisualElement row, EventType type, Vector2 position)
+        private static void RowPointer(VisualElement row, EventType type, Vector2 position, int button = 0)
         {
-            var system = new Event { type = type, mousePosition = position, button = 0, clickCount = 1 };
+            var system = new Event { type = type, mousePosition = position, button = button, clickCount = 1 };
             EventBase evt = type switch
             {
                 EventType.MouseDown => PointerDownEvent.GetPooled(system),
@@ -823,11 +944,15 @@ namespace VirtualVessel.UI.Tests
 
             public ObservableValue<bool> Shown { get; } = new ObservableValue<bool>(true);
 
+            public ObservableValue<bool> Used { get; } = new ObservableValue<bool>(true);
+
             public string NameKey => null;
 
             public IReadOnlyObservable<string> DisplayName => Name;
 
             public IReadOnlyObservable<bool> Visible => Shown;
+
+            public IReadOnlyObservable<bool> InUse => Used;
 
             public double SourceAspect => 16.0 / 9.0;
 
@@ -840,6 +965,8 @@ namespace VirtualVessel.UI.Tests
             public List<FrameLayout> Commits { get; } = new List<FrameLayout>();
 
             public bool Reject { get; set; }
+
+            public bool KeepsShape { get; set; } = true;
 
             public bool Capturing { get; set; }
 
@@ -869,6 +996,7 @@ namespace VirtualVessel.UI.Tests
                 }
 
                 _layout.Value = layout;
+                Shown.Value = !layout.Hidden;
                 return Task.CompletedTask;
             }
         }

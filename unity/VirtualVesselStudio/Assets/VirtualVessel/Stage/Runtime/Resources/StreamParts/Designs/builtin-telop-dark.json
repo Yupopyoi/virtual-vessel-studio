@@ -1,0 +1,38 @@
+{
+  "schemaVersion": 1,
+  "kind": "telop",
+  "width": 1200,
+  "height": 120,
+  "root": {
+    "type": "box",
+    "direction": "row",
+    "align": "center",
+    "justify": "start",
+    "gap": 24,
+    "paddingX": 28,
+    "paddingY": 12,
+    "background": "#14121CCC",
+    "radius": 18,
+    "children": [
+      {
+        "type": "line",
+        "direction": "column",
+        "length": 64,
+        "thickness": 6,
+        "color": "#D92D3A",
+        "colorRole": "accent"
+      },
+      {
+        "type": "text",
+        "content": "{text}",
+        "size": 46,
+        "color": "#FFFFFF",
+        "bold": true,
+        "grow": true,
+        "fit": true,
+        "colorRole": "text"
+      }
+    ],
+    "colorRole": "background"
+  }
+}

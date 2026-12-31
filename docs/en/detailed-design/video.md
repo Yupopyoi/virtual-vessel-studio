@@ -108,6 +108,7 @@ public interface IStreamOutput
 public interface IAvatarCamera
 {
     void SetFraming(AvatarFraming? framing);      // how the avatar is shot (7.6); null follows the Main Camera
+    void SetShown(bool shown);                    // whether the avatar is drawn on the stream video (Stage detailed design 7.6); drawn by default
 }
 
 public interface IStreamScreenLayer
@@ -116,6 +117,7 @@ public interface IStreamScreenLayer
     // screen. A smaller z is drawn in front.
     Transform Root { get; }
     int Layer { get; }                            // The Unity layer to set on the children's GameObjects
+    void SetAvatarDepth(float? z);                // Where the avatar stands: children with a smaller z are in front of it, the others behind. Null: all behind (the default)
 }
 
 public readonly struct VideoSize
@@ -125,8 +127,8 @@ public readonly struct VideoSize
 }
 ```
 
-- What is placed under `IStreamScreenLayer.Root` is drawn only by the Screen Camera. Its `layer` must be `Layer`.
-- The flat video layer is drawn above the stage and below the avatar (7.2).
+- What is placed under `IStreamScreenLayer.Root` is drawn only by the two Screen Cameras. Its `layer` must be `Layer`.
+- The flat video layer is drawn above the stage, split into what is behind the avatar and what is in front of it (7.2).
 - Avatar sets `AvatarLayer` on every part of an avatar, so only the Avatar Camera draws it. The composition passes it to Avatar (Avatar detailed design 3).
 - The stage view reads `Camera` to draw the stream camera's marker (Stage detailed design 7.4.6). It only reads it: it is not a way to move the Main Camera. It does not include where the Avatar Camera shoots from with an avatar frame (7.6).
 
@@ -195,11 +197,14 @@ The layers are drawn with the Universal Render Pipeline's camera stack.
 | Order | Camera | Kind | Draws | Clears |
 |---|---|---|---|---|
 | 1 | Main Camera | Base, perspective | The stage (everything except the two layers below) | Background color |
-| 2 | Screen Camera | Overlay, orthographic | The flat video layer (`StreamScreens`) | Nothing |
+| 2 | Screen Camera | Overlay, orthographic | What is behind the avatar on the flat video layer (`StreamScreens`) | Nothing |
 | 3 | Avatar Camera | Overlay, same position and field of view as the Main Camera; with an avatar frame, its framing (7.6) | The avatar layer (`Avatar`) | Depth only |
+| 4 | Front Screen Camera | Overlay, orthographic; runs only while a video is in front of the avatar | What is in front of the avatar on the flat video layer | Depth only |
 
-- Flat videos go behind the avatar (the user's decision, 2026-10-17). The order is kept as a table so that choosing front or back per video can be added later.
-- The Screen Camera is not a child of the Main Camera. It sits at the origin with an orthographic projection and draws only the stream screen, so flat videos stay put when the Main Camera moves.
+- The avatar is one entry in the stacking order of the flat videos (the user's report, 2026-12-30: it was the only one in the list that could not be moved). Until then every flat video went behind it (the user's decision, 2026-10-17).
+- The two Screen Cameras see the same layer and split only the distances they draw: one from the avatar's depth on, the other up to it (`ScreenLayerMath.Split`, a pure function). A video changes sides by its depth (z) alone, and one Unity layer is enough.
+- While no video is in front of the avatar, the Front Screen Camera is off. URP leaves a disabled overlay camera out of the stack, so as much is drawn as before.
+- The two Screen Cameras are not children of the Main Camera. They sit at the origin with an orthographic projection and draw only the stream screen, so flat videos stay put when the Main Camera moves.
 - The Unity layers `StreamScreens` and `Avatar` are added to the project settings. The Main Camera draws neither.
 - The Avatar Camera is a child of the Main Camera, so the avatar is seen from the stage camera. It copies the Main Camera's field of view and clip planes every frame. URP overlay cameras clear depth by default (the setting is read-only from code), so the stage's depth never hides the avatar.
 - With the Main Camera drawing into the Stream Render Target, no camera would draw the application window, and the UI drawn on top of the window would not show. A Window Camera that draws nothing and only clears (no layers, cleared to black) keeps it drawn.
@@ -237,7 +242,7 @@ The layers are drawn with the Universal Render Pipeline's camera stack.
 
 1. `ApplicationBootstrap` passes the persistent scene's Main Camera to the composition.
 2. `VideoService.InitializeAsync` creates the Stream Render Target and sets it as the Main Camera's `targetTexture`. It removes `StreamScreens` from the layers the Main Camera draws and clears with the background color.
-3. It creates the Screen Camera and adds it to the Main Camera's camera stack.
+3. It creates the two Screen Cameras and the Avatar Camera and adds them to the Main Camera's camera stack.
 4. `StageService` (Stage detailed design) places flat videos under `IStreamScreenLayer.Root`.
 5. The UI's `StreamPreview` shows `StreamPreviewSource.Video`. It is the same texture that is streamed, so what is seen is what goes out.
 

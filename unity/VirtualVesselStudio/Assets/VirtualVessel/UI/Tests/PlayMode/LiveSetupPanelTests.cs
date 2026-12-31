@@ -8,14 +8,17 @@ using UnityEngine;
 using UnityEngine.TestTools;
 using UnityEngine.UIElements;
 using VirtualVessel.Capture;
+using VirtualVessel.Core.Geometry;
 using VirtualVessel.Core.State;
 using VirtualVessel.Core.Time;
 using VirtualVessel.Diagnostics.Performance;
 using VirtualVessel.Stage;
+using VirtualVessel.Streaming;
 using VirtualVessel.Tracking;
 using VirtualVessel.Tracking.Recording;
 using VirtualVessel.UI.Controls;
 using VirtualVessel.UI.Credits;
+using VirtualVessel.UI.Frames;
 using VirtualVessel.UI.Preview;
 using VirtualVessel.UI.Screens;
 using Object = UnityEngine.Object;
@@ -81,7 +84,7 @@ namespace VirtualVessel.UI.Tests
             var screen = (SetupScreen)_root.Shell.Host.GetScreen("setup");
             CaptureSourceCard capture = screen.Q<CaptureSourceCard>();
             Assert.That(screen.Tabs.value, Is.EqualTo(SetupScreen.QuickPage), "The quick settings first (user's request, 2026-12-26).");
-            Assert.That(screen.Q<QuickSettingsCard>().parent.resolvedStyle.display, Is.EqualTo(DisplayStyle.Flex));
+            Assert.That(screen.PageAt(SetupScreen.QuickPage).resolvedStyle.display, Is.EqualTo(DisplayStyle.Flex));
             Assert.That(capture.parent.resolvedStyle.display, Is.EqualTo(DisplayStyle.None));
 
             screen.Tabs.value = SetupScreen.VideoPage;
@@ -99,16 +102,19 @@ namespace VirtualVessel.UI.Tests
             screen.Tabs.value = SetupScreen.AvatarPage;
             yield return null;
             Assert.That(capture.parent.resolvedStyle.display, Is.EqualTo(DisplayStyle.None));
-            Assert.That(screen.Q<TrackingCard>().parent.resolvedStyle.display, Is.EqualTo(DisplayStyle.Flex));
-            Assert.That(_root.Settings.LastSetupPage, Is.EqualTo("avatar"));
+            Assert.That(_root.Settings.LastSetupPage, Is.EqualTo("avatar-registration"), "Registering first: an avatar is registered before it is set.");
 
             // The avatar page's own tabs, one at a time too; the open one is remembered.
             Assert.That(screen.AvatarTabs.resolvedStyle.display, Is.EqualTo(DisplayStyle.Flex));
-            screen.AvatarTabs.value = SetupScreen.MotionsTab;
+            screen.AvatarTabs.value = SetupScreen.AvatarInUseTab;
             yield return null;
-            Assert.That(screen.AvatarTabAt(SetupScreen.AvatarInUseTab).resolvedStyle.display, Is.EqualTo(DisplayStyle.None), "The avatar in use is on its own tab.");
-            Assert.That(screen.AvatarTabAt(SetupScreen.MotionsTab).resolvedStyle.display, Is.EqualTo(DisplayStyle.Flex));
-            Assert.That(_root.Settings.LastSetupPage, Is.EqualTo("motions"));
+            Assert.That(screen.Q<TrackingCard>().parent.resolvedStyle.display, Is.EqualTo(DisplayStyle.Flex));
+            Assert.That(_root.Settings.LastSetupPage, Is.EqualTo("avatar"));
+            screen.AvatarTabs.value = SetupScreen.MascotTab;
+            yield return null;
+            Assert.That(screen.AvatarTabAt(SetupScreen.AvatarInUseTab).resolvedStyle.display, Is.EqualTo(DisplayStyle.None), "The avatar's settings are on their own tab.");
+            Assert.That(screen.AvatarTabAt(SetupScreen.MascotTab).resolvedStyle.display, Is.EqualTo(DisplayStyle.Flex));
+            Assert.That(_root.Settings.LastSetupPage, Is.EqualTo("mascot"));
             screen.AvatarTabs.value = SetupScreen.AvatarRegistrationTab;
             yield return null;
             Assert.That(_root.Settings.LastSetupPage, Is.EqualTo("avatar-registration"));
@@ -127,10 +133,7 @@ namespace VirtualVessel.UI.Tests
             yield return null;
             var screen = (SetupScreen)_root.Shell.Host.GetScreen("setup");
 
-            // The tracking camera's search is the one row whose help is not written yet.
-            List<SettingRow> rows = screen.Query<SettingRow>().ToList()
-                .Where(row => !(row.NameKey == CaptureStrings.Refresh && row.GetFirstAncestorOfType<TrackingCard>() != null))
-                .ToList();
+            List<SettingRow> rows = screen.Query<SettingRow>().ToList();
             Assert.That(rows.Count, Is.GreaterThan(10));
             Assert.That(rows.Where(row => string.IsNullOrEmpty(row.HelpKey)).Select(row => row.NameKey), Is.Empty);
             Assert.That(rows.Where(row => !string.IsNullOrEmpty(row.DescriptionKey)).Select(row => row.NameKey), Is.Empty, "Only notes for a situation go under a row.");
@@ -210,13 +213,15 @@ namespace VirtualVessel.UI.Tests
             Assert.That(SetupScreen.AvatarTabOf("avatar"), Is.EqualTo(SetupScreen.AvatarInUseTab));
             Assert.That(SetupScreen.PageOf("avatar-registration"), Is.EqualTo(SetupScreen.AvatarPage));
             Assert.That(SetupScreen.AvatarTabOf("avatar-registration"), Is.EqualTo(SetupScreen.AvatarRegistrationTab));
-            Assert.That(SetupScreen.PageOf("motions"), Is.EqualTo(SetupScreen.AvatarPage), "Saved when the motions had a page of their own.");
-            Assert.That(SetupScreen.AvatarTabOf("motions"), Is.EqualTo(SetupScreen.MotionsTab));
+            Assert.That(SetupScreen.PageOf("motions"), Is.EqualTo(SetupScreen.AvatarPage), "Saved when the motions had a tab of their own.");
+            Assert.That(SetupScreen.AvatarTabOf("motions"), Is.EqualTo(SetupScreen.MascotTab), "They are with the mascot now.");
             Assert.That(SetupScreen.PageOf("mascot"), Is.EqualTo(SetupScreen.AvatarPage));
             Assert.That(SetupScreen.AvatarTabOf("mascot"), Is.EqualTo(SetupScreen.MascotTab));
-            Assert.That(SetupScreen.AvatarTabOf("output"), Is.EqualTo(SetupScreen.AvatarInUseTab), "Another page opens the avatar page at its first tab.");
-            Assert.That(SetupScreen.IdOf(SetupScreen.AvatarPage, SetupScreen.MotionsTab), Is.EqualTo("motions"));
-            Assert.That(SetupScreen.IdOf(SetupScreen.AppPage, SetupScreen.MotionsTab), Is.EqualTo("app"), "Only the avatar page saves its tab.");
+            Assert.That(SetupScreen.AvatarTabOf("output"), Is.EqualTo(SetupScreen.AvatarRegistrationTab), "Another page opens the avatar page at its first tab.");
+            Assert.That(SetupScreen.IdOf(SetupScreen.AvatarPage, SetupScreen.MascotTab), Is.EqualTo("mascot"));
+            Assert.That(SetupScreen.IdOf(SetupScreen.AppPage, SetupScreen.MascotTab), Is.EqualTo("app"), "Only the avatar page saves its tab.");
+            Assert.That(SetupScreen.PageOf("stage"), Is.EqualTo(SetupScreen.StagePage));
+            Assert.That(SetupScreen.PageOf("app"), Is.EqualTo(SetupScreen.AppPage), "Saved before the stage page came, still the same page.");
         }
 
         [UnityTest]
@@ -259,10 +264,18 @@ namespace VirtualVessel.UI.Tests
             _root.Shell.Open("setup");
             yield return null;
             TrackingCard card = _root.Content.Q<TrackingCard>();
-            Assert.That(card.Range.value, Is.EqualTo(0), "The upper body.");
-            Assert.That(card.Range.IsItemEnabled(1), Is.False, "Full body is coming soon and cannot be chosen.");
+            Assert.That(card.Range.value, Is.EqualTo(1), "The upper body.");
+            Assert.That(card.Range.IsItemEnabled(2), Is.False, "Full body is coming soon and cannot be chosen.");
             Assert.That(new[] { card.FaceToggle.value, card.BodyToggle.value, card.HandsToggle.value }, Has.All.True);
             Assert.That(card.Model.value, Is.EqualTo((int)PoseModel.Full));
+
+            card.Range.value = 0;
+            Assert.That(_tracking.Options.Value.BodyRange, Is.EqualTo(BodyRange.FaceAndTorso));
+            Assert.That((card.HandsToggle.enabledSelf, card.HandsToggle.value), Is.EqualTo((false, false)), "No hands without the arms.");
+            card.FaceToggle.value = false;
+            card.FaceToggle.value = true;
+            card.Range.value = 1;
+            Assert.That((card.HandsToggle.enabledSelf, card.HandsToggle.value), Is.EqualTo((true, true)), "Their choice was kept.");
 
             card.HandsToggle.value = false;
             Assert.That(_tracking.Options.Value.Regions, Is.EqualTo(TrackingRegions.Face | TrackingRegions.Body));
@@ -416,7 +429,7 @@ namespace VirtualVessel.UI.Tests
         }
 
         [UnityTest]
-        public IEnumerator Live_ShowsThePreview_AndTheLayers()
+        public IEnumerator Live_ShowsThePreview_AndLeavesTheStackingToTheEditor()
         {
             _root.Shell.Open("live");
             yield return null;
@@ -425,7 +438,112 @@ namespace VirtualVessel.UI.Tests
             var live = _root.Content.Q<LiveScreen>();
             Assert.That(live, Is.Not.Null);
             Assert.That(live.Preview.worldBound.height, Is.EqualTo(live.Preview.worldBound.width * 9f / 16f).Within(1f), "The preview takes the stream's shape.");
-            Assert.That(live.Layers, Is.Not.Null);
+            Assert.That(live.Q<LayerList>(), Is.Null, "It is on the stream screen editor (the user's decision, 2026-12-31).");
+        }
+
+        [UnityTest]
+        public IEnumerator Live_ThePanel_OpensAndCloses_AndThePreviewTakesTheRoom()
+        {
+            Object.Destroy(_host);
+            var screens = new ScreenServices
+            {
+                StreamPreview = new BlankPreview(), FrameSources = new[] { new PlacedSource() }, Scenes = FakeStageScenes.Samples(),
+                Streaming = new StreamPanelTests.FakeStreaming(), Recording = new RecordPanelTests.FakeRecording(),
+            };
+            BuildRoot(screens);
+            var window = new RenderTexture(1536, 900, 24);
+            _root.Panel.scaleMode = PanelScaleMode.ConstantPixelSize;
+            _root.Panel.scale = 1f;
+            _root.Panel.targetTexture = window;
+            _root.Shell.Open("live");
+            yield return null;
+            yield return null;
+
+            var live = _root.Content.Q<LiveScreen>();
+            Assert.That(live.PanelOpen, Is.True, "At first, so that it is found.");
+            Assert.That(live.Stream.StartButton.worldBound.center.y, Is.EqualTo(live.Record.StartButton.worldBound.center.y).Within(2f));
+            Assert.That(live.Stream.StartButton.worldBound.xMax, Is.LessThan(live.Record.StartButton.worldBound.xMin));
+            Assert.That(live.Preview.worldBound.xMax, Is.LessThanOrEqualTo(live.PanelTab.worldBound.xMin));
+            Assert.That(live.LockButton.worldBound.xMin, Is.GreaterThan(live.PanelTab.worldBound.xMax));
+            float beside = live.Preview.worldBound.width;
+
+            // Shown only with a video, which this preview has none of.
+            live.Preview.Info.style.display = DisplayStyle.Flex;
+            yield return null;
+            Rect numbers = live.Preview.Info.worldBound;
+            Assert.That(numbers.yMin, Is.GreaterThanOrEqualTo(live.Record.StartButton.worldBound.yMax));
+            screens.Recording.Start();
+            ((StreamPanelTests.FakeStreaming)screens.Streaming).SetState(StreamingState.Live);
+            yield return null;
+            yield return null;
+            Assert.That(live.Record.Chip.worldBound.width, Is.GreaterThan(0f));
+            Assert.That(live.Preview.Info.worldBound.position, Is.EqualTo(numbers.position), "Recording or streaming does not move the numbers (the user's report, 2026-12-31).");
+
+            Submit(live.PanelTab);
+            yield return null;
+            yield return null;
+            Assert.That(live.PanelOpen, Is.False);
+            Assert.That(live.Preview.worldBound.width, Is.GreaterThan(beside + 300f));
+            Assert.That(live.Record.Chip.worldBound.width, Is.GreaterThan(0f), "Still in sight.");
+            _root.Panel.targetTexture = null;
+            Object.Destroy(window);
+
+            Object.Destroy(_host);
+            _root.Settings.FlushAsync().Wait();
+            BuildRoot(screens);
+            _root.Shell.Open("live");
+            yield return null;
+            Assert.That(_root.Content.Q<LiveScreen>().PanelOpen, Is.False, "Kept for the next start.");
+        }
+
+        [UnityTest]
+        public IEnumerator Live_LockAll_StopsEditsThere_KeepsEachLock_AndIsRemembered()
+        {
+            Object.Destroy(_host);
+            var game = new PlacedSource();
+            var screens = new ScreenServices { StreamPreview = new BlankPreview(), FrameSources = new[] { game } };
+            BuildRoot(screens);
+            _root.Shell.Open("live");
+            yield return null;
+            yield return null;
+
+            var live = _root.Content.Q<LiveScreen>();
+            FrameLayout before = game.Layout.Value;
+            live.Canvas.Select(game);
+            Submit(live.LockButton);
+            Assert.That(live.PlacementLocked, Is.True);
+            Assert.That(live.Canvas.Selected, Is.Null, "Locking lets go of what was selected.");
+
+            Vector2 point = live.Canvas.worldBound.center;
+            PointerAt(live.Canvas, point, EventType.MouseDown);
+            Assert.That(live.Canvas.Selected, Is.Null);
+            live.Canvas.Run(FrameAction.Center);
+            live.Canvas.MoveInStack(game, 0);
+            Assert.That(game.Layout.Value, Is.EqualTo(before));
+            Assert.That(before.Locked, Is.False, "The video's own lock is not touched.");
+
+            live.Canvas.SetHidden(game, true);
+            Assert.That(live.Canvas.Frames[0].Shown.Hidden, Is.True, "Showing and hiding still work.");
+            live.Canvas.Undo();
+            Assert.That(live.Canvas.Frames[0].Shown.Hidden, Is.True, "Ctrl+Z does not move anything while locked.");
+            live.Canvas.SetHidden(game, false);
+
+            _root.Shell.Open("stream-screen");
+            yield return null;
+            var editor = _root.Content.Q<StreamScreenEditor>();
+            editor.Placement.Canvas.Select(game);
+            Assert.That(editor.Placement.Canvas.Selected, Is.SameAs(game), "The stream screen editor still edits.");
+
+            Object.Destroy(_host);
+            _root.Settings.FlushAsync().Wait();
+            BuildRoot(screens);
+            _root.Shell.Open("live");
+            yield return null;
+            live = _root.Content.Q<LiveScreen>();
+            Assert.That(live.PlacementLocked, Is.True, "Kept for the next start.");
+            Submit(live.LockButton);
+            live.Canvas.Select(game);
+            Assert.That(live.Canvas.Selected, Is.SameAs(game));
         }
 
         [UnityTest]
@@ -433,11 +551,7 @@ namespace VirtualVessel.UI.Tests
         {
             Object.Destroy(_host);
             var game = new PlacedSource();
-            _host = new GameObject(nameof(LiveSetupPanelTests));
-            _host.AddComponent<UIDocument>();
-            _root = _host.AddComponent<UiRoot>();
-            _root.SetAssets(UnityEditor.AssetDatabase.LoadAssetAtPath<UiAssets>("Assets/VirtualVessel/UI/UiAssets.asset"));
-            _root.Build(new UiRootContext(_directory, new StopwatchMonotonicClock(), new UtcSystemClock(), null, null, false, screens: new ScreenServices { StreamPreview = new BlankPreview(), FrameSources = new[] { game } }));
+            BuildRoot(new ScreenServices { StreamPreview = new BlankPreview(), FrameSources = new[] { game } });
             yield return null;
             _root.Shell.Open("live");
             yield return null;
@@ -461,6 +575,102 @@ namespace VirtualVessel.UI.Tests
         }
 
         [UnityTest]
+        public IEnumerator StreamScreen_EditsTheLiveScreensPlacements_AndEachForgetsItsUndoWhenLeft()
+        {
+            Object.Destroy(_host);
+            var game = new PlacedSource();
+            BuildRoot(new ScreenServices { StreamPreview = new BlankPreview(), FrameSources = new[] { game } });
+            yield return null;
+            _root.Shell.Open("live");
+            yield return null;
+            var live = _root.Content.Q<LiveScreen>();
+            live.Canvas.Select(game);
+            live.Canvas.Run(FrameAction.ToggleLock);
+            live.Canvas.Run(FrameAction.ToggleLock);
+            Assert.That(live.Canvas.History.CanUndo, Is.True);
+
+            _root.Shell.Open("stream-screen");
+            yield return null;
+            yield return null;
+            Assert.That(live.Canvas.History.CanUndo, Is.False, "An undo there would take back what is edited here.");
+
+            var editor = (StreamScreenEditor)_root.Shell.Host.GetScreen("stream-screen");
+            StreamPreview preview = editor.Placement.Preview;
+            Assert.That(preview.worldBound.width, Is.EqualTo(preview.parent.worldBound.width).Within(1f), "As wide as its column.");
+            Assert.That(preview.worldBound.height, Is.EqualTo(preview.worldBound.width * 9f / 16f).Within(1f));
+            Assert.That(editor.UndoButton.enabledSelf, Is.False);
+            Assert.That(preview.Info.worldBound.yMin, Is.GreaterThanOrEqualTo(preview.worldBound.yMax), "The numbers are under the video, not over it.");
+
+            FrameCanvas canvas = editor.Placement.Canvas;
+            canvas.Select(game);
+            canvas.Run(FrameAction.ToggleFlip);
+            Assert.That(live.Canvas.Frames[0].Shown.FlipHorizontal, Is.True, "The same placement on both screens.");
+            Assert.That(editor.UndoButton.enabledSelf, Is.True);
+            Submit(editor.UndoButton);
+            Assert.That(game.Layout.Value.FlipHorizontal, Is.False);
+            Assert.That(editor.RedoButton.enabledSelf, Is.True);
+            Submit(editor.RedoButton);
+            Assert.That(game.Layout.Value.FlipHorizontal, Is.True);
+
+            VisualElement side = editor.Q(className: StreamScreenEditor.SideClass);
+            foreach (float width in new[] { StreamScreenEditor.StackedWidth + 1f, StreamScreenEditor.StackedWidth - 1f, StreamScreenEditor.StackedWidth + 1f })
+            {
+                editor.style.width = width;
+                yield return null;
+                yield return null;
+                bool stacked = width < StreamScreenEditor.StackedWidth;
+                Assert.That(side.worldBound.y >= preview.parent.worldBound.yMax, Is.EqualTo(stacked), $"At {width}, the column is under the preview only when both do not fit.");
+                Assert.That(side.worldBound.xMax, Is.EqualTo(editor.worldBound.xMax).Within(1f), $"At {width}, it ends where the screen does.");
+            }
+
+            _root.Shell.Open("setup");
+            Assert.That(canvas.History.CanUndo, Is.False);
+            Assert.That(editor.UndoButton.enabledSelf, Is.False);
+        }
+
+        [UnityTest]
+        public IEnumerator StreamScreen_WithNothingToPlace_SaysSo()
+        {
+            _root.Shell.Open("stream-screen");
+            yield return null;
+            var editor = (StreamScreenEditor)_root.Shell.Host.GetScreen("stream-screen");
+            Assert.That(editor.Placement, Is.Null);
+            Assert.That(editor.Q<Label>(className: PlaceholderScreen.NoteClass), Is.Not.Null);
+        }
+
+        [UnityTest]
+        public IEnumerator TheRangeOfMotion_FitsItsRow_InEachLanguage([Values("ja", "en")] string locale)
+        {
+            _root.Localizer.SetLocale(locale);
+            _root.Shell.Open("setup");
+            yield return null;
+            TrackingCard card = _root.Content.Q<TrackingCard>();
+            var screen = (SetupScreen)_root.Shell.Host.GetScreen("setup");
+            screen.Tabs.value = SetupScreen.AvatarPage;
+            screen.AvatarTabs.value = SetupScreen.AvatarInUseTab;
+            yield return null;
+            yield return null;
+            Rect control = card.Range.worldBound;
+            foreach (Label item in card.Range.Query<Label>(className: Segmented.ItemClass).ToList())
+            {
+                float text = item.MeasureTextSize(item.text, 0f, VisualElement.MeasureMode.Undefined, 0f, VisualElement.MeasureMode.Undefined).x;
+                Assert.That(item.contentRect.width, Is.GreaterThan(0f).And.GreaterThanOrEqualTo(text - 1f), $"{control}: {item.text}");
+                Assert.That(item.worldBound.xMax, Is.LessThanOrEqualTo(control.xMax + 0.5f), $"{control}: {item.text} {item.worldBound}");
+            }
+
+            Assert.That(control.xMax, Is.LessThanOrEqualTo(card.worldBound.xMax));
+        }
+
+        [UnityTest]
+        public IEnumerator HowToEdit_IsWrittenOnTheEditor_NotOnTheLiveScreen()
+        {
+            string hint = _root.Localizer.Get(LiveStrings.Hint);
+            _root.Shell.Open("live");
+            yield return null;
+            Assert.That(_root.Content.Q<LiveScreen>().Query<Label>().Where(label => label.text == hint).ToList(), Is.Empty, "The user's request, 2026-12-31.");
+        }
+
+        [UnityTest]
         public IEnumerator Live_ShowsTheArmsAndHandsInView_WhileTrackingRuns()
         {
             _root.Shell.Open("live");
@@ -481,6 +691,10 @@ namespace VirtualVessel.UI.Tests
             Assert.That((limbs.LeftArm.Status, limbs.LeftArm.TextKey), Is.EqualTo((StatusKind.Warning, LimbStrings.LeftArmPartly)), "The wrist is out of the image.");
             Assert.That((limbs.RightHand.Status, limbs.RightHand.TextKey), Is.EqualTo((StatusKind.Success, LimbStrings.RightHandSeen)));
             Assert.That((limbs.LeftHand.Status, limbs.LeftHand.TextKey), Is.EqualTo((StatusKind.Idle, LimbStrings.LeftHandUnseen)));
+
+            _tracking.SetOptions(_tracking.Options.Value.WithBodyRange(BodyRange.FaceAndTorso));
+            yield return new WaitForSeconds(0.3f);
+            Assert.That(limbs.resolvedStyle.display, Is.EqualTo(DisplayStyle.None), "The arms are left out by choice.");
         }
 
         [Test]
@@ -507,6 +721,15 @@ namespace VirtualVessel.UI.Tests
             Assert.That(CaptureSourceCard.Describe(CaptureState.Unavailable, CaptureProblem.MonitorNotFound), Is.EqualTo((StatusKind.Warning, CaptureStrings.NotFound, CaptureStrings.ProblemNotFound)));
             Assert.That(CaptureSourceCard.Describe(CaptureState.Error, CaptureProblem.PluginMissing), Is.EqualTo((StatusKind.Error, CaptureStrings.Failed, CaptureStrings.ProblemFailed)), "Users see a missing plugin as a failure.");
             Assert.That(CaptureSourceCard.InfoText(default), Is.EqualTo("—"));
+        }
+
+        private void BuildRoot(ScreenServices screens)
+        {
+            _host = new GameObject(nameof(LiveSetupPanelTests));
+            _host.AddComponent<UIDocument>();
+            _root = _host.AddComponent<UiRoot>();
+            _root.SetAssets(UnityEditor.AssetDatabase.LoadAssetAtPath<UiAssets>("Assets/VirtualVessel/UI/UiAssets.asset"));
+            _root.Build(new UiRootContext(_directory, new StopwatchMonotonicClock(), new UtcSystemClock(), null, null, false, screens: screens));
         }
 
         private static void Click(VisualElement target)
@@ -544,22 +767,48 @@ namespace VirtualVessel.UI.Tests
             }
         }
 
-        private sealed class PlacedSource : IFrameSource
+        /// <summary>A video on the stream that keeps the placement it is given, as Stage does.</summary>
+        internal sealed class PlacedSource : IFrameSource
         {
-            public string Id => "game";
+            private readonly ObservableValue<bool> _visible;
+            private readonly ObservableValue<Core.Geometry.FrameLayout> _layout;
+            private readonly bool _hasVideo;
 
-            public string NameKey => null;
+            // Over the whole stream by default, as when the user stretched the game (2026-11-15).
+            public PlacedSource(string id = "game", string nameKey = null, Core.Geometry.FrameLayout? layout = null, bool hasVideo = true)
+            {
+                Id = id;
+                NameKey = nameKey;
+                DisplayName = new ObservableValue<string>(id);
+                _hasVideo = hasVideo;
+                _layout = new ObservableValue<Core.Geometry.FrameLayout>(layout ?? Core.Geometry.FrameLayout.Create(Core.Geometry.NormalizedRect.Full));
+                _visible = new ObservableValue<bool>(hasVideo && !_layout.Value.Hidden);
+            }
 
-            public IReadOnlyObservable<string> DisplayName { get; } = new ObservableValue<string>("game");
+            public string Id { get; }
 
-            public IReadOnlyObservable<bool> Visible { get; } = new ObservableValue<bool>(true);
+            public string NameKey { get; }
+
+            public IReadOnlyObservable<string> DisplayName { get; }
+
+            public IReadOnlyObservable<bool> Visible => _visible;
 
             public double SourceAspect => 16.0 / 9.0;
 
             public Texture Video => null;
 
-            // Over the whole stream, as when the user stretched the game (2026-11-15).
-            public IReadOnlyObservable<Core.Geometry.FrameLayout> Layout { get; } = new ObservableValue<Core.Geometry.FrameLayout>(Core.Geometry.FrameLayout.Create(new Core.Geometry.NormalizedRect(0, 0, 1, 1)));
+            public IReadOnlyObservable<Core.Geometry.FrameLayout> Layout => _layout;
+
+            /// <summary>The game screen, the sub monitor (hidden by the user), and the avatar's place without one.</summary>
+            public static IReadOnlyList<IFrameSource> Samples()
+            {
+                return new IFrameSource[]
+                {
+                    new PlacedSource("game", "stage.screen.game"),
+                    new PlacedSource("subscreen", "stage.screen.subscreen", new Core.Geometry.FrameLayout(new Core.Geometry.NormalizedRect(0.66, 0.04, 0.3, 0.3), Core.Geometry.NormalizedRect.Full, order: 1, hidden: true)),
+                    new PlacedSource("avatar", "stage.avatar.name", new Core.Geometry.FrameLayout(new Core.Geometry.NormalizedRect(0.3, 0.1, 0.4, 0.9), Core.Geometry.NormalizedRect.Full, order: 2), hasVideo: false),
+                };
+            }
 
             public void PreviewLayout(Core.Geometry.FrameLayout layout)
             {
@@ -567,11 +816,13 @@ namespace VirtualVessel.UI.Tests
 
             public System.Threading.Tasks.Task CommitLayoutAsync(Core.Geometry.FrameLayout layout, System.Threading.CancellationToken cancellationToken)
             {
+                _layout.Value = layout;
+                _visible.Value = _hasVideo && !layout.Hidden;
                 return System.Threading.Tasks.Task.CompletedTask;
             }
         }
 
-        private sealed class BlankPreview : IStreamPreviewSource
+        internal sealed class BlankPreview : IStreamPreviewSource
         {
             public IReadOnlyObservable<Texture> Video { get; } = new ObservableValue<Texture>(null);
 

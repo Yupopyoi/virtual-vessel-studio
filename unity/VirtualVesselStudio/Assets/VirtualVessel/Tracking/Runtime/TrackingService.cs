@@ -222,15 +222,16 @@ namespace VirtualVessel.Tracking
                     Observed?.Invoke(_raw);
                 }
 
-                // Corrections and the 2D body work on a copy, so recordings keep what the provider observed
-                // (tracking detailed design 8.4, 8.6, 12.2).
+                // Corrections, the 2D body, and leaving out the arms work on a copy, so recordings keep what the provider observed
+                // (tracking detailed design 6.5, 8.4, 8.6, 12.2).
                 TrackingOptions options = _options.Value;
                 TrackingFrame observation = null;
                 if (observed)
                 {
                     observation = _raw;
                     bool flat = options.BodyDepth == BodyDepth.Flat;
-                    if (_corrections.Any || flat)
+                    bool armless = options.BodyRange == BodyRange.FaceAndTorso;
+                    if (_corrections.Any || flat || armless)
                     {
                         _corrections.Apply(_raw, _corrected);
                         if (flat)
@@ -238,11 +239,16 @@ namespace VirtualVessel.Tracking
                             BodyFlattening.Flatten(_corrected.Body);
                         }
 
+                        if (armless)
+                        {
+                            ArmHiding.Hide(_corrected.Body);
+                        }
+
                         observation = _corrected;
                     }
                 }
 
-                _processor.Process(observation, _now, active.Supported, options.Regions, options.Smoothing, _current);
+                _processor.Process(observation, _now, active.Supported, options.ActiveRegions, options.Smoothing, _current);
                 CountOutliers();
                 if (observed)
                 {

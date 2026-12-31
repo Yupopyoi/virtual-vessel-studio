@@ -29,20 +29,32 @@ namespace VirtualVessel.Stage
         /// <summary>The scale of the scene's ambient light (7.3); null until changed.</summary>
         public float? AmbientLight { get; set; }
 
+        /// <summary>What the backdrop shows (7.5); null until changed, which shows the default picture.</summary>
+        public BackdropSettings Backdrop { get; set; }
+
+        /// <summary>The scene shown, whose placements and backdrop are the fields above; null for the first one (7.7).</summary>
+        public string Scene { get; set; }
+
+        /// <summary>The scenes in the user's order; null until there is a second one.</summary>
+        public List<SceneSettings> Scenes { get; set; }
+
         public StageSettings Clone()
         {
-            var copy = new StageSettings
+            return new StageSettings
             {
+                Screens = CloneScreens(Screens),
                 LightIntensity = LightIntensity,
                 Lights = Lights?.Select(light => light?.Clone()).ToList(),
                 AmbientLight = AmbientLight,
+                Backdrop = Backdrop?.Clone(),
+                Scene = Scene,
+                Scenes = Scenes?.Where(scene => scene != null).Select(scene => scene.Clone()).ToList(),
             };
-            foreach (KeyValuePair<string, ScreenSettings> pair in Screens ?? new Dictionary<string, ScreenSettings>())
-            {
-                copy.Screens[pair.Key] = pair.Value?.Clone();
-            }
+        }
 
-            return copy;
+        internal static Dictionary<string, ScreenSettings> CloneScreens(Dictionary<string, ScreenSettings> screens)
+        {
+            return (screens ?? new Dictionary<string, ScreenSettings>()).ToDictionary(pair => pair.Key, pair => pair.Value?.Clone());
         }
     }
 
@@ -61,6 +73,9 @@ namespace VirtualVessel.Stage
 
         public int Order { get; set; }
 
+        /// <summary>Kept off the stream by the user (6.3). A file without it shows the video, as before.</summary>
+        public bool Hidden { get; set; }
+
         public static ScreenSettings From(FrameLayout layout)
         {
             return new ScreenSettings
@@ -71,6 +86,7 @@ namespace VirtualVessel.Stage
                 Locked = layout.Locked,
                 AllowOutside = layout.AllowOutside,
                 Order = layout.Order,
+                Hidden = layout.Hidden,
             };
         }
 
@@ -84,7 +100,7 @@ namespace VirtualVessel.Stage
                 return null;
             }
 
-            var layout = new FrameLayout(placement.Value, crop.Value, FlipHorizontal, Locked, AllowOutside, Order);
+            var layout = new FrameLayout(placement.Value, crop.Value, FlipHorizontal, Locked, AllowOutside, Order, Hidden);
             return ScreenPlacementMath.IsUsable(layout) ? layout : (FrameLayout?)null;
         }
 

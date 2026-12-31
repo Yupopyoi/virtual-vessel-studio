@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.Linq;
 using UnityEngine.UIElements;
 using VirtualVessel.Audio;
@@ -20,13 +21,13 @@ namespace VirtualVessel.UI.Screens
         public const string Video = "setup.page.video";
         public const string Audio = "setup.page.audio";
         public const string Avatar = "setup.page.avatar";
+        public const string Stage = "setup.page.stage";
         public const string Output = "setup.page.output";
         public const string App = "setup.page.app";
 
-        /// <summary>The avatar page's own tabs (setup.md 2): the avatar in use, registering, the automatic motions, and the desktop mascot.</summary>
-        public const string AvatarInUse = "setup.page.avatar";
+        /// <summary>The avatar page's own tabs (setup.md 2): registering, the avatar's settings, and the desktop mascot with its motions.</summary>
         public const string AvatarRegistration = "setup.page.avatar.registration";
-        public const string Motions = "setup.page.motions";
+        public const string AvatarInUse = "setup.page.avatar.settings";
         public const string Mascot = "setup.page.mascot";
     }
 
@@ -46,19 +47,25 @@ namespace VirtualVessel.UI.Screens
         public const int VideoPage = 1;
         public const int AudioPage = 2;
         public const int AvatarPage = 3;
-        public const int OutputPage = 4;
-        public const int AppPage = 5;
+        public const int StagePage = 4;
+        public const int OutputPage = 5;
+        public const int AppPage = 6;
 
-        /// <summary>The avatar page's own tabs.</summary>
-        public const int AvatarInUseTab = 0;
-        public const int AvatarRegistrationTab = 1;
-        public const int MotionsTab = 2;
-        public const int MascotTab = 3;
+        /// <summary>
+        /// The avatar page's own tabs: registering first, as an avatar is registered before it is set up, then the
+        /// avatar's settings, then the desktop mascot with the automatic motions it plays (user's request, 2026-12-29).
+        /// </summary>
+        public const int AvatarRegistrationTab = 0;
+        public const int AvatarInUseTab = 1;
+        public const int MascotTab = 2;
 
-        // Stored in lastSetupPage: stable, unlike the order of the tabs. On the avatar page the id is its tab's,
-        // so "motions", saved when the motions had a page of their own, opens them still.
-        private static readonly string[] s_pageIds = { "quick", "video", "audio", "avatar", "output", "app" };
-        private static readonly string[] s_avatarTabIds = { "avatar", "avatar-registration", "motions", "mascot" };
+        // Stored in lastSetupPage: stable, unlike the order of the tabs. On the avatar page the id is its tab's;
+        // "avatar" stays the avatar's settings, the tab it named before registering moved in front of it.
+        private static readonly string[] s_pageIds = { "quick", "video", "audio", "avatar", "stage", "output", "app" };
+        private static readonly string[] s_avatarTabIds = { "avatar-registration", "avatar", "mascot" };
+
+        // "motions", saved while the automatic motions had a tab of their own, opens the tab they are on now.
+        private const string MotionsId = "motions";
 
         private readonly VisualElement[] _pages = new VisualElement[s_pageIds.Length];
         private readonly VisualElement[] _avatarTabs = new VisualElement[s_avatarTabIds.Length];
@@ -68,12 +75,13 @@ namespace VirtualVessel.UI.Screens
         /// <param name="pageId">The page to open with: the one saved last time, or null for the first.</param>
         /// <param name="pageChanged">Called with the id of a page the user opens.</param>
         /// <param name="viewPreferences">Which way a drag turns the lighting's stage view (setup.md 15.2); null shows no choice.</param>
-        public SetupScreen(ScreenServices services, VisualElement appSettings, string pageId = null, Action<string> pageChanged = null, IStageViewPreferences viewPreferences = null)
+        /// <param name="openEditor">Opens the stream screen editor, from the end of the quick settings (setup.md 16.7); null leaves out the button.</param>
+        public SetupScreen(ScreenServices services, VisualElement appSettings, string pageId = null, Action<string> pageChanged = null, IStageViewPreferences viewPreferences = null, Action openEditor = null)
         {
             services ??= new ScreenServices();
             AddToClassList(UssClass);
 
-            Tabs = Ui.Tabs(SetupPageStrings.Quick, SetupPageStrings.Video, SetupPageStrings.Audio, SetupPageStrings.Avatar, SetupPageStrings.Output, SetupPageStrings.App);
+            Tabs = Ui.Tabs(SetupPageStrings.Quick, SetupPageStrings.Video, SetupPageStrings.Audio, SetupPageStrings.Avatar, SetupPageStrings.Stage, SetupPageStrings.Output, SetupPageStrings.App);
             Add(Tabs);
             for (int i = 0; i < _pages.Length; i++)
             {
@@ -83,7 +91,7 @@ namespace VirtualVessel.UI.Screens
 
             // The avatar page grew past one subject, so it has tabs of its own under the screen's (user's
             // request, 2026-12-26); each of its tabs is a page as the others are.
-            AvatarTabs = Ui.Tabs(SetupPageStrings.AvatarInUse, SetupPageStrings.AvatarRegistration, SetupPageStrings.Motions, SetupPageStrings.Mascot);
+            AvatarTabs = Ui.Tabs(SetupPageStrings.AvatarRegistration, SetupPageStrings.AvatarInUse, SetupPageStrings.Mascot);
             AvatarTabs.AddToClassList(AvatarTabsClass);
             _pages[AvatarPage].Add(AvatarTabs);
             for (int i = 0; i < _avatarTabs.Length; i++)
@@ -98,13 +106,13 @@ namespace VirtualVessel.UI.Screens
             // The game screen's device is chosen on its Card and in the quick settings, each showing the other's choice.
             ICaptureDeviceSource game = services.Captures?.Sources.FirstOrDefault(source => source.Kind == CaptureSourceKind.GameCapture) as ICaptureDeviceSource;
             CaptureDeviceChoice gameChoice = game == null ? null : new CaptureDeviceChoice(game, offersWindows: true, EmptyChoiceKey(game), GameSound(services.Audio));
-            FillQuick(_pages[QuickPage], services, avatarOperations, game, gameChoice);
+            FillQuick(_pages[QuickPage], services, avatarOperations, game, gameChoice, openEditor);
             FillVideo(_pages[VideoPage], services, gameChoice);
             FillAudio(_pages[AudioPage], services, _pages[VideoPage].Q<GameAudioRow>() != null);
-            FillAvatar(_avatarTabs[AvatarInUseTab], services, viewPreferences, avatarOperations);
             FillRegistration(_avatarTabs[AvatarRegistrationTab], services, avatarOperations);
-            FillMotions(_avatarTabs[MotionsTab], services);
+            FillAvatar(_avatarTabs[AvatarInUseTab], services, avatarOperations);
             FillMascot(_avatarTabs[MascotTab], services);
+            FillStage(_pages[StagePage], services, viewPreferences);
             FillOutput(_pages[OutputPage], services);
             FillApp(_pages[AppPage], services, appSettings);
 
@@ -146,26 +154,72 @@ namespace VirtualVessel.UI.Screens
             page.Add(available ? card() : Ui.Text(unavailableKey, PlaceholderScreen.NoteClass, "vv-text-body"));
         }
 
-        // The settings used most, each also on its own page (user's request, 2026-12-26): the avatar, the game
-        // screen, the microphone, and where the stream goes. A service that is not there leaves its Card out;
-        // its own page says why.
-        private static void FillQuick(VisualElement page, ScreenServices services, AvatarOperations avatarOperations, ICaptureDeviceSource game, CaptureDeviceChoice gameChoice)
+        // The steps to start streaming, each also on its own page (user's request, 2026-12-29): set from the top,
+        // they are enough to stream. A service that is not there leaves its step out, and the steps after it
+        // move up; its own page says why.
+        private static void FillQuick(VisualElement page, ScreenServices services, AvatarOperations avatarOperations, ICaptureDeviceSource game, CaptureDeviceChoice gameChoice, Action openEditor)
         {
-            AddOr(page, services.Avatars != null || services.Tracking != null, () => new QuickSettingsCard(services.Avatars, services.Mascot, services.Tracking, avatarOperations), QuickSettingsStrings.Unavailable);
+            var steps = new List<QuickStep>();
+            void AddStep(VisualElement card, QuickStep step)
+            {
+                step.Index = steps.Count;
+                steps.Add(step);
+                page.Add(card);
+            }
+
+            if (services.Avatars == null && services.Tracking == null)
+            {
+                page.Add(Ui.Text(QuickSettingsStrings.Unavailable, PlaceholderScreen.NoteClass, "vv-text-body"));
+            }
+
+            if (services.Avatars != null)
+            {
+                var avatar = new QuickAvatarCard(services.Avatars, services.FileDialog, services.SampleAvatar, avatarOperations);
+                AddStep(avatar, avatar.Step);
+            }
+
+            if (services.Tracking != null)
+            {
+                ICaptureDeviceSource camera = services.Captures?.Find(CaptureService.TrackingCameraId) as ICaptureDeviceSource;
+                var motion = new QuickMotionCard(services.Avatars, services.Tracking, camera, services.StreamPreview);
+                AddStep(motion, motion.Step);
+            }
+
             if (game != null)
             {
-                page.Add(new QuickCaptureCard(game, gameChoice));
+                var capture = new QuickCaptureCard(game, gameChoice);
+                AddStep(capture, capture.Step);
             }
 
             if (QuickMicrophoneCard.CanShow(services.Audio))
             {
-                page.Add(new QuickMicrophoneCard(services.Audio));
+                var microphone = new QuickMicrophoneCard(services.Audio);
+                AddStep(microphone, microphone.Step);
+            }
+
+            if (services.Audio != null && services.AudioClips != null)
+            {
+                // The audio page's own BGM Card: adding a file and playing it are what streaming starts with (user's
+                // request, 2026-12-29). How BGM is mixed stays on the audio page.
+                var bgm = new AudioClipCard(AudioClipKind.Bgm, services.AudioClips, services.Bgm, services.SoundEffects, services.FileDialog);
+                AddStep(bgm, new QuickStep(bgm.Card, null, QuickStepNeed.Optional));
             }
 
             if (services.Streaming != null)
             {
-                page.Add(new QuickStreamingCard(services.Streaming));
+                var streaming = new QuickStreamingCard(services.Streaming);
+                AddStep(streaming, streaming.Step);
             }
+
+            if (services.VideoQuality != null)
+            {
+                // The same Card as on the output page, under the name the step goes by here.
+                var rendering = new RenderingCard(services.VideoQuality);
+                rendering.Card.TitleKey = QuickSettingsStrings.RenderingTitle;
+                AddStep(rendering, new QuickStep(rendering.Card, null, QuickStepNeed.Optional));
+            }
+
+            page.Add(new QuickReadyCard(steps, openEditor));
         }
 
         // The game audio follows the game screen's device chosen, where the audio has it.
@@ -220,7 +274,7 @@ namespace VirtualVessel.UI.Screens
             }
         }
 
-        private static void FillAvatar(VisualElement page, ScreenServices services, IStageViewPreferences viewPreferences, AvatarOperations avatarOperations)
+        private static void FillAvatar(VisualElement page, ScreenServices services, AvatarOperations avatarOperations)
         {
             IAvatarService avatars = services.Avatars;
             AddOr(page, avatars != null, () => new AvatarCard(avatars, services.FileDialog, avatarOperations), AvatarStrings.Unavailable);
@@ -230,31 +284,21 @@ namespace VirtualVessel.UI.Screens
             {
                 page.Add(new FaceTuningCard(avatars, services.StreamPreview, services.AvatarFrame));
             }
-
-            // By the face tuning: both are judged by looking at the face on the stream.
-            if (services.Lighting != null)
-            {
-                page.Add(new LightingCard(services.Lighting, services.StreamPreview, services.StageView, viewPreferences));
-            }
         }
 
-        // The desktop mascot, on a tab of its own (user's request, 2026-12-27); only on a PC that can show it.
+        // The stage the avatar stands on (user's request, 2026-12-29): its lighting now, and the stages to come. The backdrop
+        // is changed on the stream screen editor, looking at the stream (user's request, 2026-12-30).
+        private static void FillStage(VisualElement page, ScreenServices services, IStageViewPreferences viewPreferences)
+        {
+            AddOr(page, services.Lighting != null, () => new LightingCard(services.Lighting, services.StreamPreview, services.StageView, viewPreferences), LightingStrings.Unavailable);
+        }
+
+        // The desktop mascot, on a tab of its own (user's request, 2026-12-27), with the automatic motions it plays,
+        // which had a tab of their own until 2026-12-29 (user's request): the mascot is where they are seen most.
+        // The mascot only on a PC that can show it; the motions wherever avatars move.
         private static void FillMascot(VisualElement page, ScreenServices services)
         {
             AddOr(page, services.Avatars != null && services.Mascot != null, () => new DesktopMascotCard(services.Mascot, services.Avatars), DesktopMascotStrings.Unavailable);
-        }
-
-        // Registering and unregistering, apart from the avatar in use (user's request, 2026-12-26).
-        private static void FillRegistration(VisualElement page, ScreenServices services, AvatarOperations avatarOperations)
-        {
-            IAvatarService avatars = services.Avatars;
-            AddOr(page, avatars != null, () => new AvatarRegistrationCard(avatars, services.FileDialog, services.SampleAvatar, avatarOperations), AvatarStrings.Unavailable);
-        }
-
-        // The motions the automatic motion plays: the same for every avatar, and many, so on a tab of their own
-        // (user's request, 2026-12-26).
-        private static void FillMotions(VisualElement page, ScreenServices services)
-        {
             IMotionLibrary motions = services.Avatars?.Motions;
             AddOr(page, motions != null, () =>
             {
@@ -262,6 +306,13 @@ namespace VirtualVessel.UI.Screens
                 card.Add(new AvatarMotionsView(motions, services.FileDialog));
                 return card;
             }, AvatarMotionStrings.Unavailable);
+        }
+
+        // Registering and unregistering, apart from the avatar in use (user's request, 2026-12-26).
+        private static void FillRegistration(VisualElement page, ScreenServices services, AvatarOperations avatarOperations)
+        {
+            IAvatarService avatars = services.Avatars;
+            AddOr(page, avatars != null, () => new AvatarRegistrationCard(avatars, services.FileDialog, services.SampleAvatar, avatarOperations), AvatarStrings.Unavailable);
         }
 
         private static void FillOutput(VisualElement page, ScreenServices services)
@@ -316,13 +367,14 @@ namespace VirtualVessel.UI.Screens
         /// <summary>The page with this id, or the first for an id not known (one saved by another version). Pure.</summary>
         public static int PageOf(string pageId)
         {
-            return Array.IndexOf(s_avatarTabIds, pageId) >= 0 ? AvatarPage : Math.Max(0, Array.IndexOf(s_pageIds, pageId));
+            string id = pageId == MotionsId ? s_avatarTabIds[MascotTab] : pageId;
+            return Array.IndexOf(s_avatarTabIds, id) >= 0 ? AvatarPage : Math.Max(0, Array.IndexOf(s_pageIds, id));
         }
 
         /// <summary>The avatar page's tab with this id, or its first. Pure.</summary>
         public static int AvatarTabOf(string pageId)
         {
-            return Math.Max(0, Array.IndexOf(s_avatarTabIds, pageId));
+            return Math.Max(0, Array.IndexOf(s_avatarTabIds, pageId == MotionsId ? s_avatarTabIds[MascotTab] : pageId));
         }
 
         /// <summary>The id saved for a page, and on the avatar page for its tab. Pure.</summary>

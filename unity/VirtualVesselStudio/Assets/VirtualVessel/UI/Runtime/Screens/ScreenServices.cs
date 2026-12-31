@@ -35,6 +35,15 @@ namespace VirtualVessel.UI.Screens
         /// <summary>The videos to place on the live screen (Stage).</summary>
         public IReadOnlyList<IFrameSource> FrameSources { get; set; } = Array.Empty<IFrameSource>();
 
+        /// <summary>The clock, elapsed time, and telops over the stream (Stage); null leaves them out.</summary>
+        public IStreamParts StreamParts { get; set; }
+
+        /// <summary>The scenes to switch between (Stage); null leaves them out.</summary>
+        public IStageScenes Scenes { get; set; }
+
+        /// <summary>What covers the stream as the scenes change (Stage); null leaves them out.</summary>
+        public IStageTransitions Transitions { get; set; }
+
         /// <summary>The avatar's frame among them (Stage), so the face picture zooms about the avatar; null zooms about the stream's middle.</summary>
         public IFrameSource AvatarFrame { get; set; }
 
@@ -119,5 +128,8 @@ namespace VirtualVessel.UI.Screens
 
         /// <summary>The 3D view for placing the lights (Stage detailed design 7.4); null without Stage.</summary>
         public IStageView StageView { get; set; }
+
+        /// <summary>What the stage shows behind the avatar (Stage detailed design 7.5); null leaves it out.</summary>
+        public IStageBackdrop Backdrop { get; set; }
     }
 }

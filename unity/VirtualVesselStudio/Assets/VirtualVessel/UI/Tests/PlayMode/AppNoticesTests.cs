@@ -1,3 +1,4 @@
+using System;
 using System.Collections.Generic;
 using System.Linq;
 using NUnit.Framework;
@@ -61,6 +62,19 @@ namespace VirtualVessel.UI.Tests
             _app.Look();
             Assert.That(_notices.Shown.Single().Kind, Is.EqualTo(NoticeKind.Warning));
             Assert.That(_notices.Shown.Single().Body.Key, Is.EqualTo(TrackingStrings.ProblemNotFound));
+        }
+
+        [Test]
+        public void ARecordingTheLastRunDidNotEnd_IsToldOnce_AlsoWhenFoundLater()
+        {
+            _app.Look();
+            _recording.Interrupt(new InterruptedRecording(@"C:\Videos\clip.mp4", true, TimeSpan.FromSeconds(754)));
+            _app.Look();
+            _app.Look();
+
+            NoticeSpec expected = AppNoticeRules.Interrupted(_recording.Interrupted);
+            Assert.That(_notices.Shown.Single().Title.Key, Is.EqualTo(expected.Title.Key));
+            Assert.That(_notices.Shown.Single().Kind, Is.EqualTo(NoticeKind.Warning));
         }
 
         [Test]

@@ -9,7 +9,7 @@ using VirtualVessel.UI.Localization;
 namespace VirtualVessel.UI.Screens
 {
     /// <summary>
-    /// The game screen's capture on the quick settings (setup.md 16): whether it captures, the input, and the
+    /// Step "Capture (game screen)" of the quick settings (setup.md 16.4), which streaming does not need: whether it captures, the input, and the
     /// device, as on its own Card (setup.md 3), with the state, what to do about a problem, and refreshing the
     /// devices. The preview, the flips, and the sound are on its own Card. A device chosen here brings its sound
     /// with it, as there.
@@ -35,6 +35,7 @@ namespace VirtualVessel.UI.Screens
 
             Status = Ui.Chip(StatusKind.Idle, CaptureStrings.Stopped);
             card.HeaderEnd.Add(Status);
+            Step = new QuickStep(card, Status, QuickStepNeed.Optional);
             _problem = new Label();
             _problem.AddToClassList(CaptureSourceCard.ProblemClass);
             _problem.AddToClassList("vv-text-body");
@@ -66,15 +67,14 @@ namespace VirtualVessel.UI.Screens
 
             Devices = Ui.Select(null);
             Devices.RegisterValueChangedCallback(evt => _choice.Choose(evt.previousValue, evt.newValue));
-            card.Add(Ui.ControlRow(CaptureStrings.Device, Devices, helpKey: CaptureStrings.DeviceHelp));
-
-            // A game's window is often opened after the settings are.
-            ActionButton refresh = Ui.Button(CaptureStrings.RefreshButton);
-            refresh.clicked += RefreshDevices;
-            card.Add(Ui.ControlRow(CaptureStrings.Refresh, refresh, helpKey: CaptureStrings.RefreshHelp));
+            // Searching again beside the choice: a game's window is often opened after the settings are.
+            card.Add(DeviceRow.Build(CaptureStrings.Device, CaptureStrings.DeviceHelp, Devices, CaptureStrings.RefreshHelp, RefreshDevices, out ActionButton refresh));
+            RefreshButton = refresh;
 
             PanelLifetime.WhileAttached(this, _ => Attach());
         }
+
+        public QuickStep Step { get; }
 
         public StatusChip Status { get; }
 
@@ -87,6 +87,8 @@ namespace VirtualVessel.UI.Screens
         public SelectField Input { get; }
 
         public SelectField Devices { get; }
+
+        public ActionButton RefreshButton { get; }
 
         private IDisposable Attach()
         {
@@ -116,6 +118,7 @@ namespace VirtualVessel.UI.Screens
             _problemText.Key = problemKey;
             Capture.SetValueWithoutNotify(_source.State.Value != CaptureState.Stopped);
             _choice.ShowDevices(Devices);
+            Step.Notify();
         }
     }
 }

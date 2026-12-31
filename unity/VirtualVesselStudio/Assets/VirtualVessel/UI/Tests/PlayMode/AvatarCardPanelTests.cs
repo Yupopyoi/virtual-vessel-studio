@@ -58,7 +58,9 @@ namespace VirtualVessel.UI.Tests
             _root.SetAssets(UnityEditor.AssetDatabase.LoadAssetAtPath<UiAssets>("Assets/VirtualVessel/UI/UiAssets.asset"));
             _root.Build(new UiRootContext(_directory, new StopwatchMonotonicClock(), new UtcSystemClock(), null, null, false, screens: new ScreenServices { Avatars = _avatars, FileDialog = _files, SampleAvatar = sample, Lighting = _lighting, StageView = _stageView }));
             _root.Shell.Open("setup");
-            ((SetupScreen)_root.Shell.Host.GetScreen("setup")).Tabs.value = SetupScreen.AvatarPage;
+            var setup = (SetupScreen)_root.Shell.Host.GetScreen("setup");
+            setup.Tabs.value = SetupScreen.AvatarPage;
+            setup.AvatarTabs.value = SetupScreen.AvatarInUseTab;
         }
 
         [TearDown]
@@ -119,7 +121,11 @@ namespace VirtualVessel.UI.Tests
             ShowMotionsPage();
             yield return null;
             AvatarMotionsView view = _root.Content.Q<AvatarMotionsView>();
-            Assert.That(_root.Content.Q<AvatarCard>().Q<AvatarMotionsView>(), Is.Null, "On a page of their own, not on the avatar Card.");
+            Assert.That(_root.Content.Q<AvatarCard>().Q<AvatarMotionsView>(), Is.Null, "Not on the avatar Card.");
+
+            // User's request, 2026-12-29: with the desktop mascot, on its tab.
+            var screen = (SetupScreen)_root.Shell.Host.GetScreen("setup");
+            Assert.That(screen.AvatarTabAt(SetupScreen.MascotTab).Q<AvatarMotionsView>(), Is.SameAs(view));
 
             Assert.That(view.Rows.childCount, Is.EqualTo(2));
             Assert.That(view.None.resolvedStyle.display, Is.EqualTo(DisplayStyle.None));
@@ -210,7 +216,7 @@ namespace VirtualVessel.UI.Tests
         {
             var screen = (SetupScreen)_root.Shell.Host.GetScreen("setup");
             screen.Tabs.value = SetupScreen.AvatarPage;
-            screen.AvatarTabs.value = SetupScreen.MotionsTab;
+            screen.AvatarTabs.value = SetupScreen.MascotTab;
         }
 
         private static MotionRecord Motion(string id, string name, bool enabled)
@@ -419,8 +425,8 @@ namespace VirtualVessel.UI.Tests
         [UnityTest]
         public IEnumerator TheLightingCard_ChangesTheChosenLight_AndFollowsTheStage()
         {
-            LightingCard card = _root.Content.Q<LightingCard>();
-            Assert.That(card, Is.Not.Null, "On the avatar page, with the stage.");
+            LightingCard card = ShowLighting();
+            Assert.That(card, Is.Not.Null, "On the stage page.");
             yield return null;
             Assert.That(card.Intensity.value, Is.EqualTo(70f).Within(1e-3f), "70% by default.");
             Assert.That(card.Kind.value, Is.EqualTo(0), "The whole stage, as the light always was.");
@@ -461,45 +467,45 @@ namespace VirtualVessel.UI.Tests
         [UnityTest]
         public IEnumerator ACustomColor_IsSetByItsCode_OrByItsChannels()
         {
-            LightingCard card = _root.Content.Q<LightingCard>();
+            LightingCard card = ShowLighting();
             yield return null;
-            Assert.That(card.CodeField.enabledSelf, Is.False, "Only for a custom color.");
-            Assert.That(card.CodeField.value, Is.EqualTo(StageLightColors.ToCode(StageLightColors.ColorOf(StageLight.Default))), "A named color's code can be read.");
+            Assert.That(card.CustomColor.CodeField.enabledSelf, Is.False, "Only for a custom color.");
+            Assert.That(card.CustomColor.CodeField.value, Is.EqualTo(StageLightColors.ToCode(StageLightColors.ColorOf(StageLight.Default))), "A named color's code can be read.");
 
             card.ColorChoice.value = StageLightColors.Pink;
             card.ColorChoice.value = StageLightColors.Custom;
             Assert.That(_lighting.Lighting.Value.Lights[0].ColorId, Is.EqualTo(StageLightColors.ToCode(StageLightColors.ColorOf(StageLight.Default.WithColor(StageLightColors.Pink)))), "Starts from the color it had.");
-            Assert.That(card.CodeField.enabledSelf, Is.True);
+            Assert.That(card.CustomColor.CodeField.enabledSelf, Is.True);
             Assert.That(card.Temperature.enabledSelf, Is.False);
 
-            card.CodeField.value = "#nope";
-            PressEnter(card.CodeField);
+            card.CustomColor.CodeField.value = "#nope";
+            PressEnter(card.CustomColor.CodeField);
 
             yield return null;
-            Assert.That(card.CodeField.ErrorKey, Is.EqualTo(LightingStrings.CodeInvalid));
-            card.CodeField.value = "#00ff80";
-            PressEnter(card.CodeField);
+            Assert.That(card.CustomColor.CodeField.ErrorKey, Is.EqualTo(ColorInputStrings.CodeInvalid));
+            card.CustomColor.CodeField.value = "#00ff80";
+            PressEnter(card.CustomColor.CodeField);
 
             yield return null;
-            Assert.That(card.CodeField.ErrorKey, Is.Null);
+            Assert.That(card.CustomColor.CodeField.ErrorKey, Is.Null);
             Assert.That(_lighting.Lighting.Value.Lights[0].ColorId, Is.EqualTo("#00FF80"));
-            Assert.That(card.GreenSlider.value, Is.EqualTo(255f));
+            Assert.That(card.CustomColor.SecondSlider.value, Is.EqualTo(255f));
 
-            card.RedSlider.value = 16f;
+            card.CustomColor.FirstSlider.value = 16f;
             Assert.That(_lighting.Lighting.Value.Lights[0].ColorId, Is.EqualTo("#10FF80"));
-            Assert.That(LightingCard.WithChannel(new Color(1f, 0f, 0f), 2, 255), Is.EqualTo("#FF00FF"));
+            Assert.That(ColorInput.WithChannel(new Color(1f, 0f, 0f), 2, 255), Is.EqualTo("#FF00FF"));
 
             // The same sliders as hue, saturation, and value.
-            card.ChannelMode.value = "hsv";
-            Assert.That(card.RedSlider.LabelKey, Is.EqualTo(LightingStrings.Hue));
-            Assert.That(card.RedSlider.HighValue, Is.EqualTo(360f));
-            card.CodeField.value = "#FF0000";
-            PressEnter(card.CodeField);
-            Assert.That(card.BlueSlider.value, Is.EqualTo(100f), "Full value.");
-            card.RedSlider.value = 120f;
+            card.CustomColor.ChannelMode.value = "hsv";
+            Assert.That(card.CustomColor.FirstSlider.LabelKey, Is.EqualTo(ColorInputStrings.Hue));
+            Assert.That(card.CustomColor.FirstSlider.HighValue, Is.EqualTo(360f));
+            card.CustomColor.CodeField.value = "#FF0000";
+            PressEnter(card.CustomColor.CodeField);
+            Assert.That(card.CustomColor.ThirdSlider.value, Is.EqualTo(100f), "Full value.");
+            card.CustomColor.FirstSlider.value = 120f;
             Assert.That(_lighting.Lighting.Value.Lights[0].ColorId, Is.EqualTo("#00FF00"), "Hue 120° is green.");
-            Assert.That(LightingCard.WithHsvChannel(new Color(1f, 0f, 0f), 1, 0f), Is.EqualTo("#FFFFFF"), "No saturation is white.");
-            Assert.That(LightingCard.ToHsv(new Color(0f, 0f, 1f)), Is.EqualTo(new Vector3(240f, 100f, 100f)));
+            Assert.That(ColorInput.WithHsvChannel(new Color(1f, 0f, 0f), 1, 0f), Is.EqualTo("#FFFFFF"), "No saturation is white.");
+            Assert.That(ColorInput.ToHsv(new Color(0f, 0f, 1f)), Is.EqualTo(new Vector3(240f, 100f, 100f)));
         }
 
         private static void PressEnter(VisualElement target)
@@ -512,7 +518,7 @@ namespace VirtualVessel.UI.Tests
         [UnityTest]
         public IEnumerator ThePlacementView_IsOpenOnlyWhileShown_AndFollowsTheChosenLight()
         {
-            LightingCard card = _root.Content.Q<LightingCard>();
+            LightingCard card = ShowLighting();
             Assert.That(card.View, Is.Not.Null);
             Assert.That(card.PictureTabs.value, Is.EqualTo(0), "Placement first.");
 
@@ -552,7 +558,7 @@ namespace VirtualVessel.UI.Tests
         public IEnumerator ControlsOnOneRow_AreSApart()
         {
             // Measured on the real styles (components.md 3.9): the space never reached them before (2026-11-22).
-            LightingCard card = _root.Content.Q<LightingCard>();
+            LightingCard card = ShowLighting();
             yield return null;
             Assert.That(card.RemoveButton.worldBound.xMin - card.AddButton.worldBound.xMax, Is.EqualTo(8f).Within(0.5f), "The title band's buttons.");
             Assert.That(card.ColorChoice.worldBound.xMin - card.Swatch.worldBound.xMax, Is.EqualTo(8f).Within(0.5f), "The swatch and the color.");
@@ -563,7 +569,7 @@ namespace VirtualVessel.UI.Tests
         public IEnumerator AMarkersNumber_CanBeRead_WhateverTheLightsColor()
         {
             // A dark custom color made the number unreadable on a filled marker (2026-11-23): the color is now its ring.
-            LightingCard card = _root.Content.Q<LightingCard>();
+            LightingCard card = ShowLighting();
             yield return new WaitForSeconds(0.4f);
             var dark = new Color(0.1f, 0.05f, 0.2f);
             _stageView.SetMarkers(
@@ -603,7 +609,7 @@ namespace VirtualVessel.UI.Tests
         [UnityTest]
         public IEnumerator Lights_AreAddedUpToFour_AndTheLastOneStays()
         {
-            LightingCard card = _root.Content.Q<LightingCard>();
+            LightingCard card = ShowLighting();
             yield return null;
             Assert.That(card.RemoveButton.enabledSelf, Is.False, "Never without a light.");
             Assert.That(card.RemoveButton.resolvedStyle.opacity, Is.EqualTo(1f), "Disabled but opaque, so it reads on the title band.");
@@ -1117,6 +1123,14 @@ namespace VirtualVessel.UI.Tests
             var entries = new[] { new AvatarEntry("a", null, null) };
             Assert.That(AvatarRegistrationCard.IsGone(entries, "b"), Is.True);
             Assert.That(AvatarRegistrationCard.IsGone(entries, "a"), Is.False, "Kept when it could not be deleted.");
+        }
+
+        // The lighting is on the stage page (user's request, 2026-12-29), and its stage view opens only when shown.
+        private LightingCard ShowLighting()
+        {
+            var screen = (SetupScreen)_root.Shell.Host.GetScreen("setup");
+            screen.Tabs.value = SetupScreen.StagePage;
+            return screen.PageAt(SetupScreen.StagePage).Q<LightingCard>();
         }
 
         private AvatarRegistrationCard ShowRegistration()

@@ -103,7 +103,7 @@ flowchart LR
 | `FaceShape` | Enum | 表情の値（52個、6.3） |
 | `TrackingStatus` | Enum | `Tracked`、`LowConfidence`、`Lost`、`NotSupported`、`Disabled`（6.1） |
 | `TrackingRegions` | Flags Enum | `Face`、`Body`、`LeftHand`、`RightHand`。Providerの能力と、有効にした部位を表す |
-| `BodyRange` | Enum | 動かす範囲：`UpperBody`、`FullBody`（6.5） |
+| `BodyRange` | Enum | 動かす範囲：`UpperBody`、`FullBody`、`FaceAndTorso`（6.5） |
 | `ITrackingProvider` | Interface | 観測を作る入力方式の契約（5.2） |
 | `ObservationTraits` | Flags Enum | Providerの観測の性質。合う補正を選ぶ（8.4）。`MonocularDepth`、`None` |
 | `IObservationCorrection` | Interface | 観測の補正の部品。効かせる性質（`Requires`）を持つ（8.4） |
@@ -307,10 +307,12 @@ TrackingFrame
 
 | 値 | 内容 | v0.1.0 |
 |---|---|---|
+| `FaceAndTorso` | 頭、首、胴、肩。腕と手は動かさず、下ろしたままにする | 使える |
 | `UpperBody` | 頭、首、胴、肩、腕。腰から下は固定（座っての配信） | 既定。使える |
 | `FullBody` | 加えて、腰の移動と回転、脚、足の接地 | 選択肢に「近日対応」として表示し、選べない |
 
 - 顔（表情、視線）と手指は、範囲とは別に有効・無効を選ぶ（`TrackingRegions`）。無効にした部位の推論は動かさない（負荷を下げるため）。
+- `FaceAndTorso`は、腕の動きが要らないゲーム配信のためのもの（利用者の要望、2026-12-31）。補正（8.4）の後、平滑化の前に、観測の写しの肘と手首を「見えていない」とする（`ArmHiding`）。Avatarは、腕がカメラに映っていないときと同じく腕を下ろす。手の推論は動かさない（`TrackingOptions.ActiveRegions`）。手を使うかの選択は残し、範囲を戻すと手も戻る。記録は観測のままとする。
 - 範囲を増やすときは、`BodyRange`に値を足し、Avatarの適用を足す。`TrackingFrame`は始めから全身の関節を持つ。
 
 ---

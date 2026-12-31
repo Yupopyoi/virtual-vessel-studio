@@ -7,11 +7,13 @@ namespace VirtualVessel.UI.Screens
     public static class ScreenStrings
     {
         public const string Live = "nav.live";
+        public const string StreamScreen = "nav.stream-screen";
         public const string Setup = "nav.setup";
         public const string Lab = "nav.lab";
         public const string Diagnostics = "nav.diagnostics";
 
         public const string LiveTip = "tip.nav.live";
+        public const string StreamScreenTip = "tip.nav.stream-screen";
         public const string SetupTip = "tip.nav.setup";
         public const string LabTip = "tip.nav.lab";
         public const string DiagnosticsTip = "tip.nav.diagnostics";
@@ -51,6 +53,8 @@ namespace VirtualVessel.UI.Screens
         public const string NoticesWarnings = "settings.notices.warnings";
         public const string NoticesErrors = "settings.notices.errors";
         public const string Developer = "settings.developer";
+        public const string VoiceLab = "settings.voice-lab";
+        public const string VoiceLabHelp = "settings.voice-lab.help";
         public const string DeveloperHelp = "settings.developer.help";
 
         public const string Metrics = "diagnostics.metrics";

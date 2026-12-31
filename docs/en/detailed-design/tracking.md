@@ -103,7 +103,7 @@ flowchart LR
 | `FaceShape` | Enum | Expression values (52, 6.3) |
 | `TrackingStatus` | Enum | `Tracked`, `LowConfidence`, `Lost`, `NotSupported`, `Disabled` (6.1) |
 | `TrackingRegions` | Flags enum | `Face`, `Body`, `LeftHand`, `RightHand`. The capabilities of a provider and the enabled parts |
-| `BodyRange` | Enum | What moves: `UpperBody`, `FullBody` (6.5) |
+| `BodyRange` | Enum | What moves: `UpperBody`, `FullBody`, `FaceAndTorso` (6.5) |
 | `ITrackingProvider` | Interface | The contract of an input method that produces observations (5.2) |
 | `ObservationTraits` | Flags enum | What kind of observation a provider makes, to pick the corrections that suit it (8.4): `MonocularDepth`, `None` |
 | `IObservationCorrection` | Interface | One correction of observations, with the traits it applies to (`Requires`) (8.4) |
@@ -308,10 +308,12 @@ Common to each part:
 
 | Value | Content | v0.1.0 |
 |---|---|---|
+| `FaceAndTorso` | Head, neck, torso, shoulders. The arms and hands do not move and stay down | Available |
 | `UpperBody` | Head, neck, torso, shoulders, arms. Fixed below the hips (streaming seated) | Default. Available |
 | `FullBody` | Adds hip movement and rotation, legs, and foot contact | Shown as "coming soon" and cannot be chosen |
 
 - Face (expressions, gaze) and hands are enabled or disabled separately from the range (`TrackingRegions`). Inference for disabled parts does not run (to reduce load).
+- `FaceAndTorso` is for game streams that do not need the arms (the user's request, 2026-12-31). After the corrections (8.4) and before smoothing, the elbows and wrists of the observation's copy count as not seen (`ArmHiding`), and Avatar rests the arms as when the camera does not see them. Hand inference does not run (`TrackingOptions.ActiveRegions`). Whether the hands are used stays chosen, and they come back with the range. Recordings keep what was observed.
 - To widen the range, add a value to `BodyRange` and add its application in Avatar. `TrackingFrame` holds the full-body joints from the start.
 
 ---

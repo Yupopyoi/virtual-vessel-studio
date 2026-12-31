@@ -74,7 +74,7 @@ For each component, the following states are defined:
 ### 3.6 Dropdown
 
 - Background Background, 1px border, Radius S, a down arrow at the right end.
-- Long option text is wrapped or the width grows; it is not truncated.
+- Long option text is wrapped or the width grows; it is not truncated. Wrapped text makes the field taller. UI Toolkit kept a narrowed field one line high and the wrapped text ran out of it (2026-12-29), so once the width is known the height the text needs is measured and kept as the field's minimum (`SelectField.FittedHeight`).
 - The field is as wide as its longest option, whatever is selected, so it keeps its width when the choice changes and the list opens as wide as the field.
 - The list opens below the field, above it when there is no room below, and right-aligned with the field when it would pass the right edge of the window; it never leaves the window.
 - When it fits neither below nor above, it opens on the side with more room, as high as the window allows, and its options scroll (Scroll Bar, 3.22). It opens scrolled to the selected value, and scrolls to the row the keyboard moves to. With many options, the list ran out of the window and the lower options could not be chosen (user report, 2026-12-05).
@@ -103,7 +103,7 @@ For each component, the following states are defined:
 - The control fits in 260px. Segmented items have short names ("Standard", "AV1"), and anything more goes in the description. A value too long for it, such as a folder's path, goes under the description (`SettingRow.TextArea`) instead of on the right, and wraps there, so every row's control lines up.
 - Values are in Text, more readable than the description.
 - A setting is explained in a Help Hint after its name (3.28, `SettingRow.HelpKey`), not in the description line. The description line is for a note that shows in a situation (not encrypted, AV1 not available, and so on) (user decision, 2026-11-22).
-- More than one control on a row (a button and a toggle, for example) has the S space (8px) between them (`SettingRow.ControlsClass`).
+- More than one control on a row (a button and a toggle, for example) has the S space (8px) between them (`SettingRow.ControlsClass`). A device's Dropdown with its "Search again" Button (`DeviceRow`) gives the Dropdown up to 260px and puts the Button beside it: sharing 260px, the device's name wrapped a word a line. The rendering quality's row takes up to 300px too, to fit its choice (`screens/setup.md` chapter 18).
 - On narrow screens the control moves below the description. The name and description keep at least 240px: UI Toolkit breaks the line by the minimum width, not by the basis alone, so without it the text was squeezed beside the control, one character a line.
 
 ### 3.10 Card
@@ -169,8 +169,8 @@ For each component, the following states are defined:
 ### 3.17 Preview
 
 - The stream video preview. Keeps 16:9 and uses Radius M.
-- The frame rate is shown at the top right as a status indicator (3.13): Success while it keeps the set frame rate, Warning below it, with a tooltip explaining what it means.
-- Resolution and bitrate are shown at the bottom left, such as "Stream preview · 1920×1080 · 6,000 kbps", on a pill with a Surface background and a 1px border so they read on any video. The bitrate is left out while nothing is being encoded.
+- The numbers are not over the video but in a row right under the preview, because they covered what is placed in its corners (the user's request, 2026-12-30). The row starts with the frame rate as a status indicator (3.13): Success while it keeps the set frame rate, Warning below it, with a tooltip explaining what it means.
+- To its right are the resolution and bitrate in Text 2, such as "Stream preview · 1920×1080 · 6,000 kbps". The bitrate is left out while nothing is being encoded.
 - While there is no stream video yet, "No stream video yet" is shown in the middle and the numbers are hidden.
 - A full-screen icon button sits at the bottom right. In full screen, only the video fills the screen; `Esc`, the same button, or the `F` key returns. The same button or `F` also enters it, so entering and leaving match. Right after entering, "Press Esc or F to return" shows for a moment.
 - While a video is selected, `Esc` first clears the selection (placement editing, UI foundation detailed design 9.8); with nothing selected it leaves full screen.
@@ -188,22 +188,24 @@ For each component, the following states are defined:
 
 The frame for editing the placement of a video (game screen, second monitor, and so on) on the stream screen. Operation details are in Chapter 9 of the UI foundation detailed design.
 
-- A selected frame shows a 2px Primary outline and eight handles (12px circles) at the corners and edges.
+- A selected frame shows a 2px Primary outline and eight handles (12px circles) at the corners and edges. When the frame reaches past the stream screen, the handles sit on the corners and edges of the part that shows.
 - Placement editing has two modes, "Layout" and "Crop". The current mode is always shown as "Mode [Layout | Crop]" at the top left of the preview, where it can also be switched.
 - In crop mode, the outline and handles turn Secondary and the handles become bars along the edges. The whole video is shown faintly to indicate how far it can be uncropped.
 - Pointing at a handle changes the cursor to ↔ ↕ ⤡ ⤢. Inside the frame it becomes the move shape, and over a locked frame the not-allowed shape.
 - While operating, position and size (or zoom) are shown small above the frame.
-- A locked frame shows "Locked" and no handles.
+- A locked frame shows "Locked" and no handles. A left click selects the frame behind it, if there is one. A right-click can unlock it.
 
 ### 3.20 Layer List
 
-- Lists the videos on the stream screen from front to back. The top is in front.
+- Lists the videos on the stream screen from front to back. The top is in front. What is not in use, such as a stopped capture, is left out.
 - A small "Top is in front" note sits above the list.
-- Each row shows "≡" to indicate it can be grabbed, a small picture of the video (thumbnail, 40 × 23px, Radius 4px), the name, and its state (locked, hidden). The thumbnail makes it easy to match a row with the video on the preview; without the video it is plain (Surface 3).
+- Each row shows "≡" to indicate it can be grabbed, a small picture of the video (thumbnail, 40 × 23px, Radius 4px), the name, and its state (hidden, no video, locked). The thumbnail makes it easy to match a row with the video on the preview; without the video it is plain (Surface 3).
+- At the right end of a row, an eye Icon Button (28px) shows or hides the video. Hidden is an eye struck through (told by shape). The same Button does both, and both can be undone. It works on a locked video too. A video that is not on the stream because there is none ("No video") is told apart by the text.
 - Clicking a row selects it; dragging it up or down changes the stacking order. While dragging, an Accent Line shows where it will land.
+- Right-clicking a row selects its video and opens the same menu as on the preview (3.23). Rows that are hidden or have no video open none.
 - Reordering can be undone (`Ctrl+Z`).
 - From the keyboard, up and down move the selection, and `Ctrl`+up or down moves the selected video one step forward or backward, the same as `]` and `[` in the preview.
-- The selected row has a Tint background and a 3px Accent Line on the left (as a Navigation Item). Hidden rows show a faint name and thumbnail and cannot be selected. A locked video cannot be reordered.
+- The selected row has a Tint background and a 3px Accent Line on the left (as a Navigation Item). Rows that are hidden or have no video show the name in Text 3 and a faint thumbnail and cannot be selected. A locked video cannot be reordered.
 
 ### 3.21 Key Hint
 
@@ -213,6 +215,7 @@ The frame for editing the placement of a video (game screen, second monitor, and
 ### 3.22 Scroll Bar
 
 - No arrow buttons. An 8px-wide thumb with 4px radius sits in a 12px-wide bar.
+- On whole screens and in the right column of the stream screen editor, the bar lies over the padding at the right instead of beside the content, so the content keeps its width when the bar appears. A changing width changed the height of the preview, which follows it, and the bar kept coming and going (the user's report, 2026-12-30).
 - The thumb is Primary at 55% opacity, and 90% while hovered. The track is a rounded Surface 2.
 - It stays quiet against the screen while the palette color keeps it cute.
 
@@ -249,7 +252,7 @@ The frame for editing the placement of a video (game screen, second monitor, and
 ### 3.26 Step Indicator
 
 - Shows where the user is in work split into steps (for example, Voice Lab's flow for making a voice, system design 14.13).
-- Each step shows its number, "STEP 1" (monospace, caption), and its name inside a frame with Radius Control corners (the number with Radius S). Steps sit in a row and wrap when narrow.
+- Each step shows its number, "STEP 1" (monospace, 13px like the name: 11px was too small; user's request, 2026-12-29), and its name inside a frame with Radius Control corners (the number with Radius S). Steps sit in a row and wrap when narrow.
 - The current step: Accent Line frame, Tint background, Primary behind the number. Finished steps: the success color behind the number. Steps not reached: Text 2.
 - Finished steps can be pressed to go back. The current step carries `aria-current="step"`. Color is not the only cue: the current step also differs in frame and background.
 - Buttons that move on name the step they lead to (for example, "STEP 2: Shape the timbre").
@@ -281,6 +284,14 @@ The frame for editing the placement of a video (game screen, second monitor, and
 - They take keyboard focus and are pressed with Enter or Space.
 - Not shown on a page with fewer than two Cards.
 - It scrolls with the screen (not fixed).
+
+### 3.30 Color Picker
+
+- A 32px square button filled with the current color opens it below, or above without room below. Pressing the button again, pressing outside, or `Esc` closes it.
+- From the top: 24 colors to choose at once (neutrals, pale colors, strong colors), an area for how vivid (left to right) and how bright (bottom to top) the color is, and a bar for the hue. Pressing or dragging on any of them changes the color at once, and the picker stays open.
+- The thumbs are black dots in a white ring, so they show on any color.
+- With the keyboard, `Tab` moves between them, and the arrow keys move in the area and on the bar by 2%.
+- Passing through a gray or black does not lose the hue chosen.
 
 ## 4. Adding a Component
 

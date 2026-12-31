@@ -33,6 +33,16 @@ namespace VirtualVessel.UI.Tests
         }
 
         [Test]
+        public void AScreenTurnedOff_DoesNotShow_AndTheFirstOpensInstead()
+        {
+            var off = new[] { "lab" };
+            Assert.That(ScreenNavigation.IsVisible(s_screens[2], true, off), Is.False);
+            Assert.That(ScreenNavigation.IsVisible(s_screens[1], false, off), Is.True);
+            Assert.That(ScreenNavigation.Choose(s_screens, "lab", true, off), Is.EqualTo("live"));
+            Assert.That(ScreenNavigation.Choose(s_screens, "lab", false, Array.Empty<string>()), Is.EqualTo("lab"));
+        }
+
+        [Test]
         public void IsVisible_DeveloperOnlyScreensNeedDeveloperMode()
         {
             Assert.That(ScreenNavigation.IsVisible(s_screens[3], false), Is.False);

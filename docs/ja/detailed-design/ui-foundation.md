@@ -80,7 +80,7 @@ flowchart TB
 | 画面の切り替え、Developer Modeの切り替え | UI |
 | UI固有設定（`ui-settings.json`）の内容 | UI |
 | 設定ファイルの読み書き（Schema Version、Atomic Write、不明な項目の保持） | ProjectData |
-| 配置編集の計算（移動、拡大縮小、吸着、切り抜き） | Core（`FrameEditMath`、Unityに依存しない） |
+| 配置編集の計算（移動、拡大縮小、吸着、切り抜き） | UI（`FrameEditMath`、Unityに依存しない） |
 | 配置データ（`FrameLayout`）の保存と、配信映像への反映 | Stage（`StageService`、`stage-settings.json`）。UIはCommandで変更を依頼する |
 | 各機能の状態と操作 | 各Module。UIは状態を表示し、Commandを呼ぶだけ |
 
@@ -129,7 +129,8 @@ UI Toolkitをそのまま使うと、次の問題がある。共通Componentと�
 | `IReadOnlyObservable<T>` / `ObservableValue<T>` | Interface / Class（Core） | 変化を通知する値 |
 | 共通Component | VisualElement | `components.md`の各部品（6章） |
 | `MediaFrame` / `FrameCanvas` | VisualElement | 配置編集と切り抜き（9章） |
-| `FrameLayout` / `FrameEditMath` | Struct / Static Class（Core） | 配置データと編集の計算 |
+| `FrameLayout` | Struct（Core） | 配置データ。StageとUIが使う |
+| `FrameEditMath` | Static Class | 配置の編集の計算（9.6） |
 | `AppShell` | VisualElement | ナビゲーションと画面の領域、終了の項目、版の表示（7.7） |
 | `ScreenHost` | VisualElement | 画面の切り替え（7.7） |
 | `ScreenDefinition` / `IScreen` | Class / Interface | 画面の登録内容と、表示・非表示の通知（7.7） |
@@ -485,18 +486,19 @@ public interface IUiCommand
 **画面の構成**（`styleboard.html`の「画面の見本」）
 
 - 左に幅200pxのナビゲーション（背景Bg、右端に1pxのBorder）、右に画面の領域を置く（`AppShell`）。
-- ナビゲーションの項目は、ライブ、セットアップ、Voice Lab、診断の順とする。各項目のTooltipで、その画面の役割を示す。
+- ナビゲーションの項目は、ライブ、配信画面編集、セットアップ、Voice Lab、診断の順とする。各項目のTooltipで、その画面の役割を示す。
 - ナビゲーションの下端に、Applicationの版（例：`v0.1.0`、等幅、Text 3）を表示する。プロジェクト名は、Projectの機能を作るときに加える。
 - 各画面の上端に、画面の名前を見出しとして置く。
-- 画面の内側の余白はXL（40px）、中身の幅は最大960px（診断は1200px）とし、ナビゲーション側に寄せる（`design-system.md` 5章）。
+- 画面の内側の余白はXL（40px）、中身の幅は最大960px（診断は1200px、ライブと配信画面編集は1520px）とし、ナビゲーション側に寄せる（`design-system.md` 5章）。
 
 **ScreenHost**
 
-- 画面は`ScreenDefinition`（Id、アイコン、名前のKey、TooltipのKey、Developer Modeのときだけ表示するか、画面を作る処理）として登録する。Idは`live`、`setup`、`lab`、`diagnostics`とし、`lastScreen`に保存する。
+- 画面は`ScreenDefinition`（Id、アイコン、名前のKey、TooltipのKey、Developer Modeのときだけ表示するか、画面を作る処理）として登録する。Idは`live`、`stream-screen`、`setup`、`lab`、`diagnostics`とし、`lastScreen`に保存する。
 - 画面は初めて開いたときに作り、以後は保持する。表示していない画面は`display: none`にする。
 - 画面が`IScreen`を実装していれば、表示したときに`OnShown`、隠したときに`OnHidden`を呼ぶ。表示中だけ行う処理（Diagnosticsの更新など）に使う。
 - 開いた画面を`lastScreen`へ保存し、次の起動ではその画面を開く。知らないIdや、Developer Modeがオフで表示できない画面の場合は、ライブを開く（`ScreenNavigation.Choose`、純粋関数）。
 - 診断を開いている間にDeveloper Modeをオフにしたら、ライブへ移る。
+- Voice Labは、アプリの設定の「Voice Labを使う（開発中）」がオンのときだけ表示する（`voiceLab`、`AppShell.SetOn`）。開発中の機能で、配信には要らないため、最初はオフとする（利用者の要望、2026-12-31）。開いている間にオフにしたら、ライブへ移る。隠すだけで、作成した声とデータは残り、声の変換にも使える。作成中の声の処理も止めない。
 - 画面を作る処理が失敗したら、その画面の領域に「この画面を表示できませんでした」と表示し、Errorを記録する。ほかの画面は使える（13章）。
 - ナビゲーションの項目はButtonであり、TabとEnterで操作できる。項目の間は上下キーでも移れる（`components.md` 3.16）。
 
@@ -520,13 +522,14 @@ public interface IUiCommand
 | 背景 | Segmented | ダーク、ライト |
 | UIの大きさ | Dropdown（選択肢が5個以上のため） | 自動、100%、110%、125%、150%、175%、200% |
 | 動きを減らす | Dropdown（選択肢の文字が長いため） | Windowsの設定に合わせる、オン（動きを減らす）、オフ。「オン」だけでは何がオンか分かりにくいため、括弧で補う（利用者の決定、2026-11-22）。Help Hintに、Windowsの「アニメーション効果」がオフのときに止まることを書く |
+| Voice Labを使う（開発中） | Toggle | Voice Labの画面を表示する。Developer Modeの上に置く |
 | Developer Mode | Toggle | 診断の画面を表示する |
 
 - 選んだ値は`UiSettingsService`へ渡し、すぐに反映して保存する（7.9）。設定が別の場所で変わったときは、表示を`SetValueWithoutNotify`で合わせる。
 
 **最初に作る画面**
 
-ライブとセットアップは、画面の仕様（`docs/ja/ui/screens/live.md`、`setup.md`）に従う。ライブは配信プレビューと配置編集、セットアップは映像の取り込みのCardとアプリの設定を置く。Voice Labは`docs/ja/ui/screens/voice-lab.md`に従い、段階に分けて声を作る。
+ライブとセットアップは、画面の仕様（`docs/ja/ui/screens/live.md`、`stream-screen.md`、`setup.md`）に従う。ライブは配信プレビューと配置編集、セットアップは映像の取り込みのCardとアプリの設定を置く。Voice Labは`docs/ja/ui/screens/voice-lab.md`に従い、段階に分けて声を作る。
 
 - 必要な相手は、Compositionが`UiRootContext.Screens`（`ScreenServices`）にまとめて渡す：`IStreamPreviewSource`（Video）、`IFrameSource`の一覧と`IStageLighting`（Stage）、`ICaptureSources`（Capture）、`ITrackingSource`と`ITrackingRecordings`（Tracking）、`IAvatarService`（Avatar）、`IFileDialog`、`ICreditFiles`。ないものは`null`のままにし、その部分は「使えません」と表示するか、置かない。
 - 画面に新しい相手を足すときは、`ScreenServices`に1つ足し、使うCardへ渡すだけにする。以前は`UiRootContext`と`SetupScreen`の引数を順に足しており、相手を1つ足すたびに受け渡しだけの変更が4か所に出た（2026-10-21）。
@@ -633,6 +636,7 @@ public interface IUiCommand
 | 配信が不安定（新しく検知） | Warning | 10秒に30コマ以上落ちたら。続けて出さないよう、出したあと5分は出さない（`DropWatch`） |
 | 録画の開始、保存 | Success | 保存したファイルの名前を本文に出す |
 | 録画の失敗 | Error | ライブ画面と同じ説明（`RecordControl.ProblemKey`） |
+| 前回の録画が、アプリが落ちたなどで途中で終わっていた（`IRecordingService.Interrupted`） | Warning | 残った長さと保存先のフルパス。仕上げられなかったときは、再生できない可能性があることと保存先。起動後に1回だけ出す |
 | 録画の保存先の空きが少ない（新しく検知） | Warning | 録画の開始時と、録画中1分ごとに空きを読み、5 GBを切ったら1回だけ出す |
 | 取り込み、トラッキング、音声の問題 | Warning、Error | カードの状態と同じ判断（`CaptureSourceCard.Describe`等）で、問題が始まったときだけ出す。見出しは「{機能}：{状態}」、本文はカードと同じ「何をすればよいか」 |
 | アバターの読み込み | 進捗 | 読み込みの間だけ。失敗したらErrorに置き換える |
@@ -712,7 +716,7 @@ public interface IUiCommand
 - 処理はPlayModeのTest（`UiScreenshotCaptureRun.Capture`）として書き、Unity Test Frameworkで実行する。`[Explicit]`を付け、名前を指定したときだけ動かす。通常のTestの実行では動かない。Batch Modeでも、`-nographics`を付けなければ動く。
 - 実行方法は次の2つとする。
   - Unityのメニュー「Virtual Vessel/UI/Capture Screenshots」（`UiScreenshotCapture`、Editor）。終わると保存先のフォルダを開く。
-  - `tools/ui/capture-ui.ps1`。Unityを閉じた状態でBatch Modeで実行する。`-Screens`で画面を絞り、`-Quick`で組み合わせを減らせる。設定画面は、ページごとに`setup-quick`、`setup`（映像）、`setup-audio`、`setup-avatar`、`setup-avatar-registration`、`setup-motions`、`setup-mascot`、`setup-output`、`setup-app`として撮る（2026-11-22。長いページの下のCardも確かめるため。アバターのページのTabはそれぞれ1ページ、2026-12-26）。アバターと照明は、テストの偽物で表示し、行が出るように、サンプルのアバターを2つ登録して最初のものを使う。
+  - `tools/ui/capture-ui.ps1`。Unityを閉じた状態でBatch Modeで実行する。`-Screens`で画面を絞り、`-Quick`で組み合わせを減らせる。設定画面は、ページごとに`setup-quick`、`setup`（映像）、`setup-audio`、`setup-avatar-registration`、`setup-avatar`、`setup-mascot`、`setup-stage`、`setup-output`、`setup-app`として撮る（2026-11-22。長いページの下のCardも確かめるため。アバターのページのTabはそれぞれ1ページ、2026-12-26。ステージのページ、2026-12-29）。アバターと照明は、テストの偽物で表示し、行が出るように、サンプルのアバターを2つ登録して最初のものを使う。
 - 書き出す組み合わせは`UiShotPlan.Create`（純粋関数）が決める。画面ごとに次を書き出す（`ui-guidelines.md` 5章）。
   - ダーク・ライト×日本語・英語（1600×900、UIの大きさ100%、Lavender）
   - 明るいアクセント色のパレット（Lemon、ライト、日本語）
@@ -745,11 +749,14 @@ public interface IUiCommand
   "reducedMotion": "system",
   "fontSet": "NotoSans",
   "developerMode": false,
+  "voiceLab": false,
   "lastScreen": "live",
   "lastSetupPage": "video",
   "stageViewInvertX": false,
   "stageViewInvertY": false,
-  "noticeLevel": "all"
+  "noticeLevel": "all",
+  "livePlacementLocked": false,
+  "livePanelOpen": true
 }
 ```
 
@@ -762,9 +769,12 @@ public interface IUiCommand
 | `reducedMotion` | `system` | `system`、`on`、`off` |
 | `fontSet` | `NotoSans` | |
 | `developerMode` | `false` | |
+| `voiceLab` | `false` | Voice Labの画面を表示するか。この項目のない以前のファイルでもオフになる |
 | `lastScreen` | `live` | |
-| `lastSetupPage` | なし（先頭のページ） | 設定画面で最後に開いたページ（`quick`、`video`、`audio`、`output`、`app`と、アバターのページではそのTabの`avatar`、`avatar-registration`、`motions`、`mascot`） |
+| `lastSetupPage` | なし（先頭のページ） | 設定画面で最後に開いたページ（`quick`、`video`、`audio`、`stage`、`output`、`app`と、アバターのページではそのTabの`avatar-registration`、`avatar`、`mascot`。以前の`motions`は`mascot`として開く） |
 | `noticeLevel` | `all` | 表示するお知らせの範囲（7.8.1）。`all`、`warnings`、`errors`。知らない値は`all`とし、Warningを記録する |
+| `livePlacementLocked` | `false` | ライブ画面の「全部ロック」（`live.md` 4章） |
+| `livePanelOpen` | `true` | ライブ画面の右のパネルを開いているか（`live.md` 2章） |
 | `stageViewInvertX`、`stageViewInvertY` | false | ステージビューでドラッグしたときに視点が回る向きを、左右、上下で反転するか（UI `setup.md` 15.2）。人によって自然に感じる向きが違うため（利用者の要望、2026-11-22） |
 
 - 読み書きはProjectDataの`ConfigFileStore`が行う（8.3）。
@@ -790,6 +800,7 @@ public interface IUiCommand
 | `Locked` | `bool` | 移動と拡大縮小を禁止する |
 | `AllowOutside` | `bool` | 配信画面の外へはみ出すことを許す |
 | `Order` | `int` | 重なりの順序。大きいほど手前 |
+| `Hidden` | `bool` | 利用者が配信の映像に出さないことにした（9.7）。配置は保つ |
 
 配信画面の解像度に依存しない値とするため、位置と大きさは比率で持つ。
 
@@ -834,7 +845,7 @@ flowchart LR
         Frame["MediaFrame<br/>枠・ハンドル・吸着の補助線"]
     end
 
-    Math["FrameEditMath（Core）<br/>移動・拡大縮小・吸着・切り抜きの計算"]
+    Math["FrameEditMath<br/>移動・拡大縮小・吸着・切り抜きの計算"]
     Layout["FrameLayout（Core）"]
     Stage["Stage<br/>配置の保存と配信映像への反映"]
 
@@ -866,7 +877,7 @@ flowchart LR
 **拡大縮小**
 
 - 角のハンドル：縦横比を保ち、反対側の角を固定する。
-- 辺のハンドル：その辺だけを動かし、縦横比を保つ（反対側の辺の中央を固定する）。
+- 辺のハンドル：その辺だけを動かし、縦横比を保つ（反対側の辺の中央を固定する）。形が自由なもの（`IFrameSource.KeepsShape`が`false`。テロップ）は、左右の辺なら幅だけ、上下の辺なら高さだけを変える（利用者の要望、2026-12-30）。
 - `Shift`を押しながら：縦横比を固定しない。
 - `Alt`を押しながら：中心を固定して拡大縮小する。
 
@@ -896,7 +907,7 @@ flowchart LR
 **元に戻す**
 
 - 1回のドラッグやキー操作を1つの単位として記録し、`Ctrl+Z`で元に戻し、`Ctrl+Y`でやり直す。連続したMouse Wheelの操作は1つの単位にまとめる。
-- 記録は配置編集の画面を開いている間だけ保持する。
+- 記録は配置編集の画面を開いている間だけ保持する。別の画面やページへ移ったら消す（`FrameCanvas.EndEditing`）。ライブ画面と配信画面編集は同じ配置を編集するため、残しておくと、もう一方での変更を古い配置で上書きしてしまう。
 
 **カーソル**
 
@@ -908,7 +919,7 @@ flowchart LR
 | 項目 | 内容 |
 |---|---|
 | 左右反転 | `FlipHorizontal`を切り替える |
-| ロック | `Locked`を切り替える。ロック中は移動、拡大縮小、切り抜きを受け付けない |
+| ロック | `Locked`を切り替える。ロック中は移動、拡大縮小、切り抜きを受け付けない。ロック中の枠へのクリックとWheelは、後ろにロックしていない枠があればそちらへ通す（`FrameCanvasMath.PressedFrameAt`）。画面いっぱいの画像を手前に置いても、後ろを動かせるようにするためである。右クリックは一番手前の枠のメニューを開くので、そこでロックを外せる |
 | 画面の外へのはみ出しを許可 | `AllowOutside`を切り替える |
 | 画面に合わせる | 縦横比を保って、配信画面に収まる最大の大きさにする |
 | 画面いっぱいに広げる | 縦横比を保って、配信画面を覆う大きさにする |
@@ -918,6 +929,8 @@ flowchart LR
 | 一つ前へ／一つ後ろへ | すぐ手前（奥）の枠と順番を入れ替える |
 | 最前面へ／最背面へ | いちばん手前（奥）に移す |
 | 取り込みを停止 | その映像の取り込みを止める（`IFrameSource.StopCapture`。設定の画面の停止と同じ）。取り込んでいない映像とロック中の枠では押せない。元に戻す・やり直すの対象にはせず、再開は設定の画面で行う（利用者の要望、2026-11-15） |
+
+配置編集の画面ごとに、全部をまとめてロックすることもできる（`FrameCanvas.EditingLocked`。ライブ画面の「全部ロック」、`live.md` 4章）。1つずつの`Locked`とは別に持ち、重ねて効く。
 
 Menuの各項目にもTooltipとショートカットを表示する。
 
@@ -932,7 +945,7 @@ Menuの各項目にもTooltipとショートカットを表示する。
 
 ### 9.6 計算の分離
 
-`FrameEditMath`（Core）は、次の計算をUnityに依存しない純粋な関数として持つ。
+`FrameEditMath`は、次の計算をUnityに依存しない純粋な関数として持つ。
 
 - 移動（はみ出しの制限を含む）
 - 角と辺による拡大縮小（縦横比の固定、反対側の固定、中心の固定、最小の大きさ）
@@ -946,11 +959,14 @@ Menuの各項目にもTooltipとショートカットを表示する。
 
 - 配置編集の画面に、配信画面上の映像を手前から順に並べた一覧を置く（`components.md` 3.20）。
 - 行のドラッグで重なり順を変える。並べ替えた結果は、手前から順に`Order`を振り直す。1回の並べ替えを元に戻すの1単位とする。
-- 一覧での選択とプレビュー上の選択は同じものを指す。
+- 一覧での選択とプレビュー上の選択は同じものを指す。行の右クリックは、`FrameCanvas.ShowMenu(source, position)`でその映像を選び、9.4のメニューを開く。選べない映像では開かない。
 - 一覧は`LayerList`で、`FrameCanvas`と組にして使う。選択と元に戻すの記録はCanvasと共有する。並べ替えは`FrameCanvas.MoveInStack`（手前からの位置を指定）で行い、`FrameCommands.MoveTo`で`Order`を振り直す。メニューの重ね順の操作（9.4）と同じ計算である。
 - 落ちる位置と移動先の計算は`LayerListMath`（純粋関数）で行う。押してから4px以上動かしたときにドラッグとし、それより短い操作はクリック（選択）とする。落ちる位置の線は行のあいだに挿入せず、行の上に重ねて描く。挿入すると行がずれて中心の位置が変わり、境目で落ちる位置が行ったり来たりするためである。行の位置はドラッグの開始時に1回だけ測る。
 - キーボードでは、上下キーで選択を移し、`Ctrl`+上下キーで選択中の映像を1つ前（後ろ）へ動かす。プレビューの`]`・`[`と同じ動きとし、マウスとキーボードのどちらでも同じことができるようにする。
 - ロック中の映像は並べ替えない（メニューと同じ）。非表示の映像は一覧に表示するが選べない。
+- 使っていないものは一覧に出さない：止めている取り込みと、アバターがないときのアバターの枠（`IFrameSource.InUse`。利用者の指摘、2026-12-30。取り込んでいないサブモニターが「映像なし」と並んでいた）。取り込みを始めると出る。始めたが映像がまだ来ないものは「映像なし」と出す。重ね順の操作は使っているものだけを数え、使っていないものの位置は変えない。
+- 行の右端の目のButtonで、映像の表示と非表示を切り替える（`FrameCanvas.SetHidden`、`FrameLayout.Hidden`）。1回を元に戻すの1単位とする。非表示の映像は選べず、プレビューでの操作では戻せないため、メニューとショートカットには置かず、同じButtonで両方を行う。
+- 行は、並びが変わったときだけ並べ直す。並べ直すと、行の中のButtonからFocusが外れるためである。
 
 ### 9.8 実装（FrameCanvasとIFrameSource）
 
@@ -972,13 +988,11 @@ public interface IFrameSource
     Task CommitLayoutAsync(FrameLayout layout, CancellationToken cancellationToken);  // LayoutCommitted
     bool CanStopCapture => false;                      // 取り込みを止められるか（Delとメニュー）
     void StopCapture() { }
-    bool StaysInFront => false;                        // 常に一番手前。重なり順を変えられない（アバターの枠、Stage詳細設計7.2）
     bool CanFlip => true;                              // 左右反転できるか
     bool CanCrop => true;                              // 一部を切り抜けるか
 }
 ```
 
-- `StaysInFront`の枠は、重なり順の一覧で一番上に固定し、手前へ・奥へとドラッグでの並べ替えを受け付けない。ほかの枠の`Order`の振り直しにも入れない。`Order`はStageが一番手前の値に保つので、当たり判定は変えなくてよい。
 - `CanFlip`がfalseの枠では、左右反転（Menuと`H`）を使えない。
 - `CanCrop`がfalseの枠（アバターの枠）には、切り抜きのモードがない。モードの切り替えを出さず、切り抜きのモードと切り抜きを戻す操作（Menu、`C`、`R`、ダブルクリック）を使えない。
 
@@ -995,6 +1009,7 @@ public interface IFrameSource
 
 - 配信画面を表す要素の中に置く。`FrameCanvas`は配信画面より上下左右に12px大きく、端のハンドルもつかめる。この大きさは見た目ではなく動作に関わるため、USSではなくコードで指定する。
 - 出力の解像度（`OutputSize`、既定1920×1080）を持ち、縦横比、最小の大きさ、矢印キーの1pxはこれを基準にする。
+- 枠が配信画面からはみ出しているとき（アバターの枠等）、ハンドルと「ロック中」の表示は、枠のうち配信画面に入っている部分の角と辺に置く（`FrameCanvasMath.OnScreen`）。画面の外にあるとつかめず、大きさを変えられなかった（利用者の報告、2026-12-30）。外枠の線は`FrameCanvas`の端で切る。
 - ハンドルは中心から12px以内でつかめる（24pxの的、`components.md` 2）。角と辺が近いときは角を優先する。
 - 判定と表示の計算（ハンドルと枠の当たり判定、カーソルの形、位置と大きさの文字、Tabの順序）は`FrameCanvasMath`（純粋関数）で行う。
 
@@ -1014,7 +1029,7 @@ public interface IFrameSource
 **元に戻す**
 
 - `FrameHistory`が、編集前と編集後の`FrameLayout`を記録する（最大100件）。重ね順の変更のように、1回の操作で複数の枠が変わる場合は、まとめて1件とする。元に戻すとやり直しは、記録した配置を確定として`IFrameSource`に送る。
-- 配置編集の画面がPanelから外れたときに記録を消す。
+- 配置編集の画面がPanelから外れたときと、画面やページを離れたときに記録を消す。
 
 **右クリックMenuとショートカット**
 
@@ -1045,6 +1060,7 @@ public interface IStreamPreviewSource
 - 映像は角丸の枠で切り取るが、`Overlay`は切り取らない。配置編集のハンドルが枠の外までつかめるようにするためである。
 - 全画面表示では、映像の枠をUIの一番外側（最も近い`vv-root`）の層へ移し、終えたら元に戻す。配信出力には影響しない（方式設計14.23）。`F`と`Esc`は映像の枠で受けるため、全画面中も効く。
 - `Esc`は配置編集が先に受け取る。ドラッグの取り消し、切り抜きモードの終了、選択の解除の順に1段ずつ戻り、どれもないときだけ`StreamPreview`へ渡り、全画面を終える。
+- フレームレート、解像度、ビットレートは、映像に重ねず`StreamPreview.Info`にまとめ、プレビューを置く画面がその外（すぐ下）に置く。
 - 数値の文字とフレームレートの状態（`PreviewMath.FrameRateText`、`FormatText`、`FrameRateStatus`）は純粋関数で作る。数値と単位だけなので、言語によらず同じ表記とする。
 
 ---
@@ -1170,7 +1186,7 @@ USSは色の計算に対応しないため、パレット×背景の組み合わ
 Assets/VirtualVessel/
 ├─ Core/Runtime/
 │  ├─ State/IReadOnlyObservable.cs, ObservableValue.cs          VirtualVessel.Core.State
-│  └─ Geometry/NormalizedRect.cs, FrameLayout.cs, FrameEditTypes.cs, FrameEditMath.cs  VirtualVessel.Core.Geometry
+│  └─ Geometry/NormalizedRect.cs, FrameLayout.cs  VirtualVessel.Core.Geometry
 ├─ ProjectData/Runtime/
 │  └─ Config/ConfigFileStore.cs                                  VirtualVessel.ProjectData.Config
 └─ UI/
@@ -1178,7 +1194,7 @@ Assets/VirtualVessel/
    │  ├─ UiRoot.cs, UiAssets.cs, UiApplicationService.cs, StartupProblemView.cs
    │  ├─ Controls/          共通Component（PopupMenuを含む）、UiServices、KeyedText、FocusRing、ReducedMotion、Ui   VirtualVessel.UI.Controls
    │  ├─ Icons/             IconName、IconLibrary、IconGeometry    VirtualVessel.UI.Icons
-   │  ├─ Frames/            FrameCanvas, MediaFrame, FrameCanvasMath, FrameCommands, FrameHistory, LayerList, CursorService   VirtualVessel.UI.Frames
+   │  ├─ Frames/            FrameCanvas, MediaFrame, FrameCanvasMath, FrameEditMath, FrameEditTypes, FrameCommands, FrameHistory, LayerList, CursorService   VirtualVessel.UI.Frames
    │  ├─ Binding/, Commands/（IUiCommand、CommandRunner、DangerCommand）
    │  ├─ Preview/           StreamPreview, PreviewMath   VirtualVessel.UI.Preview
    │  ├─ Tooltips/          TooltipService, TooltipOptions, TooltipPlacement   VirtualVessel.UI.Tooltips
@@ -1215,7 +1231,7 @@ Assets/ThirdParty/
 
 各段階を1つのBranchとし、それぞれにTestを含める（CLAUDE.md 29.2）。
 
-1. Core：`IReadOnlyObservable<T>`、`NormalizedRect`、`FrameLayout`、`FrameEditMath`
+1. Core：`IReadOnlyObservable<T>`、`NormalizedRect`、`FrameLayout`、`FrameEditMath`（`FrameEditMath`は、使うのがUIだけのため、2026-12-31にUIへ移した）
 2. ProjectData：`ConfigFileStore`（`com.unity.nuget.newtonsoft-json`を導入する）
 3. UI：Assembly、Token、`ThemeGenerator`、`ThemeService`、Font、`FontService`
 4. UI：`Localizer`と文字列表

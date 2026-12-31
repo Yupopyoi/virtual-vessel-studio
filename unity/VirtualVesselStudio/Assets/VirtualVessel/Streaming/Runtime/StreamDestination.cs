@@ -7,22 +7,56 @@ namespace VirtualVessel.Streaming
     public static class StreamDestination
     {
         public const string YouTubeUrl = "rtmps://a.rtmps.youtube.com/live2";
+
+        /// <summary>Twitch's default ingest, which routes to a near server (Twitch's ingest list, 2026-12-29).</summary>
+        public const string TwitchUrl = "rtmps://ingest.global-contribute.live-video.net/app";
+
         public const int MinVideoBitrate = 2_000_000;
         public const int MaxVideoBitrate = 12_000_000;
 
+        /// <summary>Twitch's guidelines give 6000 kbit/s for 1080p60, its top tier; a stream above it may be refused.</summary>
+        public const int TwitchMaxVideoBitrate = 6_000_000;
+
         private const string YouTubeSetting = "youtube";
+        private const string TwitchSetting = "twitch";
         private const string CustomSetting = "custom";
         private const string Av1Setting = "av1";
         private const string H264Setting = "h264";
 
         public static StreamDestinationKind KindOf(string setting)
         {
-            return setting == CustomSetting ? StreamDestinationKind.CustomRtmp : StreamDestinationKind.YouTube;
+            return setting switch
+            {
+                CustomSetting => StreamDestinationKind.CustomRtmp,
+                TwitchSetting => StreamDestinationKind.Twitch,
+                _ => StreamDestinationKind.YouTube,
+            };
+        }
+
+        public static string SettingOf(StreamDestinationKind kind)
+        {
+            return kind switch
+            {
+                StreamDestinationKind.CustomRtmp => CustomSetting,
+                StreamDestinationKind.Twitch => TwitchSetting,
+                _ => YouTubeSetting,
+            };
         }
 
         public static string DefaultUrl(StreamDestinationKind kind)
         {
-            return kind == StreamDestinationKind.YouTube ? YouTubeUrl : string.Empty;
+            return kind switch
+            {
+                StreamDestinationKind.YouTube => YouTubeUrl,
+                StreamDestinationKind.Twitch => TwitchUrl,
+                _ => string.Empty,
+            };
+        }
+
+        /// <summary>The highest video bitrate the destination takes.</summary>
+        public static int MaxVideoBitrateOf(StreamDestinationKind kind)
+        {
+            return kind == StreamDestinationKind.Twitch ? TwitchMaxVideoBitrate : MaxVideoBitrate;
         }
 
         /// <summary>Many other services do not take AV1, so it is YouTube only.</summary>
@@ -36,7 +70,7 @@ namespace VirtualVessel.Streaming
             StreamDestinationKind kind = KindOf(settings.Destination);
             bool av1 = gpuHasAv1 && TakesAv1(kind);
             StreamingCodec codec = av1 && settings.VideoCodec != H264Setting ? StreamingCodec.Av1 : StreamingCodec.H264;
-            return new StreamingOptions(kind, string.IsNullOrWhiteSpace(settings.ServerUrl) ? DefaultUrl(kind) : settings.ServerUrl, keyRegistered, codec, av1, ClampBitrate(settings.VideoBitrate));
+            return new StreamingOptions(kind, string.IsNullOrWhiteSpace(settings.ServerUrl) ? DefaultUrl(kind) : settings.ServerUrl, keyRegistered, codec, av1, ClampBitrate(settings.VideoBitrate, kind));
         }
 
         /// <summary>
@@ -47,7 +81,7 @@ namespace VirtualVessel.Streaming
         {
             StreamingOptions before = OptionsOf(settings, options.KeyRegistered, gpuHasAv1);
             StreamSettings next = settings.Clone();
-            next.Destination = options.Destination == StreamDestinationKind.CustomRtmp ? CustomSetting : YouTubeSetting;
+            next.Destination = SettingOf(options.Destination);
             string url = options.ServerUrl?.Trim();
             bool destinationChanged = options.Destination != before.Destination;
             next.ServerUrl = destinationChanged || string.IsNullOrEmpty(url) || url == DefaultUrl(options.Destination) ? null : url;
@@ -56,13 +90,14 @@ namespace VirtualVessel.Streaming
                 next.VideoCodec = options.Codec == StreamingCodec.Av1 ? Av1Setting : H264Setting;
             }
 
-            next.VideoBitrate = ClampBitrate(options.VideoBitrate);
+            // Kept within what any destination takes, not this one's: coming back from Twitch to YouTube, a choice above Twitch's limit is still there.
+            next.VideoBitrate = ClampBitrate(options.VideoBitrate, StreamDestinationKind.YouTube);
             return next;
         }
 
-        public static int ClampBitrate(int bitrate)
+        public static int ClampBitrate(int bitrate, StreamDestinationKind kind)
         {
-            return Math.Min(Math.Max(bitrate, MinVideoBitrate), MaxVideoBitrate);
+            return Math.Min(Math.Max(bitrate, MinVideoBitrate), MaxVideoBitrateOf(kind));
         }
 
 

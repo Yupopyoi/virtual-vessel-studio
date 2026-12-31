@@ -26,7 +26,6 @@ namespace VirtualVessel.UI.Screens
         public const string ChooseCamera = "setup.capture.device.choose";
         public const string AutomaticMonitor = "setup.capture.device.automatic";
         public const string NoDevice = "setup.capture.device.none";
-        public const string Refresh = "setup.capture.refresh";
         public const string RefreshHelp = "setup.capture.refresh.help";
         public const string RefreshButton = "setup.capture.refresh.button";
         public const string FlipHorizontal = "setup.capture.flip.horizontal";
@@ -142,15 +141,12 @@ namespace VirtualVessel.UI.Screens
             Devices = Ui.Select(null);
             Devices.RegisterValueChangedCallback(evt => _choice.Choose(evt.previousValue, evt.newValue));
             // Only the game screen offers windows; the other source is the sub monitor.
-            card.Add(Ui.ControlRow(CaptureStrings.Device, Devices, helpKey: offersWindows ? CaptureStrings.DeviceHelp : CaptureStrings.SubScreenDeviceHelp));
+            card.Add(DeviceRow.Build(CaptureStrings.Device, offersWindows ? CaptureStrings.DeviceHelp : CaptureStrings.SubScreenDeviceHelp, Devices, CaptureStrings.RefreshHelp, RefreshDevices, out ActionButton refresh));
+            RefreshButton = refresh;
             if (audio != null)
             {
                 card.Add(audio);
             }
-
-            ActionButton refresh = Ui.Button(CaptureStrings.RefreshButton);
-            refresh.clicked += RefreshDevices;
-            card.Add(Ui.ControlRow(CaptureStrings.Refresh, refresh, helpKey: CaptureStrings.RefreshHelp));
 
             FlipHorizontal = FlipToggle(card, CaptureStrings.FlipHorizontal, CaptureFlip.Horizontal);
             FlipVertical = FlipToggle(card, CaptureStrings.FlipVertical, CaptureFlip.Vertical);
@@ -180,6 +176,8 @@ namespace VirtualVessel.UI.Screens
         public Image Preview { get; }
 
         public SelectField Devices { get; }
+
+        public ActionButton RefreshButton { get; }
 
         /// <summary>Capture board or window on this PC; null for sources without windows.</summary>
         public SelectField Input { get; }

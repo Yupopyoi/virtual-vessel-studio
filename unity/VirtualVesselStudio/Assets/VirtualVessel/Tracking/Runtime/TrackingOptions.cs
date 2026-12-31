@@ -22,10 +22,13 @@ namespace VirtualVessel.Tracking
         /// <summary>Everything tracked, upper body, the default smoothing level, mirrored, in depth (3D).</summary>
         public static TrackingOptions Default => new TrackingOptions(TrackingRegions.All, BodyRange.UpperBody, SmoothingLevel.Default, mirror: true);
 
-        /// <summary>The parts tracked; inference for the others does not run.</summary>
+        /// <summary>The parts the user chose; inference for the others does not run (<see cref="ActiveRegions"/>).</summary>
         public TrackingRegions Regions { get; }
 
         public BodyRange BodyRange { get; }
+
+        /// <summary>The parts tracked within the range: without the arms, the hands are not, though their choice is kept.</summary>
+        public TrackingRegions ActiveRegions => BodyRange == BodyRange.FaceAndTorso ? Regions & ~TrackingRegions.Hands : Regions;
 
         /// <summary>The smoothing level, <see cref="SmoothingLevel.Min"/> (steadiest) to <see cref="SmoothingLevel.Max"/> (fastest).</summary>
         public int Smoothing { get; }
@@ -55,7 +58,7 @@ namespace VirtualVessel.Tracking
         /// </summary>
         public static BodyRange Available(BodyRange range)
         {
-            return range == BodyRange.UpperBody ? range : BodyRange.UpperBody;
+            return range == BodyRange.FaceAndTorso ? range : BodyRange.UpperBody;
         }
 
         /// <summary>

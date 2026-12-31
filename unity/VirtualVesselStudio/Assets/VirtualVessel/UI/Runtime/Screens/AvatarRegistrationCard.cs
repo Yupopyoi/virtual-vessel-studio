@@ -36,7 +36,7 @@ namespace VirtualVessel.UI.Screens
     {
         public const string UssClass = "vv-avatar-registration";
 
-        /// <summary>The two register buttons, one above the other: side by side they overflowed the 260px control (user's report, 2026-11-22).</summary>
+        /// <summary>The two register buttons, one above the other (<see cref="AvatarRegistering"/>).</summary>
         public const string RegisterButtonsClass = UssClass + "__register-buttons";
 
         /// <summary>The register row at the top, set apart from the list.</summary>
@@ -53,9 +53,8 @@ namespace VirtualVessel.UI.Screens
         public const string RemovedNameClass = UssClass + "__removed-name";
 
         private readonly IAvatarService _avatars;
-        private readonly IFileDialog _files;
-        private readonly string _sample;
         private readonly AvatarOperations _operations;
+        private readonly AvatarRegistering _registering;
         private readonly VisualElement _rows;
         private readonly Label _none;
         private readonly Dictionary<string, ActionButton> _removeButtons = new Dictionary<string, ActionButton>();
@@ -69,26 +68,13 @@ namespace VirtualVessel.UI.Screens
         public AvatarRegistrationCard(IAvatarService avatars, IFileDialog files, string sample = null, AvatarOperations operations = null)
         {
             _avatars = avatars ?? throw new ArgumentNullException(nameof(avatars));
-            _files = files;
-            _sample = sample;
             _operations = operations ?? new AvatarOperations();
             AddToClassList(UssClass);
             Card card = Ui.Card(AvatarRegistrationStrings.Title);
             Add(card);
 
-            RegisterButton = Ui.Button(AvatarStrings.RegisterButton, ButtonVariant.Primary);
-            RegisterButton.clicked += () => _ = RegisterAsync(PickFileAsync);
-            RegisterButton.SetEnabled(files != null);
-
-            // Registers the shipped sample without the file screen; its terms are confirmed as for any model.
-            SampleButton = Ui.Button(AvatarStrings.SampleButton).WithTooltip(AvatarStrings.SampleHelp);
-            SampleButton.clicked += () => _ = RegisterAsync(PickSampleAsync);
-            SampleButton.style.display = sample == null ? DisplayStyle.None : DisplayStyle.Flex;
-            var registerControls = new VisualElement();
-            registerControls.AddToClassList(RegisterButtonsClass);
-            registerControls.Add(RegisterButton);
-            registerControls.Add(SampleButton);
-            SettingRow registerRow = Ui.ControlRow(AvatarStrings.Register, registerControls, helpKey: AvatarStrings.RegisterHelp);
+            _registering = new AvatarRegistering(avatars, files, sample, _operations, ButtonVariant.Primary);
+            SettingRow registerRow = Ui.ControlRow(AvatarStrings.Register, _registering.Buttons, helpKey: AvatarStrings.RegisterHelp);
             registerRow.AddToClassList(RegisterRowClass);
             card.Add(registerRow);
 
@@ -101,10 +87,10 @@ namespace VirtualVessel.UI.Screens
             PanelLifetime.WhileAttached(this, Attach);
         }
 
-        public ActionButton RegisterButton { get; }
+        public ActionButton RegisterButton => _registering.FileButton;
 
         /// <summary>"Use the sample avatar"; hidden when the application has no sample.</summary>
-        public ActionButton SampleButton { get; }
+        public ActionButton SampleButton => _registering.SampleButton;
 
         /// <summary>The unregister button of each registered avatar, by its id.</summary>
         public IReadOnlyDictionary<string, ActionButton> RemoveButtons => _removeButtons;
@@ -122,6 +108,7 @@ namespace VirtualVessel.UI.Screens
         {
             _services = services;
             _localizer = services?.Localizer;
+            _registering.Attach(services);
             Show();
             Action<LocaleInfo> onLocale = _ => Show();
             if (_localizer != null)
@@ -149,8 +136,7 @@ namespace VirtualVessel.UI.Screens
         {
             bool loading = _avatars.State.Value == AvatarState.Loading;
             bool free = !_operations.Busy && !loading;
-            RegisterButton.SetEnabled(_files != null && free);
-            SampleButton.SetEnabled(_sample != null && free);
+            _registering.Show();
             IReadOnlyList<AvatarEntry> avatars = _avatars.Avatars.Value;
             _none.style.display = avatars.Count == 0 ? DisplayStyle.Flex : DisplayStyle.None;
             _rows.Clear();
@@ -222,84 +208,6 @@ namespace VirtualVessel.UI.Screens
             var details = new ScrollView(ScrollViewMode.Vertical);
             AvatarCard.ShowLicense(details, AvatarCard.LicenseLines(profile.DisplayName, profile.License), interactive: false, _localizer);
             await _services.Dialogs.ConfirmAsync(AvatarStrings.LicenseTitle, AvatarRegistrationStrings.TermsBody, CommonStrings.Close, ConfirmStyle.Information, CancellationToken.None, details);
-        }
-
-        private Task<string> PickFileAsync()
-        {
-            var options = new FileDialogOptions
-            {
-                Title = _localizer?.Get(AvatarStrings.FileTitle),
-                Filters = new[] { new FileFilter(_localizer?.Get(AvatarStrings.FileFilter) ?? "VRM", _avatars.Extensions) },
-            };
-            return _files.OpenAsync(options);
-        }
-
-        private Task<string> PickSampleAsync()
-        {
-            return Task.FromResult(_sample);
-        }
-
-        private Task RegisterAsync(Func<Task<string>> pick)
-        {
-            return _operations.RunAsync(async () =>
-            {
-                string path = await pick();
-                if (path == null)
-                {
-                    return;
-                }
-
-                AvatarImportResult result = await _avatars.ImportAsync(path, ConfirmAsync, CancellationToken.None, ChooseAsync);
-                if (result.Imported)
-                {
-                    // The avatar's name is the author's and is shown as written.
-                    _services?.Notices?.Show(NoticeKind.Success, new NoticeText(AppNoticeRules.AvatarRegistered, ("name", result.Entry.Profile.DisplayName)), null);
-                }
-                else if (!result.Declined)
-                {
-                    _services?.ShowFailure?.Invoke(AvatarCard.ProblemKeyOf(result.Problem) ?? AvatarStrings.ProblemLoadFailed);
-                }
-            }, _services);
-        }
-
-        private async Task<bool> ConfirmAsync(AvatarModelInfo info)
-        {
-            if (_services?.Dialogs == null)
-            {
-                return true;
-            }
-
-            // A unitypackage says nothing of its conditions: its report, and the reminder to read its terms.
-            if (info.Report != null)
-            {
-                return await _services.Dialogs.ConfirmAsync(
-                    AvatarStrings.ConfirmTitle, AvatarImportStrings.Notice, AvatarStrings.ConfirmButton, ConfirmStyle.Normal, CancellationToken.None, AvatarImportView.Report(info, _localizer));
-            }
-
-            var details = new ScrollView(ScrollViewMode.Vertical);
-            AvatarCard.ShowLicense(details, AvatarCard.LicenseLines(info.Name, info.License), interactive: false, _localizer);
-            string body = info.License.NeedsNotice ? AvatarStrings.ConfirmNotice : AvatarStrings.ConfirmBody;
-            return await _services.Dialogs.ConfirmAsync(AvatarStrings.ConfirmTitle, body, AvatarStrings.ConfirmButton, ConfirmStyle.Normal, CancellationToken.None, details);
-        }
-
-        /// <summary>Asks which of a package's avatars to register; null when the user cancels.</summary>
-        private async Task<AvatarCandidate> ChooseAsync(IReadOnlyList<AvatarCandidate> candidates)
-        {
-            if (_services?.Dialogs == null || candidates.Count == 0)
-            {
-                return candidates.FirstOrDefault();
-            }
-
-            SelectField choice = AvatarImportView.Choice(candidates);
-            bool chosen = await _services.Dialogs.ConfirmAsync(
-                AvatarImportStrings.ChooseTitle,
-                AvatarImportStrings.ChooseBody,
-                AvatarImportStrings.ChooseButton,
-                ConfirmStyle.Normal,
-                CancellationToken.None,
-                choice,
-                new (string, object)[] { ("count", candidates.Count) });
-            return chosen ? candidates.FirstOrDefault(c => c.Id == choice.value) : null;
         }
 
         private Task RemoveAsync(string avatarId)

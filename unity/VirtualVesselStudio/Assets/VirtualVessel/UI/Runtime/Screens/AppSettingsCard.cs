@@ -13,7 +13,7 @@ namespace VirtualVessel.UI.Screens
 {
     /// <summary>
     /// The "App settings" card: language, palette, background, UI size, reduced motion, which notices show,
-    /// and Developer Mode (UI foundation detailed design 7.7, 7.8.1). Temporarily the whole Setup screen.
+    /// Voice Lab, and Developer Mode (UI foundation detailed design 7.7, 7.8.1). Temporarily the whole Setup screen.
     /// </summary>
     /// <remarks>
     /// Choices go straight to <see cref="UiSettingsService"/>, which applies and saves them. A change
@@ -81,6 +81,10 @@ namespace VirtualVessel.UI.Screens
             Notices.RegisterValueChangedCallback(evt => _settings.SetNoticeLevel(ParseNoticeLevelId(evt.newValue)));
             card.Add(Ui.ControlRow(ScreenStrings.Notices, Notices, helpKey: ScreenStrings.NoticesHelp));
 
+            VoiceLab = new SwitchToggle();
+            VoiceLab.RegisterValueChangedCallback(evt => _settings.SetVoiceLab(evt.newValue));
+            card.Add(Ui.ControlRow(ScreenStrings.VoiceLab, VoiceLab, helpKey: ScreenStrings.VoiceLabHelp));
+
             Developer = new SwitchToggle();
             Developer.RegisterValueChangedCallback(evt => _settings.SetDeveloperMode(evt.newValue));
             card.Add(Ui.ControlRow(ScreenStrings.Developer, Developer, helpKey: ScreenStrings.DeveloperHelp));
@@ -105,6 +109,9 @@ namespace VirtualVessel.UI.Screens
         public SelectField Motion { get; }
 
         public SelectField Notices { get; }
+
+        /// <summary>Whether Voice Lab shows.</summary>
+        public SwitchToggle VoiceLab { get; }
 
         public SwitchToggle Developer { get; }
 
@@ -157,6 +164,7 @@ namespace VirtualVessel.UI.Screens
             Scale.SetValueWithoutNotify(ScaleId(settings.UiScale));
             Motion.SetValueWithoutNotify(UiSettingsResolver.ToText(settings.ReducedMotionMode));
             Notices.SetValueWithoutNotify(UiSettingsResolver.ToText(settings.NoticeLevel));
+            VoiceLab.SetValueWithoutNotify(settings.VoiceLab);
             Developer.SetValueWithoutNotify(settings.DeveloperMode);
         }
     }
