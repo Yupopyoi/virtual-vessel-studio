@@ -89,6 +89,14 @@ class SbomTests(unittest.TestCase):
         sbom = self.sbom(self.component("unity-package:com.unity.ugui", "2.6.0"), self.component("asset:Font"), self.component("github-action:actions/checkout@v4", scope="excluded"))
         self.assertEqual(repo_checks.check_sbom(sbom, self.required()), [])
 
+    def test_the_application_has_the_project_version(self):
+        sbom = '{"metadata": {"component": {"version": "0.4.1"}}}'
+        self.assertEqual(repo_checks.check_sbom_application_version(sbom, "PlayerSettings:\n  bundleVersion: 0.4.1\n"), [])
+        self.assertEqual(
+            repo_checks.check_sbom_application_version(sbom, "PlayerSettings:\n  bundleVersion: 0.5.0\n"),
+            ["SBOM: the application is 0.4.1, but the project version is 0.5.0"])
+        self.assertEqual(len(repo_checks.check_sbom_application_version(sbom, "PlayerSettings:\n")), 1)
+
     def test_missing_wrong_version_and_stale_entries(self):
         sbom = self.sbom(self.component("unity-package:com.unity.ugui", "2.5.0"), self.component("asset:Old"))
         errors = repo_checks.check_sbom(sbom, self.required())
