@@ -116,6 +116,28 @@ namespace VirtualVessel.UI.Tests
         }
 
         [UnityTest]
+        public IEnumerator TheEffects_AreNotUnderTheButtonThatStopsThem([Values("ja", "en")] string locale)
+        {
+            AudioPlayersPanel panel = _root.Content.Q<AudioPlayersPanel>();
+            _clips.Add(AudioClipKind.SoundEffect, "se-2", "Applause", 1);
+            _clips.Add(AudioClipKind.SoundEffect, "se-3", "Drum roll", 1);
+
+            // Another language reads the library again.
+            _root.Localizer.SetLocale(locale == "ja" ? "en" : "ja");
+            _root.Localizer.SetLocale(locale);
+            yield return null;
+            yield return null;
+
+            Assert.That(panel.EffectButtons.Count, Is.EqualTo(3));
+            foreach (ActionButton effect in panel.EffectButtons)
+            {
+                Assert.That(effect.worldBound.width, Is.GreaterThan(0f));
+                Assert.That(effect.worldBound.Overlaps(panel.StopEffectsButton.worldBound), Is.False, effect.PlainText);
+                Assert.That(effect.worldBound.xMax, Is.LessThanOrEqualTo(effect.parent.worldBound.xMax + 0.5f), $"{effect.PlainText} {effect.worldBound} in {effect.parent.worldBound}, panel {panel.worldBound}");
+            }
+        }
+
+        [UnityTest]
         public IEnumerator AnEffectsKeys_AreInItsTooltip()
         {
             AudioPlayersPanel panel = _root.Content.Q<AudioPlayersPanel>();
@@ -141,23 +163,6 @@ namespace VirtualVessel.UI.Tests
         }
 
         [UnityTest]
-        public IEnumerator TheEffectsVolume_SetsTheEffectsSource_LikeTheBgms()
-        {
-            var music = new AudioPanelTests.FakeSource("music", VirtualVessel.Audio.AudioSourceRole.Music, null);
-            var effects = new AudioPanelTests.FakeSource("se", VirtualVessel.Audio.AudioSourceRole.SoundEffect, null);
-            var panel = new AudioPlayersPanel(_clips, _bgm, _effects, music, effects);
-            _root.Content.Add(panel);
-            yield return null;
-
-            panel.EffectsVolume.value = -12f;
-            Assert.That(effects.Options.Value.GainDb, Is.EqualTo(-12f));
-            Assert.That(music.Options.Value.GainDb, Is.EqualTo(0f), "Each slider sets its own source.");
-            effects.SetOptions(effects.Options.Value.WithGain(-3f));
-            Assert.That(panel.EffectsVolume.value, Is.EqualTo(-3f), "A change from the mixer shows here too.");
-            Assert.That(new AudioPlayersPanel(_clips, _bgm, _effects, music).EffectsVolume, Is.Null, "Left out without the source.");
-        }
-
-        [UnityTest]
         public IEnumerator ATrackStartedOnTheSetupScreen_IsShownAsChosen()
         {
             AudioPlayersPanel panel = _root.Content.Q<AudioPlayersPanel>();
@@ -174,7 +179,7 @@ namespace VirtualVessel.UI.Tests
         public IEnumerator Ducking_IsTurnedOnAndOff_FromTheLiveScreen()
         {
             var audio = new AudioPanelTests.FakeAudio();
-            var panel = new AudioPlayersPanel(_clips, _bgm, _effects, null, null, audio);
+            var panel = new AudioPlayersPanel(_clips, _bgm, _effects, audio);
             _root.Content.Add(panel);
             yield return null;
             Assert.That(panel.DuckingToggle.value, Is.False, "Off by default (2026-11-23).");
@@ -183,7 +188,7 @@ namespace VirtualVessel.UI.Tests
             Assert.That(audio.BgmMix.Value.Ducking, Is.True);
             audio.SetBgmMix(audio.BgmMix.Value.WithDucking(false));
             Assert.That(panel.DuckingToggle.value, Is.False, "A change on the setup screen shows here too.");
-            Assert.That(new AudioPlayersPanel(_clips, _bgm, _effects, null).DuckingToggle, Is.Null, "Left out without audio.");
+            Assert.That(new AudioPlayersPanel(_clips, _bgm, _effects).DuckingToggle, Is.Null, "Left out without audio.");
         }
 
         [Test]

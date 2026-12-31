@@ -34,7 +34,11 @@ namespace VirtualVessel.Stage
 
             // The stream's own format, so the copy looks exactly the same.
             _copy = new RenderTexture(stream.width, stream.height, 0, stream.graphicsFormat) { name = "TransitionSnapshot" };
+
+            // Blit leaves its target active, and the app's whole window was black for that frame (the user's report, 2026-12-31).
+            RenderTexture active = RenderTexture.active;
             Graphics.Blit(stream, _copy);
+            RenderTexture.active = active;
             Release(before);
         }
 

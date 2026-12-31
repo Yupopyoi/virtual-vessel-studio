@@ -118,6 +118,7 @@ A part is registered and then shown on the stream screen (the user's decision, 2
 - A telop takes any shape: its height decides the scale, and its width is room for the text. Widening it changes neither the text's size nor the height, and the text wraps less (the user's request, 2026-12-30). While being resized it is drawn in the new shape as soon as the drawing before is finished: stretching the earlier one would make the text look wider.
 - A part is drawn again only when its strings differ from before: once a second for a clock design with seconds, once a minute for one without.
 - The panel stays while the part shows, and when only texts change, only they are replaced. Making the panel for each drawing took up to about 15 ms in that frame, leaving it about 5 ms (three parts, 1080p, about 3 ms for a frame that does not draw, 2026-12-30).
+- The panel is made at the first drawing, at the start of a frame (`Tick`). Made while the panels update, as in a button's handler, it leaves the whole window black for one frame. This was found in scene switches and checked with the pixels of a real window (2026-12-31).
 - A flowing text is two copies of the same text, whose positions alone move each frame (`FlowingText`): the text is not laid out again and no target is made again.
 - When the size changes, the part is drawn into a new target and its earlier picture shows until that is ready.
 - A hidden part is not drawn, and its panel is taken away.

@@ -176,12 +176,13 @@ namespace VirtualVessel.Stage
 
         private void Show(Func<StageSettings, StageSettings> change)
         {
+            var watch = System.Diagnostics.Stopwatch.StartNew();
             Changing?.Invoke();
             StageSettings next = change(_stage.SceneSettings);
             _stage.ShowScene(next);
             Tell(next);
             _target.Value = _current.Value;
-            _log?.Information($"Scene {_current.Value} of {_scenes.Value.Count} shown.");
+            _log?.Information($"Scene {_current.Value} of {_scenes.Value.Count} shown in {watch.Elapsed.TotalMilliseconds:F0} ms.");
         }
 
         private void Tell(StageSettings settings)

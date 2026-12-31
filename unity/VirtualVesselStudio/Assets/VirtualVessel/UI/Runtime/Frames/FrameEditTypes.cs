@@ -1,7 +1,8 @@
 using System;
 using System.Collections.Generic;
+using VirtualVessel.Core.Geometry;
 
-namespace VirtualVessel.Core.Geometry
+namespace VirtualVessel.UI.Frames
 {
     /// <summary>The eight resize handles of a frame.</summary>
     public enum FrameHandle

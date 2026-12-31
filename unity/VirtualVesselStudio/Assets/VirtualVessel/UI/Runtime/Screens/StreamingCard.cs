@@ -79,7 +79,7 @@ namespace VirtualVessel.UI.Screens
         private readonly IStreamingService _streaming;
         private readonly KeyedText _keyText;
         private readonly StreamUrlRow _url;
-        private readonly KeyedText _testText;
+        private readonly StreamTestRow _test;
         private readonly KeyedText _lockedText;
         private UiServices _services;
 
@@ -130,13 +130,9 @@ namespace VirtualVessel.UI.Screens
             Bitrate.RegisterValueChangedCallback(evt => _streaming.SetOptions(_streaming.Options.Value.WithVideoBitrate(Bits(evt.newValue))));
             Rows.Add(AddRow(card, StreamingCardStrings.Bitrate, StreamingCardStrings.BitrateHelp, Bitrate));
 
-            TestButton = Ui.Button(StreamingCardStrings.TestRun).Bind(new UiCommand(TestAsync));
-            SettingRow test = Ui.SettingRow(StreamingCardStrings.Test, helpKey: StreamingCardStrings.TestHelp);
-            test.Add(TestButton);
-            TestResult = Note(test.TextArea);
-            _testText = new KeyedText(TestResult, text => TestResult.text = text);
-            card.Add(test);
-            Rows.Add(test);
+            _test = new StreamTestRow(streaming);
+            card.Add(_test.Row);
+            Rows.Add(_test.Row);
 
             PanelLifetime.WhileAttached(this, Attach);
         }
@@ -162,9 +158,9 @@ namespace VirtualVessel.UI.Screens
 
         public ValueSlider Bitrate { get; }
 
-        public ActionButton TestButton { get; }
+        public ActionButton TestButton => _test.Button;
 
-        public Label TestResult { get; }
+        public Label TestResult => _test.Result;
 
         private List<VisualElement> Rows { get; } = new List<VisualElement>();
 
@@ -260,21 +256,9 @@ namespace VirtualVessel.UI.Screens
             bool? registered = await RegisterKeyAsync(_streaming, _services?.Dialogs, cancellationToken);
             if (registered.HasValue)
             {
+                _test.Clear();
                 ShowKey(registered.Value ? null : StreamingCardStrings.KeyFailed);
             }
-        }
-
-        private async Task TestAsync(CancellationToken cancellationToken)
-        {
-            ShowTest(null);
-            StreamingProblem problem = await _streaming.TestConnectionAsync();
-            ShowTest(problem == StreamingProblem.None ? StreamingCardStrings.TestOk : StreamControl.ProblemKey(problem));
-        }
-
-        private void ShowTest(string key)
-        {
-            _testText.Key = key;
-            TestResult.style.display = key != null ? DisplayStyle.Flex : DisplayStyle.None;
         }
 
         private void ShowKey(string failureKey)
@@ -299,6 +283,7 @@ namespace VirtualVessel.UI.Screens
 
             Destination.SetValueWithoutNotify((int)options.Destination);
             _url.Show(options);
+            _test.Show(options);
 
             ShowKey(null);
             Codec.SetItemEnabled((int)StreamingCodec.Av1, options.Av1Available);

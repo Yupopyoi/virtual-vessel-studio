@@ -1,6 +1,5 @@
 using System;
 using UnityEngine.UIElements;
-using VirtualVessel.Audio;
 using VirtualVessel.Tracking;
 using VirtualVessel.UI.Binding;
 using VirtualVessel.UI.Controls;
@@ -46,7 +45,6 @@ namespace VirtualVessel.UI.Screens
         public const string ScenesClass = UssClass + "__scenes";
         public const string SoundClass = UssClass + "__sound";
         public const string LockClass = UssClass + "__lock";
-        public const string HintClass = UssClass + "__hint";
 
         /// <summary>Narrower than this, the open panel lies over the preview, which would get too small to see beside it.</summary>
         public const float NarrowWidth = 640f;
@@ -54,7 +52,6 @@ namespace VirtualVessel.UI.Screens
         private readonly StreamPlacement _placement;
         private readonly Icon _lockIcon;
         private readonly VisualElement _side;
-        private readonly Label _hint;
 
         /// <param name="services">
         /// The stream preview (null shows "no video"), Stage's videos to place (none leaves out placement
@@ -109,6 +106,9 @@ namespace VirtualVessel.UI.Screens
             var controls = new VisualElement();
             controls.AddToClassList(ControlsClass);
             main.Add(controls);
+
+            // On a line of its own right under them, so that a recording that starts does not move it (the user's request, 2026-12-31).
+            main.Add(Preview.Info);
             if (services.Streaming != null)
             {
                 Stream = new StreamControl(services.Streaming, services.VoiceLab);
@@ -123,12 +123,9 @@ namespace VirtualVessel.UI.Screens
                 main.Add(Record.Notes);
             }
 
-            controls.Add(Preview.Info);
-            _hint = Ui.Text(LiveStrings.Hint, HintClass, "vv-text-body");
             if (Canvas.parent != null)
             {
                 side.Add(LockButton);
-                side.Add(_hint);
             }
 
             // Scenes are made on the stream screen editor; one alone leaves nothing to choose.
@@ -159,15 +156,7 @@ namespace VirtualVessel.UI.Screens
             // BGM and SE played while live (BGM and SE detailed design); they are registered on the setup screen.
             if (services.AudioClips != null && (services.Bgm != null || services.SoundEffects != null))
             {
-                IAudioSource music = null;
-                IAudioSource effects = null;
-                foreach (IAudioSource source in services.Audio?.Sources ?? Array.Empty<IAudioSource>())
-                {
-                    music = source.Role == AudioSourceRole.Music ? source : music;
-                    effects = source.Role == AudioSourceRole.SoundEffect ? source : effects;
-                }
-
-                Players = new AudioPlayersPanel(services.AudioClips, services.Bgm, services.SoundEffects, music, effects, services.Audio);
+                Players = new AudioPlayersPanel(services.AudioClips, services.Bgm, services.SoundEffects, services.Audio);
                 side.Add(Players);
             }
 
@@ -215,7 +204,6 @@ namespace VirtualVessel.UI.Screens
                 LockButton.TextKey = value ? LiveStrings.Unlock : LiveStrings.Lock;
                 LockButton.WithTooltip(value ? LiveStrings.UnlockTip : LiveStrings.LockTip);
                 LockButton.Variant = value ? ButtonVariant.Primary : ButtonVariant.Secondary;
-                _hint.style.display = value ? DisplayStyle.None : DisplayStyle.Flex;
             }
         }
 

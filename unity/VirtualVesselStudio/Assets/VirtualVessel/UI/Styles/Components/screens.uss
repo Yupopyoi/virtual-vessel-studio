@@ -71,6 +71,14 @@
     margin-right: 0;
 }
 
+/* The sound effects take lines of their own: beside the button that stops them they were squeezed under it. One that
+   may shrink stays on the line whatever its width. */
+.vv-live__side .vv-players__pad {
+    flex-shrink: 0;
+    width: 100%;
+    margin-right: 0;
+}
+
 .vv-live__side .vv-players .vv-switch__label {
     flex-shrink: 1;
     white-space: normal;
@@ -85,36 +93,29 @@
     margin-top: 0;
 }
 
-/* In the narrow panel a source takes a line, with the meters under each other. */
-.vv-live__side .vv-audio-strip__source {
-    width: 100%;
-    margin-right: 0;
-}
-
-.vv-live__side .vv-audio-strip__source > .vv-text-caption {
-    flex-grow: 1;
-}
-
 .vv-limbs__chip {
     align-self: flex-start;
     margin: 0 0 var(--vv-space-xs) 0;
 }
 
-/* The stream, the recording, and the preview's numbers; what they have to say goes under them. */
+/*
+ * The stream and the recording, with the preview's numbers and what they have to say under them. As high as with a Status
+ * Chip, which is a little higher than a Button, so that starting a recording moves nothing under it.
+ */
 .vv-live__controls {
     flex-direction: row;
     flex-wrap: wrap;
     align-items: center;
+    min-height: 48px;
     margin-top: var(--vv-space-m);
 }
 
-.vv-live__controls > .vv-record,
-.vv-live__controls > .vv-preview-info {
+.vv-live__controls > .vv-record {
     margin-top: 0;
 }
 
-.vv-live__controls > .vv-preview-info {
-    margin: 0 var(--vv-space-s) var(--vv-space-xs) 0;
+.vv-live__main > .vv-preview-info {
+    margin-top: 0;
 }
 
 .vv-live__lock {
@@ -126,12 +127,6 @@
     width: 16px;
     height: 16px;
     margin-right: var(--vv-space-xs);
-}
-
-.vv-live__hint {
-    margin-top: var(--vv-space-s);
-    white-space: normal;
-    color: var(--vv-color-text-2);
 }
 
 /*
@@ -506,27 +501,25 @@
     color: var(--vv-color-text-2);
 }
 
-/* The sound going in, under the record control (live.md 3): per source a mute button, its name, and a meter. */
+/* The sound going in (live.md 3): per source a line with its mute button, and its named volume over its level. */
 .vv-audio-strip {
-    flex-direction: row;
-    flex-wrap: wrap;
-    align-items: center;
     margin-top: var(--vv-space-xs);
 }
 
 .vv-audio-strip__source {
     flex-direction: row;
     align-items: center;
-    margin: 0 var(--vv-space-m) var(--vv-space-xs) 0;
+    margin-bottom: var(--vv-space-s);
 }
 
-.vv-audio-strip__source > Label {
-    margin: 0 var(--vv-space-s) 0 var(--vv-space-xs);
-    color: var(--vv-color-text-2);
+.vv-audio-strip__levels {
+    flex-grow: 1;
+    flex-basis: 0;
+    margin-left: var(--vv-space-s);
 }
 
 .vv-audio-strip__meter {
-    width: 120px;
+    width: 100%;
 }
 
 /* The audio Card (setup.md 11): a group per source, its name and state, then its rows. */

@@ -66,6 +66,16 @@ namespace VirtualVessel.Stage
             return entries.Exists(entry => entry.Id == settings.Scene) ? settings.Scene : entries[0].Id;
         }
 
+        /// <summary>The backdrops of the scenes not shown, as they come when theirs is; a null one is the default.</summary>
+        public static IReadOnlyList<BackdropSettings> OtherBackdrops(StageSettings settings)
+        {
+            string current = CurrentOf(settings);
+            return Entries(settings)
+                .Where(entry => entry.Id != current)
+                .Select(entry => BackdropRules.InScene(settings.Backdrop, entry.Backdrop))
+                .ToArray();
+        }
+
         /// <summary>The settings with another of the scenes shown.</summary>
         public static StageSettings Switched(StageSettings settings, string id)
         {

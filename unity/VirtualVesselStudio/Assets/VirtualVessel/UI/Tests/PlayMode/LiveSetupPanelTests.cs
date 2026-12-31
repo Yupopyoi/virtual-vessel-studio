@@ -13,6 +13,7 @@ using VirtualVessel.Core.State;
 using VirtualVessel.Core.Time;
 using VirtualVessel.Diagnostics.Performance;
 using VirtualVessel.Stage;
+using VirtualVessel.Streaming;
 using VirtualVessel.Tracking;
 using VirtualVessel.Tracking.Recording;
 using VirtualVessel.UI.Controls;
@@ -263,10 +264,18 @@ namespace VirtualVessel.UI.Tests
             _root.Shell.Open("setup");
             yield return null;
             TrackingCard card = _root.Content.Q<TrackingCard>();
-            Assert.That(card.Range.value, Is.EqualTo(0), "The upper body.");
-            Assert.That(card.Range.IsItemEnabled(1), Is.False, "Full body is coming soon and cannot be chosen.");
+            Assert.That(card.Range.value, Is.EqualTo(1), "The upper body.");
+            Assert.That(card.Range.IsItemEnabled(2), Is.False, "Full body is coming soon and cannot be chosen.");
             Assert.That(new[] { card.FaceToggle.value, card.BodyToggle.value, card.HandsToggle.value }, Has.All.True);
             Assert.That(card.Model.value, Is.EqualTo((int)PoseModel.Full));
+
+            card.Range.value = 0;
+            Assert.That(_tracking.Options.Value.BodyRange, Is.EqualTo(BodyRange.FaceAndTorso));
+            Assert.That((card.HandsToggle.enabledSelf, card.HandsToggle.value), Is.EqualTo((false, false)), "No hands without the arms.");
+            card.FaceToggle.value = false;
+            card.FaceToggle.value = true;
+            card.Range.value = 1;
+            Assert.That((card.HandsToggle.enabledSelf, card.HandsToggle.value), Is.EqualTo((true, true)), "Their choice was kept.");
 
             card.HandsToggle.value = false;
             Assert.That(_tracking.Options.Value.Regions, Is.EqualTo(TrackingRegions.Face | TrackingRegions.Body));
@@ -458,12 +467,24 @@ namespace VirtualVessel.UI.Tests
             Assert.That(live.LockButton.worldBound.xMin, Is.GreaterThan(live.PanelTab.worldBound.xMax));
             float beside = live.Preview.worldBound.width;
 
+            // Shown only with a video, which this preview has none of.
+            live.Preview.Info.style.display = DisplayStyle.Flex;
+            yield return null;
+            Rect numbers = live.Preview.Info.worldBound;
+            Assert.That(numbers.yMin, Is.GreaterThanOrEqualTo(live.Record.StartButton.worldBound.yMax));
+            screens.Recording.Start();
+            ((StreamPanelTests.FakeStreaming)screens.Streaming).SetState(StreamingState.Live);
+            yield return null;
+            yield return null;
+            Assert.That(live.Record.Chip.worldBound.width, Is.GreaterThan(0f));
+            Assert.That(live.Preview.Info.worldBound.position, Is.EqualTo(numbers.position), "Recording or streaming does not move the numbers (the user's report, 2026-12-31).");
+
             Submit(live.PanelTab);
             yield return null;
             yield return null;
             Assert.That(live.PanelOpen, Is.False);
             Assert.That(live.Preview.worldBound.width, Is.GreaterThan(beside + 300f));
-            Assert.That(live.Record.StartButton.worldBound.width, Is.GreaterThan(0f), "Still in sight.");
+            Assert.That(live.Record.Chip.worldBound.width, Is.GreaterThan(0f), "Still in sight.");
             _root.Panel.targetTexture = null;
             Object.Destroy(window);
 
@@ -618,6 +639,38 @@ namespace VirtualVessel.UI.Tests
         }
 
         [UnityTest]
+        public IEnumerator TheRangeOfMotion_FitsItsRow_InEachLanguage([Values("ja", "en")] string locale)
+        {
+            _root.Localizer.SetLocale(locale);
+            _root.Shell.Open("setup");
+            yield return null;
+            TrackingCard card = _root.Content.Q<TrackingCard>();
+            var screen = (SetupScreen)_root.Shell.Host.GetScreen("setup");
+            screen.Tabs.value = SetupScreen.AvatarPage;
+            screen.AvatarTabs.value = SetupScreen.AvatarInUseTab;
+            yield return null;
+            yield return null;
+            Rect control = card.Range.worldBound;
+            foreach (Label item in card.Range.Query<Label>(className: Segmented.ItemClass).ToList())
+            {
+                float text = item.MeasureTextSize(item.text, 0f, VisualElement.MeasureMode.Undefined, 0f, VisualElement.MeasureMode.Undefined).x;
+                Assert.That(item.contentRect.width, Is.GreaterThan(0f).And.GreaterThanOrEqualTo(text - 1f), $"{control}: {item.text}");
+                Assert.That(item.worldBound.xMax, Is.LessThanOrEqualTo(control.xMax + 0.5f), $"{control}: {item.text} {item.worldBound}");
+            }
+
+            Assert.That(control.xMax, Is.LessThanOrEqualTo(card.worldBound.xMax));
+        }
+
+        [UnityTest]
+        public IEnumerator HowToEdit_IsWrittenOnTheEditor_NotOnTheLiveScreen()
+        {
+            string hint = _root.Localizer.Get(LiveStrings.Hint);
+            _root.Shell.Open("live");
+            yield return null;
+            Assert.That(_root.Content.Q<LiveScreen>().Query<Label>().Where(label => label.text == hint).ToList(), Is.Empty, "The user's request, 2026-12-31.");
+        }
+
+        [UnityTest]
         public IEnumerator Live_ShowsTheArmsAndHandsInView_WhileTrackingRuns()
         {
             _root.Shell.Open("live");
@@ -638,6 +691,10 @@ namespace VirtualVessel.UI.Tests
             Assert.That((limbs.LeftArm.Status, limbs.LeftArm.TextKey), Is.EqualTo((StatusKind.Warning, LimbStrings.LeftArmPartly)), "The wrist is out of the image.");
             Assert.That((limbs.RightHand.Status, limbs.RightHand.TextKey), Is.EqualTo((StatusKind.Success, LimbStrings.RightHandSeen)));
             Assert.That((limbs.LeftHand.Status, limbs.LeftHand.TextKey), Is.EqualTo((StatusKind.Idle, LimbStrings.LeftHandUnseen)));
+
+            _tracking.SetOptions(_tracking.Options.Value.WithBodyRange(BodyRange.FaceAndTorso));
+            yield return new WaitForSeconds(0.3f);
+            Assert.That(limbs.resolvedStyle.display, Is.EqualTo(DisplayStyle.None), "The arms are left out by choice.");
         }
 
         [Test]

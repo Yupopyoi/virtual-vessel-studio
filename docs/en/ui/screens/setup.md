@@ -74,7 +74,7 @@ Shows `ITrackingSource` (Tracking) and the tracking camera (Capture's `camera`) 
 | Avatar motion | Segmented (Tracking, Automatic) | What moves the avatar (avatar detailed design 7.12). With Automatic, the avatar moves by the added motions (chapter 17), and the camera and tracking stop. Turning Track on goes back to Tracking. Only when avatars are available |
 | Track | Toggle | On starts tracking (opening the camera), off stops it. Whether it was on is saved and restored at the next start |
 | Mirror | Toggle | On by default. Flips the camera image and points left to right, like a mirror. The avatar follows the same setting (Tracking detailed design chapter 10) |
-| What moves | Segmented (Upper body, Full body (soon)) | The upper body. Full body cannot be chosen yet; it is shown in the disabled color so users know it is coming (Tracking detailed design 6.5, `components.md` 3.18). Japanese: 上半身, 全身（準備中） |
+| What moves | Segmented (Face and torso, Upper body, Full body (soon)) | The upper body at first. With Face and torso, the arms and hands stay down, and the hands under "Parts to use" are off and disabled, their choice kept (user's request, 2026-12-31). Full body cannot be chosen yet; it is shown in the disabled color so users know it is coming (Tracking detailed design 6.5, `components.md` 3.18). Japanese: 顔と胴体, 上半身, 全身（準備中） |
 | Parts tracked | Toggles "Face", "Body", "Hands", one under another | All on by default. A part turned off is not inferred, which lowers the load, and does not move (Tracking detailed design 6.5). "Hands" covers both hands and the fingers. One under another so they fit a row's control (at most 260px) in every language. A change applies at once and is saved |
 | Body movement | Segmented (3D, 2D) | 3D by default. 2D moves the avatar only by the movement seen from the front, without the body's depth (Tracking detailed design 8.6). A change applies at once and is saved |
 | Movement speed | Slider (1 to 10, steps of 1) | The smoothing level (Tracking detailed design 8.2). 5 by default (on 2026-10-24 the levels moved two steps and then four more, making a level steady within about 300 ms lag the new 5). A change applies at once and is saved |
@@ -747,7 +747,7 @@ How much a step is needed (`QuickStepNeed`) is one of three: required, recommend
 
 | Row | Part | Content |
 |---|---|---|
-| Add an avatar | Button (Secondary) "Register an avatar…", Button (Secondary) "Use the sample avatar" (`AvatarRegistering`) | Registers here, with the same buttons and confirmation as "Register" on the registration tab (5.5), without moving to another page (user's request, 2026-12-29). The file button is Secondary, as the page's one Primary is "Go to the live screen". As on the registration tab, the avatar registered becomes the one in use only when none is (user's decision, 2026-12-29). First, as it is what a new user does first |
+| Add an avatar | Button (Secondary) "Register an avatar…", Button (Secondary) "Use the sample avatar" (`AvatarRegistering`) | Registers here, with the same buttons and confirmation as "Register" on the registration tab (5.5), without moving to another page (user's request, 2026-12-29). The file button is Secondary, as the page's one Primary is "Go to the stream screen". As on the registration tab, the avatar registered becomes the one in use only when none is (user's decision, 2026-12-29). First, as it is what a new user does first |
 | Avatar to use | Dropdown | As "Avatar to use" on the avatar Card (chapter 5) |
 
 Only when avatars are available. Where the avatar is shown (the desktop mascot) does not change the stream, so it is not here, only on the avatar page's desktop mascot tab (user's request, 2026-12-29).
@@ -760,7 +760,8 @@ The tracking problem's explanation comes first, as on the tracking Card. What mo
 |---|---|---|
 | Camera | Dropdown, with Button (Secondary) "Search again" beside it | The tracking camera, as on the tracking Card |
 | Track | Switch | As "Track" on the tracking Card |
-| Move the hands and fingers | Switch | The hands part of "Parts to use" on the tracking Card. Off leaves the hands and fingers still and makes the app lighter |
+| What moves | Segmented (Face and torso, Upper body) | As "What moves" on the tracking Card, without the full body, which cannot be chosen yet (user's request, 2026-12-31) |
+| Move the hands and fingers | Switch | Disabled with Face and torso. The hands part of "Parts to use" on the tracking Card. Off leaves the hands and fingers still and makes the app lighter |
 | Mirror | Switch | As "Mirror" on the tracking Card (user's request, 2026-12-29) |
 | Check it works | Folding Card (Alternate), folded at first | "Camera": the camera's picture with the points and bones found, and what each part tracks (`TrackingPreview`, the tracking Card's own part). Beside it "Avatar (the stream)": the stream's video (`StreamVideoPreview`), to see the avatar move with the person; it goes below when narrow. Opened to see that the camera, tracking, and the avatar's movement work (user's request, 2026-12-29) |
 
@@ -799,7 +800,7 @@ As on the streaming Card (chapter 12). While streaming none can change, and the 
 | Server URL | Text input | Only for another server: YouTube's is already set. As on the streaming Card, with what is wrong with the URL and the warning that rtmp:// is not encrypted (`StreamUrlRow`) |
 | Stream key | "Registered" or "Not registered", Buttons "Register…" ("Change…" once registered) and "Remove" | The same masked dialog as on the streaming Card; the key's value is never shown. "Remove" shows only while a key is registered, and removes it after the streaming Card's confirmation dialog (user's request, 2026-12-29) |
 
-The format, the bitrate, and the connection test are on the streaming Card.
+The connection test is the same row as on the streaming Card (`StreamTestRow`), with the result under the name (user's request, 2026-12-31). The result goes away when the destination, the URL, or the key changes. The format and the bitrate are on the streaming Card.
 
 ### 16.7 Ready
 
@@ -808,8 +809,7 @@ The last Card, "Ready" (`QuickReadyCard`), says whether the steps needed to stre
 - All ready: Success "Ready" at the right of the title band, and "You are ready to stream. Arrange what it shows on the stream screen, then start it on the live screen."
 - A required step not ready: Warning "Not ready", and "Not set yet: STEP 1 Avatar, STEP 6 Streaming" naming each required step not ready, in order (`QuickReadyCard.NotReady`).
 - The required steps ready and a recommended one not: Success "Ready", and "You are ready to stream. STEP 4 Microphone is not set, but you can stream without it." naming it.
-- Button (Secondary) "Go to the stream screen" opens the stream screen editor (`stream-screen`). It comes before "Go to the live screen", as what the stream shows is arranged before it starts (user's request, 2026-12-30). The backdrop is chosen there, so it is no step of the quick settings (same day).
-- Button (Primary) "Go to the live screen" opens the live screen (`live`), whether or not all are ready: the live screen can still stream with what is set. It is the page's only Primary button.
+- Button (Primary) "Go to the stream screen" opens the stream screen editor (`stream-screen`), whether or not all are ready. It is the page's only Primary button. What the stream shows is arranged before it starts on the live screen, so this is the only way on, without a button to the live screen (user's requests, 2026-12-30 and 2026-12-31). The backdrop is chosen there, so it is no step of the quick settings (same day).
 
 ### 16.8 Strings
 
@@ -840,7 +840,6 @@ New strings:
 | `setup.quick.ready.missing` | まだ設定していない手順：{steps} | Not set yet: {steps} |
 | `setup.quick.ready.without` | 配信の準備ができました。{steps} は設定していませんが、そのまま配信できます。 | You are ready to stream. {steps} is not set, but you can stream without it. |
 | `setup.quick.ready.separator` | 、 | ", " (a comma and a space) |
-| `setup.quick.ready.go` | ライブ画面へ | Go to the live screen |
 | `setup.quick.ready.go-editor` | 配信画面編集へ | Go to the stream screen |
 
 ### 16.9 Step "BGM"

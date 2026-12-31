@@ -88,6 +88,24 @@ namespace VirtualVessel.Stage.Tests
         }
 
         [UnityTest]
+        public IEnumerator ShowingAPart_MakesItsPanelOnlyInTheFrameLoop()
+        {
+            // Scenes are switched from buttons: a panel made while the panels update left the window black for a frame.
+            yield return Frames(2);
+            int before = PartPanels();
+            _stage.Parts.Add(new StreamPart(null, StreamPartKind.Clock));
+            Assert.That(PartPanels(), Is.EqualTo(before));
+
+            yield return Frames(1);
+            Assert.That(PartPanels(), Is.EqualTo(before + 1));
+        }
+
+        private static int PartPanels()
+        {
+            return Resources.FindObjectsOfTypeAll<UnityEngine.UIElements.PanelSettings>().Count(panel => panel.name.StartsWith("StreamPart ", StringComparison.Ordinal));
+        }
+
+        [UnityTest]
         public IEnumerator Live_ShowsOnlyWhileStreaming()
         {
             StreamPart clock = _stage.Parts.Add(new StreamPart(null, StreamPartKind.Clock)).Value;

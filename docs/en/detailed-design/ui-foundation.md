@@ -80,7 +80,7 @@ flowchart TB
 | Screen switching, switching Developer Mode | UI |
 | Contents of UI-specific settings (`ui-settings.json`) | UI |
 | Reading and writing settings files (schema version, atomic write, keeping unknown fields) | ProjectData |
-| Placement editing math (move, resize, snap, crop) | Core (`FrameEditMath`, no Unity dependency) |
+| Placement editing math (move, resize, snap, crop) | UI (`FrameEditMath`, no Unity dependency) |
 | Storing placement data (`FrameLayout`) and applying it to the stream video | Stage (`StageService`, `stage-settings.json`). The UI requests changes through commands |
 | State and operations of each function | Each module. The UI only displays state and calls commands |
 
@@ -129,7 +129,8 @@ Using UI Toolkit as is has the following problems. The shared components and sur
 | `IReadOnlyObservable<T>` / `ObservableValue<T>` | Interface / Class (Core) | A value that notifies changes |
 | Shared components | VisualElement | The parts in `components.md` (Chapter 6) |
 | `MediaFrame` / `FrameCanvas` | VisualElement | Placement editing and cropping (Chapter 9) |
-| `FrameLayout` / `FrameEditMath` | Struct / static class (Core) | Placement data and editing math |
+| `FrameLayout` | Struct (Core) | Placement data, used by Stage and UI |
+| `FrameEditMath` | Static class | Placement editing math (9.6) |
 | `AppShell` | VisualElement | Navigation, screen area, Quit item, and version (7.7) |
 | `ScreenHost` | VisualElement | Screen switching (7.7) |
 | `ScreenDefinition` / `IScreen` | Class / Interface | What a screen registers, and shown/hidden notifications (7.7) |
@@ -843,7 +844,7 @@ flowchart LR
         Frame["MediaFrame<br/>outline, handles, snap guides"]
     end
 
-    Math["FrameEditMath (Core)<br/>move, resize, snap, crop math"]
+    Math["FrameEditMath<br/>move, resize, snap, crop math"]
     Layout["FrameLayout (Core)"]
     Stage["Stage<br/>stores placement, applies it to the stream video"]
 
@@ -943,7 +944,7 @@ The main shortcuts are `H` (flip), `L` (lock), `O` (allow outside), `C` (crop mo
 
 ### 9.6 Separating the Math
 
-`FrameEditMath` (Core) holds the following calculations as pure functions without Unity dependencies:
+`FrameEditMath` holds the following calculations as pure functions without Unity dependencies:
 
 - moving (including limits on extending outside)
 - resizing with corners and edges (aspect-ratio lock, fixed opposite side, fixed center, minimum size)
@@ -1184,7 +1185,7 @@ USS cannot compute colors, so precomputed values are generated for each palette 
 Assets/VirtualVessel/
 ├─ Core/Runtime/
 │  ├─ State/IReadOnlyObservable.cs, ObservableValue.cs          VirtualVessel.Core.State
-│  └─ Geometry/NormalizedRect.cs, FrameLayout.cs, FrameEditTypes.cs, FrameEditMath.cs  VirtualVessel.Core.Geometry
+│  └─ Geometry/NormalizedRect.cs, FrameLayout.cs  VirtualVessel.Core.Geometry
 ├─ ProjectData/Runtime/
 │  └─ Config/ConfigFileStore.cs                                  VirtualVessel.ProjectData.Config
 └─ UI/
@@ -1192,7 +1193,7 @@ Assets/VirtualVessel/
    │  ├─ UiRoot.cs, UiAssets.cs, UiApplicationService.cs, StartupProblemView.cs
    │  ├─ Controls/          shared components (including PopupMenu), UiServices, KeyedText, FocusRing, ReducedMotion, TextBalance, LineBalance, Ui   VirtualVessel.UI.Controls
    │  ├─ Icons/             IconName, IconLibrary, IconGeometry   VirtualVessel.UI.Icons
-   │  ├─ Frames/            FrameCanvas, MediaFrame, FrameCanvasMath, FrameCommands, FrameHistory, LayerList, CursorService   VirtualVessel.UI.Frames
+   │  ├─ Frames/            FrameCanvas, MediaFrame, FrameCanvasMath, FrameEditMath, FrameEditTypes, FrameCommands, FrameHistory, LayerList, CursorService   VirtualVessel.UI.Frames
    │  ├─ Binding/, Commands/ (IUiCommand, CommandRunner, DangerCommand)
    │  ├─ Preview/           StreamPreview, PreviewMath   VirtualVessel.UI.Preview
    │  ├─ Tooltips/          TooltipService, TooltipOptions, TooltipPlacement   VirtualVessel.UI.Tooltips
@@ -1229,7 +1230,7 @@ Assets/ThirdParty/
 
 Each step is one branch and includes its tests (CLAUDE.md 29.2).
 
-1. Core: `IReadOnlyObservable<T>`, `NormalizedRect`, `FrameLayout`, `FrameEditMath`
+1. Core: `IReadOnlyObservable<T>`, `NormalizedRect`, `FrameLayout`, `FrameEditMath` (moved to the UI on 2026-12-31, as only the UI uses it)
 2. ProjectData: `ConfigFileStore` (introduces `com.unity.nuget.newtonsoft-json`)
 3. UI: assembly, tokens, `ThemeGenerator`, `ThemeService`, fonts, `FontService`
 4. UI: `Localizer` and string tables

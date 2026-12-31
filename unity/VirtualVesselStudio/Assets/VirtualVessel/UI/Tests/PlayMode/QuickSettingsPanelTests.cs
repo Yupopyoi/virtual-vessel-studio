@@ -118,6 +118,14 @@ namespace VirtualVessel.UI.Tests
             Assert.That(card.Status.TextKey, Is.EqualTo(TrackingCard.Describe(TrackingState.Running, TrackingProblem.None).StateKey), "Its state in the title band.");
             Assert.That(card.Step.Ready, Is.True);
 
+            card.Range.value = 0;
+            yield return null;
+            Assert.That(_tracking.Options.Value.BodyRange, Is.EqualTo(BodyRange.FaceAndTorso));
+            Assert.That((card.Hands.enabledSelf, card.Hands.value), Is.EqualTo((false, false)));
+            card.Range.value = 1;
+            yield return null;
+            Assert.That((card.Hands.enabledSelf, card.Hands.value), Is.EqualTo((true, true)));
+
             card.Hands.value = false;
             yield return null;
             Assert.That(_tracking.Options.Value.Regions & TrackingRegions.Hands, Is.EqualTo(TrackingRegions.None), "The hands left out.");
@@ -133,7 +141,7 @@ namespace VirtualVessel.UI.Tests
 
             // The automatic motion is chosen on the tracking Card, not here (user's request, 2026-12-29); while it
             // moves the avatar, there is nothing to turn on.
-            Assert.That(card.Q<Segmented>(), Is.Null, "No choice of the motion here.");
+            Assert.That(card.Query<Segmented>().ToList(), Is.EqualTo(new[] { card.Range }), "No choice of the motion here.");
             _avatars.SetMotion(AvatarMotion.Auto);
             yield return null;
             Assert.That(card.TrackingRows.All(row => row.resolvedStyle.display == DisplayStyle.None), Is.True);
@@ -275,6 +283,32 @@ namespace VirtualVessel.UI.Tests
         }
 
         [UnityTest]
+        public IEnumerator TheConnection_CanBeTestedHere()
+        {
+            QuickStreamingCard card = _root.Content.Q<QuickStreamingCard>();
+            Assert.That(card.TestResult.resolvedStyle.display, Is.EqualTo(DisplayStyle.None));
+
+            Submit(card.TestButton);
+            yield return null;
+            yield return null;
+            Assert.That(card.TestResult.text, Is.EqualTo("接続できました。"));
+
+            _streaming.TestResult = StreamingProblem.Rejected;
+            Submit(card.TestButton);
+            yield return null;
+            yield return null;
+            Assert.That(card.TestResult.text, Does.Contain("ストリームキー"));
+
+            _streaming.SetOptions(_streaming.Options.Value.WithServerUrl("rtmp://localhost/other"));
+            yield return null;
+            Assert.That(card.TestResult.resolvedStyle.display, Is.EqualTo(DisplayStyle.None), "It was about another server.");
+
+            _streaming.SetState(StreamingState.Live);
+            yield return null;
+            Assert.That(card.TestButton.enabledInHierarchy, Is.False);
+        }
+
+        [UnityTest]
         public IEnumerator TheKey_CanBeRemovedHere_AfterAConfirmation()
         {
             QuickStreamingCard card = _root.Content.Q<QuickStreamingCard>();
@@ -355,12 +389,7 @@ namespace VirtualVessel.UI.Tests
 
             string opened = null;
             _root.Shell.Opened += id => opened = id;
-            Submit(ready.GoLive);
-            yield return null;
-            Assert.That(opened, Is.EqualTo("live"));
-
-            _root.Shell.Open("setup");
-            yield return null;
+            Assert.That(ready.Query<ActionButton>().ToList(), Is.EqualTo(new[] { ready.GoEditor }), "One way on (user's request, 2026-12-31).");
             Submit(ready.GoEditor);
             yield return null;
             Assert.That(opened, Is.EqualTo("stream-screen"));
