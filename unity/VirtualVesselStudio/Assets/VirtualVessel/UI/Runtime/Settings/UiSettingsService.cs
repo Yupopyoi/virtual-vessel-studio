@@ -131,6 +131,11 @@ namespace VirtualVessel.UI.Settings
             Change(settings => settings.DeveloperMode = enabled);
         }
 
+        public void SetVoiceLab(bool shown)
+        {
+            Change(settings => settings.VoiceLab = shown);
+        }
+
         public void SetNoticeLevel(NoticeLevel level)
         {
             Change(settings => settings.NoticeLevel = UiSettingsResolver.ToText(level));
@@ -152,6 +157,14 @@ namespace VirtualVessel.UI.Settings
         public void SetLivePlacementLocked(bool locked)
         {
             Change(settings => settings.LivePlacementLocked = locked);
+        }
+
+        /// <summary>Whether the panel beside the live screen's preview is open.</summary>
+        public bool LivePanelOpen => _stored.LivePanelOpen;
+
+        public void SetLivePanelOpen(bool open)
+        {
+            Change(settings => settings.LivePanelOpen = open);
         }
 
         public bool StageViewInvertX => _stored.StageViewInvertX;

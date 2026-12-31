@@ -200,7 +200,7 @@ public interface IStageScenes   // From the main thread
 - `lightIntensity` is the brightness of the one light of the versions up to 0.3. While `lights` is missing, it is read as the first light's brightness. When the lights are saved it is written as `null`; the brightness is then in `lights`, so nothing is lost.
 - `backdrop` is the backdrop (7.5). It is `null` until changed, which shows the first picture sample. `kind` is `image-sample`, `video-sample`, `image`, `video`, or `none`; an unknown kind reads as a picture sample. `image` and `video` are the copies' names in `Backdrops/`, `imageName` and `videoName` the file names to show, `imageSample` the picture sample's id (`night`, `sunset`, `pastel`), and `videoSample` the video sample's id (`aurora`, `stars`, `bokeh`). An unknown id reads as the first. `images` and `videos` list the pictures and videos the user added (oldest first; `file` the copy's name, `name` the file name to show), and `image` and `video` are the ones shown. An `image` written before the list (not in it) reads as one of the list. The kinds `default` and `animated` and the id `animated`, written by the first demo, read as samples.
 - `scene` is the current scene's id and `scenes` the list of scenes (7.7, in the user's order); both are `null` until there is a second one. One scene is `{ "id": "scene-…", "name": "Talk", "screens": { … }, "backdrop": { … } }`. **What the current scene shows is in `screens` and `backdrop` above.** Its entry in the list is brought up to date when another scene comes. An older file, which knows no scenes, is the first scene as it is (`scene-first`, with an empty name).
-- `transition` is the usual transition (7.8): `none`, `fade`, or a registration's id, and `null` (the fade) until chosen. The `transition` of a scene in `scenes` is the one for coming to that scene; `null` uses the usual one.
+- The `transition` of a scene in `scenes` is the one for coming to that scene (7.8): `none`, `fade`, or a registration's id, and `null` (the fade) until chosen.
 - The `shortcut` of a scene in `scenes` is the keys that go to it (as `Ctrl+Alt+1`, up to 40 characters), `null` for none (7.7).
 - Fields were only added and older files read as they are, so the version (`schemaVersion`) stays 1.
 
@@ -421,12 +421,12 @@ Shortcuts (system design 14.27): the UI's `SceneShortcuts` registers the scenes'
 
 - **Where it is**: every frame, one place in front of the frontmost. It is cropped, keeping its aspect ratio, to cover the whole screen.
 - **Registration**: the Data Root's `Transitions/transition-<GUID>/` holds the copy of the file, `transition.json`, and `sound.wav` for a video's sound. Pictures are PNG and JPEG (up to 64 MB), videos MP4 and WebM (up to 2 GB). The whole folder is removed when registering fails and on deletion, and tried again when it is still in use.
-- **Loaded ahead**: what the project uses (the usual one and the scenes' own) stays loaded. For one that is not ready, the scene comes at once and a warning is logged. The same goes for a video whose first picture does not come within 1 second.
+- **Loaded ahead**: what the project's scenes use stays loaded. For one that is not ready, the scene comes at once and a warning is logged. The same goes for a video whose first picture does not come within 1 second.
 - **Pressing another scene meanwhile**: before the scenes change places, the same transition ends at the scene pressed last. After that, a fade goes to it from what is on the stream now.
 - **Long frames**: one frame moves a fade or a picture on by at most 0.1 seconds, so a frame made long by reading a backdrop picture, for example, does not skip the fade.
 - **A video's sound**: read when registering, by playing the video once unheard, and written as WAV. Its start and end rise and fall smoothly over 1 second or a quarter of the whole, whichever is shorter. Each registration has a volume of −60 to +12 dB. `ITransitionSounds` plays it; the application connects it to Audio's `SoundCuePlayer` (BGM and SE detailed design 8.6).
 - **`Try`**: plays only the transition, without changing the scene. It is on the stream and in recordings too.
-- **Deletion**: where it was chosen, the usual one is used, or the fade when it was the usual one.
+- **Deletion**: scenes that chose it come with the fade.
 
 The video formats were decided by measuring a prototype (2026-12-31, 1080p60, the development PC).
 

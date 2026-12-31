@@ -105,11 +105,13 @@ namespace VirtualVessel.UI.Screens
             buttons.Add(StopButton);
             Add(buttons);
 
+            // The screen puts it under the row this control shares with others, which it would push apart.
+            Notes = new VisualElement();
             Problem = new Label();
             Problem.AddToClassList(ProblemClass);
             Problem.AddToClassList("vv-text-body");
             _problemText = new KeyedText(Problem, text => Problem.text = text);
-            Add(Problem);
+            Notes.Add(Problem);
 
             var saved = new VisualElement();
             saved.AddToClassList(SavedClass);
@@ -120,11 +122,14 @@ namespace VirtualVessel.UI.Screens
             OpenFolderButton.style.display = explorer != null ? DisplayStyle.Flex : DisplayStyle.None;
             saved.Add(OpenFolderButton);
             Saved = saved;
-            Add(saved);
+            Notes.Add(saved);
 
             Show();
             PanelLifetime.WhileAttached(this, Attach);
         }
+
+        /// <summary>What went wrong, and the file saved; the screen places it.</summary>
+        public VisualElement Notes { get; }
 
         public StatusChip Chip { get; }
 

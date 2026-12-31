@@ -22,7 +22,7 @@ namespace VirtualVessel.Stage
     /// default spawn point and lights the user sets up (Stage detailed design 7.1, 7.3), and frames the
     /// avatar where its frame in the placement editor is (7.2). An Optional application service.
     /// </summary>
-    public sealed class StageService : IApplicationService, IAvatarSpawnPoints, IStageLighting, IPartPlacements, ISceneStage, ITransitionChoices
+    public sealed class StageService : IApplicationService, IAvatarSpawnPoints, IStageLighting, IPartPlacements, ISceneStage
     {
         public const string ServiceName = "Stage";
 
@@ -116,20 +116,6 @@ namespace VirtualVessel.Stage
 
         /// <summary>The transitions between scenes (7.8); null before the service starts and without them.</summary>
         public IStageTransitions Transitions => _transitions;
-
-        string ITransitionChoices.Usual
-        {
-            get => _settings.Transition;
-            set
-            {
-                StageSettings next = _settings.Clone();
-                next.Transition = value;
-                _settings = next;
-                _saves.Changed(next.Clone());
-            }
-        }
-
-        IEnumerable<string> ITransitionChoices.OfScenes => SceneRules.ListOf(_settings).Select(scene => scene.Transition);
 
         string IPartPlacements.Scene => SceneRules.CurrentOf(_settings);
 
@@ -438,7 +424,7 @@ namespace VirtualVessel.Stage
                 return null;
             }
 
-            return new StageTransitions(_transitionInputs, this, _output, _clock, quad, shader, _log);
+            return new StageTransitions(_transitionInputs, () => SceneRules.ListOf(_settings).Select(scene => scene.Transition), _output, _clock, quad, shader, _log);
         }
 
         private void Tick()

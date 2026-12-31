@@ -36,6 +36,7 @@ Status: built up to step 2 of chapter 11. The design editor (chapter 7) and the 
 | `name` | The user's name for it. Empty means the kind's name |
 | `designId` | The design's id |
 | `text` | The telop's text (up to 500 characters) |
+| `timeZone` | Whose time a clock shows: `pc` (the PC's time zone, the default), `jst` (Japan), `utc` (universal time) |
 | `weekday` | How the weekday is written: `ja` (木), `en` (Thu) |
 | `textMode` | How a telop's text shows: `lines` (several lines, the default) or `flow` (flowing on one line) (3.5) |
 | `flowSpeed` | How fast it flows: 20 to 400 of the design's pixels a second (120 by default) |
@@ -123,7 +124,7 @@ A part is registered and then shown on the stream screen (the user's decision, 2
 
 ## 6. Time and Elapsed Time
 
-- Time and date follow the PC's clock and time zone.
+- Time and date follow the PC's clock. Each clock has a time zone: the PC's, Japan's, or universal time (UTC) (the user's request, 2026-12-31). The date and the weekday are those of that time zone. Japan has no daylight saving time, so its time is UTC plus nine hours.
 - The elapsed time is `H:MM:SS`. While not streaming it is `0:00:00`; whether to hide it is the design's choice through `showWhen`. Reconnecting counts as live: LIVE and the elapsed time stay.
 
 ## 7. Design Editor

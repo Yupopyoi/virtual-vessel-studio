@@ -53,6 +53,8 @@ namespace VirtualVessel.UI.Screens
         public const string NoticesWarnings = "settings.notices.warnings";
         public const string NoticesErrors = "settings.notices.errors";
         public const string Developer = "settings.developer";
+        public const string VoiceLab = "settings.voice-lab";
+        public const string VoiceLabHelp = "settings.voice-lab.help";
         public const string DeveloperHelp = "settings.developer.help";
 
         public const string Metrics = "diagnostics.metrics";

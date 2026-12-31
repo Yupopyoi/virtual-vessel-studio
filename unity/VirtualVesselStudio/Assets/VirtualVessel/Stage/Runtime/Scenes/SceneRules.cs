@@ -20,7 +20,7 @@ namespace VirtualVessel.Stage
         /// <summary>What the backdrop shows, without the lists of added files, which the scenes share.</summary>
         public BackdropSettings Backdrop { get; set; }
 
-        /// <summary>The transition it comes with (7.8); null for the project's usual one.</summary>
+        /// <summary>The transition it comes with (7.8); null until chosen, which is the fade.</summary>
         public string Transition { get; set; }
 
         /// <summary>The keys that go to it from any app, such as "Ctrl+Alt+1"; null for none.</summary>
@@ -100,11 +100,17 @@ namespace VirtualVessel.Stage
             return next;
         }
 
-        /// <param name="transition">Null for the usual one.</param>
         public static StageSettings WithTransition(StageSettings settings, string id, string transition)
         {
             StageSettings next = Kept(settings);
             next.Scenes.Find(entry => entry.Id == id).Transition = transition;
+            return next;
+        }
+
+        public static StageSettings WithTransitionOfAll(StageSettings settings, string transition)
+        {
+            StageSettings next = Kept(settings);
+            next.Scenes.ForEach(entry => entry.Transition = transition);
             return next;
         }
 

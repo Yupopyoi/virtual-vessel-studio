@@ -73,14 +73,14 @@ namespace VirtualVessel.UI.Tests
             StreamPart telop = _parts.Parts.Value.Single();
             Assert.That((telop.Kind, telop.Text), Is.EqualTo((StreamPartKind.Telop, "ここに文字を入力")));
             Assert.That(Editor.Placement.Canvas.Selected.Id, Is.EqualTo(telop.Id));
-            Assert.That((Shown(Card.NameInput), Shown(Card.TextInput), Shown(Card.WeekdayChoice)), Is.EqualTo((true, true, false)));
+            Assert.That((Shown(Card.NameInput), Shown(Card.TextInput), Shown(Card.WeekdayChoice), Shown(Card.ZoneChoice)), Is.EqualTo((true, true, false, false)));
             Assert.That(Card.TextInput.value, Is.EqualTo(telop.Text));
             Assert.That(_root.Content.Q<LiveScreen>().Canvas.Frames.Select(frame => frame.Source.Id), Is.EqualTo(new[] { telop.Id }));
 
             Press(Card.AddClock);
             yield return null;
             Assert.That((Card.Selected.Kind, Card.Selected.Weekday), Is.EqualTo((StreamPartKind.Clock, PartWeekday.Japanese)));
-            Assert.That((Shown(Card.TextInput), Shown(Card.WeekdayChoice)), Is.EqualTo((false, true)));
+            Assert.That((Shown(Card.TextInput), Shown(Card.WeekdayChoice), Shown(Card.ZoneChoice)), Is.EqualTo((false, true, true)));
             Assert.That(Card.DesignChoice.Choices.Select(choice => choice.Id), Is.EqualTo(new[] { "builtin-clock-dark", "builtin-clock-light" }), "Its kind's designs only.");
             Assert.That(Card.DesignChoice.value, Is.EqualTo("builtin-clock-dark"));
 
@@ -105,6 +105,9 @@ namespace VirtualVessel.UI.Tests
             yield return null;
             Card.WeekdayChoice.value = "en";
             Assert.That(_parts.Parts.Value[1].Weekday, Is.EqualTo(PartWeekday.English));
+            Assert.That(Card.ZoneChoice.value, Is.EqualTo("pc"));
+            Card.ZoneChoice.value = "utc";
+            Assert.That(_parts.Parts.Value[1].Zone, Is.EqualTo(PartClockZone.Utc));
 
             Editor.Placement.Canvas.Select(_parts.Screens.Value[0]);
             yield return null;

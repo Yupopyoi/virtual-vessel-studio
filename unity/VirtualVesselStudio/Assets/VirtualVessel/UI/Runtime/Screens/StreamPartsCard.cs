@@ -24,7 +24,6 @@ namespace VirtualVessel.UI.Screens
         public const string PictureInvalid = "stream.parts.picture.invalid";
         public const string PictureStorage = "stream.parts.picture.storage";
         public const string PictureFilter = "stream.parts.picture.filter";
-        public const string Hint = "stream.parts.hint";
         public const string Full = "stream.parts.full";
         public const string Name = "stream.parts.name";
         public const string NameTip = "stream.parts.name.tip";
@@ -36,10 +35,19 @@ namespace VirtualVessel.UI.Screens
         public const string TextModeLines = "stream.parts.text-mode.lines";
         public const string TextModeFlow = "stream.parts.text-mode.flow";
         public const string FlowSpeed = "stream.parts.flow-speed";
+        public const string Zone = "stream.parts.zone";
+        public const string ZonePc = "stream.parts.zone.pc";
+        public const string ZoneJapan = "stream.parts.zone.jst";
+        public const string ZoneUtc = "stream.parts.zone.utc";
         public const string Weekday = "stream.parts.weekday";
         public const string WeekdayJapanese = "stream.parts.weekday.ja";
         public const string WeekdayEnglish = "stream.parts.weekday.en";
         public const string Saved = "stream.parts.saved";
+        public const string SavedHelp = "stream.parts.saved.help";
+        public const string SavedSettings = "stream.parts.saved.settings";
+        public const string SavedSettingsTip = "stream.parts.saved.settings.tip";
+        public const string SavedSettingsClose = "stream.parts.saved.settings.close";
+        public const string SavedSettingsCloseTip = "stream.parts.saved.settings.close.tip";
         public const string SavedAdd = "stream.parts.saved.add";
         public const string SavedAddTip = "stream.parts.saved.add.tip";
         public const string SavedHide = "stream.parts.saved.hide";
@@ -80,13 +88,21 @@ namespace VirtualVessel.UI.Screens
         private const string Lines = "lines";
         private const string Flow = "flow";
 
+        // Longer than a frame.
+        private const long ScrollDelayMs = 50;
+
+        // Between the top of the column and the name, so that its focus ring and label are not cut.
+        private const float ScrollMargin = 8f;
+
         private readonly IStreamParts _parts;
         private readonly FrameCanvas _canvas;
         private readonly IFileDialog _files;
-        private readonly Label _hint;
         private readonly Label _full;
         private readonly VisualElement _settings;
         private string _shownId;
+
+        // A part whose settings were opened from the list though the canvas cannot select it, such as a hidden one.
+        private string _openedId;
         private bool _busy;
 
         /// <param name="canvas">The placement editor the parts are selected in; it must already follow the parts.</param>
@@ -124,11 +140,9 @@ namespace VirtualVessel.UI.Screens
             Saved = new SavedPartsPanel(parts.Saved);
             Saved.AddPressed += item => _ = AddSavedAsync(item);
             Saved.HidePressed += Hide;
+            Saved.SettingsPressed += ToggleSettings;
             Saved.DeletePressed += item => _ = DeleteSavedAsync(item);
             card.Add(Saved);
-
-            _hint = Ui.Text(StreamPartsStrings.Hint, HintClass, "vv-text-body");
-            card.Add(_hint);
 
             _settings = new VisualElement();
             _settings.AddToClassList(SettingsClass);
@@ -155,6 +169,15 @@ namespace VirtualVessel.UI.Screens
             DesignChoice = Ui.Select(StreamPartsStrings.Design);
             DesignChoice.RegisterValueChangedCallback(evt => Change(part => part.WithDesign(evt.newValue)));
             _settings.Add(DesignChoice);
+            ZoneChoice = Ui.Select(StreamPartsStrings.Zone);
+            ZoneChoice.SetChoices(new[]
+            {
+                SelectChoice.FromKey(StreamPartRules.ZoneId(PartClockZone.Pc), StreamPartsStrings.ZonePc),
+                SelectChoice.FromKey(StreamPartRules.ZoneId(PartClockZone.Japan), StreamPartsStrings.ZoneJapan),
+                SelectChoice.FromKey(StreamPartRules.ZoneId(PartClockZone.Utc), StreamPartsStrings.ZoneUtc),
+            });
+            ZoneChoice.RegisterValueChangedCallback(evt => Change(part => part.WithZone(StreamPartRules.ZoneOf(evt.newValue))));
+            _settings.Add(ZoneChoice);
             WeekdayChoice = Ui.Select(StreamPartsStrings.Weekday);
             WeekdayChoice.SetChoices(new[] { SelectChoice.FromKey(Japanese, StreamPartsStrings.WeekdayJapanese), SelectChoice.FromKey(English, StreamPartsStrings.WeekdayEnglish) });
             WeekdayChoice.RegisterValueChangedCallback(evt => Change(part => part.WithWeekday(evt.newValue == English ? PartWeekday.English : PartWeekday.Japanese)));
@@ -166,7 +189,11 @@ namespace VirtualVessel.UI.Screens
             RemoveButton.clicked += RemoveSelected;
             _settings.Add(RemoveButton);
 
-            _canvas.SelectionChanged += _ => Show();
+            _canvas.SelectionChanged += _ =>
+            {
+                _openedId = null;
+                Show();
+            };
             PanelLifetime.WhileAttached(this, _ =>
             {
                 Show();
@@ -197,6 +224,9 @@ namespace VirtualVessel.UI.Screens
 
         public SelectField DesignChoice { get; }
 
+        /// <summary>Whose time a clock shows.</summary>
+        public SelectField ZoneChoice { get; }
+
         public SelectField WeekdayChoice { get; }
 
         /// <summary>The colors, for the parts drawn from a design.</summary>
@@ -207,8 +237,8 @@ namespace VirtualVessel.UI.Screens
 
         public ActionButton RemoveButton { get; }
 
-        /// <summary>The part selected in the placement editor; null when none is.</summary>
-        public StreamPart Selected => PartOf(_parts.Parts.Value, _canvas.Selected?.Id);
+        /// <summary>The part whose settings show: the one selected in the placement editor, or opened from the list; null when none is.</summary>
+        public StreamPart Selected => PartOf(_parts.Parts.Value, _canvas.Selected?.Id ?? _openedId);
 
         /// <summary>The part with an id; null for a video that is not a part. Pure.</summary>
         public static StreamPart PartOf(IReadOnlyList<StreamPart> parts, string id)
@@ -235,6 +265,38 @@ namespace VirtualVessel.UI.Screens
         private void Select(StreamPart part)
         {
             _canvas.Select(_parts.Screens.Value.FirstOrDefault(screen => screen.Id == part.Id));
+        }
+
+        // Opens the settings of a registered part that is on the stream, or closes them when they are open.
+        private void ToggleSettings(SavedPart item)
+        {
+            StreamPart part = _parts.Parts.Value.FirstOrDefault(candidate => candidate.SavedId == item.Id);
+            bool open = part != null && Selected?.Id != part.Id;
+            _canvas.Select(null);
+            _openedId = null;
+            if (open)
+            {
+                Select(part);
+                _openedId = _canvas.Selected == null ? part.Id : null;
+            }
+
+            Show();
+            if (open)
+            {
+                // Not at once: the settings have a place only after the next layout.
+                schedule.Execute(ScrollToName).StartingIn(ScrollDelayMs);
+            }
+        }
+
+        // Puts the name, the first of the settings, at the top of what scrolls: the column, or the whole screen with the
+        // column under the preview. The one that does not scroll stays where it is.
+        private void ScrollToName()
+        {
+            for (var view = GetFirstAncestorOfType<ScrollView>(); view != null; view = view.GetFirstAncestorOfType<ScrollView>())
+            {
+                float down = NameInput.worldBound.yMin - ScrollMargin - view.contentViewport.worldBound.yMin;
+                view.scrollOffset += new UnityEngine.Vector2(0f, down);
+            }
         }
 
         private async Task PickPictureAsync()
@@ -375,7 +437,7 @@ namespace VirtualVessel.UI.Screens
             Shown(_full, full);
 
             StreamPart part = Selected;
-            Shown(_hint, part == null && _parts.Parts.Value.Count > 0);
+            Saved.SetOpen(part?.SavedId);
             Shown(_settings, part != null);
             bool same = part?.Id == _shownId;
             _shownId = part?.Id;
@@ -393,6 +455,7 @@ namespace VirtualVessel.UI.Screens
             }
 
             DesignChoice.SetValueWithoutNotify(ShownDesign(_parts.Designs, part));
+            ZoneChoice.SetValueWithoutNotify(StreamPartRules.ZoneId(part.Zone));
             WeekdayChoice.SetValueWithoutNotify(part.Weekday == PartWeekday.English ? English : Japanese);
             bool designed = part.Kind != StreamPartKind.Picture;
             Shown(DesignChoice, designed);
@@ -404,6 +467,7 @@ namespace VirtualVessel.UI.Screens
             FlowSpeed.SetValueWithoutNotify(part.FlowSpeed);
             Shown(TextModeChoice, telop);
             Shown(FlowSpeed, telop && part.TextMode == PartTextMode.Flow);
+            Shown(ZoneChoice, part.Kind == StreamPartKind.Clock);
             Shown(WeekdayChoice, part.Kind == StreamPartKind.Clock);
         }
 

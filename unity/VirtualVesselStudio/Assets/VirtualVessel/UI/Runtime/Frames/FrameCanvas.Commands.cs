@@ -117,6 +117,19 @@ namespace VirtualVessel.UI.Frames
             }
         }
 
+        /// <summary>
+        /// Selects a video and opens its menu at a panel position, as a right-click on it does. A video that cannot be
+        /// selected, such as a hidden one, has no menu.
+        /// </summary>
+        public void ShowMenu(IFrameSource source, Vector2 panelPosition)
+        {
+            Select(source);
+            if (source != null && Selected == source)
+            {
+                ShowMenu(panelPosition);
+            }
+        }
+
         /// <summary>Opens the frame menu for the selected frame at a panel position.</summary>
         public void ShowMenu(Vector2 panelPosition)
         {

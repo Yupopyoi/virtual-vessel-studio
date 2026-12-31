@@ -12,10 +12,12 @@ namespace VirtualVessel.UI.Screens
 {
     /// <summary>
     /// The placement editor of a screen: the stream preview, the canvas on it, and the layer list. The live screen and
-    /// the stream screen editor each have one and arrange its parts themselves (system design 11.16).
+    /// the stream screen editor each have one and arrange its parts themselves; only the latter shows the list (system design 11.16).
     /// </summary>
     public sealed class StreamPlacement
     {
+        private LayerList _layers;
+
         /// <param name="preview">The stream preview; null shows "no video" and no editor.</param>
         /// <param name="frames">Stage's videos to place.</param>
         /// <param name="parts">The stream parts, which come and go; null for none. Without either there is no editor.</param>
@@ -54,15 +56,14 @@ namespace VirtualVessel.UI.Screens
             {
                 Preview.Overlay.Add(Canvas);
             }
-
-            Layers = new LayerList(Canvas);
         }
 
         public StreamPreview Preview { get; }
 
         public FrameCanvas Canvas { get; }
 
-        public LayerList Layers { get; }
+        /// <summary>The stacking order, made when a screen shows it.</summary>
+        public LayerList Layers => _layers ??= new LayerList(Canvas);
 
         /// <summary>Whether there is a stream to see and something to place on it. Pure.</summary>
         public static bool CanEdit(IStreamPreviewSource preview, IReadOnlyList<IFrameSource> frames, IStreamParts parts)
@@ -85,7 +86,7 @@ namespace VirtualVessel.UI.Screens
         {
             EventCallback<PointerDownEvent> clearOutside = evt =>
             {
-                if (evt.button == 0 && Canvas.Selected != null && ClearsSelection(evt.target as VisualElement, Canvas, Layers))
+                if (evt.button == 0 && Canvas.Selected != null && ClearsSelection(evt.target as VisualElement, Canvas, _layers))
                 {
                     Canvas.Select(null);
                 }

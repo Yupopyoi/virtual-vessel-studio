@@ -232,10 +232,11 @@ namespace VirtualVessel.UI
                 Settings.Changed += Apply;
                 Settings.SaveFailed += OnSaveFailed;
 
-                // Developer Mode first, so a saved Diagnostics screen can open, then the last screen.
+                // What shows first, so that a saved Diagnostics or Voice Lab screen can open, then the last screen.
                 _developerMode.Start();
                 _developerMode.Changed += OnDeveloperModeChanged;
                 Shell.DeveloperMode = _developerMode.IsEnabled;
+                Shell.SetOn(VoiceLabScreen.Id, current.VoiceLab);
                 Shell.Open(current.LastScreen);
                 Shell.Opened += Settings.SetLastScreen;
                 if (loaded.Status == ConfigLoadStatus.Recovered)
@@ -459,6 +460,7 @@ namespace VirtualVessel.UI
             _theme.Apply(settings.Theme);
             _fonts.Apply(settings.FontSet);
             Notifications.Level = settings.NoticeLevel;
+            Shell.SetOn(VoiceLabScreen.Id, settings.VoiceLab);
             if (!Mathf.Approximately(_uiScale, settings.UiScale))
             {
                 _uiScale = settings.UiScale;
@@ -504,10 +506,10 @@ namespace VirtualVessel.UI
             IPerformanceMetrics metrics = context.Metrics;
             var screens = new List<ScreenDefinition>
             {
-                new ScreenDefinition("live", IconName.Live, ScreenStrings.Live, ScreenStrings.LiveTip, () => new LiveScreen(context.Screens, settings.LivePlacementLocked, settings.SetLivePlacementLocked)),
+                new ScreenDefinition("live", IconName.Live, ScreenStrings.Live, ScreenStrings.LiveTip, () => new LiveScreen(context.Screens, settings)),
                 new ScreenDefinition("stream-screen", IconName.StreamScreen, ScreenStrings.StreamScreen, ScreenStrings.StreamScreenTip, () => new StreamScreenEditor(context.Screens)),
                 new ScreenDefinition("setup", IconName.Setup, ScreenStrings.Setup, ScreenStrings.SetupTip, () => new SetupScreen(context.Screens, new AppSettingsCard(settings, _localizer.Locales, _assets.Theme), settings.LastSetupPage, settings.SetLastSetupPage, settings, () => Shell.Open("live"), () => Shell.Open("stream-screen"))),
-                new ScreenDefinition("lab", IconName.Lab, ScreenStrings.Lab, ScreenStrings.LabTip, () => new VoiceLabScreen(context.Screens)),
+                new ScreenDefinition(VoiceLabScreen.Id, IconName.Lab, ScreenStrings.Lab, ScreenStrings.LabTip, () => new VoiceLabScreen(context.Screens)),
                 new ScreenDefinition("diagnostics", IconName.Diagnostics, ScreenStrings.Diagnostics, ScreenStrings.DiagnosticsTip, () => new DiagnosticsScreen(metrics, context.Screens.TrackingRecordings, context.Screens.Tracking, context.Screens.Avatars, context.Screens.Captures?.Find(CaptureService.TrackingCameraId), voice: context.Screens.Voice, files: context.Screens.FileDialog), developerOnly: true),
             };
 #if UNITY_EDITOR

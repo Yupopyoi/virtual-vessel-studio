@@ -59,7 +59,8 @@ namespace VirtualVessel.UI.Settings
             float uiScale,
             bool developerMode,
             string lastScreen,
-            NoticeLevel noticeLevel = NoticeLevel.All)
+            NoticeLevel noticeLevel = NoticeLevel.All,
+            bool voiceLab = false)
         {
             Language = language;
             Theme = theme;
@@ -69,6 +70,7 @@ namespace VirtualVessel.UI.Settings
             DeveloperMode = developerMode;
             LastScreen = lastScreen;
             NoticeLevel = noticeLevel;
+            VoiceLab = voiceLab;
         }
 
         public string Language { get; }
@@ -90,6 +92,9 @@ namespace VirtualVessel.UI.Settings
 
         public NoticeLevel NoticeLevel { get; }
 
+        /// <summary>Whether Voice Lab shows.</summary>
+        public bool VoiceLab { get; }
+
         public bool Equals(ResolvedUiSettings other)
         {
             return string.Equals(Language, other.Language, StringComparison.Ordinal)
@@ -99,7 +104,8 @@ namespace VirtualVessel.UI.Settings
                 && UiScale.Equals(other.UiScale)
                 && DeveloperMode == other.DeveloperMode
                 && string.Equals(LastScreen, other.LastScreen, StringComparison.Ordinal)
-                && NoticeLevel == other.NoticeLevel;
+                && NoticeLevel == other.NoticeLevel
+                && VoiceLab == other.VoiceLab;
         }
 
         public override bool Equals(object obj)
@@ -193,7 +199,8 @@ namespace VirtualVessel.UI.Settings
                 uiScale,
                 settings.DeveloperMode,
                 lastScreen,
-                ParseNoticeLevel(settings.NoticeLevel, warnings));
+                ParseNoticeLevel(settings.NoticeLevel, warnings),
+                settings.VoiceLab);
             return (resolved, warnings);
         }
 

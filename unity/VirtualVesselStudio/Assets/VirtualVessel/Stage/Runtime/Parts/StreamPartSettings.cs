@@ -69,6 +69,9 @@ namespace VirtualVessel.Stage
 
         public string Weekday { get; set; }
 
+        /// <summary><c>pc</c>, <c>jst</c>, or <c>utc</c>; null as <c>pc</c>.</summary>
+        public string TimeZone { get; set; }
+
         /// <summary><c>lines</c> or <c>flow</c>; null as <c>lines</c>.</summary>
         public string TextMode { get; set; }
 

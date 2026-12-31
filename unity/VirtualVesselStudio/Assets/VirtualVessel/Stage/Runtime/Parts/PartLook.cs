@@ -21,7 +21,7 @@ namespace VirtualVessel.Stage
 
         /// <summary>Draws it again if it would look different from its last drawing.</summary>
         /// <returns>False when it could not be drawn.</returns>
-        bool Refresh(StreamPart part, FrameLayout layout, DateTime local, StreamLiveState live);
+        bool Refresh(StreamPart part, FrameLayout layout, DateTimeOffset now, StreamLiveState live);
 
         /// <summary>Once a frame: finishes a drawing under way, and moves what moves by itself.</summary>
         /// <param name="seconds">Since the last time.</param>
@@ -73,7 +73,7 @@ namespace VirtualVessel.Stage
 
         internal PartRenderer Renderer { get; }
 
-        public bool Refresh(StreamPart part, FrameLayout layout, DateTime local, StreamLiveState live)
+        public bool Refresh(StreamPart part, FrameLayout layout, DateTimeOffset now, StreamLiveState live)
         {
             _flowSpeed = part.FlowSpeed;
             if (layout.Hidden)
@@ -83,7 +83,7 @@ namespace VirtualVessel.Stage
                 return true;
             }
 
-            PartValues values = PartContent.Values(part, local, live.Elapsed);
+            PartValues values = PartContent.Values(part, now, live.Elapsed);
             string signature = PartContent.Signature(_design, values, live.Live);
             (int Width, int Height, float Scale) pixels = StreamPartRules.PixelsFor(layout, _design, _stream, StreamPartService.LongestDrawing);
             bool flow = part.Kind == StreamPartKind.Telop && part.TextMode == PartTextMode.Flow;
@@ -159,7 +159,7 @@ namespace VirtualVessel.Stage
             TextureChanged?.Invoke(_texture);
         }
 
-        public bool Refresh(StreamPart part, FrameLayout layout, DateTime local, StreamLiveState live)
+        public bool Refresh(StreamPart part, FrameLayout layout, DateTimeOffset now, StreamLiveState live)
         {
             return true;
         }

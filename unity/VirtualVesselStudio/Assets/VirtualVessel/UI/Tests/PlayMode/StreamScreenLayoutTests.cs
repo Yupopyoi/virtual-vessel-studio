@@ -2,6 +2,7 @@ using System;
 using System.Collections;
 using System.Collections.Generic;
 using System.IO;
+using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
 using NUnit.Framework;
@@ -30,17 +31,19 @@ namespace VirtualVessel.UI.Tests
         private UiRoot _root;
         private RenderTexture _window;
         private AvatarLikeSource _avatar;
+        private FakeStageScenes _scenes;
 
         [UnitySetUp]
         public IEnumerator SetUp()
         {
             _directory = Path.Combine(Path.GetTempPath(), "VirtualVesselTests", Guid.NewGuid().ToString("N"));
             _avatar = new AvatarLikeSource();
+            _scenes = FakeStageScenes.Samples();
             _host = new GameObject(nameof(StreamScreenLayoutTests));
             _host.AddComponent<UIDocument>();
             _root = _host.AddComponent<UiRoot>();
             _root.SetAssets(UnityEditor.AssetDatabase.LoadAssetAtPath<UiAssets>("Assets/VirtualVessel/UI/UiAssets.asset"));
-            _root.Build(new UiRootContext(_directory, new StopwatchMonotonicClock(), new UtcSystemClock(), null, null, false, screens: new ScreenServices { StreamPreview = new LiveSetupPanelTests.BlankPreview(), FrameSources = new IFrameSource[] { _avatar }, StreamParts = new FakeStreamParts(), Backdrop = new BackdropCardTests.FakeBackdrop(BackdropRules.WithFile(null, BackdropKind.Image, "image-1.png", "a-long-name-of-a-picture-of-the-sea.png")) }));
+            _root.Build(new UiRootContext(_directory, new StopwatchMonotonicClock(), new UtcSystemClock(), null, null, false, screens: new ScreenServices { StreamPreview = new LiveSetupPanelTests.BlankPreview(), FrameSources = new IFrameSource[] { _avatar }, StreamParts = new FakeStreamParts(), Scenes = _scenes, Shortcuts = new FakeSceneKeys(), Transitions = FakeStageTransitions.Samples(), Backdrop = new BackdropCardTests.FakeBackdrop(BackdropRules.WithFile(null, BackdropKind.Image, "image-1.png", "a-long-name-of-a-picture-of-the-sea.png")) }));
             _root.Settings.SetLanguage("ja");
             _root.Panel.scaleMode = PanelScaleMode.ConstantPixelSize;
             _root.Panel.scale = 1f;
@@ -71,6 +74,15 @@ namespace VirtualVessel.UI.Tests
                 Resize(width, height);
                 yield return null;
             }
+
+            Resize(width, 640);
+            yield return null;
+            yield return null;
+            var page = (ScrollView)_root.Shell.Host.GetPage(screen);
+            if (screen == "live")
+            {
+                Assert.That(page.verticalScroller.highValue, Is.LessThan(1f), "The live screen never scrolls (the user's request, 2026-12-31).");
+            }
         }
 
         [UnityTest]
@@ -94,11 +106,93 @@ namespace VirtualVessel.UI.Tests
             Assert.That(side.worldBound.yMax, Is.LessThanOrEqualTo(height));
 
             Rect preview = Editor.Placement.Preview.worldBound;
-            side.scrollOffset = new Vector2(0, 10000);
+            side.ScrollTo(Editor.Parts.RemoveButton);
             yield return null;
             Assert.That(Editor.Placement.Preview.worldBound, Is.EqualTo(preview), "The preview stays.");
             Assert.That(Editor.UndoButton.worldBound.yMax, Is.LessThan(height), "With what is under it.");
             Assert.That(Editor.Parts.RemoveButton.worldBound.yMax, Is.LessThan(height), "The last control can be reached.");
+        }
+
+        [UnityTest]
+        public IEnumerator ThePreview_IsAsWideAsItsColumn_WithSeveralScenes()
+        {
+            Resize(1024, 768);
+            yield return null;
+            yield return null;
+            float preview = Editor.Placement.Preview.Overlay.worldBound.width;
+            Assert.That(preview, Is.EqualTo(Editor.Placement.Preview.parent.worldBound.width).Within(2f), "No height is missing for it (the user's request, 2026-12-31).");
+            Assert.That(Editor.RedoButton.worldBound.xMax, Is.EqualTo(Editor.Placement.Preview.parent.worldBound.xMax).Within(2f), "At the end of the line with the numbers.");
+        }
+
+        [UnityTest]
+        public IEnumerator AnAddedScene_OpensItsSettings_InView()
+        {
+            Resize(1536, 900);
+            yield return null;
+            yield return null;
+            Assert.That(Editor.Scenes.Settings.Expanded, Is.False, "Not in the way of the scene's contents.");
+            using (NavigationSubmitEvent submit = NavigationSubmitEvent.GetPooled())
+            {
+                submit.target = Editor.Scenes.AddButton;
+                Editor.Scenes.AddButton.SendEvent(submit);
+            }
+
+            yield return new WaitForSeconds(0.2f);
+            Assert.That(Editor.Scenes.Settings.Expanded, Is.True, "A new scene wants a name.");
+            Assert.That(Editor.Scenes.NameInput.worldBound.yMax, Is.LessThan(900f));
+            Assert.That(Editor.Scenes.NameInput.worldBound.yMin, Is.GreaterThan(0f));
+        }
+
+        [UnityTest]
+        public IEnumerator TheColumn_HasTheSceneFirst_ThenWhatIsOnIt_ThenWhatScenesShare()
+        {
+            Resize(1536, 900);
+            yield return null;
+            yield return null;
+            float[] tops = new VisualElement[] { Editor.Scenes.Buttons, Editor.Scenes.Settings, Editor.Scenes.Contents, Editor.Q<BackdropCard>(), Editor.Parts, Editor.Placement.Layers, Editor.Shared, Editor.Transitions }.Select(part => part.worldBound.yMin).ToArray();
+            Assert.That(tops, Is.Ordered.Ascending);
+            Assert.That(Editor.Shared.Label.text, Is.EqualTo("全シーン共通の設定"));
+            Assert.That(Editor.Placement.Preview.worldBound.yMin, Is.LessThanOrEqualTo(Editor.Scenes.worldBound.yMin + 1f), "Nothing is over the preview.");
+        }
+
+        [UnityTest]
+        public IEnumerator APartsSettings_OpenFromTheList_WithTheNameAtTheTop_AndCloseAgain([Values(1536, 800)] int width)
+        {
+            Resize(width, 900);
+            yield return null;
+            foreach (ActionButton add in new[] { Editor.Parts.AddTelop, Editor.Parts.AddClock })
+            {
+                Press(add);
+                yield return null;
+            }
+
+            SavedPartsPanel.Row telop = Editor.Parts.Saved.Rows[0];
+            Editor.Placement.Canvas.Select(null);
+            Editor.Q<ScrollView>(className: StreamScreenEditor.SideClass).scrollOffset = Vector2.zero;
+            yield return null;
+            Press(telop.SettingsButton);
+            yield return new WaitForSeconds(0.2f);
+            Assert.That(Editor.Parts.Selected.SavedId, Is.EqualTo(telop.Item.Id));
+            Assert.That(Editor.Placement.Canvas.Selected.Id, Is.EqualTo(Editor.Parts.Selected.Id), "Selected on the preview too.");
+            ScrollView scrolls = width > StreamScreenEditor.StackedWidth ? Editor.Q<ScrollView>(className: StreamScreenEditor.SideClass) : Editor.GetFirstAncestorOfType<ScrollView>();
+            Assert.That(Editor.Parts.NameInput.worldBound.yMin - scrolls.contentViewport.worldBound.yMin, Is.InRange(0f, 16f), "The settings start at the top.");
+            Assert.That(telop.SettingsButton.TextKey, Is.EqualTo(StreamPartsStrings.SavedSettingsClose));
+
+            Press(telop.SettingsButton);
+            yield return null;
+            Assert.That(Editor.Parts.Selected, Is.Null);
+            Assert.That(telop.SettingsButton.TextKey, Is.EqualTo(StreamPartsStrings.SavedSettings));
+
+            Press(telop.ShowButton);
+            yield return null;
+            Assert.That(telop.SettingsButton.enabledSelf, Is.False, "Off the stream, its changes could not be seen.");
+        }
+
+        private static void Press(ActionButton button)
+        {
+            using NavigationSubmitEvent submit = NavigationSubmitEvent.GetPooled();
+            submit.target = button;
+            button.SendEvent(submit);
         }
 
         [UnityTest]

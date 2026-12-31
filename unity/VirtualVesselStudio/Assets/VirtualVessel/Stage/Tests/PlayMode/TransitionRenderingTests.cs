@@ -117,7 +117,7 @@ namespace VirtualVessel.Stage.Tests
             Assert.That(registered.Item.Name, Is.EqualTo("half-clear-vp8"));
             AssertSound(Path.Combine(_directory, "Transitions", registered.Item.Id, TransitionSound.FileName));
 
-            Assert.That(_stage.Transitions.SetUsual(registered.Item.Id).Ok, Is.True);
+            Assert.That(_stage.Scenes.SetTransitionOfAll(registered.Item.Id).Ok, Is.True);
             yield return Wait(1f);
             Assert.That(_sounds.Loaded.Count, Is.EqualTo(1));
             Color32[] before = Read();
@@ -147,7 +147,6 @@ namespace VirtualVessel.Stage.Tests
             Assert.That(_sounds.Played.Count, Is.EqualTo(2));
             Assert.That(_sounds.Loaded, Is.Empty);
             Assert.That(_stage.Scenes.Current.Value, Is.EqualTo(_second), "Its scene came all the same.");
-            Assert.That(_stage.Transitions.Usual.Value, Is.EqualTo(TransitionRules.Fade));
             Assert.That(Directory.Exists(Path.Combine(_directory, "Transitions", registered.Item.Id)), Is.False);
         }
 

@@ -420,7 +420,7 @@ namespace VirtualVessel.UI.Tests
         }
 
         [UnityTest]
-        public IEnumerator Live_ShowsThePreview_AndTheLayers()
+        public IEnumerator Live_ShowsThePreview_AndLeavesTheStackingToTheEditor()
         {
             _root.Shell.Open("live");
             yield return null;
@@ -429,7 +429,50 @@ namespace VirtualVessel.UI.Tests
             var live = _root.Content.Q<LiveScreen>();
             Assert.That(live, Is.Not.Null);
             Assert.That(live.Preview.worldBound.height, Is.EqualTo(live.Preview.worldBound.width * 9f / 16f).Within(1f), "The preview takes the stream's shape.");
-            Assert.That(live.Layers, Is.Not.Null);
+            Assert.That(live.Q<LayerList>(), Is.Null, "It is on the stream screen editor (the user's decision, 2026-12-31).");
+        }
+
+        [UnityTest]
+        public IEnumerator Live_ThePanel_OpensAndCloses_AndThePreviewTakesTheRoom()
+        {
+            Object.Destroy(_host);
+            var screens = new ScreenServices
+            {
+                StreamPreview = new BlankPreview(), FrameSources = new[] { new PlacedSource() }, Scenes = FakeStageScenes.Samples(),
+                Streaming = new StreamPanelTests.FakeStreaming(), Recording = new RecordPanelTests.FakeRecording(),
+            };
+            BuildRoot(screens);
+            var window = new RenderTexture(1536, 900, 24);
+            _root.Panel.scaleMode = PanelScaleMode.ConstantPixelSize;
+            _root.Panel.scale = 1f;
+            _root.Panel.targetTexture = window;
+            _root.Shell.Open("live");
+            yield return null;
+            yield return null;
+
+            var live = _root.Content.Q<LiveScreen>();
+            Assert.That(live.PanelOpen, Is.True, "At first, so that it is found.");
+            Assert.That(live.Stream.StartButton.worldBound.center.y, Is.EqualTo(live.Record.StartButton.worldBound.center.y).Within(2f));
+            Assert.That(live.Stream.StartButton.worldBound.xMax, Is.LessThan(live.Record.StartButton.worldBound.xMin));
+            Assert.That(live.Preview.worldBound.xMax, Is.LessThanOrEqualTo(live.PanelTab.worldBound.xMin));
+            Assert.That(live.LockButton.worldBound.xMin, Is.GreaterThan(live.PanelTab.worldBound.xMax));
+            float beside = live.Preview.worldBound.width;
+
+            Submit(live.PanelTab);
+            yield return null;
+            yield return null;
+            Assert.That(live.PanelOpen, Is.False);
+            Assert.That(live.Preview.worldBound.width, Is.GreaterThan(beside + 300f));
+            Assert.That(live.Record.StartButton.worldBound.width, Is.GreaterThan(0f), "Still in sight.");
+            _root.Panel.targetTexture = null;
+            Object.Destroy(window);
+
+            Object.Destroy(_host);
+            _root.Settings.FlushAsync().Wait();
+            BuildRoot(screens);
+            _root.Shell.Open("live");
+            yield return null;
+            Assert.That(_root.Content.Q<LiveScreen>().PanelOpen, Is.False, "Kept for the next start.");
         }
 
         [UnityTest]
@@ -535,7 +578,7 @@ namespace VirtualVessel.UI.Tests
             Assert.That(preview.worldBound.width, Is.EqualTo(preview.parent.worldBound.width).Within(1f), "As wide as its column.");
             Assert.That(preview.worldBound.height, Is.EqualTo(preview.worldBound.width * 9f / 16f).Within(1f));
             Assert.That(editor.UndoButton.enabledSelf, Is.False);
-            Assert.That(preview.Info.parent, Is.SameAs(preview.parent), "The numbers are under the video, not over it.");
+            Assert.That(preview.Info.worldBound.yMin, Is.GreaterThanOrEqualTo(preview.worldBound.yMax), "The numbers are under the video, not over it.");
 
             FrameCanvas canvas = editor.Placement.Canvas;
             canvas.Select(game);

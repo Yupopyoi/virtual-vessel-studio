@@ -23,7 +23,7 @@ namespace VirtualVessel.Stage
         /// Runs <paramref name="land"/> behind a scene's transition, now or later: only the last one given while the
         /// stream is being covered.
         /// </summary>
-        /// <param name="transition">The scene's own choice; null for the usual one.</param>
+        /// <param name="transition">The scene's choice; null until chosen.</param>
         void Cover(string transition, Action land);
 
         /// <summary>Ends a transition at once, its scene there.</summary>
@@ -98,6 +98,11 @@ namespace VirtualVessel.Stage
         public CrudResult SetTransition(string id, string transition)
         {
             return Change(id, settings => SceneRules.WithTransition(settings, id, transition));
+        }
+
+        public CrudResult SetTransitionOfAll(string transition)
+        {
+            return Change(_current.Value, settings => SceneRules.WithTransitionOfAll(settings, transition));
         }
 
         public CrudResult SetShortcut(string id, string shortcut)

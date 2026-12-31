@@ -13,14 +13,13 @@ namespace VirtualVessel.Stage.Tests
         private static readonly string s_id = TransitionRules.NewId(new Guid("11111111222233334444555555555555"));
 
         [Test]
-        public void ASceneComesWithItsOwn_ThenTheUsualOne_ThenTheFade()
+        public void ASceneComesWithItsChoice_OrTheFade()
         {
             var registered = new[] { s_id };
-            Assert.That(TransitionRules.ChoiceOf(null, null, registered), Is.EqualTo(TransitionRules.Fade), "Never chosen.");
-            Assert.That(TransitionRules.ChoiceOf(null, s_id, registered), Is.EqualTo(s_id));
-            Assert.That(TransitionRules.ChoiceOf(TransitionRules.None, s_id, registered), Is.EqualTo(TransitionRules.None));
-            Assert.That(TransitionRules.ChoiceOf(s_id, TransitionRules.None, Array.Empty<string>()), Is.EqualTo(TransitionRules.None), "Its own is deleted.");
-            Assert.That(TransitionRules.ChoiceOf(null, s_id, Array.Empty<string>()), Is.EqualTo(TransitionRules.Fade), "The usual one is deleted.");
+            Assert.That(TransitionRules.ChoiceOf(null, registered), Is.EqualTo(TransitionRules.Fade), "Never chosen.");
+            Assert.That(TransitionRules.ChoiceOf(s_id, registered), Is.EqualTo(s_id));
+            Assert.That(TransitionRules.ChoiceOf(TransitionRules.None, registered), Is.EqualTo(TransitionRules.None));
+            Assert.That(TransitionRules.ChoiceOf(s_id, Array.Empty<string>()), Is.EqualTo(TransitionRules.Fade), "It is deleted.");
         }
 
         [Test]

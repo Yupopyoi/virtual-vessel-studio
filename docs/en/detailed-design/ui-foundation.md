@@ -488,7 +488,7 @@ The delay and the position numbers are current defaults and may change. The numb
 - The navigation items are Live, Stream screen, Setup, Voice Lab, and Diagnostics, in that order. Each item's tooltip says what the screen is for.
 - The application version (for example `v0.1.0`, monospace, Text 3) sits at the bottom of the navigation. The project name is added when the Project feature is built.
 - Each screen starts with its name as a heading.
-- Screens have XL (40px) padding, and their content is at most 960px wide (1200px for Diagnostics, 1520px for Stream screen), next to the navigation (`design-system.md` chapter 5).
+- Screens have XL (40px) padding, and their content is at most 960px wide (1200px for Diagnostics, 1520px for Live and Stream screen), next to the navigation (`design-system.md` chapter 5).
 
 **ScreenHost**
 
@@ -497,6 +497,7 @@ The delay and the position numbers are current defaults and may change. The numb
 - When a screen implements `IScreen`, `OnShown` is called when it is shown and `OnHidden` when it is hidden. This is for work done only while visible, such as refreshing Diagnostics.
 - The open screen is saved in `lastScreen` and opens at the next start. An unknown id, or a screen that cannot show because Developer Mode is off, opens Live instead (`ScreenNavigation.Choose`, a pure function).
 - When Developer Mode is turned off while Diagnostics is open, Live opens.
+- Voice Lab shows only while "Use Voice Lab (in development)" is on in the app settings (`voiceLab`, `AppShell.SetOn`). It is still being developed and streaming does not need it, so it is off at first (the user's request, 2026-12-31). Turning it off while it is open opens Live. This only hides it: the voices made and their data stay and can be used for voice conversion, and a voice being made goes on.
 - When creating a screen fails, its area shows "This screen couldn't be shown" and an error is recorded. The other screens keep working (chapter 13).
 - Navigation items are buttons, operated with Tab and Enter. The Up and Down keys also move between items (`components.md` 3.16).
 
@@ -520,6 +521,7 @@ The delay and the position numbers are current defaults and may change. The numb
 | Background | Segmented | Dark, Light |
 | UI size | Dropdown (five or more choices) | Automatic, 100%, 110%, 125%, 150%, 175%, 200% |
 | Reduce motion | Dropdown (a long choice) | Match Windows settings, On (reduce motion), Off. "On" alone did not say what is on, so the brackets add it (user decision, 2026-11-22). The Help Hint says motion stops when Animation effects is off in Windows |
+| Use Voice Lab (in development) | Toggle | Shows the Voice Lab screen. Above Developer Mode |
 | Developer Mode | Toggle | Shows the Diagnostics screen |
 
 - A chosen value goes to `UiSettingsService`, which applies and saves it (7.9). When a setting changes elsewhere, the controls follow with `SetValueWithoutNotify`.
@@ -745,12 +747,14 @@ A development tool that writes the real UI's screens to PNG for the visual revie
   "reducedMotion": "system",
   "fontSet": "NotoSans",
   "developerMode": false,
+  "voiceLab": false,
   "lastScreen": "live",
   "lastSetupPage": "video",
   "stageViewInvertX": false,
   "stageViewInvertY": false,
   "noticeLevel": "all",
-  "livePlacementLocked": false
+  "livePlacementLocked": false,
+  "livePanelOpen": true
 }
 ```
 
@@ -763,10 +767,12 @@ A development tool that writes the real UI's screens to PNG for the visual revie
 | `reducedMotion` | `system` | `system`, `on`, `off` |
 | `fontSet` | `NotoSans` | |
 | `developerMode` | `false` | |
+| `voiceLab` | `false` | Whether the Voice Lab screen shows. Also off for an earlier file without it |
 | `lastScreen` | `live` | |
 | `lastSetupPage` | none (the first page) | The page last opened on the settings screen (`quick`, `video`, `audio`, `stage`, `output`, `app`, and for the avatar page its tab: `avatar-registration`, `avatar`, `mascot`; the former `motions` opens as `mascot`) |
 | `noticeLevel` | `all` | Which notices show (7.8.1): `all`, `warnings`, `errors`. An unknown value is `all`, with a Warning logged |
 | `livePlacementLocked` | `false` | Lock all on the live screen (`live.md` 4) |
+| `livePanelOpen` | `true` | Whether the panel at the right of the live screen is open (`live.md` 2) |
 | `stageViewInvertX`, `stageViewInvertY` | false | Whether a drag in the stage view turns it the other way, left-right and up-down (UI `setup.md` 15.2). People find different directions natural (user's request, 2026-11-22) |
 
 - ProjectData's `ConfigFileStore` reads and writes the file (8.3).
@@ -951,7 +957,7 @@ This allows the results of operations to be checked thoroughly with EditMode tes
 
 - The placement editing screen has a list of the videos on the stream screen from front to back (`components.md` 3.20).
 - Dragging a row changes the stacking order. After reordering, `Order` is renumbered from front to back. One reorder is one undo unit.
-- Selection in the list and selection in the preview refer to the same frame.
+- Selection in the list and selection in the preview refer to the same frame. Right-clicking a row selects its video and opens the menu of 9.4 through `FrameCanvas.ShowMenu(source, position)`; a video that cannot be selected has none.
 - The list is `LayerList`, used together with a `FrameCanvas`. It shares the canvas's selection and undo history. Reordering goes through `FrameCanvas.MoveInStack` (a front-to-back position), and `FrameCommands.MoveTo` renumbers `Order`, the same calculation as the menu's stacking commands (9.4).
 - `LayerListMath` (pure functions) computes where a row lands and its new position. A press becomes a drag after moving 4px; anything shorter is a click (select). The landing line is drawn over the rows rather than inserted between them: inserting it would shift the rows, move their centers, and make the landing row flicker at a boundary. Row positions are measured once, when the drag starts.
 - From the keyboard, up and down move the selection, and `Ctrl`+up or down moves the selected video one step forward or backward, the same as `]` and `[` in the preview, so the mouse and the keyboard can do the same things.

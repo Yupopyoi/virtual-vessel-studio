@@ -36,8 +36,23 @@ namespace VirtualVessel.Stage
         private static readonly string[] s_japaneseDays = { "日", "月", "火", "水", "木", "金", "土" };
         private static readonly string[] s_englishDays = { "Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat" };
 
-        public static PartValues Values(StreamPart part, DateTime local, TimeSpan elapsed)
+        // Japan has no daylight saving time, so this does not depend on the time zones Windows knows.
+        private static readonly TimeSpan s_japanOffset = TimeSpan.FromHours(9);
+
+        /// <summary>What a clock of <paramref name="zone"/> says at a moment.</summary>
+        public static DateTime TimeIn(PartClockZone zone, DateTimeOffset now)
         {
+            return zone switch
+            {
+                PartClockZone.Japan => now.ToOffset(s_japanOffset).DateTime,
+                PartClockZone.Utc => now.UtcDateTime,
+                _ => now.LocalDateTime,
+            };
+        }
+
+        public static PartValues Values(StreamPart part, DateTimeOffset now, TimeSpan elapsed)
+        {
+            DateTime local = TimeIn(part.Zone, now);
             string[] days = part.Weekday == PartWeekday.English ? s_englishDays : s_japaneseDays;
             return new PartValues(
                 local.ToString("H:mm", CultureInfo.InvariantCulture),

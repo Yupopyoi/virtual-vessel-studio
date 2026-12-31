@@ -18,8 +18,6 @@ namespace VirtualVessel.UI.Screens
     public static class TransitionStrings
     {
         public const string Title = "transitions.title";
-        public const string Usual = "transitions.usual";
-        public const string UsualTip = "transitions.usual.tip";
         public const string None = "transitions.none";
         public const string Fade = "transitions.fade";
         public const string Register = "transitions.register";
@@ -48,12 +46,14 @@ namespace VirtualVessel.UI.Screens
         public const string ProblemStorage = "transitions.problem.storage";
         public const string OfScene = "transitions.of-scene";
         public const string OfSceneTip = "transitions.of-scene.tip";
-        public const string OfSceneUsual = "transitions.of-scene.usual";
+        public const string OfAll = "transitions.of-all";
+        public const string OfAllTip = "transitions.of-all.tip";
     }
 
     /// <summary>
-    /// The transitions between scenes (docs/&lt;lang&gt;/ui/screens/stream-screen.md 7): the project's usual one, and the
-    /// pictures and videos registered for every project, with the settings of the one picked.
+    /// The transitions between scenes (docs/&lt;lang&gt;/ui/screens/stream-screen.md 7): the pictures and videos
+    /// registered for every project, with the settings of the one picked. Which one a scene comes with is chosen in
+    /// <see cref="ScenesPanel"/>.
     /// </summary>
     public sealed class TransitionsCard : VisualElement
     {
@@ -77,10 +77,6 @@ namespace VirtualVessel.UI.Screens
             Card card = Ui.Card(TransitionStrings.Title);
             Add(card);
 
-            Usual = Ui.Select(TransitionStrings.Usual);
-            Usual.TooltipKey = TransitionStrings.UsualTip;
-            Usual.RegisterValueChangedCallback(evt => Report("Choosing the usual transition", _transitions.SetUsual(evt.newValue)));
-            card.Add(Usual);
             RegisterButton = Ui.Button(TransitionStrings.Register).WithTooltip(TransitionStrings.RegisterTip);
             RegisterButton.clicked += () => _ = PickAsync();
             card.Add(RegisterButton);
@@ -132,11 +128,7 @@ namespace VirtualVessel.UI.Screens
                 Show();
                 return _transitions.Items.Subscribe(_ => Show());
             });
-            PanelLifetime.WhileAttached(this, _ => _transitions.Usual.Subscribe(_ => Show()));
         }
-
-        /// <summary>What scenes without their own transition come with.</summary>
-        public SelectField Usual { get; }
 
         public ActionButton RegisterButton { get; }
 
@@ -294,8 +286,6 @@ namespace VirtualVessel.UI.Screens
         private void Show()
         {
             IReadOnlyList<SavedTransition> items = _transitions.Items.Value;
-            Usual.SetChoices(Choices(items));
-            Usual.SetValueWithoutNotify(_transitions.Usual.Value);
             RegisterButton.SetEnabled(_files != null && !_busy);
             SavedTransition item = Picked;
             Shown(_settings, item != null);

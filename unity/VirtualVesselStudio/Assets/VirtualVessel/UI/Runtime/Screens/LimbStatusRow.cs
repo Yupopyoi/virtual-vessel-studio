@@ -56,7 +56,8 @@ namespace VirtualVessel.UI.Screens
         {
             _tracking = tracking ?? throw new ArgumentNullException(nameof(tracking));
             AddToClassList(UssClass);
-            Add(Ui.Text(LimbStrings.Title, UssClass + "__title", "vv-text-caption"));
+            Card card = Ui.Card(LimbStrings.Title);
+            Add(card);
             LeftArm = Ui.Chip(StatusKind.Idle, LimbStrings.LeftArmUnseen);
             LeftHand = Ui.Chip(StatusKind.Idle, LimbStrings.LeftHandUnseen);
             RightArm = Ui.Chip(StatusKind.Idle, LimbStrings.RightArmUnseen);
@@ -64,7 +65,7 @@ namespace VirtualVessel.UI.Screens
             foreach (StatusChip chip in new[] { LeftArm, LeftHand, RightArm, RightHand })
             {
                 chip.AddToClassList(UssClass + "__chip");
-                Add(chip);
+                card.Add(chip);
             }
 
             Refresh();

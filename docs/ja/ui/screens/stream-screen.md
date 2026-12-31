@@ -8,26 +8,35 @@
 
 ```text
 ┌ 配信画面編集 ───────────────────────────────┐
-│ ┌ 配信プレビュー（16:9） ─────┐ ┌ 重なり順 ─┐ │
-│ │  └ 配置編集（Overlay）      │ │ Layer List │ │
-│ └─────────────────────────────┘ └────────────┘ │
-│ [元に戻す] [やり直す]           ┌ 部品 ─────┐ │
-│ 操作の説明                      │ 追加、設定 │ │
-│                                 └────────────┘ │
+│ ┌ 配信プレビュー（16:9） ─────┐ ┌ シーン ───┐ │
+│ │  └ 配置編集（Overlay）      │ │ [1] [2]    │ │
+│ │                             │ │ [追加]     │ │
+│ │                             │ └────────────┘ │
+│ │                             │ ▸ シーンの設定 │
+│ └─────────────────────────────┘ 「雑談」の中身 │
+│ fps、形式   [元に戻す][やり直す] 背景、部品    │
+│ 操作の説明                       重なり順      │
+│                                  全シーン共通  │
+│                                  切り替えの演出│
 └────────────────────────────────────────────────┘
 ```
 
 | 部分 | 部品 | 内容 |
 |---|---|---|
 | 配信プレビュー | Preview（`components.md` 3.17）とMedia Frame（3.19） | 左の列の幅いっぱいに16:9で置く。操作はライブ画面の配置編集と同じ（UI基盤詳細設計9章） |
-| 元に戻す、やり直す | Button（3.1）2つ | プレビューの下。戻せる変更がないときは押せない。`Ctrl+Z`と`Ctrl+Y`でもできることをTooltipに示す |
+| 元に戻す、やり直す | Button（3.1）2つ | プレビューの下、数値と同じ行の右端。戻せる変更がないときは押せない。`Ctrl+Z`と`Ctrl+Y`でもできることをTooltipに示す |
 | 操作の説明 | 文 | ライブ画面と同じ（`live.hint`） |
-| 重なり順 | Layer List（3.20）をCardに入れる | 右の列。ライブ画面と同じで、目のButtonで表示と非表示を切り替える |
-| 配信用の部品 | Card。`StreamPartsCard` | 右の列、重なり順の下。部品の追加と、選んだ部品の設定（4章） |
-| 背景 | Card。`BackdropCard`（`setup.md` 20章） | 右の列、配信用の部品の下。配信を見ながら背景を変える（利用者の要望、2026-12-30） |
-| 切り替えの演出 | Card。`TransitionsCard` | 右の列、背景の下。シーンが入れ替わるときの演出を選び、画像や動画を登録する（7章） |
+| シーン | Card。`ScenesPanel` | 右の列の一番上。シーンを選ぶ、足す（6章）。下の背景、部品、重なり順は今のシーンのものなので、先に置く（利用者の要望、2026-12-31） |
+| シーンの設定 | 開閉できるCard。`ScenesPanel.Settings` | 右の列、シーンの下。普段は閉じておく。シーンが2つ以上あるときだけ出す（6章） |
+| 「（シーンの名前）」の中身 | アイコンと文と線の区切り。`SectionDivider` | 右の列。ここから重なり順までが、今のシーンのものであることを示す。シーンが2つ以上あるときだけ出す |
+| 背景 | Card。`BackdropCard`（`setup.md` 20章） | 右の列、区切りの下。奥にあるものから、背景、部品、重なり順と並べる（利用者の要望、2026-12-31）。配信を見ながら背景を変える（利用者の要望、2026-12-30） |
+| 配信用の部品 | Card。`StreamPartsCard` | 右の列、背景の下。部品の追加と、選んだ部品の設定（4章） |
+| 重なり順 | Layer List（3.20）をCardに入れる | 右の列、配信用の部品の下。目のButtonで表示と非表示を切り替える。行の右クリックで、プレビューと同じメニューを開く。ライブ画面には置かず、ここだけに置く |
+| 全シーン共通の設定 | アイコンと文と線の区切り。`SectionDivider` | 右の列、重なり順の下。ここから下はどのシーンでも同じであることを示す（利用者の要望、2026-12-31） |
+| 切り替えの演出 | Card。`TransitionsCard` | 右の列の最後、全シーン共通の区切りの下。登録したものはすべてのシーンで使える。どれを使うかは、シーンの設定で選ぶ（6章）。シーンが入れ替わるときに出す画像や動画を登録し、直す（7章） |
 
 - 中身の幅は最大1520px。右の列は幅320px。全体が880pxより狭いときは、右の列をプレビューの下へ回し、どちらも幅いっぱいに広げる。
+- プレビューをできるだけ大きく出す（利用者の要望、2026-12-31）。上には何も置かず、下には1行の数値とButton、操作の説明だけを置き、ほかの設定は右の列に置く。
 - 画面全体はスクロールせず、右の列だけをスクロールする。配信画面を見ながら設定を変えられるようにするためである（利用者の要望、2026-12-30）。窓が低いときは、プレビューを縮めて収める。右の列を下へ回したときは、画面全体をスクロールする。
 - 配信の映像がないとき、または置くものも配信用の部品の機能もないときは、一文`stream.editor.unavailable`だけを出す。
 
@@ -44,21 +53,21 @@
 | 部分 | 部品 | 内容 |
 |---|---|---|
 | 部品を新規登録 | 見出しと、Button（3.1）4つ | 時計、経過時間、テロップ、画像。押すと、その種類の名前（画像はファイル名）で登録し、すぐ配信の映像に出して、選んだ状態にする。32個出ているときは押せず、理由の一文を出す |
-| 登録した部品 | 4.2 | 登録したものがあるときだけ出す |
-| 説明 | 文 | 部品があり、どれも選んでいないときだけ出す |
+| 登録した部品 | 4.2 | 登録したものがあるときだけ出す。使い方の説明は、見出しの後のHelp Hint（3.28）に入れる（利用者の要望、2026-12-31） |
 | 画像を登録できない、部品を出せないなどの理由 | Status Chip（3.13）のエラー | ボタンの下。次の操作がうまくいくまで出す |
 | 名前 | Text Field（3.7） | 重なり順の一覧に出る。空なら種類の名前を出す |
 | 表示する文字 | Text Field（3.7）、複数行 | テロップのみ。入力するそばから配信に映る。500文字まで |
 | 文字の出し方 | Dropdown（3.6） | テロップのみ。「複数行ですべて表示」と「1行で流す」（配信用の部品詳細設計3.5） |
 | 流れる速さ | Slider（3.8） | 1行で流すときだけ出す。20〜400 px/s、10刻み |
 | デザイン | Dropdown（3.6） | その種類のデザインだけを並べる。画像にはない |
+| 表示する時刻 | Dropdown（3.6） | 時計のみ。このPCの時刻（最初の設定）、日本標準時、世界標準時 |
 | 曜日の書き方 | Dropdown（3.6） | 時計のみ。追加したときの値は、アプリの言語に合わせる |
 | 色 | 4.1 | 画像にはない |
 | 配信画面から外す | Button（3.1）、Delete | 確認せずに外す。登録は残り、一覧から同じ場所に戻せる。配置の「元に戻す」の記録は消える |
 
 - Deleteキーは、文字を入力していなければ、この画面のどこにフォーカスがあっても効く（利用者の要望、2026-12-30）。ライブ画面では効かない。
 - 名前から色までを変えると、登録した部品も変わる（4.2）。
-- 名前から「配信画面から外す」までは、プレビューか重なり順の一覧で部品を選んでいるときだけ出す。
+- 名前から「配信画面から外す」までは、プレビューか重なり順の一覧で部品を選んでいるとき、または登録した部品の「設定」を押したときだけ出す。「設定」を押したときは、名前が列の一番上に来るまでスクロールする（利用者の要望、2026-12-31）。
 - 置き場所、大きさ、重なり、表示と非表示は、ほかの映像と同じ操作で変える。部品は左右反転と切り抜きをしない。テロップは、左右の辺を引くと幅だけ、上下の辺を引くと高さと文字の大きさが変わる。角を引くと、形を保って全体の大きさが変わる。
 - 部品はライブ画面の配置編集にも出る。追加と設定はこの画面だけで行う。
 
@@ -77,11 +86,12 @@
 
 ### 4.2 登録した部品
 
-登録した部品は、どのプロジェクトでも配信画面に出して使える（配信用の部品詳細設計3.6。利用者の決定、2026-12-30）。1つにつき1行で、登録した順に並べる。直すには、配信画面に出して選ぶ。
+登録した部品は、どのプロジェクトでも配信画面に出して使える（配信用の部品詳細設計3.6。利用者の決定、2026-12-30）。登録した順に並べ、それぞれ名前の下にButtonを置く。
 
 | 部分 | 部品 | 内容 |
 |---|---|---|
 | 名前 | 文 | 入りきらないときは末尾を省略し、Tooltipで全体を出す |
+| 設定、閉じる | Button（3.1） | その部品を選んだ状態にし、設定（4章の表の名前から先）が見える所までスクロールする。もう一度押すと閉じる。目のButtonで隠している部品も開ける。配信画面に出していない部品では押せない。変えた結果を確かめられないためである（利用者の要望、2026-12-31） |
 | 表示する、表示をやめる | Button（3.1） | 最後に置いた場所に出し、選んだ状態にする。32個出ているときは押せない。出ている間は「表示をやめる」になり、押すと配信画面から外す。登録は残る。同じ部品は1つだけ出せる（利用者の要望、2026-12-30） |
 | 削除 | Button（3.1） | 確認してから登録を消す。配信画面からも消える |
 
@@ -114,7 +124,6 @@
 | `stream.parts.picture.filter` | 画像 | Pictures |
 | `stream.parts.picture.invalid` | この画像は使えません。64 MBまでのPNGまたはJPEGの画像を選択してください。 | This picture cannot be used. Choose a PNG or JPEG picture up to 64 MB. |
 | `stream.parts.picture.storage` | 画像を保存または読み込みできませんでした。もう一度選択してください。 | The picture could not be saved or read. Choose it again. |
-| `stream.parts.hint` | 部品を選ぶと、ここで名前やデザインを変えられます。変えた内容は、登録した部品にも保存されます。隠している部品は、目のボタンで表示してから選んでください。 | Select a part to change its name or design here. The changes are saved in the registered part too. Show a hidden part with the eye button before selecting it. |
 | `stream.parts.full` | 配信画面に出せる部品は32個までです。ほかの部品を出すには、使用しない部品を外してください。 | There can be up to 32 parts on the stream screen. To show another, take off a part you do not use. |
 | `stream.parts.name` | 名前 | Name |
 | `stream.parts.name.tip` | 重なり順の一覧に出る名前です。配信には映りません | Shown in the stacking order list. It is not on the stream |
@@ -136,6 +145,10 @@
 | `stream.parts.text-mode.lines` | 複数行ですべて表示 | All of it, on several lines |
 | `stream.parts.text-mode.flow` | 1行で流す | Flowing on one line |
 | `stream.parts.flow-speed` | 流れる速さ | Flow speed |
+| `stream.parts.zone` | 表示する時刻 | Time shown |
+| `stream.parts.zone.pc` | このPCの時刻 | This PC's time |
+| `stream.parts.zone.jst` | 日本標準時（JST） | Japan (JST) |
+| `stream.parts.zone.utc` | 世界標準時（UTC） | Universal time (UTC) |
 | `stream.parts.weekday` | 曜日の書き方 | Day of the week |
 | `stream.parts.weekday.ja` | 日本語（木） | Japanese (木) |
 | `stream.parts.weekday.en` | 英語（Thu） | English (Thu) |
@@ -149,6 +162,11 @@
 | `stream.parts.color.reset` | デザインの色に戻す | Use the design's colors |
 | `stream.parts.color.reset.tip` | 背景、文字、アクセントの色と背景の濃さを、選んでいるデザインのものに戻します | Set the background, text, and accent colors and the background opacity back to the chosen design's |
 | `stream.parts.saved` | 登録した部品 | Registered parts |
+| `stream.parts.saved.help` | 「設定」を押すか、プレビューで部品を選ぶと、名前やデザインを変えられます。変えた内容は、登録した部品にも保存されます。表示していない部品は、先に「表示する」を押してください。 | Press Settings, or select a part on the preview, to change its name or design. The changes are saved in the registered part too. Show a part first if it is not on the stream screen. |
+| `stream.parts.saved.settings` | 設定 | Settings |
+| `stream.parts.saved.settings.tip` | 名前やデザインなどを変えます | Changes its name, design, and so on |
+| `stream.parts.saved.settings.close` | 閉じる | Close |
+| `stream.parts.saved.settings.close.tip` | この部品の設定を閉じます | Closes the settings of this part |
 | `stream.parts.saved.add` | 表示する | Show |
 | `stream.parts.saved.add.tip` | 配信画面に表示します | Shows it on the stream screen |
 | `stream.parts.saved.hide` | 表示をやめる | Hide |
@@ -169,6 +187,7 @@
 | `scenes.use.tip` | 押すと、配信の画面がこのシーンに変わります | Changes the stream to this scene |
 | `scenes.add` | シーンを追加 | Add a scene |
 | `scenes.add.tip` | 今のシーンをコピーして、新しいシーンを作ります。置き場所、出す部品、背景をシーンごとに変えられます | Makes a new scene as a copy of this one. Each scene has its own layout, parts, and backdrop |
+| `scenes.settings` | シーンの設定 | Scene settings |
 | `scenes.name` | シーンの名前 | Scene name |
 | `scenes.shortcut.help` | クリックしてから、割り当てるキーを押してください。<br>Ctrl、Alt、Shiftのいずれかとの組み合わせのみ登録可能です。<br>Deleteキーでショートカットキーを解除できます。<br>ほかのアプリを使用している間も、このシーンに切り替えられます。 | Click this, then press the keys to assign.<br>Only combinations with Ctrl, Alt, or Shift can be registered.<br>Press Delete to remove the shortcut keys.<br>They change to this scene while you use other apps too. |
 | `scenes.shortcut.taken` | このキーはほかのシーンで使っています。別のキーを選んでください。 | Another scene uses these keys. Choose other keys. |
@@ -180,30 +199,30 @@
 
 ## 6. シーン
 
-配信画面の組み立てを、シーンとして切り替える（方式設計11.18、Stage詳細設計7.7）。プレビューの上に置く（`ScenesPanel`）。
+配信画面の組み立てを、シーンとして切り替える（方式設計11.18、Stage詳細設計7.7）。右の列の一番上のCard「シーン」に、シーンのButtonと「シーンを追加」を置く（`ScenesPanel`）。ほかは、その下のCard「シーンの設定」に置き、今のシーンのものを出す。
 
 | 部分 | 部品 | 内容 |
 |---|---|---|
 | シーンのButton | Button（3.1）をシーンの数だけ（`SceneButtons`） | 押すと、演出（7章）を出して、配信の画面がそのシーンに変わる。印は、演出を待たずに、押したときに移る。今のシーンはPrimaryとし、チェックの印を付ける（色だけで示さない）。入りきらなければ折り返す |
 | シーンを追加 | Button（3.1） | 今のシーンの写しを作り、そこへ移る。名前は「シーン 2」のように、使っていない番号を付ける。20個あるときは押せない |
 | シーンの名前 | Text Field（3.7） | 今のシーンの名前。50文字まで。空なら「シーン 1」と出す |
-| ショートカット | Button（3.1）。`ShortcutButton`（`setup.md` 14章） | このシーンに移るキー。押してからキーを押すと決まり、Deleteで外れ、Escでやめる。ほかのシーンが使っているキーは受け付けず、理由を下にStatus Chipで出す。ほかのアプリが使っているキーも、同じ場所で伝える |
-| 前へ、後ろへ | Button（3.1）2つ | 今のシーンの並び順を変える。端では押せない |
-| このシーンになるときの演出 | Dropdown（3.6） | いつもの演出（最初の設定）、なし、フェード、登録した演出から選ぶ（7章） |
-| シーンを削除 | Button（3.1） | 確認してから今のシーンを消し、隣のシーンに移る |
+| ショートカット | Button（3.1）。`ShortcutButton`（`setup.md` 14章） | このシーンに移るキー。幅はCardいっぱいとし、待っている間もキーを決めた後も変えない。押してからキーを押すと決まり、Deleteで外れ、Escでやめる。ほかのシーンが使っているキーは受け付けず、理由を下にStatus Chipで出す。ほかのアプリが使っているキーも、同じ場所で伝える |
+| シーンの並び順：前へ、後ろへ | 小さい見出しとButton（3.1）2つ | 今のシーンの並び順を変える。端では押せない |
+| このシーンになるときの演出 | Dropdown（3.6） | なし、フェード（最初の設定）、登録した演出から選ぶ（7章）。新しいシーンは、写したシーンの演出のまま始まる |
+| 全部のシーンに使う | Button（3.1） | 今のシーンの演出を、すべてのシーンの演出にする。すでに同じなら押せない |
+| シーンを削除 | Button（3.1）のDanger | 確認してから今のシーンを消し、隣のシーンに移る |
 
-- 名前から「シーンを削除」までは、シーンが2つ以上あるときだけ出す。
+- 「シーンの設定」は、シーンが2つ以上あるときだけ出す。普段は閉じておき、「シーンを追加」を押すと、名前を付けられるように開く。
 - 配置、部品、背景の変更は、今のシーンだけに入る。部品の名前や色などは、登録した部品のものなので、すべてのシーンで変わる。
 - シーンを移ると、配置の「元に戻す」の記録は消える。
 - ライブ画面にも、シーンが2つ以上あるときだけ、シーンのButtonを出す（`live.md` 2章）。
 
 ## 7. 切り替えの演出
 
-シーンが入れ替わるときに画面をおおう演出を選び、登録する（方式設計11.18、Stage詳細設計7.8）。
+シーンが入れ替わるときに画面をおおう画像や動画を登録し、直す（方式設計11.18、Stage詳細設計7.8）。どの演出を使うかは、シーンごとに選ぶ（6章）。全体の「いつもの演出」を決めてシーンごとに変える形は、分かりにくいためやめた（利用者の指摘、2026-12-31）。
 
 | 部分 | 部品 | 内容 |
 |---|---|---|
-| いつもの演出 | Dropdown（3.6） | なし、フェード（最初の設定）、登録した演出。シーンごとの選択（6章）がないときに使う |
 | 画像・動画を登録 | Button（3.1） | ファイルを選んで登録する。登録中は押せず、時間がかかることを一文で出す |
 | 登録の結果 | Status Chip（3.13） | 使えなかった理由か、音を使えないこと。次の操作まで出す |
 | 登録した演出 | Dropdown（3.6） | 登録したものがあるときだけ、ここから下を出す。選んだものを下で直す |
@@ -216,13 +235,12 @@
 
 | キー | 日本語 | English |
 |---|---|---|
+| `stream.editor.shared` | 全シーン共通の設定 | For all scenes |
 | `transitions.title` | 切り替えの演出 | Transitions |
-| `transitions.usual` | いつもの演出 | Usual transition |
-| `transitions.usual.tip` | シーンを切り替えるときに、画面をおおう演出です。シーンごとに変えることもできます | Covers the screen while the scene changes. Each scene can have its own |
 | `transitions.none` | なし（すぐ切り替え） | None (change at once) |
 | `transitions.fade` | フェード | Fade |
 | `transitions.register` | 画像・動画を登録 | Register a picture or video |
-| `transitions.register.tip` | シーンを切り替えるときに出す画像や動画を登録します。PNG、JPEG、MP4、WebMが使えます | Registers a picture or video to show while the scene changes: PNG, JPEG, MP4, or WebM |
+| `transitions.register.tip` | シーンを切り替えるときに出す画像や動画を登録します。PNG、JPEG、MP4、WebMが使えます。登録した演出は、シーンの「このシーンになるときの演出」で選びます | Registers a picture or video to show while the scene changes: PNG, JPEG, MP4, or WebM. Then choose it as a scene's "Transition to this scene" |
 | `transitions.registering` | 登録しています。動画は、再生するのと同じくらい時間がかかります。 | Registering. A video takes about as long as playing it. |
 | `transitions.filter` | 画像・動画 | Pictures and videos |
 | `transitions.item` | 登録した演出 | Registered transition |
@@ -238,7 +256,7 @@
 | `transitions.try.tip` | シーンを変えずに、演出だけを出します。配信中や録画中は、配信や録画にも映ります | Plays only the transition, without changing the scene. While streaming or recording, it shows there too |
 | `transitions.delete` | 登録を削除 | Delete |
 | `transitions.delete.title` | 登録した演出を削除しますか？ | Delete this transition? |
-| `transitions.delete.body` | 「{name}」の登録を削除します。使っているシーンは、いつもの演出かフェードに変わります。元に戻せません。 | \"{name}\" is deleted. Scenes that use it change to the usual transition or the fade. This cannot be undone. |
+| `transitions.delete.body` | 「{name}」の登録を削除します。使っているシーンは、フェードに変わります。元に戻せません。 | \"{name}\" is deleted. Scenes that use it change to the fade. This cannot be undone. |
 | `transitions.delete-failed` | 登録した演出の削除に失敗しました。もう一度お試しください。 | The transition could not be deleted. Try again. |
 | `transitions.sound-lost` | 登録しましたが、この動画の音は使えません。音も出すには、MP4か、音がVorbisのWebMにしてください。 | Registered, but the sound of this video cannot be used. For sound, make it an MP4, or a WebM with Vorbis sound. |
 | `transitions.problem.unreadable` | このファイルは使えません。画像はPNGかJPEG、動画はMP4かWebM（VP8）にしてください。WebMのVP9は使えません。 | This file cannot be used. Choose a PNG or JPEG picture, or an MP4 or WebM (VP8) video. WebM in VP9 cannot be used. |
@@ -247,4 +265,5 @@
 | `transitions.problem.storage` | ファイルを保存できませんでした。もう一度お試しください。 | The file could not be saved. Try again. |
 | `transitions.of-scene` | このシーンになるときの演出 | Transition to this scene |
 | `transitions.of-scene.tip` | 別のシーンから、このシーンに切り替えるときの演出です | Used when changing from another scene to this one |
-| `transitions.of-scene.usual` | いつもの演出 | Usual transition |
+| `transitions.of-all` | 全部のシーンに使う | Use for all scenes |
+| `transitions.of-all.tip` | 選んだ演出を、すべてのシーンで使います | Makes every scene use the transition chosen here |

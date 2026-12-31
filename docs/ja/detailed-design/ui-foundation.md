@@ -488,7 +488,7 @@ public interface IUiCommand
 - ナビゲーションの項目は、ライブ、配信画面編集、セットアップ、Voice Lab、診断の順とする。各項目のTooltipで、その画面の役割を示す。
 - ナビゲーションの下端に、Applicationの版（例：`v0.1.0`、等幅、Text 3）を表示する。プロジェクト名は、Projectの機能を作るときに加える。
 - 各画面の上端に、画面の名前を見出しとして置く。
-- 画面の内側の余白はXL（40px）、中身の幅は最大960px（診断は1200px、配信画面編集は1520px）とし、ナビゲーション側に寄せる（`design-system.md` 5章）。
+- 画面の内側の余白はXL（40px）、中身の幅は最大960px（診断は1200px、ライブと配信画面編集は1520px）とし、ナビゲーション側に寄せる（`design-system.md` 5章）。
 
 **ScreenHost**
 
@@ -497,6 +497,7 @@ public interface IUiCommand
 - 画面が`IScreen`を実装していれば、表示したときに`OnShown`、隠したときに`OnHidden`を呼ぶ。表示中だけ行う処理（Diagnosticsの更新など）に使う。
 - 開いた画面を`lastScreen`へ保存し、次の起動ではその画面を開く。知らないIdや、Developer Modeがオフで表示できない画面の場合は、ライブを開く（`ScreenNavigation.Choose`、純粋関数）。
 - 診断を開いている間にDeveloper Modeをオフにしたら、ライブへ移る。
+- Voice Labは、アプリの設定の「Voice Labを使う（開発中）」がオンのときだけ表示する（`voiceLab`、`AppShell.SetOn`）。開発中の機能で、配信には要らないため、最初はオフとする（利用者の要望、2026-12-31）。開いている間にオフにしたら、ライブへ移る。隠すだけで、作成した声とデータは残り、声の変換にも使える。作成中の声の処理も止めない。
 - 画面を作る処理が失敗したら、その画面の領域に「この画面を表示できませんでした」と表示し、Errorを記録する。ほかの画面は使える（13章）。
 - ナビゲーションの項目はButtonであり、TabとEnterで操作できる。項目の間は上下キーでも移れる（`components.md` 3.16）。
 
@@ -520,6 +521,7 @@ public interface IUiCommand
 | 背景 | Segmented | ダーク、ライト |
 | UIの大きさ | Dropdown（選択肢が5個以上のため） | 自動、100%、110%、125%、150%、175%、200% |
 | 動きを減らす | Dropdown（選択肢の文字が長いため） | Windowsの設定に合わせる、オン（動きを減らす）、オフ。「オン」だけでは何がオンか分かりにくいため、括弧で補う（利用者の決定、2026-11-22）。Help Hintに、Windowsの「アニメーション効果」がオフのときに止まることを書く |
+| Voice Labを使う（開発中） | Toggle | Voice Labの画面を表示する。Developer Modeの上に置く |
 | Developer Mode | Toggle | 診断の画面を表示する |
 
 - 選んだ値は`UiSettingsService`へ渡し、すぐに反映して保存する（7.9）。設定が別の場所で変わったときは、表示を`SetValueWithoutNotify`で合わせる。
@@ -745,12 +747,14 @@ public interface IUiCommand
   "reducedMotion": "system",
   "fontSet": "NotoSans",
   "developerMode": false,
+  "voiceLab": false,
   "lastScreen": "live",
   "lastSetupPage": "video",
   "stageViewInvertX": false,
   "stageViewInvertY": false,
   "noticeLevel": "all",
-  "livePlacementLocked": false
+  "livePlacementLocked": false,
+  "livePanelOpen": true
 }
 ```
 
@@ -763,10 +767,12 @@ public interface IUiCommand
 | `reducedMotion` | `system` | `system`、`on`、`off` |
 | `fontSet` | `NotoSans` | |
 | `developerMode` | `false` | |
+| `voiceLab` | `false` | Voice Labの画面を表示するか。この項目のない以前のファイルでもオフになる |
 | `lastScreen` | `live` | |
 | `lastSetupPage` | なし（先頭のページ） | 設定画面で最後に開いたページ（`quick`、`video`、`audio`、`stage`、`output`、`app`と、アバターのページではそのTabの`avatar-registration`、`avatar`、`mascot`。以前の`motions`は`mascot`として開く） |
 | `noticeLevel` | `all` | 表示するお知らせの範囲（7.8.1）。`all`、`warnings`、`errors`。知らない値は`all`とし、Warningを記録する |
 | `livePlacementLocked` | `false` | ライブ画面の「全部ロック」（`live.md` 4章） |
+| `livePanelOpen` | `true` | ライブ画面の右のパネルを開いているか（`live.md` 2章） |
 | `stageViewInvertX`、`stageViewInvertY` | false | ステージビューでドラッグしたときに視点が回る向きを、左右、上下で反転するか（UI `setup.md` 15.2）。人によって自然に感じる向きが違うため（利用者の要望、2026-11-22） |
 
 - 読み書きはProjectDataの`ConfigFileStore`が行う（8.3）。
@@ -951,7 +957,7 @@ Menuの各項目にもTooltipとショートカットを表示する。
 
 - 配置編集の画面に、配信画面上の映像を手前から順に並べた一覧を置く（`components.md` 3.20）。
 - 行のドラッグで重なり順を変える。並べ替えた結果は、手前から順に`Order`を振り直す。1回の並べ替えを元に戻すの1単位とする。
-- 一覧での選択とプレビュー上の選択は同じものを指す。
+- 一覧での選択とプレビュー上の選択は同じものを指す。行の右クリックは、`FrameCanvas.ShowMenu(source, position)`でその映像を選び、9.4のメニューを開く。選べない映像では開かない。
 - 一覧は`LayerList`で、`FrameCanvas`と組にして使う。選択と元に戻すの記録はCanvasと共有する。並べ替えは`FrameCanvas.MoveInStack`（手前からの位置を指定）で行い、`FrameCommands.MoveTo`で`Order`を振り直す。メニューの重ね順の操作（9.4）と同じ計算である。
 - 落ちる位置と移動先の計算は`LayerListMath`（純粋関数）で行う。押してから4px以上動かしたときにドラッグとし、それより短い操作はクリック（選択）とする。落ちる位置の線は行のあいだに挿入せず、行の上に重ねて描く。挿入すると行がずれて中心の位置が変わり、境目で落ちる位置が行ったり来たりするためである。行の位置はドラッグの開始時に1回だけ測る。
 - キーボードでは、上下キーで選択を移し、`Ctrl`+上下キーで選択中の映像を1つ前（後ろ）へ動かす。プレビューの`]`・`[`と同じ動きとし、マウスとキーボードのどちらでも同じことができるようにする。

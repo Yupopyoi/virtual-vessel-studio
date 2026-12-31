@@ -21,7 +21,7 @@ namespace VirtualVessel.Stage
         /// <summary>The user's name for it; empty for the first scene until it is named.</summary>
         public string Name { get; }
 
-        /// <summary>The transition it comes with (<see cref="IStageTransitions"/>); null for the usual one.</summary>
+        /// <summary>The transition it comes with (<see cref="IStageTransitions"/>); null until chosen, which is the fade.</summary>
         public string Transition { get; }
 
         /// <summary>The keys that go to it from any app, as the UI wrote them; null for none.</summary>
@@ -72,8 +72,11 @@ namespace VirtualVessel.Stage
 
         CrudResult Rename(string id, string name);
 
-        /// <summary>Chooses the transition a scene comes with; null for the usual one.</summary>
+        /// <summary>Chooses the transition a scene comes with.</summary>
         CrudResult SetTransition(string id, string transition);
+
+        /// <summary>Chooses the same transition for every scene there is.</summary>
+        CrudResult SetTransitionOfAll(string transition);
 
         /// <summary>Gives a scene the keys that go to it; null or an empty text for none.</summary>
         CrudResult SetShortcut(string id, string shortcut);

@@ -1,35 +1,131 @@
 /* The live and setup screens (docs/<lang>/ui/screens/). Layout only; the components bring their own styles. */
 
-.vv-limbs {
+/*
+ * The live screen (live.md 2): the preview with the stream's and the recording's controls under it, a tab, and the
+ * panel it opens. As high as the window: the preview gives way, and only the panel scrolls.
+ */
+.vv-live {
     flex-direction: row;
-    flex-wrap: wrap;
-    align-items: center;
-    margin-top: var(--vv-space-s);
+    flex-grow: 1;
+    flex-shrink: 1;
+    flex-basis: 0;
+    min-height: 0;
 }
 
-.vv-limbs__title {
-    margin-right: var(--vv-space-s);
-    color: var(--vv-color-text-2);
+.vv-live__main {
+    flex-grow: 1;
+    flex-shrink: 1;
+    flex-basis: 0;
+    min-width: 0;
+}
+
+.vv-live__main > * {
+    flex-shrink: 0;
+}
+
+.vv-live__main > .vv-preview {
+    flex-shrink: 1;
+    min-height: 120px;
+}
+
+.vv-live__panel-tab {
+    align-self: center;
+    width: 24px;
+    height: 96px;
+    padding: 0;
+    margin: 0 0 0 var(--vv-space-s);
+}
+
+/* The arrow points where the panel goes: left to open, right to close. */
+.vv-live__panel-tab-icon {
+    width: 16px;
+    height: 16px;
+    rotate: 90deg;
+}
+
+.vv-live--panel-open .vv-live__panel-tab-icon {
+    rotate: -90deg;
+}
+
+.vv-live__side {
+    flex-shrink: 0;
+    width: 336px;
+    margin-left: var(--vv-space-s);
+}
+
+.vv-live__side-content {
+    padding-right: 16px;
+}
+
+/* Left of the tab, over the preview. */
+.vv-live--narrow > .vv-live__side {
+    position: absolute;
+    top: 0;
+    right: 32px;
+    bottom: 0;
+    background-color: var(--vv-color-surface);
+}
+
+.vv-live__side .vv-players .vv-switch {
+    width: 100%;
+    margin-right: 0;
+}
+
+.vv-live__side .vv-players .vv-switch__label {
+    flex-shrink: 1;
+    white-space: normal;
+}
+
+.vv-live__side .vv-card {
+    margin-top: var(--vv-space-m);
+}
+
+.vv-live__side .vv-players,
+.vv-live__side .vv-audio-strip {
+    margin-top: 0;
+}
+
+/* In the narrow panel a source takes a line, with the meters under each other. */
+.vv-live__side .vv-audio-strip__source {
+    width: 100%;
+    margin-right: 0;
+}
+
+.vv-live__side .vv-audio-strip__source > .vv-text-caption {
+    flex-grow: 1;
 }
 
 .vv-limbs__chip {
+    align-self: flex-start;
+    margin: 0 0 var(--vv-space-xs) 0;
+}
+
+/* The stream, the recording, and the preview's numbers; what they have to say goes under them. */
+.vv-live__controls {
+    flex-direction: row;
+    flex-wrap: wrap;
+    align-items: center;
+    margin-top: var(--vv-space-m);
+}
+
+.vv-live__controls > .vv-record,
+.vv-live__controls > .vv-preview-info {
+    margin-top: 0;
+}
+
+.vv-live__controls > .vv-preview-info {
     margin: 0 var(--vv-space-s) var(--vv-space-xs) 0;
 }
 
 .vv-live__lock {
     flex-direction: row;
     align-self: flex-start;
-    margin-top: var(--vv-space-m);
 }
 
 .vv-live__lock-icon {
     width: 16px;
     height: 16px;
     margin-right: var(--vv-space-xs);
-}
-
-.vv-live__layers {
-    margin-top: var(--vv-space-m);
 }
 
 .vv-live__hint {
@@ -99,28 +195,41 @@
     width: auto;
 }
 
-/* The scenes (stream-screen.md 6): a button each, and under them what is set for the one shown. */
-.vv-scenes {
-    margin-bottom: var(--vv-space-s);
-}
-
-.vv-scenes__row {
-    flex-direction: row;
-    align-items: flex-start;
-}
-
+/* The scenes (stream-screen.md 6): a button each, over what belongs to the one shown. */
 .vv-scenes__row > .vv-button {
-    margin-bottom: var(--vv-space-xs);
+    align-self: flex-start;
+    margin-top: var(--vv-space-s);
 }
 
-.vv-live__scenes {
-    margin-top: var(--vv-space-m);
+/* Whose contents follow: an icon and the name on a line across the column. */
+.vv-section-divider {
+    flex-direction: row;
+    align-items: center;
+    margin-top: var(--vv-space-l);
 }
 
-.vv-scenes__label {
+.vv-section-divider__icon {
     flex-shrink: 0;
-    margin: 8px var(--vv-space-m) 0 0;
-    color: var(--vv-color-text-2);
+    width: 18px;
+    height: 18px;
+    margin-right: var(--vv-space-s);
+    color: var(--vv-color-primary);
+}
+
+.vv-section-divider > Label {
+    flex-shrink: 1;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    color: var(--vv-color-text);
+}
+
+.vv-section-divider__line {
+    flex-grow: 1;
+    min-width: 24px;
+    height: 2px;
+    margin-left: var(--vv-space-m);
+    background-color: var(--vv-color-accent-line);
 }
 
 .vv-scene-buttons {
@@ -140,20 +249,27 @@
     margin-right: var(--vv-space-xs);
 }
 
-.vv-scenes__settings {
+/* What is set for the scene shown: a Card in the column beside the preview. */
+.vv-scenes__settings > * {
+    margin-bottom: var(--vv-space-m);
+}
+
+.vv-scenes__settings > .vv-button {
+    align-self: flex-start;
+}
+
+.vv-scenes__settings > .vv-scenes__order {
     flex-direction: row;
     flex-wrap: wrap;
-    align-items: flex-end;
-    margin-top: var(--vv-space-xs);
 }
 
-.vv-scenes__settings > * {
+.vv-scenes__settings > .vv-scenes__order-title {
+    margin-bottom: var(--vv-space-xs);
+    color: var(--vv-color-text-2);
+}
+
+.vv-scenes__order > .vv-button {
     margin: 0 var(--vv-space-s) var(--vv-space-xs) 0;
-}
-
-.vv-scenes__settings > .vv-field,
-.vv-scenes__settings > .vv-select {
-    width: 240px;
 }
 
 .vv-scenes__shortcut > .vv-text-caption {
@@ -161,14 +277,25 @@
     color: var(--vv-color-text-2);
 }
 
-.vv-stream-screen__toolbar {
+/* Under the preview: its numbers, and the buttons at the other end of the line. */
+.vv-stream-screen__footer {
     flex-direction: row;
     flex-wrap: wrap;
-    margin-top: var(--vv-space-m);
+    align-items: center;
+    margin-top: var(--vv-space-s);
+}
+
+.vv-stream-screen__footer > .vv-preview-info {
+    margin-top: 0;
+}
+
+.vv-stream-screen__toolbar {
+    flex-direction: row;
+    margin-left: auto;
 }
 
 .vv-stream-screen__toolbar > * {
-    margin: 0 var(--vv-space-s) var(--vv-space-xs) 0;
+    margin: 0 0 0 var(--vv-space-s);
 }
 
 .vv-stream-screen__hint {
@@ -182,7 +309,9 @@
     margin-top: var(--vv-space-m);
 }
 
+.vv-stream-screen__layers,
 .vv-stream-screen__side .vv-backdrop-card,
+.vv-stream-screen__side .vv-scenes-card,
 .vv-stream-screen__side .vv-transitions {
     margin-top: var(--vv-space-m);
 }
@@ -241,30 +370,39 @@
 }
 
 .vv-stream-parts__heading,
-.vv-saved-parts__title {
-    margin-bottom: var(--vv-space-xs);
+.vv-saved-parts__title > Label {
     color: var(--vv-color-text-2);
 }
 
-.vv-saved-parts__row {
+.vv-stream-parts__heading,
+.vv-saved-parts__title {
+    margin-bottom: var(--vv-space-xs);
+}
+
+.vv-saved-parts__title {
     flex-direction: row;
     align-items: center;
-    margin-bottom: var(--vv-space-xs);
+}
+
+.vv-saved-parts__row {
+    margin-bottom: var(--vv-space-s);
+}
+
+.vv-saved-parts__buttons {
+    flex-direction: row;
+    flex-wrap: wrap;
 }
 
 .vv-saved-parts__name {
     color: var(--vv-color-text);
-    flex-grow: 1;
-    flex-shrink: 1;
-    flex-basis: 0;
+    margin-bottom: var(--vv-space-xs);
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
 }
 
-.vv-saved-parts__row > .vv-button {
-    flex-shrink: 0;
-    margin-left: var(--vv-space-s);
+.vv-saved-parts__buttons > .vv-button {
+    margin: 0 var(--vv-space-s) var(--vv-space-xs) 0;
 }
 
 .vv-stream-parts__hint {
@@ -335,7 +473,7 @@
     margin-top: var(--vv-space-m);
 }
 
-/* The record control under the stream preview (live.md 3): the state chip and the button in one row. */
+/* The record and stream controls (live.md 2): the state chip and the button in one row. */
 .vv-record {
     margin-top: var(--vv-space-s);
 }

@@ -24,7 +24,15 @@ namespace VirtualVessel.UI.Screens
         public const string AddTip = "scenes.add.tip";
         public const string Name = "scenes.name";
         public const string ShortcutHelp = "scenes.shortcut.help";
+        public const string Settings = "scenes.settings";
+
+        /// <summary>Over what belongs to the scene shown, with its {name}.</summary>
+        public const string Contents = "scenes.contents";
+
+        /// <summary>The same for a scene without a name.</summary>
+        public const string ContentsFirst = "scenes.contents.first";
         public const string ShortcutTaken = "scenes.shortcut.taken";
+        public const string Order = "scenes.order";
         public const string Earlier = "scenes.earlier";
         public const string Later = "scenes.later";
         public const string Delete = "scenes.delete";

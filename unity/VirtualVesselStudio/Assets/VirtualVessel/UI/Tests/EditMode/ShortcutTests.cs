@@ -295,6 +295,8 @@ namespace VirtualVessel.UI.Tests
 
             public CrudResult SetTransition(string id, string transition) => throw new NotSupportedException();
 
+            public CrudResult SetTransitionOfAll(string transition) => throw new NotSupportedException();
+
             public CrudResult SetShortcut(string id, string shortcut) => throw new NotSupportedException();
 
             public CrudResult Move(string id, int step) => throw new NotSupportedException();

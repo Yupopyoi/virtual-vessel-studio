@@ -64,7 +64,6 @@ namespace VirtualVessel.UI.Tests
         [UnityTest]
         public IEnumerator AVideo_IsRegistered_Set_Tried_AndDeletedOnceConfirmed()
         {
-            Assert.That(Card.Usual.DisplayedText, Is.EqualTo("フェード"));
             Assert.That(Visible(Card.Item), Is.False, "Nothing is registered.");
             _transitions.Next = FakeStageTransitions.Video("swoosh", 2);
             Press(Card.RegisterButton);
@@ -82,9 +81,6 @@ namespace VirtualVessel.UI.Tests
             Assert.That((item.Name, Math.Round(item.SwapAt, 3), item.GainDb), Is.EqualTo(("シュッ", 0.7, -10f)));
             Assert.That(Card.NameInput.value, Is.EqualTo("シュッ "), "The space just typed stays.");
 
-            Card.Usual.value = item.Id;
-            yield return null;
-            Assert.That((_transitions.Usual.Value, Card.Usual.DisplayedText), Is.EqualTo((item.Id, "シュッ")));
             Press(Card.TryButton);
             Assert.That(_transitions.Tried, Is.EqualTo(new[] { item.Id }));
 
@@ -94,7 +90,6 @@ namespace VirtualVessel.UI.Tests
             Press(_root.Dialogs.Current.Confirm);
             yield return new WaitForSeconds(0.5f);
             Assert.That(_transitions.Items.Value, Is.Empty);
-            Assert.That(Card.Usual.DisplayedText, Is.EqualTo("フェード"));
             Assert.That(Visible(Card.Item), Is.False);
         }
 
@@ -123,28 +118,32 @@ namespace VirtualVessel.UI.Tests
         }
 
         [UnityTest]
-        public IEnumerator AScene_CanComeWithItsOwn()
+        public IEnumerator AScene_ComesWithItsChoice_WhichCanGoToAll()
         {
             _transitions.Add(FakeStageTransitions.Picture("cat", 1.5));
             _scenes.Add("雑談");
             yield return null;
             SelectField choice = Editor.Scenes.TransitionChoice;
-            Assert.That(choice.DisplayedText, Is.EqualTo("いつもの演出"));
-            Assert.That(choice.Choices.Count, Is.EqualTo(4));
+            ActionButton all = Editor.Scenes.TransitionOfAllButton;
+            Assert.That((choice.DisplayedText, choice.Choices.Count), Is.EqualTo(("フェード", 3)));
+            Assert.That(all.enabledSelf, Is.False, "Both have the fade.");
 
             string cat = _transitions.Items.Value.Single().Id;
             choice.value = cat;
             yield return null;
             Assert.That(_scenes.Scenes.Value.Select(scene => scene.Transition), Is.EqualTo(new[] { null, cat }));
+            Assert.That(all.enabledSelf, Is.True);
+            Press(all);
+            yield return null;
+            Assert.That(_scenes.Scenes.Value.Select(scene => scene.Transition), Is.EqualTo(new[] { cat, cat }));
+            Assert.That(all.enabledSelf, Is.False);
             Task<CrudResult> deleting = _transitions.DeleteAsync(cat);
             yield return new WaitUntil(() => deleting.IsCompleted);
-            Assert.That(choice.DisplayedText, Is.EqualTo("いつもの演出"), "Its own is gone.");
+            Assert.That(choice.DisplayedText, Is.EqualTo("フェード"), "It is gone.");
 
             _scenes.SetTransition(_scenes.Current.Value, TransitionRules.None);
             yield return null;
             Assert.That(choice.DisplayedText, Is.EqualTo("なし（すぐ切り替え）"));
-            choice.value = choice.Choices[0].Id;
-            Assert.That(_scenes.Scenes.Value[1].Transition, Is.Null);
         }
 
         [Test]
@@ -197,11 +196,8 @@ namespace VirtualVessel.UI.Tests
     internal sealed class FakeStageTransitions : IStageTransitions
     {
         private readonly ObservableValue<IReadOnlyList<SavedTransition>> _items = new ObservableValue<IReadOnlyList<SavedTransition>>(Array.Empty<SavedTransition>());
-        private readonly ObservableValue<string> _usual = new ObservableValue<string>(TransitionRules.Fade);
 
         public IReadOnlyObservable<IReadOnlyList<SavedTransition>> Items => _items;
-
-        public IReadOnlyObservable<string> Usual => _usual;
 
         public List<string> Tried { get; } = new List<string>();
 
@@ -219,7 +215,6 @@ namespace VirtualVessel.UI.Tests
             var transitions = new FakeStageTransitions();
             transitions.Add(Video("シュッと横切る動画", 2));
             transitions.Add(Picture("休憩中の画像", 1.5));
-            transitions.SetUsual(transitions.Items.Value[0].Id);
             return transitions;
         }
 
@@ -236,12 +231,6 @@ namespace VirtualVessel.UI.Tests
         public void Add(SavedTransition item)
         {
             _items.Value = _items.Value.Append(item).ToArray();
-        }
-
-        public CrudResult SetUsual(string choice)
-        {
-            _usual.Value = choice;
-            return CrudResult.Success;
         }
 
         public Task<TransitionRegistration> RegisterAsync(string path)
@@ -264,7 +253,6 @@ namespace VirtualVessel.UI.Tests
         public Task<CrudResult> DeleteAsync(string id)
         {
             _items.Value = _items.Value.Where(item => item.Id != id).ToArray();
-            _usual.Value = TransitionRules.UsualOf(_usual.Value, _items.Value.Select(item => item.Id));
             return Task.FromResult(CrudResult.Success);
         }
 

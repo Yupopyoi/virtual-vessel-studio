@@ -532,7 +532,7 @@ An arrangement of the stream screen (for a game, for talking, for a break) is sa
 | Position, size, stacking, and shown or hidden of what is placed flat (11.16) | The avatar and its motion, the voice, BGM and sound effects, the lights |
 | Which parts are shown (11.17) | What the parts contain (their registrations) |
 | The backdrop chosen | The backdrop files added, and starting and stopping captures |
-| The transition chosen for coming to the scene (the project's usual one when none is) | The registered transitions |
+| The transition chosen for coming to the scene (the fade when none is) | The registered transitions |
 
 - Only Stage holds and saves the scenes. They belong to the project.
 - There is always at least one scene. The placements from before there were scenes are the first scene as they are. A new scene starts as a copy of the current one.

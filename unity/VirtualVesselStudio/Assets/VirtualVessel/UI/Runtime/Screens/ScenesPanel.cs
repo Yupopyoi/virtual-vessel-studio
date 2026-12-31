@@ -9,33 +9,33 @@ using VirtualVessel.Stage;
 using VirtualVessel.UI.Binding;
 using VirtualVessel.UI.Controls;
 using VirtualVessel.UI.Dialogs;
+using VirtualVessel.UI.Icons;
 using VirtualVessel.UI.Localization;
 using VirtualVessel.UI.Shortcuts;
 
 namespace VirtualVessel.UI.Screens
 {
     /// <summary>
-    /// The scenes over the preview of the stream screen editor (docs/&lt;lang&gt;/ui/screens/stream-screen.md 6): going to
-    /// one, adding one, and the name, place, and deletion of the one shown. The latter only while there are several.
+    /// The scenes at the top of the stream screen editor's column (docs/&lt;lang&gt;/ui/screens/stream-screen.md 6), as
+    /// everything under them belongs to one: going to one and adding one, a Card with what is set for the one shown
+    /// (<see cref="Settings"/>), and the heading of what is on it. The last two show only while there are several.
     /// </summary>
     public sealed class ScenesPanel : VisualElement
     {
         public const string UssClass = "vv-scenes";
         public const string RowClass = UssClass + "__row";
-        public const string LabelClass = UssClass + "__label";
+        public const string CardClass = "vv-scenes-card";
         public const string SettingsClass = UssClass + "__settings";
+        public const string OrderClass = UssClass + "__order";
+        public const string OrderTitleClass = OrderClass + "-title";
         public const string ShortcutClass = UssClass + "__shortcut";
 
         // How often it is looked at whether another app has the keys.
         private const long RefusedIntervalMs = 500;
 
-        // The id of the choice that a scene has none of its own.
-        private const string Usual = "usual";
-
         private readonly IStageScenes _scenes;
         private readonly IStageTransitions _transitions;
         private readonly IGlobalShortcuts _keys;
-        private readonly VisualElement _settings;
         private string _shownId;
         private bool _taken;
 
@@ -47,38 +47,36 @@ namespace VirtualVessel.UI.Screens
             _keys = keys;
             _scenes = scenes ?? throw new ArgumentNullException(nameof(scenes));
             AddToClassList(UssClass);
+            Card card = Ui.Card(SceneStrings.Title);
+            Add(card);
             var row = new VisualElement();
             row.AddToClassList(RowClass);
-            row.Add(Ui.Text(SceneStrings.Title, LabelClass, "vv-text-body"));
+            card.Add(row);
             Buttons = new SceneButtons(scenes);
             row.Add(Buttons);
             AddButton = Ui.Button(SceneStrings.Add).WithTooltip(SceneStrings.AddTip);
             AddButton.clicked += AddScene;
             row.Add(AddButton);
-            Add(row);
 
-            _settings = new VisualElement();
-            _settings.AddToClassList(SettingsClass);
+            // Closed until wanted, as it is set once and then in the way of the scene's contents.
+            Settings = new Card(SceneStrings.Settings, collapsible: true) { Expanded = false };
+            Settings.AddToClassList(CardClass);
+            var settings = new VisualElement();
+            settings.AddToClassList(SettingsClass);
+            Settings.Add(settings);
             NameInput = Ui.TextField(SceneStrings.Name);
             NameInput.MaxLength = SceneRules.MaxNameLength;
             NameInput.RegisterValueChangedCallback(evt => Report("Naming a scene", _scenes.Rename(_scenes.Current.Value, evt.newValue)));
-            _settings.Add(NameInput);
-            EarlierButton = Ui.Button(SceneStrings.Earlier);
-            EarlierButton.clicked += () => Report("Moving a scene", _scenes.Move(_scenes.Current.Value, -1));
-            _settings.Add(EarlierButton);
-            LaterButton = Ui.Button(SceneStrings.Later);
-            LaterButton.clicked += () => Report("Moving a scene", _scenes.Move(_scenes.Current.Value, 1));
-            _settings.Add(LaterButton);
-            DeleteButton = Ui.Button(SceneStrings.Delete);
-            DeleteButton.clicked += () => _ = DeleteAsync();
-            _settings.Add(DeleteButton);
-            Add(_settings);
+            settings.Add(NameInput);
             if (transitions != null)
             {
                 TransitionChoice = Ui.Select(TransitionStrings.OfScene);
                 TransitionChoice.TooltipKey = TransitionStrings.OfSceneTip;
-                TransitionChoice.RegisterValueChangedCallback(evt => Report("Choosing a scene's transition", _scenes.SetTransition(_scenes.Current.Value, evt.newValue == Usual ? null : evt.newValue)));
-                _settings.Insert(1, TransitionChoice);
+                TransitionChoice.RegisterValueChangedCallback(evt => Report("Choosing a scene's transition", _scenes.SetTransition(_scenes.Current.Value, evt.newValue)));
+                settings.Add(TransitionChoice);
+                TransitionOfAllButton = Ui.Button(TransitionStrings.OfAll).WithTooltip(TransitionStrings.OfAllTip);
+                TransitionOfAllButton.clicked += () => Report("Choosing every scene's transition", _scenes.SetTransitionOfAll(TransitionChoice.value));
+                settings.Add(TransitionOfAllButton);
                 PanelLifetime.WhileAttached(this, _ => transitions.Items.Subscribe(_ => Show()));
             }
 
@@ -90,11 +88,30 @@ namespace VirtualVessel.UI.Screens
                 shortcut.AddToClassList(ShortcutClass);
                 shortcut.Add(Ui.Text(ShortcutStrings.Column, "vv-text-caption"));
                 shortcut.Add(Shortcut);
-                _settings.Insert(_settings.IndexOf(EarlierButton), shortcut);
+                settings.Add(shortcut);
                 ShortcutProblem = Ui.Chip(StatusKind.Warning, SceneStrings.ShortcutTaken);
-                Add(ShortcutProblem);
+                settings.Add(ShortcutProblem);
                 PanelLifetime.WhileAttached(this, _ => new DisposeAction(schedule.Execute(ShowProblem).Every(RefusedIntervalMs).Pause));
             }
+
+            settings.Add(Ui.Text(SceneStrings.Order, OrderTitleClass, "vv-text-caption"));
+            var order = new VisualElement();
+            order.AddToClassList(OrderClass);
+            EarlierButton = Ui.Button(SceneStrings.Earlier);
+            EarlierButton.clicked += () => Report("Moving a scene", _scenes.Move(_scenes.Current.Value, -1));
+            order.Add(EarlierButton);
+            LaterButton = Ui.Button(SceneStrings.Later);
+            LaterButton.clicked += () => Report("Moving a scene", _scenes.Move(_scenes.Current.Value, 1));
+            order.Add(LaterButton);
+            settings.Add(order);
+            DeleteButton = Ui.Button(SceneStrings.Delete, ButtonVariant.Danger);
+            DeleteButton.clicked += () => _ = DeleteAsync();
+            settings.Add(DeleteButton);
+            Add(Settings);
+
+            // A line across the column with the name on it: a break between the scenes and what is on one.
+            Contents = new SectionDivider(IconName.StreamScreen);
+            Add(Contents);
 
             PanelLifetime.WhileAttached(this, _ =>
             {
@@ -103,6 +120,12 @@ namespace VirtualVessel.UI.Screens
             });
             PanelLifetime.WhileAttached(this, _ => _scenes.Current.Subscribe(_ => Show()));
         }
+
+        /// <summary>What is set for the scene shown.</summary>
+        public Card Settings { get; }
+
+        /// <summary>The heading over what is on the scene shown, which the screen places under this.</summary>
+        public SectionDivider Contents { get; }
 
         public SceneButtons Buttons { get; }
 
@@ -113,6 +136,9 @@ namespace VirtualVessel.UI.Screens
 
         /// <summary>What the scene shown comes with; null without transitions.</summary>
         public SelectField TransitionChoice { get; }
+
+        /// <summary>Gives every scene the transition of the one shown; null without transitions.</summary>
+        public ActionButton TransitionOfAllButton { get; }
 
         /// <summary>The keys that go to the scene shown; null without them.</summary>
         public ShortcutButton Shortcut { get; }
@@ -142,7 +168,13 @@ namespace VirtualVessel.UI.Screens
         private void AddScene()
         {
             string word = UiServices.Find(this)?.Localizer?.Get(SceneStrings.Title) ?? string.Empty;
-            Report("Adding a scene", _scenes.Add(NewName(word, _scenes.Scenes.Value.Select(scene => scene.Name))).WithoutValue);
+            CrudResult added = _scenes.Add(NewName(word, _scenes.Scenes.Value.Select(scene => scene.Name))).WithoutValue;
+            Report("Adding a scene", added);
+            if (added.Ok)
+            {
+                // A new scene wants a name.
+                Settings.Expanded = true;
+            }
         }
 
         private void ChooseShortcut(string shortcut)
@@ -189,23 +221,27 @@ namespace VirtualVessel.UI.Screens
             IReadOnlyList<StageScene> scenes = _scenes.Scenes.Value;
             int index = scenes.ToList().FindIndex(scene => scene.Id == _scenes.Current.Value);
             AddButton.SetEnabled(scenes.Count < SceneRules.MaxScenes);
-            _settings.style.display = scenes.Count > 1 ? DisplayStyle.Flex : DisplayStyle.None;
+            Settings.style.display = scenes.Count > 1 ? DisplayStyle.Flex : DisplayStyle.None;
+            Contents.style.display = Settings.style.display;
             if (index < 0)
             {
                 // Between the list and the current one, which are told one after the other.
                 return;
             }
 
+            string name = scenes[index].Name;
+            Contents.SetText(name.Length > 0 ? SceneStrings.Contents : SceneStrings.ContentsFirst, ("name", name));
             EarlierButton.SetEnabled(index > 0);
             LaterButton.SetEnabled(index < scenes.Count - 1);
 
             if (TransitionChoice != null)
             {
-                // One whose registration is gone comes with the usual one.
                 IReadOnlyList<SavedTransition> items = _transitions.Items.Value;
-                string own = scenes[index].Transition;
-                TransitionChoice.SetChoices(TransitionsCard.Choices(items).Prepend(SelectChoice.FromKey(Usual, TransitionStrings.OfSceneUsual)));
-                TransitionChoice.SetValueWithoutNotify(TransitionRules.IsChoice(own, items.Select(item => item.Id)) ? own : Usual);
+                string[] ids = items.Select(item => item.Id).ToArray();
+                string choice = TransitionRules.ChoiceOf(scenes[index].Transition, ids);
+                TransitionChoice.SetChoices(TransitionsCard.Choices(items));
+                TransitionChoice.SetValueWithoutNotify(choice);
+                TransitionOfAllButton.SetEnabled(scenes.Any(scene => TransitionRules.ChoiceOf(scene.Transition, ids) != choice));
             }
 
             Shortcut?.SetShortcut(scenes[index].Shortcut);

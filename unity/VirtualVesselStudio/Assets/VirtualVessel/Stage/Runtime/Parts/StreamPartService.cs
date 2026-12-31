@@ -397,11 +397,10 @@ namespace VirtualVessel.Stage
             var showing = (now.Ticks / TimeSpan.TicksPerSecond, (long)live.Elapsed.TotalSeconds, live.Live);
             bool changed = showing != _drawnFor;
             _drawnFor = showing;
-            DateTime local = changed ? now.LocalDateTime : default;
             foreach (StreamPartScreen screen in _shown)
             {
                 screen.Tick(seconds);
-                if (changed && !screen.Refresh(local, live))
+                if (changed && !screen.Refresh(now, live))
                 {
                     _log?.Warning($"The texture of the stream part {screen.Id} could not be made; it keeps its earlier look.");
                 }
