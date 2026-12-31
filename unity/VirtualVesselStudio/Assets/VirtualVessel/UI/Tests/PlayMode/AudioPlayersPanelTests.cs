@@ -116,6 +116,28 @@ namespace VirtualVessel.UI.Tests
         }
 
         [UnityTest]
+        public IEnumerator TheEffects_AreNotUnderTheButtonThatStopsThem([Values("ja", "en")] string locale)
+        {
+            AudioPlayersPanel panel = _root.Content.Q<AudioPlayersPanel>();
+            _clips.Add(AudioClipKind.SoundEffect, "se-2", "Applause", 1);
+            _clips.Add(AudioClipKind.SoundEffect, "se-3", "Drum roll", 1);
+
+            // Another language reads the library again.
+            _root.Localizer.SetLocale(locale == "ja" ? "en" : "ja");
+            _root.Localizer.SetLocale(locale);
+            yield return null;
+            yield return null;
+
+            Assert.That(panel.EffectButtons.Count, Is.EqualTo(3));
+            foreach (ActionButton effect in panel.EffectButtons)
+            {
+                Assert.That(effect.worldBound.width, Is.GreaterThan(0f));
+                Assert.That(effect.worldBound.Overlaps(panel.StopEffectsButton.worldBound), Is.False, effect.PlainText);
+                Assert.That(effect.worldBound.xMax, Is.LessThanOrEqualTo(effect.parent.worldBound.xMax + 0.5f), $"{effect.PlainText} {effect.worldBound} in {effect.parent.worldBound}, panel {panel.worldBound}");
+            }
+        }
+
+        [UnityTest]
         public IEnumerator AnEffectsKeys_AreInItsTooltip()
         {
             AudioPlayersPanel panel = _root.Content.Q<AudioPlayersPanel>();

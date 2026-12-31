@@ -71,6 +71,14 @@
     margin-right: 0;
 }
 
+/* The sound effects take lines of their own: beside the button that stops them they were squeezed under it. One that
+   may shrink stays on the line whatever its width. */
+.vv-live__side .vv-players__pad {
+    flex-shrink: 0;
+    width: 100%;
+    margin-right: 0;
+}
+
 .vv-live__side .vv-players .vv-switch__label {
     flex-shrink: 1;
     white-space: normal;
