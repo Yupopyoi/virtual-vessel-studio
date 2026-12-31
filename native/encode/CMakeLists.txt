@@ -14,11 +14,11 @@ set(CMAKE_CXX_STANDARD_REQUIRED ON)
 set(CMAKE_CXX_EXTENSIONS OFF)
 set(CMAKE_MSVC_RUNTIME_LIBRARY "MultiThreaded$<$<CONFIG:Debug>:Debug>")
 
-add_library(VirtualVessel.Encode.Native SHARED src/encoder.cpp)
+add_library(VirtualVessel.Encode.Native SHARED src/encoder.cpp src/vv_mp4_file.cpp)
 target_include_directories(VirtualVessel.Encode.Native PUBLIC include PRIVATE ../common/include)
 target_compile_definitions(VirtualVessel.Encode.Native PRIVATE VV_ENCODE_EXPORTS UNICODE _UNICODE WIN32_LEAN_AND_MEAN NOMINMAX)
 target_compile_options(VirtualVessel.Encode.Native PRIVATE /W4 /WX /permissive- /utf-8 /external:anglebrackets /external:W0)
-target_link_libraries(VirtualVessel.Encode.Native PRIVATE mfplat mfreadwrite mfuuid ole32)
+target_link_libraries(VirtualVessel.Encode.Native PRIVATE mfplat mfreadwrite mfuuid ole32 shlwapi)
 
 enable_testing()
 add_executable(vv_encode_tests tests/encode_tests.cpp)
