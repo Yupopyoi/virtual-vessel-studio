@@ -833,8 +833,6 @@
         "live.players.switch": "Switch",
         "live.players.ducking": "Automatically lower the BGM volume while I talk",
         "live.players.ducking.help": "Lowers the BGM volume only while you talk. Change how far on the Audio page of Settings.",
-        "live.players.volume": "The BGM volume, for the stream, recordings, and what you hear.",
-        "live.players.effects-volume": "The sound effects volume, for the stream, recordings, and what you hear.",
         "live.players.stop-effects": "Stop sound effects",
         "live.players.no-bgm": "Add BGM on the Audio page of Settings.",
         "live.players.no-effects": "Add sound effects on the Audio page of Settings.",

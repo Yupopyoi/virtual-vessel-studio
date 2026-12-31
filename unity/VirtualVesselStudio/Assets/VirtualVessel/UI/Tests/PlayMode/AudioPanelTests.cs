@@ -388,6 +388,22 @@ namespace VirtualVessel.UI.Tests
         }
 
         [UnityTest]
+        public IEnumerator TheBgmAndTheSoundEffects_HaveTheirOwnVolumes()
+        {
+            var music = new FakeSource("music", AudioSourceRole.Music, null);
+            var effects = new FakeSource("se", AudioSourceRole.SoundEffect, null);
+            var strip = new AudioStrip(new FakeAudio { More = new IAudioSource[] { music, effects } });
+            _root.Content.Add(strip);
+            yield return null;
+
+            strip.Volumes[3].value = -12f;
+            Assert.That((music.Options.Value.GainDb, effects.Options.Value.GainDb), Is.EqualTo((0f, -12f)), "Each slider sets its own source.");
+            strip.Volumes[2].value = -20f;
+            Assert.That((music.Options.Value.GainDb, effects.Options.Value.GainDb), Is.EqualTo((-20f, -12f)));
+            Assert.That(strip.Volumes[2].worldBound.width, Is.GreaterThan(0f), "Shown also while nothing plays.");
+        }
+
+        [UnityTest]
         public IEnumerator TheLiveScreen_ShowsTheGameOnlyWhileItsSoundGoesIn()
         {
             _root.Shell.Open("live");
@@ -659,7 +675,10 @@ namespace VirtualVessel.UI.Tests
             /// <summary>False as for an audio service that did not start: it has no sources.</summary>
             public bool Started { get; set; } = true;
 
-            public IReadOnlyList<IAudioSource> Sources => Started ? new IAudioSource[] { Microphone, Game } : Array.Empty<IAudioSource>();
+            /// <summary>Sources after the microphone and the game.</summary>
+            public IAudioSource[] More { get; set; } = Array.Empty<IAudioSource>();
+
+            public IReadOnlyList<IAudioSource> Sources => Started ? new IAudioSource[] { Microphone, Game }.Concat(More).ToArray() : Array.Empty<IAudioSource>();
 
             public IReadOnlyObservable<IReadOnlyList<AudioDevice>> InputDevices => _devices;
 

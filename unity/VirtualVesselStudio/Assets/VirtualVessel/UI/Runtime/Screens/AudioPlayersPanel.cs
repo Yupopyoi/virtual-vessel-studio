@@ -27,8 +27,6 @@ namespace VirtualVessel.UI.Screens
         public const string Switch = "live.players.switch";
         public const string Ducking = "live.players.ducking";
         public const string DuckingHelp = "live.players.ducking.help";
-        public const string Volume = "live.players.volume";
-        public const string EffectsVolume = "live.players.effects-volume";
         public const string StopEffects = "live.players.stop-effects";
         public const string NoBgm = "live.players.no-bgm";
         public const string NoEffects = "live.players.no-effects";
@@ -44,8 +42,8 @@ namespace VirtualVessel.UI.Screens
 
     /// <summary>
     /// BGM and SE on the live screen (BGM and SE detailed design; live.md 2): choose a track, play, stop, or switch to
-    /// it, see how far it is, set the BGM's and the sound effects' volumes, lower BGM while talking, and press a sound
-    /// effect's button. Registering files is the setup screen's.
+    /// it, see how far it is, lower BGM while talking, and press a sound effect's button. The volumes are in
+    /// <see cref="AudioStrip"/>, and registering files is the setup screen's.
     /// </summary>
     public sealed class AudioPlayersPanel : VisualElement
     {
@@ -61,8 +59,6 @@ namespace VirtualVessel.UI.Screens
         private readonly IAudioClipLibrary _library;
         private readonly IBgmPlayer _bgm;
         private readonly ISoundEffectPlayer _effects;
-        private readonly IAudioSource _music;
-        private readonly IAudioSource _effectsSource;
         private string _language;
         private readonly VisualElement _pad = new VisualElement();
         private readonly Label _time;
@@ -74,17 +70,13 @@ namespace VirtualVessel.UI.Screens
         private string _shownPlaying;
         private volatile bool _changed = true;
 
-        /// <param name="music">The BGM source, whose volume the BGM row's slider sets; null leaves the slider out.</param>
-        /// <param name="effectsSource">The sound effects' source, for the effects row's slider; null leaves it out.</param>
         /// <param name="audio">For lowering BGM while the user talks (live.md 2); null leaves its toggle out.</param>
-        public AudioPlayersPanel(IAudioClipLibrary library, IBgmPlayer bgm, ISoundEffectPlayer effects, IAudioSource music, IAudioSource effectsSource = null, IAudioService audio = null)
+        public AudioPlayersPanel(IAudioClipLibrary library, IBgmPlayer bgm, ISoundEffectPlayer effects, IAudioService audio = null)
         {
             _audio = audio;
             _library = library ?? throw new ArgumentNullException(nameof(library));
             _bgm = bgm;
             _effects = effects;
-            _music = music;
-            _effectsSource = effectsSource;
             AddToClassList(UssClass);
             Card card = Ui.Card(AudioPlayersStrings.Title);
             Add(card);
@@ -98,19 +90,13 @@ namespace VirtualVessel.UI.Screens
             PlayButton = Ui.Button(AudioPlayersStrings.Play, ButtonVariant.Primary);
             PlayButton.clicked += PressPlay;
             bgmRow.Add(PlayButton);
-            // Hidden, not removed, when nothing plays, so the time and the slider after it do not move.
+            // Hidden, not removed, when nothing plays, so the time after it does not move.
             State = Ui.Chip(StatusKind.Live, AudioClipStrings.BgmPlaying);
             bgmRow.Add(State);
             _time = QuietText.Of(new Label());
             _time.AddToClassList(TimeClass);
             _time.AddToClassList("vv-mono");
             bgmRow.Add(_time);
-            if (music != null)
-            {
-                Volume = VolumeSlider(music, AudioPlayersStrings.Volume);
-                bgmRow.Add(Volume);
-            }
-
             if (audio != null)
             {
                 DuckingToggle = Ui.Toggle(AudioPlayersStrings.Ducking);
@@ -128,12 +114,6 @@ namespace VirtualVessel.UI.Screens
             effectsRow.Add(Ui.Text(AudioPlayersStrings.Effects, LabelClass, "vv-text-body"));
             _pad.AddToClassList(PadClass);
             effectsRow.Add(_pad);
-            if (effectsSource != null)
-            {
-                EffectsVolume = VolumeSlider(effectsSource, AudioPlayersStrings.EffectsVolume);
-                effectsRow.Add(EffectsVolume);
-            }
-
             StopEffectsButton = Ui.Button(AudioPlayersStrings.StopEffects);
             StopEffectsButton.clicked += () => _effects?.StopAll();
             effectsRow.Add(StopEffectsButton);
@@ -151,14 +131,8 @@ namespace VirtualVessel.UI.Screens
         /// <summary>The BGM's state beside the button, by its shape and text.</summary>
         public StatusChip State { get; }
 
-        /// <summary>The BGM source's volume; null without the source.</summary>
-        public ValueSlider Volume { get; }
-
         /// <summary>Lowering BGM while the user talks; null without the audio service.</summary>
         public SwitchToggle DuckingToggle { get; }
-
-        /// <summary>The sound effects source's volume; null without the source.</summary>
-        public ValueSlider EffectsVolume { get; }
 
         public ActionButton StopEffectsButton { get; }
 
@@ -237,11 +211,6 @@ namespace VirtualVessel.UI.Screens
                 subscriptions.Add(_bgm.Status.Subscribe(_ => ShowPlayers()));
             }
 
-            if (_music != null)
-            {
-                subscriptions.Add(_music.Options.Subscribe(options => Volume.SetValueWithoutNotify(options.GainDb)));
-            }
-
             if (_audio != null)
             {
                 DuckingToggle.SetValueWithoutNotify(_audio.BgmMix.Value.Ducking);
@@ -250,11 +219,6 @@ namespace VirtualVessel.UI.Screens
 
             Tracks.RegisterValueChangedCallback(OnTrackChosen);
             subscriptions.Add(new DisposeAction(() => Tracks.UnregisterValueChangedCallback(OnTrackChosen)));
-
-            if (_effectsSource != null)
-            {
-                subscriptions.Add(_effectsSource.Options.Subscribe(options => EffectsVolume.SetValueWithoutNotify(options.GainDb)));
-            }
 
             return new DisposeAll(subscriptions);
         }
@@ -326,18 +290,6 @@ namespace VirtualVessel.UI.Screens
             {
                 button.SetEnabled(_effects != null && _effects.IsReady(id));
             }
-        }
-
-        // A source's volume, the same value as its mixer row's.
-        private static ValueSlider VolumeSlider(IAudioSource source, string tooltipKey)
-        {
-            ValueSlider slider = Ui.Slider(null, AudioSourceOptions.MinGainDb, AudioSourceOptions.MaxGainDb, "dB");
-            slider.Step = 1f;
-            slider.Signed = true;
-            slider.TooltipKey = tooltipKey;
-            slider.SetValueWithoutNotify(source.Options.Value.GainDb);
-            slider.RegisterValueChangedCallback(evt => source.SetOptions(source.Options.Value.WithGain(evt.newValue)));
-            return slider;
         }
 
         private void PressPlay()

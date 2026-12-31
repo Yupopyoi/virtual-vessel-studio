@@ -141,23 +141,6 @@ namespace VirtualVessel.UI.Tests
         }
 
         [UnityTest]
-        public IEnumerator TheEffectsVolume_SetsTheEffectsSource_LikeTheBgms()
-        {
-            var music = new AudioPanelTests.FakeSource("music", VirtualVessel.Audio.AudioSourceRole.Music, null);
-            var effects = new AudioPanelTests.FakeSource("se", VirtualVessel.Audio.AudioSourceRole.SoundEffect, null);
-            var panel = new AudioPlayersPanel(_clips, _bgm, _effects, music, effects);
-            _root.Content.Add(panel);
-            yield return null;
-
-            panel.EffectsVolume.value = -12f;
-            Assert.That(effects.Options.Value.GainDb, Is.EqualTo(-12f));
-            Assert.That(music.Options.Value.GainDb, Is.EqualTo(0f), "Each slider sets its own source.");
-            effects.SetOptions(effects.Options.Value.WithGain(-3f));
-            Assert.That(panel.EffectsVolume.value, Is.EqualTo(-3f), "A change from the mixer shows here too.");
-            Assert.That(new AudioPlayersPanel(_clips, _bgm, _effects, music).EffectsVolume, Is.Null, "Left out without the source.");
-        }
-
-        [UnityTest]
         public IEnumerator ATrackStartedOnTheSetupScreen_IsShownAsChosen()
         {
             AudioPlayersPanel panel = _root.Content.Q<AudioPlayersPanel>();
@@ -174,7 +157,7 @@ namespace VirtualVessel.UI.Tests
         public IEnumerator Ducking_IsTurnedOnAndOff_FromTheLiveScreen()
         {
             var audio = new AudioPanelTests.FakeAudio();
-            var panel = new AudioPlayersPanel(_clips, _bgm, _effects, null, null, audio);
+            var panel = new AudioPlayersPanel(_clips, _bgm, _effects, audio);
             _root.Content.Add(panel);
             yield return null;
             Assert.That(panel.DuckingToggle.value, Is.False, "Off by default (2026-11-23).");
@@ -183,7 +166,7 @@ namespace VirtualVessel.UI.Tests
             Assert.That(audio.BgmMix.Value.Ducking, Is.True);
             audio.SetBgmMix(audio.BgmMix.Value.WithDucking(false));
             Assert.That(panel.DuckingToggle.value, Is.False, "A change on the setup screen shows here too.");
-            Assert.That(new AudioPlayersPanel(_clips, _bgm, _effects, null).DuckingToggle, Is.Null, "Left out without audio.");
+            Assert.That(new AudioPlayersPanel(_clips, _bgm, _effects).DuckingToggle, Is.Null, "Left out without audio.");
         }
 
         [Test]

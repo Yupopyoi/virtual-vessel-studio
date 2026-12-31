@@ -357,7 +357,7 @@ Stages:
 1. Native: stereo decoding, the BGM deck (loop, end notice, fades), SE voices. Done (2026-11-17).
 2. Managed: the sources, the library (CRUD), `BgmPlayer`, `SingleTrack`, `SoundEffectPlayer`. Done. For BGM, the UI calls the players' methods directly.
 3. Settings screen: the mixer rows, the BGM and SE Cards (`setup.md` chapter 14). Done.
-4. Live screen: choosing, playing, stopping BGM and its volume; SE buttons (`live.md`). Done.
+4. Live screen: choosing, playing, stopping BGM; SE buttons; the volumes are in the Audio Card (`live.md`). Done.
 5. The built-in BGM and SE (6.3). Done (2026-11-17).
 6. SE shortcuts (8.3). Done (2026-11-21).
 7. Ducking (8.4) and the crossfade when switching tracks (8.5). The live screen can switch tracks while one plays. Done (2026-11-23).

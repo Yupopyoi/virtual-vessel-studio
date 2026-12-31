@@ -1,6 +1,5 @@
 using System;
 using UnityEngine.UIElements;
-using VirtualVessel.Audio;
 using VirtualVessel.Tracking;
 using VirtualVessel.UI.Binding;
 using VirtualVessel.UI.Controls;
@@ -161,15 +160,7 @@ namespace VirtualVessel.UI.Screens
             // BGM and SE played while live (BGM and SE detailed design); they are registered on the setup screen.
             if (services.AudioClips != null && (services.Bgm != null || services.SoundEffects != null))
             {
-                IAudioSource music = null;
-                IAudioSource effects = null;
-                foreach (IAudioSource source in services.Audio?.Sources ?? Array.Empty<IAudioSource>())
-                {
-                    music = source.Role == AudioSourceRole.Music ? source : music;
-                    effects = source.Role == AudioSourceRole.SoundEffect ? source : effects;
-                }
-
-                Players = new AudioPlayersPanel(services.AudioClips, services.Bgm, services.SoundEffects, music, effects, services.Audio);
+                Players = new AudioPlayersPanel(services.AudioClips, services.Bgm, services.SoundEffects, services.Audio);
                 side.Add(Players);
             }
 
