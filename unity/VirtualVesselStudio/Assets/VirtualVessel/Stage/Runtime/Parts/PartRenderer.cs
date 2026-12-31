@@ -17,9 +17,9 @@ namespace VirtualVessel.Stage
 
         private readonly PartAssets _assets;
         private readonly string _id;
-        private readonly GameObject _object;
-        private readonly UIDocument _document;
-        private readonly PanelSettings _panel;
+        private GameObject _object;
+        private UIDocument _document;
+        private PanelSettings _panel;
         private RenderTexture _shown;
         private RenderTexture _target;
         private int _framesLeft;
@@ -30,14 +30,6 @@ namespace VirtualVessel.Stage
         {
             _id = id;
             _assets = assets;
-            _panel = UnityEngine.Object.Instantiate(assets.Panel);
-            _panel.name = "StreamPart " + id;
-
-            // Not a screen of the application: without this it would take the pointer over its place on the window.
-            _panel.SetScreenToPanelSpaceFunction(_ => new Vector2(float.NaN, float.NaN));
-            _object = new GameObject("StreamPart " + id);
-            _object.SetActive(false);
-            _document = _object.AddComponent<UIDocument>();
         }
 
         /// <summary>Raised with the texture when a drawing is ready in one that was not shown before.</summary>
@@ -54,7 +46,8 @@ namespace VirtualVessel.Stage
 
         /// <summary>
         /// Starts a drawing, which <see cref="Tick"/> finishes. Another size draws into a new texture, and the earlier
-        /// one shows until it is ready.
+        /// one shows until it is ready. Call it from the frame loop, not from an event of the user interface: the first
+        /// drawing makes the panel, and one made while the panels update leaves the window black for a frame.
         /// </summary>
         /// <returns>False when the texture could not be made; the earlier drawing stays.</returns>
         public bool Draw(PartDesign design, PartValues values, bool live, bool flow, (int Width, int Height, float Scale) pixels)
@@ -75,6 +68,11 @@ namespace VirtualVessel.Stage
             }
 
             _target = target;
+            if (_panel == null)
+            {
+                MakePanel();
+            }
+
             _panel.targetTexture = target;
             _panel.scale = pixels.Scale;
             _document.panelSettings = _panel;
@@ -96,8 +94,12 @@ namespace VirtualVessel.Stage
         /// <summary>Takes the panel away while the part does not show; the last drawing stays.</summary>
         public void Stop()
         {
-            // Its elements go with it.
-            _object.SetActive(false);
+            if (_object != null)
+            {
+                // Its elements go with it.
+                _object.SetActive(false);
+            }
+
             _built = default;
             _flowing = Array.Empty<FlowingText>();
         }
@@ -133,9 +135,13 @@ namespace VirtualVessel.Stage
         public void Dispose()
         {
             _framesLeft = 0;
-            _panel.targetTexture = null;
-            StageObjects.Destroy(_object);
-            StageObjects.Destroy(_panel);
+            if (_panel != null)
+            {
+                _panel.targetTexture = null;
+                StageObjects.Destroy(_object);
+                StageObjects.Destroy(_panel);
+            }
+
             if (_target != _shown)
             {
                 Release(_target);
@@ -144,6 +150,18 @@ namespace VirtualVessel.Stage
             Release(_shown);
             _target = null;
             _shown = null;
+        }
+
+        private void MakePanel()
+        {
+            _panel = UnityEngine.Object.Instantiate(_assets.Panel);
+            _panel.name = "StreamPart " + _id;
+
+            // Not a screen of the application: without this it would take the pointer over its place on the window.
+            _panel.SetScreenToPanelSpaceFunction(_ => new Vector2(float.NaN, float.NaN));
+            _object = new GameObject("StreamPart " + _id);
+            _object.SetActive(false);
+            _document = _object.AddComponent<UIDocument>();
         }
 
         private void Build(PartDesign design, PartValues values, bool live, bool flow)
