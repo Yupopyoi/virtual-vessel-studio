@@ -23,7 +23,9 @@
     margin-right: 8px;
     border-radius: var(--vv-radius-s);
     background-color: var(--vv-color-surface-3);
-    font-size: 11px;
+
+    /* 13px like the step's name: 11px was too small (user's request, 2026-12-29, for the quick settings' numbers). */
+    font-size: 13px;
     -unity-text-align: middle-center;
 }
 

@@ -231,6 +231,21 @@
     margin-top: var(--vv-space-xs);
 }
 
+/* A device's choice with "Search again" beside it (setup.md 3): the choice may take a control's 260px and the button
+   comes on top, rather than the pair sharing 260px and the device's name wrapping a word a line. */
+.vv-device-row > .vv-setting-row__control {
+    max-width: none;
+}
+
+.vv-device-row .vv-select {
+    max-width: 260px;
+}
+
+/* "自動（このPCでは軽量となります）" on one line rather than its last character alone on a second (setup.md 18). */
+.vv-rendering-card__quality > .vv-setting-row__control {
+    max-width: 300px;
+}
+
 .vv-streaming-card__buttons {
     flex-direction: row;
 }
@@ -553,7 +568,8 @@
 /* S between the buttons (user's report, 2026-11-22: they touched). USS has no :first-child, and a rule using it reached
    every button, so each button gets the space above it and the column is pulled up by the same amount. The buttons are
    named by their class: a rule with the universal selector (*) did not reach them. */
-.vv-avatar-registration .vv-avatar-registration__register-buttons {
+.vv-avatar-registration .vv-avatar-registration__register-buttons,
+.vv-quick-avatar .vv-avatar-registration__register-buttons {
     /* -S: USS has no calc(). */
     margin-top: -8px;
 }
@@ -778,4 +794,49 @@
 
 .vv-lighting-card__view-options > .vv-switch {
     margin-right: var(--vv-space-m);
+}
+
+/* The number and "Optional" of a quick settings step (setup.md 16.1): as the Step Indicator's number (components.md 3.26),
+   13px like the Card's title, as 11px was too small to read at a glance (user's request, 2026-12-29). */
+.vv-quick-step__number {
+    height: 22px;
+    padding: 0 8px;
+    margin-right: var(--vv-space-s);
+    border-radius: var(--vv-radius-s);
+    background-color: var(--vv-color-surface-3);
+    color: var(--vv-color-text);
+    font-size: 13px;
+    -unity-text-align: middle-center;
+}
+
+.vv-quick-step__optional {
+    margin-left: var(--vv-space-s);
+    font-size: 13px;
+    color: var(--vv-color-text-2);
+}
+
+/* The check's camera and stream video side by side, M apart; they wrap on a narrow window (setup.md 16.3). */
+.vv-quick-motion__check-views {
+    flex-direction: row;
+    flex-wrap: wrap;
+}
+
+.vv-quick-motion__check-view {
+    margin-right: var(--vv-space-m);
+    margin-bottom: var(--vv-space-s);
+}
+
+.vv-quick-motion__check-view > .vv-text-caption {
+    margin-bottom: var(--vv-space-xs);
+    color: var(--vv-color-text-2);
+}
+
+.vv-quick-ready__message {
+    color: var(--vv-color-text);
+    white-space: normal;
+}
+
+.vv-quick-ready .vv-button {
+    align-self: flex-start;
+    margin-top: var(--vv-space-m);
 }

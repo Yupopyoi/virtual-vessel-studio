@@ -14,7 +14,7 @@
 | `DesktopMascotService` | Video | Mascot Camera、描いた画像の読み戻しと窓への受け渡し、メニューの命令の処理 |
 | `DesktopMascotMath` | Video | 窓の大きさ、カメラの位置、最初の位置（純粋関数） |
 | `IDesktopMascot`、`MascotLabels` | Video | 画面から使う窓口（UIがVideoを参照して使う。方式設計2.5） |
-| `DesktopMascotCard` | UI | セットアップ画面のアバターのページの、自分のTab（2026-12-27）の「デスクトップに出す」。クイック設定の「アバターの表示先」でも同じことができる（`QuickSettingsCard`、セットアップ画面16章） |
+| `DesktopMascotCard` | UI | セットアップ画面のアバターのページの、自分のTab（2026-12-27）の「デスクトップに出す」。配信に関わらないため、クイック設定には置かない（2026-12-29、セットアップ画面16.2） |
 
 - Mascot Cameraは、配信の出力にしない（方式設計10.3）。配信用の映像は別のRender Targetなので（10.5）、マスコット表示の間も配信と録画は続く。
 - アバターの位置と身長は、Composition Root（Application）が、Stageの出現位置とAvatarの身長から渡す（`MascotSubject`）。VideoはAvatarもStageも参照しない。

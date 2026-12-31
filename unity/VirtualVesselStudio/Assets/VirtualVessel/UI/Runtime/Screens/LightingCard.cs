@@ -17,6 +17,7 @@ namespace VirtualVessel.UI.Screens
     public static class LightingStrings
     {
         public const string Title = "setup.lighting.title";
+        public const string Unavailable = "setup.lighting.unavailable";
         public const string Light = "setup.lighting.light";
         public const string LightHelp = "setup.lighting.light.help";
         public const string Light1 = "setup.lighting.light.1";

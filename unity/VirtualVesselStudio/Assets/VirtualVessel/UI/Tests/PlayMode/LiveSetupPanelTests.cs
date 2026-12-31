@@ -81,7 +81,7 @@ namespace VirtualVessel.UI.Tests
             var screen = (SetupScreen)_root.Shell.Host.GetScreen("setup");
             CaptureSourceCard capture = screen.Q<CaptureSourceCard>();
             Assert.That(screen.Tabs.value, Is.EqualTo(SetupScreen.QuickPage), "The quick settings first (user's request, 2026-12-26).");
-            Assert.That(screen.Q<QuickSettingsCard>().parent.resolvedStyle.display, Is.EqualTo(DisplayStyle.Flex));
+            Assert.That(screen.PageAt(SetupScreen.QuickPage).resolvedStyle.display, Is.EqualTo(DisplayStyle.Flex));
             Assert.That(capture.parent.resolvedStyle.display, Is.EqualTo(DisplayStyle.None));
 
             screen.Tabs.value = SetupScreen.VideoPage;
@@ -99,16 +99,19 @@ namespace VirtualVessel.UI.Tests
             screen.Tabs.value = SetupScreen.AvatarPage;
             yield return null;
             Assert.That(capture.parent.resolvedStyle.display, Is.EqualTo(DisplayStyle.None));
-            Assert.That(screen.Q<TrackingCard>().parent.resolvedStyle.display, Is.EqualTo(DisplayStyle.Flex));
-            Assert.That(_root.Settings.LastSetupPage, Is.EqualTo("avatar"));
+            Assert.That(_root.Settings.LastSetupPage, Is.EqualTo("avatar-registration"), "Registering first: an avatar is registered before it is set.");
 
             // The avatar page's own tabs, one at a time too; the open one is remembered.
             Assert.That(screen.AvatarTabs.resolvedStyle.display, Is.EqualTo(DisplayStyle.Flex));
-            screen.AvatarTabs.value = SetupScreen.MotionsTab;
+            screen.AvatarTabs.value = SetupScreen.AvatarInUseTab;
             yield return null;
-            Assert.That(screen.AvatarTabAt(SetupScreen.AvatarInUseTab).resolvedStyle.display, Is.EqualTo(DisplayStyle.None), "The avatar in use is on its own tab.");
-            Assert.That(screen.AvatarTabAt(SetupScreen.MotionsTab).resolvedStyle.display, Is.EqualTo(DisplayStyle.Flex));
-            Assert.That(_root.Settings.LastSetupPage, Is.EqualTo("motions"));
+            Assert.That(screen.Q<TrackingCard>().parent.resolvedStyle.display, Is.EqualTo(DisplayStyle.Flex));
+            Assert.That(_root.Settings.LastSetupPage, Is.EqualTo("avatar"));
+            screen.AvatarTabs.value = SetupScreen.MascotTab;
+            yield return null;
+            Assert.That(screen.AvatarTabAt(SetupScreen.AvatarInUseTab).resolvedStyle.display, Is.EqualTo(DisplayStyle.None), "The avatar's settings are on their own tab.");
+            Assert.That(screen.AvatarTabAt(SetupScreen.MascotTab).resolvedStyle.display, Is.EqualTo(DisplayStyle.Flex));
+            Assert.That(_root.Settings.LastSetupPage, Is.EqualTo("mascot"));
             screen.AvatarTabs.value = SetupScreen.AvatarRegistrationTab;
             yield return null;
             Assert.That(_root.Settings.LastSetupPage, Is.EqualTo("avatar-registration"));
@@ -127,10 +130,7 @@ namespace VirtualVessel.UI.Tests
             yield return null;
             var screen = (SetupScreen)_root.Shell.Host.GetScreen("setup");
 
-            // The tracking camera's search is the one row whose help is not written yet.
-            List<SettingRow> rows = screen.Query<SettingRow>().ToList()
-                .Where(row => !(row.NameKey == CaptureStrings.Refresh && row.GetFirstAncestorOfType<TrackingCard>() != null))
-                .ToList();
+            List<SettingRow> rows = screen.Query<SettingRow>().ToList();
             Assert.That(rows.Count, Is.GreaterThan(10));
             Assert.That(rows.Where(row => string.IsNullOrEmpty(row.HelpKey)).Select(row => row.NameKey), Is.Empty);
             Assert.That(rows.Where(row => !string.IsNullOrEmpty(row.DescriptionKey)).Select(row => row.NameKey), Is.Empty, "Only notes for a situation go under a row.");
@@ -210,13 +210,15 @@ namespace VirtualVessel.UI.Tests
             Assert.That(SetupScreen.AvatarTabOf("avatar"), Is.EqualTo(SetupScreen.AvatarInUseTab));
             Assert.That(SetupScreen.PageOf("avatar-registration"), Is.EqualTo(SetupScreen.AvatarPage));
             Assert.That(SetupScreen.AvatarTabOf("avatar-registration"), Is.EqualTo(SetupScreen.AvatarRegistrationTab));
-            Assert.That(SetupScreen.PageOf("motions"), Is.EqualTo(SetupScreen.AvatarPage), "Saved when the motions had a page of their own.");
-            Assert.That(SetupScreen.AvatarTabOf("motions"), Is.EqualTo(SetupScreen.MotionsTab));
+            Assert.That(SetupScreen.PageOf("motions"), Is.EqualTo(SetupScreen.AvatarPage), "Saved when the motions had a tab of their own.");
+            Assert.That(SetupScreen.AvatarTabOf("motions"), Is.EqualTo(SetupScreen.MascotTab), "They are with the mascot now.");
             Assert.That(SetupScreen.PageOf("mascot"), Is.EqualTo(SetupScreen.AvatarPage));
             Assert.That(SetupScreen.AvatarTabOf("mascot"), Is.EqualTo(SetupScreen.MascotTab));
-            Assert.That(SetupScreen.AvatarTabOf("output"), Is.EqualTo(SetupScreen.AvatarInUseTab), "Another page opens the avatar page at its first tab.");
-            Assert.That(SetupScreen.IdOf(SetupScreen.AvatarPage, SetupScreen.MotionsTab), Is.EqualTo("motions"));
-            Assert.That(SetupScreen.IdOf(SetupScreen.AppPage, SetupScreen.MotionsTab), Is.EqualTo("app"), "Only the avatar page saves its tab.");
+            Assert.That(SetupScreen.AvatarTabOf("output"), Is.EqualTo(SetupScreen.AvatarRegistrationTab), "Another page opens the avatar page at its first tab.");
+            Assert.That(SetupScreen.IdOf(SetupScreen.AvatarPage, SetupScreen.MascotTab), Is.EqualTo("mascot"));
+            Assert.That(SetupScreen.IdOf(SetupScreen.AppPage, SetupScreen.MascotTab), Is.EqualTo("app"), "Only the avatar page saves its tab.");
+            Assert.That(SetupScreen.PageOf("stage"), Is.EqualTo(SetupScreen.StagePage));
+            Assert.That(SetupScreen.PageOf("app"), Is.EqualTo(SetupScreen.AppPage), "Saved before the stage page came, still the same page.");
         }
 
         [UnityTest]
