@@ -74,7 +74,7 @@ Shows `ITrackingSource` (Tracking) and the tracking camera (Capture's `camera`) 
 | Avatar motion | Segmented (Tracking, Automatic) | What moves the avatar (avatar detailed design 7.12). With Automatic, the avatar moves by the added motions (chapter 17), and the camera and tracking stop. Turning Track on goes back to Tracking. Only when avatars are available |
 | Track | Toggle | On starts tracking (opening the camera), off stops it. Whether it was on is saved and restored at the next start |
 | Mirror | Toggle | On by default. Flips the camera image and points left to right, like a mirror. The avatar follows the same setting (Tracking detailed design chapter 10) |
-| What moves | Segmented (Upper body, Full body (soon)) | The upper body. Full body cannot be chosen yet; it is shown in the disabled color so users know it is coming (Tracking detailed design 6.5, `components.md` 3.18). Japanese: 上半身, 全身（準備中） |
+| What moves | Segmented (Face and torso, Upper body, Full body (soon)) | The upper body at first. With Face and torso, the arms and hands stay down, and the hands under "Parts to use" are off and disabled, their choice kept (user's request, 2026-12-31). Full body cannot be chosen yet; it is shown in the disabled color so users know it is coming (Tracking detailed design 6.5, `components.md` 3.18). Japanese: 顔と胴体, 上半身, 全身（準備中） |
 | Parts tracked | Toggles "Face", "Body", "Hands", one under another | All on by default. A part turned off is not inferred, which lowers the load, and does not move (Tracking detailed design 6.5). "Hands" covers both hands and the fingers. One under another so they fit a row's control (at most 260px) in every language. A change applies at once and is saved |
 | Body movement | Segmented (3D, 2D) | 3D by default. 2D moves the avatar only by the movement seen from the front, without the body's depth (Tracking detailed design 8.6). A change applies at once and is saved |
 | Movement speed | Slider (1 to 10, steps of 1) | The smoothing level (Tracking detailed design 8.2). 5 by default (on 2026-10-24 the levels moved two steps and then four more, making a level steady within about 300 ms lag the new 5). A change applies at once and is saved |
@@ -760,7 +760,8 @@ The tracking problem's explanation comes first, as on the tracking Card. What mo
 |---|---|---|
 | Camera | Dropdown, with Button (Secondary) "Search again" beside it | The tracking camera, as on the tracking Card |
 | Track | Switch | As "Track" on the tracking Card |
-| Move the hands and fingers | Switch | The hands part of "Parts to use" on the tracking Card. Off leaves the hands and fingers still and makes the app lighter |
+| What moves | Segmented (Face and torso, Upper body) | As "What moves" on the tracking Card, without the full body, which cannot be chosen yet (user's request, 2026-12-31) |
+| Move the hands and fingers | Switch | Disabled with Face and torso. The hands part of "Parts to use" on the tracking Card. Off leaves the hands and fingers still and makes the app lighter |
 | Mirror | Switch | As "Mirror" on the tracking Card (user's request, 2026-12-29) |
 | Check it works | Folding Card (Alternate), folded at first | "Camera": the camera's picture with the points and bones found, and what each part tracks (`TrackingPreview`, the tracking Card's own part). Beside it "Avatar (the stream)": the stream's video (`StreamVideoPreview`), to see the avatar move with the person; it goes below when narrow. Opened to see that the camera, tracking, and the avatar's movement work (user's request, 2026-12-29) |
 

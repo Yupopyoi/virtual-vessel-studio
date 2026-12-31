@@ -264,10 +264,18 @@ namespace VirtualVessel.UI.Tests
             _root.Shell.Open("setup");
             yield return null;
             TrackingCard card = _root.Content.Q<TrackingCard>();
-            Assert.That(card.Range.value, Is.EqualTo(0), "The upper body.");
-            Assert.That(card.Range.IsItemEnabled(1), Is.False, "Full body is coming soon and cannot be chosen.");
+            Assert.That(card.Range.value, Is.EqualTo(1), "The upper body.");
+            Assert.That(card.Range.IsItemEnabled(2), Is.False, "Full body is coming soon and cannot be chosen.");
             Assert.That(new[] { card.FaceToggle.value, card.BodyToggle.value, card.HandsToggle.value }, Has.All.True);
             Assert.That(card.Model.value, Is.EqualTo((int)PoseModel.Full));
+
+            card.Range.value = 0;
+            Assert.That(_tracking.Options.Value.BodyRange, Is.EqualTo(BodyRange.FaceAndTorso));
+            Assert.That((card.HandsToggle.enabledSelf, card.HandsToggle.value), Is.EqualTo((false, false)), "No hands without the arms.");
+            card.FaceToggle.value = false;
+            card.FaceToggle.value = true;
+            card.Range.value = 1;
+            Assert.That((card.HandsToggle.enabledSelf, card.HandsToggle.value), Is.EqualTo((true, true)), "Their choice was kept.");
 
             card.HandsToggle.value = false;
             Assert.That(_tracking.Options.Value.Regions, Is.EqualTo(TrackingRegions.Face | TrackingRegions.Body));
@@ -651,6 +659,10 @@ namespace VirtualVessel.UI.Tests
             Assert.That((limbs.LeftArm.Status, limbs.LeftArm.TextKey), Is.EqualTo((StatusKind.Warning, LimbStrings.LeftArmPartly)), "The wrist is out of the image.");
             Assert.That((limbs.RightHand.Status, limbs.RightHand.TextKey), Is.EqualTo((StatusKind.Success, LimbStrings.RightHandSeen)));
             Assert.That((limbs.LeftHand.Status, limbs.LeftHand.TextKey), Is.EqualTo((StatusKind.Idle, LimbStrings.LeftHandUnseen)));
+
+            _tracking.SetOptions(_tracking.Options.Value.WithBodyRange(BodyRange.FaceAndTorso));
+            yield return new WaitForSeconds(0.3f);
+            Assert.That(limbs.resolvedStyle.display, Is.EqualTo(DisplayStyle.None), "The arms are left out by choice.");
         }
 
         [Test]

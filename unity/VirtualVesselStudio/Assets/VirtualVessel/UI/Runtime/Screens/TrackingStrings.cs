@@ -25,6 +25,7 @@ namespace VirtualVessel.UI.Screens
         public const string Load = "setup.tracking.load";
         public const string Range = "setup.tracking.range";
         public const string RangeHelp = "setup.tracking.range.help";
+        public const string RangeTorso = "setup.tracking.range.torso";
         public const string RangeUpper = "setup.tracking.range.upper";
         public const string RangeFull = "setup.tracking.range.full";
         public const string Parts = "setup.tracking.parts";

@@ -41,7 +41,7 @@ namespace VirtualVessel.UI.Screens
     /// Which of the person's arms and hands the camera sees, on the live screen (docs/&lt;lang&gt;/ui/screens/live.md
     /// 2): a chip each, by the person's own sides, with a shape and a word, never color alone. The same
     /// test the avatar uses (<see cref="BodyPose.IsSeen(BodyJoint)"/>), so the user can tell why an arm or a
-    /// hand rests. Shown only while tracking runs.
+    /// hand rests. Shown only while tracking runs, and not when the arms are left out.
     /// </summary>
     public sealed class LimbStatusRow : VisualElement
     {
@@ -118,7 +118,7 @@ namespace VirtualVessel.UI.Screens
 
         private void Refresh()
         {
-            bool running = _tracking.State.Value == TrackingState.Running;
+            bool running = _tracking.State.Value == TrackingState.Running && _tracking.Options.Value.BodyRange != BodyRange.FaceAndTorso;
             style.display = running ? DisplayStyle.Flex : DisplayStyle.None;
             if (!running)
             {

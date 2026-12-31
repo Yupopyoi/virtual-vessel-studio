@@ -118,6 +118,14 @@ namespace VirtualVessel.UI.Tests
             Assert.That(card.Status.TextKey, Is.EqualTo(TrackingCard.Describe(TrackingState.Running, TrackingProblem.None).StateKey), "Its state in the title band.");
             Assert.That(card.Step.Ready, Is.True);
 
+            card.Range.value = 0;
+            yield return null;
+            Assert.That(_tracking.Options.Value.BodyRange, Is.EqualTo(BodyRange.FaceAndTorso));
+            Assert.That((card.Hands.enabledSelf, card.Hands.value), Is.EqualTo((false, false)));
+            card.Range.value = 1;
+            yield return null;
+            Assert.That((card.Hands.enabledSelf, card.Hands.value), Is.EqualTo((true, true)));
+
             card.Hands.value = false;
             yield return null;
             Assert.That(_tracking.Options.Value.Regions & TrackingRegions.Hands, Is.EqualTo(TrackingRegions.None), "The hands left out.");
@@ -133,7 +141,7 @@ namespace VirtualVessel.UI.Tests
 
             // The automatic motion is chosen on the tracking Card, not here (user's request, 2026-12-29); while it
             // moves the avatar, there is nothing to turn on.
-            Assert.That(card.Q<Segmented>(), Is.Null, "No choice of the motion here.");
+            Assert.That(card.Query<Segmented>().ToList(), Is.EqualTo(new[] { card.Range }), "No choice of the motion here.");
             _avatars.SetMotion(AvatarMotion.Auto);
             yield return null;
             Assert.That(card.TrackingRows.All(row => row.resolvedStyle.display == DisplayStyle.None), Is.True);

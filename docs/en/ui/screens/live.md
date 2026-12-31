@@ -48,7 +48,7 @@ It has the stream preview, starting and stopping a recording, the sound going in
 | No video (no Video module) | The Preview's "No video". No placement editing |
 | No video being captured | The preview shows only the background |
 | Videos being captured | Videos and frames are shown and can be edited |
-| Tracking not running, or no tracking | The arms and hands in view are not shown |
+| Tracking not running, no tracking, or "Face and torso" for what moves | The arms and hands in view are not shown |
 | Everything locked | The "Unlock" Button, without how to edit |
 | Streaming | "LIVE" with the elapsed time, the actual bitrate, and "■ End stream"; starting and ending come after a confirmation. While reconnecting, the warning shape and "Reconnecting" |
 | Recording | "● REC" with the elapsed time (redrawn every 0.25 s) and "■ Stop recording"; stopping comes after a Danger confirmation |

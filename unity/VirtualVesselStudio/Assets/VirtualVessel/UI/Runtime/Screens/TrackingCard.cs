@@ -202,6 +202,18 @@ namespace VirtualVessel.UI.Screens
             return float.IsNaN(largest) ? "—" : string.Format(CultureInfo.InvariantCulture, "{0:0.0} mm", largest);
         }
 
+        /// <summary>The range at a place of the choice, from the smallest. Pure.</summary>
+        public static BodyRange RangeAt(int index)
+        {
+            return index == 0 ? BodyRange.FaceAndTorso : BodyRange.UpperBody;
+        }
+
+        /// <summary>The place of a range in the choice. Pure.</summary>
+        public static int IndexOf(BodyRange range)
+        {
+            return range == BodyRange.FaceAndTorso ? 0 : 1;
+        }
+
         /// <summary>The parts tracked for the switches of the face, the body, and both hands. Pure.</summary>
         public static TrackingRegions RegionsOf(bool face, bool body, bool hands)
         {
@@ -263,10 +275,11 @@ namespace VirtualVessel.UI.Screens
             MirrorToggle.SetValueWithoutNotify(options.Mirror);
             Speed.SetValueWithoutNotify(options.Smoothing);
             Depth.SetValueWithoutNotify(options.BodyDepth == BodyDepth.Flat ? 1 : 0);
-            Range.SetValueWithoutNotify(0);
+            Range.SetValueWithoutNotify(IndexOf(options.BodyRange));
+            HandsToggle.SetEnabled(options.BodyRange != BodyRange.FaceAndTorso);
             FaceToggle.SetValueWithoutNotify((options.Regions & TrackingRegions.Face) != 0);
             BodyToggle.SetValueWithoutNotify((options.Regions & TrackingRegions.Body) != 0);
-            HandsToggle.SetValueWithoutNotify((options.Regions & TrackingRegions.Hands) != 0);
+            HandsToggle.SetValueWithoutNotify((options.ActiveRegions & TrackingRegions.Hands) != 0);
             Model.SetValueWithoutNotify((int)options.PoseModel);
         }
 
@@ -309,8 +322,9 @@ namespace VirtualVessel.UI.Screens
             card.Add(Row(TrackingStrings.Mirror, MirrorToggle, TrackingStrings.MirrorHelp));
 
             // Full body is shown so users know it is coming, and cannot be chosen yet (tracking detailed design 6.5).
-            Range = Ui.Segmented(TrackingStrings.RangeUpper, TrackingStrings.RangeFull);
-            Range.SetItemEnabled(1, false);
+            Range = Ui.Segmented(TrackingStrings.RangeTorso, TrackingStrings.RangeUpper, TrackingStrings.RangeFull);
+            Range.SetItemEnabled(2, false);
+            Range.RegisterValueChangedCallback(evt => _tracking.SetOptions(_tracking.Options.Value.WithBodyRange(RangeAt(evt.newValue))));
             card.Add(Row(TrackingStrings.Range, Range, TrackingStrings.RangeHelp));
 
             // A part turned off is not inferred, which lowers the load (tracking detailed design 6.5).
@@ -321,7 +335,7 @@ namespace VirtualVessel.UI.Screens
             parts.AddToClassList(TogglesClass);
             foreach (SwitchToggle toggle in new[] { FaceToggle, BodyToggle, HandsToggle })
             {
-                toggle.RegisterValueChangedCallback(_ => _tracking.SetOptions(_tracking.Options.Value.WithRegions(RegionsOf(FaceToggle.value, BodyToggle.value, HandsToggle.value))));
+                toggle.RegisterValueChangedCallback(_ => _tracking.SetOptions(_tracking.Options.Value.WithRegions(RegionsOf(FaceToggle.value, BodyToggle.value, HandsToggle.enabledSelf ? HandsToggle.value : (_tracking.Options.Value.Regions & TrackingRegions.Hands) != 0))));
                 parts.Add(toggle);
             }
 
