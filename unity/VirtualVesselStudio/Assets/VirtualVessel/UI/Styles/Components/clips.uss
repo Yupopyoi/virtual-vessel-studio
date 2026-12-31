@@ -153,6 +153,10 @@
     margin-top: var(--vv-space-m);
 }
 
+.vv-clips__actions > * {
+    margin-right: var(--vv-space-s);
+}
+
 /* How BGM is mixed, under the BGM list (setup.md 14.1): set apart from the list by a rule and space. */
 .vv-bgm-mix {
     margin-top: var(--vv-space-l);

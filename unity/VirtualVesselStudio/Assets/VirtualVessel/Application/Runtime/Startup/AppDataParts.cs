@@ -3,7 +3,6 @@ using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using VirtualVessel.Audio.Clips;
-using VirtualVessel.Core.Time;
 using VirtualVessel.ProjectData.DataRoot;
 using VirtualVessel.ProjectData.Storage;
 using VirtualVessel.Voice.Models;
@@ -18,22 +17,17 @@ namespace VirtualVessel.Application.Startup
     /// </summary>
     internal static class AppDataParts
     {
-        /// <param name="builtInAudioFolder">The built-in BGM and sound effects' folder, for them to come back.</param>
         /// <param name="removeStreamKeys">Removes this app's stream keys; null leaves them, as in tests.</param>
-        public static IReadOnlyList<AppDataPart> Create(string builtInAudioFolder, ISystemClock clock, Func<bool> removeStreamKeys)
+        public static IReadOnlyList<AppDataPart> Create(Func<bool> removeStreamKeys)
         {
             return new[]
             {
                 new AppDataPart(AppDataPartIds.Avatars, at => new[] { In(at, DataRootDirectory.Avatars) }),
                 new AppDataPart(AppDataPartIds.Motions, at => new[] { In(at, DataRootDirectory.Motions) }),
-                new AppDataPart(
-                    AppDataPartIds.Bgm,
-                    at => new[] { AudioClipLibrary.FolderOf(In(at, DataRootDirectory.Audio), AudioClipKind.Bgm) },
-                    at => BuiltInAudioClips.ForgetAdded(builtInAudioFolder, In(at, DataRootDirectory.Audio), AudioClipKind.Bgm, clock)),
-                new AppDataPart(
-                    AppDataPartIds.SoundEffects,
-                    at => new[] { AudioClipLibrary.FolderOf(In(at, DataRootDirectory.Audio), AudioClipKind.SoundEffect) },
-                    at => BuiltInAudioClips.ForgetAdded(builtInAudioFolder, In(at, DataRootDirectory.Audio), AudioClipKind.SoundEffect, clock)),
+                // The samples' record stays: it points at the registrations deleted here, so the samples count as
+                // missing and "Add samples" brings them back (BGM and SE detailed design 6.3).
+                new AppDataPart(AppDataPartIds.Bgm, at => new[] { AudioClipLibrary.FolderOf(In(at, DataRootDirectory.Audio), AudioClipKind.Bgm) }),
+                new AppDataPart(AppDataPartIds.SoundEffects, at => new[] { AudioClipLibrary.FolderOf(In(at, DataRootDirectory.Audio), AudioClipKind.SoundEffect) }),
                 new AppDataPart(AppDataPartIds.Voices, RegisteredVoices),
                 new AppDataPart(AppDataPartIds.VoiceLabRecords, at => new[] { In(at, DataRootDirectory.VoiceLab) }),
                 new AppDataPart(AppDataPartIds.Settings, Settings),

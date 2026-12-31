@@ -200,8 +200,9 @@ namespace VirtualVessel.UI.Screens
             if (services.Audio != null && services.AudioClips != null)
             {
                 // The audio page's own BGM Card: adding a file and playing it are what streaming starts with (user's
-                // request, 2026-12-29). How BGM is mixed stays on the audio page.
-                var bgm = new AudioClipCard(AudioClipKind.Bgm, services.AudioClips, services.Bgm, services.SoundEffects, services.FileDialog);
+                // request, 2026-12-29). How BGM is mixed stays on the audio page. The samples are offered here too, as
+                // nothing is registered at the first start (user's decision, 2026-12-30).
+                var bgm = new AudioClipCard(AudioClipKind.Bgm, services.AudioClips, services.Bgm, services.SoundEffects, services.FileDialog, samples: services.AudioSamples);
                 AddStep(bgm, new QuickStep(bgm.Card, null, QuickStepNeed.Optional));
             }
 
@@ -257,7 +258,7 @@ namespace VirtualVessel.UI.Screens
             AddOr(page, services.Audio != null, () => new AudioCard(services.Audio, services.SystemSettings, gameAudioOnVideo), AudioStrings.Unavailable);
             if (services.Audio != null && services.AudioClips != null)
             {
-                var bgm = new AudioClipCard(AudioClipKind.Bgm, services.AudioClips, services.Bgm, services.SoundEffects, services.FileDialog);
+                var bgm = new AudioClipCard(AudioClipKind.Bgm, services.AudioClips, services.Bgm, services.SoundEffects, services.FileDialog, samples: services.AudioSamples);
                 if (services.Audio != null)
                 {
                     // How BGM is mixed, under its list (setup.md 14.1).
@@ -265,7 +266,7 @@ namespace VirtualVessel.UI.Screens
                 }
 
                 page.Add(bgm);
-                page.Add(new AudioClipCard(AudioClipKind.SoundEffect, services.AudioClips, services.Bgm, services.SoundEffects, services.FileDialog, services.Shortcuts));
+                page.Add(new AudioClipCard(AudioClipKind.SoundEffect, services.AudioClips, services.Bgm, services.SoundEffects, services.FileDialog, services.Shortcuts, services.AudioSamples));
             }
 
             if (services.Audio != null && services.Voice != null)

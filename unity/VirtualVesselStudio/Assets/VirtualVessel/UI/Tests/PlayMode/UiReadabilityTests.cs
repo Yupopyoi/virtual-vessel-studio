@@ -37,6 +37,7 @@ namespace VirtualVessel.UI.Tests
         {
             _directory = Path.Combine(Path.GetTempPath(), "VirtualVesselReadability", Guid.NewGuid().ToString("N"));
             Directory.CreateDirectory(_directory);
+            AudioClipCardTests.FakeClips clips = Clips();
             var voice = new FakeVoice();
             voice.Voices.Add(new VoiceConversionVoice("voice-a", "Poyapoya", 285, true));
             _host = new GameObject(nameof(UiReadabilityTests));
@@ -49,7 +50,8 @@ namespace VirtualVessel.UI.Tests
                 Streaming = new StreamPanelTests.FakeStreaming(),
                 Audio = new AudioPanelTests.FakeAudio(),
                 SystemSettings = new AudioPanelTests.FakeSettings(),
-                AudioClips = Clips(),
+                AudioClips = clips,
+                AudioSamples = new AudioClipCardTests.FakeSamples(clips),
                 Bgm = new AudioClipCardTests.FakeBgm(),
                 SoundEffects = new AudioClipCardTests.FakeEffects(),
                 Voice = voice,

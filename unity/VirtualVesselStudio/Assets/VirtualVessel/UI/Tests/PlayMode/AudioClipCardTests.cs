@@ -35,6 +35,7 @@ namespace VirtualVessel.UI.Tests
         private FakeEffects _effects;
         private FakeFiles _files;
         private FakeKeys _keys;
+        private FakeSamples _samples;
 
         [UnitySetUp]
         public IEnumerator SetUp()
@@ -47,6 +48,7 @@ namespace VirtualVessel.UI.Tests
             _effects = new FakeEffects();
             _files = new FakeFiles();
             _keys = new FakeKeys();
+            _samples = new FakeSamples(_clips);
             _host = new GameObject(nameof(AudioClipCardTests));
             _host.AddComponent<UIDocument>();
             _root = _host.AddComponent<UiRoot>();
@@ -60,6 +62,7 @@ namespace VirtualVessel.UI.Tests
                 SoundEffects = _effects,
                 FileDialog = _files,
                 Shortcuts = _keys,
+                AudioSamples = _samples,
             }));
             yield return null;
         }
@@ -177,6 +180,28 @@ namespace VirtualVessel.UI.Tests
             Assert.That(row.State.Status, Is.EqualTo(StatusKind.Warning));
             Assert.That(row.State.TextKey, Is.EqualTo(ShortcutStrings.HeldElsewhere), "By its shape and its text.");
             Assert.That(card.Rows.First(r => r.Record.Id == "se-1").State.style.display.value, Is.EqualTo(DisplayStyle.None));
+        }
+
+        [UnityTest]
+        public IEnumerator TheSamples_AreAddedWhenAsked_AndTheButtonGoesWhenNoneIsMissing()
+        {
+            AudioClipCard bgm = Open(AudioClipKind.Bgm);
+            yield return null;
+            Assert.That(bgm.SamplesButton.resolvedStyle.display, Is.EqualTo(DisplayStyle.Flex), "Two BGM samples are missing.");
+            Assert.That(bgm.Rows, Has.Count.EqualTo(1), "Not added before the user asks.");
+
+            Submit(bgm.SamplesButton);
+            yield return WaitFor(() => bgm.Rows.Count == 3);
+            Assert.That(_samples.Asked, Is.EqualTo(new[] { AudioClipKind.Bgm }));
+            Assert.That(bgm.SamplesButton.resolvedStyle.display, Is.EqualTo(DisplayStyle.None), "Nothing missing any more.");
+
+            _samples.Missing[AudioClipKind.Bgm] = 1;
+            _samples.Result = CrudResult<int>.Fail(CrudError.StorageFailed, "disk full");
+            bgm.Refresh();
+            Assert.That(bgm.SamplesButton.resolvedStyle.display, Is.EqualTo(DisplayStyle.Flex), "Back when one was deleted.");
+            Submit(bgm.SamplesButton);
+            yield return WaitFor(() => bgm.Problem.style.display.value == DisplayStyle.Flex);
+            Assert.That(bgm.Problem.TextKey, Is.EqualTo(AudioClipStrings.ProblemStorage));
         }
 
         [UnityTest]
@@ -454,6 +479,45 @@ namespace VirtualVessel.UI.Tests
                 _records.AddRange(same);
                 Changed?.Invoke(record.Kind);
                 return CrudResult.Success;
+            }
+        }
+
+        internal sealed class FakeSamples : IAudioSamples
+        {
+            private readonly FakeClips _clips;
+
+            public FakeSamples(FakeClips clips)
+            {
+                _clips = clips;
+            }
+
+            public Dictionary<AudioClipKind, int> Missing { get; } = new Dictionary<AudioClipKind, int> { [AudioClipKind.Bgm] = 2, [AudioClipKind.SoundEffect] = 0 };
+
+            public List<AudioClipKind> Asked { get; } = new List<AudioClipKind>();
+
+            public CrudResult<int> Result { get; set; }
+
+            public int MissingCount(AudioClipKind kind)
+            {
+                return Missing[kind];
+            }
+
+            public Task<CrudResult<int>> AddMissingAsync(AudioClipKind kind, CancellationToken cancellationToken)
+            {
+                Asked.Add(kind);
+                if (!Result.Ok && Result.Error != CrudError.None)
+                {
+                    return Task.FromResult(Result);
+                }
+
+                int count = Missing[kind];
+                for (int i = 0; i < count; i++)
+                {
+                    _clips.Add(kind, $"sample-{kind}-{i}", $"Sample {i + 1}", 30);
+                }
+
+                Missing[kind] = 0;
+                return Task.FromResult(CrudResult<int>.Success(count));
             }
         }
 

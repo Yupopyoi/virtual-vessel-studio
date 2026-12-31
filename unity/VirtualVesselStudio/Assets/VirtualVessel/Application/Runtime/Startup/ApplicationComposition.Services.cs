@@ -60,6 +60,7 @@ namespace VirtualVessel.Application.Startup
             public CaptureService Capture;
             public AudioService Audio;
             public AudioClipLibrary Clips;
+            public BuiltInAudioClips Samples;
             public BgmPlayer Bgm;
             public SoundEffectPlayer SoundEffects;
             public SoundCuePlayer SoundCues;
@@ -217,13 +218,13 @@ namespace VirtualVessel.Application.Startup
                     new[] { LoggingService.ServiceName, SoundEffectPlayer.ServiceName, ShortcutGroups.ServiceName });
             }
 
-            // The BGM and SE that come with the app, added once to the library in the system's language.
+            // The BGM and SE that come with the app, added to the library in the system's language when the user asks.
             yield return new ApplicationServiceDescriptor(
                 BuiltInAudioClips.ServiceName,
                 ServiceCriticality.Optional,
-                () => new BuiltInAudioClips(
+                () => built.Samples = new BuiltInAudioClips(
                     built.Clips,
-                    BuiltInAudioFolder,
+                    Path.Combine(UnityEngine.Application.streamingAssetsPath, BuiltInAudioClips.Folder),
                     context.DataRoot.GetDirectory(DataRootDirectory.Audio),
                     Localizer.ChooseInitialLocale(UnityEngine.Application.systemLanguage, new[] { "ja", BuiltInAudioClips.FallbackLanguage }),
                     context.SystemClock,
@@ -514,6 +515,7 @@ namespace VirtualVessel.Application.Startup
                 VoiceLabSetup = PauseWhileLive(CreateVoiceLabSetup(context, voiceLab, built.Log("VoiceLab", "Activation")), built.Streaming, built.Recording),
                 AudioPreview = built.Audio,
                 AudioClips = built.Clips,
+                AudioSamples = built.Samples,
                 Bgm = built.Bgm,
                 SoundEffects = built.SoundEffects,
                 Shortcuts = built.EffectShortcuts?.Keys,
@@ -530,13 +532,10 @@ namespace VirtualVessel.Application.Startup
                 Credits = CreateCreditFiles(context.Environment, UnityEngine.Application.dataPath, built.Log("UI", "Credits")),
                 Lighting = built.Stage,
                 StageView = built.Stage?.View,
-                Storage = new AppStorage(context.ConfigDirectory, context.DataRoot, AppDataParts.Create(BuiltInAudioFolder, context.SystemClock, null), () => ResetKeeps(voiceLab), () => context.UiRoot?.QuitWithoutAsking()),
+                Storage = new AppStorage(context.ConfigDirectory, context.DataRoot, AppDataParts.Create(null), () => ResetKeeps(voiceLab), () => context.UiRoot?.QuitWithoutAsking()),
                 Backdrop = built.Stage?.Backdrop,
             };
         }
-
-        /// <summary>The BGM and sound effects that come with the app.</summary>
-        public static string BuiltInAudioFolder => Path.Combine(UnityEngine.Application.streamingAssetsPath, BuiltInAudioClips.Folder);
 
         // Voice Lab's environment has a row of its own and is not reset (user's decision, 2026-12-30): its records stay
         // while it is there, or the app would no longer know it built it, nor where, and could not delete it.
