@@ -135,6 +135,7 @@ namespace VirtualVessel.Avatar
                 _shown.CopyFrom(_steady.Current);
             }
 
+            MeetFingers(_shown);
             MeetThumbs(frame, _shown);
         }
 
@@ -230,6 +231,43 @@ namespace VirtualVessel.Avatar
             return index + (turn * (wrist - index)) - wrist;
         }
 
+        // The hands are brought together by the middle of their index and middle fingertips (MeetFingertips), and a
+        // model's fingers are not as long as the person's for each other: in the user's hearts the middle fingers
+        // met while the index fingers, nearest the viewer, stayed 0.1–0.2 palms apart. Each pair is met by
+        // bending the fingers a little.
+        private void MeetFingers(BodyTarget body)
+        {
+            if (_tipsMeet <= 0f || _palm <= 0f
+                || !(HandRetargeting.WristAt(_shape, body, ArmSide.Left) is Vector3 leftWrist)
+                || !(HandRetargeting.WristAt(_shape, body, ArmSide.Right) is Vector3 rightWrist))
+            {
+                return;
+            }
+
+            Vector3 across = new Vector3(rightWrist.x - leftWrist.x, rightWrist.y - leftWrist.y, 0f).normalized;
+            for (Finger finger = Finger.Index; finger <= Finger.Little; finger++)
+            {
+                if (FingerRetargeting.Tip(_shape, _left.Rest, ArmSide.Left, leftWrist, body[ArmSide.Left.Hand], _left.Fingers, finger) is Vector3 leftTip
+                    && FingerRetargeting.Tip(_shape, _right.Rest, ArmSide.Right, rightWrist, body[ArmSide.Right.Hand], _right.Fingers, finger) is Vector3 rightTip)
+                {
+                    float half = Vector3.Dot(rightTip - leftTip, across) * 0.5f;
+                    BendToMeet(_left, finger, body, leftWrist, leftTip, across, half);
+                    BendToMeet(_right, finger, body, rightWrist, rightTip, across, -half);
+                }
+            }
+        }
+
+        private void BendToMeet(HandSide side, Finger finger, BodyTarget body, Vector3 wrist, Vector3 tip, Vector3 across, float by)
+        {
+            const float probe = 5f;
+            float bend = side.Fingers.Bend(finger, 1);
+            side.Fingers.SetBend(finger, 1, bend + probe);
+            float perDegree = FingerRetargeting.Tip(_shape, side.Rest, side.Side, wrist, body[side.Side.Hand], side.Fingers, finger) is Vector3 moved
+                ? Vector3.Dot(moved - tip, across) / probe
+                : 0f;
+            side.Fingers.SetBend(finger, 1, Mathf.Clamp(bend + (FingerRetargeting.MeetBend(by, perDegree, _palm) * _tipsMeet), 0f, FingerRetargeting.MaxMiddleBend));
+        }
+
         // Touching hands point their thumbs where the person's are from the index fingertips, and thumbs
         // that meet show them meeting (7.5), from where the arms put the hands.
         private void MeetThumbs(TrackingFrame frame, BodyTarget body)
@@ -255,6 +293,19 @@ namespace VirtualVessel.Avatar
                 && HandRetargeting.WristAt(_shape, body, ArmSide.Right) is Vector3 rightWrist)
             {
                 (leftTarget, rightTarget) = FingerRetargeting.TargetsMeeting(leftTarget, rightTarget, meet / touching);
+                if (FingerRetargeting.Tip(_shape, _left.Rest, ArmSide.Left, leftWrist, body[ArmSide.Left.Hand], leftFingers, Finger.Thumb) is Vector3 leftTip
+                    && FingerRetargeting.Tip(_shape, _right.Rest, ArmSide.Right, rightWrist, body[ArmSide.Right.Hand], rightFingers, Finger.Thumb) is Vector3 rightTip
+                    && FingerRetargeting.Tip(_shape, _left.Rest, ArmSide.Left, leftWrist, body[ArmSide.Left.Hand], leftFingers, Finger.Index) is Vector3 leftIndex
+                    && FingerRetargeting.Tip(_shape, _right.Rest, ArmSide.Right, rightWrist, body[ArmSide.Right.Hand], rightFingers, Finger.Index) is Vector3 rightIndex)
+                {
+                    // From the bent thumbs' own reach: turning a thumb at its base leaves the tip as far from it. Only
+                    // as far as the other fingertips meet too, as in a heart: other touching hands keep their thumbs.
+                    Vector3 reached = FingerRetargeting.ThumbsReach(leftBase, Vector3.Distance(leftBase, leftTip), rightBase, Vector3.Distance(rightBase, rightTip), (leftTarget + rightTarget) * 0.5f, (leftIndex + rightIndex) * 0.5f);
+                    float share = _tipsMeet * Mathf.Clamp01(meet / touching);
+                    leftTarget = Vector3.Lerp(leftTarget, reached, share);
+                    rightTarget = Vector3.Lerp(rightTarget, reached, share);
+                }
+
                 left = FingerRetargeting.ThumbToward(_shape, _left.Rest, ArmSide.Left, leftWrist, body[ArmSide.Left.Hand], leftFingers, leftFingers.ThumbDirection, leftTarget, touching * follow);
                 right = FingerRetargeting.ThumbToward(_shape, _right.Rest, ArmSide.Right, rightWrist, body[ArmSide.Right.Hand], rightFingers, rightFingers.ThumbDirection, rightTarget, touching * follow);
             }

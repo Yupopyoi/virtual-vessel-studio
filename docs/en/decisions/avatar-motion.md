@@ -373,3 +373,20 @@ At the last step of the upper body, an arm bone (upper arm, forearm, hand) turns
 - Cost: in hearts the hands' movement from frame to frame grew by up to 11%, and large single-frame steps from 69 to 74 and 64 to 67 on the user's avatar. Touching hands that make no heart change too, by 0.15–0.32 palms at the median; they looked natural in the images checked.
 - Tried and dropped: choosing between the two places where the thumb's reach crosses the line, which made the thumb jump (64 large steps became 102), and letting the target come 40% nearer, which narrowed the heart of the avatar with small hands by 14%.
 - Not measured: a live camera, and the 2D mode.
+
+## 7.5, 7.10 The Tips That Meet in a Heart (2027-01-01)
+
+- With the inside open, the user saw the thumbs cross and the other fingers sometimes not reach each other.
+- Why:
+  - each thumb was sent to where it ends on its own hand's line, and then both to the middle, which neither length fits: on the user's avatar the tips were 0.29 palms apart at the median of "ハート_親指" and crossed by 0.15 on "ハート２", more than before the step above (0.05 and 0.06);
+  - the hands meet at the middle of the index and middle fingertips, so the middle fingers met while the index fingers, nearest the viewer, stayed 0.08–0.12 palms apart;
+  - beside the face the tracked fingertips were over a palm apart, so the hands were not brought together: 217 of the 1,659 frames of touching hands on "ハート２", and in 214 of them the image had the tips near.
+- Change: the thumbs meet at the place nearest to the middle that both reach, on the side away from the index fingertips (`ThumbsReach`), as far as the other fingertips meet too; each pair of fingertips is met by bending the fingers up to 20° (`MeetBend`); and the fingertips meet where the image has them together (`TipsMeet`).
+- Result, on the same 13 avatars and three recordings at the user's smoothing level (5), in 3D and 2D, against the version before both steps:
+  - on the user's avatar the thumbs meet at the median of both recordings, and the inside is 0.47 on "ハート２" (0.29 before, the person's 0.44) and 0.41 on "ハート_親指" (0.34, the person's 0.51);
+  - on "ハート２" the inside widened on 11 of the 12 avatars that could be measured. On the avatar with small hands it narrowed (0.39 to 0.35, and 0.47 to 0.41), as its short thumbs reach for each other;
+  - on "ハート_親指" the thumbs of several avatars stay 0.2–0.3 palms apart, the hands being too far apart for them, and the inside of five others narrowed by 1–10%;
+  - with the hands apart, as before: the recording of arm motion is identical on all 13, and the heart recordings differ by at most 0.002 palms.
+- Cost: large single-frame steps on the user's avatar from 61 to 68 and 61 to 66, some where the tracked thumb itself jumps.
+- Tried and dropped: joining the thumbs whether or not the other fingertips meet, which moved a thumb 1.8 palms in one frame as a heart formed.
+- The user also reported waving as worse. In that recording the camera gave about 5 images a second instead of 30, and the replayed arms are the same before and after the rebase and the first step, so nothing was changed for it here.

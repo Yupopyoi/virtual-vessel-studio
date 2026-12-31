@@ -530,6 +530,79 @@ namespace VirtualVessel.Avatar.Tests
         }
 
         [Test]
+        public void TipsMeet_WhereTheImageHasThemTogether_ThoughTheTrackedPositionsDoNot()
+        {
+            HandPose left = Hand(bends: 30f, middleBends: 20f, endBends: 10f, spread: 0f, thumbOpen: 30f, thumbBends: 10f);
+            HandPose right = Mirrored(Hand(bends: 30f, middleBends: 20f, endBends: 10f, spread: 0f, thumbOpen: 30f, thumbBends: 10f));
+            float palm = Vector3.Distance(left[HandJoint.Wrist], left[HandJoint.MiddleMcp]);
+            right[HandJoint.IndexTip] = left[HandJoint.IndexTip] + new Vector3(1.1f * palm, 0f, 0f);
+            right[HandJoint.MiddleTip] = left[HandJoint.MiddleTip] + new Vector3(1.1f * palm, 0f, 0f);
+            float touching = HandPose.Touching(left, right);
+            Assert.That(touching, Is.GreaterThan(0f), "The hands touch.");
+
+            // The palms are 0.1 of the image's height long.
+            void Tips(float palmsApart)
+            {
+                foreach (HandPose hand in new[] { left, right })
+                {
+                    float x = hand == left ? 0f : palmsApart * 0.1f;
+                    SeenAt(hand, HandJoint.Wrist, x, 0.6f);
+                    SeenAt(hand, HandJoint.MiddleMcp, x, 0.5f);
+                    SeenAt(hand, HandJoint.IndexTip, x, 0.4f);
+                    SeenAt(hand, HandJoint.MiddleTip, x * 3f, 0.4f);
+                }
+            }
+
+            Tips(0.2f);
+            Assert.That(FingerRetargeting.TipsMeet(left, right), Is.EqualTo(touching).Within(1e-5f), "Together in the image.");
+            Tips(0.45f);
+            Assert.That(FingerRetargeting.TipsMeet(left, right), Is.EqualTo(touching * 0.5f).Within(1e-3f), "Eased between.");
+            Tips(0.7f);
+            Assert.That(FingerRetargeting.TipsMeet(left, right), Is.EqualTo(0f), "Apart in the image too.");
+        }
+
+        [Test]
+        public void ThumbsReach_IsWhereBothThumbsEnd_AwayFromTheIndexTips_AndNeverJumps()
+        {
+            var left = new Vector3(-0.03f, 1f, 0.2f);
+            var right = new Vector3(0.03f, 1f, 0.2f);
+            var index = new Vector3(0f, 1.05f, 0.2f);
+            Vector3 below = FingerRetargeting.ThumbsReach(left, 0.05f, right, 0.05f, new Vector3(0.01f, 0.98f, 0.2f), index);
+            Assert.That(Vector3.Distance(below, new Vector3(0f, 0.96f, 0.2f)), Is.LessThan(1e-4f), "Down to where thumbs of 5 cm from bases 6 cm apart meet.");
+
+            Vector3 uneven = FingerRetargeting.ThumbsReach(left, 0.04f, right, 0.05f, new Vector3(0f, 0.98f, 0.2f), index);
+            Assert.That(Vector3.Distance(uneven, left), Is.EqualTo(0.04f).Within(1e-4f), "Each thumb ends there, though one is shorter.");
+            Assert.That(Vector3.Distance(uneven, right), Is.EqualTo(0.05f).Within(1e-4f));
+
+            Vector3 far = FingerRetargeting.ThumbsReach(left, 0.02f, right, 0.02f, new Vector3(0f, 0.98f, 0.2f), index);
+            Assert.That(far.y, Is.EqualTo(1f).Within(1e-4f), "Out of reach: between the bases, for both to point at.");
+
+            Vector3 level = FingerRetargeting.ThumbsReach(left, 0.05f, right, 0.05f, new Vector3(0f, 1f, 0.2f), index);
+            Assert.That(level.y, Is.EqualTo(0.96f).Within(1e-4f), "On the line between the bases: away from the index tips.");
+            Vector3 above = FingerRetargeting.ThumbsReach(left, 0.05f, right, 0.05f, new Vector3(0f, 1.04f, 0.2f), index);
+            Assert.That(above.y, Is.EqualTo(1.04f).Within(1e-4f), "Thumbs held up stay up.");
+
+            Vector3 last = below;
+            for (float y = 0.96f; y <= 1.05f; y += 0.0005f)
+            {
+                Vector3 at = FingerRetargeting.ThumbsReach(left, 0.05f, right, 0.05f, new Vector3(0f, y, 0.2f), index);
+                Assert.That(Vector3.Distance(at, last), Is.LessThan(0.005f), $"No jump at {y}.");
+                last = at;
+            }
+        }
+
+        [Test]
+        public void MeetBend_MovesTheTipAsAsked_WithinItsLimit_AndNotWhereBendingDoesNotMoveIt()
+        {
+            const float palm = 0.08f;
+            Assert.That(FingerRetargeting.MeetBend(0.003f, 0.001f, palm), Is.EqualTo(3f).Within(0.2f));
+            Assert.That(FingerRetargeting.MeetBend(0.003f, -0.001f, palm), Is.EqualTo(-3f).Within(0.2f), "The other way where bending moves it back.");
+            Assert.That(FingerRetargeting.MeetBend(1f, 0.001f, palm), Is.EqualTo(FingerRetargeting.MostMeetBend).Within(1e-3f));
+            Assert.That(FingerRetargeting.MeetBend(0.003f, 0f, palm), Is.EqualTo(0f));
+            Assert.That(Mathf.Abs(FingerRetargeting.MeetBend(0.003f, 0.00001f, palm)), Is.LessThan(2f), "Hardly moving it: hardly bent.");
+        }
+
+        [Test]
         public void AFingersTip_IsPastItsLastJoint_OnTheBonesAsTheyAreTurned()
         {
             AvatarBodyShape shape = FingerShape();
