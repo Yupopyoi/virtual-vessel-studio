@@ -2,6 +2,7 @@ using System;
 using System.Collections;
 using System.Collections.Generic;
 using System.IO;
+using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
 using NUnit.Framework;
@@ -124,12 +125,12 @@ namespace VirtualVessel.UI.Tests
         }
 
         [UnityTest]
-        public IEnumerator AnAddedScene_BringsItsSettingsIntoView()
+        public IEnumerator AnAddedScene_OpensItsSettings_InView()
         {
             Resize(1536, 900);
             yield return null;
             yield return null;
-            Assert.That(Editor.Scenes.NameInput.worldBound.yMin, Is.GreaterThan(900f), "Under the other Cards.");
+            Assert.That(Editor.Scenes.Settings.Expanded, Is.False, "Not in the way of the scene's contents.");
             using (NavigationSubmitEvent submit = NavigationSubmitEvent.GetPooled())
             {
                 submit.target = Editor.Scenes.AddButton;
@@ -137,8 +138,20 @@ namespace VirtualVessel.UI.Tests
             }
 
             yield return new WaitForSeconds(0.2f);
+            Assert.That(Editor.Scenes.Settings.Expanded, Is.True, "A new scene wants a name.");
             Assert.That(Editor.Scenes.NameInput.worldBound.yMax, Is.LessThan(900f));
             Assert.That(Editor.Scenes.NameInput.worldBound.yMin, Is.GreaterThan(0f));
+        }
+
+        [UnityTest]
+        public IEnumerator TheColumn_HasTheSceneFirst_ThenWhatIsOnIt_ThenWhatScenesShare()
+        {
+            Resize(1536, 900);
+            yield return null;
+            yield return null;
+            float[] tops = new VisualElement[] { Editor.Scenes.Buttons, Editor.Scenes.Settings, Editor.Scenes.Contents, Editor.Placement.Layers, Editor.Parts, Editor.Q<BackdropCard>(), Editor.Transitions }.Select(part => part.worldBound.yMin).ToArray();
+            Assert.That(tops, Is.Ordered.Ascending);
+            Assert.That(Editor.Placement.Preview.worldBound.yMin, Is.LessThanOrEqualTo(Editor.Scenes.worldBound.yMin + 1f), "Nothing is over the preview.");
         }
 
         [UnityTest]

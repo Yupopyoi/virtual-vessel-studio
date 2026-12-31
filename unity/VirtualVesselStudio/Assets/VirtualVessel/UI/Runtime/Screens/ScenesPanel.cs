@@ -15,15 +15,15 @@ using VirtualVessel.UI.Shortcuts;
 namespace VirtualVessel.UI.Screens
 {
     /// <summary>
-    /// The scenes over the preview of the stream screen editor (docs/&lt;lang&gt;/ui/screens/stream-screen.md 6): going to
-    /// one and adding one. What is set for the one shown is in a Card of its own (<see cref="Settings"/>) for the column
-    /// beside the preview, which stays large that way; it shows only while there are several.
+    /// The scenes at the top of the stream screen editor's column (docs/&lt;lang&gt;/ui/screens/stream-screen.md 6), as
+    /// everything under them belongs to one: going to one and adding one, a Card with what is set for the one shown
+    /// (<see cref="Settings"/>), and the heading of what is on it. The last two show only while there are several.
     /// </summary>
     public sealed class ScenesPanel : VisualElement
     {
         public const string UssClass = "vv-scenes";
         public const string RowClass = UssClass + "__row";
-        public const string LabelClass = UssClass + "__label";
+        public const string ContentsClass = UssClass + "__contents";
         public const string CardClass = "vv-scenes-card";
         public const string SettingsClass = UssClass + "__settings";
         public const string OrderClass = UssClass + "__order";
@@ -35,6 +35,7 @@ namespace VirtualVessel.UI.Screens
         private readonly IStageScenes _scenes;
         private readonly IStageTransitions _transitions;
         private readonly IGlobalShortcuts _keys;
+        private readonly KeyedText _contents;
         private string _shownId;
         private bool _taken;
 
@@ -46,17 +47,19 @@ namespace VirtualVessel.UI.Screens
             _keys = keys;
             _scenes = scenes ?? throw new ArgumentNullException(nameof(scenes));
             AddToClassList(UssClass);
+            Card card = Ui.Card(SceneStrings.Title);
+            Add(card);
             var row = new VisualElement();
             row.AddToClassList(RowClass);
-            row.Add(Ui.Text(SceneStrings.Title, LabelClass, "vv-text-body"));
+            card.Add(row);
             Buttons = new SceneButtons(scenes);
             row.Add(Buttons);
             AddButton = Ui.Button(SceneStrings.Add).WithTooltip(SceneStrings.AddTip);
             AddButton.clicked += AddScene;
             row.Add(AddButton);
-            Add(row);
 
-            Settings = Ui.Card(SceneStrings.Settings);
+            // Closed until wanted, as it is set once and then in the way of the scene's contents.
+            Settings = new Card(SceneStrings.Settings, collapsible: true) { Expanded = false };
             Settings.AddToClassList(CardClass);
             var settings = new VisualElement();
             settings.AddToClassList(SettingsClass);
@@ -103,6 +106,13 @@ namespace VirtualVessel.UI.Screens
             DeleteButton.clicked += () => _ = DeleteAsync();
             order.Add(DeleteButton);
             settings.Add(order);
+            Add(Settings);
+
+            Contents = new Label();
+            Contents.AddToClassList(ContentsClass);
+            Contents.AddToClassList("vv-text-heading");
+            _contents = new KeyedText(Contents, value => Contents.text = value);
+            Add(Contents);
 
             PanelLifetime.WhileAttached(this, _ =>
             {
@@ -112,11 +122,11 @@ namespace VirtualVessel.UI.Screens
             PanelLifetime.WhileAttached(this, _ => _scenes.Current.Subscribe(_ => Show()));
         }
 
-        /// <summary>A scene was added with the button, and is the one shown.</summary>
-        public event Action SceneAdded;
-
-        /// <summary>What is set for the scene shown; the screen places it.</summary>
+        /// <summary>What is set for the scene shown.</summary>
         public Card Settings { get; }
+
+        /// <summary>The heading over what is on the scene shown, which the screen places under this.</summary>
+        public Label Contents { get; }
 
         public SceneButtons Buttons { get; }
 
@@ -163,7 +173,8 @@ namespace VirtualVessel.UI.Screens
             Report("Adding a scene", added);
             if (added.Ok)
             {
-                SceneAdded?.Invoke();
+                // A new scene wants a name.
+                Settings.Expanded = true;
             }
         }
 
@@ -212,12 +223,16 @@ namespace VirtualVessel.UI.Screens
             int index = scenes.ToList().FindIndex(scene => scene.Id == _scenes.Current.Value);
             AddButton.SetEnabled(scenes.Count < SceneRules.MaxScenes);
             Settings.style.display = scenes.Count > 1 ? DisplayStyle.Flex : DisplayStyle.None;
+            Contents.style.display = Settings.style.display;
             if (index < 0)
             {
                 // Between the list and the current one, which are told one after the other.
                 return;
             }
 
+            string name = scenes[index].Name;
+            _contents.Args = new (string, object)[] { ("name", name) };
+            _contents.Key = name.Length > 0 ? SceneStrings.Contents : SceneStrings.ContentsFirst;
             EarlierButton.SetEnabled(index > 0);
             LaterButton.SetEnabled(index < scenes.Count - 1);
 

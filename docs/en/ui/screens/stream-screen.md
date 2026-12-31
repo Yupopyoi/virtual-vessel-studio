@@ -8,13 +8,15 @@ Arranges everything placed flat on the stream video (the game screen, the sub mo
 
 ```text
 ┌ Stream screen ─────────────────────────────────┐
-│ Scene [1] [2] [Add a scene]                    │
-│ ┌ Stream preview (16:9) ──────┐ ┌ Stacking ──┐ │
-│ │  └ placement editing        │ │ Layer List │ │
-│ └─────────────────────────────┘ └────────────┘ │
-│ fps, format        [Undo] [Redo] ┌ Parts ───┐ │
-│ How to operate it               │ add, set   │ │
-│                                 └────────────┘ │
+│ ┌ Stream preview (16:9) ──────┐ ┌ Scene ─────┐ │
+│ │  └ placement editing        │ │ [1] [2]    │ │
+│ │                             │ │ [Add]      │ │
+│ │                             │ └────────────┘ │
+│ │                             │ ▸ Scene settings
+│ └─────────────────────────────┘ What is on "…" │
+│ fps, format        [Undo] [Redo] Stacking      │
+│ How to operate it                Parts, backdrop
+│                                  Transitions   │
 └────────────────────────────────────────────────┘
 ```
 
@@ -23,14 +25,16 @@ Arranges everything placed flat on the stream video (the game screen, the sub mo
 | Stream preview | Preview (`components.md` 3.17) and Media Frame (3.19) | 16:9, as wide as the left column. Operated like the live screen's placement editing (UI foundation detailed design 9) |
 | Undo, Redo | Two Buttons (3.1) | Under the preview, at the right end of the line with its numbers. Disabled when there is nothing to take back. The Tooltip shows that `Ctrl+Z` and `Ctrl+Y` do the same |
 | How to operate it | Text | The same as on the live screen (`live.hint`) |
-| Stacking order | Layer List (3.20) in a Card | In the right column. The eye Button shows or hides. Only here, not on the live screen |
+| Scene | Card. `ScenesPanel` | At the top of the right column. Chooses and adds scenes (chapter 6). It comes first because the stacking order, parts, and backdrop under it are the current scene's (the user's request, 2026-12-31) |
+| Scene settings | Collapsible Card. `ScenesPanel.Settings` | In the right column, under the scenes. Normally closed. Only with two or more scenes (chapter 6) |
+| What is on "(scene name)" | Heading | In the right column. Says that everything from here to the backdrop is the current scene's. Only with two or more scenes |
+| Stacking order | Layer List (3.20) in a Card | In the right column, under the heading. The eye Button shows or hides. Only here, not on the live screen |
 | Stream parts | Card. `StreamPartsCard` | In the right column, under the stacking order. Adds parts and sets the selected one (chapter 4) |
 | Backdrop | Card. `BackdropCard` (`setup.md` chapter 20) | In the right column, under the stream parts. Changes the backdrop while looking at the stream (the user's request, 2026-12-30) |
-| Scene settings | Card. `ScenesPanel.Settings` | In the right column, under the backdrop. Only with two or more scenes (chapter 6) |
-| Transitions | Card. `TransitionsCard` | In the right column, under the scene settings. Registers and adjusts the pictures and videos shown while scenes change (chapter 7) |
+| Transitions | Card. `TransitionsCard` | Last in the right column. What is registered can be used by every scene, so the name says "(for all scenes)". Registers and adjusts the pictures and videos shown while scenes change (chapter 7) |
 
 - The content is at most 1520px wide. The right column is 320px wide. When the whole is narrower than 880px, the right column goes under the preview and both take the whole width.
-- The preview is as large as it can be (the user's request, 2026-12-31): over it are only the scene Buttons, and under it one line of numbers and Buttons and how to operate it. All other settings are in the right column.
+- The preview is as large as it can be (the user's request, 2026-12-31): nothing is over it, and under it are only one line of numbers and Buttons and how to operate it. All other settings are in the right column.
 - The screen as a whole does not scroll; only the right column does, so that settings can be changed while looking at the stream (the user's request, 2026-12-30). In a low window the preview shrinks to fit. With the column under the preview, the whole screen scrolls.
 - Without the stream video, or with neither anything to place nor the stream parts, only the line `stream.editor.unavailable` shows.
 
@@ -184,7 +188,7 @@ Scenes:
 
 ## 6. Scenes
 
-Arrangements of the stream screen to switch between (system design 11.18, Stage detailed design 7.7). The scene Buttons and "Add a scene" are over the preview (`ScenesPanel`). The rest is in the Card "Scene settings" in the right column, for the current scene.
+Arrangements of the stream screen to switch between (system design 11.18, Stage detailed design 7.7). The scene Buttons and "Add a scene" are in the Card "Scene" at the top of the right column (`ScenesPanel`). The rest is in the Card "Scene settings" under it, for the current scene.
 
 | Part | Component | Content |
 |---|---|---|
@@ -197,7 +201,7 @@ Arrangements of the stream screen to switch between (system design 11.18, Stage 
 | Use for all scenes | Button (3.1) | Gives every scene the transition of the current one. Disabled when they already have it |
 | Delete scene | Button (3.1) | Deletes the current scene after a confirmation and goes to the one next to it |
 
-- "Scene settings" shows only with two or more scenes. Pressing "Add a scene" scrolls the right column to where this Card is in view.
+- "Scene settings" shows only with two or more scenes. It is normally closed; pressing "Add a scene" opens it, so that the scene can be named.
 - Changes to the placement, the parts shown, and the backdrop go into the current scene only. A part's name, colors, and so on are its registration's, so they change in every scene.
 - Going to another scene clears the placement's undo steps.
 - The live screen has the scene Buttons too, only with two or more scenes (`live.md` 2).
@@ -220,7 +224,7 @@ Registers and adjusts the pictures and videos that cover the stream while scenes
 
 | Key | 日本語 | English |
 |---|---|---|
-| `transitions.title` | 切り替えの演出 | Transitions |
+| `transitions.title` | 切り替えの演出（全シーン共通） | Transitions (for all scenes) |
 | `transitions.none` | なし（すぐ切り替え） | None (change at once) |
 | `transitions.fade` | フェード | Fade |
 | `transitions.register` | 画像・動画を登録 | Register a picture or video |

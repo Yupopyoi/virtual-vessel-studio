@@ -195,24 +195,20 @@
     width: auto;
 }
 
-/* The scenes (stream-screen.md 6): a button each. */
+/* The scenes (stream-screen.md 6): a button each, over what belongs to the one shown. */
 .vv-scenes {
-    margin-bottom: var(--vv-space-s);
-}
-
-.vv-scenes__row {
-    flex-direction: row;
-    align-items: flex-start;
+    margin-bottom: var(--vv-space-m);
 }
 
 .vv-scenes__row > .vv-button {
-    margin-bottom: var(--vv-space-xs);
+    align-self: flex-start;
+    margin-top: var(--vv-space-s);
 }
 
-.vv-scenes__label {
-    flex-shrink: 0;
-    margin: 8px var(--vv-space-m) 0 0;
-    color: var(--vv-color-text-2);
+.vv-scenes__contents {
+    margin-top: var(--vv-space-l);
+    white-space: normal;
+    color: var(--vv-color-text);
 }
 
 .vv-scene-buttons {

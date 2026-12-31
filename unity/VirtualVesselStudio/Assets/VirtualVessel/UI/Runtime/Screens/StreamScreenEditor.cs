@@ -48,12 +48,6 @@ namespace VirtualVessel.UI.Screens
             Placement = new StreamPlacement(services.StreamPreview, services.FrameSources, services.StreamParts, services.Scenes);
             var main = new VisualElement();
             main.AddToClassList(MainClass);
-            if (services.Scenes != null)
-            {
-                Scenes = new ScenesPanel(services.Scenes, services.Transitions, services.Shortcuts);
-                main.Add(Scenes);
-            }
-
             main.Add(Placement.Preview);
 
             // One line, so that the preview gets the height.
@@ -70,6 +64,14 @@ namespace VirtualVessel.UI.Screens
             side.AddToClassList(SideClass);
             side.contentContainer.AddToClassList(SideContentClass);
             ScreenHost.FloatScroller(side);
+
+            // The scene first: the stacking order, the parts, and the backdrop under it are the scene's (the user's request, 2026-12-31).
+            if (services.Scenes != null)
+            {
+                Scenes = new ScenesPanel(services.Scenes, services.Transitions, services.Shortcuts);
+                side.Add(Scenes);
+            }
+
             Card layers = Ui.Card(LiveStrings.Layers);
             layers.Add(Placement.Layers);
             side.Add(layers);
@@ -88,15 +90,7 @@ namespace VirtualVessel.UI.Screens
                 side.Add(new BackdropCard(services.Backdrop, services.FileDialog));
             }
 
-            // Over the transitions, one of which is chosen here.
-            if (Scenes != null)
-            {
-                side.Add(Scenes.Settings);
-
-                // Laid out only from the next frame on.
-                Scenes.SceneAdded += () => side.schedule.Execute(() => side.ScrollTo(Scenes.Settings));
-            }
-
+            // Last, as every scene shares them.
             if (services.Transitions != null)
             {
                 Transitions = new TransitionsCard(services.Transitions, services.FileDialog);
@@ -116,7 +110,7 @@ namespace VirtualVessel.UI.Screens
         /// <summary>The placement editor; null when there is nothing to edit.</summary>
         public StreamPlacement Placement { get; }
 
-        /// <summary>The scenes over the preview; null without them.</summary>
+        /// <summary>The scenes at the top of the column; null without them.</summary>
         public ScenesPanel Scenes { get; }
 
         /// <summary>The Card of the clock, elapsed time, telops, and pictures; null without them.</summary>
