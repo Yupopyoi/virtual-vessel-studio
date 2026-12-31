@@ -24,7 +24,7 @@ namespace VirtualVessel.Stage
         private readonly ObservableValue<string> _name;
         private StreamPart _part;
         private FrameLayout? _previewed;
-        private DateTime _local;
+        private DateTimeOffset _now;
         private StreamLiveState _live;
 
         /// <param name="quad">The part's own quad, disposed with it, as is <paramref name="look"/>.</param>
@@ -93,11 +93,11 @@ namespace VirtualVessel.Stage
 
         /// <summary>Draws the part again if it would look different from its last drawing.</summary>
         /// <returns>False when it could not be drawn.</returns>
-        public bool Refresh(DateTime local, StreamLiveState live)
+        public bool Refresh(DateTimeOffset now, StreamLiveState live)
         {
-            _local = local;
+            _now = now;
             _live = live;
-            return _look.Refresh(_part, _previewed ?? _layout.Value, local, live);
+            return _look.Refresh(_part, _previewed ?? _layout.Value, now, live);
         }
 
         /// <summary>Once a frame: finishes a drawing under way, and moves what moves by itself.</summary>
@@ -108,7 +108,7 @@ namespace VirtualVessel.Stage
             {
                 // Laid out in the shape it is dragged to, one drawing after another: a stretched one would make its text
                 // look wider, which it will not be.
-                _look.Refresh(_part, previewed, _local, _live);
+                _look.Refresh(_part, previewed, _now, _live);
                 if (previewed == _layout.Value)
                 {
                     _previewed = null;

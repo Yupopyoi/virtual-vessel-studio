@@ -59,6 +59,7 @@
 | 文字の出し方 | Dropdown（3.6） | テロップのみ。「複数行ですべて表示」と「1行で流す」（配信用の部品詳細設計3.5） |
 | 流れる速さ | Slider（3.8） | 1行で流すときだけ出す。20〜400 px/s、10刻み |
 | デザイン | Dropdown（3.6） | その種類のデザインだけを並べる。画像にはない |
+| 表示する時刻 | Dropdown（3.6） | 時計のみ。このPCの時刻（最初の設定）、日本標準時、世界標準時 |
 | 曜日の書き方 | Dropdown（3.6） | 時計のみ。追加したときの値は、アプリの言語に合わせる |
 | 色 | 4.1 | 画像にはない |
 | 配信画面から外す | Button（3.1）、Delete | 確認せずに外す。登録は残り、一覧から同じ場所に戻せる。配置の「元に戻す」の記録は消える |
@@ -143,6 +144,10 @@
 | `stream.parts.text-mode.lines` | 複数行ですべて表示 | All of it, on several lines |
 | `stream.parts.text-mode.flow` | 1行で流す | Flowing on one line |
 | `stream.parts.flow-speed` | 流れる速さ | Flow speed |
+| `stream.parts.zone` | 表示する時刻 | Time shown |
+| `stream.parts.zone.pc` | このPCの時刻 | This PC's time |
+| `stream.parts.zone.jst` | 日本標準時（JST） | Japan (JST) |
+| `stream.parts.zone.utc` | 世界標準時（UTC） | Universal time (UTC) |
 | `stream.parts.weekday` | 曜日の書き方 | Day of the week |
 | `stream.parts.weekday.ja` | 日本語（木） | Japanese (木) |
 | `stream.parts.weekday.en` | 英語（Thu） | English (Thu) |

@@ -59,6 +59,7 @@ A clock, the elapsed time, telops, and pictures laid over the stream (system des
 | How the text shows | Dropdown (3.6) | Telops only: "All of it, on several lines" or "Flowing on one line" (stream parts detailed design 3.5) |
 | Flow speed | Slider (3.8) | Only while the text flows. 20–400 px/s in steps of 10 |
 | Design | Dropdown (3.6) | Only the designs of the part's kind. Not for pictures |
+| Time shown | Dropdown (3.6) | Clock only. This PC's time (the first setting), Japan's, or universal time |
 | Day of the week | Dropdown (3.6) | Clock only. A new clock follows the application's language |
 | Color | Chapter 4.1 | Not for pictures |
 | Take off the stream screen | Button (3.1), Delete | Without asking: the part stays registered and comes back from the list to the same place. The placement's undo steps are cleared |
@@ -143,6 +144,10 @@ Stream parts (drafts, waiting for proofreading):
 | `stream.parts.text-mode.lines` | 複数行ですべて表示 | All of it, on several lines |
 | `stream.parts.text-mode.flow` | 1行で流す | Flowing on one line |
 | `stream.parts.flow-speed` | 流れる速さ | Flow speed |
+| `stream.parts.zone` | 表示する時刻 | Time shown |
+| `stream.parts.zone.pc` | このPCの時刻 | This PC's time |
+| `stream.parts.zone.jst` | 日本標準時（JST） | Japan (JST) |
+| `stream.parts.zone.utc` | 世界標準時（UTC） | Universal time (UTC) |
 | `stream.parts.weekday` | 曜日の書き方 | Day of the week |
 | `stream.parts.weekday.ja` | 日本語（木） | Japanese (木) |
 | `stream.parts.weekday.en` | 英語（Thu） | English (Thu) |

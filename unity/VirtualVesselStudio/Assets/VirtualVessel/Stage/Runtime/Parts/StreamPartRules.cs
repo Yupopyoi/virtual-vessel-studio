@@ -48,6 +48,28 @@ namespace VirtualVessel.Stage
             };
         }
 
+        /// <summary>A clock's time zone as it is saved and chosen.</summary>
+        public static string ZoneId(PartClockZone zone)
+        {
+            return zone switch
+            {
+                PartClockZone.Japan => "jst",
+                PartClockZone.Utc => "utc",
+                _ => "pc",
+            };
+        }
+
+        /// <summary>The time zone of an id; the PC's for none and for one this version does not know.</summary>
+        public static PartClockZone ZoneOf(string id)
+        {
+            return id switch
+            {
+                "jst" => PartClockZone.Japan,
+                "utc" => PartClockZone.Utc,
+                _ => PartClockZone.Pc,
+            };
+        }
+
         /// <summary>The kind of an id; null for one this version does not know.</summary>
         public static StreamPartKind? KindOf(string id)
         {
@@ -71,6 +93,7 @@ namespace VirtualVessel.Stage
             }
 
             return Normalized(new StreamPart(saved.Id, kind.Value, saved.DesignId, saved.Name, saved.Text, saved.Weekday == "en" ? PartWeekday.English : PartWeekday.Japanese)
+                .WithZone(ZoneOf(saved.TimeZone))
                 .WithTextMode(saved.TextMode == "flow" ? PartTextMode.Flow : PartTextMode.Lines)
                 .WithFlowSpeed(saved.FlowSpeed ?? DefaultFlowSpeed)
                 .WithColors(new PartColors(saved.BackgroundColor, saved.BackgroundOpacity, saved.TextColor, saved.AccentColor))
@@ -105,6 +128,7 @@ namespace VirtualVessel.Stage
             entry.DesignId = part.DesignId;
             entry.Text = part.Text;
             entry.Weekday = part.Weekday == PartWeekday.English ? "en" : "ja";
+            entry.TimeZone = ZoneId(part.Zone);
             entry.TextMode = part.TextMode == PartTextMode.Flow ? "flow" : "lines";
             entry.FlowSpeed = part.FlowSpeed;
             entry.BackgroundColor = part.Colors.Background;

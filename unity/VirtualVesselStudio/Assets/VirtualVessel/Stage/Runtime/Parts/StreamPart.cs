@@ -5,7 +5,7 @@ namespace VirtualVessel.Stage
     /// <summary>What a stream part shows (stream parts detailed design 3.1).</summary>
     public enum StreamPartKind
     {
-        /// <summary>The PC's time and date.</summary>
+        /// <summary>The time and date, in the PC's time zone or another (<see cref="PartClockZone"/>).</summary>
         Clock,
 
         /// <summary>How long the stream has been live.</summary>
@@ -23,6 +23,17 @@ namespace VirtualVessel.Stage
     {
         Japanese,
         English,
+    }
+
+    /// <summary>Whose time a clock shows; the stream's viewers may be elsewhere than the PC.</summary>
+    public enum PartClockZone
+    {
+        /// <summary>The time zone the PC is set to.</summary>
+        Pc,
+
+        Japan,
+
+        Utc,
     }
 
     /// <summary>How a telop shows a text longer than its box.</summary>
@@ -64,6 +75,9 @@ namespace VirtualVessel.Stage
 
         public PartWeekday Weekday { get; private set; }
 
+        /// <summary>For clocks.</summary>
+        public PartClockZone Zone { get; private set; }
+
         /// <summary>For telops.</summary>
         public PartTextMode TextMode { get; private set; }
 
@@ -89,6 +103,8 @@ namespace VirtualVessel.Stage
 
         public StreamPart WithWeekday(PartWeekday weekday) => With(part => part.Weekday = weekday);
 
+        public StreamPart WithZone(PartClockZone zone) => With(part => part.Zone = zone);
+
         public StreamPart WithTextMode(PartTextMode mode) => With(part => part.TextMode = mode);
 
         public StreamPart WithFlowSpeed(int speed) => With(part => part.FlowSpeed = Math.Max(StreamPartRules.MinFlowSpeed, Math.Min(StreamPartRules.MaxFlowSpeed, speed)));
@@ -101,7 +117,7 @@ namespace VirtualVessel.Stage
 
         public bool Equals(StreamPart other)
         {
-            return other != null && Id == other.Id && Kind == other.Kind && DesignId == other.DesignId && Name == other.Name && Text == other.Text && Weekday == other.Weekday && TextMode == other.TextMode && FlowSpeed == other.FlowSpeed && Colors.Equals(other.Colors) && Picture == other.Picture && SavedId == other.SavedId;
+            return other != null && Id == other.Id && Kind == other.Kind && DesignId == other.DesignId && Name == other.Name && Text == other.Text && Weekday == other.Weekday && Zone == other.Zone && TextMode == other.TextMode && FlowSpeed == other.FlowSpeed && Colors.Equals(other.Colors) && Picture == other.Picture && SavedId == other.SavedId;
         }
 
         public override bool Equals(object obj)
@@ -111,7 +127,7 @@ namespace VirtualVessel.Stage
 
         public override int GetHashCode()
         {
-            return HashCode.Combine(Id, Kind, DesignId, Name, Text, (Weekday, TextMode, FlowSpeed), Colors, (Picture, SavedId));
+            return HashCode.Combine(Id, Kind, DesignId, Name, Text, (Weekday, Zone, TextMode, FlowSpeed), Colors, (Picture, SavedId));
         }
 
         // Changes the copy only, before anyone else has it.

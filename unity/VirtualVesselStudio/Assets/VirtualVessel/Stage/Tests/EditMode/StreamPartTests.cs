@@ -26,6 +26,26 @@ namespace VirtualVessel.Stage.Tests
             Assert.That(PartContent.Fill("{time}:{seconds} {date} ({weekday})", values), Is.EqualTo("9:05:07 12/31 (木)"));
         }
 
+        [TestCase(PartClockZone.Japan, "3:30 1/1")]
+        [TestCase(PartClockZone.Utc, "18:30 12/31")]
+        public void AClock_ShowsTheTimeOfItsZone_WhereverThePcIs(PartClockZone zone, string expected)
+        {
+            StreamPart clock = new StreamPart("part-1", StreamPartKind.Clock).WithZone(zone);
+            foreach (int hours in new[] { 0, 9, -8 })
+            {
+                DateTimeOffset now = new DateTimeOffset(2026, 12, 31, 18, 30, 0, TimeSpan.Zero).ToOffset(TimeSpan.FromHours(hours));
+                Assert.That(PartContent.Fill("{time} {date}", PartContent.Values(clock, now, TimeSpan.Zero)), Is.EqualTo(expected));
+            }
+        }
+
+        [Test]
+        public void AClocksZone_ComesBackFromItsForm_AndIsThePcsWithoutOne([Values] PartClockZone zone)
+        {
+            StreamPart clock = new StreamPart("part-1", StreamPartKind.Clock).WithZone(zone);
+            Assert.That(StreamPartRules.ToParts(StreamPartRules.With(new StreamPartsSettings(), clock)).Single().Zone, Is.EqualTo(zone));
+            Assert.That(StreamPartRules.ZoneOf(null), Is.EqualTo(PartClockZone.Pc), "A clock of an earlier version.");
+        }
+
         [Test]
         public void EveryWeekday_HasItsName()
         {

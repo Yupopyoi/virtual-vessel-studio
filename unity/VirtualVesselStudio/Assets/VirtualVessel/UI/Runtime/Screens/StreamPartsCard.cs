@@ -36,6 +36,10 @@ namespace VirtualVessel.UI.Screens
         public const string TextModeLines = "stream.parts.text-mode.lines";
         public const string TextModeFlow = "stream.parts.text-mode.flow";
         public const string FlowSpeed = "stream.parts.flow-speed";
+        public const string Zone = "stream.parts.zone";
+        public const string ZonePc = "stream.parts.zone.pc";
+        public const string ZoneJapan = "stream.parts.zone.jst";
+        public const string ZoneUtc = "stream.parts.zone.utc";
         public const string Weekday = "stream.parts.weekday";
         public const string WeekdayJapanese = "stream.parts.weekday.ja";
         public const string WeekdayEnglish = "stream.parts.weekday.en";
@@ -155,6 +159,15 @@ namespace VirtualVessel.UI.Screens
             DesignChoice = Ui.Select(StreamPartsStrings.Design);
             DesignChoice.RegisterValueChangedCallback(evt => Change(part => part.WithDesign(evt.newValue)));
             _settings.Add(DesignChoice);
+            ZoneChoice = Ui.Select(StreamPartsStrings.Zone);
+            ZoneChoice.SetChoices(new[]
+            {
+                SelectChoice.FromKey(StreamPartRules.ZoneId(PartClockZone.Pc), StreamPartsStrings.ZonePc),
+                SelectChoice.FromKey(StreamPartRules.ZoneId(PartClockZone.Japan), StreamPartsStrings.ZoneJapan),
+                SelectChoice.FromKey(StreamPartRules.ZoneId(PartClockZone.Utc), StreamPartsStrings.ZoneUtc),
+            });
+            ZoneChoice.RegisterValueChangedCallback(evt => Change(part => part.WithZone(StreamPartRules.ZoneOf(evt.newValue))));
+            _settings.Add(ZoneChoice);
             WeekdayChoice = Ui.Select(StreamPartsStrings.Weekday);
             WeekdayChoice.SetChoices(new[] { SelectChoice.FromKey(Japanese, StreamPartsStrings.WeekdayJapanese), SelectChoice.FromKey(English, StreamPartsStrings.WeekdayEnglish) });
             WeekdayChoice.RegisterValueChangedCallback(evt => Change(part => part.WithWeekday(evt.newValue == English ? PartWeekday.English : PartWeekday.Japanese)));
@@ -196,6 +209,9 @@ namespace VirtualVessel.UI.Screens
         public ValueSlider FlowSpeed { get; }
 
         public SelectField DesignChoice { get; }
+
+        /// <summary>Whose time a clock shows.</summary>
+        public SelectField ZoneChoice { get; }
 
         public SelectField WeekdayChoice { get; }
 
@@ -393,6 +409,7 @@ namespace VirtualVessel.UI.Screens
             }
 
             DesignChoice.SetValueWithoutNotify(ShownDesign(_parts.Designs, part));
+            ZoneChoice.SetValueWithoutNotify(StreamPartRules.ZoneId(part.Zone));
             WeekdayChoice.SetValueWithoutNotify(part.Weekday == PartWeekday.English ? English : Japanese);
             bool designed = part.Kind != StreamPartKind.Picture;
             Shown(DesignChoice, designed);
@@ -404,6 +421,7 @@ namespace VirtualVessel.UI.Screens
             FlowSpeed.SetValueWithoutNotify(part.FlowSpeed);
             Shown(TextModeChoice, telop);
             Shown(FlowSpeed, telop && part.TextMode == PartTextMode.Flow);
+            Shown(ZoneChoice, part.Kind == StreamPartKind.Clock);
             Shown(WeekdayChoice, part.Kind == StreamPartKind.Clock);
         }
 
