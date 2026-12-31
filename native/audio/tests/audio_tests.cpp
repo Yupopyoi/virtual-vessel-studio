@@ -679,13 +679,13 @@ namespace
     // Where each export starts in the DLL, so a crash's offset can be placed in a function.
     void PrintExports()
     {
-        HMODULE module = GetModuleHandleW(L"VirtualVessel.Audio.Native.dll");
+        HMODULE dll = GetModuleHandleW(L"VirtualVessel.Audio.Native.dll");
         const char* names[] = { "vv_audio_list_inputs", "vv_audio_create", "vv_audio_destroy", "vv_audio_add_source", "vv_audio_remove_source",
             "vv_audio_set_device", "vv_audio_get_source_status", "vv_audio_get_stream_tap", "vv_audio_api_version" };
         for (const char* name : names)
         {
-            FARPROC address = module != nullptr ? GetProcAddress(module, name) : nullptr;
-            std::printf("export %s at +0x%llx\n", name, address != nullptr ? static_cast<unsigned long long>(reinterpret_cast<const char*>(address) - reinterpret_cast<const char*>(module)) : 0ULL);
+            FARPROC address = dll != nullptr ? GetProcAddress(dll, name) : nullptr;
+            std::printf("export %s at +0x%llx\n", name, address != nullptr ? static_cast<unsigned long long>(reinterpret_cast<const char*>(address) - reinterpret_cast<const char*>(dll)) : 0ULL);
         }
     }
 
@@ -806,15 +806,15 @@ namespace
     LONG WINAPI ReportCrash(EXCEPTION_POINTERS* exception)
     {
         void* address = exception->ExceptionRecord->ExceptionAddress;
-        HMODULE module = nullptr;
+        HMODULE dll = nullptr;
         char name[MAX_PATH] = "?";
-        if (GetModuleHandleExA(GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS | GET_MODULE_HANDLE_EX_FLAG_UNCHANGED_REFCOUNT, static_cast<LPCSTR>(address), &module))
+        if (GetModuleHandleExA(GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS | GET_MODULE_HANDLE_EX_FLAG_UNCHANGED_REFCOUNT, static_cast<LPCSTR>(address), &dll))
         {
-            GetModuleFileNameA(module, name, MAX_PATH);
+            GetModuleFileNameA(dll, name, MAX_PATH);
         }
 
         std::printf("CRASH: exception 0x%08lx at %s+0x%llx\n", exception->ExceptionRecord->ExceptionCode, name,
-            static_cast<unsigned long long>(static_cast<const char*>(address) - reinterpret_cast<const char*>(module)));
+            static_cast<unsigned long long>(static_cast<const char*>(address) - reinterpret_cast<const char*>(dll)));
         return EXCEPTION_EXECUTE_HANDLER;
     }
 
