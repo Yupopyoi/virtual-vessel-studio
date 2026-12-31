@@ -154,6 +154,18 @@ namespace VirtualVessel.Avatar.Tests
         }
 
         [Test]
+        public void EachEye_IsFound_HoweverTheModelSpellsItsWink()
+        {
+            // As the PMX reader names ウインク and ウインク右, the spelling of the model that winked with both eyes.
+            string[] shapes = { "blink", "wink0", "winkRight0", "aa" };
+            Assert.That(MmdExpressions.FirstShape(shapes, MmdExpressions.NamesOf(AvatarExpression.BlinkLeft)), Is.EqualTo(1));
+            Assert.That(MmdExpressions.FirstShape(shapes, MmdExpressions.NamesOf(AvatarExpression.BlinkRight)), Is.EqualTo(2));
+            string[] halfWidth = { "wink2", "winkRight1" };
+            Assert.That(MmdExpressions.FirstShape(halfWidth, MmdExpressions.NamesOf(AvatarExpression.BlinkLeft)), Is.EqualTo(0));
+            Assert.That(MmdExpressions.FirstShape(halfWidth, MmdExpressions.NamesOf(AvatarExpression.BlinkRight)), Is.EqualTo(1));
+        }
+
+        [Test]
         public void TheEyes_TurnWithTheHead_AndLookFromIt()
         {
             Quaternion headRest = Quaternion.Euler(5, 0, 0);
@@ -189,6 +201,32 @@ namespace VirtualVessel.Avatar.Tests
             bones[3] = new PMXBone { parentBoneIndex = 0, flags = PMXBone.Flags.Rotatable, constraintTargetIndex = -1 };
             Assert.That(MmdAvatarLoader.BothEyesBone(bones, 2, 3), Is.EqualTo(-1), "Only one eye follows it.");
             Assert.That(MmdAvatarLoader.BothEyesBone(bones, -1, 3), Is.EqualTo(-1), "An eye that is not a PMX bone.");
+        }
+
+        [Test]
+        public void TheBoneForBothEyes_TurnsOnlySoFarThatTheEyesStayInTheirRange()
+        {
+            float small = MmdExpressions.BothEyesTurn(MmdExpressions.LookYawDegrees, MmdExpressions.BothEyesYawDegrees, 0.15f);
+            Assert.That(small, Is.EqualTo(MmdExpressions.BothEyesYawDegrees), "A small share keeps today's turn.");
+
+            float whole = MmdExpressions.BothEyesTurn(MmdExpressions.LookYawDegrees, MmdExpressions.BothEyesYawDegrees, 1f);
+            Assert.That(whole, Is.EqualTo(MmdExpressions.LookYawDegrees), "Eyes that take the whole turn turn as far as eyes alone.");
+
+            float half = MmdExpressions.BothEyesTurn(MmdExpressions.LookPitchDegrees, MmdExpressions.BothEyesPitchDegrees, 0.5f);
+            Assert.That(half * 0.5f, Is.EqualTo(MmdExpressions.LookPitchDegrees).Within(1e-4f));
+
+            Assert.That(MmdExpressions.BothEyesTurn(12f, 50f, 0f), Is.EqualTo(50f), "An unknown share.");
+        }
+
+        [Test]
+        public void TheEyesShare_IsTheMeanOfTheirGrants()
+        {
+            var bones = new[]
+            {
+                new PMXBone { constraintInfluence = 1f },
+                new PMXBone { constraintInfluence = 0.5f },
+            };
+            Assert.That(MmdAvatarLoader.EyesShare(bones, 0, 1), Is.EqualTo(0.75f));
         }
 
         [Test]

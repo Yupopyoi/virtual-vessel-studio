@@ -150,7 +150,7 @@ Case is ignored. When the same morph is on several meshes, it is applied to all 
 - MMD models' eye bones often sit near the middle of the face. Turning them directly by a large angle pushes one eye into the face.
 - So the bone for both eyes (`両目`) is turned. Each eye takes the share of `両目`'s rotation the model sets (inherited rotation). This is how MMD motions move the eyes.
 - `両目` is found by the model's structure, not by name: when both eye bones inherit rotation from the same bone with a share above 0, that bone is it (`BothEyesBone`).
-- At the edge of the gaze range, `両目` turns 50 degrees left/right and 40 degrees up/down. On a model without `両目`, the eye bones are turned directly by 12 and 10 degrees.
+- At the edge of the gaze range, `両目` turns 50 degrees left/right and 40 degrees up/down, but less when the share the eyes take (the mean of both eyes) would turn them past 12 and 10 degrees (`BothEyesTurn`, `EyesShare`): on a model whose share is 1, the eyes looked far to the side at 100% gaze (2026-12-30). On a model without `両目`, the eye bones are turned directly by 12 and 10 degrees.
 - An eye's rotation is the head's rotation with the look on top (`EyeRotation`). `HumanoidRig` rotates in the root's space, so the eyes are set from the head after the body pose is applied (after `rig.Apply()`).
 - Unity MMD Tools' runtime reads the bones' current rotations to compute inheritance. So that the previous frame's result does not accumulate, the eye bones are reset to their rest rotations every frame before being set.
 - The gaze sensitivity (`FaceTuning` gaze, 10%–300%) works as for the other formats.
@@ -256,7 +256,7 @@ If loading fails midway, everything made so far (GameObjects, Meshes, Materials,
 |---|---|---|
 | Zip size limit | 2 GB | Same as a unitypackage. Models with their images (a few hundred MB) fit easily |
 | Total extracted limit | 4 GB | Far above real models, and stops zip bombs |
-| `両目` angle | 50 degrees left/right, 40 up/down | With the shares on the models tried (0.15, 0.07), the eyes move naturally. Bundled motions go up to about 60 degrees |
+| `両目` angle | 50 degrees left/right, 40 up/down (as far as the eyes stay within 12 and 10) | With the shares on the models tried (0.15, 0.07), the eyes move naturally. Bundled motions go up to about 60 degrees. 12 and 10 on a model whose share is 1 |
 | Angle for turning eye bones directly | 12 degrees left/right, 10 up/down | For models without `両目` |
 
 ---
