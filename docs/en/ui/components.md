@@ -131,6 +131,8 @@ For each component, the following states are defined:
 
 - Appears after the mouse rests on a part for about 0.5 seconds and disappears when it leaves. Also appears on keyboard focus. The time and position numbers are defaults and may change (UI foundation detailed design 7.6).
 - Background Surface 3, a 1px border tinted toward Primary, Radius S, Caption-like text. Maximum width 260px.
+- Text of two or more lines is narrowed to the narrowest width that keeps its number of lines, so the lines come out alike (`TextBalance`): Japanese wraps at any character, which left one or two characters alone on the last line (user's remark, 2026-12-30). The width is worked out after the first layout, from the laid-out widths (before it, the box's padding read as 0 and the text was measured 20 px too wide). One with a shortcut key stays as it is.
+- Japanese help of two or more sentences and 40 characters or more breaks after each 。, so each sentence starts on a new line. English is not broken: it wraps between words, and a sentence on its own often left one word alone on its last line.
 - Shown above the part, or below it when there is no room above. Never extends beyond the screen edge.
 - The content is one sentence saying what the action does. A shortcut key, if any, is added to the right.
 - On a disabled part, it says why it cannot be pressed and when it becomes available.

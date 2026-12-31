@@ -94,7 +94,9 @@ namespace VirtualVessel.UI.Controls
             _box = new VisualElement();
             _box.AddToClassList(UssClass + "__box");
             // Choices can be data, such as device names or users' descriptions; never parse them as rich text.
-            _current = QuietText.Of(new Label { enableRichText = false });
+            // Not balanced: the field is as wide as its longest choice, so a choice wraps only when the row is
+            // too narrow for it, and narrowing it then would keep it wrapped (user's remark, 2026-12-30).
+            _current = QuietText.Of(new Label { enableRichText = false }, balanced: false);
             _current.AddToClassList(UssClass + "__current");
             _current.AddToClassList("vv-text-body");
 
