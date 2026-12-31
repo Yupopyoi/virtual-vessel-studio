@@ -25,7 +25,7 @@ Arranges everything placed flat on the stream video (the game screen, the sub mo
 |---|---|---|
 | Stream preview | Preview (`components.md` 3.17) and Media Frame (3.19) | 16:9, as wide as the left column. Operated like the live screen's placement editing (UI foundation detailed design 9) |
 | Undo, Redo | Two Buttons (3.1) | Under the preview, at the right end of the line with its numbers. Disabled when there is nothing to take back. The Tooltip shows that `Ctrl+Z` and `Ctrl+Y` do the same |
-| How to operate it | Text | The same as on the live screen (`live.hint`) |
+| How to operate it | Text | "Drag a video to move it and drag its corners to resize it. Right-click for more." (`live.hint`). Only here, not on the live screen (the user's request, 2026-12-31) |
 | Scene | Card. `ScenesPanel` | At the top of the right column. Chooses and adds scenes (chapter 6). It comes first because the backdrop, parts, and stacking order under it are the current scene's (the user's request, 2026-12-31) |
 | Scene settings | Collapsible Card. `ScenesPanel.Settings` | In the right column, under the scenes. Normally closed. Only with two or more scenes (chapter 6) |
 | What is on "(scene name)" | A divider: an icon, the text, and a line. `SectionDivider` | In the right column. Says that everything from here to the stacking order is the current scene's. Only with two or more scenes |

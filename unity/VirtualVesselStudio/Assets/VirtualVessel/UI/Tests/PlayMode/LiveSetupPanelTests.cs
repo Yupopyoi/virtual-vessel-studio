@@ -662,6 +662,15 @@ namespace VirtualVessel.UI.Tests
         }
 
         [UnityTest]
+        public IEnumerator HowToEdit_IsWrittenOnTheEditor_NotOnTheLiveScreen()
+        {
+            string hint = _root.Localizer.Get(LiveStrings.Hint);
+            _root.Shell.Open("live");
+            yield return null;
+            Assert.That(_root.Content.Q<LiveScreen>().Query<Label>().Where(label => label.text == hint).ToList(), Is.Empty, "The user's request, 2026-12-31.");
+        }
+
+        [UnityTest]
         public IEnumerator Live_ShowsTheArmsAndHandsInView_WhileTrackingRuns()
         {
             _root.Shell.Open("live");

@@ -121,12 +121,6 @@
     margin-right: var(--vv-space-xs);
 }
 
-.vv-live__hint {
-    margin-top: var(--vv-space-s);
-    white-space: normal;
-    color: var(--vv-color-text-2);
-}
-
 /*
  * The stream screen editor (stream-screen.md): the preview with its buttons, and a column beside it. Too narrow for
  * both, the column goes under the preview (StreamScreenEditor.StackedWidth).

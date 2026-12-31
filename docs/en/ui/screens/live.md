@@ -11,7 +11,7 @@ It has the stream preview, starting and stopping a recording, the sound going in
 ```text
 ┌ Live ────────────────────────────────────────┐
 │ ┌ Stream preview (16:9) ─────┐ ┌─┐ [Lock all]  │
-│ │  └ Placement editing       │ │>│ How to edit │
+│ │  └ Placement editing       │ │>│             │
 │ │                            │ │ │ ┌ Scene ───┐ │
 │ │                            │ └─┘ ├ Audio ───┤ │
 │ └────────────────────────────┘     ├ BGM ─────┤ │
@@ -32,7 +32,6 @@ It has the stream preview, starting and stopping a recording, the sound going in
 | Sound going in | Per source an IconButton (3.2), a volume Slider with its name (3.8), and a Level Meter under it (3.5); the volume is the same value as the mixer's row (the user's request, 2026-12-31); `AudioStrip` | The Card "Audio" in the panel; `IAudioService` (Audio). The microphone, the game audio, BGM, sound effects, then the monitor. The game audio shows only while it goes in, or while its device is there but cannot be opened (`AudioStrip.Shows`; the user's request, 2026-12-31). The monitor is what the user hears; muting it changes neither the stream nor recordings. Without an output both are disabled, and the Button's Tooltip says where to choose one (the user's request, 2026-12-31). The mute button toggles, and muted shows its icon crossed out (by shape: a note for BGM, a speaker for sound effects, headphones for the monitor, a microphone for the others). The meter is -60 to 0 dB. Left out without audio |
 | BGM and sound effects | Card. The BGM row: a Select of the tracks (Dropdown 3.6), Play or Stop, a Playing Status Chip (its place kept when nothing plays, so what follows does not move), and the time and length ("0:12 / 0:47", monospaced). The sound effects row: a Button per registered sound effect (each press plays it from its start, overlapping; disabled until loaded) and Stop sound effects. The volumes are only in the sound going in, above (the user's instruction, 2026-12-31). `AudioPlayersPanel` | Under the sound going in. `IBgmPlayer`, `ISoundEffectPlayer`, `IAudioClipLibrary` (Audio; BGM and SE detailed design). Files are registered on the setup screen (`setup.md` chapter 14); without any, a line says so. Another track can be chosen while one plays: the button then reads Switch, and pressing it brings the old track down while the new one comes up (`bgm-se.md` 8.5; 2026-11-23). A track started on the setup screen is shown chosen. At the end of the BGM row is the Toggle "Automatically lower the BGM volume while I talk" (the same name and value as setup screen 14.1; one name everywhere, the user's instruction, 2026-11-23). The buttons carry the user's own names, shown as they are (not read as rich text); a sound effect with shortcut keys has them in its tooltip. The track choice and the buttons are in the order set on the setup screen |
 | In view | Status Chips (3.13), one per arm and hand | A Card in the panel, while tracking runs: which of the person's arms and hands the camera sees, by the person's own sides, as the avatar uses them (`LimbStatusRow`, refreshed every 0.2 s). An arm is seen with its shoulder, elbow, and wrist seen and in the image, or without only the elbow (check); partly without the wrist (warning, "wrist not seen"); otherwise not in view (outline). A hand is seen when the hand tracking finds it. The user asked to see why an arm or a hand rests (2026-10-25) |
-| How to edit | Description (Text 2) | Under Lock all: "Drag a video to move it and drag its corners to resize it. Right-click for more." Not shown while everything is locked (the user's request, 2026-12-31) |
 
 - The screen does not scroll. Under the preview are only a line with the stream and the recording and a line with the numbers; the rest is in the panel at the right (the user's decision, 2026-12-31).
 - A tall tab (Button (3.1), `LiveScreen.PanelTab`) opens and closes the panel; the preview gets smaller by its width. On a screen narrower than 640px it lies over the preview. It is open at first, and kept as `livePanelOpen` in `ui-settings.json`.
@@ -49,7 +48,7 @@ It has the stream preview, starting and stopping a recording, the sound going in
 | No video being captured | The preview shows only the background |
 | Videos being captured | Videos and frames are shown and can be edited |
 | Tracking not running, no tracking, or "Face and torso" for what moves | The arms and hands in view are not shown |
-| Everything locked | The "Unlock" Button, without how to edit |
+| Everything locked | The "Unlock" Button |
 | Streaming | "LIVE" with the elapsed time, the actual bitrate, and "■ End stream"; starting and ending come after a confirmation. While reconnecting, the warning shape and "Reconnecting" |
 | Recording | "● REC" with the elapsed time (redrawn every 0.25 s) and "■ Stop recording"; stopping comes after a Danger confirmation |
 

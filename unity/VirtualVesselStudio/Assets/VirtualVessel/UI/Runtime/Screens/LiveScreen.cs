@@ -45,7 +45,6 @@ namespace VirtualVessel.UI.Screens
         public const string ScenesClass = UssClass + "__scenes";
         public const string SoundClass = UssClass + "__sound";
         public const string LockClass = UssClass + "__lock";
-        public const string HintClass = UssClass + "__hint";
 
         /// <summary>Narrower than this, the open panel lies over the preview, which would get too small to see beside it.</summary>
         public const float NarrowWidth = 640f;
@@ -53,7 +52,6 @@ namespace VirtualVessel.UI.Screens
         private readonly StreamPlacement _placement;
         private readonly Icon _lockIcon;
         private readonly VisualElement _side;
-        private readonly Label _hint;
 
         /// <param name="services">
         /// The stream preview (null shows "no video"), Stage's videos to place (none leaves out placement
@@ -125,11 +123,9 @@ namespace VirtualVessel.UI.Screens
                 main.Add(Record.Notes);
             }
 
-            _hint = Ui.Text(LiveStrings.Hint, HintClass, "vv-text-body");
             if (Canvas.parent != null)
             {
                 side.Add(LockButton);
-                side.Add(_hint);
             }
 
             // Scenes are made on the stream screen editor; one alone leaves nothing to choose.
@@ -208,7 +204,6 @@ namespace VirtualVessel.UI.Screens
                 LockButton.TextKey = value ? LiveStrings.Unlock : LiveStrings.Lock;
                 LockButton.WithTooltip(value ? LiveStrings.UnlockTip : LiveStrings.LockTip);
                 LockButton.Variant = value ? ButtonVariant.Primary : ButtonVariant.Secondary;
-                _hint.style.display = value ? DisplayStyle.None : DisplayStyle.Flex;
             }
         }
 
