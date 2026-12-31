@@ -51,7 +51,7 @@ class Fused(torch.nn.Module):
         phone = feats[:, index]
         f0new = self.f0(salience, last)
         f0 = torch.cat((history, f0new), 1) * factor
-        mel = 1127.0 * torch.log(1.0 + f0 / 700.0)
+        mel = 1127.0 * torch.log1p(f0 / 700.0)
         low = 1127.0 * torch.log(torch.tensor(1.0 + 50.0 / 700.0))
         high = 1127.0 * torch.log(torch.tensor(1.0 + 1100.0 / 700.0))
         coarse = torch.where(f0 > 0, (mel - low) * 254.0 / (high - low) + 1.0, torch.ones_like(f0))
@@ -75,7 +75,7 @@ def export(pth, frames, ret, out, rvc_root):
         sys.path.insert(0, rvc_root)
     from infer.module.models import SynthesizerTrnMs768NSFsid
 
-    ck = torch.load(pth, map_location="cpu", weights_only=False)
+    ck = torch.load(pth, map_location="cpu", weights_only=True)
     cfg = ck["config"]
     cfg[-3] = ck["weight"]["emb_g.weight"].shape[0]
     g = SynthesizerTrnMs768NSFsid(*cfg, is_half=False)
