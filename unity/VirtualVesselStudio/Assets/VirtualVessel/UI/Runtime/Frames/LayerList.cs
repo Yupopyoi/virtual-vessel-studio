@@ -14,7 +14,7 @@ namespace VirtualVessel.UI.Frames
     /// <summary>
     /// The videos in use on the stream screen from front (top) to back (components.md 3.20, UI foundation
     /// detailed design 9.7). It shares the selection and the undo history with its
-    /// <see cref="FrameCanvas"/>: clicking a row selects that video, and dragging a row, or Ctrl+Up and
+    /// <see cref="FrameCanvas"/>: clicking a row selects that video, right-clicking it opens the video's menu, and dragging a row, or Ctrl+Up and
     /// Ctrl+Down, changes the stacking order as one undoable step.
     /// </summary>
     public sealed class LayerList : VisualElement
@@ -147,6 +147,14 @@ namespace VirtualVessel.UI.Frames
 
         private void OnPointerDown(Row row, PointerDownEvent evt)
         {
+            if (evt.button == 1 && _drag == null)
+            {
+                // The same menu as on the preview (the user's request, 2026-12-31).
+                _canvas.ShowMenu(row.Frame.Source, evt.position);
+                evt.StopPropagation();
+                return;
+            }
+
             if (evt.button != 0)
             {
                 return;

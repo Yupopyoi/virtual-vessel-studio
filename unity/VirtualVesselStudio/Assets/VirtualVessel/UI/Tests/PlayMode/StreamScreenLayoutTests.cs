@@ -149,15 +149,16 @@ namespace VirtualVessel.UI.Tests
             Resize(1536, 900);
             yield return null;
             yield return null;
-            float[] tops = new VisualElement[] { Editor.Scenes.Buttons, Editor.Scenes.Settings, Editor.Scenes.Contents, Editor.Q<BackdropCard>(), Editor.Parts, Editor.Placement.Layers, Editor.Transitions }.Select(part => part.worldBound.yMin).ToArray();
+            float[] tops = new VisualElement[] { Editor.Scenes.Buttons, Editor.Scenes.Settings, Editor.Scenes.Contents, Editor.Q<BackdropCard>(), Editor.Parts, Editor.Placement.Layers, Editor.Shared, Editor.Transitions }.Select(part => part.worldBound.yMin).ToArray();
             Assert.That(tops, Is.Ordered.Ascending);
+            Assert.That(Editor.Shared.Label.text, Is.EqualTo("全シーン共通の設定"));
             Assert.That(Editor.Placement.Preview.worldBound.yMin, Is.LessThanOrEqualTo(Editor.Scenes.worldBound.yMin + 1f), "Nothing is over the preview.");
         }
 
         [UnityTest]
-        public IEnumerator APartsSettings_OpenFromTheList_InView_AndCloseAgain()
+        public IEnumerator APartsSettings_OpenFromTheList_WithTheNameAtTheTop_AndCloseAgain([Values(1536, 800)] int width)
         {
-            Resize(1536, 900);
+            Resize(width, 900);
             yield return null;
             foreach (ActionButton add in new[] { Editor.Parts.AddTelop, Editor.Parts.AddClock })
             {
@@ -173,8 +174,8 @@ namespace VirtualVessel.UI.Tests
             yield return new WaitForSeconds(0.2f);
             Assert.That(Editor.Parts.Selected.SavedId, Is.EqualTo(telop.Item.Id));
             Assert.That(Editor.Placement.Canvas.Selected.Id, Is.EqualTo(Editor.Parts.Selected.Id), "Selected on the preview too.");
-            Assert.That(Editor.Parts.NameInput.worldBound.yMin, Is.GreaterThan(0f));
-            Assert.That(Editor.Parts.NameInput.worldBound.yMax, Is.LessThan(900f));
+            ScrollView scrolls = width > StreamScreenEditor.StackedWidth ? Editor.Q<ScrollView>(className: StreamScreenEditor.SideClass) : Editor.GetFirstAncestorOfType<ScrollView>();
+            Assert.That(Editor.Parts.NameInput.worldBound.yMin - scrolls.contentViewport.worldBound.yMin, Is.InRange(0f, 16f), "The settings start at the top.");
             Assert.That(telop.SettingsButton.TextKey, Is.EqualTo(StreamPartsStrings.SavedSettingsClose));
 
             Press(telop.SettingsButton);

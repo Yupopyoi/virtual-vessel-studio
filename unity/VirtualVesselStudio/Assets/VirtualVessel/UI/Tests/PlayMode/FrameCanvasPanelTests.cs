@@ -799,15 +799,39 @@ namespace VirtualVessel.UI.Tests
             return list.Rows[index].Q<Label>(className: LayerList.UssClass + "__state").text;
         }
 
+        [UnityTest]
+        public IEnumerator LayerList_RightClick_OpensTheVideosMenu_AsOnThePreview()
+        {
+            var game = new FakeSource("game", new FrameLayout(new NormalizedRect(0.1, 0.1, 0.4, 0.4), NormalizedRect.Full, order: 1));
+            var hidden = new FakeSource("hidden", new FrameLayout(new NormalizedRect(0.1, 0.1, 0.4, 0.4), NormalizedRect.Full, order: 0).WithHidden(true));
+            _canvas.SetSources(new[] { game, hidden });
+            var list = new LayerList(_canvas);
+            _streamArea.parent.Add(list);
+            yield return null;
+
+            RowPointer(list.Rows[1], EventType.MouseDown, list.Rows[1].worldBound.center, button: 1);
+            Assert.That(_canvas.Menu, Is.Null, "A hidden video has nothing to change on the preview.");
+
+            RowPointer(list.Rows[0], EventType.MouseDown, list.Rows[0].worldBound.center, button: 1);
+            yield return null;
+            Assert.That(_canvas.Selected, Is.SameAs(game));
+            Assert.That(_canvas.Menu, Is.Not.Null);
+            Assert.That(_canvas.Menu.IsOpen, Is.True);
+
+            RowPointer(list.Rows[0], EventType.MouseUp, list.Rows[0].worldBound.center, button: 1);
+            Assert.That(_canvas.Menu.IsOpen, Is.True, "Letting go of the button leaves it open.");
+            _canvas.Menu.Close();
+        }
+
         private static void ClickRow(VisualElement row)
         {
             RowPointer(row, EventType.MouseDown, row.worldBound.center);
             RowPointer(row, EventType.MouseUp, row.worldBound.center);
         }
 
-        private static void RowPointer(VisualElement row, EventType type, Vector2 position)
+        private static void RowPointer(VisualElement row, EventType type, Vector2 position, int button = 0)
         {
-            var system = new Event { type = type, mousePosition = position, button = 0, clickCount = 1 };
+            var system = new Event { type = type, mousePosition = position, button = button, clickCount = 1 };
             EventBase evt = type switch
             {
                 EventType.MouseDown => PointerDownEvent.GetPooled(system),

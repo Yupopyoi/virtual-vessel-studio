@@ -16,6 +16,7 @@ Arranges everything placed flat on the stream video (the game screen, the sub mo
 │ └─────────────────────────────┘ What is on "…" │
 │ fps, format        [Undo] [Redo] Backdrop, parts
 │ How to operate it                Stacking      │
+│                                  For all scenes│
 │                                  Transitions   │
 └────────────────────────────────────────────────┘
 ```
@@ -27,11 +28,12 @@ Arranges everything placed flat on the stream video (the game screen, the sub mo
 | How to operate it | Text | The same as on the live screen (`live.hint`) |
 | Scene | Card. `ScenesPanel` | At the top of the right column. Chooses and adds scenes (chapter 6). It comes first because the backdrop, parts, and stacking order under it are the current scene's (the user's request, 2026-12-31) |
 | Scene settings | Collapsible Card. `ScenesPanel.Settings` | In the right column, under the scenes. Normally closed. Only with two or more scenes (chapter 6) |
-| What is on "(scene name)" | A divider: an icon, the text, and a line | In the right column. Says that everything from here to the stacking order is the current scene's. Only with two or more scenes |
+| What is on "(scene name)" | A divider: an icon, the text, and a line. `SectionDivider` | In the right column. Says that everything from here to the stacking order is the current scene's. Only with two or more scenes |
 | Backdrop | Card. `BackdropCard` (`setup.md` chapter 20) | In the right column, under the divider. What follows goes from the back to the front: backdrop, parts, stacking order (the user's request, 2026-12-31). Changes the backdrop while looking at the stream (the user's request, 2026-12-30) |
 | Stream parts | Card. `StreamPartsCard` | In the right column, under the backdrop. Adds parts and sets the selected one (chapter 4) |
-| Stacking order | Layer List (3.20) in a Card | In the right column, under the stream parts. The eye Button shows or hides. Only here, not on the live screen |
-| Transitions | Card. `TransitionsCard` | Last in the right column. What is registered can be used by every scene, so the name says "(for all scenes)". Registers and adjusts the pictures and videos shown while scenes change (chapter 7) |
+| Stacking order | Layer List (3.20) in a Card | In the right column, under the stream parts. The eye Button shows or hides. Right-clicking a row opens the same menu as on the preview. Only here, not on the live screen |
+| For all scenes | A divider: an icon, the text, and a line. `SectionDivider` | In the right column, under the stacking order. Says that what follows is the same for every scene (the user's request, 2026-12-31) |
+| Transitions | Card. `TransitionsCard` | Last in the right column, under the divider for all scenes. What is registered can be used by every scene; which one is used is chosen in the scene settings (chapter 6). Registers and adjusts the pictures and videos shown while scenes change (chapter 7) |
 
 - The content is at most 1520px wide. The right column is 320px wide. When the whole is narrower than 880px, the right column goes under the preview and both take the whole width.
 - The preview is as large as it can be (the user's request, 2026-12-31): nothing is over it, and under it are only one line of numbers and Buttons and how to operate it. All other settings are in the right column.
@@ -65,7 +67,7 @@ A clock, the elapsed time, telops, and pictures laid over the stream (system des
 
 - The Delete key works wherever the focus is on this screen, except while text is typed (the user's request, 2026-12-30). It does not on the live screen.
 - Changing anything from the name to the colors changes the registered part too (4.2).
-- From the name to "Take off the stream screen", they show only while a part is selected on the preview or in the stacking order list, or was opened with Settings in the registered parts.
+- From the name to "Take off the stream screen", they show only while a part is selected on the preview or in the stacking order list, or was opened with Settings in the registered parts. Settings scrolls until the name is at the top of the column (the user's request, 2026-12-31).
 - Position, size, stacking, and showing or hiding work as for the other videos. Parts are not flipped or cropped. Dragging a telop's left or right side changes only its width, and its top or bottom side its height and text size; a corner changes the whole size in its shape.
 - Parts are in the live screen's placement editing too. They are added and set only here.
 
@@ -233,7 +235,8 @@ Registers and adjusts the pictures and videos that cover the stream while scenes
 
 | Key | 日本語 | English |
 |---|---|---|
-| `transitions.title` | 切り替えの演出（全シーン共通） | Transitions (for all scenes) |
+| `stream.editor.shared` | 全シーン共通の設定 | For all scenes |
+| `transitions.title` | 切り替えの演出 | Transitions |
 | `transitions.none` | なし（すぐ切り替え） | None (change at once) |
 | `transitions.fade` | フェード | Fade |
 | `transitions.register` | 画像・動画を登録 | Register a picture or video |

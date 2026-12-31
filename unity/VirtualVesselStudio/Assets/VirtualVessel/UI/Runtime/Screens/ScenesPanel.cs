@@ -24,9 +24,6 @@ namespace VirtualVessel.UI.Screens
     {
         public const string UssClass = "vv-scenes";
         public const string RowClass = UssClass + "__row";
-        public const string ContentsClass = UssClass + "__contents";
-        public const string ContentsIconClass = ContentsClass + "-icon";
-        public const string ContentsLineClass = ContentsClass + "-line";
         public const string CardClass = "vv-scenes-card";
         public const string SettingsClass = UssClass + "__settings";
         public const string OrderClass = UssClass + "__order";
@@ -39,7 +36,6 @@ namespace VirtualVessel.UI.Screens
         private readonly IStageScenes _scenes;
         private readonly IStageTransitions _transitions;
         private readonly IGlobalShortcuts _keys;
-        private readonly KeyedText _contents;
         private string _shownId;
         private bool _taken;
 
@@ -114,19 +110,7 @@ namespace VirtualVessel.UI.Screens
             Add(Settings);
 
             // A line across the column with the name on it: a break between the scenes and what is on one.
-            Contents = new VisualElement();
-            Contents.AddToClassList(ContentsClass);
-            var icon = new Icon(IconName.StreamScreen);
-            icon.AddToClassList(ContentsIconClass);
-            Contents.Add(icon);
-            ContentsLabel = QuietText.Of(new Label());
-            ContentsLabel.AddToClassList("vv-text-body");
-            ContentsLabel.AddToClassList("vv-bold");
-            Contents.Add(ContentsLabel);
-            var line = new VisualElement();
-            line.AddToClassList(ContentsLineClass);
-            Contents.Add(line);
-            _contents = new KeyedText(ContentsLabel, value => ContentsLabel.text = value);
+            Contents = new SectionDivider(IconName.StreamScreen);
             Add(Contents);
 
             PanelLifetime.WhileAttached(this, _ =>
@@ -141,9 +125,7 @@ namespace VirtualVessel.UI.Screens
         public Card Settings { get; }
 
         /// <summary>The heading over what is on the scene shown, which the screen places under this.</summary>
-        public VisualElement Contents { get; }
-
-        public Label ContentsLabel { get; }
+        public SectionDivider Contents { get; }
 
         public SceneButtons Buttons { get; }
 
@@ -248,8 +230,7 @@ namespace VirtualVessel.UI.Screens
             }
 
             string name = scenes[index].Name;
-            _contents.Args = new (string, object)[] { ("name", name) };
-            _contents.Key = name.Length > 0 ? SceneStrings.Contents : SceneStrings.ContentsFirst;
+            Contents.SetText(name.Length > 0 ? SceneStrings.Contents : SceneStrings.ContentsFirst, ("name", name));
             EarlierButton.SetEnabled(index > 0);
             LaterButton.SetEnabled(index < scenes.Count - 1);
 

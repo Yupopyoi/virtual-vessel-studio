@@ -88,6 +88,12 @@ namespace VirtualVessel.UI.Screens
         private const string Lines = "lines";
         private const string Flow = "flow";
 
+        // Longer than a frame.
+        private const long ScrollDelayMs = 50;
+
+        // Between the top of the column and the name, so that its focus ring and label are not cut.
+        private const float ScrollMargin = 8f;
+
         private readonly IStreamParts _parts;
         private readonly FrameCanvas _canvas;
         private readonly IFileDialog _files;
@@ -277,13 +283,19 @@ namespace VirtualVessel.UI.Screens
             Show();
             if (open)
             {
-                // Laid out only from the next frame on. The name last, so that it is in view in a low window too.
-                schedule.Execute(() =>
-                {
-                    var column = GetFirstAncestorOfType<UnityEngine.UIElements.ScrollView>();
-                    column?.ScrollTo(_settings);
-                    column?.ScrollTo(NameInput);
-                });
+                // Not at once: the settings have a place only after the next layout.
+                schedule.Execute(ScrollToName).StartingIn(ScrollDelayMs);
+            }
+        }
+
+        // Puts the name, the first of the settings, at the top of what scrolls: the column, or the whole screen with the
+        // column under the preview. The one that does not scroll stays where it is.
+        private void ScrollToName()
+        {
+            for (var view = GetFirstAncestorOfType<ScrollView>(); view != null; view = view.GetFirstAncestorOfType<ScrollView>())
+            {
+                float down = NameInput.worldBound.yMin - ScrollMargin - view.contentViewport.worldBound.yMin;
+                view.scrollOffset += new UnityEngine.Vector2(0f, down);
             }
         }
 

@@ -1,6 +1,7 @@
 using UnityEngine;
 using UnityEngine.UIElements;
 using VirtualVessel.UI.Controls;
+using VirtualVessel.UI.Icons;
 using VirtualVessel.UI.Localization;
 
 namespace VirtualVessel.UI.Screens
@@ -14,6 +15,7 @@ namespace VirtualVessel.UI.Screens
         public const string UndoTip = "stream.editor.undo.tip";
         public const string Redo = "stream.editor.redo";
         public const string RedoTip = "stream.editor.redo.tip";
+        public const string Shared = "stream.editor.shared";
     }
 
     /// <summary>
@@ -93,9 +95,11 @@ namespace VirtualVessel.UI.Screens
             layers.AddToClassList(LayersClass);
             side.Add(layers);
 
-            // Last, as every scene shares them.
+            // Last and apart, as every scene shares them (the user's request, 2026-12-31).
             if (services.Transitions != null)
             {
+                Shared = new SectionDivider(IconName.Setup, StreamScreenStrings.Shared);
+                side.Add(Shared);
                 Transitions = new TransitionsCard(services.Transitions, services.FileDialog);
                 side.Add(Transitions);
             }
@@ -118,6 +122,9 @@ namespace VirtualVessel.UI.Screens
 
         /// <summary>The Card of the clock, elapsed time, telops, and pictures; null without them.</summary>
         public StreamPartsCard Parts { get; }
+
+        /// <summary>The heading over what every scene shares; null without anything to share.</summary>
+        public SectionDivider Shared { get; }
 
         /// <summary>The Card of the transitions between scenes; null without them.</summary>
         public TransitionsCard Transitions { get; }

@@ -202,13 +202,13 @@
 }
 
 /* Whose contents follow: an icon and the name on a line across the column. */
-.vv-scenes__contents {
+.vv-section-divider {
     flex-direction: row;
     align-items: center;
     margin-top: var(--vv-space-l);
 }
 
-.vv-scenes__contents-icon {
+.vv-section-divider__icon {
     flex-shrink: 0;
     width: 18px;
     height: 18px;
@@ -216,7 +216,7 @@
     color: var(--vv-color-primary);
 }
 
-.vv-scenes__contents > Label {
+.vv-section-divider > Label {
     flex-shrink: 1;
     overflow: hidden;
     text-overflow: ellipsis;
@@ -224,7 +224,7 @@
     color: var(--vv-color-text);
 }
 
-.vv-scenes__contents-line {
+.vv-section-divider__line {
     flex-grow: 1;
     min-width: 24px;
     height: 2px;

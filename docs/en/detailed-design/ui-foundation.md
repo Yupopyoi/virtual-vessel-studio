@@ -957,7 +957,7 @@ This allows the results of operations to be checked thoroughly with EditMode tes
 
 - The placement editing screen has a list of the videos on the stream screen from front to back (`components.md` 3.20).
 - Dragging a row changes the stacking order. After reordering, `Order` is renumbered from front to back. One reorder is one undo unit.
-- Selection in the list and selection in the preview refer to the same frame.
+- Selection in the list and selection in the preview refer to the same frame. Right-clicking a row selects its video and opens the menu of 9.4 through `FrameCanvas.ShowMenu(source, position)`; a video that cannot be selected has none.
 - The list is `LayerList`, used together with a `FrameCanvas`. It shares the canvas's selection and undo history. Reordering goes through `FrameCanvas.MoveInStack` (a front-to-back position), and `FrameCommands.MoveTo` renumbers `Order`, the same calculation as the menu's stacking commands (9.4).
 - `LayerListMath` (pure functions) computes where a row lands and its new position. A press becomes a drag after moving 4px; anything shorter is a click (select). The landing line is drawn over the rows rather than inserted between them: inserting it would shift the rows, move their centers, and make the landing row flicker at a boundary. Row positions are measured once, when the drag starts.
 - From the keyboard, up and down move the selection, and `Ctrl`+up or down moves the selected video one step forward or backward, the same as `]` and `[` in the preview, so the mouse and the keyboard can do the same things.
