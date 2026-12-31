@@ -92,6 +92,8 @@ Pressing Go live or Record while Voice Lab is making a voice shows, in place of 
 | `live.limbs.right-hand.seen` | 右手 | Right hand |
 | `live.limbs.right-hand.unseen` | 右手（映っていない） | Right hand (not in view) |
 | `live.stream.start` | ● 配信を開始 | ● Go live |
+| `live.stream.start.youtube` | ● YouTube配信を開始 | ● Go live on YouTube |
+| `live.stream.start.twitch` | ● Twitch配信を開始 | ● Go live on Twitch |
 | `live.stream.connecting` | 接続しています… | Connecting… |
 | `live.stream.ending` | 配信を終了しています… | Ending the stream… |
 | `live.stream.stop` | ■ 配信を終了 | ■ End stream |

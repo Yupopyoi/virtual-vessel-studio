@@ -238,11 +238,11 @@ The stream controls sit next to the record control.
 
 | State | Shown |
 |---|---|
-| Idle | Button (Primary) "● Go live". Without a registered key it cannot be pressed, and says why |
+| Idle | Button (Primary) that names the destination: "● Go live on YouTube", "● Go live on Twitch", and "● Go live" for another server (`StreamControl.StartKeyOf`; the user's request, 2026-12-31). Without a registered key it cannot be pressed, and says why |
 | Connecting | The button disabled, "Connecting…" |
 | Live | A status chip "LIVE 00:12:34" (the live shape and text) and a Danger button "■ End stream" |
 | Reconnecting | A status chip "Reconnecting" (the warning shape) and "■ End stream" |
-| Failed | A status chip with the problem and what to do, and "● Go live" again |
+| Failed | A status chip with the problem and what to do, and the same button as when idle |
 
 - Going live asks first: "Go live? Depending on the destination and its settings, it may go public immediately." with "Go live" and "Cancel". A stray start would be public, so unlike recording it is confirmed.
 - Ending is a Danger action, run only after a confirmation: "End the stream?" with "End stream" (Danger) and "Cancel".

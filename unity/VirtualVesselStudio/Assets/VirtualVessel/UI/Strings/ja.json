@@ -5,6 +5,8 @@
     "fontSet": "NotoSans",
     "strings": {
         "live.stream.start": "● 配信を開始",
+        "live.stream.start.youtube": "● YouTube配信を開始",
+        "live.stream.start.twitch": "● Twitch配信を開始",
         "live.stream.connecting": "接続しています…",
         "live.stream.ending": "配信を終了しています…",
         "live.stream.stop": "■ 配信を終了",

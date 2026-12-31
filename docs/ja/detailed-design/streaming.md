@@ -238,11 +238,11 @@ DLLは`tools/native/build-stream.ps1`で作り、Gitに入れない。
 
 | 状態 | 表示 |
 |---|---|
-| Idle | Button（Primary）「● 配信を開始」。キーが未登録なら押せず、理由を示す |
+| Idle | Button（Primary）。配信先を名前で示す：「● YouTube配信を開始」「● Twitch配信を開始」、ほかのサーバーは「● 配信を開始」（`StreamControl.StartKeyOf`。利用者の要望、2026-12-31）。キーが未登録なら押せず、理由を示す |
 | Connecting | Buttonを無効にし、「接続しています…」 |
 | Live | Status Chip「LIVE 00:12:34」（Liveの形と文字）と、DangerのButton「■ 配信を終了」 |
 | Reconnecting | Status Chip「再接続中」（警告の形）と「■ 配信を終了」 |
-| Failed | 問題と対処を示すStatus Chipと、もう一度「● 配信を開始」 |
+| Failed | 問題と対処を示すStatus Chipと、もう一度Idleと同じButton |
 
 - 配信の開始は、確認のダイアログを出す：「配信を開始しますか？　配信先やその設定によっては、すぐに公開されます。」に「配信を開始」と「キャンセル」。間違えて始めると公開されてしまうためである（録画の開始は確認しないのと違う）。
 - 終了はDangerの操作とし、確認の後でだけ行う：「配信を終了しますか？」に「配信を終了」（Danger）と「キャンセル」。

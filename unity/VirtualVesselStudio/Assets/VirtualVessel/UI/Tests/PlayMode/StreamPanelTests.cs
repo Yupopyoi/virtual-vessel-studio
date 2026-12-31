@@ -49,12 +49,32 @@ namespace VirtualVessel.UI.Tests
         }
 
         [UnityTest]
+        public IEnumerator TheStartButton_NamesTheDestination()
+        {
+            _streaming.SetStreamKey("key");
+            StreamControl control = Open<StreamControl>();
+            yield return null;
+            StreamingOptions options = _streaming.Options.Value;
+            void Choose(StreamDestinationKind destination) => _streaming.SetOptions(new StreamingOptions(destination, options.ServerUrl, true, options.Codec, options.Av1Available, options.VideoBitrate));
+
+            Choose(StreamDestinationKind.Twitch);
+            Assert.That(control.StartButton.DisplayedText, Is.EqualTo("● Twitch配信を開始"));
+            Choose(StreamDestinationKind.CustomRtmp);
+            Assert.That(control.StartButton.DisplayedText, Is.EqualTo("● 配信を開始"));
+            Choose(StreamDestinationKind.YouTube);
+            Assert.That(control.StartButton.DisplayedText, Is.EqualTo("● YouTube配信を開始"));
+
+            _streaming.SetState(StreamingState.Failed);
+            Assert.That(control.StartButton.DisplayedText, Is.EqualTo("● YouTube配信を開始"), "Also to try again.");
+        }
+
+        [UnityTest]
         public IEnumerator GoingLive_AsksFirst_AndShowsTheShapeTextAndTime()
         {
             _streaming.SetStreamKey("key");
             StreamControl control = Open<StreamControl>();
             yield return null;
-            Assert.That(control.StartButton.DisplayedText, Is.EqualTo("● 配信を開始"));
+            Assert.That(control.StartButton.DisplayedText, Is.EqualTo("● YouTube配信を開始"));
 
             Submit(control.StartButton);
             yield return null;
@@ -151,7 +171,7 @@ namespace VirtualVessel.UI.Tests
         [TestCase(StreamingState.Failed, StreamingProblem.ServerUnreachable, StatusKind.Error, StreamStrings.ServerUnreachable)]
         public void Trouble_HasAShapeAndSaysWhatToDo(StreamingState state, StreamingProblem problem, StatusKind chip, string message)
         {
-            StreamView view = StreamControl.ViewOf(state, problem);
+            StreamView view = StreamControl.ViewOf(state, problem, StreamDestinationKind.YouTube);
 
             Assert.That((view.Chip, view.ProblemKey), Is.EqualTo(((StatusKind?)chip, message)));
         }

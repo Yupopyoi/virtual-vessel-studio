@@ -5,6 +5,8 @@
     "fontSet": "NotoSans",
     "strings": {
         "live.stream.start": "● Go live",
+        "live.stream.start.youtube": "● Go live on YouTube",
+        "live.stream.start.twitch": "● Go live on Twitch",
         "live.stream.connecting": "Connecting…",
         "live.stream.ending": "Ending the stream…",
         "live.stream.stop": "■ End stream",
