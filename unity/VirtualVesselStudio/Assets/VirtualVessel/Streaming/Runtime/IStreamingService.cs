@@ -43,6 +43,9 @@ namespace VirtualVessel.Streaming
     {
         YouTube,
         CustomRtmp,
+
+        // Added last: the UI orders the destinations itself, so the values never move.
+        Twitch,
     }
 
     /// <summary>The video format of the stream (streaming detailed design 8.3).</summary>

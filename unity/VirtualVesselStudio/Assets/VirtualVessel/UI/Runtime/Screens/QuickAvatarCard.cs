@@ -37,7 +37,7 @@ namespace VirtualVessel.UI.Screens
         public const string ReadyText = "setup.quick.ready.ready.text";
         public const string Missing = "setup.quick.ready.missing";
         public const string Separator = "setup.quick.ready.separator";
-        public const string GoLive = "setup.quick.ready.go";
+        public const string GoEditor = "setup.quick.ready.go-editor";
     }
 
     /// <summary>
@@ -83,7 +83,7 @@ namespace VirtualVessel.UI.Screens
             card.Add(_problem);
 
             // Added here, as on the registration tab, rather than on another page (user's request, 2026-12-29). The
-            // file button is Secondary: the page's one Primary is "Go to the live screen".
+            // file button is Secondary: the page's one Primary is "Go to the stream screen".
             _registering = new AvatarRegistering(avatars, files, sample, _operations, ButtonVariant.Secondary);
             card.Add(Ui.ControlRow(QuickSettingsStrings.Add, _registering.Buttons, helpKey: AvatarStrings.RegisterHelp));
 

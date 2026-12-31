@@ -35,6 +35,12 @@ namespace VirtualVessel.UI.Settings
 
         public bool DeveloperMode { get; set; }
 
+        /// <summary>
+        /// Whether Voice Lab shows. Off unless turned on, also for a file of an earlier version: it is still being
+        /// developed, and streaming does not need it (the user's decision, 2026-12-31).
+        /// </summary>
+        public bool VoiceLab { get; set; }
+
         public string LastScreen { get; set; } = UiSettingsResolver.DefaultScreen;
 
         /// <summary>The page last open on the settings screen, or null for the first.</summary>
@@ -48,6 +54,12 @@ namespace VirtualVessel.UI.Settings
 
         /// <summary>Which notices show (UI foundation detailed design 7.8.1): all, warnings, or errors.</summary>
         public string NoticeLevel { get; set; } = UiSettingsResolver.NoticesAll;
+
+        /// <summary>Whether nothing on the stream can be moved from the live screen (live.md 3).</summary>
+        public bool LivePlacementLocked { get; set; }
+
+        /// <summary>Whether the panel beside the live screen's preview is open (live.md 2).</summary>
+        public bool LivePanelOpen { get; set; } = true;
 
         /// <summary>The settings for a first start, in <paramref name="language"/> chosen from the OS.</summary>
         public static UiSettings CreateDefault(string language)
@@ -69,11 +81,14 @@ namespace VirtualVessel.UI.Settings
                 && string.Equals(a.ReducedMotion, b.ReducedMotion, StringComparison.Ordinal)
                 && string.Equals(a.FontSet, b.FontSet, StringComparison.Ordinal)
                 && a.DeveloperMode == b.DeveloperMode
+                && a.VoiceLab == b.VoiceLab
                 && string.Equals(a.LastScreen, b.LastScreen, StringComparison.Ordinal)
                 && string.Equals(a.LastSetupPage, b.LastSetupPage, StringComparison.Ordinal)
                 && a.StageViewInvertX == b.StageViewInvertX
                 && a.StageViewInvertY == b.StageViewInvertY
-                && string.Equals(a.NoticeLevel, b.NoticeLevel, StringComparison.Ordinal);
+                && string.Equals(a.NoticeLevel, b.NoticeLevel, StringComparison.Ordinal)
+                && a.LivePlacementLocked == b.LivePlacementLocked
+                && a.LivePanelOpen == b.LivePanelOpen;
         }
     }
 }

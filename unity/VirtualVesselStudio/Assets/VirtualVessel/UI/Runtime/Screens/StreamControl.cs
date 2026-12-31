@@ -17,6 +17,8 @@ namespace VirtualVessel.UI.Screens
     public static class StreamStrings
     {
         public const string Start = "live.stream.start";
+        public const string StartYouTube = "live.stream.start.youtube";
+        public const string StartTwitch = "live.stream.start.twitch";
         public const string Connecting = "live.stream.connecting";
         public const string Ending = "live.stream.ending";
         public const string Stop = "live.stream.stop";
@@ -113,20 +115,25 @@ namespace VirtualVessel.UI.Screens
             buttons.Add(StopButton);
             Add(buttons);
 
+            // The screen puts it under the row this control shares with others, which it would push apart.
+            Notes = new VisualElement();
             Problem = new Label();
             Problem.AddToClassList(RecordControl.ProblemClass);
             Problem.AddToClassList("vv-text-body");
             _problemText = new KeyedText(Problem, text => Problem.text = text);
-            Add(Problem);
+            Notes.Add(Problem);
 
             Health = new Label();
             Health.AddToClassList(RecordControl.ProblemClass);
             Health.AddToClassList("vv-text-caption");
-            Add(Health);
+            Notes.Add(Health);
 
             Show();
             PanelLifetime.WhileAttached(this, Attach);
         }
+
+        /// <summary>What went wrong, and the bitrate; the screen places it.</summary>
+        public VisualElement Notes { get; }
 
         public StatusChip Chip { get; }
 
@@ -139,17 +146,32 @@ namespace VirtualVessel.UI.Screens
         /// <summary>The actual bitrate while live, and whether the connection keeps up.</summary>
         public Label Health { get; }
 
-        /// <summary>What to show in <paramref name="state"/>. Pure.</summary>
-        public static StreamView ViewOf(StreamingState state, StreamingProblem problem)
+        /// <summary>
+        /// What the start button says: where the stream goes, so that it is not sent to the wrong service (the user's
+        /// request, 2026-12-31). Another server has no name to say. Pure.
+        /// </summary>
+        public static string StartKeyOf(StreamDestinationKind destination)
         {
+            return destination switch
+            {
+                StreamDestinationKind.YouTube => StreamStrings.StartYouTube,
+                StreamDestinationKind.Twitch => StreamStrings.StartTwitch,
+                _ => StreamStrings.Start,
+            };
+        }
+
+        /// <summary>What to show in <paramref name="state"/>. Pure.</summary>
+        public static StreamView ViewOf(StreamingState state, StreamingProblem problem, StreamDestinationKind destination)
+        {
+            string start = StartKeyOf(destination);
             return state switch
             {
                 StreamingState.Connecting => new StreamView(true, StreamStrings.Connecting, false, null, null, null, false),
-                StreamingState.Live => new StreamView(false, StreamStrings.Start, true, StatusKind.Live, StreamStrings.Live, ProblemKey(problem), true),
-                StreamingState.Reconnecting => new StreamView(false, StreamStrings.Start, true, StatusKind.Warning, StreamStrings.Reconnecting, ProblemKey(problem), false),
+                StreamingState.Live => new StreamView(false, start, true, StatusKind.Live, StreamStrings.Live, ProblemKey(problem), true),
+                StreamingState.Reconnecting => new StreamView(false, start, true, StatusKind.Warning, StreamStrings.Reconnecting, ProblemKey(problem), false),
                 StreamingState.Stopping => new StreamView(true, StreamStrings.Ending, false, null, null, null, false),
-                StreamingState.Failed => new StreamView(true, StreamStrings.Start, false, StatusKind.Error, StreamStrings.Failed, ProblemKey(problem), false),
-                _ => new StreamView(true, StreamStrings.Start, false, null, null, null, false),
+                StreamingState.Failed => new StreamView(true, start, false, StatusKind.Error, StreamStrings.Failed, ProblemKey(problem), false),
+                _ => new StreamView(true, start, false, null, null, null, false),
             };
         }
 
@@ -210,7 +232,7 @@ namespace VirtualVessel.UI.Screens
         private void Show()
         {
             StreamingState state = _streaming.State.Value;
-            StreamView view = ViewOf(state, _streaming.Problem.Value);
+            StreamView view = ViewOf(state, _streaming.Problem.Value, _streaming.Options.Value.Destination);
             _disabled.Set(DisabledReason(state, _streaming.Options.Value.KeyRegistered));
             StartButton.TextKey = view.StartKey;
             StartButton.style.display = view.ShowStart ? DisplayStyle.Flex : DisplayStyle.None;

@@ -167,7 +167,9 @@ namespace VirtualVessel.Tracking
         MonocularDepth = 1,
     }
 
-    /// <summary>How much of the body moves (tracking detailed design 6.5).</summary>
+    /// <summary>
+    /// How much of the body moves (tracking detailed design 6.5). Saved as its number, so the values keep their order.
+    /// </summary>
     public enum BodyRange
     {
         /// <summary>Head, neck, torso, shoulders, arms; fixed below the hips.</summary>
@@ -175,6 +177,9 @@ namespace VirtualVessel.Tracking
 
         /// <summary>Adds hips, legs, and foot contact. Shown as coming soon; not available in v0.1.0.</summary>
         FullBody,
+
+        /// <summary>Head, neck, torso, and shoulders; the arms and hands rest and are not tracked.</summary>
+        FaceAndTorso,
     }
 
     /// <summary>

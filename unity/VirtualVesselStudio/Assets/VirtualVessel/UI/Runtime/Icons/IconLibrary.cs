@@ -9,6 +9,7 @@ namespace VirtualVessel.UI.Icons
     {
         None,
         Live,
+        StreamScreen,
         Setup,
         Lab,
         Diagnostics,
@@ -51,6 +52,18 @@ namespace VirtualVessel.UI.Icons
         /// <summary>A speaker: sound effects.</summary>
         Speaker,
         SpeakerOff,
+
+        /// <summary>What the user hears.</summary>
+        Headphones,
+        HeadphonesOff,
+
+        /// <summary>An eye: shown on the stream, and struck through when hidden.</summary>
+        Eye,
+        EyeOff,
+
+        /// <summary>A padlock: what cannot be moved, and with its shackle open what can.</summary>
+        Lock,
+        Unlock,
     }
 
     /// <summary>One part of an icon: a line drawn with the text color, or a filled area.</summary>
@@ -83,6 +96,7 @@ namespace VirtualVessel.UI.Icons
         internal static IReadOnlyDictionary<IconName, string[]> Sources { get; } = new Dictionary<IconName, string[]>
         {
             [IconName.Live] = new[] { "fill:M9 12a3 3 0 1 0 6 0a3 3 0 1 0 -6 0Z", "M5.6 5.6a9 9 0 0 0 0 12.8M18.4 5.6a9 9 0 0 1 0 12.8" },
+            [IconName.StreamScreen] = new[] { "M3 5h18v14H3Z", "M12 11h6v5h-6Z" },
             [IconName.Setup] = new[] { "M4 7h10M18 7h2M4 17h4M12 17h8", "M14 7a2 2 0 1 0 4 0a2 2 0 1 0 -4 0Z", "M8 17a2 2 0 1 0 4 0a2 2 0 1 0 -4 0Z" },
             [IconName.Lab] = new[] { "M9 3v6l-5 9a2 2 0 0 0 1.8 3h12.4a2 2 0 0 0 1.8-3l-5-9V3M8 3h8" },
             [IconName.Diagnostics] = new[] { "M3 12h4l3-7 4 14 3-7h4" },
@@ -108,6 +122,12 @@ namespace VirtualVessel.UI.Icons
             [IconName.MusicOff] = new[] { "M9 18V5l11-2v13", "M3 18a3 3 0 1 0 6 0a3 3 0 1 0 -6 0Z", "M14 16a3 3 0 1 0 6 0a3 3 0 1 0 -6 0Z", "M3 3l18 18" },
             [IconName.Speaker] = new[] { "M11 5L6 9H3v6h3l5 4Z", "M15.5 8.5a5 5 0 0 1 0 7M18.5 5.5a9 9 0 0 1 0 13" },
             [IconName.SpeakerOff] = new[] { "M11 5L6 9H3v6h3l5 4Z", "M15.5 8.5a5 5 0 0 1 0 7M18.5 5.5a9 9 0 0 1 0 13", "M3 3l18 18" },
+            [IconName.Headphones] = new[] { "M4 15v-3a8 8 0 0 1 16 0v3", "M4 14h3v6H4Z", "M17 14h3v6h-3Z" },
+            [IconName.HeadphonesOff] = new[] { "M4 15v-3a8 8 0 0 1 16 0v3", "M4 14h3v6H4Z", "M17 14h3v6h-3Z", "M3 3l18 18" },
+            [IconName.Eye] = new[] { "M2.5 12a11 11 0 0 1 19 0a11 11 0 0 1 -19 0Z", "M9 12a3 3 0 1 0 6 0a3 3 0 1 0 -6 0Z" },
+            [IconName.EyeOff] = new[] { "M2.5 12a11 11 0 0 1 19 0a11 11 0 0 1 -19 0Z", "M9 12a3 3 0 1 0 6 0a3 3 0 1 0 -6 0Z", "M3 3l18 18" },
+            [IconName.Lock] = new[] { "M5 11h14v9H5Z", "M8 11V8a4 4 0 0 1 8 0v3" },
+            [IconName.Unlock] = new[] { "M5 11h14v9H5Z", "M8 11V8a4 4 0 0 1 7.6 -1.7" },
         };
 
         // Declared after Sources: static initializers run in source order.

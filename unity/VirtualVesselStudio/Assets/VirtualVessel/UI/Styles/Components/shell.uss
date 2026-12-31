@@ -36,7 +36,7 @@
 /*
  * Every screen sits in this column, so its padding and width are set here once for all screens.
  * The padding is on our own element, not on the ScrollView's internals, whose structure may change.
- * Content is at most 960px wide (1200px for the Diagnostics table) plus the XL padding (design-system.md 5).
+ * Content is at most 960px wide (1200px for the Diagnostics table, 1520px for the live screen and the stream screen editor) plus the XL padding (design-system.md 5).
  */
 .vv-screen__column {
     width: 100%;
@@ -46,6 +46,21 @@
 
 .vv-screen--diagnostics .vv-screen__column {
     max-width: 1280px;
+}
+
+/* A page that does not scroll: the screen gets the height left under the title and scrolls parts of itself. */
+.vv-screen--fill .vv-screen__column {
+    height: 100%;
+}
+
+.vv-screen--fill .vv-screen__title {
+    flex-shrink: 0;
+}
+
+/* A large preview with a column beside it. */
+.vv-screen--live .vv-screen__column,
+.vv-screen--stream-screen .vv-screen__column {
+    max-width: 1600px;
 }
 
 /* The heading of every screen, underlined by the accent line like the mockup's top line. */

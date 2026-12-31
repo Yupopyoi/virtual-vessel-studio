@@ -498,6 +498,28 @@ namespace VirtualVessel.Audio.Tests
             }
         }
 
+        [Test]
+        public void ASoundCue_PlaysOnceLoaded_AndIsLetGoOfInOrder()
+        {
+            var engine = new FakePlayerEngine();
+            using var cues = new SoundCuePlayer(() => engine, null);
+            Assert.That(cues.Play("a.wav", 0f), Is.False, "Not loaded.");
+            cues.Load("a.wav");
+            cues.Load("a.wav");
+            cues.Load("bad.wav");
+            cues.Working.Wait();
+            Assert.That((cues.Play("a.wav", -6f), cues.Play("bad.wav", 0f)), Is.EqualTo((true, false)));
+            Assert.That(engine.EffectsPlayed, Is.EqualTo(new[] { (0, -6f) }));
+
+            cues.Unload("a.wav");
+            cues.Unload("bad.wav");
+            cues.Unload("never.wav");
+            cues.Load("a.wav");
+            cues.Working.Wait();
+            Assert.That(engine.Unloaded, Is.EqualTo(new[] { 0 }));
+            Assert.That(cues.Play("a.wav", 0f), Is.True, "Loaded again.");
+        }
+
         internal sealed class FakePlayerEngine : IAudioEngine, IAudioPlayerEngine, IAudioMixEngine
         {
             public (int Key, int Ducked, bool Enabled, float DepthDb, float ThresholdDb) Ducking { get; private set; }

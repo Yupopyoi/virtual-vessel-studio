@@ -429,6 +429,8 @@ store.Save(result.Value);
 - ProjectDataはLogに依存しない。読み込み結果の注意点（`Warnings`）は呼び出し側がLogへ記録する。
 - 移行処理は`ConfigDocument`で項目を名前（`"audio.inputDevice"`のようなドット区切り）で操作する。JSON LibraryのTypeをModule外へ出さないためである。
 - 他のModuleが同梱のJSONデータを読む場合は`ConfigDocument.Parse(text)`を使う。JSONのObjectでなければ`FormatException`を投げる。
+- 信頼できないデータなど、項目を1つずつ確かめながら読む場合は`JsonValue.Parse(text, maxDepth)`を使う（配信用の部品のデザイン）。型の違う値を既定値に置き換えず、呼び出し側が種類（`Kind`）を見て断る。
+- 一覧に入れる設定は、`ExtensibleSettings`を継承する。`ConfigFileStore`は一覧を丸ごと置き換えるので、知らない項目は要素ごとに持たせる。
 - 日付のように見える文字列（`"2026-10-13"`など）は、日付として解釈せず文字列のまま扱う。解釈すると、書き戻したときに文字が変わってしまうためである。
 - 項目名はC#のProperty名をcamelCaseにしたものとする。
 

@@ -18,17 +18,14 @@ namespace VirtualVessel.UI.Tests
         }
 
         [Test]
-        public void AFrameThatStaysInFront_RefusesRestacking_AndOneThatCannotFlip_RefusesFlipping()
+        public void AFrame_RefusesOnlyWhatItCannotDo()
         {
-            Assert.That(FrameCanvasMath.Supports(FrameAction.BringForward, canFlip: true, staysInFront: true), Is.False);
-            Assert.That(FrameCanvasMath.Supports(FrameAction.SendToBack, canFlip: true, staysInFront: true), Is.False);
-            Assert.That(FrameCanvasMath.Supports(FrameAction.Center, canFlip: true, staysInFront: true), Is.True);
-            Assert.That(FrameCanvasMath.Supports(FrameAction.ToggleFlip, canFlip: false, staysInFront: false), Is.False);
-            Assert.That(FrameCanvasMath.Supports(FrameAction.ToggleFlip, canFlip: true, staysInFront: false), Is.True);
-            Assert.That(FrameCanvasMath.Supports(FrameAction.BringToFront, canFlip: true, staysInFront: false), Is.True);
-            Assert.That(FrameCanvasMath.Supports(FrameAction.ToggleCropMode, canFlip: true, staysInFront: true, canCrop: false), Is.False, "The avatar's frame has no crop.");
-            Assert.That(FrameCanvasMath.Supports(FrameAction.ResetCrop, canFlip: true, staysInFront: true, canCrop: false), Is.False);
-            Assert.That(FrameCanvasMath.Supports(FrameAction.ToggleCropMode, canFlip: true, staysInFront: false), Is.True);
+            Assert.That(FrameCanvasMath.Supports(FrameAction.ToggleFlip, canFlip: false, canCrop: true), Is.False);
+            Assert.That(FrameCanvasMath.Supports(FrameAction.ToggleFlip, canFlip: true, canCrop: false), Is.True);
+            Assert.That(FrameCanvasMath.Supports(FrameAction.ToggleCropMode, canFlip: true, canCrop: false), Is.False, "The avatar's frame has no crop.");
+            Assert.That(FrameCanvasMath.Supports(FrameAction.ResetCrop, canFlip: true, canCrop: false), Is.False);
+            Assert.That(FrameCanvasMath.Supports(FrameAction.ToggleCropMode, canFlip: false, canCrop: true), Is.True);
+            Assert.That(FrameCanvasMath.Supports(FrameAction.SendToBack, canFlip: false, canCrop: false), Is.True, "Everything can be stacked, the avatar too.");
         }
 
         // A frame at 25%–75% × 25%–75% of a 400 × 200 px stream area: corners at (100, 50) and (300, 150).
@@ -43,6 +40,19 @@ namespace VirtualVessel.UI.Tests
             Assert.That(FrameCanvasMath.HandleAt(s_frame, 300, 100, 400, 200, 12), Is.EqualTo(FrameHandle.Right));
             Assert.That(FrameCanvasMath.HandleAt(s_frame, 200, 100, 400, 200, 12), Is.Null, "The middle moves the frame.");
             Assert.That(FrameCanvasMath.HandleAt(s_frame, 113, 50, 400, 200, 12), Is.Null, "Just outside the radius.");
+        }
+
+        [Test]
+        public void TheHandles_StayOnTheScreen_ForAFrameReachingPastIt()
+        {
+            var avatar = new NormalizedRect(0.25, -0.15, 0.5, 1.5);
+            Assert.That(FrameCanvasMath.OnScreen(avatar), Is.EqualTo(new NormalizedRect(0.25, 0, 0.5, 1)));
+            Assert.That(FrameCanvasMath.HandleAt(avatar, 100, 0, 400, 200, 12), Is.EqualTo(FrameHandle.TopLeft));
+            Assert.That(FrameCanvasMath.HandleAt(avatar, 300, 200, 400, 200, 12), Is.EqualTo(FrameHandle.BottomRight));
+            Assert.That(FrameCanvasMath.HandleAt(avatar, 300, 100, 400, 200, 12), Is.EqualTo(FrameHandle.Right));
+
+            var gone = new NormalizedRect(1.2, 0, 0.5, 0.5);
+            Assert.That(FrameCanvasMath.OnScreen(gone), Is.EqualTo(gone), "Nothing of it on the screen.");
         }
 
         [Test]
@@ -66,6 +76,22 @@ namespace VirtualVessel.UI.Tests
             Assert.That(FrameCanvasMath.FrameAt(layouts, 0.5, 0.5), Is.EqualTo(0), "Higher order is in front.");
             Assert.That(FrameCanvasMath.FrameAt(layouts, 0.9, 0.9), Is.EqualTo(1));
             Assert.That(FrameCanvasMath.FrameAt(layouts, 0.9, 0.1), Is.EqualTo(-1));
+        }
+
+        [Test]
+        public void APress_GoesThroughALockedFrame_ToWhatIsBehind()
+        {
+            var layouts = new[]
+            {
+                new FrameLayout(NormalizedRect.Full, NormalizedRect.Full, locked: true, order: 9),
+                new FrameLayout(new NormalizedRect(0, 0, 0.5, 0.5), NormalizedRect.Full, order: 1),
+                new FrameLayout(new NormalizedRect(0, 0, 0.6, 0.6), NormalizedRect.Full, order: 2),
+            };
+
+            Assert.That(FrameCanvasMath.PressedFrameAt(layouts, 0.3, 0.3), Is.EqualTo(2), "The frontmost of those that can move.");
+            Assert.That(FrameCanvasMath.PressedFrameAt(layouts, 0.9, 0.9), Is.EqualTo(0), "Nothing behind: the locked one.");
+            Assert.That(FrameCanvasMath.PressedFrameAt(new[] { layouts[1] }, 0.9, 0.9), Is.EqualTo(-1));
+            Assert.That(FrameCanvasMath.FrameAt(layouts, 0.3, 0.3), Is.EqualTo(0));
         }
 
         [Test]

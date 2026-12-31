@@ -277,6 +277,8 @@ namespace VirtualVessel.UI.Tests
 
             public string LastFile { get; private set; }
 
+            public InterruptedRecording Interrupted { get; private set; }
+
             public IReadOnlyObservable<RecordingOptions> Options => _options;
 
             public void SetOptions(RecordingOptions options)
@@ -309,6 +311,12 @@ namespace VirtualVessel.UI.Tests
             {
                 LastFile = file;
                 _state.Set(RecordingState.Idle);
+            }
+
+            public void Interrupt(InterruptedRecording recording)
+            {
+                Interrupted = recording;
+                LastFile = recording.File;
             }
 
             public void Fail(RecordingProblem problem)

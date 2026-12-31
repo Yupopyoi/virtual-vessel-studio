@@ -11,19 +11,20 @@ namespace VirtualVessel.UI.Screens
 {
     /// <summary>
     /// The last Card of the quick settings (setup.md 16.7): whether the steps needed to stream are ready, which
-    /// are not, and the way to the live screen.
+    /// are not, and the way to the stream screen editor.
     /// </summary>
     public sealed class QuickReadyCard : VisualElement
     {
         public const string UssClass = "vv-quick-ready";
         public const string MessageClass = UssClass + "__message";
+        public const string WaysClass = UssClass + "__ways";
 
         private readonly IReadOnlyList<QuickStep> _steps;
         private ILocalizer _localizer;
 
         /// <param name="steps">The steps above, in order, numbered already.</param>
-        /// <param name="openLive">Opens the live screen; null leaves out the button.</param>
-        public QuickReadyCard(IReadOnlyList<QuickStep> steps, Action openLive)
+        /// <param name="openEditor">Opens the stream screen editor; null leaves out the button.</param>
+        public QuickReadyCard(IReadOnlyList<QuickStep> steps, Action openEditor)
         {
             _steps = steps ?? throw new ArgumentNullException(nameof(steps));
             AddToClassList(UssClass);
@@ -37,10 +38,14 @@ namespace VirtualVessel.UI.Screens
             Message.AddToClassList("vv-text-body");
             card.Add(Message);
 
-            if (openLive != null)
+            var ways = new VisualElement();
+            ways.AddToClassList(WaysClass);
+            card.Add(ways);
+            if (openEditor != null)
             {
-                GoLive = Ui.Button(QuickSettingsStrings.GoLive, ButtonVariant.Primary).Bind(new UiCommand(openLive));
-                card.Add(GoLive);
+                // The only way on: the stream is arranged before it starts on the live screen (user's request, 2026-12-31).
+                GoEditor = Ui.Button(QuickSettingsStrings.GoEditor, ButtonVariant.Primary).Bind(new UiCommand(openEditor));
+                ways.Add(GoEditor);
             }
 
             PanelLifetime.WhileAttached(this, Attach);
@@ -52,8 +57,8 @@ namespace VirtualVessel.UI.Screens
         /// <summary>That all is ready, or the steps not ready yet.</summary>
         public Label Message { get; }
 
-        /// <summary>Opens the live screen; absent without a way there.</summary>
-        public ActionButton GoLive { get; }
+        /// <summary>Opens the stream screen editor; absent without a way there.</summary>
+        public ActionButton GoEditor { get; }
 
         /// <summary>The steps it looks at, in the order shown.</summary>
         public IReadOnlyList<QuickStep> Steps => _steps;

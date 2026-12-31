@@ -229,6 +229,8 @@ namespace VirtualVessel.UI.VoiceLab
         public const string BuildLearning = "lab.build.learning";
         public const string BuildFinishing = "lab.build.finishing";
         public const string BuildStart = "lab.build.start";
+        public const string InDevelopment = "lab.in-development";
+        public const string InDevelopmentBody = "lab.in-development.body";
         public const string LiveLockTitle = "lab.live-lock.title";
         public const string TrySource = "lab.try.source";
         public const string TryFile = "lab.try.file";

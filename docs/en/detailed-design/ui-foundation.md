@@ -80,7 +80,7 @@ flowchart TB
 | Screen switching, switching Developer Mode | UI |
 | Contents of UI-specific settings (`ui-settings.json`) | UI |
 | Reading and writing settings files (schema version, atomic write, keeping unknown fields) | ProjectData |
-| Placement editing math (move, resize, snap, crop) | Core (`FrameEditMath`, no Unity dependency) |
+| Placement editing math (move, resize, snap, crop) | UI (`FrameEditMath`, no Unity dependency) |
 | Storing placement data (`FrameLayout`) and applying it to the stream video | Stage (`StageService`, `stage-settings.json`). The UI requests changes through commands |
 | State and operations of each function | Each module. The UI only displays state and calls commands |
 
@@ -129,7 +129,8 @@ Using UI Toolkit as is has the following problems. The shared components and sur
 | `IReadOnlyObservable<T>` / `ObservableValue<T>` | Interface / Class (Core) | A value that notifies changes |
 | Shared components | VisualElement | The parts in `components.md` (Chapter 6) |
 | `MediaFrame` / `FrameCanvas` | VisualElement | Placement editing and cropping (Chapter 9) |
-| `FrameLayout` / `FrameEditMath` | Struct / static class (Core) | Placement data and editing math |
+| `FrameLayout` | Struct (Core) | Placement data, used by Stage and UI |
+| `FrameEditMath` | Static class | Placement editing math (9.6) |
 | `AppShell` | VisualElement | Navigation, screen area, Quit item, and version (7.7) |
 | `ScreenHost` | VisualElement | Screen switching (7.7) |
 | `ScreenDefinition` / `IScreen` | Class / Interface | What a screen registers, and shown/hidden notifications (7.7) |
@@ -485,18 +486,19 @@ The delay and the position numbers are current defaults and may change. The numb
 **Layout** (the screen mockup in `styleboard.html`)
 
 - A 200px navigation column (Bg background, 1px Border on its right edge) sits on the left, and the screen area on the right (`AppShell`).
-- The navigation items are Live, Setup, Voice Lab, and Diagnostics, in that order. Each item's tooltip says what the screen is for.
+- The navigation items are Live, Stream screen, Setup, Voice Lab, and Diagnostics, in that order. Each item's tooltip says what the screen is for.
 - The application version (for example `v0.1.0`, monospace, Text 3) sits at the bottom of the navigation. The project name is added when the Project feature is built.
 - Each screen starts with its name as a heading.
-- Screens have XL (40px) padding, and their content is at most 960px wide (1200px for Diagnostics), next to the navigation (`design-system.md` chapter 5).
+- Screens have XL (40px) padding, and their content is at most 960px wide (1200px for Diagnostics, 1520px for Live and Stream screen), next to the navigation (`design-system.md` chapter 5).
 
 **ScreenHost**
 
-- Screens are registered as `ScreenDefinition`s: id, icon, name key, tooltip key, whether it shows only in Developer Mode, and how to create it. The ids are `live`, `setup`, `lab`, and `diagnostics`, and are stored in `lastScreen`.
+- Screens are registered as `ScreenDefinition`s: id, icon, name key, tooltip key, whether it shows only in Developer Mode, and how to create it. The ids are `live`, `stream-screen`, `setup`, `lab`, and `diagnostics`, and are stored in `lastScreen`.
 - A screen is created the first time it opens and kept afterwards. Screens not shown have `display: none`.
 - When a screen implements `IScreen`, `OnShown` is called when it is shown and `OnHidden` when it is hidden. This is for work done only while visible, such as refreshing Diagnostics.
 - The open screen is saved in `lastScreen` and opens at the next start. An unknown id, or a screen that cannot show because Developer Mode is off, opens Live instead (`ScreenNavigation.Choose`, a pure function).
 - When Developer Mode is turned off while Diagnostics is open, Live opens.
+- Voice Lab shows only while "Use Voice Lab (in development)" is on in the app settings (`voiceLab`, `AppShell.SetOn`). It is still being developed and streaming does not need it, so it is off at first (the user's request, 2026-12-31). Turning it off while it is open opens Live. This only hides it: the voices made and their data stay and can be used for voice conversion, and a voice being made goes on.
 - When creating a screen fails, its area shows "This screen couldn't be shown" and an error is recorded. The other screens keep working (chapter 13).
 - Navigation items are buttons, operated with Tab and Enter. The Up and Down keys also move between items (`components.md` 3.16).
 
@@ -520,13 +522,14 @@ The delay and the position numbers are current defaults and may change. The numb
 | Background | Segmented | Dark, Light |
 | UI size | Dropdown (five or more choices) | Automatic, 100%, 110%, 125%, 150%, 175%, 200% |
 | Reduce motion | Dropdown (a long choice) | Match Windows settings, On (reduce motion), Off. "On" alone did not say what is on, so the brackets add it (user decision, 2026-11-22). The Help Hint says motion stops when Animation effects is off in Windows |
+| Use Voice Lab (in development) | Toggle | Shows the Voice Lab screen. Above Developer Mode |
 | Developer Mode | Toggle | Shows the Diagnostics screen |
 
 - A chosen value goes to `UiSettingsService`, which applies and saves it (7.9). When a setting changes elsewhere, the controls follow with `SetValueWithoutNotify`.
 
 **First screens**
 
-Live and Setup follow their screen specifications (`docs/en/ui/screens/live.md`, `setup.md`): Live has the stream preview and placement editing, Setup the capture Cards and the App settings. Voice Lab follows `docs/en/ui/screens/voice-lab.md`: making a voice in numbered steps.
+Live and Setup follow their screen specifications (`docs/en/ui/screens/live.md`, `stream-screen.md`, `setup.md`): Live has the stream preview and placement editing, Setup the capture Cards and the App settings. Voice Lab follows `docs/en/ui/screens/voice-lab.md`: making a voice in numbered steps.
 
 - The composition passes what they need together in `UiRootContext.Screens` (`ScreenServices`): `IStreamPreviewSource` (Video), the list of `IFrameSource` and `IStageLighting` (Stage), `ICaptureSources` (Capture), `ITrackingSource` and `ITrackingRecordings` (Tracking), `IAvatarService` (Avatar), `IFileDialog`, and `ICreditFiles`. Anything missing stays `null`, and that part says it is unavailable or is left out.
 - A new service for the screens is added once to `ScreenServices` and passed only to the Cards that use it. Before, it was a new parameter of `UiRootContext` and of `SetupScreen` in turn, so each new service brought pass-through changes in four places (2026-10-21).
@@ -633,6 +636,7 @@ New notices go on the side nearest the corner: at the bottom for the bottom corn
 | An unstable stream (new detection) | Warning | 30 or more frames dropped within 10 seconds; none again for 5 minutes after one (`DropWatch`) |
 | A recording starting, being saved | Success | The saved file's name in the body |
 | A recording failing | Error | The same advice as the Live screen (`RecordControl.ProblemKey`) |
+| The last recording ended partway, as after a crash (`IRecordingService.Interrupted`) | Warning | The length saved and the full path; when it could not be finished, that it may not play, and the path. Shown once after the start |
 | Little space left for recordings (new detection) | Warning | Free space is read when a recording starts and every minute while it runs; once below 5 GB, warned once |
 | Problems of capture, tracking, and sound | Warning, Error | The same decision as the cards (`CaptureSourceCard.Describe` and so on), shown when a problem begins. Titled "{feature}: {state}", with the card's "what to do" as the body |
 | Loading an avatar | Progress | Only while it loads; a failure replaces it with an Error |
@@ -745,11 +749,14 @@ A development tool that writes the real UI's screens to PNG for the visual revie
   "reducedMotion": "system",
   "fontSet": "NotoSans",
   "developerMode": false,
+  "voiceLab": false,
   "lastScreen": "live",
   "lastSetupPage": "video",
   "stageViewInvertX": false,
   "stageViewInvertY": false,
-  "noticeLevel": "all"
+  "noticeLevel": "all",
+  "livePlacementLocked": false,
+  "livePanelOpen": true
 }
 ```
 
@@ -762,9 +769,12 @@ A development tool that writes the real UI's screens to PNG for the visual revie
 | `reducedMotion` | `system` | `system`, `on`, `off` |
 | `fontSet` | `NotoSans` | |
 | `developerMode` | `false` | |
+| `voiceLab` | `false` | Whether the Voice Lab screen shows. Also off for an earlier file without it |
 | `lastScreen` | `live` | |
 | `lastSetupPage` | none (the first page) | The page last opened on the settings screen (`quick`, `video`, `audio`, `stage`, `output`, `app`, and for the avatar page its tab: `avatar-registration`, `avatar`, `mascot`; the former `motions` opens as `mascot`) |
 | `noticeLevel` | `all` | Which notices show (7.8.1): `all`, `warnings`, `errors`. An unknown value is `all`, with a Warning logged |
+| `livePlacementLocked` | `false` | Lock all on the live screen (`live.md` 4) |
+| `livePanelOpen` | `true` | Whether the panel at the right of the live screen is open (`live.md` 2) |
 | `stageViewInvertX`, `stageViewInvertY` | false | Whether a drag in the stage view turns it the other way, left-right and up-down (UI `setup.md` 15.2). People find different directions natural (user's request, 2026-11-22) |
 
 - ProjectData's `ConfigFileStore` reads and writes the file (8.3).
@@ -790,6 +800,7 @@ Represents the placement of one video (game screen, second monitor, and so on) o
 | `Locked` | `bool` | Disallows moving and resizing |
 | `AllowOutside` | `bool` | Allows extending beyond the stream screen |
 | `Order` | `int` | Stacking order; larger is in front |
+| `Hidden` | `bool` | The user keeps it off the stream video (9.7). Its placement is kept |
 
 Position and size are stored as ratios so that the values do not depend on the stream resolution.
 
@@ -834,7 +845,7 @@ flowchart LR
         Frame["MediaFrame<br/>outline, handles, snap guides"]
     end
 
-    Math["FrameEditMath (Core)<br/>move, resize, snap, crop math"]
+    Math["FrameEditMath<br/>move, resize, snap, crop math"]
     Layout["FrameLayout (Core)"]
     Stage["Stage<br/>stores placement, applies it to the stream video"]
 
@@ -866,7 +877,7 @@ flowchart LR
 **Resizing**
 
 - Corner handles: keep the aspect ratio and fix the opposite corner.
-- Edge handles: move only that edge while keeping the aspect ratio (the center of the opposite edge stays fixed).
+- Edge handles: move only that edge while keeping the aspect ratio (the center of the opposite edge stays fixed). For what takes any shape (`IFrameSource.KeepsShape` is `false`: a telop), a left or right edge changes only the width and a top or bottom edge only the height (the user's request, 2026-12-30).
 - With `Shift`: do not keep the aspect ratio.
 - With `Alt`: resize around the fixed center.
 
@@ -896,7 +907,7 @@ flowchart LR
 **Undo**
 
 - Each drag or key operation is recorded as one unit; `Ctrl+Z` undoes and `Ctrl+Y` redoes. Consecutive mouse wheel steps form one unit.
-- The history is kept only while the placement editing screen is open.
+- The history is kept only while the placement editing screen is open. Going to another screen or page clears it (`FrameCanvas.EndEditing`). The live screen and the Stream screen edit the same placements, so a history left behind would overwrite the other's changes with old placements.
 
 **Cursors**
 
@@ -908,7 +919,7 @@ flowchart LR
 | Item | Contents |
 |---|---|
 | Flip horizontally | Toggles `FlipHorizontal` |
-| Lock | Toggles `Locked`. While locked, moving, resizing, and cropping are not accepted |
+| Lock | Toggles `Locked`. While locked, moving, resizing, and cropping are not accepted. A click or the wheel on a locked frame goes through to an unlocked frame behind it, if there is one (`FrameCanvasMath.PressedFrameAt`), so that what is behind a picture over the whole stream can be moved. A right-click opens the menu of the frontmost frame, which unlocks it |
 | Allow outside the screen | Toggles `AllowOutside` |
 | Fit to screen | Largest size that fits in the stream screen, keeping the aspect ratio |
 | Fill screen | Size that covers the stream screen, keeping the aspect ratio |
@@ -918,6 +929,8 @@ flowchart LR
 | Bring forward / Send backward | Swaps places with the frame just in front (behind) |
 | Bring to front / Send to back | Moves it all the way to the front (back) |
 | Stop capture | Stops the video's capture (`IFrameSource.StopCapture`, as Stop on the setup screen does). Disabled for a video not captured and for a locked frame. Not undoable; capture starts again on the setup screen (the user's request, 2026-11-15) |
+
+An editor can also lock everything at once (`FrameCanvas.EditingLocked`; Lock all on the live screen, `live.md` 4). It is separate from each video's `Locked`, and works on top of it.
 
 Each menu item also shows a tooltip and its shortcut.
 
@@ -932,7 +945,7 @@ The main shortcuts are `H` (flip), `L` (lock), `O` (allow outside), `C` (crop mo
 
 ### 9.6 Separating the Math
 
-`FrameEditMath` (Core) holds the following calculations as pure functions without Unity dependencies:
+`FrameEditMath` holds the following calculations as pure functions without Unity dependencies:
 
 - moving (including limits on extending outside)
 - resizing with corners and edges (aspect-ratio lock, fixed opposite side, fixed center, minimum size)
@@ -946,11 +959,14 @@ This allows the results of operations to be checked thoroughly with EditMode tes
 
 - The placement editing screen has a list of the videos on the stream screen from front to back (`components.md` 3.20).
 - Dragging a row changes the stacking order. After reordering, `Order` is renumbered from front to back. One reorder is one undo unit.
-- Selection in the list and selection in the preview refer to the same frame.
+- Selection in the list and selection in the preview refer to the same frame. Right-clicking a row selects its video and opens the menu of 9.4 through `FrameCanvas.ShowMenu(source, position)`; a video that cannot be selected has none.
 - The list is `LayerList`, used together with a `FrameCanvas`. It shares the canvas's selection and undo history. Reordering goes through `FrameCanvas.MoveInStack` (a front-to-back position), and `FrameCommands.MoveTo` renumbers `Order`, the same calculation as the menu's stacking commands (9.4).
 - `LayerListMath` (pure functions) computes where a row lands and its new position. A press becomes a drag after moving 4px; anything shorter is a click (select). The landing line is drawn over the rows rather than inserted between them: inserting it would shift the rows, move their centers, and make the landing row flicker at a boundary. Row positions are measured once, when the drag starts.
 - From the keyboard, up and down move the selection, and `Ctrl`+up or down moves the selected video one step forward or backward, the same as `]` and `[` in the preview, so the mouse and the keyboard can do the same things.
 - A locked video is not reordered (as in the menu). A hidden video is listed but cannot be selected.
+- What is not in use is not listed: a capture that is stopped, and the avatar's frame without an avatar (`IFrameSource.InUse`; the user's remark, 2026-12-30: a sub monitor that was not captured was listed as "No video"). It is listed once its capture starts, as "No video" until a video comes. The stacking commands count only what is in use and leave the others in their places.
+- The eye Button at the right end of a row shows or hides the video (`FrameCanvas.SetHidden`, `FrameLayout.Hidden`). One press is one undo unit. A hidden video cannot be selected, so nothing on the preview could bring it back; it is therefore not in the menu or the shortcuts, and the same Button does both.
+- Rows are put in place again only when the order changes: doing so takes the focus from the Button in a row.
 
 ### 9.8 Implementation (FrameCanvas and IFrameSource)
 
@@ -972,13 +988,11 @@ public interface IFrameSource
     Task CommitLayoutAsync(FrameLayout layout, CancellationToken cancellationToken);  // LayoutCommitted
     bool CanStopCapture => false;                      // whether its capture can be stopped (Del and the menu)
     void StopCapture() { }
-    bool StaysInFront => false;                        // always in front; its stacking order cannot change (the avatar frame, Stage detailed design 7.2)
     bool CanFlip => true;                              // whether it can be flipped
     bool CanCrop => true;                              // whether part of it can be cut out
 }
 ```
 
-- A `StaysInFront` frame stays at the top of the stacking list, and bringing forward, sending back, and dragging to reorder are not accepted for it. It is left out when the other frames' `Order` is renumbered. Stage keeps its `Order` frontmost, so hit testing needs no change.
 - A frame whose `CanFlip` is false cannot be flipped (the menu and `H`).
 - A frame whose `CanCrop` is false (the avatar's) has no crop mode: no mode switch, and crop mode and Reset Crop are unavailable (the menu, `C`, `R`, and double-click).
 
@@ -995,6 +1009,7 @@ public interface IFrameSource
 
 - Put it inside the element that shows the stream screen. `FrameCanvas` is 12px larger than the stream screen on every side, so handles on the edges can still be grabbed. That size is part of how the canvas works rather than its look, so it is set in code, not USS.
 - It holds the output resolution (`OutputSize`, 1920 × 1080 by default), which aspect ratios, minimum sizes, and the one-pixel arrow-key step are based on.
+- When a frame reaches past the stream screen, as the avatar's does, its handles and the "Locked" badge sit on the corners and edges of the part on the screen (`FrameCanvasMath.OnScreen`). Outside the screen they could not be grabbed, so the frame could not be resized (the user's report, 2026-12-30). The outline is cut where `FrameCanvas` ends.
 - A handle can be grabbed within 12px of its center (a 24px target, `components.md` 2). Where a corner and an edge handle are close, the corner wins.
 - Hit testing and display decisions (handles and frames under the pointer, the cursor shape, the position and size text, the Tab order) are in `FrameCanvasMath` (pure functions).
 
@@ -1014,7 +1029,7 @@ public interface IFrameSource
 **Undo**
 
 - `FrameHistory` records the `FrameLayout` before and after an edit (up to 100 edits). When one action changes several frames, as a stacking change does, they are recorded together as one edit. Undo and redo send the recorded layout to `IFrameSource` as a commit.
-- The history is cleared when the placement editor leaves its panel.
+- The history is cleared when the placement editor leaves its panel, and when its screen or page is left.
 
 **Right-click menu and shortcuts**
 
@@ -1045,6 +1060,7 @@ public interface IStreamPreviewSource
 - The video is clipped to the rounded screen, but `Overlay` is not, so placement handles can still be grabbed beyond the screen's edge.
 - In full screen, the screen moves to a layer at the top of the UI (the nearest `vv-root`) and moves back when leaving. The stream output is not affected (system design 14.23). `F` and `Esc` are handled on the screen, so they work in full screen too.
 - The placement editor gets `Esc` first. It steps back one layer at a time: the drag, crop mode, then the selection. Only when there is nothing left does `Esc` reach `StreamPreview`, which leaves full screen.
+- The frame rate, resolution, and bitrate are in `StreamPreview.Info`, not over the video; the screen that shows the preview puts it outside, right under it.
 - The number texts and the frame rate status (`PreviewMath.FrameRateText`, `FormatText`, `FrameRateStatus`) are pure functions. They contain only numbers and units, so they read the same in every language.
 
 ---
@@ -1170,7 +1186,7 @@ USS cannot compute colors, so precomputed values are generated for each palette 
 Assets/VirtualVessel/
 ├─ Core/Runtime/
 │  ├─ State/IReadOnlyObservable.cs, ObservableValue.cs          VirtualVessel.Core.State
-│  └─ Geometry/NormalizedRect.cs, FrameLayout.cs, FrameEditTypes.cs, FrameEditMath.cs  VirtualVessel.Core.Geometry
+│  └─ Geometry/NormalizedRect.cs, FrameLayout.cs  VirtualVessel.Core.Geometry
 ├─ ProjectData/Runtime/
 │  └─ Config/ConfigFileStore.cs                                  VirtualVessel.ProjectData.Config
 └─ UI/
@@ -1178,7 +1194,7 @@ Assets/VirtualVessel/
    │  ├─ UiRoot.cs, UiAssets.cs, UiApplicationService.cs, StartupProblemView.cs
    │  ├─ Controls/          shared components (including PopupMenu), UiServices, KeyedText, FocusRing, ReducedMotion, Ui   VirtualVessel.UI.Controls
    │  ├─ Icons/             IconName, IconLibrary, IconGeometry   VirtualVessel.UI.Icons
-   │  ├─ Frames/            FrameCanvas, MediaFrame, FrameCanvasMath, FrameCommands, FrameHistory, LayerList, CursorService   VirtualVessel.UI.Frames
+   │  ├─ Frames/            FrameCanvas, MediaFrame, FrameCanvasMath, FrameEditMath, FrameEditTypes, FrameCommands, FrameHistory, LayerList, CursorService   VirtualVessel.UI.Frames
    │  ├─ Binding/, Commands/ (IUiCommand, CommandRunner, DangerCommand)
    │  ├─ Preview/           StreamPreview, PreviewMath   VirtualVessel.UI.Preview
    │  ├─ Tooltips/          TooltipService, TooltipOptions, TooltipPlacement   VirtualVessel.UI.Tooltips
@@ -1215,7 +1231,7 @@ Assets/ThirdParty/
 
 Each step is one branch and includes its tests (CLAUDE.md 29.2).
 
-1. Core: `IReadOnlyObservable<T>`, `NormalizedRect`, `FrameLayout`, `FrameEditMath`
+1. Core: `IReadOnlyObservable<T>`, `NormalizedRect`, `FrameLayout`, `FrameEditMath` (moved to the UI on 2026-12-31, as only the UI uses it)
 2. ProjectData: `ConfigFileStore` (introduces `com.unity.nuget.newtonsoft-json`)
 3. UI: assembly, tokens, `ThemeGenerator`, `ThemeService`, fonts, `FontService`
 4. UI: `Localizer` and string tables

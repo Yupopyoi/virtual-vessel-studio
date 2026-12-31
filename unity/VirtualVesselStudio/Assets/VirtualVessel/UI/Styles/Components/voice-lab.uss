@@ -5,6 +5,20 @@
     margin-bottom: var(--vv-space-m);
 }
 
+.vv-lab__development {
+    flex-direction: row;
+    align-items: center;
+}
+
+.vv-lab__development > .vv-chip {
+    flex-shrink: 0;
+    margin-right: var(--vv-space-s);
+}
+
+.vv-lab__development > .vv-lab__note {
+    flex-shrink: 1;
+}
+
 .vv-lab__lead,
 .vv-lab__note {
     white-space: normal;

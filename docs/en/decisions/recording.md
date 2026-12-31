@@ -41,3 +41,26 @@ Why recording (recording detailed design) is as it is: the formats compared, the
 - Files had no color information. Players took them for other colors, and some showed them darker. The video is now tagged BT.709, limited range. Six color bars recorded and read back with ffmpeg came within 3 of 255 per channel.
 
 **Not yet checked:** whether AV1 files play on PCs without the "AV1 Video Extension" (the development PC has it), and a GPU without an AV1 encoder (covered by tests with a fake encoder).
+
+## 2026-12-31: Fragmented MP4 while recording, finished at the stop (recording detailed design 8.3)
+
+**Decision:** while recording, the file is a fragmented MP4 that is written through to the disk every 2 s; at the stop it is made an ordinary MP4 in place. A file left by a crash is finished at the next start.
+
+**Why:** until then, killing the application while it recorded left a file that did not play, with H.264 and AV1 alike (its index, the `moov`, was missing). The recording of a long stream would be lost as a whole.
+
+**Compared and not chosen:**
+
+- Leaving the file fragmented: it plays, but some editors do not read it.
+- Writing MKV and converting it to MP4 at the stop: Media Foundation has no MKV writer, so it needs a new dependency, and converting copies the data, which for a long recording takes time and as much free space again.
+- Splitting the recording into short files: the user would have to join them before editing.
+
+**Checked (the development PC, H.264 and AV1):**
+
+- After the process was killed while recording, more than 11 of 12 seconds were left and played. Finishing the file took about 1.5 ms.
+- Finished files are read without errors by Media Foundation, by ffprobe, and by ffmpeg decoding every frame, with the same number of frames.
+- Writing through to the disk every 2 s took 0.5–1.6 ms.
+- After a recording of 4.8 GB (H.264, 130 Mbit/s, about 5 minutes) was killed, 8,901 of the 8,941 frames pushed were left, and finishing it took about a second. Frames past 4 GB play too.
+
+**Found on the way:** Media Foundation's own file writer (`MFCreateFile`) does not open a file so that others can write it too, even with the flag that allows it. The file is therefore opened with `SHCreateStreamOnFileEx` and handed over.
+
+**Not yet checked:** a real power cut, and importing the files into editors and YouTube.

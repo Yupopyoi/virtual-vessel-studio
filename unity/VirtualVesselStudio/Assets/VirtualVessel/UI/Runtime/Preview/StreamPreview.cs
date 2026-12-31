@@ -11,8 +11,8 @@ namespace VirtualVessel.UI.Preview
 {
     /// <summary>
     /// The in-app preview of the stream (components.md 3.17, system design 10.6): the stream render target
-    /// kept at 16:9, the frame rate at the top right, resolution and bitrate at the bottom left, and a
-    /// full-screen button at the bottom right. Full screen only changes how the preview is shown; the
+    /// kept at 16:9 with a full-screen button at the bottom right. The frame rate, resolution, and bitrate are in
+    /// <see cref="Info"/>, which the screen puts beside it. Full screen only changes how the preview is shown; the
     /// stream output is not touched (system design 14.23).
     /// </summary>
     /// <remarks>
@@ -28,6 +28,9 @@ namespace VirtualVessel.UI.Preview
 
         public const string VideoClass = UssClass + "__video";
 
+        /// <summary>The numbers, outside the video.</summary>
+        public const string InfoClass = UssClass + "-info";
+
         public const string FrameRateClass = UssClass + "__frame-rate";
 
         public const string FormatClass = UssClass + "__format";
@@ -41,7 +44,7 @@ namespace VirtualVessel.UI.Preview
         /// <summary>The layer over the themed root that holds the preview while in full screen.</summary>
         public const string FullscreenLayerClass = UssClass + "-fullscreen";
 
-        /// <summary>On the screen while there is no video: the note shows and the numbers hide.</summary>
+        /// <summary>On the screen while there is no video: the note shows.</summary>
         public const string EmptyClass = ScreenClass + "--empty";
 
         /// <summary>On the screen in full screen: only the video, the button, and the hint show.</summary>
@@ -94,15 +97,17 @@ namespace VirtualVessel.UI.Preview
             Fill(Overlay);
             _screen.Add(Overlay);
 
+            // Not over the video, where they covered what is placed in its corners (the user's request, 2026-12-30).
+            Info = new VisualElement();
+            Info.AddToClassList(InfoClass);
+
             // The frame rate is a status: falling below the target makes the stream choppy (styleboard).
             _frameRate = new StatusChip(StatusKind.Success, null) { TooltipKey = PreviewStrings.FrameRateTip };
             _frameRate.AddToClassList(FrameRateClass);
-            _frameRate.style.position = Position.Absolute;
-            _screen.Add(_frameRate);
+            Info.Add(_frameRate);
 
             var format = new VisualElement { pickingMode = PickingMode.Ignore };
             format.AddToClassList(FormatClass);
-            format.style.position = Position.Absolute;
             format.style.flexDirection = FlexDirection.Row;
             Label label = QuietText.Of(new Label { pickingMode = PickingMode.Ignore });
             label.AddToClassList(UssClass + "__format-label");
@@ -115,7 +120,7 @@ namespace VirtualVessel.UI.Preview
             _format.AddToClassList(UssClass + "__format-numbers");
             _format.AddToClassList("vv-mono");
             format.Add(_format);
-            _screen.Add(format);
+            Info.Add(format);
 
             _fullscreenButton = Ui.IconButton(IconName.Fullscreen).WithTooltip(PreviewStrings.Fullscreen, "F");
             _fullscreenButton.AddToClassList(FullscreenButtonClass);
@@ -141,6 +146,12 @@ namespace VirtualVessel.UI.Preview
 
         /// <summary>A layer over the video, the size of the stream screen, for a placement canvas.</summary>
         public VisualElement Overlay { get; }
+
+        /// <summary>
+        /// The frame rate, resolution, and bitrate, hidden without a video. Not a child of the preview: whoever shows
+        /// the preview puts it outside the video.
+        /// </summary>
+        public VisualElement Info { get; }
 
         public bool IsFullscreen => _fullscreenLayer != null;
 
@@ -224,6 +235,7 @@ namespace VirtualVessel.UI.Preview
         {
             // Without a video the numbers mean nothing; a short note says why the screen is empty.
             _video.image = texture;
+            Info.style.display = texture == null ? DisplayStyle.None : DisplayStyle.Flex;
             _screen.EnableInClassList(EmptyClass, texture == null);
         }
 

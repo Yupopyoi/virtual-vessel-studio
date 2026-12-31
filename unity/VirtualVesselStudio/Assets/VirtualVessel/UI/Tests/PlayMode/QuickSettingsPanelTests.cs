@@ -73,6 +73,7 @@ namespace VirtualVessel.UI.Tests
                 AudioSamples = new AudioClipCardTests.FakeSamples(_clips),
                 Bgm = _bgm,
                 StreamPreview = new FakePreview(_streamVideo),
+                Backdrop = new BackdropCardTests.FakeBackdrop(),
             }));
             _root.Shell.Open("setup");
             yield return null;
@@ -118,6 +119,14 @@ namespace VirtualVessel.UI.Tests
             Assert.That(card.Status.TextKey, Is.EqualTo(TrackingCard.Describe(TrackingState.Running, TrackingProblem.None).StateKey), "Its state in the title band.");
             Assert.That(card.Step.Ready, Is.True);
 
+            card.Range.value = 0;
+            yield return null;
+            Assert.That(_tracking.Options.Value.BodyRange, Is.EqualTo(BodyRange.FaceAndTorso));
+            Assert.That((card.Hands.enabledSelf, card.Hands.value), Is.EqualTo((false, false)));
+            card.Range.value = 1;
+            yield return null;
+            Assert.That((card.Hands.enabledSelf, card.Hands.value), Is.EqualTo((true, true)));
+
             card.Hands.value = false;
             yield return null;
             Assert.That(_tracking.Options.Value.Regions & TrackingRegions.Hands, Is.EqualTo(TrackingRegions.None), "The hands left out.");
@@ -133,7 +142,7 @@ namespace VirtualVessel.UI.Tests
 
             // The automatic motion is chosen on the tracking Card, not here (user's request, 2026-12-29); while it
             // moves the avatar, there is nothing to turn on.
-            Assert.That(card.Q<Segmented>(), Is.Null, "No choice of the motion here.");
+            Assert.That(card.Query<Segmented>().ToList(), Is.EqualTo(new[] { card.Range }), "No choice of the motion here.");
             _avatars.SetMotion(AvatarMotion.Auto);
             yield return null;
             Assert.That(card.TrackingRows.All(row => row.resolvedStyle.display == DisplayStyle.None), Is.True);
@@ -239,7 +248,7 @@ namespace VirtualVessel.UI.Tests
             Assert.That(card.UrlRow.resolvedStyle.display, Is.EqualTo(DisplayStyle.None), "YouTube's URL is already set.");
             Assert.That(card.KeyText.text, Is.EqualTo("未登録"));
 
-            card.Destination.value = (int)StreamDestinationKind.CustomRtmp;
+            card.Destination.value = StreamingCard.DestinationIndex(StreamDestinationKind.CustomRtmp);
             yield return null;
             Assert.That(_streaming.Options.Value.Destination, Is.EqualTo(StreamDestinationKind.CustomRtmp));
             Assert.That(card.UrlRow.resolvedStyle.display, Is.EqualTo(DisplayStyle.Flex));
@@ -272,6 +281,32 @@ namespace VirtualVessel.UI.Tests
             Assert.That(card.Locked.resolvedStyle.display, Is.EqualTo(DisplayStyle.Flex), "While streaming, nothing can change, and it says why.");
             Assert.That(card.RegisterButton.enabledInHierarchy, Is.False);
             Assert.That(card.Destination.enabledInHierarchy, Is.False);
+        }
+
+        [UnityTest]
+        public IEnumerator TheConnection_CanBeTestedHere()
+        {
+            QuickStreamingCard card = _root.Content.Q<QuickStreamingCard>();
+            Assert.That(card.TestResult.resolvedStyle.display, Is.EqualTo(DisplayStyle.None));
+
+            Submit(card.TestButton);
+            yield return null;
+            yield return null;
+            Assert.That(card.TestResult.text, Is.EqualTo("接続できました。"));
+
+            _streaming.TestResult = StreamingProblem.Rejected;
+            Submit(card.TestButton);
+            yield return null;
+            yield return null;
+            Assert.That(card.TestResult.text, Does.Contain("ストリームキー"));
+
+            _streaming.SetOptions(_streaming.Options.Value.WithServerUrl("rtmp://localhost/other"));
+            yield return null;
+            Assert.That(card.TestResult.resolvedStyle.display, Is.EqualTo(DisplayStyle.None), "It was about another server.");
+
+            _streaming.SetState(StreamingState.Live);
+            yield return null;
+            Assert.That(card.TestButton.enabledInHierarchy, Is.False);
         }
 
         [UnityTest]
@@ -334,6 +369,8 @@ namespace VirtualVessel.UI.Tests
                 "The game screen is optional; streaming goes on without the microphone (user's request, 2026-12-29).");
             Assert.That(steps.Select(step => step.Card.Q<Label>(className: QuickStep.OptionalClass) != null), Is.EqualTo(new[] { false, false, true, true, true, false }), "Every step streaming goes on without says so.");
 
+            Assert.That(screen.PageAt(SetupScreen.QuickPage).Q<BackdropCard>(), Is.Null, "On the stream screen editor (user's request, 2026-12-30).");
+
             QuickReadyCard ready = screen.Q<QuickReadyCard>();
             Assert.That(ready.Status.Status, Is.EqualTo(StatusKind.Warning));
             Assert.That(ready.Message.text, Is.EqualTo("まだ設定していない手順：STEP 1 アバター、STEP 2 動かし方、STEP 6 配信"), "The microphone does not hold streaming back.");
@@ -349,13 +386,14 @@ namespace VirtualVessel.UI.Tests
 
             _audio.Microphone.Report(AudioSourceState.Running, AudioProblem.None);
             yield return null;
-            Assert.That(ready.Message.text, Is.EqualTo("配信の準備ができました。ライブ画面で配信を始めてください。"));
+            Assert.That(ready.Message.text, Is.EqualTo("配信の準備ができました。配信画面編集で映すものを並べて、ライブ画面で配信を始めてください。"));
 
             string opened = null;
             _root.Shell.Opened += id => opened = id;
-            Submit(ready.GoLive);
+            Assert.That(ready.Query<ActionButton>().ToList(), Is.EqualTo(new[] { ready.GoEditor }), "One way on (user's request, 2026-12-31).");
+            Submit(ready.GoEditor);
             yield return null;
-            Assert.That(opened, Is.EqualTo("live"));
+            Assert.That(opened, Is.EqualTo("stream-screen"));
         }
 
         [UnityTest]
