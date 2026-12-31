@@ -33,7 +33,7 @@ namespace VirtualVessel.Application.Startup
             yield return new ApplicationServiceDescriptor(
                 TrackingService.ServiceName,
                 ServiceCriticality.Optional,
-                () => built.Tracking = CreateTracking(context, built.Project.Value, built.Capture, built.Metrics, built.Log("Tracking", "Source")),
+                () => built.Tracking = CreateTracking(context, built.Project.Value, built.Capture, VideoQualityOf(context, built).Active, built.Metrics, built.Log("Tracking", "Source")),
                 new[] { LoggingService.ServiceName, CaptureService.ServiceName });
             yield return new ApplicationServiceDescriptor(
                 TrackingRecordings.ServiceName,

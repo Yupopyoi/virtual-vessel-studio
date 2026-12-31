@@ -37,9 +37,8 @@ namespace VirtualVessel.Application.Startup
                     // The picture quality is this PC's, read before Video starts, as it sets the stream size (video
                     // detailed design 6.3).
                     ILog log = built.Log("Video", "Stream");
-                    built.VideoQuality = LoadVideoQuality(context, log);
                     return built.Video = new VideoService(
-                        VideoSettingsOf(streaming.Value.Value, built.VideoQuality.Active),
+                        VideoSettingsOf(streaming.Value.Value, VideoQualityOf(context, built).Active),
                         context.MainCamera,
                         context.FrameLoop,
                         context.MonotonicClock,
@@ -103,6 +102,12 @@ namespace VirtualVessel.Application.Startup
                         built.AvatarHeight),
                     new[] { LoggingService.ServiceName, CaptureService.ServiceName, VideoService.ServiceName });
             }
+        }
+
+        // Read once, by whichever needs it first: Video for its size and level, Tracking for its first parts.
+        private static VideoQualityChoice VideoQualityOf(ApplicationCompositionContext context, Built built)
+        {
+            return built.VideoQuality ??= LoadVideoQuality(context, built.Log("Video", "Stream"));
         }
     }
 }

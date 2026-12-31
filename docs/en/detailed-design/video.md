@@ -176,6 +176,8 @@ How heavily the video is drawn is one of two levels, to suit the PC's GPU. On a 
 - Automatic makes it light when the GPU's name (`SystemInfo.graphicsDeviceName`) is an integrated GPU's (`VideoQuality.IsIntegratedGpu`). For Intel, everything but the discrete cards, whose Arc is followed by `A` or `B` and three digits (A770, B580). For AMD Radeon, everything but the discrete RX, Pro, R5-R9, and HD with four digits. Windows' software renderer (Microsoft Basic Render Driver) is light too. Other names (NVIDIA and unknown ones) stay standard. The GPU memory Unity reports includes an integrated GPU's shared memory (3961 MB on a PC with 8 GB), so memory does not tell them apart.
 - The quality is decided once at startup (`VideoQualityChoice.Active`), as the stream size is handed to recording and streaming then. A choice made on the settings screen is saved at once and applies from the next start (setup screen chapter 18).
 - The quality decided, and what automatic gives on this PC, are logged at startup.
+- The quality decided, and what automatic gives on this PC, are logged at startup.
+- At the light quality, a project with no saved tracking settings starts without the hands (tracking detailed design 10). On the laptop above, Light drew at 42-51 fps without tracking and 31-38 fps with it, the main thread then taking about 26 ms (2026-12-29).
 
 ---
 
@@ -302,7 +304,7 @@ The layers are drawn with the Universal Render Pipeline's camera stack.
 
 - One more overlay camera pass. Flat videos are a few quads, so it is light.
 - The Stream Render Target is about 8 MB at 1920×1080 (color) plus depth.
-- On an integrated GPU, SSAO and the resolution cost the most (measured in 6.3). The light level itself has not been measured on that laptop yet (the 60 fps of 6.3 had post-processing and the rest off too).
+- On an integrated GPU, SSAO and the resolution cost the most (measured in 6.3). The light level gave 42-51 fps on that laptop without tracking (6.3).
 - The frame rate is measured by `Video/FrameInterval`. Falling below the target shows on the preview (a warning).
 
 ---
