@@ -23,7 +23,7 @@ Arranges everything placed flat on the stream video (the game screen, the sub mo
 | Stream preview | Preview (`components.md` 3.17) and Media Frame (3.19) | 16:9, as wide as the left column. Operated like the live screen's placement editing (UI foundation detailed design 9) |
 | Undo, Redo | Two Buttons (3.1) | Under the preview, at the right end of the line with its numbers. Disabled when there is nothing to take back. The Tooltip shows that `Ctrl+Z` and `Ctrl+Y` do the same |
 | How to operate it | Text | The same as on the live screen (`live.hint`) |
-| Stacking order | Layer List (3.20) in a Card | In the right column. The same as on the live screen; the eye Button shows or hides |
+| Stacking order | Layer List (3.20) in a Card | In the right column. The eye Button shows or hides. Only here, not on the live screen |
 | Stream parts | Card. `StreamPartsCard` | In the right column, under the stacking order. Adds parts and sets the selected one (chapter 4) |
 | Backdrop | Card. `BackdropCard` (`setup.md` chapter 20) | In the right column, under the stream parts. Changes the backdrop while looking at the stream (the user's request, 2026-12-30) |
 | Scene settings | Card. `ScenesPanel.Settings` | In the right column, under the backdrop. Only with two or more scenes (chapter 6) |

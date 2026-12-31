@@ -25,14 +25,15 @@ namespace VirtualVessel.UI.Screens
     }
 
     /// <summary>
-    /// The live screen: the stream preview with placement editing on it, recording, and the stacking
-    /// order (docs/&lt;lang&gt;/ui/screens/live.md). Capture is started and stopped on the setup screen.
+    /// The live screen: the stream preview with placement editing on it, and under it what is used while live: the
+    /// stream and the recording, the scenes, the sound, and tracking (docs/&lt;lang&gt;/ui/screens/live.md). Capture is started
+    /// and stopped on the setup screen, and the stacking order is on the stream screen editor.
     /// </summary>
     public sealed class LiveScreen : VisualElement, IScreen
     {
         public const string UssClass = "vv-live";
         public const string PreviewClass = UssClass + "__preview";
-        public const string LayersClass = UssClass + "__layers";
+        public const string ControlsClass = UssClass + "__controls";
         public const string ScenesClass = UssClass + "__scenes";
         public const string LockClass = UssClass + "__lock";
         public const string HintClass = UssClass + "__hint";
@@ -55,7 +56,6 @@ namespace VirtualVessel.UI.Screens
             _placement = new StreamPlacement(services.StreamPreview, services.FrameSources, services.StreamParts, services.Scenes);
             Preview.AddToClassList(PreviewClass);
             Add(Preview);
-            Add(Preview.Info);
             LockButton = Ui.Button(null);
             LockButton.AddToClassList(LockClass);
             _lockIcon = new Icon(IconName.Unlock) { pickingMode = PickingMode.Ignore };
@@ -66,13 +66,32 @@ namespace VirtualVessel.UI.Screens
                 PlacementLocked = !PlacementLocked;
                 lockChanged?.Invoke(PlacementLocked);
             };
-            if (Canvas.parent != null)
+
+            // One line in the order the user asked for (2026-12-31): the stream, the recording, the numbers, the lock.
+            var controls = new VisualElement();
+            controls.AddToClassList(ControlsClass);
+            Add(controls);
+            if (services.Streaming != null)
             {
-                Add(LockButton);
+                Stream = new StreamControl(services.Streaming, services.VoiceLab);
+                controls.Add(Stream);
+                Add(Stream.Notes);
             }
 
+            if (services.Recording != null)
+            {
+                Record = new RecordControl(services.Recording, services.Explorer, services.VoiceLab);
+                controls.Add(Record);
+                Add(Record.Notes);
+            }
 
-            // Right under the stream it changes. Scenes are made on the stream screen editor; one alone leaves nothing to choose.
+            controls.Add(Preview.Info);
+            if (Canvas.parent != null)
+            {
+                controls.Add(LockButton);
+            }
+
+            // Scenes are made on the stream screen editor; one alone leaves nothing to choose.
             if (services.Scenes != null)
             {
                 Scenes = new SceneButtons(services.Scenes);
@@ -89,32 +108,11 @@ namespace VirtualVessel.UI.Screens
                 });
             }
 
-            // Under the stream, so recording starts and stops from here (recording detailed design 18.1).
-            if (services.Recording != null)
-            {
-                Record = new RecordControl(services.Recording, services.Explorer, services.VoiceLab);
-                Add(Record);
-            }
-
-            // Next to recording: going live and ending the stream (streaming detailed design 18.1).
-            if (services.Streaming != null)
-            {
-                Stream = new StreamControl(services.Streaming, services.VoiceLab);
-                Add(Stream);
-            }
-
-            // Next to recording, so the user sees the voice and the game are heard (audio detailed design 18).
+            // So the user sees the voice and the game are heard (audio detailed design 18).
             if (services.Audio != null && services.Audio.Sources.Count > 0)
             {
                 Audio = new AudioStrip(services.Audio);
                 Add(Audio);
-            }
-
-            // Right under the stream, so an arm that rests can be told from one the camera does not see.
-            if (tracking != null)
-            {
-                Limbs = new LimbStatusRow(tracking);
-                Add(Limbs);
             }
 
             // BGM and SE played while live (BGM and SE detailed design); they are registered on the setup screen.
@@ -132,10 +130,13 @@ namespace VirtualVessel.UI.Screens
                 Add(Players);
             }
 
-            Card layers = Ui.Card(LiveStrings.Layers);
-            layers.AddToClassList(LayersClass);
-            layers.Add(Layers);
-            Add(layers);
+            // Tracking after the sound: an arm that rests can be told from one the camera does not see.
+            if (tracking != null)
+            {
+                Limbs = new LimbStatusRow(tracking);
+                Add(Limbs);
+            }
+
             Label hint = QuietText.Of(new Label { pickingMode = PickingMode.Ignore });
             hint.AddToClassList(HintClass);
             hint.AddToClassList("vv-text-body");
@@ -198,8 +199,6 @@ namespace VirtualVessel.UI.Screens
         public LimbStatusRow Limbs { get; }
 
         public FrameCanvas Canvas => _placement.Canvas;
-
-        public LayerList Layers => _placement.Layers;
 
         private static void ShowScenes(VisualElement row, int count)
         {

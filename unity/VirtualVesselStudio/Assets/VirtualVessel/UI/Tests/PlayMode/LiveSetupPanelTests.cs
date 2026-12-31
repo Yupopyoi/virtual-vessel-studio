@@ -420,7 +420,7 @@ namespace VirtualVessel.UI.Tests
         }
 
         [UnityTest]
-        public IEnumerator Live_ShowsThePreview_AndTheLayers()
+        public IEnumerator Live_ShowsThePreview_AndLeavesTheStackingToTheEditor()
         {
             _root.Shell.Open("live");
             yield return null;
@@ -429,7 +429,32 @@ namespace VirtualVessel.UI.Tests
             var live = _root.Content.Q<LiveScreen>();
             Assert.That(live, Is.Not.Null);
             Assert.That(live.Preview.worldBound.height, Is.EqualTo(live.Preview.worldBound.width * 9f / 16f).Within(1f), "The preview takes the stream's shape.");
-            Assert.That(live.Layers, Is.Not.Null);
+            Assert.That(live.Q<LayerList>(), Is.Null, "It is on the stream screen editor (the user's decision, 2026-12-31).");
+        }
+
+        [UnityTest]
+        public IEnumerator Live_TheStream_TheRecording_TheNumbers_AndTheLock_AreOneLine_ThenTheScenes_TheSound_AndTracking()
+        {
+            Object.Destroy(_host);
+            BuildRoot(new ScreenServices
+            {
+                StreamPreview = new BlankPreview(), FrameSources = new[] { new PlacedSource() }, Scenes = FakeStageScenes.Samples(),
+                Streaming = new StreamPanelTests.FakeStreaming(), Recording = new RecordPanelTests.FakeRecording(),
+            });
+            _root.Shell.Open("live");
+            yield return null;
+            yield return null;
+
+            var live = _root.Content.Q<LiveScreen>();
+            var line = new VisualElement[] { live.Stream.StartButton, live.Record.StartButton, live.LockButton };
+            Assert.That(line.Select(control => control.worldBound.xMin), Is.Ordered);
+            foreach (VisualElement control in line)
+            {
+                Assert.That(control.worldBound.center.y, Is.EqualTo(line[0].worldBound.center.y).Within(2f));
+            }
+
+            Assert.That(live.Preview.Info.parent.IndexOf(live.Preview.Info), Is.EqualTo(live.LockButton.parent.IndexOf(live.LockButton) - 1), "The numbers before the lock.");
+            Assert.That(live.Scenes.worldBound.yMin, Is.GreaterThanOrEqualTo(line[0].worldBound.yMax));
         }
 
         [UnityTest]

@@ -16,20 +16,32 @@
     margin: 0 var(--vv-space-s) var(--vv-space-xs) 0;
 }
 
+/* The stream, the recording, the preview's numbers, and the lock (live.md 2); what they have to say goes under them. */
+.vv-live__controls {
+    flex-direction: row;
+    flex-wrap: wrap;
+    align-items: center;
+    margin-top: var(--vv-space-m);
+}
+
+.vv-live__controls > .vv-record,
+.vv-live__controls > .vv-preview-info {
+    margin-top: 0;
+}
+
+.vv-live__controls > .vv-preview-info,
+.vv-live__controls > .vv-live__lock {
+    margin: 0 var(--vv-space-s) var(--vv-space-xs) 0;
+}
+
 .vv-live__lock {
     flex-direction: row;
-    align-self: flex-start;
-    margin-top: var(--vv-space-m);
 }
 
 .vv-live__lock-icon {
     width: 16px;
     height: 16px;
     margin-right: var(--vv-space-xs);
-}
-
-.vv-live__layers {
-    margin-top: var(--vv-space-m);
 }
 
 .vv-live__hint {
@@ -114,7 +126,7 @@
 }
 
 .vv-live__scenes {
-    margin-top: var(--vv-space-m);
+    margin-top: var(--vv-space-s);
 }
 
 .vv-scenes__label {
@@ -350,7 +362,7 @@
     margin-top: var(--vv-space-m);
 }
 
-/* The record control under the stream preview (live.md 3): the state chip and the button in one row. */
+/* The record and stream controls (live.md 2): the state chip and the button in one row. */
 .vv-record {
     margin-top: var(--vv-space-s);
 }

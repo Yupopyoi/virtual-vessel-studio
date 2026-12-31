@@ -14,12 +14,12 @@ It has the stream preview, starting and stopping a recording, the sound going in
 │ │  Video (Stream Render Target)   │ │
 │ │  └ Placement editing (overlay)  │ │
 │ └─────────────────────────────────┘ │
-│ [● REC 00:12:34] [■ Stop recording] │
+│ [● Go live] [● Record] fps [Lock]   │
+│ Scene [✓ Main] [Waiting]            │
 │ [🎤] Mic ▮▮▮▯  [🎤] Game ▮▯▯▯       │
+│ BGM and sound effects               │
 │ In view: [✓ Left arm] [○ Left hand]… │
-│ ┌ Stacking order ─┐ How to edit      │
-│ │ Layer List      │                  │
-│ └─────────────────┘                  │
+│ How to edit                         │
 └─────────────────────────────────────┘
 ```
 
@@ -27,22 +27,26 @@ It has the stream preview, starting and stopping a recording, the sound going in
 |---|---|---|
 | Stream preview | Preview (`components.md` 3.17) | `IStreamPreviewSource` (Video), at 16:9 across the screen's width (at most 960 px) |
 | Placement editing | Media Frame (3.19) | On the preview's overlay; the videos are `IFrameSource` (Stage). It includes the avatar frame: with the same operations as the game screen, it changes the avatar's position and size; the mouse wheel enlarges and shrinks it around the pointer (Stage detailed design 7.2). The avatar can be stacked like the videos but not flipped |
-| Lock all | A Button (3.1); `LiveScreen.LockButton` | Right under the preview's information. One press stops everything on the stream from being moved from this screen (chapter 4), and another undoes it. Locked, it shows a closed padlock, "Unlock", and the Primary look (not by color alone). Left out without placement editing (the user's request, 2026-12-31) |
-| Scenes | A Button (3.1) for each scene; `SceneButtons` | Right under the preview's information. Pressing one changes the stream to that scene with its transition; the current one has a check mark, which moves at the press. Only with two or more scenes. They are made on the stream screen editor (`stream-screen.md` 6) |
-| Streaming | Status Chip (3.13) and Buttons (3.1); `StreamControl` | Under the record control; `IStreamingService` (Streaming). What each state shows and the confirmations to start and end: streaming detailed design 18.1. Left out without streaming |
-| Recording | Status Chip (3.13) and Buttons (3.1); `RecordControl` | Right under the preview; `IRecordingService` (Video). What each state shows, the confirmation to stop, and the saved file: recording detailed design 18.1. Left out without recording |
-| Sound going in | Per source an IconButton (3.2), its name, and a Level Meter (3.5); `AudioStrip` | Under the record control; `IAudioService` (Audio). The microphone, the game audio, BGM, then sound effects. The mute button toggles, and muted shows its icon crossed out (by shape: a note for BGM, a speaker for sound effects, a microphone for the others). The meter is -60 to 0 dB. Left out without audio |
-| In view | Status Chips (3.13), one per arm and hand | Under the preview, while tracking runs: which of the person's arms and hands the camera sees, by the person's own sides, as the avatar uses them (`LimbStatusRow`, refreshed every 0.2 s). An arm is seen with its shoulder, elbow, and wrist seen and in the image, or without only the elbow (check); partly without the wrist (warning, "wrist not seen"); otherwise not in view (outline). A hand is seen when the hand tracking finds it. The user asked to see why an arm or a hand rests (2026-10-25) |
-| BGM and sound effects | Card. The BGM row: a Select of the tracks (Dropdown 3.6), Play or Stop, a Playing Status Chip (its place kept when nothing plays, so what follows does not move), the time and length ("0:12 / 0:47", monospaced), and a Slider for the BGM volume (the mixer's BGM row's value). The sound effects row: a Button per registered sound effect (each press plays it from its start, overlapping; disabled until loaded), a Slider for the sound effects volume (the mixer's sound effects row's value), and Stop sound effects. `AudioPlayersPanel` | Under the parts in view. `IBgmPlayer`, `ISoundEffectPlayer`, `IAudioClipLibrary` (Audio; BGM and SE detailed design). Files are registered on the setup screen (`setup.md` chapter 14); without any, a line says so. Another track can be chosen while one plays: the button then reads Switch, and pressing it brings the old track down while the new one comes up (`bgm-se.md` 8.5; 2026-11-23). A track started on the setup screen is shown chosen. At the end of the BGM row is the Toggle "Automatically lower the BGM volume while I talk" (the same name and value as setup screen 14.1; one name everywhere, the user's instruction, 2026-11-23). The buttons carry the user's own names, shown as they are (not read as rich text); a sound effect with shortcut keys has them in its tooltip. The track choice and the buttons are in the order set on the setup screen |
-| Stacking order | Layer List (3.20) in a Card | Below the preview; the video in front is at the top. The eye Button shows or hides. It edits the same placements as the Stream screen (`stream-screen.md`) |
+| Streaming | Status Chip (3.13) and Buttons (3.1); `StreamControl` | Right under the preview, first on the first line; `IStreamingService` (Streaming). What each state shows and the confirmations to start and end: streaming detailed design 18.1. Left out without streaming |
+| Recording | Status Chip (3.13) and Buttons (3.1); `RecordControl` | Right of the stream; `IRecordingService` (Video). What each state shows, the confirmation to stop, and the saved file: recording detailed design 18.1. Left out without recording |
+| Numbers | The frame rate's Status Chip (3.13) and the video format; `Preview.Info` | Right of the recording |
+| Lock all | A Button (3.1); `LiveScreen.LockButton` | Right of the numbers, last on the first line. One press stops everything on the stream from being moved from this screen (chapter 4), and another undoes it. Locked, it shows a closed padlock, "Unlock", and the Primary look (not by color alone). Left out without placement editing (the user's request, 2026-12-31) |
+| Scenes | A Button (3.1) for each scene; `SceneButtons` | Under the first line. Pressing one changes the stream to that scene with its transition; the current one has a check mark, which moves at the press. Only with two or more scenes. They are made on the stream screen editor (`stream-screen.md` 6) |
+| Sound going in | Per source an IconButton (3.2), its name, and a Level Meter (3.5); `AudioStrip` | Under the scenes; `IAudioService` (Audio). The microphone, the game audio, BGM, then sound effects. The mute button toggles, and muted shows its icon crossed out (by shape: a note for BGM, a speaker for sound effects, a microphone for the others). The meter is -60 to 0 dB. Left out without audio |
+| BGM and sound effects | Card. The BGM row: a Select of the tracks (Dropdown 3.6), Play or Stop, a Playing Status Chip (its place kept when nothing plays, so what follows does not move), the time and length ("0:12 / 0:47", monospaced), and a Slider for the BGM volume (the mixer's BGM row's value). The sound effects row: a Button per registered sound effect (each press plays it from its start, overlapping; disabled until loaded), a Slider for the sound effects volume (the mixer's sound effects row's value), and Stop sound effects. `AudioPlayersPanel` | Under the sound going in. `IBgmPlayer`, `ISoundEffectPlayer`, `IAudioClipLibrary` (Audio; BGM and SE detailed design). Files are registered on the setup screen (`setup.md` chapter 14); without any, a line says so. Another track can be chosen while one plays: the button then reads Switch, and pressing it brings the old track down while the new one comes up (`bgm-se.md` 8.5; 2026-11-23). A track started on the setup screen is shown chosen. At the end of the BGM row is the Toggle "Automatically lower the BGM volume while I talk" (the same name and value as setup screen 14.1; one name everywhere, the user's instruction, 2026-11-23). The buttons carry the user's own names, shown as they are (not read as rich text); a sound effect with shortcut keys has them in its tooltip. The track choice and the buttons are in the order set on the setup screen |
+| In view | Status Chips (3.13), one per arm and hand | Under the sound, while tracking runs: which of the person's arms and hands the camera sees, by the person's own sides, as the avatar uses them (`LimbStatusRow`, refreshed every 0.2 s). An arm is seen with its shoulder, elbow, and wrist seen and in the image, or without only the elbow (check); partly without the wrist (warning, "wrist not seen"); otherwise not in view (outline). A hand is seen when the hand tracking finds it. The user asked to see why an arm or a hand rests (2026-10-25) |
 | How to edit | Description (Text 2) | "Drag a video to move it and drag its corners to resize it. Right-click for more." |
+
+- Under the preview come one line for the stream and the recording, the scenes, the sound, then tracking (the user's decision, 2026-12-31). The line wraps when the window is too narrow or when more shows while streaming or recording.
+- Problems of the stream and the recording, the bitrate, and the saved file show right under the first line (`Notes`).
+- There is no stacking order list. The stacking order and showing or hiding are changed on the stream screen editor (`stream-screen.md`; the user's decision, 2026-12-31).
 
 ## 3. States
 
 | State | Display |
 |---|---|
 | No video (no Video module) | The Preview's "No video". No placement editing |
-| No video being captured | The preview shows only the background; the Layer List marks each video "No video" |
+| No video being captured | The preview shows only the background |
 | Videos being captured | Videos and frames are shown and can be edited |
 | Tracking not running, or no tracking | The arms and hands in view are not shown |
 | Everything locked | The "Unlock" Button, and "Everything is locked. …" in place of how to edit |
@@ -58,7 +62,7 @@ Placement editing follows UI foundation detailed design 9.3 and 9.4. With the ke
 **Lock all** (`FrameCanvas.EditingLocked`; the user's request and decision, 2026-12-31)
 
 - Takes no selecting, moving, resizing, cropping, right-click menu, shortcuts, restacking, or undo. Pressing it clears the selection.
-- The eye Buttons of the layer list (show and hide) and going between scenes still work: they are used while live, and do not change where anything is.
+- Going between scenes still works: it is used while live, and does not change where anything is.
 - The lock of each video (`FrameLayout.Locked`) does not change, so unlocking returns to those locks.
 - It works on the live screen only; the stream screen editor edits as always.
 - Saved as `livePlacementLocked` in `ui-settings.json` and kept for the next start; one for the whole application.
