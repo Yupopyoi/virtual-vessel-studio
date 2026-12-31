@@ -15,7 +15,8 @@ It has the stream preview, starting and stopping a recording, the sound going in
 │ │                            │ │ │ ┌ Scene ───┐ │
 │ │                            │ └─┘ ├ Audio ───┤ │
 │ └────────────────────────────┘     ├ BGM ─────┤ │
-│ [● Go live] [● Record] fps         └ In view ─┘ │
+│ [● Go live] [● Record]             └ In view ─┘ │
+│ fps, format                                  │
 └──────────────────────────────────────────────┘
 ```
 
@@ -25,7 +26,7 @@ It has the stream preview, starting and stopping a recording, the sound going in
 | Placement editing | Media Frame (3.19) | On the preview's overlay; the videos are `IFrameSource` (Stage). It includes the avatar frame: with the same operations as the game screen, it changes the avatar's position and size; the mouse wheel enlarges and shrinks it around the pointer (Stage detailed design 7.2). The avatar can be stacked like the videos but not flipped |
 | Streaming | Status Chip (3.13) and Buttons (3.1); `StreamControl` | Right under the preview, first on the first line; `IStreamingService` (Streaming). What each state shows and the confirmations to start and end: streaming detailed design 18.1. Left out without streaming |
 | Recording | Status Chip (3.13) and Buttons (3.1); `RecordControl` | Right of the stream; `IRecordingService` (Video). What each state shows, the confirmation to stop, and the saved file: recording detailed design 18.1. Left out without recording |
-| Numbers | The frame rate's Status Chip (3.13) and the video format; `Preview.Info` | Right of the recording |
+| Numbers | The frame rate's Status Chip (3.13) and the video format; `Preview.Info` | On the line right under the stream and the recording, always, so that starting either does not move them (the user's request, 2026-12-31) |
 | Lock all | A Button (3.1); `LiveScreen.LockButton` | At the top of the panel. One press stops everything on the stream from being moved from this screen (chapter 4), and another undoes it. Locked, it shows a closed padlock, "Unlock", and the Primary look (not by color alone). Left out without placement editing (the user's request, 2026-12-31) |
 | Scenes | A Button (3.1) for each scene; `SceneButtons` | A Card in the panel. Pressing one changes the stream to that scene with its transition; the current one has a check mark, which moves at the press. Only with two or more scenes. They are made on the stream screen editor (`stream-screen.md` 6) |
 | Sound going in | Per source an IconButton (3.2), its name, and a Level Meter (3.5); `AudioStrip` | The Card "Audio" in the panel; `IAudioService` (Audio). The microphone, the game audio, BGM, then sound effects. The mute button toggles, and muted shows its icon crossed out (by shape: a note for BGM, a speaker for sound effects, a microphone for the others). The meter is -60 to 0 dB. Left out without audio |
@@ -33,11 +34,11 @@ It has the stream preview, starting and stopping a recording, the sound going in
 | In view | Status Chips (3.13), one per arm and hand | A Card in the panel, while tracking runs: which of the person's arms and hands the camera sees, by the person's own sides, as the avatar uses them (`LimbStatusRow`, refreshed every 0.2 s). An arm is seen with its shoulder, elbow, and wrist seen and in the image, or without only the elbow (check); partly without the wrist (warning, "wrist not seen"); otherwise not in view (outline). A hand is seen when the hand tracking finds it. The user asked to see why an arm or a hand rests (2026-10-25) |
 | How to edit | Description (Text 2) | Under Lock all: "Drag a video to move it and drag its corners to resize it. Right-click for more." Not shown while everything is locked (the user's request, 2026-12-31) |
 
-- The screen does not scroll. Under the preview is only one line with the stream, the recording, and the numbers; the rest is in the panel at the right (the user's decision, 2026-12-31).
+- The screen does not scroll. Under the preview are only a line with the stream and the recording and a line with the numbers; the rest is in the panel at the right (the user's decision, 2026-12-31).
 - A tall tab (Button (3.1), `LiveScreen.PanelTab`) opens and closes the panel; the preview gets smaller by its width. On a screen narrower than 640px it lies over the preview. It is open at first, and kept as `livePanelOpen` in `ui-settings.json`.
 - From its top the panel has Lock all, the scenes, the sound, BGM and sound effects, and what is in view. In a low window only the panel scrolls.
 - The content is at most 1520px wide and the panel 320px. In a low window the preview shrinks to fit.
-- Problems of the stream and the recording, the bitrate, and the saved file show right under the first line (`Notes`).
+- Problems of the stream and the recording, the bitrate, and the saved file show right under the line with the numbers (`Notes`).
 - There is no stacking order list. The stacking order and showing or hiding are changed on the stream screen editor (`stream-screen.md`; the user's decision, 2026-12-31).
 
 ## 3. States

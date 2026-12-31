@@ -109,6 +109,9 @@ namespace VirtualVessel.UI.Screens
             var controls = new VisualElement();
             controls.AddToClassList(ControlsClass);
             main.Add(controls);
+
+            // On a line of its own right under them, so that a recording that starts does not move it (the user's request, 2026-12-31).
+            main.Add(Preview.Info);
             if (services.Streaming != null)
             {
                 Stream = new StreamControl(services.Streaming, services.VoiceLab);
@@ -123,7 +126,6 @@ namespace VirtualVessel.UI.Screens
                 main.Add(Record.Notes);
             }
 
-            controls.Add(Preview.Info);
             _hint = Ui.Text(LiveStrings.Hint, HintClass, "vv-text-body");
             if (Canvas.parent != null)
             {

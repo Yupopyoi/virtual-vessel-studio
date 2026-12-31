@@ -100,21 +100,24 @@
     margin: 0 0 var(--vv-space-xs) 0;
 }
 
-/* The stream, the recording, and the preview's numbers; what they have to say goes under them. */
+/*
+ * The stream and the recording, with the preview's numbers and what they have to say under them. As high as with a Status
+ * Chip, which is a little higher than a Button, so that starting a recording moves nothing under it.
+ */
 .vv-live__controls {
     flex-direction: row;
     flex-wrap: wrap;
     align-items: center;
+    min-height: 48px;
     margin-top: var(--vv-space-m);
 }
 
-.vv-live__controls > .vv-record,
-.vv-live__controls > .vv-preview-info {
+.vv-live__controls > .vv-record {
     margin-top: 0;
 }
 
-.vv-live__controls > .vv-preview-info {
-    margin: 0 var(--vv-space-s) var(--vv-space-xs) 0;
+.vv-live__main > .vv-preview-info {
+    margin-top: 0;
 }
 
 .vv-live__lock {

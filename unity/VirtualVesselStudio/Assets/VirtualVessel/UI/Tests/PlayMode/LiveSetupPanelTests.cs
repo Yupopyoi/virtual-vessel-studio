@@ -13,6 +13,7 @@ using VirtualVessel.Core.State;
 using VirtualVessel.Core.Time;
 using VirtualVessel.Diagnostics.Performance;
 using VirtualVessel.Stage;
+using VirtualVessel.Streaming;
 using VirtualVessel.Tracking;
 using VirtualVessel.Tracking.Recording;
 using VirtualVessel.UI.Controls;
@@ -458,12 +459,24 @@ namespace VirtualVessel.UI.Tests
             Assert.That(live.LockButton.worldBound.xMin, Is.GreaterThan(live.PanelTab.worldBound.xMax));
             float beside = live.Preview.worldBound.width;
 
+            // Shown only with a video, which this preview has none of.
+            live.Preview.Info.style.display = DisplayStyle.Flex;
+            yield return null;
+            Rect numbers = live.Preview.Info.worldBound;
+            Assert.That(numbers.yMin, Is.GreaterThanOrEqualTo(live.Record.StartButton.worldBound.yMax));
+            screens.Recording.Start();
+            ((StreamPanelTests.FakeStreaming)screens.Streaming).SetState(StreamingState.Live);
+            yield return null;
+            yield return null;
+            Assert.That(live.Record.Chip.worldBound.width, Is.GreaterThan(0f));
+            Assert.That(live.Preview.Info.worldBound.position, Is.EqualTo(numbers.position), "Recording or streaming does not move the numbers (the user's report, 2026-12-31).");
+
             Submit(live.PanelTab);
             yield return null;
             yield return null;
             Assert.That(live.PanelOpen, Is.False);
             Assert.That(live.Preview.worldBound.width, Is.GreaterThan(beside + 300f));
-            Assert.That(live.Record.StartButton.worldBound.width, Is.GreaterThan(0f), "Still in sight.");
+            Assert.That(live.Record.Chip.worldBound.width, Is.GreaterThan(0f), "Still in sight.");
             _root.Panel.targetTexture = null;
             Object.Destroy(window);
 
