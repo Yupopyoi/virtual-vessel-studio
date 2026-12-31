@@ -355,7 +355,7 @@ namespace VirtualVessel.UI.Tests
             yield return null;
             AudioStrip strip = _root.Content.Q<LiveScreen>().Audio;
             Assert.That(strip, Is.Not.Null);
-            Assert.That(strip.MuteButtons.Count, Is.EqualTo(2));
+            Assert.That(strip.MuteButtons.Count, Is.EqualTo(3), "The microphone, the game, and the monitor.");
 
             _audio.Microphone.Peak = -6f;
             yield return new WaitForSeconds(0.25f);
@@ -368,6 +368,55 @@ namespace VirtualVessel.UI.Tests
             Assert.That(_audio.Microphone.Options.Value.Muted, Is.True);
             Assert.That(mute.IconName, Is.EqualTo(IconName.MicOff), "Muted shows by the icon's shape.");
             Assert.That(mute.TooltipKey, Is.EqualTo(AudioStrings.LiveUnmute));
+        }
+
+        [UnityTest]
+        public IEnumerator TheLiveScreen_ShowsTheGameOnlyWhileItsSoundGoesIn()
+        {
+            _root.Shell.Open("live");
+            yield return null;
+            VisualElement game = _root.Content.Q<LiveScreen>().Audio.MuteButtons[1].parent;
+            Assert.That(game.resolvedStyle.display, Is.EqualTo(DisplayStyle.None), "No device is chosen.");
+
+            _audio.Game.Report(AudioSourceState.Running, AudioProblem.None);
+            yield return null;
+            Assert.That(game.resolvedStyle.display, Is.EqualTo(DisplayStyle.Flex));
+
+            _audio.Game.Report(AudioSourceState.Unavailable, AudioProblem.None);
+            yield return null;
+            Assert.That(game.resolvedStyle.display, Is.EqualTo(DisplayStyle.None), "The program or the board is gone.");
+        }
+
+        [UnityTest]
+        public IEnumerator TheLiveScreen_MutesWhatTheUserHears_AndSaysWhenThereIsNoOutput()
+        {
+            _root.Shell.Open("live");
+            yield return null;
+            AudioStrip strip = _root.Content.Q<LiveScreen>().Audio;
+            IconButton mute = strip.MuteButtons[2];
+            Assert.That(mute.IconName, Is.EqualTo(IconName.Headphones));
+            yield return new WaitForSeconds(0.25f);
+            Assert.That(strip.Meters[2].Level, Is.GreaterThan(0f));
+
+            Submit(mute);
+            yield return null;
+            Assert.That(_audio.Monitor.Options.Value.Muted, Is.True);
+            Assert.That(_audio.Microphone.Options.Value.Muted, Is.False, "The stream keeps its sound.");
+            Assert.That((mute.IconName, mute.TooltipKey), Is.EqualTo((IconName.HeadphonesOff, AudioStrings.LiveMonitorUnmute)));
+
+            ((FakeMonitor)_audio.Monitor).Report(AudioSourceState.Off);
+            yield return null;
+            Assert.That(mute.enabledSelf, Is.False);
+            Assert.That(mute.TooltipKey, Is.EqualTo(AudioStrings.LiveMonitorOff));
+        }
+
+        [Test]
+        public void TheGamesRow_StaysAsItIs_WhileItsDeviceIsTriedAgain()
+        {
+            Assert.That(AudioStrip.Shows(AudioSourceRole.GameAudio, AudioSourceState.Starting, shown: false), Is.False);
+            Assert.That(AudioStrip.Shows(AudioSourceRole.GameAudio, AudioSourceState.Starting, shown: true), Is.True);
+            Assert.That(AudioStrip.Shows(AudioSourceRole.GameAudio, AudioSourceState.Error, shown: false), Is.True, "A problem is not hidden.");
+            Assert.That(AudioStrip.Shows(AudioSourceRole.Microphone, AudioSourceState.Off, shown: false), Is.True);
         }
 
         [UnityTest]
@@ -553,6 +602,11 @@ namespace VirtualVessel.UI.Tests
             public void SetOptions(AudioMonitorOptions options)
             {
                 _options.Set(options);
+            }
+
+            public void Report(AudioSourceState state)
+            {
+                _state.Set(state);
             }
         }
 

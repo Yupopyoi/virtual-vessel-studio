@@ -60,6 +60,10 @@ namespace VirtualVessel.UI.Screens
         public const string LiveSoundEffect = "live.audio.sound-effect";
         public const string LiveMute = "live.audio.mute";
         public const string LiveUnmute = "live.audio.unmute";
+        public const string LiveMonitor = "live.audio.monitor";
+        public const string LiveMonitorMute = "live.audio.monitor.mute";
+        public const string LiveMonitorUnmute = "live.audio.monitor.unmute";
+        public const string LiveMonitorOff = "live.audio.monitor.off";
 
         /// <summary>A source's name in the mixer. Pure.</summary>
         public static string NameOf(AudioSourceRole role)
