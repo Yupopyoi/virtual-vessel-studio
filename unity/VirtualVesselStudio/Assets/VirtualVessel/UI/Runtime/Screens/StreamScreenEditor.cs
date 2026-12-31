@@ -27,6 +27,7 @@ namespace VirtualVessel.UI.Screens
         public const string MainClass = UssClass + "__main";
         public const string SideClass = UssClass + "__side";
         public const string SideContentClass = UssClass + "__side-content";
+        public const string FooterClass = UssClass + "__footer";
         public const string ToolbarClass = UssClass + "__toolbar";
         public const string HintClass = UssClass + "__hint";
 
@@ -54,8 +55,13 @@ namespace VirtualVessel.UI.Screens
             }
 
             main.Add(Placement.Preview);
-            main.Add(Placement.Preview.Info);
-            main.Add(CreateToolbar());
+
+            // One line, so that the preview gets the height.
+            var footer = new VisualElement();
+            footer.AddToClassList(FooterClass);
+            footer.Add(Placement.Preview.Info);
+            footer.Add(CreateToolbar());
+            main.Add(footer);
             main.Add(Ui.Text(LiveStrings.Hint, HintClass, "vv-text-body"));
             Add(main);
 
@@ -80,6 +86,15 @@ namespace VirtualVessel.UI.Screens
             if (services.Backdrop != null)
             {
                 side.Add(new BackdropCard(services.Backdrop, services.FileDialog));
+            }
+
+            // Over the transitions, one of which is chosen here.
+            if (Scenes != null)
+            {
+                side.Add(Scenes.Settings);
+
+                // Laid out only from the next frame on.
+                Scenes.SceneAdded += () => side.schedule.Execute(() => side.ScrollTo(Scenes.Settings));
             }
 
             if (services.Transitions != null)

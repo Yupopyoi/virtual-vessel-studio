@@ -30,17 +30,19 @@ namespace VirtualVessel.UI.Tests
         private UiRoot _root;
         private RenderTexture _window;
         private AvatarLikeSource _avatar;
+        private FakeStageScenes _scenes;
 
         [UnitySetUp]
         public IEnumerator SetUp()
         {
             _directory = Path.Combine(Path.GetTempPath(), "VirtualVesselTests", Guid.NewGuid().ToString("N"));
             _avatar = new AvatarLikeSource();
+            _scenes = FakeStageScenes.Samples();
             _host = new GameObject(nameof(StreamScreenLayoutTests));
             _host.AddComponent<UIDocument>();
             _root = _host.AddComponent<UiRoot>();
             _root.SetAssets(UnityEditor.AssetDatabase.LoadAssetAtPath<UiAssets>("Assets/VirtualVessel/UI/UiAssets.asset"));
-            _root.Build(new UiRootContext(_directory, new StopwatchMonotonicClock(), new UtcSystemClock(), null, null, false, screens: new ScreenServices { StreamPreview = new LiveSetupPanelTests.BlankPreview(), FrameSources = new IFrameSource[] { _avatar }, StreamParts = new FakeStreamParts(), Backdrop = new BackdropCardTests.FakeBackdrop(BackdropRules.WithFile(null, BackdropKind.Image, "image-1.png", "a-long-name-of-a-picture-of-the-sea.png")) }));
+            _root.Build(new UiRootContext(_directory, new StopwatchMonotonicClock(), new UtcSystemClock(), null, null, false, screens: new ScreenServices { StreamPreview = new LiveSetupPanelTests.BlankPreview(), FrameSources = new IFrameSource[] { _avatar }, StreamParts = new FakeStreamParts(), Scenes = _scenes, Shortcuts = new FakeSceneKeys(), Transitions = FakeStageTransitions.Samples(), Backdrop = new BackdropCardTests.FakeBackdrop(BackdropRules.WithFile(null, BackdropKind.Image, "image-1.png", "a-long-name-of-a-picture-of-the-sea.png")) }));
             _root.Settings.SetLanguage("ja");
             _root.Panel.scaleMode = PanelScaleMode.ConstantPixelSize;
             _root.Panel.scale = 1f;
@@ -94,11 +96,40 @@ namespace VirtualVessel.UI.Tests
             Assert.That(side.worldBound.yMax, Is.LessThanOrEqualTo(height));
 
             Rect preview = Editor.Placement.Preview.worldBound;
-            side.scrollOffset = new Vector2(0, 10000);
+            side.ScrollTo(Editor.Parts.RemoveButton);
             yield return null;
             Assert.That(Editor.Placement.Preview.worldBound, Is.EqualTo(preview), "The preview stays.");
             Assert.That(Editor.UndoButton.worldBound.yMax, Is.LessThan(height), "With what is under it.");
             Assert.That(Editor.Parts.RemoveButton.worldBound.yMax, Is.LessThan(height), "The last control can be reached.");
+        }
+
+        [UnityTest]
+        public IEnumerator ThePreview_IsAsWideAsItsColumn_WithSeveralScenes()
+        {
+            Resize(1024, 768);
+            yield return null;
+            yield return null;
+            float preview = Editor.Placement.Preview.Overlay.worldBound.width;
+            Assert.That(preview, Is.EqualTo(Editor.Placement.Preview.parent.worldBound.width).Within(2f), "No height is missing for it (the user's request, 2026-12-31).");
+            Assert.That(Editor.RedoButton.worldBound.xMax, Is.EqualTo(Editor.Placement.Preview.parent.worldBound.xMax).Within(2f), "At the end of the line with the numbers.");
+        }
+
+        [UnityTest]
+        public IEnumerator AnAddedScene_BringsItsSettingsIntoView()
+        {
+            Resize(1536, 900);
+            yield return null;
+            yield return null;
+            Assert.That(Editor.Scenes.NameInput.worldBound.yMin, Is.GreaterThan(900f), "Under the other Cards.");
+            using (NavigationSubmitEvent submit = NavigationSubmitEvent.GetPooled())
+            {
+                submit.target = Editor.Scenes.AddButton;
+                Editor.Scenes.AddButton.SendEvent(submit);
+            }
+
+            yield return new WaitForSeconds(0.2f);
+            Assert.That(Editor.Scenes.NameInput.worldBound.yMax, Is.LessThan(900f));
+            Assert.That(Editor.Scenes.NameInput.worldBound.yMin, Is.GreaterThan(0f));
         }
 
         [UnityTest]

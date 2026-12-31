@@ -84,16 +84,10 @@ namespace VirtualVessel.Stage
             return BackdropRules.MaxBytes(kind == TransitionKind.Video ? BackdropKind.Video : BackdropKind.Image);
         }
 
-        /// <summary>The project's usual choice: the fade until one is chosen, and when what was chosen is gone.</summary>
-        public static string UsualOf(string saved, IEnumerable<string> registered)
+        /// <summary>What a scene comes with: the fade until one is chosen, and when what was chosen is gone.</summary>
+        public static string ChoiceOf(string saved, IEnumerable<string> registered)
         {
             return IsChoice(saved, registered) ? saved : Fade;
-        }
-
-        /// <summary>What a scene comes with: its own choice, or the usual one without one or when that is gone.</summary>
-        public static string ChoiceOf(string own, string usual, IReadOnlyCollection<string> registered)
-        {
-            return IsChoice(own, registered) ? own : UsualOf(usual, registered);
         }
 
         public static bool IsChoice(string choice, IEnumerable<string> registered)

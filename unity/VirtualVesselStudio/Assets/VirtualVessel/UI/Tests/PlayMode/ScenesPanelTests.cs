@@ -65,7 +65,8 @@ namespace VirtualVessel.UI.Tests
         public IEnumerator AnAddedScene_IsShown_AndBothScreensGoBetweenThem()
         {
             Assert.That(Panel.Buttons.Buttons.Select(Text), Is.EqualTo(new[] { "シーン 1" }));
-            Assert.That(Panel.DeleteButton.parent.resolvedStyle.display, Is.EqualTo(DisplayStyle.None), "One scene has nothing to set.");
+            Assert.That(Panel.Settings.resolvedStyle.display, Is.EqualTo(DisplayStyle.None), "One scene has nothing to set.");
+            Assert.That(Panel.Settings.parent, Is.Not.Null, "It has a place on the screen.");
             Assert.That(Live.Scenes.parent.style.display.value, Is.EqualTo(DisplayStyle.None), "One scene has nothing to choose.");
 
             Press(Panel.AddButton);
@@ -111,7 +112,7 @@ namespace VirtualVessel.UI.Tests
             Press(_root.Dialogs.Current.Confirm);
             yield return new WaitForSeconds(0.5f);
             Assert.That(Panel.Buttons.Buttons.Select(Text), Is.EqualTo(new[] { "シーン 1" }));
-            Assert.That(Panel.DeleteButton.parent.resolvedStyle.display, Is.EqualTo(DisplayStyle.None));
+            Assert.That(Panel.Settings.resolvedStyle.display, Is.EqualTo(DisplayStyle.None));
         }
 
         [UnityTest]
@@ -160,6 +161,29 @@ namespace VirtualVessel.UI.Tests
             yield return null;
             Assert.That(_scenes.Scenes.Value[1].Shortcut, Is.Null);
             Assert.That(Panel.ShortcutProblem.resolvedStyle.display, Is.EqualTo(DisplayStyle.None));
+        }
+
+        [UnityTest]
+        public IEnumerator TheShortcut_StaysWhereItIs_WhateverItSays()
+        {
+            Press(Panel.AddButton);
+            yield return null;
+            yield return null;
+            Rect none = Panel.Shortcut.Button.worldBound;
+            Rect next = Panel.EarlierButton.worldBound;
+            Panel.Shortcut.Start();
+            yield return null;
+            yield return null;
+            Assert.That((Panel.Shortcut.Button.worldBound, Panel.EarlierButton.worldBound), Is.EqualTo((none, next)), "Waiting for keys.");
+
+            // The longest keys there are.
+            Panel.Shortcut.Take(KeyCode.F12, true, true, true);
+            yield return null;
+            yield return null;
+            Assert.That(Panel.Shortcut.Button.PlainText, Does.StartWith("Ctrl+Alt+Shift+"));
+            Assert.That((Panel.Shortcut.Button.worldBound, Panel.EarlierButton.worldBound), Is.EqualTo((none, next)));
+            TextElement text = Panel.Shortcut.Button.Query<TextElement>().ToList().Single(element => element.text == Panel.Shortcut.Button.PlainText);
+            Assert.That(text.MeasureTextSize(text.text, 0, VisualElement.MeasureMode.Undefined, 0, VisualElement.MeasureMode.Undefined).x, Is.LessThanOrEqualTo(text.contentRect.width + 1f), "It fits.");
         }
 
         private void Give(string key)
@@ -272,6 +296,8 @@ namespace VirtualVessel.UI.Tests
         public CrudResult Rename(string id, string name) => Take(SceneRules.Renamed(_settings, id, name));
 
         public CrudResult SetTransition(string id, string transition) => Take(SceneRules.WithTransition(_settings, id, transition));
+
+        public CrudResult SetTransitionOfAll(string transition) => Take(SceneRules.WithTransitionOfAll(_settings, transition));
 
         public CrudResult SetShortcut(string id, string shortcut) => Take(SceneRules.WithShortcut(_settings, id, shortcut));
 

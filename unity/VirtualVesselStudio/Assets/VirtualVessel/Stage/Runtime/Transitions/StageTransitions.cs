@@ -32,16 +32,6 @@ namespace VirtualVessel.Stage
         public ITransitionSounds Sounds { get; }
     }
 
-    /// <summary>The choices the transitions share with the stage's settings (stage-settings.json).</summary>
-    internal interface ITransitionChoices
-    {
-        /// <summary>The project's usual one as saved; null until chosen.</summary>
-        string Usual { get; set; }
-
-        /// <summary>The scenes' own ones; null for the usual one.</summary>
-        IEnumerable<string> OfScenes { get; }
-    }
-
     /// <summary>
     /// The transitions between scenes (Stage detailed design 7.8). What the project uses is kept loaded, so that pressing a
     /// scene never waits; one that is not ready is left out and the scene comes at once. Main thread only.
@@ -49,14 +39,13 @@ namespace VirtualVessel.Stage
     internal sealed class StageTransitions : IStageTransitions, IDisposable
     {
         private readonly StageTransitionInputs _inputs;
-        private readonly ITransitionChoices _choices;
+        private readonly Func<IEnumerable<string>> _choices;
         private readonly IMonotonicClock _clock;
         private readonly ILog _log;
         private readonly TransitionLibrary _library;
         private readonly TransitionScreen _screen;
         private readonly TransitionPlayer _player;
         private readonly StreamSnapshot _snapshot;
-        private readonly ObservableValue<string> _usual;
         private readonly Dictionary<string, Loaded> _loaded = new Dictionary<string, Loaded>();
         private readonly List<VideoSoundReader> _readers = new List<VideoSoundReader>();
         private readonly IDisposable _following;
@@ -65,7 +54,8 @@ namespace VirtualVessel.Stage
         private long _lastTick;
         private bool _disposed;
 
-        public StageTransitions(StageTransitionInputs inputs, ITransitionChoices choices, IStreamOutput output, IMonotonicClock clock, Mesh mesh, Shader shader, ILog log)
+        /// <param name="choices">What the scenes chose, as saved; null for one that chose nothing.</param>
+        public StageTransitions(StageTransitionInputs inputs, Func<IEnumerable<string>> choices, IStreamOutput output, IMonotonicClock clock, Mesh mesh, Shader shader, ILog log)
         {
             _inputs = inputs ?? throw new ArgumentNullException(nameof(inputs));
             _choices = choices ?? throw new ArgumentNullException(nameof(choices));
@@ -75,7 +65,6 @@ namespace VirtualVessel.Stage
             _screen = new TransitionScreen(output.Screens, mesh, shader, () => output.Size.Aspect);
             _player = new TransitionPlayer(_screen);
             _snapshot = new StreamSnapshot(output.Video);
-            _usual = new ObservableValue<string>(TransitionRules.UsualOf(choices.Usual, Ids));
             _lastTick = clock.GetTimestamp();
             _following = _library.Items.Subscribe(_ => Refresh());
             Refresh();
@@ -83,28 +72,14 @@ namespace VirtualVessel.Stage
 
         public IReadOnlyObservable<IReadOnlyList<SavedTransition>> Items => _library.Items;
 
-        public IReadOnlyObservable<string> Usual => _usual;
-
         /// <summary>Whether one is over the stream now.</summary>
         public bool Shown => _screen.Shown;
 
         private IReadOnlyCollection<string> Ids => _library.Items.Value.Select(item => item.Id).ToArray();
 
-        public CrudResult SetUsual(string choice)
-        {
-            if (!TransitionRules.IsChoice(choice, Ids))
-            {
-                return CrudResult.Fail(CrudError.NotFound, $"There is no transition {choice}.");
-            }
-
-            _choices.Usual = choice;
-            Refresh();
-            return CrudResult.Success;
-        }
-
         /// <summary>Plays a scene's transition, with <paramref name="swap"/> run behind it, or at once when it cannot be shown.</summary>
-        /// <param name="own">The scene's own choice; null for the usual one.</param>
-        public void Begin(string own, Action swap)
+        /// <param name="saved">The scene's choice; null until chosen.</param>
+        public void Begin(string saved, Action swap)
         {
             if (_player.Covering)
             {
@@ -114,7 +89,7 @@ namespace VirtualVessel.Stage
 
             // One that has changed the scene and is still going gives way to the fade, which starts from how it looks now;
             // starting a video over would uncover the stream in one frame.
-            string choice = TransitionRules.ChoiceOf(own, _usual.Value, Ids);
+            string choice = TransitionRules.ChoiceOf(saved, Ids);
             TransitionShow? show = ShowOf(choice == TransitionRules.None || !_player.Running ? choice : TransitionRules.Fade);
             if (show.HasValue)
             {
@@ -246,8 +221,7 @@ namespace VirtualVessel.Stage
             }
 
             IReadOnlyCollection<string> ids = Ids;
-            _usual.Value = TransitionRules.UsualOf(_choices.Usual, ids);
-            var used = new HashSet<string>(_choices.OfScenes.Append(_usual.Value).Append(_tried).Where(choice => choice != null && ids.Contains(choice)));
+            var used = new HashSet<string>(_choices().Append(_tried).Where(choice => choice != null && ids.Contains(choice)));
             foreach (string gone in _loaded.Keys.Where(id => !used.Contains(id)).ToArray())
             {
                 Unload(gone);

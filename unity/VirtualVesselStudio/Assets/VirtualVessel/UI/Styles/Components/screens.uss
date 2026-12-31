@@ -99,7 +99,7 @@
     width: auto;
 }
 
-/* The scenes (stream-screen.md 6): a button each, and under them what is set for the one shown. */
+/* The scenes (stream-screen.md 6): a button each. */
 .vv-scenes {
     margin-bottom: var(--vv-space-s);
 }
@@ -140,20 +140,23 @@
     margin-right: var(--vv-space-xs);
 }
 
-.vv-scenes__settings {
+/* What is set for the scene shown: a Card in the column beside the preview. */
+.vv-scenes__settings > * {
+    margin-bottom: var(--vv-space-m);
+}
+
+.vv-scenes__settings > .vv-button {
+    align-self: flex-start;
+}
+
+.vv-scenes__settings > .vv-scenes__order {
     flex-direction: row;
     flex-wrap: wrap;
-    align-items: flex-end;
-    margin-top: var(--vv-space-xs);
+    margin-bottom: 0;
 }
 
-.vv-scenes__settings > * {
+.vv-scenes__order > .vv-button {
     margin: 0 var(--vv-space-s) var(--vv-space-xs) 0;
-}
-
-.vv-scenes__settings > .vv-field,
-.vv-scenes__settings > .vv-select {
-    width: 240px;
 }
 
 .vv-scenes__shortcut > .vv-text-caption {
@@ -161,14 +164,25 @@
     color: var(--vv-color-text-2);
 }
 
-.vv-stream-screen__toolbar {
+/* Under the preview: its numbers, and the buttons at the other end of the line. */
+.vv-stream-screen__footer {
     flex-direction: row;
     flex-wrap: wrap;
-    margin-top: var(--vv-space-m);
+    align-items: center;
+    margin-top: var(--vv-space-s);
+}
+
+.vv-stream-screen__footer > .vv-preview-info {
+    margin-top: 0;
+}
+
+.vv-stream-screen__toolbar {
+    flex-direction: row;
+    margin-left: auto;
 }
 
 .vv-stream-screen__toolbar > * {
-    margin: 0 var(--vv-space-s) var(--vv-space-xs) 0;
+    margin: 0 0 0 var(--vv-space-s);
 }
 
 .vv-stream-screen__hint {
@@ -183,6 +197,7 @@
 }
 
 .vv-stream-screen__side .vv-backdrop-card,
+.vv-stream-screen__side .vv-scenes-card,
 .vv-stream-screen__side .vv-transitions {
     margin-top: var(--vv-space-m);
 }

@@ -117,19 +117,14 @@ namespace VirtualVessel.Stage
     }
 
     /// <summary>
-    /// The transitions between scenes: those the user registered, for every project, and the project's usual one. A
+    /// The transitions between scenes: those the user registered, for every project. A
     /// choice is <see cref="TransitionRules.None"/>, <see cref="TransitionRules.Fade"/>, or a registration's id. A
-    /// scene's own choice is in <see cref="IStageScenes"/>. Main thread only.
+    /// scene's choice is in <see cref="IStageScenes"/>. Main thread only.
     /// </summary>
     public interface IStageTransitions
     {
         /// <summary>In the order they were registered.</summary>
         IReadOnlyObservable<IReadOnlyList<SavedTransition>> Items { get; }
-
-        /// <summary>The choice for scenes without their own.</summary>
-        IReadOnlyObservable<string> Usual { get; }
-
-        CrudResult SetUsual(string choice);
 
         /// <summary>Copies a picture or video and registers it; a video's sound is read by playing it once, unheard.</summary>
         Task<TransitionRegistration> RegisterAsync(string path);
@@ -137,7 +132,7 @@ namespace VirtualVessel.Stage
         /// <summary>Takes the name, length, swap time, and volume of a registration.</summary>
         CrudResult Update(SavedTransition item);
 
-        /// <summary>Deletes a registration; where it was chosen, the usual one is used, or the fade.</summary>
+        /// <summary>Deletes a registration; scenes that chose it come with the fade.</summary>
         Task<CrudResult> DeleteAsync(string id);
 
         /// <summary>Plays a choice over the stream without changing the scene.</summary>
