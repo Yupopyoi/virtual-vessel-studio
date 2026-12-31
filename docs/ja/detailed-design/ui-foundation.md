@@ -80,7 +80,7 @@ flowchart TB
 | 画面の切り替え、Developer Modeの切り替え | UI |
 | UI固有設定（`ui-settings.json`）の内容 | UI |
 | 設定ファイルの読み書き（Schema Version、Atomic Write、不明な項目の保持） | ProjectData |
-| 配置編集の計算（移動、拡大縮小、吸着、切り抜き） | Core（`FrameEditMath`、Unityに依存しない） |
+| 配置編集の計算（移動、拡大縮小、吸着、切り抜き） | UI（`FrameEditMath`、Unityに依存しない） |
 | 配置データ（`FrameLayout`）の保存と、配信映像への反映 | Stage（`StageService`、`stage-settings.json`）。UIはCommandで変更を依頼する |
 | 各機能の状態と操作 | 各Module。UIは状態を表示し、Commandを呼ぶだけ |
 
@@ -129,7 +129,8 @@ UI Toolkitをそのまま使うと、次の問題がある。共通Componentと�
 | `IReadOnlyObservable<T>` / `ObservableValue<T>` | Interface / Class（Core） | 変化を通知する値 |
 | 共通Component | VisualElement | `components.md`の各部品（6章） |
 | `MediaFrame` / `FrameCanvas` | VisualElement | 配置編集と切り抜き（9章） |
-| `FrameLayout` / `FrameEditMath` | Struct / Static Class（Core） | 配置データと編集の計算 |
+| `FrameLayout` | Struct（Core） | 配置データ。StageとUIが使う |
+| `FrameEditMath` | Static Class | 配置の編集の計算（9.6） |
 | `AppShell` | VisualElement | ナビゲーションと画面の領域、終了の項目、版の表示（7.7） |
 | `ScreenHost` | VisualElement | 画面の切り替え（7.7） |
 | `ScreenDefinition` / `IScreen` | Class / Interface | 画面の登録内容と、表示・非表示の通知（7.7） |
@@ -843,7 +844,7 @@ flowchart LR
         Frame["MediaFrame<br/>枠・ハンドル・吸着の補助線"]
     end
 
-    Math["FrameEditMath（Core）<br/>移動・拡大縮小・吸着・切り抜きの計算"]
+    Math["FrameEditMath<br/>移動・拡大縮小・吸着・切り抜きの計算"]
     Layout["FrameLayout（Core）"]
     Stage["Stage<br/>配置の保存と配信映像への反映"]
 
@@ -943,7 +944,7 @@ Menuの各項目にもTooltipとショートカットを表示する。
 
 ### 9.6 計算の分離
 
-`FrameEditMath`（Core）は、次の計算をUnityに依存しない純粋な関数として持つ。
+`FrameEditMath`は、次の計算をUnityに依存しない純粋な関数として持つ。
 
 - 移動（はみ出しの制限を含む）
 - 角と辺による拡大縮小（縦横比の固定、反対側の固定、中心の固定、最小の大きさ）
@@ -1184,7 +1185,7 @@ USSは色の計算に対応しないため、パレット×背景の組み合わ
 Assets/VirtualVessel/
 ├─ Core/Runtime/
 │  ├─ State/IReadOnlyObservable.cs, ObservableValue.cs          VirtualVessel.Core.State
-│  └─ Geometry/NormalizedRect.cs, FrameLayout.cs, FrameEditTypes.cs, FrameEditMath.cs  VirtualVessel.Core.Geometry
+│  └─ Geometry/NormalizedRect.cs, FrameLayout.cs  VirtualVessel.Core.Geometry
 ├─ ProjectData/Runtime/
 │  └─ Config/ConfigFileStore.cs                                  VirtualVessel.ProjectData.Config
 └─ UI/
@@ -1192,7 +1193,7 @@ Assets/VirtualVessel/
    │  ├─ UiRoot.cs, UiAssets.cs, UiApplicationService.cs, StartupProblemView.cs
    │  ├─ Controls/          共通Component（PopupMenuを含む）、UiServices、KeyedText、FocusRing、ReducedMotion、Ui   VirtualVessel.UI.Controls
    │  ├─ Icons/             IconName、IconLibrary、IconGeometry    VirtualVessel.UI.Icons
-   │  ├─ Frames/            FrameCanvas, MediaFrame, FrameCanvasMath, FrameCommands, FrameHistory, LayerList, CursorService   VirtualVessel.UI.Frames
+   │  ├─ Frames/            FrameCanvas, MediaFrame, FrameCanvasMath, FrameEditMath, FrameEditTypes, FrameCommands, FrameHistory, LayerList, CursorService   VirtualVessel.UI.Frames
    │  ├─ Binding/, Commands/（IUiCommand、CommandRunner、DangerCommand）
    │  ├─ Preview/           StreamPreview, PreviewMath   VirtualVessel.UI.Preview
    │  ├─ Tooltips/          TooltipService, TooltipOptions, TooltipPlacement   VirtualVessel.UI.Tooltips
@@ -1229,7 +1230,7 @@ Assets/ThirdParty/
 
 各段階を1つのBranchとし、それぞれにTestを含める（CLAUDE.md 29.2）。
 
-1. Core：`IReadOnlyObservable<T>`、`NormalizedRect`、`FrameLayout`、`FrameEditMath`
+1. Core：`IReadOnlyObservable<T>`、`NormalizedRect`、`FrameLayout`、`FrameEditMath`（`FrameEditMath`は、使うのがUIだけのため、2026-12-31にUIへ移した）
 2. ProjectData：`ConfigFileStore`（`com.unity.nuget.newtonsoft-json`を導入する）
 3. UI：Assembly、Token、`ThemeGenerator`、`ThemeService`、Font、`FontService`
 4. UI：`Localizer`と文字列表

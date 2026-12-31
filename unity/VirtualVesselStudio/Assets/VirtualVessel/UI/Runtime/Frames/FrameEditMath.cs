@@ -1,7 +1,8 @@
 using System;
 using System.Collections.Generic;
+using VirtualVessel.Core.Geometry;
 
-namespace VirtualVessel.Core.Geometry
+namespace VirtualVessel.UI.Frames
 {
     /// <summary>
     /// Placement editing math for frames on the stream screen: move, resize, snap, crop, fit
