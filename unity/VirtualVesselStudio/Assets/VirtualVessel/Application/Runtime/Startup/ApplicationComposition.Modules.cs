@@ -196,15 +196,38 @@ namespace VirtualVessel.Application.Startup
             return new AudioService(settings, saves, NativeAudioEngine.Create, context.FrameLoop, context.MonotonicClock, ProjectOpener.NewId, metrics, log);
         }
 
-        private static TrackingService CreateTracking(ApplicationCompositionContext context, OpenedProject project, CaptureService capture, IPerformanceMetrics metrics, ILog log)
+        private static TrackingService CreateTracking(ApplicationCompositionContext context, OpenedProject project, CaptureService capture, VideoQualityLevel quality, IPerformanceMetrics metrics, ILog log)
         {
-            (TrackingSettings settings, ConfigSaveScheduler<TrackingSettings> saves) = LoadSettings(
-                TrackingService.CreateStore(project.ProfileDirectory(ProfileKind.Tracking), context.SystemClock, project.ProfileFileName(ProfileKind.Tracking)),
-                "Tracking",
-                context,
-                log);
+            ConfigFileStore<TrackingSettings> store = TrackingService.CreateStore(project.ProfileDirectory(ProfileKind.Tracking), context.SystemClock, project.ProfileFileName(ProfileKind.Tracking));
+            bool first = !File.Exists(store.FilePath);
+            (TrackingSettings settings, ConfigSaveScheduler<TrackingSettings> saves) = LoadSettings(store, "Tracking", context, log);
+            settings = FirstTrackingSettings(settings ?? new TrackingSettings(), first, quality);
             IVideoCaptureSource camera = capture?.Find(CaptureService.TrackingCameraId);
-            return new TrackingService(CreateTrackingProvider(context, camera, metrics, log), camera, context.FrameLoop, context.MonotonicClock, settings ?? new TrackingSettings(), saves, metrics, log);
+            return new TrackingService(CreateTrackingProvider(context, camera, metrics, log), camera, context.FrameLoop, context.MonotonicClock, settings, saves, metrics, log);
+        }
+
+        /// <summary>
+        /// The tracking settings to start with. A profile that has none yet starts tracking, so choosing a camera is
+        /// all it takes; nothing opens until one is chosen (user's request, 2026-12-29). On a PC drawing at the light
+        /// quality it starts without the hands, whose inference was the slowest on a laptop with an integrated GPU
+        /// (100 ms on average, against 68 for the body and 54 for the face; tracking detailed design 10). Saved
+        /// settings stay as they are. Pure.
+        /// </summary>
+        public static TrackingSettings FirstTrackingSettings(TrackingSettings settings, bool first, VideoQualityLevel quality)
+        {
+            if (!first)
+            {
+                return settings;
+            }
+
+            TrackingSettings next = settings.Clone();
+            next.Running = true;
+            if (quality == VideoQualityLevel.Light)
+            {
+                next.Regions &= ~TrackingRegions.Hands;
+            }
+
+            return next;
         }
 
         /// <summary>

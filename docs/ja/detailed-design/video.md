@@ -175,6 +175,8 @@ PCのGPUに合わせて、描画の重さを2段から選ぶ。内蔵GPU（Intel
 - 自動は、GPUの名前（`SystemInfo.graphicsDeviceName`）で内蔵GPUなら軽量にする（`VideoQuality.IsIntegratedGpu`）。Intelは、Arcの後に`A`か`B`と3桁の数字が続く単体GPU（A770、B580）以外を内蔵とする。AMDのRadeonは、RX、Pro、R5〜R9、HDと4桁の数字が続く単体GPU以外を内蔵とする。Windowsのソフトウェア描画（Microsoft Basic Render Driver）も軽量にする。ほかの名前（NVIDIAや知らない名前）は標準のまま。Unityが返すGPUのメモリは内蔵GPUの共有メモリを含む（メモリ8GBのPCで3961MB）ため、メモリでは見分けない。
 - 品質は起動時に1度決める（`VideoQualityChoice.Active`）。配信映像の大きさを、起動時に録画と配信へ渡すためである。設定画面で選び直すと、すぐ保存し、次の起動から反映する（設定画面18章）。
 - 決めた品質と、自動ならこのPCで何になるかを、起動時にログに書く。
+- 決めた品質と、自動ならこのPCで何になるかを、起動時にログに書く。
+- 軽量では、トラッキングの設定をまだ保存していないProjectは、手を使わずに始める（Tracking詳細設計10章）。上のノートPCでは、軽量でトラッキングなし42〜51fps、トラッキングあり31〜38fpsで、そのときメインスレッドは約26msかかった（2026-12-29）。
 
 ---
 
@@ -301,7 +303,7 @@ UniversalRenderPipelineのCamera Stackで、層ごとに描く。
 
 - Overlayカメラ1台分の描画が増える。平面の映像は板が数枚のため軽い。
 - Stream Render Targetは1920×1080で約8MB（色）＋深度。
-- 内蔵GPUでは、SSAOと解像度がいちばん重い（6.3の計測）。軽量の段そのもののfpsは、そのノートPCでまだ測っていない（6.3の60fpsは、後処理なども切ったとき）。
+- 内蔵GPUでは、SSAOと解像度がいちばん重い（6.3の計測）。軽量の段では、そのノートPCで42〜51fps（トラッキングなし）になった（6.3）。
 - フレームレートは`Video/FrameInterval`で計測する。目標を下回る状態はプレビューの表示（警告）で分かる。
 
 ---
