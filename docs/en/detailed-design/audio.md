@@ -136,7 +136,7 @@ void vv_audio_clip_free(vv_audio_clip* clip);
 - It needs no engine and may be called from any thread. Managed code calls the static `AudioFile.ReadMono` off the main thread; it throws `InvalidDataException` for a file it cannot read and `AudioEngineException` when the plugin is missing or older.
 - Files are read up to `VV_AUDIO_MAX_FILE_SECONDS` (600 s), so a long file chosen by mistake cannot use up the memory.
 - Media Foundation is delay-loaded. On Windows without it (an N edition without the Media Feature Pack) the engine still runs, and only reading a file gives `VV_AUDIO_UNREADABLE`.
-- For now it serves Play an audio file in voice conversion (prototype) on the Diagnostics screen, such as an M4A recorded on a phone. There, WAV is read by Voice's `WavFile`, without the plugin. It also reads the length of BGM and SE files (`AudioFile.Probe`).
+- It served Play an audio file in voice conversion (prototype) on the Diagnostics screen, such as an M4A recorded on a phone, until that Card was removed (user's request, 2026-12-30); Voice's `PlayFileAsync` is still there, without a screen. There, WAV is read by Voice's `WavFile`, without the plugin. It also reads the length of BGM and SE files (`AudioFile.Probe`).
 
 ### 5.5 Previews to the User
 
