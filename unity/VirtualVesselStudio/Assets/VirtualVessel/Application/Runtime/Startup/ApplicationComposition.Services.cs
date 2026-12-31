@@ -495,6 +495,7 @@ namespace VirtualVessel.Application.Startup
                 Credits = CreateCreditFiles(context.Environment, UnityEngine.Application.dataPath, built.Log("UI", "Credits")),
                 Lighting = built.Stage,
                 StageView = built.Stage?.View,
+                Backdrop = built.Stage?.Backdrop,
             };
         }
 

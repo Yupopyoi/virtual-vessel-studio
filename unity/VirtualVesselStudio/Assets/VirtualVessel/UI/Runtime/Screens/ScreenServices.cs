@@ -116,5 +116,8 @@ namespace VirtualVessel.UI.Screens
 
         /// <summary>The 3D view for placing the lights (Stage detailed design 7.4); null without Stage.</summary>
         public IStageView StageView { get; set; }
+
+        /// <summary>What the stage shows behind the avatar (Stage detailed design 7.5); null leaves it out.</summary>
+        public IStageBackdrop Backdrop { get; set; }
     }
 }

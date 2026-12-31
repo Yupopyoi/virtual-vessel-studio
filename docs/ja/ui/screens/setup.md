@@ -19,7 +19,7 @@ Cardを主題ごとのページに分け、画面の上のTab（`components.md` 
 | 映像 | `setup.page.video` | 映像の取り込み（ゲーム画面、サブモニター） |
 | 音声 | `setup.page.audio` | 音声（11章。音声を使えないときは「音声は使えません。」の一文）、BGM、効果音（14章）、声の変換（13章） |
 | アバター | `setup.page.avatar` | 自分の3つのTab（下） |
-| ステージ | `setup.page.stage` | 照明（15章。Stageを使えないときは一文`setup.lighting.unavailable`「照明は使用できません。」/ "Lighting is not available."（下書き））。アバターのページから移した（利用者の要望、2026-12-29）。ステージ（背景）は後で加える |
+| ステージ | `setup.page.stage` | 照明（15章。Stageを使えないときは一文`setup.lighting.unavailable`「照明は使用できません。」/ "Lighting is not available."（下書き））。アバターのページから移した（利用者の要望、2026-12-29）。背景（20章。Stageを使えないときは一文`setup.backdrop.unavailable`） |
 | 配信・録画 | `setup.page.output` | 描画（18章）、録画（10章。録画を使えないときは「録画は使えません。」の一文）、配信（12章） |
 | アプリ | `setup.page.app` | アプリの設定、クレジットとライセンス（8章） |
 
@@ -734,10 +734,11 @@ BGMのCardの一覧と「ファイルを追加…」の下に、区切りの線�
 | 1 アバター | `QuickAvatarCard`（16.2） | 要る | アバターの状態。アバターのCard（5.1）と同じ |
 | 2 動かし方 | `QuickMotionCard`（16.3） | 要る | おまかせ：Success「おまかせ」。トラッキング：トラッキングの状態。トラッキングのCard（4.1）と同じ |
 | 3 映像の取り込み（ゲーム画面） | `QuickCaptureCard`（16.4） | 要らない（任意） | 取り込みの状態。取り込みのCard（6章）と同じ |
-| 4 マイク | `QuickMicrophoneCard`（16.5） | なくても配信できる（推奨） | マイクの状態。音声のCard（11章）と同じ |
-| 5 BGM | 音声のページのBGMのCard（`AudioClipCard`、14章。16.9） | 要らない（任意） | なし |
-| 6 配信 | `QuickStreamingCard`（16.6） | 要る | キーを登録済みで、他のサーバーならURLがRTMPのURLのときSuccess「設定済み」。そうでなければWarning「キー未登録」か「URL未設定」 |
-| 7 動作の軽さ | 描画のCard（18章）。ここではタイトルを「動作の軽さ」にする | 要らない（任意） | なし |
+| 4 背景 | ステージのページの背景のCard（`BackdropCard`、20章。16.10） | 要らない（任意） | なし |
+| 5 マイク | `QuickMicrophoneCard`（16.5） | なくても配信できる（推奨） | マイクの状態。音声のCard（11章）と同じ |
+| 6 BGM | 音声のページのBGMのCard（`AudioClipCard`、14章。16.9） | 要らない（任意） | なし |
+| 7 配信 | `QuickStreamingCard`（16.6） | 要る | キーを登録済みで、他のサーバーならURLがRTMPのURLのときSuccess「設定済み」。そうでなければWarning「キー未登録」か「URL未設定」 |
+| 8 動作の軽さ | 描画のCard（18章）。ここではタイトルを「動作の軽さ」にする | 要らない（任意） | なし |
 
 手順の要る度合い（`QuickStepNeed`）は3つ：要る（Required）、推奨（Recommended）、任意（Optional）。手順は、状態がSuccessのときに準備ができている（`QuickStep.IsReady`）：アバターを表示している、トラッキングが動いて人を見つけている（またはおまかせ）、マイクがオンでミュートしていない、配信先がある。要る手順ができていなければ「未完了」とする。推奨の手順は、できていなくても配信できるため、タイトル部分に「任意」と出すが、準備完了のCardで名前を挙げる（マイクなしでも警告にとどめて配信できるようにする。利用者の要望、2026-12-29）。任意の手順も「任意」と出し、足りないものとして挙げない。
 
@@ -843,6 +844,10 @@ BGMのCardの一覧と「ファイルを追加…」の下に、区切りの線�
 
 音声のページのBGMのCard（14章、`AudioClipCard`）をそのまま置く。曲の取り込み（「ファイルを追加…」）と再生・停止、並べ替え、ループがここでできる。どちらで変えても両方に出る（同じ一覧と同じ再生）。配信を始めるときにBGMを用意して流すため（利用者の要望、2026-12-29）。BGMの混ぜ方（ダッキング、クロスフェード等、14.1）は音声のページにだけ置く。配信に要らないため任意（16.1）。音声とBGMの一覧があるときだけ出す。
 
+### 16.10 手順「背景」
+
+ステージのページの背景のCard（20章、`BackdropCard`）をそのまま、映像の取り込み（ゲーム画面）の次に置く。配信に映るものを先にまとめるため（利用者の要望、2026-12-30）。どちらで変えても両方に出る（同じ背景の状態）。既定の背景のまま配信できるため任意（16.1）。背景を使えるときだけ出す。
+
 ## 17. おまかせモーションのCard
 
 「おまかせ」（4章「アバターの動かし方」）で流すモーション（Avatar詳細設計6.9、7.12）を、アバターのページのデスクトップマスコットのTabに、デスクトップマスコットのCardの下に置く（利用者の要望、2026-12-29。2026-12-26からは自分のTab`setup.page.motions`にあった）。モーションはアバターではなくアプリ全体のもので、1つのzipから一度に多く追加される。デスクトップマスコットもおまかせで動くため、同じTabにまとめた。Cardは「おまかせモーション」。文章は下書きで、利用者の校正を待っている。
@@ -890,3 +895,56 @@ BGMのCardの一覧と「ファイルを追加…」の下に、区切りの線�
 | `setup.rendering.standard` | 標準 | Standard |
 | `setup.rendering.light` | 軽量 | Light |
 | `setup.rendering.next-start` | 次にアプリを起動したときから設定が適用されます。 | The setting applies from the next start of the app. |
+
+## 20. 背景のCard
+
+アバターの後ろの背景を選ぶ（Stage詳細設計7.5、利用者の要望、2026-12-30）。ステージのページの照明の上に置く（利用者の指示、2026-12-30）。Stageがないときは、Cardの代わりに「背景は使用できません。」の一文を置く。文言は下書きで、利用者の校正を待つ。
+
+| 行 | 部品 | 内容 |
+|---|---|---|
+| 背景の種類 | Select「画像サンプル」「動画サンプル」「画像」「動画」（Help Hint） | 選ぶとすぐに配信の背景が変わる。まだファイルを選んでいない画像か動画を選ぶと、ファイルを選ぶ画面を開く。取り消すと、前の種類に戻る |
+| サンプル（画像） | Select「夜（標準）」「夕焼け」「パステル」（Help Hint） | 種類が画像サンプルのときだけ出す |
+| サンプル（動画） | Select「オーロラ」「星空」「光の粒」（Help Hint） | 種類が動画サンプルのときだけ出す |
+| 画像ファイル | 加えた画像のSelectと、Button（Secondary）「追加」「削除」（Help Hint） | 種類が画像のときだけ出す。Selectは加えた画像を、利用者が選んだときのファイル名で並べ（同じ名前は「(1)」「(2)」を付ける）、選ぶとすぐに表示する。1つもなければ「未選択」。「追加」はファイルを選ぶ画面を開き、選んだものを一覧に加えて表示する。「削除」は選んでいる画像の複製を消し、残りのいちばん新しいもの、なければ画像サンプルに戻す。元のファイルは残す（利用者の指示、2026-12-30） |
+| 動画ファイル | 同上 | 種類が動画のときだけ出す |
+| 問題 | Status Chip（Error：形のIconと文） | 表示できないとき（読めない、大きすぎる、保存できない）だけ出す。色だけで伝えない |
+
+- SelectとButtonは1行に置く。この行の操作部品は480pxまで使い、長いファイル名は数文字だけを次の行に回さず、末尾を「…」で省略する（`BackdropCard.FileRowClass`、利用者の指摘、2026-12-30）。
+- ファイルの複製の間（動画は数秒かかることがある）は、種類、サンプル、加えたファイルのSelect、「追加」、「削除」を操作できなくする。
+- ファイルを選ぶ画面がないとき（テスト等）は、「追加」を無効にする。
+- 最初のデモの「標準」「動く背景」は、それぞれ画像サンプル、動画サンプルとして読む（Stage詳細設計6.3）。
+
+新しい文字列：
+
+| Key | 日本語 | 英語 |
+|---|---|---|
+| `setup.backdrop.title` | 背景 | Backdrop |
+| `setup.backdrop.unavailable` | 背景は使用できません。 | The backdrop is not available. |
+| `setup.backdrop.kind` | 背景の種類 | Backdrop |
+| `setup.backdrop.kind.help` | アバターの後ろに表示するものです。サンプルはアプリに入っている背景です。画像と動画は、選んだファイルのコピーをプロジェクトに保存するので、元のファイルを移動しても表示されます。 | What is shown behind the avatar. Samples come with the app. For a picture or a video, a copy of the chosen file is kept in the project, so it still shows after the original file is moved. |
+| `setup.backdrop.kind.image-sample` | 画像サンプル | Sample picture |
+| `setup.backdrop.kind.video-sample` | 動画サンプル | Sample video |
+| `setup.backdrop.kind.image` | 画像 | Picture |
+| `setup.backdrop.kind.video` | 動画 | Video |
+| `setup.backdrop.image-sample` | サンプル | Sample |
+| `setup.backdrop.image-sample.help` | アプリに入っている背景の画像です。 | Backdrop pictures that come with the app. |
+| `setup.backdrop.image-sample.night` | 夜（標準） | Night (default) |
+| `setup.backdrop.image-sample.sunset` | 夕焼け | Sunset |
+| `setup.backdrop.image-sample.pastel` | パステル | Pastel |
+| `setup.backdrop.video-sample` | サンプル | Sample |
+| `setup.backdrop.video-sample.help` | PCの負荷が少ない、ゆっくり動く背景です。 | Slowly moving backdrops that put little load on the PC. |
+| `setup.backdrop.video-sample.aurora` | オーロラ | Aurora |
+| `setup.backdrop.video-sample.stars` | 星空 | Starry sky |
+| `setup.backdrop.video-sample.bokeh` | 光の粒 | Floating lights |
+| `setup.backdrop.image` | 画像ファイル | Picture file |
+| `setup.backdrop.image.help` | PNGまたはJPEGの画像です（64 MBまで）。画面からはみ出す部分は切り取られます。追加した画像は一覧に残るので、あとから選び直せます。「削除」で消えるのは選んでいる画像のプロジェクト内のコピーだけで、元のファイルは残ります。 | A PNG or JPEG picture, up to 64 MB. What does not fit the screen is cut off. Added pictures stay in the list to choose again. Remove deletes only the chosen picture's copy in the project; the original file stays. |
+| `setup.backdrop.video` | 動画ファイル | Video file |
+| `setup.backdrop.video.help` | MP4、WebM、MOVの動画です（2 GBまで）。音は出さずに繰り返し再生します。画面からはみ出す部分は切り取られます。追加した動画は一覧に残るので、あとから選び直せます。「削除」で消えるのは選んでいる動画のプロジェクト内のコピーだけで、元のファイルは残ります。 | An MP4, WebM, or MOV video, up to 2 GB. It plays over and over without sound. What does not fit the screen is cut off. Added videos stay in the list to choose again. Remove deletes only the chosen video's copy in the project; the original file stays. |
+| `setup.backdrop.choose` | 追加 | Add |
+| `setup.backdrop.remove` | 削除 | Remove |
+| `setup.backdrop.no-file` | 未選択 | None chosen |
+| `setup.backdrop.filter.image` | 画像 | Pictures |
+| `setup.backdrop.filter.video` | 動画 | Videos |
+| `setup.backdrop.problem.unreadable` | このファイルは表示できません。別のファイルを選んでください。 | This file cannot be shown. Choose another file. |
+| `setup.backdrop.problem.too-large` | ファイルが大きすぎます。画像は64 MB、動画は2 GBまでです。 | The file is too large. Pictures can be up to 64 MB, and videos up to 2 GB. |
+| `setup.backdrop.problem.storage` | ファイルを保存または読み込みできませんでした。もう一度選んでください。 | The file could not be saved or read. Choose it again. |

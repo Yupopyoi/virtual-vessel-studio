@@ -191,6 +191,14 @@ namespace VirtualVessel.UI.Screens
                 AddStep(capture, capture.Step);
             }
 
+            if (services.Backdrop != null)
+            {
+                // The Stage page's own backdrop Card, after the game screen: what the stream shows comes first
+                // (user's request, 2026-12-30). Streaming goes on with the default backdrop.
+                var backdrop = new BackdropCard(services.Backdrop, services.FileDialog);
+                AddStep(backdrop, new QuickStep(backdrop.Card, null, QuickStepNeed.Optional));
+            }
+
             if (QuickMicrophoneCard.CanShow(services.Audio))
             {
                 var microphone = new QuickMicrophoneCard(services.Audio);
@@ -289,6 +297,7 @@ namespace VirtualVessel.UI.Screens
         // The stage the avatar stands on (user's request, 2026-12-29): its lighting now, and the stages to come.
         private static void FillStage(VisualElement page, ScreenServices services, IStageViewPreferences viewPreferences)
         {
+            AddOr(page, services.Backdrop != null, () => new BackdropCard(services.Backdrop, services.FileDialog), BackdropStrings.Unavailable);
             AddOr(page, services.Lighting != null, () => new LightingCard(services.Lighting, services.StreamPreview, services.StageView, viewPreferences), LightingStrings.Unavailable);
         }
 

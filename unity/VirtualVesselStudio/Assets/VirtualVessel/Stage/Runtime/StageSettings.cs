@@ -29,6 +29,9 @@ namespace VirtualVessel.Stage
         /// <summary>The scale of the scene's ambient light (7.3); null until changed.</summary>
         public float? AmbientLight { get; set; }
 
+        /// <summary>What the backdrop shows (7.5); null until changed, which shows the default picture.</summary>
+        public BackdropSettings Backdrop { get; set; }
+
         public StageSettings Clone()
         {
             var copy = new StageSettings
@@ -36,6 +39,7 @@ namespace VirtualVessel.Stage
                 LightIntensity = LightIntensity,
                 Lights = Lights?.Select(light => light?.Clone()).ToList(),
                 AmbientLight = AmbientLight,
+                Backdrop = Backdrop?.Clone(),
             };
             foreach (KeyValuePair<string, ScreenSettings> pair in Screens ?? new Dictionary<string, ScreenSettings>())
             {
