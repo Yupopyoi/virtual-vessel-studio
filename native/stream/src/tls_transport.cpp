@@ -37,7 +37,8 @@ namespace vv::stream
             int length = MultiByteToWideChar(CP_UTF8, 0, text.c_str(), -1, nullptr, 0);
             std::wstring wide(length > 0 ? static_cast<size_t>(length) : 1, L'\0');
             MultiByteToWideChar(CP_UTF8, 0, text.c_str(), -1, wide.data(), length);
-            wide.resize(wcslen(wide.c_str()));
+            // The length counts the terminator.
+            wide.resize(wide.size() - 1);
             return wide;
         }
 

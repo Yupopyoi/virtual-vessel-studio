@@ -96,10 +96,17 @@ namespace
         const vv_model_node* nodes = vv_model_nodes(model);
         for (int i = 0; i < vv_model_node_count(model); i++)
         {
-            if (std::strcmp(nodes[i].name, name) == 0 && occurrence-- == 0)
+            if (std::strcmp(nodes[i].name, name) != 0)
+            {
+                continue;
+            }
+
+            if (occurrence == 0)
             {
                 return i;
             }
+
+            occurrence--;
         }
 
         return -1;
