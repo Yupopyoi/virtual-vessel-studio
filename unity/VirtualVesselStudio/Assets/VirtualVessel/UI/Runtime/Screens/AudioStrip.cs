@@ -10,15 +10,15 @@ namespace VirtualVessel.UI.Screens
 {
     /// <summary>
     /// The sound going in, on the live screen next to recording (audio detailed design 18; live.md 3): per
-    /// source a mute button, its name, and a compact meter, so the user sees the voice and the game are heard
-    /// while recording. The last row is the monitor, what the user hears, with its volume under it. The button's icon shows mute by its shape (crossed out), not by color alone.
+    /// source a mute button, its name with its volume, and a compact meter under them, so the user sees the voice and the
+    /// game are heard while recording. The last row is the monitor, what the user hears. The button's icon shows mute by its shape (crossed out), not by color alone.
     /// </summary>
     public sealed class AudioStrip : VisualElement
     {
         public const string UssClass = "vv-audio-strip";
         public const string SourceClass = UssClass + "__source";
         public const string MeterClass = UssClass + "__meter";
-        public const string VolumeClass = UssClass + "__volume";
+        public const string LevelsClass = UssClass + "__levels";
 
         private readonly List<Entry> _entries = new List<Entry>();
 
@@ -42,8 +42,6 @@ namespace VirtualVessel.UI.Screens
                 var monitor = new Entry(audio.Monitor);
                 _entries.Add(monitor);
                 Add(monitor.Root);
-                MonitorVolume = VolumeOf(audio.Monitor);
-                Add(MonitorVolume);
             }
 
             PanelLifetime.WhileAttached(this, _ =>
@@ -52,12 +50,6 @@ namespace VirtualVessel.UI.Screens
                 foreach (Entry entry in _entries)
                 {
                     subscriptions.Add(entry.Attach());
-                }
-
-                if (MonitorVolume != null)
-                {
-                    subscriptions.Add(audio.Monitor.Options.Subscribe(options => MonitorVolume.SetValueWithoutNotify(options.GainDb)));
-                    subscriptions.Add(audio.Monitor.State.Subscribe(state => MonitorVolume.SetEnabled(state != AudioSourceState.Off)));
                 }
 
                 return new DisposeAll(subscriptions);
@@ -69,8 +61,8 @@ namespace VirtualVessel.UI.Screens
 
         public IReadOnlyList<LevelMeter> Meters => _entries.ConvertAll(entry => entry.Meter);
 
-        /// <summary>How loud the user hears everything, the same value as the mixer's Monitor row (the user's request, 2026-12-31); null without a monitor.</summary>
-        public ValueSlider MonitorVolume { get; }
+        /// <summary>The volumes in the order of <see cref="MuteButtons"/>, the same values as the mixer's rows (the user's request, 2026-12-31).</summary>
+        public IReadOnlyList<ValueSlider> Volumes => _entries.ConvertAll(entry => entry.Volume);
 
         /// <summary>
         /// Whether a source has a row. The game's sound has one only while it goes in, or when it cannot although it is
@@ -92,25 +84,18 @@ namespace VirtualVessel.UI.Screens
             };
         }
 
-        private static ValueSlider VolumeOf(IAudioMonitor monitor)
-        {
-            ValueSlider slider = Ui.Slider(null, AudioSourceOptions.MinGainDb, AudioSourceOptions.MaxGainDb, "dB");
-            slider.AddToClassList(VolumeClass);
-            slider.Step = 1f;
-            slider.Signed = true;
-            slider.TooltipKey = AudioStrings.LiveMonitorVolume;
-            slider.SetValueWithoutNotify(monitor.Options.Value.GainDb);
-            slider.RegisterValueChangedCallback(evt => monitor.SetOptions(monitor.Options.Value.WithGain(evt.newValue)));
-            return slider;
-        }
-
         private sealed class Entry
         {
             private readonly Func<float> _peakDb;
             private readonly Func<IEnumerable<IDisposable>> _follow;
 
             public Entry(IAudioSource source)
-                : this(AudioStrings.LiveNameOf(source.Role), muted => source.SetOptions(source.Options.Value.WithMuted(muted)), () => source.PeakDb)
+                : this(
+                    AudioStrings.LiveNameOf(source.Role),
+                    AudioStrings.LiveVolume,
+                    muted => source.SetOptions(source.Options.Value.WithMuted(muted)),
+                    gainDb => source.SetOptions(source.Options.Value.WithGain(gainDb)),
+                    () => source.PeakDb)
             {
                 bool shown = Shows(source.Role, source.State.Value, shown: false);
                 void ShowRow(AudioSourceState state)
@@ -119,18 +104,24 @@ namespace VirtualVessel.UI.Screens
                     Root.style.display = shown ? DisplayStyle.Flex : DisplayStyle.None;
                 }
 
-                void ShowMuted(AudioSourceOptions options)
+                void ShowOptions(AudioSourceOptions options)
                 {
+                    Volume.SetValueWithoutNotify(options.GainDb);
                     Show(options.Muted, AudioStrings.IconOf(source.Role, options.Muted), options.Muted ? AudioStrings.LiveUnmute : AudioStrings.LiveMute);
                 }
 
                 ShowRow(source.State.Value);
-                ShowMuted(source.Options.Value);
-                _follow = () => new[] { source.State.Subscribe(ShowRow), source.Options.Subscribe(ShowMuted) };
+                ShowOptions(source.Options.Value);
+                _follow = () => new[] { source.State.Subscribe(ShowRow), source.Options.Subscribe(ShowOptions) };
             }
 
             public Entry(IAudioMonitor monitor)
-                : this(AudioStrings.LiveMonitor, muted => monitor.SetOptions(monitor.Options.Value.WithMuted(muted)), () => monitor.PeakDb)
+                : this(
+                    AudioStrings.LiveMonitor,
+                    AudioStrings.LiveMonitorVolume,
+                    muted => monitor.SetOptions(monitor.Options.Value.WithMuted(muted)),
+                    gainDb => monitor.SetOptions(monitor.Options.Value.WithGain(gainDb)),
+                    () => monitor.PeakDb)
             {
                 void ShowMonitor()
                 {
@@ -138,6 +129,8 @@ namespace VirtualVessel.UI.Screens
                     bool off = monitor.State.Value == AudioSourceState.Off;
                     bool muted = monitor.Options.Value.Muted;
                     Mute.SetEnabled(!off);
+                    Volume.SetEnabled(!off);
+                    Volume.SetValueWithoutNotify(monitor.Options.Value.GainDb);
                     Show(muted, muted || off ? IconName.HeadphonesOff : IconName.Headphones, off ? AudioStrings.LiveMonitorOff : muted ? AudioStrings.LiveMonitorUnmute : AudioStrings.LiveMonitorMute);
                 }
 
@@ -145,7 +138,7 @@ namespace VirtualVessel.UI.Screens
                 _follow = () => new[] { monitor.State.Subscribe(_ => ShowMonitor()), monitor.Options.Subscribe(_ => ShowMonitor()) };
             }
 
-            private Entry(string nameKey, Action<bool> setMuted, Func<float> peakDb)
+            private Entry(string nameKey, string volumeTooltipKey, Action<bool> setMuted, Action<float> setGain, Func<float> peakDb)
             {
                 _peakDb = peakDb;
                 Root = new VisualElement();
@@ -153,15 +146,27 @@ namespace VirtualVessel.UI.Screens
                 Mute = Ui.IconButton(IconName.Mic, toggle: true);
                 Mute.RegisterCallback<ChangeEvent<bool>>(evt => setMuted(evt.newValue));
                 Root.Add(Mute);
-                Root.Add(Ui.Text(nameKey, "vv-text-caption"));
+
+                // The volume over the level it changes.
+                var levels = new VisualElement();
+                levels.AddToClassList(LevelsClass);
+                Volume = Ui.Slider(nameKey, AudioSourceOptions.MinGainDb, AudioSourceOptions.MaxGainDb, "dB");
+                Volume.Step = 1f;
+                Volume.Signed = true;
+                Volume.TooltipKey = volumeTooltipKey;
+                Volume.RegisterValueChangedCallback(evt => setGain(evt.newValue));
+                levels.Add(Volume);
                 Meter = new LevelMeter { Segments = 16 };
                 Meter.AddToClassList(MeterClass);
-                Root.Add(Meter);
+                levels.Add(Meter);
+                Root.Add(levels);
             }
 
             public VisualElement Root { get; }
 
             public IconButton Mute { get; }
+
+            public ValueSlider Volume { get; }
 
             public LevelMeter Meter { get; }
 

@@ -842,6 +842,7 @@
         "live.audio.game": "ゲーム",
         "live.audio.mute": "ミュート",
         "live.audio.unmute": "ミュートを解除",
+        "live.audio.volume": "この音の音量です。配信と録画の音量も変わります",
         "live.audio.monitor": "モニター",
         "live.audio.monitor.mute": "自分に聞こえる音をミュートします。配信と録画には影響しません",
         "live.audio.monitor.unmute": "自分に聞こえる音のミュートを解除します",

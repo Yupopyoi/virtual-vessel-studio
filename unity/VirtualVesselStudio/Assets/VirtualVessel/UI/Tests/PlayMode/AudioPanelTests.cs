@@ -371,6 +371,23 @@ namespace VirtualVessel.UI.Tests
         }
 
         [UnityTest]
+        public IEnumerator TheLiveScreen_ChangesTheVolumeOfEachSource()
+        {
+            _root.Shell.Open("live");
+            yield return null;
+            AudioStrip strip = _root.Content.Q<LiveScreen>().Audio;
+            strip.Volumes[0].value = -6f;
+            strip.Volumes[1].value = -10f;
+            yield return null;
+            Assert.That((_audio.Microphone.Options.Value.GainDb, _audio.Game.Options.Value.GainDb), Is.EqualTo((-6f, -10f)));
+            Assert.That(_audio.Monitor.Options.Value.GainDb, Is.Zero, "Each on its own.");
+            Assert.That(strip.Volumes[0].LabelKey, Is.EqualTo(AudioStrings.LiveNameOf(AudioSourceRole.Microphone)));
+
+            _audio.Microphone.SetOptions(_audio.Microphone.Options.Value.WithGain(2f));
+            Assert.That(strip.Volumes[0].value, Is.EqualTo(2f), "It follows the mixer on the setup screen.");
+        }
+
+        [UnityTest]
         public IEnumerator TheLiveScreen_ShowsTheGameOnlyWhileItsSoundGoesIn()
         {
             _root.Shell.Open("live");
@@ -404,18 +421,19 @@ namespace VirtualVessel.UI.Tests
             Assert.That(_audio.Microphone.Options.Value.Muted, Is.False, "The stream keeps its sound.");
             Assert.That((mute.IconName, mute.TooltipKey), Is.EqualTo((IconName.HeadphonesOff, AudioStrings.LiveMonitorUnmute)));
 
-            strip.MonitorVolume.value = -12f;
+            ValueSlider volume = strip.Volumes[2];
+            volume.value = -12f;
             yield return null;
             Assert.That(_audio.Monitor.Options.Value.GainDb, Is.EqualTo(-12f));
             Assert.That(_audio.Monitor.Options.Value.Muted, Is.True, "Only the volume changes.");
             _audio.Monitor.SetOptions(_audio.Monitor.Options.Value.WithGain(-3f));
-            Assert.That(strip.MonitorVolume.value, Is.EqualTo(-3f), "It follows the mixer on the setup screen.");
-            Assert.That(strip.MonitorVolume.worldBound.yMin, Is.GreaterThanOrEqualTo(mute.worldBound.yMax));
-            Assert.That(strip.MonitorVolume.worldBound.xMax, Is.LessThanOrEqualTo(strip.worldBound.xMax + 0.5f));
+            Assert.That(volume.value, Is.EqualTo(-3f), "It follows the mixer on the setup screen.");
+            Assert.That(volume.worldBound.yMax, Is.LessThanOrEqualTo(strip.Meters[2].worldBound.yMin + 0.5f), "Over the level (the user's request, 2026-12-31).");
+            Assert.That(volume.worldBound.xMax, Is.LessThanOrEqualTo(strip.worldBound.xMax + 0.5f));
 
             ((FakeMonitor)_audio.Monitor).Report(AudioSourceState.Off);
             yield return null;
-            Assert.That(strip.MonitorVolume.enabledSelf, Is.False);
+            Assert.That(volume.enabledSelf, Is.False);
             Assert.That(mute.enabledSelf, Is.False);
             Assert.That(mute.TooltipKey, Is.EqualTo(AudioStrings.LiveMonitorOff));
         }

@@ -842,6 +842,7 @@
         "live.audio.game": "Game",
         "live.audio.mute": "Mute",
         "live.audio.unmute": "Unmute",
+        "live.audio.volume": "The volume of this sound, on the stream and recordings too",
         "live.audio.monitor": "Monitor",
         "live.audio.monitor.mute": "Mute what you hear. It does not change the stream or recordings",
         "live.audio.monitor.unmute": "Unmute what you hear",

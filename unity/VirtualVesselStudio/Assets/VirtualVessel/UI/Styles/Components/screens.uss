@@ -85,16 +85,6 @@
     margin-top: 0;
 }
 
-/* In the narrow panel a source takes a line, with the meters under each other. */
-.vv-live__side .vv-audio-strip__source {
-    width: 100%;
-    margin-right: 0;
-}
-
-.vv-live__side .vv-audio-strip__source > .vv-text-caption {
-    flex-grow: 1;
-}
-
 .vv-limbs__chip {
     align-self: flex-start;
     margin: 0 0 var(--vv-space-xs) 0;
@@ -509,30 +499,24 @@
     color: var(--vv-color-text-2);
 }
 
-/* The sound going in, under the record control (live.md 3): per source a mute button, its name, and a meter. */
+/* The sound going in (live.md 3): per source a line with its mute button, and its named volume over its level. */
 .vv-audio-strip {
-    flex-direction: row;
-    flex-wrap: wrap;
-    align-items: center;
     margin-top: var(--vv-space-xs);
 }
 
 .vv-audio-strip__source {
     flex-direction: row;
     align-items: center;
-    margin: 0 var(--vv-space-m) var(--vv-space-xs) 0;
+    margin-bottom: var(--vv-space-s);
 }
 
-.vv-audio-strip__source > Label {
-    margin: 0 var(--vv-space-s) 0 var(--vv-space-xs);
-    color: var(--vv-color-text-2);
+.vv-audio-strip__levels {
+    flex-grow: 1;
+    flex-basis: 0;
+    margin-left: var(--vv-space-s);
 }
 
 .vv-audio-strip__meter {
-    width: 120px;
-}
-
-.vv-audio-strip__volume {
     width: 100%;
 }
 
