@@ -457,7 +457,13 @@ namespace VirtualVessel.Audio.Clips
 
         private string KindFolder(AudioClipKind kind)
         {
-            return Path.Combine(_root, kind == AudioClipKind.Bgm ? BgmFolder : EffectFolder);
+            return FolderOf(_root, kind);
+        }
+
+        /// <summary>The folder of a kind's clips under the Data Root's Audio folder, such as for a reset to delete. Pure.</summary>
+        public static string FolderOf(string audioFolder, AudioClipKind kind)
+        {
+            return Path.Combine(audioFolder, kind == AudioClipKind.Bgm ? BgmFolder : EffectFolder);
         }
 
         private string FolderOf(string id)

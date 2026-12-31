@@ -20,6 +20,7 @@ using VirtualVessel.ProjectData.Config;
 using VirtualVessel.ProjectData.Credentials;
 using VirtualVessel.ProjectData.DataRoot;
 using VirtualVessel.ProjectData.Projects;
+using VirtualVessel.ProjectData.Storage;
 using VirtualVessel.Stage;
 using VirtualVessel.Streaming;
 using VirtualVessel.Tracking;
@@ -222,7 +223,7 @@ namespace VirtualVessel.Application.Startup
                 ServiceCriticality.Optional,
                 () => new BuiltInAudioClips(
                     built.Clips,
-                    Path.Combine(UnityEngine.Application.streamingAssetsPath, BuiltInAudioClips.Folder),
+                    BuiltInAudioFolder,
                     context.DataRoot.GetDirectory(DataRootDirectory.Audio),
                     Localizer.ChooseInitialLocale(UnityEngine.Application.systemLanguage, new[] { "ja", BuiltInAudioClips.FallbackLanguage }),
                     context.SystemClock,
@@ -529,8 +530,21 @@ namespace VirtualVessel.Application.Startup
                 Credits = CreateCreditFiles(context.Environment, UnityEngine.Application.dataPath, built.Log("UI", "Credits")),
                 Lighting = built.Stage,
                 StageView = built.Stage?.View,
+                Storage = new AppStorage(context.ConfigDirectory, context.DataRoot, AppDataParts.Create(BuiltInAudioFolder, context.SystemClock, null), () => ResetKeeps(voiceLab), () => context.UiRoot?.QuitWithoutAsking()),
                 Backdrop = built.Stage?.Backdrop,
             };
+        }
+
+        /// <summary>The BGM and sound effects that come with the app.</summary>
+        public static string BuiltInAudioFolder => Path.Combine(UnityEngine.Application.streamingAssetsPath, BuiltInAudioClips.Folder);
+
+        // Voice Lab's environment has a row of its own and is not reset (user's decision, 2026-12-30): its records stay
+        // while it is there, or the app would no longer know it built it, nor where, and could not delete it.
+        private static IReadOnlyCollection<string> ResetKeeps(IVoiceLab voiceLab)
+        {
+            return voiceLab.EnvironmentState == VoiceLabEnvironmentState.None
+                ? Array.Empty<string>()
+                : new[] { VoiceActivationRecord.FileName, VoiceLabService.EnvironmentFile, VoiceLabActivation.DeveloperBackupFile };
         }
 
         // A clone without the sample (or a package built without it) shows no sample button.

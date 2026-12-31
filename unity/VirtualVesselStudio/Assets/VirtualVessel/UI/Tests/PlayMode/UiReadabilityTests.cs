@@ -57,6 +57,7 @@ namespace VirtualVessel.UI.Tests
                 VoiceLabLibrary = new FakeLibrary(),
                 Avatars = Avatars(),
                 Tracking = new LiveSetupPanelTests.FakeTracking(),
+                Storage = new DangerZoneCardTests.FakeStorage(),
                 StreamPreview = new LiveSetupPanelTests.BlankPreview(),
                 FrameSources = LiveSetupPanelTests.PlacedSource.Samples(),
                 StreamParts = FakeStreamParts.Samples(), Scenes = FakeStageScenes.Samples(), Transitions = FakeStageTransitions.Samples(),

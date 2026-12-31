@@ -322,6 +322,18 @@ namespace VirtualVessel.UI
             }
         }
 
+        /// <summary>Ends the app the normal way without the quit confirmation, for an action that already asked, such as a reset.</summary>
+        public void QuitWithoutAsking()
+        {
+            if (_quitAsked)
+            {
+                return;
+            }
+
+            _quitAsked = true;
+            QuitConfirmed?.Invoke();
+        }
+
         /// <summary>Saves a waiting settings change and waits for it. Safe to await from shutdown.</summary>
         public Task FlushSettingsAsync()
         {
