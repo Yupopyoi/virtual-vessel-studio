@@ -22,6 +22,7 @@ namespace VirtualVessel.UI.Screens
         public const string Destination = "setup.streaming.destination";
         public const string DestinationHelp = "setup.streaming.destination.help";
         public const string DestinationYouTube = "setup.streaming.destination.youtube";
+        public const string DestinationTwitch = "setup.streaming.destination.twitch";
         public const string DestinationCustom = "setup.streaming.destination.custom";
         public const string Url = "setup.streaming.url";
         public const string UrlHelp = "setup.streaming.url.help";
@@ -71,6 +72,9 @@ namespace VirtualVessel.UI.Screens
         public const string NoteClass = UssClass + "__note";
         public const string ButtonsClass = UssClass + "__buttons";
 
+        // The order the destinations are offered in; the enum's values only grow at its end.
+        private static readonly StreamDestinationKind[] s_destinations = { StreamDestinationKind.YouTube, StreamDestinationKind.Twitch, StreamDestinationKind.CustomRtmp };
+
         private const float MegabitsToBits = 1_000_000f;
         private const float MinMegabits = 2f;
         private const float MaxMegabits = 12f;
@@ -93,8 +97,7 @@ namespace VirtualVessel.UI.Screens
             Locked = Note(card);
             _lockedText = new KeyedText(Locked, text => Locked.text = text);
 
-            Destination = Ui.Segmented(StreamingCardStrings.DestinationYouTube, StreamingCardStrings.DestinationCustom);
-            Destination.RegisterValueChangedCallback(evt => _streaming.SetOptions(_streaming.Options.Value.WithDestination((StreamDestinationKind)evt.newValue)));
+            Destination = DestinationChoice(streaming);
             Rows.Add(AddRow(card, StreamingCardStrings.Destination, StreamingCardStrings.DestinationHelp, Destination));
 
             _url = new StreamUrlRow(streaming);
@@ -174,6 +177,26 @@ namespace VirtualVessel.UI.Screens
         public static string UrlNoteKey(string url)
         {
             return StreamingOptions.IsUnencrypted(url) ? StreamingCardStrings.UrlUnencrypted : null;
+        }
+
+        /// <summary>The destination at a place of the choice: YouTube, Twitch, another server. Pure.</summary>
+        public static StreamDestinationKind DestinationAt(int index)
+        {
+            return s_destinations[Math.Max(0, Math.Min(index, s_destinations.Length - 1))];
+        }
+
+        /// <summary>The place of a destination in the choice. Pure.</summary>
+        public static int DestinationIndex(StreamDestinationKind kind)
+        {
+            return Math.Max(0, Array.IndexOf(s_destinations, kind));
+        }
+
+        /// <summary>The choice of destination, on this Card and on the quick settings.</summary>
+        internal static Segmented DestinationChoice(IStreamingService streaming)
+        {
+            Segmented choice = Ui.Segmented(StreamingCardStrings.DestinationYouTube, StreamingCardStrings.DestinationTwitch, StreamingCardStrings.DestinationCustom);
+            choice.RegisterValueChangedCallback(evt => streaming.SetOptions(streaming.Options.Value.WithDestination(DestinationAt(evt.newValue))));
+            return choice;
         }
 
         /// <summary>Whether settings can change. Pure.</summary>
@@ -281,7 +304,7 @@ namespace VirtualVessel.UI.Screens
             _lockedText.Key = editable ? null : StreamingCardStrings.Locked;
             Locked.style.display = editable ? DisplayStyle.None : DisplayStyle.Flex;
 
-            Destination.SetValueWithoutNotify((int)options.Destination);
+            Destination.SetValueWithoutNotify(DestinationIndex(options.Destination));
             _url.Show(options);
             _test.Show(options);
 
@@ -289,6 +312,7 @@ namespace VirtualVessel.UI.Screens
             Codec.SetItemEnabled((int)StreamingCodec.Av1, options.Av1Available);
             Codec.SetValueWithoutNotify((int)options.Codec);
             CodecRow.DescriptionKey = options.Av1Available ? null : StreamingCardStrings.CodecNoAv1;
+            Bitrate.HighValue = StreamDestination.MaxVideoBitrateOf(options.Destination) / MegabitsToBits;
             Bitrate.SetValueWithoutNotify(options.VideoBitrate / MegabitsToBits);
         }
     }

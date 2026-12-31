@@ -228,6 +228,33 @@ namespace VirtualVessel.UI.Tests
         }
 
         [UnityTest]
+        public IEnumerator Twitch_IsChosenBetweenYouTubeAndAnotherServer_AndCapsTheBitrate()
+        {
+            StreamingCard card = Open<StreamingCard>();
+            card.Destination.value = 1;
+            yield return null;
+
+            Assert.That(_streaming.Options.Value.Destination, Is.EqualTo(StreamDestinationKind.Twitch), "The second choice.");
+            Assert.That(card.Bitrate.HighValue, Is.EqualTo(StreamDestination.TwitchMaxVideoBitrate / 1_000_000f), "No higher than Twitch takes.");
+            Assert.That(card.CodecRow.DescriptionKey, Is.EqualTo(StreamingCardStrings.CodecNoAv1));
+
+            card.Destination.value = 2;
+            yield return null;
+            Assert.That(_streaming.Options.Value.Destination, Is.EqualTo(StreamDestinationKind.CustomRtmp));
+            Assert.That(card.Bitrate.HighValue, Is.EqualTo(StreamDestination.MaxVideoBitrate / 1_000_000f));
+        }
+
+        [Test]
+        public void TheDestinations_AreOfferedInTheirOwnOrder()
+        {
+            Assert.That(new[] { 0, 1, 2 }.Select(StreamingCard.DestinationAt), Is.EqualTo(new[] { StreamDestinationKind.YouTube, StreamDestinationKind.Twitch, StreamDestinationKind.CustomRtmp }));
+            foreach (StreamDestinationKind kind in new[] { StreamDestinationKind.YouTube, StreamDestinationKind.Twitch, StreamDestinationKind.CustomRtmp })
+            {
+                Assert.That(StreamingCard.DestinationAt(StreamingCard.DestinationIndex(kind)), Is.EqualTo(kind));
+            }
+        }
+
+        [UnityTest]
         public IEnumerator ConnectionTest_ShowsTheResult()
         {
             StreamingCard card = Open<StreamingCard>();
@@ -242,7 +269,7 @@ namespace VirtualVessel.UI.Tests
             Submit(card.TestButton);
             yield return null;
             yield return null;
-            Assert.That(card.TestResult.text, Does.Contain("YouTube Studio"));
+            Assert.That(card.TestResult.text, Does.Contain("ストリームキーを確認"), "What to do about a refused key.");
         }
 
         [Test]

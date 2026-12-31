@@ -80,7 +80,7 @@ int32_t vv_stream_close(vv_stream*);                             // 送り終え
 
 - `StreamingState`：`Idle`、`Connecting`（接続とRTMPの`publish`まで）、`Live`、`Reconnecting`、`Stopping`、`Failed`。
 - `StreamingProblem`：`None`、`NoStreamKey`、`ServerUnreachable`（名前解決、TCP、TLSの失敗）、`Rejected`（サービスが`publish`を断った：多くはキーの誤り）、`ConnectionLost`（再接続中）、`EncoderFailed`、`AudioUnavailable`（音声なしで配信を続ける）。
-- `StreamDestinationKind`：`YouTube`、`CustomRtmp`。
+- `StreamDestinationKind`：`YouTube`、`CustomRtmp`、`Twitch`（値が変わらないよう最後に加えた。設定画面は、YouTube、Twitch、そのほかのサーバーの順で出す）。
 - `StreamingStats`：実際のビットレート（直近5秒）、待ち行列の長さ（ms）、捨てたFrame、再接続の回数、エンコードの時間。
 
 ## 7. 状態とライフサイクル
@@ -123,10 +123,13 @@ Idle ──Start──▶ Connecting ──publishが受理──▶ Live ──
 | 送信先 | 既定のURL | 映像のコーデック | 推奨の映像ビットレート（1080p30） |
 |---|---|---|---|
 | YouTube | `rtmps://a.rtmps.youtube.com/live2` | AV1（GPUが対応していれば）、なければH.264 | 6Mbps（範囲3〜10） |
+| Twitch | `rtmps://ingest.global-contribute.live-video.net/app`（Twitchの既定の受け口。近いサーバーへ振り分ける。変更可） | H.264 | 6Mbps、最大6（Twitchのガイドラインでは、最上位の1080p60で6000kbps） |
 | そのほかのRTMP(S) | 利用者が入力（`rtmp://`か`rtmps://`） | H.264（AV1を受け付けないサービスが多いため） | 6Mbps |
 
 - AV1はEnhanced RTMP（FLVの`av01`）で送る。YouTubeがRTMPSでAV1を受け付けることは、実装の初めに確かめる（試作）。受け付けないと分かればH.264にする。
-- キーフレームの間隔は2秒（YouTubeの推奨）。映像は固定のビットレート（CBR）。
+- キーフレームの間隔は2秒（YouTubeとTwitchの推奨）。映像は固定のビットレート（CBR）。音声はAACの160kbpsで、Twitchの上限160に収まる。
+- 保存するビットレートは、送信先によらず12Mbps以内に収める。Twitchの上限は送信先がTwitchのときに当てるため、上限を超える選択は、YouTubeに戻すと戻る。
+- Twitchへの配信は、専用の選択肢を作る前の2026-12-29に、利用者が「そのほかのRTMP(S)」と上のURLで確かめた。
 
 ## 9. Thread
 
@@ -155,6 +158,7 @@ Idle ──Start──▶ Connecting ──publishが受理──▶ Live ──
 }
 ```
 
+- `destination`は`youtube`、`twitch`（2026-12-29）、`custom`のどれか。知らない値は`youtube`とみなす。Twitchより前の版は`twitch`をYouTubeとみなすため、そのProfileを前の版に戻すと、送信先を選び直すまではYouTubeのURLに送る。キーはどちらでも同じ資格情報を使う。
 - `serverUrl`がnullのときは、送信先の既定のURLを使う。
 - `stream.videoBitrate`は録画の`videoBitrate`と別に持つ（録画は画質、配信は回線で決まるため）。
 - 既存のファイルに`stream`がなければ、上の既定とみなす（Schema version 1のまま、手順なし）。
@@ -172,7 +176,7 @@ Idle ──Start──▶ Connecting ──publishが受理──▶ Live ──
 |---|---|---|
 | キーが登録されていない | 開始しない、`NoStreamKey` | 設定画面の「配信」でストリームキーを登録してください |
 | サーバーにつながらない | `Failed`、`ServerUnreachable` | インターネットへの接続とURLを確かめてください |
-| 配信を断られた | `Failed`、`Rejected` | ストリームキーが正しいか、YouTube Studioで確かめてください |
+| 配信を断られた | `Failed`、`Rejected` | ストリームキーが正しいか、配信先のサイトで確かめてください |
 | 配信中に切れた | `Reconnecting`、`ConnectionLost` | 自動で再接続しています。録画は続いています |
 | エンコーダーが使えない | `Failed`、`EncoderFailed` | もう一度試すか、診断画面のログを確かめてください |
 | 音声がない | `Live`のまま、`AudioUnavailable` | 音声なしで配信しています |
@@ -240,7 +244,7 @@ DLLは`tools/native/build-stream.ps1`で作り、Gitに入れない。
 | Reconnecting | Status Chip「再接続中」（警告の形）と「■ 配信を終了」 |
 | Failed | 問題と対処を示すStatus Chipと、もう一度「● 配信を開始」 |
 
-- 配信の開始は、確認のダイアログを出す：「配信を開始しますか？　YouTubeの設定によっては、即座に公開されます。」に「配信を開始」と「キャンセル」。間違えて始めると公開されてしまうためである（録画の開始は確認しないのと違う）。
+- 配信の開始は、確認のダイアログを出す：「配信を開始しますか？　配信先やその設定によっては、すぐに公開されます。」に「配信を開始」と「キャンセル」。間違えて始めると公開されてしまうためである（録画の開始は確認しないのと違う）。
 - 終了はDangerの操作とし、確認の後でだけ行う：「配信を終了しますか？」に「配信を終了」（Danger）と「キャンセル」。
 - 配信中は、実際のビットレートと、回線が追いつかないときの警告を小さく示す。
 
@@ -250,8 +254,8 @@ DLLは`tools/native/build-stream.ps1`で作り、Gitに入れない。
 
 | 行 | 内容 |
 |---|---|
-| 送信先 | Segmented：YouTube、そのほかのRTMP(S) |
-| サーバーURL | YouTubeは既定のURLを表示（変更可）。そのほかは入力。`rtmp://`なら暗号化されない警告 |
+| 送信先 | Segmented：YouTube、Twitch、そのほかのRTMP(S) |
+| サーバーURL | YouTubeとTwitchは既定のURLを表示（変更可）。そのほかは入力。`rtmp://`なら暗号化されない警告 |
 | ストリームキー | 「登録済み」か「未登録」。「登録…」でダイアログを開き、伏せ字の入力欄に貼り付ける（登録済みでは「変更…」。保存したキーを置き換える）。「削除」。キーの値は表示しない |
 | 形式 | Segmented：AV1、H.264（送信先とGPUが対応しないものは選べない） |
 | 映像のビットレート | Slider、2〜12Mbps。送信先の推奨を説明に書く |

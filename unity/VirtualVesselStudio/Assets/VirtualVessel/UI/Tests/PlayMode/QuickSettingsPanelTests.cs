@@ -247,7 +247,7 @@ namespace VirtualVessel.UI.Tests
             Assert.That(card.UrlRow.resolvedStyle.display, Is.EqualTo(DisplayStyle.None), "YouTube's URL is already set.");
             Assert.That(card.KeyText.text, Is.EqualTo("未登録"));
 
-            card.Destination.value = (int)StreamDestinationKind.CustomRtmp;
+            card.Destination.value = StreamingCard.DestinationIndex(StreamDestinationKind.CustomRtmp);
             yield return null;
             Assert.That(_streaming.Options.Value.Destination, Is.EqualTo(StreamDestinationKind.CustomRtmp));
             Assert.That(card.UrlRow.resolvedStyle.display, Is.EqualTo(DisplayStyle.Flex));
