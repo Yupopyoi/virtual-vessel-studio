@@ -49,12 +49,32 @@ namespace VirtualVessel.UI.Tests
         }
 
         [UnityTest]
+        public IEnumerator TheStartButton_NamesTheDestination()
+        {
+            _streaming.SetStreamKey("key");
+            StreamControl control = Open<StreamControl>();
+            yield return null;
+            StreamingOptions options = _streaming.Options.Value;
+            void Choose(StreamDestinationKind destination) => _streaming.SetOptions(new StreamingOptions(destination, options.ServerUrl, true, options.Codec, options.Av1Available, options.VideoBitrate));
+
+            Choose(StreamDestinationKind.Twitch);
+            Assert.That(control.StartButton.DisplayedText, Is.EqualTo("● Twitch配信を開始"));
+            Choose(StreamDestinationKind.CustomRtmp);
+            Assert.That(control.StartButton.DisplayedText, Is.EqualTo("● 配信を開始"));
+            Choose(StreamDestinationKind.YouTube);
+            Assert.That(control.StartButton.DisplayedText, Is.EqualTo("● YouTube配信を開始"));
+
+            _streaming.SetState(StreamingState.Failed);
+            Assert.That(control.StartButton.DisplayedText, Is.EqualTo("● YouTube配信を開始"), "Also to try again.");
+        }
+
+        [UnityTest]
         public IEnumerator GoingLive_AsksFirst_AndShowsTheShapeTextAndTime()
         {
             _streaming.SetStreamKey("key");
             StreamControl control = Open<StreamControl>();
             yield return null;
-            Assert.That(control.StartButton.DisplayedText, Is.EqualTo("● 配信を開始"));
+            Assert.That(control.StartButton.DisplayedText, Is.EqualTo("● YouTube配信を開始"));
 
             Submit(control.StartButton);
             yield return null;
@@ -151,7 +171,7 @@ namespace VirtualVessel.UI.Tests
         [TestCase(StreamingState.Failed, StreamingProblem.ServerUnreachable, StatusKind.Error, StreamStrings.ServerUnreachable)]
         public void Trouble_HasAShapeAndSaysWhatToDo(StreamingState state, StreamingProblem problem, StatusKind chip, string message)
         {
-            StreamView view = StreamControl.ViewOf(state, problem);
+            StreamView view = StreamControl.ViewOf(state, problem, StreamDestinationKind.YouTube);
 
             Assert.That((view.Chip, view.ProblemKey), Is.EqualTo(((StatusKind?)chip, message)));
         }
@@ -228,6 +248,33 @@ namespace VirtualVessel.UI.Tests
         }
 
         [UnityTest]
+        public IEnumerator Twitch_IsChosenBetweenYouTubeAndAnotherServer_AndCapsTheBitrate()
+        {
+            StreamingCard card = Open<StreamingCard>();
+            card.Destination.value = 1;
+            yield return null;
+
+            Assert.That(_streaming.Options.Value.Destination, Is.EqualTo(StreamDestinationKind.Twitch), "The second choice.");
+            Assert.That(card.Bitrate.HighValue, Is.EqualTo(StreamDestination.TwitchMaxVideoBitrate / 1_000_000f), "No higher than Twitch takes.");
+            Assert.That(card.CodecRow.DescriptionKey, Is.EqualTo(StreamingCardStrings.CodecNoAv1));
+
+            card.Destination.value = 2;
+            yield return null;
+            Assert.That(_streaming.Options.Value.Destination, Is.EqualTo(StreamDestinationKind.CustomRtmp));
+            Assert.That(card.Bitrate.HighValue, Is.EqualTo(StreamDestination.MaxVideoBitrate / 1_000_000f));
+        }
+
+        [Test]
+        public void TheDestinations_AreOfferedInTheirOwnOrder()
+        {
+            Assert.That(new[] { 0, 1, 2 }.Select(StreamingCard.DestinationAt), Is.EqualTo(new[] { StreamDestinationKind.YouTube, StreamDestinationKind.Twitch, StreamDestinationKind.CustomRtmp }));
+            foreach (StreamDestinationKind kind in new[] { StreamDestinationKind.YouTube, StreamDestinationKind.Twitch, StreamDestinationKind.CustomRtmp })
+            {
+                Assert.That(StreamingCard.DestinationAt(StreamingCard.DestinationIndex(kind)), Is.EqualTo(kind));
+            }
+        }
+
+        [UnityTest]
         public IEnumerator ConnectionTest_ShowsTheResult()
         {
             StreamingCard card = Open<StreamingCard>();
@@ -242,7 +289,7 @@ namespace VirtualVessel.UI.Tests
             Submit(card.TestButton);
             yield return null;
             yield return null;
-            Assert.That(card.TestResult.text, Does.Contain("YouTube Studio"));
+            Assert.That(card.TestResult.text, Does.Contain("ストリームキーを確認"), "What to do about a refused key.");
         }
 
         [Test]

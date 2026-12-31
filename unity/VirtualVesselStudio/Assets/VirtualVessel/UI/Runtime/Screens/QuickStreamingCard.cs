@@ -41,13 +41,12 @@ namespace VirtualVessel.UI.Screens
             Locked = StreamingCard.Note(card);
             _lockedText = new KeyedText(Locked, text => Locked.text = text);
 
-            Destination = Ui.Segmented(StreamingCardStrings.DestinationYouTube, StreamingCardStrings.DestinationCustom);
-            Destination.RegisterValueChangedCallback(evt => _streaming.SetOptions(_streaming.Options.Value.WithDestination((StreamDestinationKind)evt.newValue)));
+            Destination = StreamingCard.DestinationChoice(streaming);
             SettingRow destination = Ui.ControlRow(StreamingCardStrings.Destination, Destination, helpKey: StreamingCardStrings.DestinationHelp);
             card.Add(destination);
             _rows.Add(destination);
 
-            // YouTube's URL is already set; only another server needs one here.
+            // YouTube's and Twitch's URLs are already set; only another server needs one here.
             _url = new StreamUrlRow(streaming);
             card.Add(_url.Row);
             _rows.Add(_url.Row);
@@ -163,7 +162,7 @@ namespace VirtualVessel.UI.Screens
 
             _lockedText.Key = editable ? null : StreamingCardStrings.Locked;
             Locked.style.display = editable ? DisplayStyle.None : DisplayStyle.Flex;
-            Destination.SetValueWithoutNotify((int)options.Destination);
+            Destination.SetValueWithoutNotify(StreamingCard.DestinationIndex(options.Destination));
             _url.Show(options);
             _test.Show(options);
             _url.Row.style.display = AsksUrl(options.Destination) ? DisplayStyle.Flex : DisplayStyle.None;
