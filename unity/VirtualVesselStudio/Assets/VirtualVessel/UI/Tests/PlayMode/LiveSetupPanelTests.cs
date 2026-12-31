@@ -639,6 +639,29 @@ namespace VirtualVessel.UI.Tests
         }
 
         [UnityTest]
+        public IEnumerator TheRangeOfMotion_FitsItsRow_InEachLanguage([Values("ja", "en")] string locale)
+        {
+            _root.Localizer.SetLocale(locale);
+            _root.Shell.Open("setup");
+            yield return null;
+            TrackingCard card = _root.Content.Q<TrackingCard>();
+            var screen = (SetupScreen)_root.Shell.Host.GetScreen("setup");
+            screen.Tabs.value = SetupScreen.AvatarPage;
+            screen.AvatarTabs.value = SetupScreen.AvatarInUseTab;
+            yield return null;
+            yield return null;
+            Rect control = card.Range.worldBound;
+            foreach (Label item in card.Range.Query<Label>(className: Segmented.ItemClass).ToList())
+            {
+                float text = item.MeasureTextSize(item.text, 0f, VisualElement.MeasureMode.Undefined, 0f, VisualElement.MeasureMode.Undefined).x;
+                Assert.That(item.contentRect.width, Is.GreaterThan(0f).And.GreaterThanOrEqualTo(text - 1f), $"{control}: {item.text}");
+                Assert.That(item.worldBound.xMax, Is.LessThanOrEqualTo(control.xMax + 0.5f), $"{control}: {item.text} {item.worldBound}");
+            }
+
+            Assert.That(control.xMax, Is.LessThanOrEqualTo(card.worldBound.xMax));
+        }
+
+        [UnityTest]
         public IEnumerator Live_ShowsTheArmsAndHandsInView_WhileTrackingRuns()
         {
             _root.Shell.Open("live");
