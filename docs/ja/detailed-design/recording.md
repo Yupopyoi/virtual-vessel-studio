@@ -51,6 +51,7 @@ public interface IRecordingService
     IReadOnlyObservable<RecordingProblem> Problem { get; } // None、FolderUnavailable、DiskFull、EncoderFailed、AudioUnavailable
     TimeSpan Elapsed { get; }                              // 録画中
     string LastFile { get; }                               // 最後に仕上げたファイル（「フォルダーを開く」用）
+    InterruptedRecording Interrupted { get; }              // 前回の実行が終えられなかった録画（8.3）。なければnull
     IReadOnlyObservable<RecordingOptions> Options { get; } // フォルダー、画質、大きさ、Frame Rate
     void SetOptions(RecordingOptions options);             // 次の録画から使う
     long? FreeBytes();                                     // 保存先の空き容量。読めなければnull
@@ -66,17 +67,20 @@ public interface IRecordingService
 ### 5.1 ネイティブのAPI（`vv_encode.h`）
 
 ```c
-int32_t vv_encode_api_version(void);                                           // 3
+int32_t vv_encode_api_version(void);                                           // 4
 int32_t vv_encode_hardware_available(int32_t codec);                           // VV_ENCODE_CODEC_H264か_AV1のエンコーダーがGPUにあれば1
 int32_t vv_encode_open(const vv_encode_config* config, vv_encoder** encoder);  // パス、幅、高さ、fps、ビットレート、形式、
                                                                                // 音声のビットレート、音声の読み出しとContext（nullなら映像だけ）
 int32_t vv_encode_push_video(vv_encoder*, const uint8_t* bgra, int32_t length, int64_t qpc);  // 受け皿がなければVV_ENCODE_DROPPED
 int32_t vv_encode_get_stats(vv_encoder*, vv_encode_stats* stats);               // 渡した数、書いた数、捨てた数、最後のエラー、ハードウェアか、
                                                                                // 書いた音声のFrame数、映像に対する音声の位置
-int32_t vv_encode_close(vv_encoder*);                                          // 残りを書き、ファイルを仕上げる。Frameが1つもなければファイルを消す
+int32_t vv_encode_close(vv_encoder*);                                          // 残りを書き、ファイルを仕上げる。Frameが1つもなければファイルを消す。
+                                                                               // 仕上げられず書いたときの形のままならVV_ENCODE_FRAGMENTED
+int32_t vv_encode_finish_file(const wchar_t* path, int64_t* duration_ms);      // vv_encode_closeなしで終わったファイルを仕上げる（8.3）
 ```
 
 - API version 3で音声のトラックを加えた：AAC-LC、48kHzステレオ、96・128・160・192kbps（Media FoundationのAACのエンコーダーはこれだけを受け付けるため、ビットレートは近いものにする）。バスのfloatのサンプルを16bitのPCMに変えて渡す。
+- API version 4で、落ちても残る形で書くようにし（8.3）、`vv_encode_finish_file`を加えた。結果は、仕上げた、すでに仕上がっている（変えない）、再生できるものがない、読み書きできない（変えない）のどれかである。エンコーダーは要らない。
 - `vv_encode_audio_read`は、音声エンジンの読み出し口（`vv_audio_stream_tap.read`）と同じ形である。マネージドの側が読み出し口の2つの値をそのまま渡すため、どちらのPluginも相手にリンクしない。
 - H.264はHighプロファイルで書く（指定しないとエンコーダーはConstrained Baselineを選んでいた）。AV1はMainプロファイルである。
 - 映像にBT.709・limited rangeの色の情報（行列、原色、伝達特性、範囲）を付け、入力はfull rangeと示す。プレーヤーが、描いたときの色に戻せるようにするためである。情報がないファイルは、プレーヤーによって暗く見えた。
@@ -128,10 +132,27 @@ Idle ──Start──▶ Starting ──開いた──▶ Recording ──Stop
 - ファイル名は現地時刻から作る（`RecordingNames.FileName`、純粋）。同じ名前があれば`_2`、`_3`を付ける。
 - フォルダーに2GB以上の空きが必要である（`RecordingNames.HasRoom`、純粋）。既定のビットレートで約45分にあたる。録画中は10秒ごとに空きを確かめ、500MBを下回ったら`DiskFull`で停止する。
 
+### 8.3 途中で落ちても残す
+
+アプリが落ちても、PCの電源が切れても、その直前までの録画を残す（利用者の要望、2026-12-31。比べた方法は[decisions/recording.md](../decisions/recording.md)）。
+
+1. **書いている間**は、断片化したMP4（fragmented MP4）で書く。約0.3秒ごとに、索引（`moof`）と中身（`mdat`）の組を足していくため、どこで切れても、そこまでの組は再生できる。ふつうのMP4は索引を最後に書くため、途中で切れると何も再生できない。
+2. エンコーダーは2秒ごとに、書いた分をディスクまで書き出す（`FlushFileBuffers`）。電源が切れたときに失うのは、最後の数秒である。
+3. **止めたとき**は、ファイルをその場でふつうのMP4に仕上げる（`FragmentReader::Finish`）。中身は写さない。すべての組の索引を1つの`moov`にまとめて末尾に書き、ディスクまで書き出してから、先頭の古い`moov`のヘッダー16バイトを、そこから新しい`moov`の手前までを覆う`mdat`のヘッダーに書き換える。切り替わりはこの1回の書き込みだけなので、仕上げの途中で落ちても、ファイルは前の形か後の形のどちらかである。断片化したMP4を読めない編集ソフトがあるため、仕上げる。
+4. 録画中は、録画のパスを書いた印（`<Data Root>/Logs/recording.lock`、`RecordingMarker`）を置き、ファイルを閉じたら消す。
+5. **次の起動時**に印が残っていれば、作業用のスレッドでそのファイルを`vv_encode_finish_file`で仕上げ、`Interrupted`と`LastFile`に出す。UIは通知で、残った長さと保存先を知らせる（UI基盤詳細設計7.8.4）。
+
+- 仕上げられないファイルも消さない。その場合は、再生できない可能性があることを通知する。
+- すでに仕上がっているファイル（閉じてから印を消すまでの間に落ちた）と、見つからないファイルは、ログにだけ書く。
+- ほかのアプリや、もう1つ起動したこのアプリが書いているファイルには触れず、印も残す。Pluginがないときも印を残す。
+- 印の書き込みに失敗しても録画は始める。落ちた後に仕上げられないだけで、ファイルは断片化したMP4として残る。
+
 ## 9. Thread
 
 - メインスレッド：読み出しの依頼と、画素を渡すこと（受け皿への写し、1Frame約0.5ms）。
 - エンコーダーのスレッド（ネイティブ）：変換、Media FoundationでのAV1かH.264とAAC、多重化、書き込み。メインスレッドはこれを待たない。受け皿がいっぱいならFrameを捨てる。
+- ファイルを保つスレッド（ネイティブの`FileKeeper`）：2秒ごとにディスクまで書き出し、増えた組の索引を読む。書き出しを待つ間も、エンコーダーのスレッドは止まらない。
+- 前回の録画の仕上げは、起動時に作業用のスレッドで行う。索引だけを読むため、短い録画なら数ミリ秒、4.8GBでも約1秒で終わる。
 - 音声の読み出し口は、エンコーダーのスレッドで読む。Audio Moduleは自分のスレッドでそれを満たす（Audio詳細設計9章）。
 
 ## 10. 設定
@@ -157,13 +178,15 @@ Idle ──Start──▶ Starting ──開いた──▶ Recording ──Stop
 
 ## 11. 保存
 
-録画は利用者自身のファイルであり、アプリは消さない。
+録画は利用者自身のファイルであり、アプリは消さない。録画中だけ、印`<Data Root>/Logs/recording.lock`を置く（8.3）。中身は録画のパス（UTF-8）である。
 
 ## 12. エラーと回復
 
 - エンコーダーを開けない（その形式のエンコーダーがない、ファイルを作れない）：`EncoderFailed`か`FolderUnavailable`で`Failed`にする。ほかは止めない。
 - ハードウェアのエンコーダーがあればそれを使い、なければMedia Foundationのソフトウェアのエンコーダーを使う（H.264だけ。ソフトウェアのAV1は実時間に間に合わないため、AV1はハードウェアのエンコーダーがあるときだけ使う）。形式と、ハードウェアかどうかを記録する（方式設計5.15）。
 - 録画中の書き込みのエラー：エンコーダーを止め、書いた部分を仕上げ、`Failed`にする。
+- アプリが落ちた、電源が切れた：次の起動時にファイルを仕上げ、通知する（8.3）。
+- 止めたときに仕上げられない：断片化したMP4のまま残し、Warningを書く。再生はできるが、読めない編集ソフトがある。録画の失敗にはしない。
 - 音声がない（Audio Moduleが始まらず、配信用のバスがない）：映像だけで録画を続け、録画中に`AudioUnavailable`（「音声なしで録画しています。」）を表示する。機器のない音の元はバスの上で無音になるだけで、バスはある。そのときのファイルは無音のトラックを持つ。
 - 録画は、アバター、トラッキング、取り込みを止めない（方式設計10.16）。
 
@@ -177,7 +200,7 @@ Idle ──Start──▶ Starting ──開いた──▶ Recording ──Stop
 | 種類 | 対象 |
 |---|---|
 | EditMode | `RecordingNames`（名前、重なり、空き容量）、偽のエンコーダーでの状態の移り変わり、設定と移行 |
-| ネイティブ（ctest） | 合成の映像と合成の音をエンコードし、ファイルの長さ、Frame数、音声の長さを確かめる（試作のTestを広げる） |
+| ネイティブ（ctest） | 合成の映像と合成の音をエンコードし、ファイルの長さ、Frame数、音声の長さを確かめる（試作のTestを広げる）。録画中に写し取ったファイルを、末尾を切る、0で延ばす、書きかけの索引を付けるなどしてから仕上げ、再生できることと、2回目は何も変えないことを確かめる |
 | PlayMode | 配信の映像を数秒録画し、ファイルが期待の大きさと長さで再生できる（`ffprobe`があるとき） |
 | 性能（Explicit） | 試作の計測をTestにする：録画の有無でのFrameの時間、メインスレッドの負荷、取りこぼし、CPUとGPU（Videoに新しく書く。試作のプログラムは残していない） |
 | 手動 | 音声と映像の同期：手をたたいた瞬間が、ファイルの中で見た目と音で一致する |
@@ -191,8 +214,8 @@ Idle ──Start──▶ Starting ──開いた──▶ Recording ──Stop
 ## 16. Folder / Namespace
 
 ```text
-native/encode/                         VirtualVessel.Encode.Native（CMake、Test）
-Video/Runtime/Recording/               IRecordingService、RecordingOptions、状態と問題の列挙、RecordingService、RecordingEnvironment、StreamFrameReader、FramePacing、NativeEncoder、RecordingNames、RecordingSettings
+native/encode/                         VirtualVessel.Encode.Native（CMake、Test）。vv_mp4_index.hは索引の計算（純粋）、vv_mp4_fileは読み書き
+Video/Runtime/Recording/               IRecordingService、RecordingOptions、状態と問題の列挙、RecordingService、RecordingEnvironment、StreamFrameReader、FramePacing、NativeEncoder、RecordingMarker、RecordingNames、RecordingSettings
 UI/Runtime/Screens/                    RecordControl（ライブ画面）、RecordingCard（設定画面）
 ```
 
@@ -206,6 +229,7 @@ UI/Runtime/Screens/                    RecordControl（ライブ画面）、Reco
 |---|---|
 | 音声の遅れが1Frame以上のときに映像を保つ（8.1） | ボイスチェンジとともに（Audio詳細設計の段階3）。それまでは遅れは30msで、1Frame未満 |
 | 音声と映像の同期を手で確かめる（手を叩いたところが、見えるのと聞こえるのが同時か） | 利用者が、この版で |
+| 本当に電源を切ったときに残る量（8.3） | プロセスを強制終了した場合と、途中で切ったファイルで確かめた。電源を切る試験はしていない |
 | GPUのTextureを直接エンコーダーへ渡す（読み出しなし） | ほかのPCで読み出しの負荷が大きすぎるときだけ |
 | AV1 Video Extensionが入っていないPCでAV1を再生できるか | ほかのPCで確かめる。それまでは、設定画面で「開けないときはH.264を選ぶ」と案内する |
 | 配信の形式（YouTubeはAV1を受け付けるが、ほかのサービスはH.264が要ることがある） | 配信とともに |

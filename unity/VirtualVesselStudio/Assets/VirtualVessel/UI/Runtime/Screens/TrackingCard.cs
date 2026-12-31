@@ -28,16 +28,12 @@ namespace VirtualVessel.UI.Screens
         /// <summary>How often the load line is sampled: often enough to follow, slow enough to read.</summary>
         public const long LoadIntervalMs = 1000;
 
-        /// <summary>How often the points are redrawn, about the camera's rate.</summary>
-        public const long RedrawIntervalMs = 33;
-
         private readonly ITrackingSource _tracking;
         private readonly ICaptureDeviceSource _camera;
         private readonly IAvatarService _avatars;
         private readonly KeyedText _problemText;
         private readonly Label _problem;
-        private readonly Label _noVideo;
-        private readonly Label _parts;
+        private readonly TrackingPreview _preview;
         private readonly Label _load;
         private ILocalizer _localizer;
 
@@ -64,20 +60,8 @@ namespace VirtualVessel.UI.Screens
             });
             card.Add(_problem);
 
-            // The camera image is shown as it is; the points are drawn over it, not into it.
-            Preview = new Image { scaleMode = UnityEngine.ScaleMode.ScaleToFit, pickingMode = PickingMode.Ignore };
-            Preview.AddToClassList(CaptureSourceCard.PreviewClass);
-            _noVideo = Ui.Text(CaptureStrings.NoVideo, CaptureSourceCard.PreviewEmptyClass, "vv-text-caption");
-            Preview.Add(_noVideo);
-            Overlay = new TrackingOverlay();
-            Overlay.StretchToParentSize();
-            Preview.Add(Overlay);
-            card.Add(Preview);
-
-            _parts = new Label();
-            _parts.AddToClassList(PartsClass);
-            _parts.AddToClassList("vv-text-body");
-            card.Add(_parts);
+            _preview = new TrackingPreview(tracking, camera);
+            card.Add(_preview);
 
             _load = new Label();
             _load.AddToClassList(LoadClass);
@@ -158,12 +142,14 @@ namespace VirtualVessel.UI.Screens
 
         public SelectField Devices { get; private set; }
 
-        public Image Preview { get; }
+        public ActionButton RefreshButton { get; private set; }
 
-        public TrackingOverlay Overlay { get; }
+        public Image Preview => _preview.Image;
+
+        public TrackingOverlay Overlay => _preview.Overlay;
 
         /// <summary>The parts line as shown, for tests.</summary>
-        public string PartsText => _parts.text;
+        public string PartsText => _preview.PartsText;
 
         /// <summary>The chip and the explanation for a state: shape, color, and text together (design-system.md 3.4). Pure.</summary>
         public static (StatusKind Kind, string StateKey, string ProblemKey) Describe(TrackingState state, TrackingProblem problem)
@@ -216,6 +202,18 @@ namespace VirtualVessel.UI.Screens
             return float.IsNaN(largest) ? "—" : string.Format(CultureInfo.InvariantCulture, "{0:0.0} mm", largest);
         }
 
+        /// <summary>The range at a place of the choice, from the smallest. Pure.</summary>
+        public static BodyRange RangeAt(int index)
+        {
+            return index == 0 ? BodyRange.FaceAndTorso : BodyRange.UpperBody;
+        }
+
+        /// <summary>The place of a range in the choice. Pure.</summary>
+        public static int IndexOf(BodyRange range)
+        {
+            return range == BodyRange.FaceAndTorso ? 0 : 1;
+        }
+
         /// <summary>The parts tracked for the switches of the face, the body, and both hands. Pure.</summary>
         public static TrackingRegions RegionsOf(bool face, bool body, bool hands)
         {
@@ -235,8 +233,6 @@ namespace VirtualVessel.UI.Screens
             _localizer = localizer;
             RefreshDevices();
             Show();
-            ShowVideo(_camera.Texture.Value);
-            IVisualElementScheduledItem redraw = schedule.Execute(Redraw).Every(RedrawIntervalMs);
             var sampler = new AppLoadSampler();
             sampler.Sample();
             IVisualElementScheduledItem load = schedule.Execute(() => ShowLoad(sampler.Sample())).Every(LoadIntervalMs);
@@ -244,30 +240,13 @@ namespace VirtualVessel.UI.Screens
             {
                 _tracking.State.Subscribe(_ => Show()),
                 _tracking.Problem.Subscribe(_ => Show()),
-                _camera.Texture.Subscribe(ShowVideo),
                 _camera.State.Subscribe(_ => Devices.SetValueWithoutNotify(_camera.SelectedDeviceId ?? string.Empty)),
                 _tracking.Options.Subscribe(ShowOptions),
                 _avatars?.Motion.Subscribe(_ => Show()) ?? new DisposeAction(() => { }),
-                new DisposeAction(redraw.Pause),
                 new DisposeAction(load.Pause),
                 sampler,
             };
             return new DisposeAll(subscriptions);
-        }
-
-        private void Redraw()
-        {
-            bool running = _tracking.State.Value == TrackingState.Running;
-            UnityEngine.Texture texture = Preview.image;
-            UnityEngine.Rect image = texture == null
-                ? default
-                : TrackingOverlay.FitRect(Preview.contentRect.width, Preview.contentRect.height, texture.width, texture.height);
-            Overlay.Show(running ? _tracking.Current : null, image);
-            string parts = PartsLine(_tracking.Current, running, key => _localizer?.Get(key) ?? key);
-            if (!string.Equals(_parts.text, parts, StringComparison.Ordinal))
-            {
-                _parts.text = parts;
-            }
         }
 
         private void ShowLoad(AppLoad load)
@@ -275,6 +254,14 @@ namespace VirtualVessel.UI.Screens
             (string fps, string rate, string cpu, string gpu) = LoadValues(load, _tracking.ObservationsPerSecond);
             string shake = ShakeText(_avatars?.Shake ?? AvatarShake.None);
             _load.text = _localizer?.Get(TrackingStrings.Load, ("fps", fps), ("rate", rate), ("cpu", cpu), ("gpu", gpu), ("shake", shake)) ?? $"{fps} fps · {rate} · CPU {cpu} · GPU {gpu} · {shake}";
+        }
+
+        /// <summary>The cameras to choose from, after "Choose a camera"; or "No device" when none is connected. Pure.</summary>
+        public static IEnumerable<SelectChoice> CameraChoices(IReadOnlyList<CaptureDevice> devices)
+        {
+            return devices.Count > 0
+                ? new[] { SelectChoice.FromKey(string.Empty, CaptureStrings.ChooseCamera) }.Concat(devices.Select(device => SelectChoice.FromText(device.Id, device.DisplayName)))
+                : new[] { SelectChoice.FromKey(string.Empty, CaptureStrings.NoDevice) };
         }
 
         /// <summary>The smoothing level a slider value stands for: the nearest whole level, kept within the levels. Pure.</summary>
@@ -285,28 +272,21 @@ namespace VirtualVessel.UI.Screens
 
         private void ShowOptions(TrackingOptions options)
         {
-            bool mirror = options.Mirror;
-            MirrorToggle.SetValueWithoutNotify(mirror);
+            MirrorToggle.SetValueWithoutNotify(options.Mirror);
             Speed.SetValueWithoutNotify(options.Smoothing);
             Depth.SetValueWithoutNotify(options.BodyDepth == BodyDepth.Flat ? 1 : 0);
-            Range.SetValueWithoutNotify(0);
+            Range.SetValueWithoutNotify(IndexOf(options.BodyRange));
+            HandsToggle.SetEnabled(options.BodyRange != BodyRange.FaceAndTorso);
             FaceToggle.SetValueWithoutNotify((options.Regions & TrackingRegions.Face) != 0);
             BodyToggle.SetValueWithoutNotify((options.Regions & TrackingRegions.Body) != 0);
-            HandsToggle.SetValueWithoutNotify((options.Regions & TrackingRegions.Hands) != 0);
+            HandsToggle.SetValueWithoutNotify((options.ActiveRegions & TrackingRegions.Hands) != 0);
             Model.SetValueWithoutNotify((int)options.PoseModel);
-
-            // The image and the points over it flip together; the caption inside is flipped back so it reads.
-            Preview.style.scale = new Scale(new UnityEngine.Vector3(mirror ? -1f : 1f, 1f, 1f));
-            _noVideo.style.scale = new Scale(new UnityEngine.Vector3(mirror ? -1f : 1f, 1f, 1f));
         }
 
         private void RefreshDevices()
         {
             _camera.RefreshDevices();
-            IReadOnlyList<CaptureDevice> devices = _camera.Devices;
-            Devices.SetChoices(devices.Count > 0
-                ? new[] { SelectChoice.FromKey(string.Empty, CaptureStrings.ChooseCamera) }.Concat(devices.Select(device => SelectChoice.FromText(device.Id, device.DisplayName)))
-                : new[] { SelectChoice.FromKey(string.Empty, CaptureStrings.NoDevice) });
+            Devices.SetChoices(CameraChoices(_camera.Devices));
             Devices.SetValueWithoutNotify(_camera.SelectedDeviceId ?? string.Empty);
         }
 
@@ -320,12 +300,6 @@ namespace VirtualVessel.UI.Screens
             Motion?.SetValueWithoutNotify(MotionIndex(_avatars.Motion.Value));
             ShowOptions(_tracking.Options.Value);
             Devices.SetValueWithoutNotify(_camera.SelectedDeviceId ?? string.Empty);
-        }
-
-        private void ShowVideo(UnityEngine.Texture texture)
-        {
-            Preview.image = texture;
-            _noVideo.style.display = texture == null ? DisplayStyle.Flex : DisplayStyle.None;
         }
 
         // The tracking's options, each a setting row that sets the tracking's options as it changes.
@@ -348,8 +322,9 @@ namespace VirtualVessel.UI.Screens
             card.Add(Row(TrackingStrings.Mirror, MirrorToggle, TrackingStrings.MirrorHelp));
 
             // Full body is shown so users know it is coming, and cannot be chosen yet (tracking detailed design 6.5).
-            Range = Ui.Segmented(TrackingStrings.RangeUpper, TrackingStrings.RangeFull);
-            Range.SetItemEnabled(1, false);
+            Range = Ui.Segmented(TrackingStrings.RangeTorso, TrackingStrings.RangeUpper, TrackingStrings.RangeFull);
+            Range.SetItemEnabled(2, false);
+            Range.RegisterValueChangedCallback(evt => _tracking.SetOptions(_tracking.Options.Value.WithBodyRange(RangeAt(evt.newValue))));
             card.Add(Row(TrackingStrings.Range, Range, TrackingStrings.RangeHelp));
 
             // A part turned off is not inferred, which lowers the load (tracking detailed design 6.5).
@@ -360,7 +335,7 @@ namespace VirtualVessel.UI.Screens
             parts.AddToClassList(TogglesClass);
             foreach (SwitchToggle toggle in new[] { FaceToggle, BodyToggle, HandsToggle })
             {
-                toggle.RegisterValueChangedCallback(_ => _tracking.SetOptions(_tracking.Options.Value.WithRegions(RegionsOf(FaceToggle.value, BodyToggle.value, HandsToggle.value))));
+                toggle.RegisterValueChangedCallback(_ => _tracking.SetOptions(_tracking.Options.Value.WithRegions(RegionsOf(FaceToggle.value, BodyToggle.value, HandsToggle.enabledSelf ? HandsToggle.value : (_tracking.Options.Value.Regions & TrackingRegions.Hands) != 0))));
                 parts.Add(toggle);
             }
 
@@ -383,11 +358,8 @@ namespace VirtualVessel.UI.Screens
 
             Devices = Ui.Select(null);
             Devices.RegisterValueChangedCallback(evt => _camera.SelectDevice(string.IsNullOrEmpty(evt.newValue) ? null : evt.newValue));
-            card.Add(Row(TrackingStrings.Camera, Devices, TrackingStrings.CameraHelp));
-
-            ActionButton refresh = Ui.Button(CaptureStrings.RefreshButton);
-            refresh.clicked += RefreshDevices;
-            card.Add(Row(CaptureStrings.Refresh, refresh, TrackingStrings.RefreshHelp));
+            card.Add(DeviceRow.Build(TrackingStrings.Camera, TrackingStrings.CameraHelp, Devices, TrackingStrings.RefreshHelp, RefreshDevices, out ActionButton refresh));
+            RefreshButton = refresh;
         }
 
         private static SettingRow Row(string nameKey, VisualElement control, string helpKey = null)

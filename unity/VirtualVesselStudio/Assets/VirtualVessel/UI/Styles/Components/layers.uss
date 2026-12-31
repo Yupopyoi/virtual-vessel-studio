@@ -69,7 +69,11 @@
     color: var(--vv-color-text-3);
 }
 
-.vv-layer-list__row--hidden > .vv-layer-list__name,
+/* Quieter, but still readable: the row has a button to show it again. */
+.vv-layer-list__row--hidden > .vv-layer-list__name {
+    color: var(--vv-color-text-3);
+}
+
 .vv-layer-list__row--hidden > .vv-layer-list__thumbnail {
     opacity: 0.35;
 }
@@ -84,4 +88,16 @@
 
 .vv-layer-list > .vv-focus-ring {
     border-radius: var(--vv-radius-m);
+}
+
+/* Shown or hidden on the stream: an Icon Button small enough for the row. */
+.vv-layer-list__eye {
+    width: 28px;
+    height: 28px;
+    margin-left: var(--vv-space-s);
+    border-radius: 14px;
+}
+
+.vv-layer-list__eye > .vv-focus-ring {
+    border-radius: 18px;
 }

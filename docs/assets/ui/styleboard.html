@@ -248,9 +248,9 @@ button, input, select { font: inherit; color: inherit; }
   border: 1px solid var(--border);
 }
 .preview canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
-/* On a Surface pill so it reads on any video (components.md 3.17). */
-.preview-meta { position: absolute; left: 12px; bottom: 10px; font-size: 11px; color: var(--text-2); background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius-s); padding: 2px 8px; }
-.preview-tag { position: absolute; right: 12px; top: 10px; }
+/* Under the preview, never over the video (components.md 3.17). */
+.preview-info { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-s); margin-top: var(--space-s); }
+.preview-meta { font-size: 11px; color: var(--text-2); }
 
 /* Accent decoration (design-system 3.6): top line, title bar, and a wash behind the title; every other card uses Secondary. */
 .card {
@@ -341,6 +341,16 @@ input[type="range"]::-moz-range-thumb { width: 14px; height: 14px; border-radius
 .setting-row .name { font-weight: 500; }
 .setting-row .desc { font-size: 12px; color: var(--text-3); }
 .setting-row .controls { display: flex; align-items: center; gap: var(--space-s); }
+/* Color picker (components.md 3.30): the swatch button, the colors to choose at once, the area, and the hue bar. */
+.swatch-btn { width: 32px; height: 32px; margin-bottom: 8px; border: 2px solid var(--border); border-radius: var(--radius-s); background: #E5395B; cursor: pointer; }
+.swatch-btn:hover { border-color: var(--accent-line); }
+.color-picker { width: 266px; padding: 12px; border: 1px solid var(--border); border-radius: var(--radius-m); background: var(--surface); }
+.color-picker .presets { display: grid; grid-template-columns: repeat(8, 22px); gap: 8px; }
+.color-picker .presets i { height: 22px; border: 1px solid var(--border); border-radius: 6px; }
+.color-picker .area, .color-picker .hue { position: relative; width: 240px; margin-top: 12px; border-radius: 6px; }
+.color-picker .area { height: 140px; background: linear-gradient(to top, #000, transparent), linear-gradient(to right, #fff, #ff002f); }
+.color-picker .hue { height: 20px; background: linear-gradient(to right, red, yellow, lime, cyan, blue, magenta, red); }
+.color-picker .thumb { position: absolute; width: 14px; height: 14px; margin: -7px 0 0 -7px; border: 3px solid #fff; border-radius: 50%; background: #000; }
 /* Help hint (components.md 3.28): a 16px Info icon in Text 3 after a name; its tooltip holds the explanation. */
 .help-hint { display: inline-grid; place-items: center; width: 16px; height: 16px; margin-left: var(--space-xs); padding: 0; border: 0; border-radius: 50%; background: none; color: var(--text-3); vertical-align: -2px; cursor: help; }
 .help-hint:hover { color: var(--text); }
@@ -361,7 +371,7 @@ input[type="range"]::-moz-range-thumb { width: 14px; height: 14px; border-radius
 .progress { height: 8px; border-radius: var(--radius-pill); background: var(--surface-3); overflow: hidden; }
 .steps { display: flex; flex-wrap: wrap; gap: var(--space-s); margin: 0; padding: 0; list-style: none; }
 .step { display: inline-flex; align-items: center; gap: 8px; border: 1px solid var(--border); background: var(--surface-2); border-radius: var(--radius-control); padding: 6px 14px 6px 6px; color: var(--text-2); font: inherit; font-weight: 500; font-size: 13px; cursor: pointer; }
-.step .n { height: 24px; padding: 0 10px; border-radius: var(--radius-s); display: grid; place-items: center; background: var(--surface-3); font-family: var(--font-mono); font-size: 11px; font-weight: 600; letter-spacing: .06em; }
+.step .n { height: 24px; padding: 0 10px; border-radius: var(--radius-s); display: grid; place-items: center; background: var(--surface-3); font-family: var(--font-mono); font-size: 13px; font-weight: 600; letter-spacing: .06em; }
 .step[aria-current="step"] { color: var(--text); border-color: var(--accent-line); background: var(--tint); }
 .step[aria-current="step"] .n { background: var(--accent-1); color: var(--on-accent); }
 .step.done .n { color: var(--success); background: var(--chip-ok); }
@@ -409,7 +419,9 @@ input[type="range"]::-moz-range-thumb { width: 14px; height: 14px; border-radius
 .layer .thumb { width: 40px; height: 23px; border-radius: 4px; border: 1px solid var(--border); flex: none; }
 .layer .name { flex: 1; }
 .layer .state { color: var(--text-3); font-size: 12px; }
-.layer.hidden .name, .layer.hidden .thumb { opacity: .5; }
+.layer.hidden .name { color: var(--text-3); }
+.layer.hidden .thumb { opacity: .5; }
+.layer .eye { width: 28px; height: 28px; padding: 5px; border-radius: 50%; border: 1px solid var(--border); background: var(--surface-3); fill: none; stroke: var(--text); stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; flex: none; }
 .layer-drop { height: 2px; margin: 0 6px; background: var(--accent-line); }
 .dialog p { color: var(--text-2); }
 .dialog .actions { display: flex; justify-content: flex-end; gap: var(--space-s); flex-wrap: wrap; }
@@ -556,6 +568,10 @@ input[type="range"]::-moz-range-thumb { width: 14px; height: 14px; border-radius
           <svg class="nav-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="3" fill="currentColor"/><path d="M5.6 5.6a9 9 0 0 0 0 12.8M18.4 5.6a9 9 0 0 1 0 12.8"/></svg>
           <span data-i18n="nav.live">ライブ</span>
         </button>
+        <button class="nav-item" data-tip="tip.nav.stream-screen">
+          <svg class="nav-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 5h18v14H3Z"/><path d="M12 11h6v5h-6Z"/></svg>
+          <span data-i18n="nav.stream-screen">配信画面編集</span>
+        </button>
         <button class="nav-item" data-tip="tip.nav.setup">
           <svg class="nav-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 7h10M18 7h2M4 17h4M12 17h8"/><circle cx="16" cy="7" r="2"/><circle cx="10" cy="17" r="2"/></svg>
           <span data-i18n="nav.setup">セットアップ</span>
@@ -585,14 +601,18 @@ input[type="range"]::-moz-range-thumb { width: 14px; height: 14px; border-radius
           <span class="chip" data-tip="tip.rec"><span class="dot"></span>REC <span class="num">00:42:10</span></span>
         </div>
 
+        <div>
         <div class="preview" id="preview">
           <canvas id="avatar" aria-hidden="true"></canvas>
-          <span class="chip ok preview-tag" data-tip="tip.fps"><span class="num">60.0 fps</span></span>
-          <span class="preview-meta mono"><span data-i18n="live.preview">配信プレビュー</span> · 1920×1080 · 6,000 kbps</span>
           <span class="fs-hint" hidden data-i18n="fs.hint">Esc で全画面を終了</span>
           <button class="fs-btn" id="fs-btn" data-tip="tip.fs" aria-label="Full screen">
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" id="fs-ico"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg>
           </button>
+        </div>
+        <div class="preview-info">
+          <span class="chip ok" data-tip="tip.fps"><span class="num">60.0 fps</span></span>
+          <span class="preview-meta mono"><span data-i18n="live.preview">配信プレビュー</span> · 1920×1080 · 6,000 kbps</span>
+        </div>
         </div>
 
         <div class="side">
@@ -855,13 +875,22 @@ input[type="range"]::-moz-range-thumb { width: 14px; height: 14px; border-radius
           </div>
         </div>
         <div class="cell">
+          <span class="cap" data-i18n="c.picker">色のパレット</span>
+          <button class="swatch-btn" aria-label="Color"></button>
+          <div class="color-picker">
+            <div class="presets"><i style="background:#FFFFFF"></i><i style="background:#C9C9D2"></i><i style="background:#7C7A88"></i><i style="background:#3A3745"></i><i style="background:#14121C"></i><i style="background:#000000"></i><i style="background:#8A5A3C"></i><i style="background:#F2E3C9"></i><i style="background:#FFB3C7"></i><i style="background:#FFC9A3"></i><i style="background:#FFE58F"></i><i style="background:#B5E8B0"></i><i style="background:#A6E3E9"></i><i style="background:#A9C8FF"></i><i style="background:#CDB7FF"></i><i style="background:#F5B8E8"></i><i style="background:#E5395B"></i><i style="background:#F07A1F"></i><i style="background:#E8B500"></i><i style="background:#3FA34D"></i><i style="background:#189AA8"></i><i style="background:#2F6FE4"></i><i style="background:#7B4BE0"></i><i style="background:#C93FB1"></i></div>
+            <div class="area"><span class="thumb" style="left:75%;top:10%"></span></div>
+            <div class="hue"><span class="thumb" style="left:97%;top:50%"></span></div>
+          </div>
+        </div>
+        <div class="cell">
           <span class="cap" data-i18n="c.layers">重なり順の一覧</span>
           <div class="layers" role="list">
             <span class="hint" data-i18n="c.lhint">上が手前</span>
-            <div class="layer sel" role="listitem"><span class="grip">≡</span><span class="thumb" style="background:linear-gradient(180deg,#ffd68a,#ff9ccf)"></span><span class="name" data-i18n="c.lcam">カメラ</span></div>
+            <div class="layer sel" role="listitem"><span class="grip">≡</span><span class="thumb" style="background:linear-gradient(180deg,#ffd68a,#ff9ccf)"></span><span class="name" data-i18n="c.lcam">カメラ</span><svg class="eye" viewBox="0 0 24 24" aria-hidden="true"><path d="M2.5 12a11 11 0 0 1 19 0a11 11 0 0 1 -19 0Z"/><path d="M9 12a3 3 0 1 0 6 0a3 3 0 1 0 -6 0Z"/></svg></div>
             <div class="layer-drop" aria-hidden="true"></div>
-            <div class="layer" role="listitem"><span class="grip">≡</span><span class="thumb" style="background:linear-gradient(180deg,#8fd8ff,#7cc96b)"></span><span class="name" data-i18n="c.lgame">ゲーム画面</span><span class="state" data-i18n="c.locked">ロック中</span></div>
-            <div class="layer hidden" role="listitem"><span class="grip">≡</span><span class="thumb" style="background:linear-gradient(180deg,#2b2346,#4a2f5c)"></span><span class="name" data-i18n="c.ldesk">サブモニター</span><span class="state" data-i18n="c.hidden">非表示</span></div>
+            <div class="layer" role="listitem"><span class="grip">≡</span><span class="thumb" style="background:linear-gradient(180deg,#8fd8ff,#7cc96b)"></span><span class="name" data-i18n="c.lgame">ゲーム画面</span><span class="state" data-i18n="c.locked">ロック中</span><svg class="eye" viewBox="0 0 24 24" aria-hidden="true"><path d="M2.5 12a11 11 0 0 1 19 0a11 11 0 0 1 -19 0Z"/><path d="M9 12a3 3 0 1 0 6 0a3 3 0 1 0 -6 0Z"/></svg></div>
+            <div class="layer hidden" role="listitem"><span class="grip">≡</span><span class="thumb" style="background:linear-gradient(180deg,#2b2346,#4a2f5c)"></span><span class="name" data-i18n="c.ldesk">サブモニター</span><span class="state" data-i18n="c.hidden">非表示</span><svg class="eye" viewBox="0 0 24 24" aria-hidden="true"><path d="M2.5 12a11 11 0 0 1 19 0a11 11 0 0 1 -19 0Z"/><path d="M9 12a3 3 0 1 0 6 0a3 3 0 1 0 -6 0Z"/><path d="M3 3l18 18"/></svg></div>
           </div>
         </div>
         <div class="cell">
@@ -899,7 +928,7 @@ input[type="range"]::-moz-range-thumb { width: 14px; height: 14px; border-radius
     "subtitle": "Design system preview", "palette": "Palette", "base": "Base", "dark": "Dark", "light": "Light", "lang": "Language",
     "s1.eyebrow": "Screen sample", "s1.title": "The live screen (Live UI)",
     "s1.desc": "Only the controls you touch while streaming. It is built entirely from the colors, type and parts defined below. Toggles and sliders work.",
-    "nav.live": "Live", "nav.setup": "Setup", "nav.diag": "Diagnostics", "nav.quit": "Quit", "nav.project": "Project: Night café chat",
+    "nav.live": "Live", "nav.stream-screen": "Stream screen", "nav.setup": "Setup", "nav.diag": "Diagnostics", "nav.quit": "Quit", "nav.project": "Project: Night café chat",
     "live.title": "Live", "live.onair": "LIVE", "live.preview": "Stream preview", "live.end": "End stream",
     "voice.title": "Voice changer", "voice.toggle": "Convert my voice", "voice.model": "Model: Kirara v3 (RVC)", "voice.pitch": "Pitch",
     "audio.title": "Audio", "audio.mic": "Microphone",
@@ -924,7 +953,7 @@ input[type="range"]::-moz-range-thumb { width: 14px; height: 14px; border-radius
     "c.notices": "Notices and progress", "c.ok": "Voice model registered", "c.okd": "You can now pick Kirara v3 on the live screen.",
     "c.err": "Camera not found", "c.errd": "Check the USB connection, then try again.", "c.progress": "RVC training · epoch 120 / 300", "c.prog": "Building the voice", "c.progd": "Training the voice",
     "c.dialog": "Confirmation dialog", "c.dtitle": "End the stream?", "c.dbody": "Viewers will stop receiving the stream. Recording can keep going.", "c.cancel": "Cancel",
-    "c.mixer": "Mixer", "m.source": "Source", "m.device": "Device", "m.gain": "Volume", "m.hear": "Hear", "m.mute": "Mute", "m.level": "Level", "m.mic": "Microphone", "m.game": "Game audio", "c.table": "Table", "t.name": "Name", "t.current": "Current", "t.max": "Max", "t.count": "Count", "c.layers": "Layer list", "c.lhint": "Top is in front", "c.lcam": "Camera", "c.lgame": "Game screen", "c.ldesk": "Second monitor", "c.locked": "Locked", "c.hidden": "Hidden",
+    "c.mixer": "Mixer", "m.source": "Source", "m.device": "Device", "m.gain": "Volume", "m.hear": "Hear", "m.mute": "Mute", "m.level": "Level", "m.mic": "Microphone", "m.game": "Game audio", "c.table": "Table", "t.name": "Name", "t.current": "Current", "t.max": "Max", "t.count": "Count", "c.picker": "Color picker", "c.layers": "Layer list", "c.lhint": "Top is in front", "c.lcam": "Camera", "c.lgame": "Game screen", "c.ldesk": "Second monitor", "c.locked": "Locked", "c.hidden": "Hidden",
     "c.steps": "Step indicator and candidate tile", "c.step1": "Pick a base", "c.step2": "Shape the timbre", "c.step3": "Make it", "c.cand": "Candidate 2", "c.picked": "Picked", "c.cpitch": "Pitch", "c.crange": "Range", "c.pick": "Pick this voice",
     "c.menu": "Right-click menu", "c.mflip": "Flip horizontally", "c.mlock": "Lock", "c.mfit": "Fit to screen", "c.mreset": "Reset crop",
     "c.tooltip": "Tooltip", "c.tipdemo": "Hover here",
@@ -948,6 +977,7 @@ input[type="range"]::-moz-range-thumb { width: 14px; height: 14px; border-radius
   const tips = {
     ja: {
       "tip.nav.live": ["配信中に使う操作をまとめた画面"],
+      "tip.nav.stream-screen": ["配信の映像に出すものの位置や大きさ、重なりを決めます"],
       "tip.nav.setup": ["アバターや機材を配信前に設定します"],
       "tip.nav.lab": ["自分用の声のモデルを作ります"],
       "tip.nav.diag": ["動作の詳細を確認します（開発者向け）"],
@@ -975,6 +1005,7 @@ input[type="range"]::-moz-range-thumb { width: 14px; height: 14px; border-radius
     },
     en: {
       "tip.nav.live": ["Everything you use while streaming"],
+      "tip.nav.stream-screen": ["Arrange what is on the stream video: position, size, and stacking"],
       "tip.nav.setup": ["Set up avatars and devices before you stream"],
       "tip.nav.lab": ["Create your own voice models"],
       "tip.nav.diag": ["Inspect how things are running (for developers)"],

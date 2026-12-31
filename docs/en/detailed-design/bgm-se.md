@@ -48,6 +48,7 @@ A crossfade when switching tracks (8.5) and ducking, lowering BGM only while the
 | `IBgmPlayer` | Interface | Plays and stops BGM, and its current state (`BgmStatus`: a `BgmPlayState` and the track ID) |
 | `IBgmSequence` | Interface | Decides the next track. The first version has `SingleTrack` (one track, looped or not) |
 | `ISoundEffectPlayer` | Interface | Plays an SE, stops them all |
+| `SoundCuePlayer` | Class (service) | Plays sound files that other modules hold, as sound effects (8.6) |
 | `AudioSourceRole.Music`, `SoundEffect` | Enum values | Sources that become mixer rows (planned in audio detailed design chapter 4) |
 | The native BGM deck | C++ | A decoding thread reads the file ahead into a ring; the mix thread reads from it |
 | The native SE voices | C++ | Play SE held in memory, overlapped up to a fixed number |
@@ -237,6 +238,7 @@ During a stream another app, such as a game, is usually in front. So the SE shor
 5. Windows refuses keys another app holds. Refused keys are in `Refused`, and the setup screen shows them on their row (`setup.md` chapter 14). They are tried again each time the keys change.
 6. While the user assigns keys on the setup screen, every key is unregistered (`Paused`), so the keys pressed reach the screen and do not play a sound effect.
 
+- One `ShortcutGroups` in the app holds the registered keys, shared by the SE and the scenes (Stage detailed design 7.7). Windows gives a chord to one registration only, so with separate ones the same keys would be refused to one of them. Keys given to both an SE and a scene do both. `Paused` stops both.
 - RegisterHotKey only tells that the registered keys were pressed. No other key input is read, and key input is not recorded.
 - On exit the thread unregisters every key before it ends; otherwise other apps could not use those keys.
 
@@ -265,6 +267,18 @@ Playing another track while one plays brings the old one down while the new one 
 - The gains move in straight lines. With the built-in BGM, whose loudness is matched (6.3), the overlap does not swell much.
 - Native API: `vv_audio_bgm_set_crossfade(engine, milliseconds)` (API version 13). It applies from the next switch.
 - The second deck adds a ring (about 1.6 MB) and a decoding thread. While unused, the thread only waits.
+
+### 8.6 Playing Sounds Other Modules Hold
+
+Plays sound files that are not registered in the library, such as the sound of a scene transition's video (Stage detailed design 7.8). `SoundCuePlayer` takes the file's path.
+
+1. `Load(path)` decodes it off the main thread and keeps it in memory, as an SE. `Play(path, gainDb)` plays it at once from its start, and `Unload(path)` lets go of it. They run in the order asked.
+2. It plays from the SE source: it follows the SE volume and mute, and reaches the stream, recordings, and the monitor as an SE does. Stopping all SE stops it too.
+3. `Play` for a sound that is not loaded does nothing and returns `false`.
+
+- It uses the SE source rather than a new one because that needs no native change and gives the user no further volume to set. If a separate volume is needed, the source is split.
+- Each sound takes one of the native places for SE. Whoever asks keeps it short (a transition is at most 30 seconds, about 11 MB as 48 kHz float stereo).
+- `VirtualVessel.Audio` does not know the other modules. The application's `TransitionSounds` connects them.
 
 ## 9. Threads and Asynchrony
 
@@ -330,8 +344,8 @@ native/audio/include/    vv_audio.h (API version 13)
 Audio/Runtime/Clips/     IAudioClipLibrary, AudioClipLibrary, AudioClipRecord, BuiltInAudioClips
 StreamingAssets/Audio/BuiltIn/  the built-in BGM and SE (6.3)
 tools/audio/             the scripts that render them
-Audio/Runtime/Playback/  IBgmPlayer, BgmPlayer, IBgmSequence, SingleTrack, ISoundEffectPlayer
-UI/Runtime/Shortcuts/    KeyChord, IGlobalShortcuts, WindowsGlobalShortcuts, SoundEffectShortcuts, ShortcutButton
+Audio/Runtime/Playback/  IBgmPlayer, BgmPlayer, IBgmSequence, SingleTrack, ISoundEffectPlayer, SoundCuePlayer
+UI/Runtime/Shortcuts/    KeyChord, IGlobalShortcuts, WindowsGlobalShortcuts, ShortcutGroups, SoundEffectShortcuts, SceneShortcuts, ShortcutButton
 UI/Runtime/Commands/     PlaySoundEffectCommand
 UI/Runtime/Screens/      the BGM and SE Cards (settings screen), the live screen's controls
 ```
@@ -343,7 +357,7 @@ Stages:
 1. Native: stereo decoding, the BGM deck (loop, end notice, fades), SE voices. Done (2026-11-17).
 2. Managed: the sources, the library (CRUD), `BgmPlayer`, `SingleTrack`, `SoundEffectPlayer`. Done. For BGM, the UI calls the players' methods directly.
 3. Settings screen: the mixer rows, the BGM and SE Cards (`setup.md` chapter 14). Done.
-4. Live screen: choosing, playing, stopping BGM and its volume; SE buttons (`live.md`). Done.
+4. Live screen: choosing, playing, stopping BGM; SE buttons; the volumes are in the Audio Card (`live.md`). Done.
 5. The built-in BGM and SE (6.3). Done (2026-11-17).
 6. SE shortcuts (8.3). Done (2026-11-21).
 7. Ducking (8.4) and the crossfade when switching tracks (8.5). The live screen can switch tracks while one plays. Done (2026-11-23).

@@ -20,17 +20,19 @@ namespace VirtualVessel.UI.Tests
         private GameObject _host;
         private UiRoot _root;
         private FakeQuality _quality;
+        private FakeFormat _format;
 
         [UnitySetUp]
         public IEnumerator SetUp()
         {
             _directory = Path.Combine(Path.GetTempPath(), "VirtualVesselTests", Guid.NewGuid().ToString("N"));
             _quality = new FakeQuality();
+            _format = new FakeFormat(new VideoFormat(1920, 1080, 30));
             _host = new GameObject(nameof(RenderingPanelTests));
             _host.AddComponent<UIDocument>();
             _root = _host.AddComponent<UiRoot>();
             _root.SetAssets(UnityEditor.AssetDatabase.LoadAssetAtPath<UiAssets>("Assets/VirtualVessel/UI/UiAssets.asset"));
-            _root.Build(new UiRootContext(_directory, new StopwatchMonotonicClock(), new UtcSystemClock(), null, null, false, screens: new ScreenServices { VideoQuality = _quality }));
+            _root.Build(new UiRootContext(_directory, new StopwatchMonotonicClock(), new UtcSystemClock(), null, null, false, screens: new ScreenServices { VideoQuality = _quality, VideoFormat = _format }));
             yield return null;
         }
 
@@ -65,7 +67,56 @@ namespace VirtualVessel.UI.Tests
             Assert.That(card.Row.DescriptionKey, Is.Null, "Light is what this run already uses.");
         }
 
-        private sealed class FakeQuality : IVideoQuality
+        [UnityTest]
+        public IEnumerator TheSizeAndFrameRate_AreChosenFromTheList_AndWaitForTheNextStart()
+        {
+            _root.Shell.Open("setup");
+            yield return null;
+
+            // The output page's: a Card elsewhere may show the quality alone.
+            RenderingCard card = _root.Content.Query<RenderingCard>().Where(c => c.Size != null).First();
+            Assert.That(card.Size.value, Is.EqualTo("1920x1080"));
+            Assert.That(card.SizeRow.DescriptionKey, Is.Null);
+
+            card.Size.value = "1280x720";
+            yield return null;
+            Assert.That(_format.Chosen.Value, Is.EqualTo(new VideoFormat(1280, 720, 30)));
+            Assert.That(card.SizeRow.DescriptionKey, Is.EqualTo(RenderingCardStrings.NextStart));
+            Assert.That(card.FrameRateRow.DescriptionKey, Is.Null);
+
+            card.FrameRate.value = 1;
+            yield return null;
+            Assert.That(_format.Chosen.Value, Is.EqualTo(new VideoFormat(1280, 720, 60)));
+            Assert.That(card.FrameRateRow.DescriptionKey, Is.EqualTo(RenderingCardStrings.NextStart));
+
+            card.Size.value = "1920x1080";
+            card.FrameRate.value = 0;
+            yield return null;
+            Assert.That(card.SizeRow.DescriptionKey, Is.Null, "Back to this run's format.");
+            Assert.That(card.FrameRateRow.DescriptionKey, Is.Null);
+        }
+
+        internal sealed class FakeFormat : IVideoFormat
+        {
+            private readonly ObservableValue<VideoFormat> _chosen;
+
+            public FakeFormat(VideoFormat started)
+            {
+                Started = started;
+                _chosen = new ObservableValue<VideoFormat>(started);
+            }
+
+            public IReadOnlyObservable<VideoFormat> Chosen => _chosen;
+
+            public VideoFormat Started { get; }
+
+            public void Choose(VideoFormat format)
+            {
+                _chosen.Set(format);
+            }
+        }
+
+        internal sealed class FakeQuality : IVideoQuality
         {
             private readonly ObservableValue<string> _chosen = new ObservableValue<string>(VideoQuality.Auto);
 

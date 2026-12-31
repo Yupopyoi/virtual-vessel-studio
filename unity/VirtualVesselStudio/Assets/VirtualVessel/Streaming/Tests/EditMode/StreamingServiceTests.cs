@@ -37,6 +37,44 @@ namespace VirtualVessel.Streaming.Tests
         }
 
         [Test]
+        public void Twitch_HasItsIngest_H264_AndItsBitrateLimit()
+        {
+            var settings = new StreamSettings { Destination = "twitch", VideoCodec = "av1", VideoBitrate = 9_000_000 };
+
+            StreamingOptions options = StreamDestination.OptionsOf(settings, false, true);
+
+            Assert.That(options.Destination, Is.EqualTo(StreamDestinationKind.Twitch));
+            Assert.That(options.ServerUrl, Is.EqualTo(StreamDestination.TwitchUrl));
+            Assert.That((options.Codec, options.Av1Available), Is.EqualTo((StreamingCodec.H264, false)), "Twitch takes H.264 from other software.");
+            Assert.That(options.VideoBitrate, Is.EqualTo(StreamDestination.TwitchMaxVideoBitrate));
+        }
+
+        [Test]
+        public void ABitrateAboveTwitchsLimit_IsKept_ForTheOtherDestinations()
+        {
+            var settings = new StreamSettings { VideoBitrate = 9_000_000 };
+            StreamingOptions twitch = StreamDestination.OptionsOf(settings, false, true).WithDestination(StreamDestinationKind.Twitch).WithVideoBitrate(9_000_000);
+
+            StreamSettings next = StreamDestination.With(settings, twitch, true);
+
+            Assert.That((next.Destination, next.ServerUrl, next.VideoBitrate), Is.EqualTo(("twitch", (string)null, 9_000_000)), "Twitch's URL is its default, so it stays unmade.");
+            Assert.That(StreamDestination.OptionsOf(next, false, true).VideoBitrate, Is.EqualTo(StreamDestination.TwitchMaxVideoBitrate));
+            next.Destination = "youtube";
+            Assert.That(StreamDestination.OptionsOf(next, false, true).VideoBitrate, Is.EqualTo(9_000_000));
+        }
+
+        [TestCase("youtube", StreamDestinationKind.YouTube)]
+        [TestCase("twitch", StreamDestinationKind.Twitch)]
+        [TestCase("custom", StreamDestinationKind.CustomRtmp)]
+        [TestCase("other-service", StreamDestinationKind.YouTube)]
+        [TestCase(null, StreamDestinationKind.YouTube)]
+        public void TheDestinationSetting_IsReadAndWrittenBack(string setting, StreamDestinationKind kind)
+        {
+            Assert.That(StreamDestination.KindOf(setting), Is.EqualTo(kind));
+            Assert.That(StreamDestination.KindOf(StreamDestination.SettingOf(kind)), Is.EqualTo(kind));
+        }
+
+        [Test]
         public void With_LeavesTheDefaultsUnmade_SoTheyFollowThePc()
         {
             var settings = new StreamSettings();

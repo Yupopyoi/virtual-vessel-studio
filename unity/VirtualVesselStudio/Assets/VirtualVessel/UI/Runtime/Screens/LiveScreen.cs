@@ -1,14 +1,13 @@
 using System;
-using System.Collections.Generic;
 using UnityEngine.UIElements;
-using VirtualVessel.Audio;
-using VirtualVessel.Stage;
 using VirtualVessel.Tracking;
+using VirtualVessel.UI.Binding;
 using VirtualVessel.UI.Controls;
 using VirtualVessel.UI.Frames;
+using VirtualVessel.UI.Icons;
 using VirtualVessel.UI.Localization;
 using VirtualVessel.UI.Preview;
-using VirtualVessel.Video;
+using VirtualVessel.UI.Settings;
 
 namespace VirtualVessel.UI.Screens
 {
@@ -18,138 +17,213 @@ namespace VirtualVessel.UI.Screens
     {
         public const string Layers = "live.layers";
         public const string Hint = "live.hint";
+        public const string Lock = "live.lock";
+        public const string LockTip = "live.lock.tip";
+        public const string Unlock = "live.unlock";
+        public const string UnlockTip = "live.unlock.tip";
+        public const string OpenPanel = "live.panel.open";
+        public const string ClosePanel = "live.panel.close";
     }
 
     /// <summary>
-    /// The live screen: the stream preview with placement editing on it, recording, and the stacking
-    /// order (docs/&lt;lang&gt;/ui/screens/live.md). Capture is started and stopped on the setup screen.
+    /// The live screen: the stream preview with placement editing on it, under it the stream and the
+    /// recording, and beside it a panel that opens and closes with the lock, the scenes, the sound, and tracking
+    /// (docs/&lt;lang&gt;/ui/screens/live.md). The screen never scrolls; the preview takes the room the panel leaves. Capture
+    /// is started and stopped on the setup screen, and the stacking order is on the stream screen editor.
     /// </summary>
-    public sealed class LiveScreen : VisualElement
+    public sealed class LiveScreen : VisualElement, IScreen
     {
         public const string UssClass = "vv-live";
         public const string PreviewClass = UssClass + "__preview";
-        public const string LayersClass = UssClass + "__layers";
-        public const string HintClass = UssClass + "__hint";
+        public const string MainClass = UssClass + "__main";
+        public const string ControlsClass = UssClass + "__controls";
+        public const string PanelTabClass = UssClass + "__panel-tab";
+        public const string PanelOpenClass = UssClass + "--panel-open";
+        public const string NarrowClass = UssClass + "--narrow";
+        public const string SideClass = UssClass + "__side";
+        public const string SideContentClass = UssClass + "__side-content";
+        public const string ScenesClass = UssClass + "__scenes";
+        public const string SoundClass = UssClass + "__sound";
+        public const string LockClass = UssClass + "__lock";
+
+        /// <summary>Narrower than this, the open panel lies over the preview, which would get too small to see beside it.</summary>
+        public const float NarrowWidth = 640f;
+
+        private readonly StreamPlacement _placement;
+        private readonly Icon _lockIcon;
+        private readonly VisualElement _side;
 
         /// <param name="services">
         /// The stream preview (null shows "no video"), Stage's videos to place (none leaves out placement
         /// editing), recording, and tracking for the arms and hands in view; a service that is null is left out.
         /// </param>
-        public LiveScreen(ScreenServices services)
+        /// <param name="settings">Keeps the lock and whether the panel is open for the next start; null keeps neither.</param>
+        public LiveScreen(ScreenServices services, UiSettingsService settings = null)
         {
             services ??= new ScreenServices();
-            IStreamPreviewSource preview = services.StreamPreview;
-            IReadOnlyList<IFrameSource> frames = services.FrameSources;
             ITrackingSource tracking = services.Tracking;
             AddToClassList(UssClass);
-            Preview = new StreamPreview();
+            _placement = new StreamPlacement(services.StreamPreview, services.FrameSources, services.StreamParts, services.Scenes);
             Preview.AddToClassList(PreviewClass);
-            if (preview != null)
+
+            var main = new VisualElement();
+            main.AddToClassList(MainClass);
+            main.Add(Preview);
+            Add(main);
+
+            PanelTab = Ui.Button(null);
+            PanelTab.AddToClassList(PanelTabClass);
+            var arrow = new Icon(IconName.ChevronDown) { pickingMode = PickingMode.Ignore };
+            arrow.AddToClassList(PanelTabClass + "-icon");
+            PanelTab.Add(arrow);
+            PanelTab.clicked += () =>
             {
-                Preview.Bind(preview);
-            }
+                PanelOpen = !PanelOpen;
+                settings?.SetLivePanelOpen(PanelOpen);
+            };
+            Add(PanelTab);
 
-            // The screen scrolls, so nothing gives the preview a height to fill: it takes the stream's
-            // shape from its width. A size, so code rather than USS (UI foundation detailed design 9.9).
-            Preview.RegisterCallback<GeometryChangedEvent>(evt => Preview.style.height = evt.newRect.width * 9f / 16f);
-            Add(Preview);
+            // Only the panel scrolls, when a low window cannot hold it (the user's request, 2026-12-31).
+            var side = new ScrollView(ScrollViewMode.Vertical) { horizontalScrollerVisibility = ScrollerVisibility.Hidden };
+            side.AddToClassList(SideClass);
+            side.contentContainer.AddToClassList(SideContentClass);
+            ScreenHost.FloatScroller(side);
+            Add(side);
+            _side = side;
 
-            // Under the stream, so recording starts and stops from here (recording detailed design 18.1).
-            if (services.Recording != null)
+            LockButton = Ui.Button(null);
+            LockButton.AddToClassList(LockClass);
+            _lockIcon = new Icon(IconName.Unlock) { pickingMode = PickingMode.Ignore };
+            _lockIcon.AddToClassList(LockClass + "-icon");
+            LockButton.Insert(0, _lockIcon);
+            LockButton.clicked += () =>
             {
-                Record = new RecordControl(services.Recording, services.Explorer, services.VoiceLab);
-                Add(Record);
-            }
+                PlacementLocked = !PlacementLocked;
+                settings?.SetLivePlacementLocked(PlacementLocked);
+            };
 
-            // Next to recording: going live and ending the stream (streaming detailed design 18.1).
+            // The only controls that stay in sight with the panel closed (the user's decision, 2026-12-31).
+            var controls = new VisualElement();
+            controls.AddToClassList(ControlsClass);
+            main.Add(controls);
+
+            // On a line of its own right under them, so that a recording that starts does not move it (the user's request, 2026-12-31).
+            main.Add(Preview.Info);
             if (services.Streaming != null)
             {
                 Stream = new StreamControl(services.Streaming, services.VoiceLab);
-                Add(Stream);
+                controls.Add(Stream);
+                main.Add(Stream.Notes);
             }
 
-            // Next to recording, so the user sees the voice and the game are heard (audio detailed design 18).
+            if (services.Recording != null)
+            {
+                Record = new RecordControl(services.Recording, services.Explorer, services.VoiceLab);
+                controls.Add(Record);
+                main.Add(Record.Notes);
+            }
+
+            if (Canvas.parent != null)
+            {
+                side.Add(LockButton);
+            }
+
+            // Scenes are made on the stream screen editor; one alone leaves nothing to choose.
+            if (services.Scenes != null)
+            {
+                Scenes = new SceneButtons(services.Scenes);
+                Card card = Ui.Card(SceneStrings.Title);
+                card.AddToClassList(ScenesClass);
+                card.Add(Scenes);
+                side.Add(card);
+                PanelLifetime.WhileAttached(card, _ =>
+                {
+                    ShowScenes(card, services.Scenes.Scenes.Value.Count);
+                    return services.Scenes.Scenes.Subscribe(scenes => ShowScenes(card, scenes.Count));
+                });
+            }
+
+            // So the user sees the voice and the game are heard (audio detailed design 18).
             if (services.Audio != null && services.Audio.Sources.Count > 0)
             {
                 Audio = new AudioStrip(services.Audio);
-                Add(Audio);
-            }
-
-            // Right under the stream, so an arm that rests can be told from one the camera does not see.
-            if (tracking != null)
-            {
-                Limbs = new LimbStatusRow(tracking);
-                Add(Limbs);
+                Card card = Ui.Card(AudioStrings.Title);
+                card.AddToClassList(SoundClass);
+                card.Add(Audio);
+                side.Add(card);
             }
 
             // BGM and SE played while live (BGM and SE detailed design); they are registered on the setup screen.
             if (services.AudioClips != null && (services.Bgm != null || services.SoundEffects != null))
             {
-                IAudioSource music = null;
-                IAudioSource effects = null;
-                foreach (IAudioSource source in services.Audio?.Sources ?? Array.Empty<IAudioSource>())
-                {
-                    music = source.Role == AudioSourceRole.Music ? source : music;
-                    effects = source.Role == AudioSourceRole.SoundEffect ? source : effects;
-                }
-
-                Players = new AudioPlayersPanel(services.AudioClips, services.Bgm, services.SoundEffects, music, effects, services.Audio);
-                Add(Players);
+                Players = new AudioPlayersPanel(services.AudioClips, services.Bgm, services.SoundEffects, services.Audio);
+                side.Add(Players);
             }
 
-            Canvas = new FrameCanvas();
-            Canvas.SetSources(frames ?? Array.Empty<IFrameSource>());
-            if (preview != null && frames != null && frames.Count > 0)
+            // Tracking after the sound: an arm that rests can be told from one the camera does not see.
+            if (tracking != null)
             {
-                Preview.Overlay.Add(Canvas);
+                Limbs = new LimbStatusRow(tracking);
+                side.Add(Limbs);
             }
 
-            Card layers = Ui.Card(LiveStrings.Layers);
-            layers.AddToClassList(LayersClass);
-            Layers = new LayerList(Canvas);
-            layers.Add(Layers);
-            Add(layers);
-            Add(Ui.Text(LiveStrings.Hint, HintClass, "vv-text-body"));
-
-            // A video stretched over the whole stream leaves no empty place on the canvas to click, so a press on
-            // an empty part around it clears the selection too (the user's review, 2026-11-14). Caught on the
-            // panel's root, as the margins and the header around the preview are not this screen's (a handler on
-            // the screen alone missed them, 2026-11-15). Presses on the canvas and the layer list are theirs, and a
-            // control keeps the selection, so Record or a menu item does not drop it.
-            EventCallback<PointerDownEvent> clearOutside = evt =>
-            {
-                if (evt.button == 0 && Canvas.Selected != null && ClearsSelection(evt.target as VisualElement, Canvas, Layers))
-                {
-                    Canvas.Select(null);
-                }
-            };
-            RegisterCallback<AttachToPanelEvent>(evt => evt.destinationPanel.visualTree.RegisterCallback(clearOutside));
-            RegisterCallback<DetachFromPanelEvent>(evt => evt.originPanel.visualTree.UnregisterCallback(clearOutside));
+            PlacementLocked = settings?.LivePlacementLocked ?? false;
+            PanelOpen = settings?.LivePanelOpen ?? true;
+            _placement.ClearSelectionOutside(this);
+            RegisterCallback<AttachToPanelEvent>(_ => ScreenHost.SetFill(this, true));
+            RegisterCallback<GeometryChangedEvent>(evt => EnableInClassList(NarrowClass, evt.newRect.width < NarrowWidth));
         }
+
+        // What can be undone is only what was edited here: the settings' stream screen page edits the same placements
+        // while this screen is hidden (UI foundation detailed design 9.3).
+        void IScreen.OnShown()
+        {
+        }
+
+        void IScreen.OnHidden()
+        {
+            Canvas.EndEditing();
+        }
+
+        public StreamPreview Preview => _placement.Preview;
+
+        /// <summary>Locks everything on the stream against edits from this screen at one press, and unlocks it.</summary>
+        public ActionButton LockButton { get; }
 
         /// <summary>
-        /// Whether a press on <paramref name="target"/> clears the placement selection: not on a control (anything
-        /// that takes focus, such as a button or a menu) nor inside one of <paramref name="keep"/>. Pure.
+        /// Whether nothing on the stream can be moved from here (live.md 3). Each video's own lock stays as it is, and the
+        /// stream screen editor still moves them (the user's decision, 2026-12-31).
         /// </summary>
-        public static bool ClearsSelection(VisualElement target, params VisualElement[] keep)
+        public bool PlacementLocked
         {
-            if (target == null)
+            get => Canvas.EditingLocked;
+            private set
             {
-                return false;
+                Canvas.EditingLocked = value;
+                _lockIcon.Name = value ? IconName.Lock : IconName.Unlock;
+                LockButton.TextKey = value ? LiveStrings.Unlock : LiveStrings.Lock;
+                LockButton.WithTooltip(value ? LiveStrings.UnlockTip : LiveStrings.LockTip);
+                LockButton.Variant = value ? ButtonVariant.Primary : ButtonVariant.Secondary;
             }
-
-            for (VisualElement element = target; element != null; element = element.parent)
-            {
-                if (element.focusable || Array.IndexOf(keep, element) >= 0)
-                {
-                    return false;
-                }
-            }
-
-            return true;
         }
 
-        public StreamPreview Preview { get; }
+        /// <summary>Opens and closes the panel; at the panel's edge, or the screen's while it is closed.</summary>
+        public ActionButton PanelTab { get; }
+
+        /// <summary>Whether the panel beside the preview shows; the preview is smaller then.</summary>
+        public bool PanelOpen
+        {
+            get => _side.style.display.value != DisplayStyle.None;
+            private set
+            {
+                _side.style.display = value ? DisplayStyle.Flex : DisplayStyle.None;
+                EnableInClassList(PanelOpenClass, value);
+                PanelTab.WithTooltip(value ? LiveStrings.ClosePanel : LiveStrings.OpenPanel);
+            }
+        }
+
+        /// <summary>Going to another scene; null without them.</summary>
+        public SceneButtons Scenes { get; }
 
         /// <summary>Starting and stopping a recording; null without recording.</summary>
         public RecordControl Record { get; }
@@ -165,8 +239,11 @@ namespace VirtualVessel.UI.Screens
         /// <summary>The arms and hands in view; null without tracking.</summary>
         public LimbStatusRow Limbs { get; }
 
-        public FrameCanvas Canvas { get; }
+        public FrameCanvas Canvas => _placement.Canvas;
 
-        public LayerList Layers { get; }
+        private static void ShowScenes(VisualElement card, int count)
+        {
+            card.style.display = count > 1 ? DisplayStyle.Flex : DisplayStyle.None;
+        }
     }
 }

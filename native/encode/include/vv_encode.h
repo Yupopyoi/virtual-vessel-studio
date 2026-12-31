@@ -25,13 +25,17 @@ extern "C"
 
 // 2: the codec is chosen (H.264 or AV1) and the open call takes a configuration struct.
 // 3: an AAC audio track read from the audio engine's stream tap; stats gain the audio's frames and offset.
-#define VV_ENCODE_API_VERSION 3
+// 4: the file is fragmented while it is written; a file a crash left is finished with vv_encode_finish_file.
+#define VV_ENCODE_API_VERSION 4
 
 #define VV_ENCODE_OK 0
 #define VV_ENCODE_INVALID_ARGUMENT (-1)
 #define VV_ENCODE_OUT_OF_MEMORY (-2)
 #define VV_ENCODE_SYSTEM_ERROR (-3)
 #define VV_ENCODE_DROPPED 1
+#define VV_ENCODE_FRAGMENTED 2     // Closed well, but the file stays fragmented: it plays, and some editors do not read it.
+#define VV_ENCODE_NOT_FRAGMENTED 3 // Already an ordinary file, or not one of this encoder's; unchanged.
+#define VV_ENCODE_EMPTY 4          // Ended before anything that can be played was written.
 
 typedef struct vv_encoder vv_encoder;
 
@@ -86,6 +90,11 @@ VV_ENCODE_API int32_t vv_encode_get_stats(vv_encoder* encoder, vv_encode_stats* 
 
 // Encodes what is waiting, finishes the file, and frees the encoder. A file without any frame is deleted.
 VV_ENCODE_API int32_t vv_encode_close(vv_encoder* encoder);
+
+// Makes an ordinary MP4, in place, of a file whose recording ended without vv_encode_close (a crash, a power cut), and
+// writes how long it is. Needs no encoder. Returns VV_ENCODE_OK, VV_ENCODE_NOT_FRAGMENTED, VV_ENCODE_EMPTY, or
+// VV_ENCODE_SYSTEM_ERROR when it cannot be read or written, which leaves it as it was.
+VV_ENCODE_API int32_t vv_encode_finish_file(const wchar_t* path, int64_t* duration_ms);
 
 #ifdef __cplusplus
 }

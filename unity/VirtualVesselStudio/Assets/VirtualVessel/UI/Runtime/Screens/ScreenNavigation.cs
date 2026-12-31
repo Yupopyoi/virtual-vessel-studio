@@ -1,26 +1,28 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 
 namespace VirtualVessel.UI.Screens
 {
     /// <summary>Which screens show and which one opens (UI foundation detailed design 7.7). Pure.</summary>
     public static class ScreenNavigation
     {
-        public static bool IsVisible(ScreenDefinition screen, bool developerMode)
+        /// <param name="off">The ids of screens turned off in the settings, such as Voice Lab; null for none.</param>
+        public static bool IsVisible(ScreenDefinition screen, bool developerMode, IReadOnlyCollection<string> off = null)
         {
-            return !screen.DeveloperOnly || developerMode;
+            return (!screen.DeveloperOnly || developerMode) && (off == null || !off.Contains(screen.Id));
         }
 
         /// <summary>
         /// The screen to open: <paramref name="wanted"/> when it exists and shows, otherwise the first
-        /// screen that shows (Live). Used at startup with lastScreen and when Developer Mode turns off.
+        /// screen that shows (Live). Used at startup with lastScreen and when the one shown is turned off.
         /// </summary>
-        public static string Choose(IReadOnlyList<ScreenDefinition> screens, string wanted, bool developerMode)
+        public static string Choose(IReadOnlyList<ScreenDefinition> screens, string wanted, bool developerMode, IReadOnlyCollection<string> off = null)
         {
             string first = null;
             foreach (ScreenDefinition screen in screens)
             {
-                if (!IsVisible(screen, developerMode))
+                if (!IsVisible(screen, developerMode, off))
                 {
                     continue;
                 }

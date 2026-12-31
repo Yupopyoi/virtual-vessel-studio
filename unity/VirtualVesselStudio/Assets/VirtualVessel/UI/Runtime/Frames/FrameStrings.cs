@@ -13,6 +13,9 @@ namespace VirtualVessel.UI.Frames
         public const string LayersHint = "frame.layers.hint";
         public const string LayerTip = "frame.layers.tip";
         public const string Hidden = "frame.hidden";
+        public const string NoVideo = "frame.no-video";
+        public const string HideTip = "frame.hide.tip";
+        public const string ShowTip = "frame.show.tip";
 
         public const string Mode = "frame.mode";
         public const string ModePlace = "frame.mode.place";

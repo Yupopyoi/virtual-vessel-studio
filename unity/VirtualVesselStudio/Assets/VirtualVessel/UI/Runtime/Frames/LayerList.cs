@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using UnityEngine;
 using UnityEngine.UIElements;
 using VirtualVessel.Core.Geometry;
@@ -11,9 +12,9 @@ using VirtualVessel.UI.Tooltips;
 namespace VirtualVessel.UI.Frames
 {
     /// <summary>
-    /// The videos on the stream screen from front (top) to back (components.md 3.20, UI foundation
+    /// The videos in use on the stream screen from front (top) to back (components.md 3.20, UI foundation
     /// detailed design 9.7). It shares the selection and the undo history with its
-    /// <see cref="FrameCanvas"/>: clicking a row selects that video, and dragging a row, or Ctrl+Up and
+    /// <see cref="FrameCanvas"/>: clicking a row selects that video, right-clicking it opens the video's menu, and dragging a row, or Ctrl+Up and
     /// Ctrl+Down, changes the stacking order as one undoable step.
     /// </summary>
     public sealed class LayerList : VisualElement
@@ -25,6 +26,8 @@ namespace VirtualVessel.UI.Frames
         public const string SelectedClass = RowClass + "--selected";
 
         public const string DraggingClass = RowClass + "--dragging";
+
+        public const string EyeClass = UssClass + "__eye";
 
         public const string DropClass = UssClass + "__drop";
 
@@ -73,6 +76,7 @@ namespace VirtualVessel.UI.Frames
             {
                 frame.ShownChanged -= Refresh;
                 frame.VisibleChanged -= Refresh;
+                frame.InUseChanged -= Rebuild;
             }
 
             _watched.Clear();
@@ -81,6 +85,7 @@ namespace VirtualVessel.UI.Frames
             {
                 frame.ShownChanged += Refresh;
                 frame.VisibleChanged += Refresh;
+                frame.InUseChanged += Rebuild;
             }
 
             foreach (Row row in _rows)
@@ -88,10 +93,13 @@ namespace VirtualVessel.UI.Frames
                 row.RemoveFromHierarchy();
             }
 
+            // A drag ends with its row.
+            _drag = null;
+            _drop.style.display = DisplayStyle.None;
             _rows.Clear();
-            foreach (MediaFrame frame in _watched)
+            foreach (MediaFrame frame in _watched.Where(frame => frame.IsInUse))
             {
-                var row = new Row(frame);
+                var row = new Row(frame, () => _canvas.SetHidden(frame.Source, !frame.Shown.Hidden));
                 row.RegisterCallback<PointerDownEvent>(evt => OnPointerDown(row, evt));
                 row.RegisterCallback<PointerMoveEvent>(OnPointerMove);
                 row.RegisterCallback<PointerUpEvent>(evt => OnPointerUp(row, evt));
@@ -117,19 +125,36 @@ namespace VirtualVessel.UI.Frames
                 ordered.Add(_rows[index]);
             }
 
+            // Moved only when the order changed: taking a row out takes the focus from its button.
+            bool moved = !ordered.SequenceEqual(_rows) || ordered.Exists(row => row.parent != this);
             _rows.Clear();
             _rows.AddRange(ordered);
             foreach (Row row in _rows)
             {
-                Add(row);
+                if (moved)
+                {
+                    Add(row);
+                }
+
                 row.Refresh(row.Frame.Source == _canvas.Selected);
             }
 
-            Add(_drop);
+            if (moved)
+            {
+                Add(_drop);
+            }
         }
 
         private void OnPointerDown(Row row, PointerDownEvent evt)
         {
+            if (evt.button == 1 && _drag == null)
+            {
+                // The same menu as on the preview (the user's request, 2026-12-31).
+                _canvas.ShowMenu(row.Frame.Source, evt.position);
+                evt.StopPropagation();
+                return;
+            }
+
             if (evt.button != 0)
             {
                 return;
@@ -151,7 +176,7 @@ namespace VirtualVessel.UI.Frames
             if (!_drag.Moving)
             {
                 // A locked video keeps its place, as the menu's order commands do.
-                if (Mathf.Abs(evt.position.y - _drag.StartY) < DragThreshold || _drag.Row.Frame.Shown.Locked)
+                if (Mathf.Abs(evt.position.y - _drag.StartY) < DragThreshold || _drag.Row.Frame.Shown.Locked || _canvas.EditingLocked)
                 {
                     return;
                 }
@@ -258,14 +283,15 @@ namespace VirtualVessel.UI.Frames
             public List<float> Edges { get; } = new List<float>();
         }
 
-        /// <summary>One video: a grip, a small picture of it, its name, and its state.</summary>
+        /// <summary>One video: a grip, a small picture of it, its name, its state, and whether it is shown.</summary>
         private sealed class Row : VisualElement, ITooltipSource
         {
             private readonly Image _thumbnail;
             private readonly KeyedText _state;
             private readonly Label _stateLabel;
+            private readonly IconButton _eye;
 
-            public Row(MediaFrame frame)
+            public Row(MediaFrame frame, Action toggleHidden)
             {
                 Frame = frame;
                 AddToClassList(RowClass);
@@ -298,6 +324,11 @@ namespace VirtualVessel.UI.Frames
                     _stateLabel.text = text;
                     _stateLabel.style.display = string.IsNullOrEmpty(text) ? DisplayStyle.None : DisplayStyle.Flex;
                 });
+
+                _eye = Ui.IconButton(IconName.Eye);
+                _eye.AddToClassList(EyeClass);
+                _eye.clicked += toggleHidden;
+                Add(_eye);
             }
 
             public MediaFrame Frame { get; }
@@ -312,7 +343,10 @@ namespace VirtualVessel.UI.Frames
                 Texture video = Frame.Source.Video;
                 _thumbnail.image = video;
                 _thumbnail.EnableInClassList(UssClass + "__thumbnail--empty", video == null);
-                _state.Key = LayerListMath.StateKey(Frame.IsVisible, Frame.Shown.Locked);
+                bool hidden = Frame.Shown.Hidden;
+                _state.Key = LayerListMath.StateKey(Frame.IsVisible, hidden, Frame.Shown.Locked);
+                _eye.IconName = hidden ? IconName.EyeOff : IconName.Eye;
+                _eye.WithTooltip(hidden ? FrameStrings.ShowTip : FrameStrings.HideTip);
                 EnableInClassList(RowClass + "--hidden", !Frame.IsVisible);
             }
         }
@@ -359,10 +393,10 @@ namespace VirtualVessel.UI.Frames
             return -1;
         }
 
-        /// <summary>The state text of a row: hidden first, since a hidden video is not on the stream at all.</summary>
-        public static string StateKey(bool visible, bool locked)
+        /// <summary>The state text of a row: first why it is not on the stream (hidden by the user, or no video), then the lock.</summary>
+        public static string StateKey(bool visible, bool hidden, bool locked)
         {
-            return !visible ? FrameStrings.Hidden : locked ? FrameStrings.Locked : null;
+            return hidden ? FrameStrings.Hidden : !visible ? FrameStrings.NoVideo : locked ? FrameStrings.Locked : null;
         }
     }
 }

@@ -80,7 +80,7 @@ int32_t vv_stream_close(vv_stream*);                             // Sends what i
 
 - `StreamingState`: `Idle`, `Connecting` (until RTMP `publish` is accepted), `Live`, `Reconnecting`, `Stopping`, `Failed`.
 - `StreamingProblem`: `None`, `NoStreamKey`, `ServerUnreachable` (name resolution, TCP, or TLS failed), `Rejected` (the service refused `publish`, usually a wrong key), `ConnectionLost` (reconnecting), `EncoderFailed`, `AudioUnavailable` (streaming goes on without audio).
-- `StreamDestinationKind`: `YouTube`, `CustomRtmp`.
+- `StreamDestinationKind`: `YouTube`, `CustomRtmp`, `Twitch` (added last, so the values never move; the setup screen offers them in its own order: YouTube, Twitch, another server).
 - `StreamingStats`: the actual bitrate (last 5 s), the queue length (ms), dropped frames, reconnects, encoding time.
 
 ## 7. State and Lifecycle
@@ -123,10 +123,13 @@ Idle ──Start──▶ Connecting ──publish accepted──▶ Live ──
 | Destination | Default URL | Video codec | Recommended video bitrate (1080p30) |
 |---|---|---|---|
 | YouTube | `rtmps://a.rtmps.youtube.com/live2` | AV1 where the GPU has an encoder, otherwise H.264 | 6 Mbit/s (3–10) |
+| Twitch | `rtmps://ingest.global-contribute.live-video.net/app` (Twitch's default ingest, which routes to a near server; can be changed) | H.264 | 6 Mbit/s, at most 6 (Twitch's guidelines give 6000 kbit/s for 1080p60, the top tier) |
 | Another RTMP(S) server | Entered by the user (`rtmp://` or `rtmps://`) | H.264 (many services do not take AV1) | 6 Mbit/s |
 
 - AV1 is sent with Enhanced RTMP (FLV `av01`). Whether YouTube takes AV1 over RTMPS is checked first in the implementation (a spike); if not, it is H.264.
-- Keyframes every 2 s (YouTube's recommendation); video at a constant bitrate (CBR).
+- Keyframes every 2 s (YouTube's recommendation, and Twitch's); video at a constant bitrate (CBR). Audio AAC at 160 kbit/s, within Twitch's 160.
+- The bitrate saved is kept within 12 Mbit/s whatever the destination; Twitch's limit applies when it is the destination, so a choice above it comes back on returning to YouTube.
+- Streaming to Twitch was checked by the user on 2026-12-29 through "Another RTMP(S) server" with the URL above, before it had a choice of its own.
 
 ## 9. Threading
 
@@ -155,6 +158,7 @@ Added to `Profiles/Streaming/<id>.json`, the streaming profile shared with recor
 }
 ```
 
+- `destination` is `youtube`, `twitch` (2026-12-29), or `custom`; a value not known reads as `youtube`. A version before Twitch reads `twitch` as YouTube, so a profile moved back to one streams to YouTube's URL until the destination is chosen again; the key is the same credential either way.
 - `serverUrl` null uses the destination's default URL.
 - `stream.videoBitrate` is kept apart from recording's `videoBitrate` (recording is set by quality, streaming by the connection).
 - A file without `stream` reads as the defaults above (still schema version 1, without a step).
@@ -172,7 +176,7 @@ Added to `Profiles/Streaming/<id>.json`, the streaming profile shared with recor
 |---|---|---|
 | No key registered | Does not start, `NoStreamKey` | Register the stream key under Streaming on the setup screen |
 | The server cannot be reached | `Failed`, `ServerUnreachable` | Check the internet connection and the URL |
-| The stream was refused | `Failed`, `Rejected` | Check the stream key in YouTube Studio |
+| The stream was refused | `Failed`, `Rejected` | Check the stream key on the destination's site |
 | Lost while streaming | `Reconnecting`, `ConnectionLost` | Reconnecting automatically; recording goes on |
 | The encoder cannot be used | `Failed`, `EncoderFailed` | Try again, or check the log on the Diagnostics screen |
 | No audio | Stays `Live`, `AudioUnavailable` | Streaming without audio |
@@ -234,13 +238,13 @@ The stream controls sit next to the record control.
 
 | State | Shown |
 |---|---|
-| Idle | Button (Primary) "● Go live". Without a registered key it cannot be pressed, and says why |
+| Idle | Button (Primary) that names the destination: "● Go live on YouTube", "● Go live on Twitch", and "● Go live" for another server (`StreamControl.StartKeyOf`; the user's request, 2026-12-31). Without a registered key it cannot be pressed, and says why |
 | Connecting | The button disabled, "Connecting…" |
 | Live | A status chip "LIVE 00:12:34" (the live shape and text) and a Danger button "■ End stream" |
 | Reconnecting | A status chip "Reconnecting" (the warning shape) and "■ End stream" |
-| Failed | A status chip with the problem and what to do, and "● Go live" again |
+| Failed | A status chip with the problem and what to do, and the same button as when idle |
 
-- Going live asks first: "Go live? Depending on your YouTube settings, it may go public immediately." with "Go live" and "Cancel". A stray start would be public, so unlike recording it is confirmed.
+- Going live asks first: "Go live? Depending on the destination and its settings, it may go public immediately." with "Go live" and "Cancel". A stray start would be public, so unlike recording it is confirmed.
 - Ending is a Danger action, run only after a confirmation: "End the stream?" with "End stream" (Danger) and "Cancel".
 - While live, the actual bitrate is shown small, with a warning when the connection cannot keep up.
 
@@ -250,9 +254,9 @@ A "Streaming" Card:
 
 | Row | Content |
 |---|---|
-| Destination | Segmented: YouTube, Another RTMP(S) server |
-| Server URL | For YouTube, the default URL (can be changed); otherwise entered. With `rtmp://`, a warning that it is not encrypted |
-| Stream key | "Registered" or "Not registered". "Register…" opens a dialog with a masked field to paste it into; "Remove". The key's value is never shown |
+| Destination | Segmented: YouTube, Twitch, Another RTMP(S) server |
+| Server URL | For YouTube and Twitch, the default URL (can be changed); otherwise entered. With `rtmp://`, a warning that it is not encrypted |
+| Stream key | "Registered" or "Not registered". "Register…" opens a dialog with a masked field to paste it into ("Change…" once registered, which replaces the saved key); "Remove". The key's value is never shown |
 | Format | Segmented: AV1, H.264 (one the destination or the GPU does not support cannot be chosen) |
 | Video bitrate | Slider, 2 to 12 Mbit/s, with the destination's recommendation in the description |
 | Connection test | Button: connects to the server and checks up to RTMP `connect` (no `publish`, so no stream starts) |
