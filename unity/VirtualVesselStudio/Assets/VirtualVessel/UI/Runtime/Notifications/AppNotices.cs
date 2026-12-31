@@ -40,6 +40,7 @@ namespace VirtualVessel.UI.Notifications
         private bool _looked;
         private StreamingState _stream;
         private RecordingState _recording;
+        private bool _toldInterrupted;
         private DropWatch _drops;
         private double _nextSpaceCheck = double.NaN;
         private AvatarState _avatar;
@@ -110,6 +111,12 @@ namespace VirtualVessel.UI.Notifications
             if (recording == null)
             {
                 return;
+            }
+
+            if (!_toldInterrupted && recording.Interrupted != null)
+            {
+                _toldInterrupted = true;
+                Show(AppNoticeRules.Interrupted(recording.Interrupted));
             }
 
             RecordingState state = recording.State.Value;

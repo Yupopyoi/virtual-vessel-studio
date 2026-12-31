@@ -298,7 +298,7 @@ namespace VirtualVessel.Application.Startup
                     built.Video.Size,
                     context.FrameLoop,
                     context.MonotonicClock,
-                    RecordingEnvironment.Native(built.Video.Video, context.MonotonicClock, () => RecordingAudioOf(built.Audio)),
+                    RecordingEnvironment.Native(built.Video.Video, context.MonotonicClock, () => RecordingAudioOf(built.Audio), new RecordingMarker(context.DataRoot.GetDirectory(DataRootDirectory.Logs))),
                     built.Metrics,
                     built.Log("Video", "Recording")),
                 new[] { LoggingService.ServiceName, VideoService.ServiceName });
