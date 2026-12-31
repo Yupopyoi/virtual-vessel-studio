@@ -509,7 +509,7 @@ Assets/VirtualVessel/
 │  ├─ Runtime/                      VirtualVessel.Application
 │  │  ├─ ApplicationBootstrap.cs
 │  │  ├─ Hosting/ApplicationHost.cs, ApplicationServiceDescriptor.cs, ...
-│  │  ├─ Startup/ApplicationRuntime.cs, ApplicationComposition.cs (+ .Modules.cs), ApplicationCompositionContext.cs, ApplicationStartupOptions.cs
+│  │  ├─ Startup/ApplicationRuntime.cs, ApplicationComposition.cs (+ .Modules.cs; the services by module in .Services.cs, .Audio.cs, .Video.cs, .Avatar.cs, .Screens.cs), ApplicationCompositionContext.cs, ApplicationStartupOptions.cs
 │  │  ├─ Logging/ApplicationLog.cs
 │  │  ├─ Session/SessionInfo.cs, SessionMarker.cs
 │  │  └─ Build/BuildInfo.cs
