@@ -464,3 +464,92 @@ UI (settings screen)
 The positions and directions of 3D things are hard to grasp from numbers alone (user's remark, 2026-11-22). Once Stage Scenes are handled, the kinds of things to place grow. Rather than a dedicated screen per kind, a shared view and operation like the Scene View, prepared first, means adding a kind only adds an "editable thing".
 
 A camera and render target separate from the stream structurally prevent Setup's view or markers from mixing into the stream (CLAUDE.md chapter 7: a diagnostic camera must not become the stream output).
+
+---
+
+## 11.16 Editing the Stream Screen
+
+Everything placed flat on the stream video (the game screen, the sub monitor, the avatar's frame, the stream parts) is arranged on one screen. It is a screen of its own between Live and Setup (Stream screen), where the user edits while seeing the same video as the stream, large (user's decision, 2026-12-30).
+
+```text
+Stream screen                     Live: placement editing on the preview
+(building it with care)           (quick fixes while streaming)
+          └──── the same placement editor ────┘
+                      ↓ placement (position, size, stacking, shown/hidden)
+Stage ── flat video layer ──→ stream video (preview, stream, recording)
+```
+
+- Only Stage holds and saves the placements. The two screens edit the same placements with the same component and keep no saved state of their own.
+- There is one stacking order whatever the kind of thing placed. The avatar is in it too, frontmost at first (Stage detailed design 7.2).
+- Each thing placed can be shown or hidden. Hidden means it is not on the stream video; its capture, or the avatar's motion, goes on. It is saved in the project like the placement.
+- Editing works while streaming too, and the flow of the stream video does not stop (11.9).
+
+### Rationale
+
+As the kinds of things to place grow, building the screen between the live screen's controls (streaming, recording, sound) becomes cramped. It is built on its own screen with room, and the live screen's placement editing stays for fixing things at once while streaming. With one way of operating, the user learns it once.
+
+---
+
+## 11.17 Stream Parts
+
+Small displays, mostly text, laid over the stream video are stream parts. The first kinds are three: a clock and date (with a LIVE sign), the stream's elapsed time, and a telop (any text) (user's decision, 2026-12-30). A picture the user chooses can be a part too; it has no design (the user's request, 2026-12-30).
+
+```text
+Part = kind + design + placement (11.16)
+
+Design (data) ─┐
+               ├→ Stage: draws each part to an image → flat video layer
+Content ───────┘
+ (time and date: the PC's clock; live or not and elapsed time: Streaming; text: the user)
+```
+
+- **A design is data only**: boxes, texts, and lines nested in each other, with no program in it. If other people's designs can be loaded one day, loading one must not be able to do harm. Its size and number of elements are limited.
+- The user can change a design's colors for each part. The design's data does not change.
+- The built-in designs are data of the same form as the user's. A built-in design never changes; editing one makes a copy.
+- Designs are changed in a design editor inside the application.
+- **Stage draws them**, with UI Toolkit, each part into a render target of its own. They are drawn apart from the application's screens, so those screens and their colors never appear in the stream. A part is drawn again only when its content or design changes.
+- "LIVE" shows only while streaming, not while only recording.
+- Stage does not reference Streaming. Application passes whether the stream is live and the elapsed time as values.
+- A part's text is content the user makes, kept apart from the application's own texts (string tables, 14.6). Its font is chosen from the fonts bundled with the application, whose licenses have been checked.
+- Parts are registered and then used (the user's decision, 2026-12-30). The registrations are in the Data Root and shared by all projects. Changing a part on the stream screen changes the registered part, and taking it off the stream screen leaves it registered.
+- Which parts are shown and where, and the user's designs, are saved in the project's folder. All of these carry a format version.
+
+The data's form, how parts are drawn, and the editor's layout are decided in the stream parts detailed design (`detailed-design/stream-parts.md`).
+
+### Rationale
+
+- Loading web (HTML) designs is freer, but needs an embedded browser, and what is loaded is hard to keep safe.
+- Handled as one of Stage's videos, a part uses placement, stacking, streaming, and recording as they are.
+
+---
+
+## 11.18 Scenes
+
+An arrangement of the stream screen (for a game, for talking, for a break) is saved as a scene, and the user switches between them (user's decision, 2026-12-30).
+
+| Each scene's own | The same in all scenes |
+|---|---|
+| Position, size, stacking, and shown or hidden of what is placed flat (11.16) | The avatar and its motion, the voice, BGM and sound effects, the lights |
+| Which parts are shown (11.17) | What the parts contain (their registrations) |
+| The backdrop chosen | The backdrop files added, and starting and stopping captures |
+| The transition chosen for coming to the scene (the fade when none is) | The registered transitions |
+
+- Only Stage holds and saves the scenes. They belong to the project.
+- There is always at least one scene. The placements from before there were scenes are the first scene as they are. A new scene starts as a copy of the current one.
+- The scene edited is always the one on the stream. Preparing another without showing it would mean drawing the video twice, which is heavy.
+- Switching stops neither the stream, a recording, captures, tracking, nor sound.
+- Each scene can have a keyboard shortcut, which works while other apps such as a game are used too (14.27; the same mechanism as the SE shortcuts).
+
+### Transitions
+
+While one scene gives way to another, a transition covers the stream (user's decision, 2026-12-31).
+
+- The kinds are none, a fade (the first setting, about 0.5 seconds), a picture, and a video. The user registers pictures and videos: the application keeps a copy of the file, usable in every project. The choices belong to the project.
+- A transition is in front of everything, the avatar included.
+- A video's sound plays too, rising at its start and falling at its end. It goes through the Audio module; Stage does not reference Audio.
+- A transition never stops the stream, a recording, captures, or sound. When one cannot be shown, the scene changes at once rather than wait.
+- The fade goes to the next scene from a copy (one still picture) of the stream as it last looked. Keeping the earlier scene moving would mean drawing the video twice, which is heavy.
+
+### Rationale
+
+When only the placements change, the avatar and the sound go on as they are. This is not stage switching (11.9): no stage is loaded.

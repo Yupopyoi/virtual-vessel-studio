@@ -1,9 +1,11 @@
 // The encoder of vv_encode.h: slots filled by the caller, encoded on a thread of the encoder's own with
-// Media Foundation's Sink Writer (H.264 or AV1 in MP4, a hardware encoder when the system has one).
+// Media Foundation's Sink Writer (H.264 or AV1 in MP4, a hardware encoder when the system has one). The file is
+// fragmented while it is written, so a crash or a power cut leaves what was recorded, and an ordinary one at the end.
 
 #include "vv_encode.h"
 
 #include "vv_audio_track.h"
+#include "vv_mp4_file.h"
 
 #include <windows.h>
 
@@ -12,6 +14,7 @@
 #include <mferror.h>
 #include <mfidl.h>
 #include <mfreadwrite.h>
+#include <shlwapi.h>
 #include <wrl/client.h>
 
 #include <algorithm>
@@ -127,6 +130,7 @@ struct vv_encoder
     int64_t qpcFrequency = 1;
     int64_t lastVideoEnd = 0;
     int64_t lastVideoQpc = 0;
+    bool fragmented = false;    // Read after the thread ended.
 
     // The QPC ticks of a file time; the inverse of TicksToFileTime, for placing the file's zero.
     int64_t TicksOf(int64_t fileTime) const
@@ -134,10 +138,10 @@ struct vv_encoder
         return ((fileTime / 10'000'000) * qpcFrequency) + (((fileTime % 10'000'000) * qpcFrequency) / 10'000'000);
     }
 
-    HRESULT Open(ComPtr<IMFSinkWriter>& writer, DWORD& stream)
+    HRESULT Open(ComPtr<IMFByteStream>& file, ComPtr<IMFSinkWriter>& writer, DWORD& stream)
     {
         ComPtr<IMFAttributes> attributes;
-        HRESULT hr = MFCreateAttributes(&attributes, 2);
+        HRESULT hr = MFCreateAttributes(&attributes, 3);
         if (SUCCEEDED(hr))
         {
             hr = attributes->SetUINT32(MF_READWRITE_ENABLE_HARDWARE_TRANSFORMS, TRUE);
@@ -145,7 +149,25 @@ struct vv_encoder
 
         if (SUCCEEDED(hr))
         {
-            hr = MFCreateSinkWriterFromURL(path.c_str(), nullptr, attributes.Get(), &writer);
+            hr = attributes->SetGUID(MF_TRANSCODE_CONTAINERTYPE, MFTranscodeContainerType_FMPEG4);
+        }
+
+        // Shared, so that the file's keeper can write it through to the disk; Media Foundation's own file stream does
+        // not share a file it writes, whatever its flags.
+        ComPtr<IStream> shared;
+        if (SUCCEEDED(hr))
+        {
+            hr = SHCreateStreamOnFileEx(path.c_str(), STGM_READWRITE | STGM_SHARE_DENY_NONE | STGM_CREATE, FILE_ATTRIBUTE_NORMAL, TRUE, nullptr, &shared);
+        }
+
+        if (SUCCEEDED(hr))
+        {
+            hr = MFCreateMFByteStreamOnStream(shared.Get(), &file);
+        }
+
+        if (SUCCEEDED(hr))
+        {
+            hr = MFCreateSinkWriterFromURL(nullptr, file.Get(), attributes.Get(), &writer);
         }
 
         ComPtr<IMFMediaType> output;
@@ -373,11 +395,26 @@ struct vv_encoder
     {
         HRESULT com = CoInitializeEx(nullptr, COINIT_MULTITHREADED);
         HRESULT hr = MFStartup(MF_VERSION);
+        ComPtr<IMFByteStream> file;
         ComPtr<IMFSinkWriter> writer;
+        vv::mp4::FileKeeper keeper;
         DWORD stream = 0;
         if (SUCCEEDED(hr))
         {
-            hr = Open(writer, stream);
+            hr = Open(file, writer, stream);
+        }
+
+        if (SUCCEEDED(hr))
+        {
+            keeper.Start(path);
+        }
+        else if (file)
+        {
+            // The file is made before the encoder is known to take the format: leave no empty one behind.
+            writer.Reset();
+            file->Close();
+            file.Reset();
+            DeleteFileW(path.c_str());
         }
 
         {
@@ -484,20 +521,25 @@ struct vv_encoder
         if (writer)
         {
             HRESULT finalize = writer->Finalize();
-            bool empty = finalize == MF_E_SINK_NO_SAMPLES_PROCESSED;
-            if (empty)
+            writer.Reset();
+            file->Close();
+            file.Reset();
+            keeper.Stop();
+            if (finalize == MF_E_SINK_NO_SAMPLES_PROCESSED)
             {
                 // Nothing was recorded: leave no unplayable file behind.
-                writer.Reset();
                 DeleteFileW(path.c_str());
             }
-            else if (FAILED(finalize))
+            else
             {
-                std::lock_guard<std::mutex> lock(mutex);
-                stats.last_error = finalize;
+                // Also after a failure: what was written until then is kept.
+                fragmented = keeper.Finish() != vv::mp4::FinishResult::Finished;
+                if (FAILED(finalize))
+                {
+                    std::lock_guard<std::mutex> lock(mutex);
+                    stats.last_error = finalize;
+                }
             }
-
-            writer.Reset();
         }
 
         if (FAILED(hr))
@@ -689,8 +731,28 @@ extern "C"
 
         encoder->wake.notify_all();
         encoder->worker.join();
-        int32_t result = encoder->stats.last_error == 0 ? VV_ENCODE_OK : VV_ENCODE_SYSTEM_ERROR;
+        int32_t result = encoder->stats.last_error != 0 ? VV_ENCODE_SYSTEM_ERROR : encoder->fragmented ? VV_ENCODE_FRAGMENTED : VV_ENCODE_OK;
         delete encoder;
         return result;
+    }
+
+    int32_t vv_encode_finish_file(const wchar_t* path, int64_t* duration_ms)
+    {
+        if (path == nullptr || duration_ms == nullptr)
+        {
+            return VV_ENCODE_INVALID_ARGUMENT;
+        }
+
+        switch (vv::mp4::FinishFile(path, *duration_ms))
+        {
+            case vv::mp4::FinishResult::Finished:
+                return VV_ENCODE_OK;
+            case vv::mp4::FinishResult::NotFragmented:
+                return VV_ENCODE_NOT_FRAGMENTED;
+            case vv::mp4::FinishResult::Empty:
+                return VV_ENCODE_EMPTY;
+            default:
+                return VV_ENCODE_SYSTEM_ERROR;
+        }
     }
 }

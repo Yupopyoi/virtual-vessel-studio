@@ -85,6 +85,7 @@ namespace VirtualVessel.UI.Screens
         private readonly ObservableValue<string> _busy = new ObservableValue<string>(null);
         private readonly KeyedText _problemText;
         private UiServices _services;
+        private string _shownFile;
 
         /// <param name="voiceLab">Optional; while it makes a voice, recording asks to stop that first.</param>
         public RecordControl(IRecordingService recording, IFileExplorer explorer, IVoiceLab voiceLab = null)
@@ -105,11 +106,13 @@ namespace VirtualVessel.UI.Screens
             buttons.Add(StopButton);
             Add(buttons);
 
+            // The screen puts it under the row this control shares with others, which it would push apart.
+            Notes = new VisualElement();
             Problem = new Label();
             Problem.AddToClassList(ProblemClass);
             Problem.AddToClassList("vv-text-body");
             _problemText = new KeyedText(Problem, text => Problem.text = text);
-            Add(Problem);
+            Notes.Add(Problem);
 
             var saved = new VisualElement();
             saved.AddToClassList(SavedClass);
@@ -120,11 +123,14 @@ namespace VirtualVessel.UI.Screens
             OpenFolderButton.style.display = explorer != null ? DisplayStyle.Flex : DisplayStyle.None;
             saved.Add(OpenFolderButton);
             Saved = saved;
-            Add(saved);
+            Notes.Add(saved);
 
             Show();
             PanelLifetime.WhileAttached(this, Attach);
         }
+
+        /// <summary>What went wrong, and the file saved; the screen places it.</summary>
+        public VisualElement Notes { get; }
 
         public StatusChip Chip { get; }
 
@@ -177,7 +183,7 @@ namespace VirtualVessel.UI.Screens
         private IDisposable Attach(UiServices services)
         {
             _services = services;
-            IVisualElementScheduledItem elapsed = schedule.Execute(ShowElapsed).Every(ElapsedIntervalMs);
+            IVisualElementScheduledItem elapsed = schedule.Execute(Refresh).Every(ElapsedIntervalMs);
             var subscriptions = new List<IDisposable>
             {
                 _recording.State.Subscribe(_ => Show()),
@@ -215,10 +221,24 @@ namespace VirtualVessel.UI.Screens
             Problem.style.display = view.ProblemKey != null ? DisplayStyle.Flex : DisplayStyle.None;
 
             string last = _recording.LastFile;
+            _shownFile = last;
             bool showSaved = last != null && !busy && state != RecordingState.Recording;
             Saved.style.display = showSaved ? DisplayStyle.Flex : DisplayStyle.None;
             SavedText.text = showSaved ? _services?.Localizer?.Get(RecordStrings.Saved, ("name", Path.GetFileName(last))) ?? Path.GetFileName(last) : string.Empty;
             ShowElapsed();
+        }
+
+        // The file a crash left is found a moment after the start, without a change of state.
+        private void Refresh()
+        {
+            if (_recording.LastFile != _shownFile)
+            {
+                Show();
+            }
+            else
+            {
+                ShowElapsed();
+            }
         }
 
         private void ShowElapsed()

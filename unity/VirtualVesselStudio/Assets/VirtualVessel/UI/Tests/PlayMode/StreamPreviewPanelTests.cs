@@ -73,6 +73,7 @@ namespace VirtualVessel.UI.Tests
         {
             VisualElement screen = _preview.Q(className: StreamPreview.ScreenClass);
             Assert.That(screen.ClassListContains(StreamPreview.EmptyClass), Is.True, "No video yet.");
+            Assert.That(_preview.Info.style.display.value, Is.EqualTo(DisplayStyle.None), "Numbers without a video mean nothing.");
             Assert.That(_preview.Q<Label>(className: StreamPreview.NoVideoClass).text, Is.EqualTo("配信映像はまだありません"));
 
             _source.VideoValue.Value = _texture;
@@ -82,6 +83,8 @@ namespace VirtualVessel.UI.Tests
 
             Assert.That(screen.ClassListContains(StreamPreview.EmptyClass), Is.False);
             Assert.That(_preview.Video, Is.SameAs(_texture));
+            Assert.That(_preview.Info.style.display.value, Is.EqualTo(DisplayStyle.Flex));
+            Assert.That(_preview.Q(className: StreamPreview.FrameRateClass), Is.Null, "Never over the video.");
             Assert.That(_preview.FrameRateText, Is.EqualTo("59.9 fps"));
             Assert.That(_preview.FrameRateStatus, Is.EqualTo(StatusKind.Success));
             Assert.That(_preview.FormatText, Is.EqualTo("1920×1080 · 6,000 kbps"));

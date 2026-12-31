@@ -47,7 +47,7 @@ namespace VirtualVessel.UI.Tests
 
             string config = Path.Combine(Path.GetTempPath(), "VirtualVesselCapture", Guid.NewGuid().ToString("N"));
             Directory.CreateDirectory(config);
-            File.WriteAllText(Path.Combine(config, "ui-settings.json"), "{ \"schemaVersion\": 1, \"developerMode\": true }");
+            File.WriteAllText(Path.Combine(config, "ui-settings.json"), "{ \"schemaVersion\": 1, \"developerMode\": true, \"voiceLab\": true }");
             var host = new GameObject(nameof(UiScreenshotCaptureRun));
             host.AddComponent<UIDocument>();
             UiRoot root = host.AddComponent<UiRoot>();
@@ -56,7 +56,7 @@ namespace VirtualVessel.UI.Tests
             RenderTexture target = null;
             try
             {
-                root.Build(new UiRootContext(config, new StopwatchMonotonicClock(), new UtcSystemClock(), null, null, false, "0.1.0", metrics, screens: new ScreenServices { Captures = new ScreenshotCaptureSources(), Streaming = new StreamPanelTests.FakeStreaming(), Credits = CreditFiles.ForRepository(Path.GetFullPath(Path.Combine(projectPath, "..", "..")), null), Avatars = SampleAvatars(), Lighting = new AvatarCardPanelTests.FakeLighting(), StageView = SampleStageView(), Audio = new AudioPanelTests.FakeAudio(), AudioClips = SampleClips(), Bgm = new AudioClipCardTests.FakeBgm(), SoundEffects = new AudioClipCardTests.FakeEffects() }));
+                root.Build(new UiRootContext(config, new StopwatchMonotonicClock(), new UtcSystemClock(), null, null, false, "0.1.0", metrics, screens: new ScreenServices { Captures = new ScreenshotCaptureSources(), Streaming = new StreamPanelTests.FakeStreaming(), Credits = CreditFiles.ForRepository(Path.GetFullPath(Path.Combine(projectPath, "..", "..")), null), Avatars = SampleAvatars(), Lighting = new AvatarCardPanelTests.FakeLighting(), StageView = SampleStageView(), Backdrop = new BackdropCardTests.FakeBackdrop(BackdropRules.WithFile(BackdropRules.WithFile(null, BackdropKind.Image, "image-1.png", "beach.png"), BackdropKind.Image, "image-2.png", "sunset-over-the-sea-wide.png")), Audio = new AudioPanelTests.FakeAudio(), AudioClips = SampleClips(), Bgm = new AudioClipCardTests.FakeBgm(), SoundEffects = new AudioClipCardTests.FakeEffects(), VideoQuality = new RenderingPanelTests.FakeQuality(), StreamPreview = new LiveSetupPanelTests.BlankPreview(), FrameSources = LiveSetupPanelTests.PlacedSource.Samples(), StreamParts = FakeStreamParts.Samples(), Scenes = FakeStageScenes.Samples(), Transitions = FakeStageTransitions.Samples(), Shortcuts = new FakeSceneKeys() }));
 
                 // 96 DPI whatever the machine, so images have the same size everywhere; the UI size still applies.
                 root.Panel.scaleMode = PanelScaleMode.ConstantPixelSize;
@@ -70,6 +70,12 @@ namespace VirtualVessel.UI.Tests
                     root.Settings.SetPalette(shot.Palette);
                     root.Settings.SetUiScale(shot.Scale);
                     root.Shell.Open(UiShotPlan.ScreenOf(shot.Screen));
+                    if (root.Shell.Host.GetScreen(shot.Screen) is StreamScreenEditor editor)
+                    {
+                        // A part's settings show while it is selected.
+                        editor.Placement.Canvas.Select(editor.Placement.Canvas.Frames[^1].Source);
+                    }
+
                     string setupPage = UiShotPlan.SetupPageOf(shot.Screen);
                     if (setupPage != null)
                     {

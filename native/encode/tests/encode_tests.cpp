@@ -1,11 +1,13 @@
 // Encodes synthetic frames to a temporary MP4 with each codec the system has a hardware encoder for, at
 // the stream's size and rate, measures the encoder, and reads the file back to check its format: the
 // codec, the H.264 profile, and the color tags. Then checks that an encoder closed without frames leaves
-// no file, and that a bad configuration is refused.
+// no file, and that a bad configuration is refused. A copy taken while recording stands for what a power cut leaves:
+// it is finished into an ordinary file.
 
 #include "vv_encode.h"
 
 #include "vv_audio_track.h"
+#include "vv_mp4_index.h"
 
 #include <windows.h>
 
@@ -15,9 +17,12 @@
 #include <mfreadwrite.h>
 #include <wrl/client.h>
 
+#include <algorithm>
 #include <chrono>
 #include <cmath>
 #include <cstdio>
+#include <fstream>
+#include <iterator>
 #include <string>
 #include <thread>
 #include <vector>
@@ -132,6 +137,194 @@ namespace
         }
 
         return first >= 0;
+    }
+
+    vv::mp4::Bytes ReadAll(const std::wstring& path)
+    {
+        std::ifstream file(path.c_str(), std::ios::binary);
+        return vv::mp4::Bytes(std::istreambuf_iterator<char>(file), std::istreambuf_iterator<char>());
+    }
+
+    void WriteAll(const std::wstring& path, const vv::mp4::Bytes& bytes)
+    {
+        std::ofstream file(path.c_str(), std::ios::binary | std::ios::trunc);
+        file.write(reinterpret_cast<const char*>(bytes.data()), static_cast<std::streamsize>(bytes.size()));
+    }
+
+    // Whether the bytes are an ordinary file: its data, then one index at the very end, and no fragments.
+    bool IsOrdinary(const vv::mp4::Bytes& bytes)
+    {
+        std::vector<vv::mp4::Box> boxes = vv::mp4::Children(bytes.data(), bytes.size());
+        size_t covered = 0;
+        int data = 0;
+        for (const vv::mp4::Box& box : boxes)
+        {
+            covered += box.size;
+            data += box.type == vv::mp4::Type("mdat") ? 1 : 0;
+            if (box.type == vv::mp4::Type("moof"))
+            {
+                return false;
+            }
+        }
+
+        return covered == bytes.size() && data == 1 && boxes.back().type == vv::mp4::Type("moov") && vv::mp4::Child(boxes.back(), vv::mp4::Type("mvex")).type == 0;
+    }
+
+    // The number of video samples that can be read, and the end of the last one.
+    int ReadVideo(const std::wstring& path, int64_t& end)
+    {
+        end = 0;
+        ComPtr<IMFSourceReader> reader;
+        if (FAILED(MFCreateSourceReaderFromURL(path.c_str(), nullptr, &reader)))
+        {
+            return 0;
+        }
+
+        int count = 0;
+        for (;;)
+        {
+            DWORD flags = 0;
+            LONGLONG time = 0;
+            ComPtr<IMFSample> sample;
+            if (FAILED(reader->ReadSample(static_cast<DWORD>(MF_SOURCE_READER_FIRST_VIDEO_STREAM), 0, nullptr, &flags, &time, &sample)) || (flags & MF_SOURCE_READERF_ENDOFSTREAM))
+            {
+                return count;
+            }
+
+            if (sample)
+            {
+                LONGLONG duration = 0;
+                sample->GetSampleDuration(&duration);
+                count++;
+                end = std::max<int64_t>(end, time + duration);
+            }
+        }
+    }
+
+    // The ordinary index is made only of what the file holds.
+    bool Fragments()
+    {
+        using namespace vv::mp4;
+        Bytes moof;
+        AppendBox(moof, Type("moof"), [&] {
+            AppendBox(moof, Type("traf"), [&] {
+                AppendBox(moof, Type("tfhd"), [&] { Append32(moof, 1); Append32(moof, 7); Append64(moof, 1000); });
+                AppendBox(moof, Type("trun"), [&] {
+                    Append32(moof, 0x01000F01);
+                    Append32(moof, 2);
+                    Append32(moof, 50);
+                    for (uint32_t i = 0; i < 2; i++)
+                    {
+                        Append32(moof, 1000);
+                        Append32(moof, 300 + i);
+                        Append32(moof, i == 0 ? 0 : 0x10000);
+                        Append32(moof, static_cast<uint32_t>(-5));
+                    }
+                });
+            });
+        });
+        Tracks tracks;
+        bool ok = ReadFragment(moof.data(), moof.size(), 1000, 1651, tracks) && tracks.size() == 1;
+        const Track& track = tracks[7];
+        ok = ok && track.chunks.size() == 1 && track.chunks[0].offset == 1050 && track.chunks[0].samples == 2 && track.samples[1].size == 301 && track.samples[0].key &&
+            !track.samples[1].key && track.samples[1].shift == -5 && DurationOf(track) == 2000;
+
+        // Samples past the data, a cut moof, and a count larger than the box are refused, and change nothing.
+        ok = ok && !ReadFragment(moof.data(), moof.size(), 1000, 1650, tracks) && !ReadFragment(moof.data(), moof.size() - 1, 1000, 1651, tracks) && tracks[7].samples.size() == 2;
+        Bytes many = moof;
+        many[8 + 8 + 24 + 8 + 4] = 0x7F;
+        ok = ok && !ReadFragment(many.data(), many.size(), 1000, 1651, tracks) && tracks[7].samples.size() == 2;
+
+        // Not a fragmented file's moov, and not one at all.
+        Bytes plain;
+        AppendBox(plain, Type("moov"), [&] { AppendBox(plain, Type("mvhd"), [&] { plain.resize(plain.size() + 100, 1); }); });
+        ok = ok && MakeMovie(plain.data(), plain.size(), tracks).empty() && MakeMovie(moof.data(), moof.size(), tracks).empty();
+        ok = ok && Rescale(90'000'000'000ULL, 30000, 48000) == 144'000'000'000ULL;
+        std::printf(ok ? "Fragments: ok\n" : "FAIL: the fragments\n");
+        return ok;
+    }
+
+    // Four seconds of video with the tone, with a copy taken after three: the copy, cut and spoiled as a power cut may
+    // leave it, is finished into an ordinary file that plays, and finishing it again changes nothing.
+    bool FinishAfterACut(int32_t codec, const char* name)
+    {
+        std::wstring path = TempPath(L"vv_encode_test_cut.mp4");
+        std::wstring left = TempPath(L"vv_encode_test_left.mp4");
+        ToneTap tap;
+        LARGE_INTEGER frequency;
+        LARGE_INTEGER now;
+        QueryPerformanceFrequency(&frequency);
+        QueryPerformanceCounter(&now);
+        tap.frequency = frequency.QuadPart;
+        tap.anchor = now.QuadPart - (frequency.QuadPart / 2);
+        vv_encode_config config = { path.c_str(), Width, Height, Fps, 6'000'000, codec, 160'000, &ToneTap::Read, &tap };
+        vv_encoder* encoder = nullptr;
+        if (vv_encode_open(&config, &encoder) != VV_ENCODE_OK)
+        {
+            std::printf("FAIL %s: did not open for the cut\n", name);
+            return false;
+        }
+
+        std::vector<uint8_t> frame(static_cast<size_t>(Width) * Height * 4);
+        vv::mp4::Bytes cut;
+        for (int i = 0; i < Fps * 4; i++)
+        {
+            for (size_t k = 0; k < frame.size(); k += 4)
+            {
+                frame[k] = static_cast<uint8_t>((k / 4) + (static_cast<size_t>(i) * 4));
+                frame[k + 1] = static_cast<uint8_t>((k / 4 / Width) + static_cast<size_t>(i));
+            }
+
+            QueryPerformanceCounter(&now);
+            vv_encode_push_video(encoder, frame.data(), static_cast<int32_t>(frame.size()), now.QuadPart);
+            std::this_thread::sleep_for(std::chrono::milliseconds(1000 / Fps));
+            if (i == Fps * 3)
+            {
+                cut = ReadAll(path);
+            }
+        }
+
+        bool ok = vv_encode_close(encoder) == VV_ENCODE_OK && IsOrdinary(ReadAll(path));
+        int64_t end = 0;
+        int whole = ReadVideo(path, end);
+        ok = ok && whole > 0 && !IsOrdinary(cut);
+        int64_t duration = 0;
+
+        // As it was, with a torn last fragment, with zeros where data had not reached the disk, and with an index cut
+        // while it was being added.
+        vv::mp4::Bytes torn(cut.begin(), cut.end() - 1000);
+        vv::mp4::Bytes zeros = cut;
+        zeros.resize(zeros.size() + 5000, 0);
+        vv::mp4::Bytes indexed = cut;
+        vv::mp4::Append32(indexed, 4000);
+        vv::mp4::Append32(indexed, vv::mp4::Type("moov"));
+        for (const vv::mp4::Bytes& bytes : { cut, torn, zeros, indexed })
+        {
+            WriteAll(left, bytes);
+            int32_t finished = vv_encode_finish_file(left.c_str(), &duration);
+            vv::mp4::Bytes result = ReadAll(left);
+            GUID subtype = {};
+            int64_t first = -1;
+            int64_t audioEnd = 0;
+            int frames = ReadVideo(left, end);
+            bool audio = ReadAudio(left, subtype, first, audioEnd);
+            bool good = finished == VV_ENCODE_OK && IsOrdinary(result) && frames > 0 && frames < whole && end > 15'000'000 && audio && first < 300'000 &&
+                std::llabs(audioEnd - end) < 5'000'000 && std::llabs((duration * 10'000) - std::max(end, audioEnd)) < 500'000;
+            good = good && vv_encode_finish_file(left.c_str(), &duration) == VV_ENCODE_NOT_FRAGMENTED && ReadAll(left) == result;
+            std::printf("%s cut of %zu bytes: %d of %d frames, video to %.2f s, audio to %.2f s%s\n", name, bytes.size(), frames, whole, end / 1e7, audioEnd / 1e7, good ? "" : "  FAIL");
+            ok = ok && good;
+        }
+
+        // Cut before anything can be played, and not an MP4.
+        WriteAll(left, vv::mp4::Bytes(cut.begin(), cut.begin() + 1500));
+        ok = ok && vv_encode_finish_file(left.c_str(), &duration) == VV_ENCODE_EMPTY;
+        WriteAll(left, {});
+        ok = ok && vv_encode_finish_file(left.c_str(), &duration) == VV_ENCODE_EMPTY;
+        DeleteFileW(left.c_str());
+        ok = ok && vv_encode_finish_file(left.c_str(), &duration) == VV_ENCODE_SYSTEM_ERROR && vv_encode_finish_file(nullptr, &duration) == VV_ENCODE_INVALID_ARGUMENT;
+        DeleteFileW(path.c_str());
+        std::printf(ok ? "%s after a cut: ok\n" : "FAIL %s: after a cut\n", name);
+        return ok;
     }
 
     // Three seconds of video with the tone: the file has an AAC track that starts with the video and lasts as long.
@@ -344,15 +537,18 @@ int main()
     bool ok = vv_encode_api_version() == VV_ENCODE_API_VERSION;
 
     ok = AudioTiming() && ok;
+    ok = Fragments() && ok;
 
     // H.264 always runs: without a hardware encoder the Sink Writer falls back to Microsoft's.
     ok = EncodeOne(VV_ENCODE_CODEC_H264, L"H.264") && ok;
     ok = EncodeWithAudio() && ok;
+    ok = FinishAfterACut(VV_ENCODE_CODEC_H264, "H.264") && ok;
     ok = AudioOnAnotherClock(-3600) && ok;
     ok = AudioOnAnotherClock(3600) && ok;
     if (vv_encode_hardware_available(VV_ENCODE_CODEC_AV1))
     {
         ok = EncodeOne(VV_ENCODE_CODEC_AV1, L"AV1") && ok;
+        ok = FinishAfterACut(VV_ENCODE_CODEC_AV1, "AV1") && ok;
     }
     else
     {
@@ -380,6 +576,20 @@ int main()
         vv_encode_hardware_available(7) != 0)
     {
         std::printf("FAIL: a bad configuration was accepted\n");
+        ok = false;
+    }
+
+    // More than any level of H.264 allows, which only the encoder itself finds.
+    vv_encode_config heavy = { empty.c_str(), Width, Height, Fps, 2'000'000'000, VV_ENCODE_CODEC_H264 };
+    if (vv_encode_open(&heavy, &encoder) == VV_ENCODE_OK)
+    {
+        std::printf("A bitrate of 2 Gbit/s was accepted; opening without success is not tested.\n");
+        vv_encode_close(encoder);
+    }
+    else if (GetFileAttributesW(empty.c_str()) != INVALID_FILE_ATTRIBUTES)
+    {
+        std::printf("FAIL: an encoder that did not open left its file\n");
+        DeleteFileW(empty.c_str());
         ok = false;
     }
 

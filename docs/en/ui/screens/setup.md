@@ -15,10 +15,11 @@ The Cards are divided into pages by subject, switched by Tabs at the top of the 
 
 | Page | Key | Cards |
 |---|---|---|
-| Quick settings | `setup.page.quick` | Avatar, game screen, microphone, streaming (chapter 16; without avatars and tracking, the line "Avatars and tracking are not available." in place of the first) |
+| Quick settings | `setup.page.quick` | The steps to start streaming: avatar, how it moves, game screen, microphone, streaming, lightness, then whether all is ready (chapter 16; without avatars and tracking, the line "Avatars and tracking are not available." in place of the first two) |
 | Video | `setup.page.video` | Capture (game screen, sub monitor) |
 | Audio | `setup.page.audio` | Audio (chapter 11; without audio, the line "Audio is not available."), BGM, sound effects (chapter 14), voice conversion (chapter 13) |
-| Avatar | `setup.page.avatar` | Four tabs of its own (below) |
+| Avatar | `setup.page.avatar` | Three tabs of its own (below) |
+| Stage | `setup.page.stage` | Lighting (chapter 15; without Stage, the line `setup.lighting.unavailable` 「照明は使用できません。」 / "Lighting is not available." (draft)). Moved off the avatar page (user's request, 2026-12-29). The backdrop is changed on the stream screen editor (chapter 20) |
 | Streaming and recording | `setup.page.output` | Rendering (chapter 18), recording (chapter 10; without recording, the line "Recording is not available."), streaming (chapter 12) |
 | App | `setup.page.app` | App settings, credits and licenses (chapter 8) |
 
@@ -26,12 +27,13 @@ The avatar page grew past one subject, so it has Tabs of its own under the scree
 
 | Tab | Key | Cards |
 |---|---|---|
-| Avatar | `setup.page.avatar` | Avatar (chapter 5), tracking (chapter 4), face tuning (chapter 9; only when avatars are available), lighting (chapter 15; only with Stage) |
 | Registration | `setup.page.avatar.registration` | Avatar registration (5.5) |
-| Automatic motions | `setup.page.motions` | Automatic motions (chapter 17; without them, the line "Automatic motions are not available.") |
-| Desktop mascot | `setup.page.mascot` | Desktop mascot (desktop mascot detailed design; moved off the avatar tab, user's request, 2026-12-27). On a PC that cannot show it, or without avatars, the line `setup.mascot.unavailable` 「デスクトップマスコットは使用できません。」 / "The desktop mascot is not available." (draft) |
+| Avatar settings | `setup.page.avatar.settings` | Avatar (chapter 5), tracking (chapter 4), face tuning (chapter 9; only when avatars are available) |
+| Desktop mascot | `setup.page.mascot` | Desktop mascot (desktop mascot detailed design; moved off the avatar tab, user's request, 2026-12-27). On a PC that cannot show it, or without avatars, the line `setup.mascot.unavailable` 「デスクトップマスコットは使用できません。」 / "The desktop mascot is not available." (draft). Then the automatic motions (chapter 17; without them, the line "Automatic motions are not available.") |
 
-- The page last opened is saved as `lastSetupPage` in `ui-settings.json` and opens next time (UI foundation detailed design 8.1): `quick`, `video`, `audio`, `output`, `app`, and for the avatar page its tab, `avatar`, `avatar-registration`, `motions`, or `mascot`. A value not known opens the first page, and so does nothing saved: the quick settings open first, and a page saved before they came (such as `video`) still opens that page (2026-12-26). `motions`, saved while the automatic motions were a page, opens their tab.
+Registration is the first tab, as an avatar is registered before it is set up, then "Avatar settings" (the former "Avatar"). The automatic motions no longer have a tab of their own: they are on the desktop mascot's (user's request, 2026-12-29).
+
+- The page last opened is saved as `lastSetupPage` in `ui-settings.json` and opens next time (UI foundation detailed design 8.1): `quick`, `video`, `audio`, `stage`, `output`, `app`, and for the avatar page its tab, `avatar-registration`, `avatar` (avatar settings), or `mascot`. A value not known opens the first page, and so does nothing saved: the quick settings open first, and a page saved before they came (such as `video`) still opens that page (2026-12-26). `motions`, saved while the automatic motions were a page or a tab, opens the desktop mascot's tab (2026-12-29). The avatar page opened with no tab saved opens at its first, Registration.
 - Each page starts with links to its Cards (Page Index, `components.md` 3.29) (user's request, 2026-11-22); the avatar page's are in each of its tabs.
 - All pages are built, and only the open one shows. Switching pages loses no Card's state.
 - The tracking camera has no capture Card; it is chosen in the tracking Card.
@@ -49,9 +51,8 @@ One per capture source, showing `ICaptureDeviceSource` (Capture) directly.
 | Video | Image (256×144, fitted to 16:9) | The captured video, small, to check that the chosen device is the right one; "No video" when there is none |
 | Capture | Toggle | On starts, off stops. Whether it was started is saved and restored at the next start |
 | Input (game screen only) | Dropdown (Capture board, A window on this PC) | What the game screen is taken from (Capture detailed design 8.6). With "A window on this PC", Device lists the windows open on this PC, one per program (its largest). A chosen device shows its kind. Changing the kind lets go of a device of the other kind. |
-| Device | Dropdown | The devices found. The game screen starts with "Choose a camera" ("Choose the game's window" for windows), the sub monitor with "Automatic (not the main monitor)". A window shows as "Title (program)". With none found, "No device found" ("No window found" for windows) |
+| Device | Dropdown, with Button (Secondary) "Search again" beside it (`DeviceRow`) | The devices found. The game screen starts with "Choose a camera" ("Choose the game's window" for windows), the sub monitor with "Automatic (not the main monitor)". A window shows as "Title (program)". With none found, "No device found" ("No window found" for windows). "Search again" lists the devices again. Not a row of its own, so the devices are searched again where one is chosen (user's request, 2026-12-29) |
 | Audio (game screen only) | Dropdown | The audio device the game's sound comes from (`GameAudioRow`). The same setting as the game audio's device on the Audio Card (section 11); either place changes it. Choosing a video device chooses the audio device whose name matches. Choosing a window chooses only that game's sound ("Sound of game.exe", Audio detailed design 8.7) whatever audio device was chosen before, and lists it among the choices while a window is chosen, and does not send it to the monitor: the PC plays the game's sound already, so it would be heard twice. Back on a capture board it is sent to the monitor again. Left out when audio is not available |
-| Device list | Button (Secondary) "Search again" | Lists the devices again |
 | Flip left and right | Toggle | Corrects the video's orientation |
 | Flip top and bottom | Toggle | Corrects the video's orientation |
 | Show the mouse cursor (sub monitor only) | Toggle | On by default |
@@ -73,13 +74,12 @@ Shows `ITrackingSource` (Tracking) and the tracking camera (Capture's `camera`) 
 | Avatar motion | Segmented (Tracking, Automatic) | What moves the avatar (avatar detailed design 7.12). With Automatic, the avatar moves by the added motions (chapter 17), and the camera and tracking stop. Turning Track on goes back to Tracking. Only when avatars are available |
 | Track | Toggle | On starts tracking (opening the camera), off stops it. Whether it was on is saved and restored at the next start |
 | Mirror | Toggle | On by default. Flips the camera image and points left to right, like a mirror. The avatar follows the same setting (Tracking detailed design chapter 10) |
-| What moves | Segmented (Upper body, Full body (soon)) | The upper body. Full body cannot be chosen yet; it is shown in the disabled color so users know it is coming (Tracking detailed design 6.5, `components.md` 3.18). Japanese: 上半身, 全身（準備中） |
+| What moves | Segmented (Face and torso, Upper body, Full body (soon)) | The upper body at first. With Face and torso, the arms and hands stay down, and the hands under "Parts to use" are off and disabled, their choice kept (user's request, 2026-12-31). Full body cannot be chosen yet; it is shown in the disabled color so users know it is coming (Tracking detailed design 6.5, `components.md` 3.18). Japanese: 顔と胴体, 上半身, 全身（準備中） |
 | Parts tracked | Toggles "Face", "Body", "Hands", one under another | All on by default. A part turned off is not inferred, which lowers the load, and does not move (Tracking detailed design 6.5). "Hands" covers both hands and the fingers. One under another so they fit a row's control (at most 260px) in every language. A change applies at once and is saved |
 | Body movement | Segmented (3D, 2D) | 3D by default. 2D moves the avatar only by the movement seen from the front, without the body's depth (Tracking detailed design 8.6). A change applies at once and is saved |
 | Movement speed | Slider (1 to 10, steps of 1) | The smoothing level (Tracking detailed design 8.2). 5 by default (on 2026-10-24 the levels moved two steps and then four more, making a level steady within about 300 ms lag the new 5). A change applies at once and is saved |
 | Body detection | Segmented (Light, Standard) | The Pose model (Tracking detailed design chapter 10), Standard by default. A change while tracking restarts it with the new model, and is saved. Heavy ("Precise") is not offered: on the user's camera it tracked worse than standard (2026-10-26) |
-| Camera | Dropdown | The devices found, with "Choose a camera" first. The camera is not opened until one is chosen |
-| Device list | Button (Secondary) "Search again" | Lists the devices again |
+| Camera | Dropdown, with Button (Secondary) "Search again" beside it (`DeviceRow`) | The devices found, with "Choose a camera" first. The camera is not opened until one is chosen. "Search again" lists the devices again; not a row of its own, as on the capture Card |
 
 ### 4.1 Tracking State Display
 
@@ -165,7 +165,7 @@ The screen of the separately sold outfits detailed design (`avatar-outfits.md`).
 
 ### 5.4 Motion Section
 
-Moved to the automatic motions tab (chapter 17, 2026-12-26): motions belong to the whole app rather than to an avatar, and come many at a time.
+Moved to the automatic motions Card (chapter 17, 2026-12-26; that Card is on the desktop mascot's tab now): motions belong to the whole app rather than to an avatar, and come many at a time.
 
 ### 5.5 Avatar Registration Card
 
@@ -186,6 +186,7 @@ New strings (draft):
 | Key | Japanese | English |
 |---|---|---|
 | `setup.page.avatar.registration` | アバター登録 | Registration |
+| `setup.page.avatar.settings` | アバター設定 | Avatar settings |
 | `setup.avatar.registration.title` | アバター登録 | Avatar registration |
 | `setup.avatar.registered` | 登録済みのアバター | Registered avatars |
 | `setup.avatar.registered.help` | このアプリに登録したアバターです。登録を解除すると、アプリに保存したモデルの複製を削除します。元のファイルは残ります。 | The avatars registered in this app. Unregistering one deletes the copy of its model saved in the app; the original file stays. |
@@ -216,7 +217,7 @@ Shape, color, and text are always combined (`design-system.md` 3.4).
 
 ## 7. Strings
 
-Keys are `setup.quick.*` for the quick settings avatar Card (the other quick settings Cards use their own Cards' keys), `setup.capture.*` for the capture Cards, `setup.tracking.*` for the tracking Card, `setup.avatar.*` for the avatar Card and the avatar registration Card (and the motions, now on their own tab: `setup.avatar.motions.*`, `setup.motions.*`), `setup.face.*` for the face tuning Card, and `setup.credits.*` for the credits Card. The texts are those in the tables of chapters 3–6, 8, and 9 (Japanese with the same meaning).
+Keys are `setup.quick.*` for what only the quick settings have (their other rows use their own Cards' keys), `setup.capture.*` for the capture Cards, `setup.tracking.*` for the tracking Card, `setup.avatar.*` for the avatar Card and the avatar registration Card (and the motions, now on their own tab: `setup.avatar.motions.*`, `setup.motions.*`), `setup.face.*` for the face tuning Card, and `setup.credits.*` for the credits Card. The texts are those in the tables of chapters 3–6, 8, and 9 (Japanese with the same meaning).
 
 ## 8. Credits and Licenses Card
 
@@ -373,7 +374,7 @@ Under a row, only when there is a problem, what happened and what to do; when mi
 
 ## 12. The Streaming Card
 
-`IStreamingService` (Streaming) is shown directly (`StreamingCard`). The rows and their behavior are in the streaming detailed design 18.2. The stream key's value is never shown, and the dialog that registers it uses a masked field. While streaming no row can change, and the Card says why.
+`IStreamingService` (Streaming) is shown directly (`StreamingCard`). The rows and their behavior are in the streaming detailed design 18.2. The stream key's value is never shown, and the dialog that registers it uses a masked field. Once a key is registered, "Register…" reads "Change…" and the dialog "Change the stream key", saying the key in use is replaced: registering again replaces the saved key with the new one (user's question, 2026-12-29; the user proofread the "Change" texts). While streaming no row can change, and the Card says why.
 
 | Key | 日本語 | English |
 |---|---|---|
@@ -381,24 +382,29 @@ Under a row, only when there is a problem, what happened and what to do; when mi
 | `setup.streaming.unavailable` | 配信は使えません。 | Streaming is not available. |
 | `setup.streaming.locked` | 配信中は変更できません。 | These cannot change while streaming. |
 | `setup.streaming.destination` | 配信先 | Destination |
-| `setup.streaming.destination.help` | YouTubeか、ほかのRTMP(S)のサーバーを選択します。 | Choose YouTube or another RTMP(S) server. |
+| `setup.streaming.destination.help` | YouTube、Twitch、ほかのRTMP(S)のサーバーから選択します。 | Choose YouTube, Twitch, or another RTMP(S) server. |
 | `setup.streaming.destination.youtube` | YouTube | YouTube |
+| `setup.streaming.destination.twitch` | Twitch | Twitch |
 | `setup.streaming.destination.custom` | 他のサーバー | Other server |
 | `setup.streaming.url` | サーバーのURL | Server URL |
-| `setup.streaming.url.help` | YouTubeは既定のままで使用できます。ほかのサーバーでは、rtmp:// か rtmps:// で始まるURLを入力してください。 | YouTube works with the default. For another server, enter a URL that starts with rtmp:// or rtmps://. |
+| `setup.streaming.url.help` | YouTubeとTwitchは既定のままで使用できます。<br>ほかのサーバーでは、rtmp:// または rtmps:// で始まるURLを入力してください。 | YouTube and Twitch work with the default.<br>For another server, enter a URL that starts with rtmp:// or rtmps://. |
 | `setup.streaming.url.placeholder` | rtmps://example.com/live | rtmps://example.com/live |
 | `setup.streaming.url.invalid` | rtmp:// または rtmps:// で始まるURLを入力してください。 | Enter a URL that starts with rtmp:// or rtmps://. |
 | `setup.streaming.url.unencrypted` | rtmp:// は暗号化されません。ストリームキーも暗号化されずに送られます。rtmps:// を使用することを推奨します。 | rtmp:// is not encrypted, and neither is the stream key sent over it. rtmps:// is recommended. |
 | `setup.streaming.key` | ストリームキー | Stream key |
-| `setup.streaming.key.help` | YouTube Studioの「ライブ配信」に表示されるキーです。キーを知っている人は、このチャンネルで配信できるため、ほかの人に見せないでください。アプリはWindowsの資格情報マネージャーに保存し、登録したあとは表示しません。 | The key shown under Go live in YouTube Studio. Anyone who knows it can stream on your channel, so do not show it to others. The app saves it in Windows Credential Manager and does not show it after it is registered. |
+| `setup.streaming.key.help` | 配信先のサイトに表示されるキーです<br>YouTube Studioの場合：「ライブ配信」<br>Twitchの場合：クリエイターダッシュボードから「設定」→「配信」<br>キーを知っている人は、このチャンネルで配信できるため、ほかの人に見せないでください。アプリはWindowsの資格情報マネージャーに保存し、登録したあとは表示しません。 | The key shown by the destination<br>YouTube Studio: Go live<br>Twitch: Settings > Stream in the Creator Dashboard<br>Anyone who knows it can stream on your channel, so do not show it to others. The app saves it in Windows Credential Manager and does not show it after it is registered. |
 | `setup.streaming.key.registered` | 登録済み | Registered |
 | `setup.streaming.key.not-registered` | 未登録 | Not registered |
 | `setup.streaming.key.register` | 登録… | Register… |
 | `setup.streaming.key.remove` | 削除 | Remove |
 | `setup.streaming.key.dialog.title` | ストリームキーの登録 | Register the stream key |
-| `setup.streaming.key.dialog.body` | YouTube Studioのストリームキーを入力してください。 | Enter the stream key from YouTube Studio. |
+| `setup.streaming.key.dialog.body` | 配信先のストリームキーを入力してください。 | Enter the stream key from the destination. |
 | `setup.streaming.key.dialog.field` | ストリームキー | Stream key |
 | `setup.streaming.key.dialog.confirm` | 登録 | Register |
+| `setup.streaming.key.change` | 変更… | Change… |
+| `setup.streaming.key.change.title` | ストリームキーの変更 | Change the stream key |
+| `setup.streaming.key.change.body` | 新しいストリームキーを入力してください。今登録しているキーを上書きします。 | Enter the new stream key. It overwrites the key registered now. |
+| `setup.streaming.key.change.confirm` | 変更 | Change |
 | `setup.streaming.key.failed` | 登録できませんでした。もう一度試してください。 | It could not be registered. Please try again. |
 | `setup.streaming.key.remove.title` | ストリームキーを削除しますか？ | Remove the stream key? |
 | `setup.streaming.key.remove.body` | 配信するには、もう一度登録が必要です。 | You will need to register it again to stream. |
@@ -436,7 +442,7 @@ A status chip at the right end of the title (Running ✓, Loading ○, Off ○, 
 The Help Hint of "Convert my voice" also says that voice conversion uses the GPU (the user's request, 2026-11-11: keep the screen's text short).
 
 - Without a usable GPU: the Card starts with "Voice conversion cannot be used on this PC" and why, and every row is disabled (13.3).
-- Without a voice: the Card starts with "No voice" and "Open Voice Lab", and the other rows are disabled.
+- Without a voice: the Card starts with "No voice" and "Open Voice Lab", and the other rows are disabled. While Voice Lab is off in the settings, a sentence says where to turn it on instead of the Button.
 - Stopped, or the voice cannot load: the Card starts with what stopped, that the microphone is kept out of the stream and recordings, that turning it off and on tries again, and that left off your own voice goes out (2026-11-15). It comes before "No voice", as it says what the stream gets. With `onFailure` set to `PassThrough`, it says your own voice goes out.
 - What you hear (13.4), If conversion stops, and Read the notes on use come later: they need a change to the audio stage, the failure behavior, and the terms (Voice Lab detailed design 8.2).
 
@@ -468,6 +474,7 @@ The converted voice is heard about 0.38 s late, which makes rhythm hard when sin
 | `setup.voice.state.stopped` | 停止 | Stopped |
 | `setup.voice.no-voice` | 声がありません | No voice |
 | `setup.voice.no-voice.body` | Voice Labで声を作成すると、変換先の声を選択できるようになります。 | Make a voice in Voice Lab to choose the voice to convert to. |
+| `setup.voice.no-voice.body-lab-off` | 声は、開発中の機能「Voice Lab」で作成します。「アプリ」の設定で「Voice Labを使う」をオンにすると、画面が表示されます。 | Voices are made in Voice Lab, which is still in development. Turn on "Use Voice Lab" in the App settings to show it. |
 | `setup.voice.open-lab` | Voice Labを開く | Open Voice Lab |
 | `setup.voice.no-gpu` | このPCでは声の変換を使用できません | Voice conversion cannot be used on this PC |
 | `setup.voice.no-gpu.body` | 声の変換にはGPUが必要です。使用できるGPUが見つかりませんでした。 | It needs a GPU, and no usable GPU was found. |
@@ -587,7 +594,7 @@ The user proofread the Japanese text (2026-11-23).
 
 ## 15. Lighting Card
 
-Builds the stage's lights (Stage detailed design 7.3). It replaces the provisional brightness slider, which was in the face tuning Card (2026-10-21) (user's request, 2026-11-22). On the avatar page, under the face tuning, since both are judged by looking at the face on the stream. Left out without Stage.
+Builds the stage's lights (Stage detailed design 7.3). It replaces the provisional brightness slider, which was in the face tuning Card (2026-10-21) (user's request, 2026-11-22). On the stage page (user's request, 2026-12-29; before, on the avatar page under the face tuning): the lighting belongs to the stage rather than to the avatar, and the stage's settings join it on this page later. Without Stage, the line "Lighting is not available." in place of the Card.
 
 | Row | Component | Content |
 |---|---|---|
@@ -619,6 +626,8 @@ Builds the stage's lights (Stage detailed design 7.3). It replaces the provision
 | Key | 日本語 | English |
 |---|---|---|
 | `setup.lighting.title` | 照明 | Lighting |
+| `setup.lighting.unavailable` | 照明は使用できません。 | Lighting is not available. |
+| `setup.page.stage` | ステージ | Stage |
 | `setup.lighting.light` | ライト | Light |
 | `setup.lighting.light.help` | 下の設定を変えるライトを選択します。ライトは4つまで追加できます。 | Choose the light the settings below change. Up to four lights can be added. |
 | `setup.lighting.light.1` | 1 | 1 |
@@ -658,21 +667,22 @@ Builds the stage's lights (Stage detailed design 7.3). It replaces the provision
 | `setup.lighting.temperature` | 色温度 | Color temperature |
 | `setup.lighting.temperature.help` | 白い光の色合いです。小さくするほど暖かい色（電球の色）に、大きくするほど冷たい色になります。6500 Kが昼の光です。 | The shade of the white light. Lower is warmer, like a light bulb; higher is cooler. 6500 K is daylight. |
 | `setup.lighting.white-only` | 色が「白」のときに使います。 | Used when the color is White. |
-| `setup.lighting.code` | カラーコード | Color code |
-| `setup.lighting.code.help` | 光の色を「#FF88CC」のような形で入力します。 | Enter the light's color like "#FF88CC". |
-| `setup.lighting.code.invalid` | 「#」と6桁の英数字（0〜9、A〜F）で入力してください。 | Enter # and six characters from 0–9 and A–F. |
-| `setup.lighting.channels` | 色の指定 | Color by |
-| `setup.lighting.channels.help` | RGBとHSVのどちらで指定するかを選択します。 | Choose whether to set the color as RGB or HSV. |
-| `setup.lighting.channels.rgb` | RGB | RGB |
-| `setup.lighting.channels.hsv` | HSV | HSV |
-| `setup.lighting.hsv.h` | H | H |
-| `setup.lighting.hsv.s` | S | S |
-| `setup.lighting.hsv.v` | V | V |
-| `setup.lighting.hsv.help` | 光の色を、色相（H、0〜360°）、彩度（S、0〜100%）、明度（V、0〜100%）で指定します。 | Sets the light's color by hue (H, 0–360°), saturation (S, 0–100%), and value (V, 0–100%). |
-| `setup.lighting.rgb.help` | 光の色を、赤（R）、緑（G）、青（B）の強さ（0〜255）で指定します。 | Sets the light's color by how much red (R), green (G), and blue (B) it has, from 0 to 255. |
-| `setup.lighting.rgb.r` | R | R |
-| `setup.lighting.rgb.g` | G | G |
-| `setup.lighting.rgb.b` | B | B |
+| `color.pick.tip` | 色の一覧と、鮮やかさ、明るさ、色合いから選びます | Choose from a set of colors, or by how vivid and bright it is and its hue |
+| `color.code` | カラーコード | Color code |
+| `color.code.help` | 色を「#FF88CC」のような形（カラーコード）で入力します。 | Enter the color as a color code like "#FF88CC". |
+| `color.code.invalid` | 「#」と6桁の英数字（0〜9、A〜F）で入力してください。 | Enter # and six characters from 0–9 and A–F. |
+| `color.channels` | 色の指定 | Color by |
+| `color.channels.help` | RGBとHSVのどちらで指定するかを選択します。 | Choose whether to set the color as RGB or HSV. |
+| `color.channels.rgb` | RGB | RGB |
+| `color.channels.hsv` | HSV | HSV |
+| `color.hsv.h` | H | H |
+| `color.hsv.s` | S | S |
+| `color.hsv.v` | V | V |
+| `color.hsv.help` | 色を、色相（H、0〜360°）、彩度（S、0〜100%）、明度（V、0〜100%）で指定します。 | Sets the color by hue (H, 0–360°), saturation (S, 0–100%), and value (V, 0–100%). |
+| `color.rgb.help` | 色を、赤（R）、緑（G）、青（B）の強さ（0〜255）で指定します。 | Sets the color by how much red (R), green (G), and blue (B) it has, from 0 to 255. |
+| `color.rgb.r` | R | R |
+| `color.rgb.g` | G | G |
+| `color.rgb.b` | B | B |
 | `setup.lighting.custom-only` | 色が「カスタム」のときに使います。 | Used when the color is Custom. |
 | `setup.lighting.ambient` | 環境光 | Ambient light |
 | `setup.lighting.ambient.help` | ライトが当たらない影の側の明るさです。下げると影が濃くなり、スポットライトが目立ちます。すべてのライトに共通です。 | How bright the shade is where no light reaches. Lower makes the shadows deeper and a spot stand out. It is shared by all lights. |
@@ -716,62 +726,130 @@ The picture's place switches between "Placement" and "Stream" Tabs (`components.
 
 ## 16. Quick Settings
 
-The settings used most, on the first page of the settings screen (`setup.page.quick`) (user's request, 2026-12-26): the avatar, the game screen, the microphone, and where the stream goes. Each is the same setting as on its own page, shown from the same service, so a change on either shows on both. A Card whose service is not there is left out; its own page says why. The page starts with a Page Index, as the others do. The text is a draft awaiting the user's proofreading.
+The first page of the settings screen (`setup.page.quick`) gathers what is needed to start streaming, as numbered steps: setting them from the top is enough to stream (user's request, 2026-12-29; first gathered 2026-12-26). Each setting is the same as on its own page, shown from the same service, so a change on either shows on both. A step whose service is not there is left out, the following steps move up, and its own page says why. The page starts with a Page Index, as the others do. The user proofread the text (2026-12-29).
 
-Card "Avatar":
+### 16.1 Steps
+
+Each step is a Card (`QuickStep`). Its title band has, from the left, the number "STEP n" (as on the Step Indicator, 3.26 of components.md: monospace, 13px, Radius S, Surface 3 behind it; `common.step`), the title, "Optional" (Text 2, 13px: 11px was too small; user's request, 2026-12-29) for steps streaming goes on without (optional and recommended), and at the right the step's state (a Status Indicator: shape, color, and text together, never color alone). The numbers count the steps shown, so they have no gaps.
+
+| Step | Card | Needed to stream | State shown |
+|---|---|---|---|
+| 1 Avatar | `QuickAvatarCard` (16.2) | Yes | The avatar's state, as on the avatar Card (5.1) |
+| 2 How it moves | `QuickMotionCard` (16.3) | Yes | Automatic: Success, "Automatic". Tracking: the tracking state, as on the tracking Card (4.1) |
+| 3 Capture (game screen) | `QuickCaptureCard` (16.4) | No (optional) | The capture state, as on the capture Card (chapter 6) |
+| 4 Microphone | `QuickMicrophoneCard` (16.5) | Streaming goes on without it (recommended) | The microphone's state, as on the audio Card (chapter 11) |
+| 5 BGM | The audio page's BGM Card (`AudioClipCard`, chapter 14; 16.9) | No (optional) | None |
+| 6 Streaming | `QuickStreamingCard` (16.6) | Yes | Success "Set" when the key is registered and, for another server, its URL is an RTMP URL; otherwise Warning "No stream key" or "No server URL" |
+| 7 Lightness | The rendering Card (chapter 18), titled "Lightness" here | No (optional) | None |
+
+How much a step is needed (`QuickStepNeed`) is one of three: required, recommended, or optional. A step is ready when its state is Success (`QuickStep.IsReady`): an avatar shown, tracking running and finding the person (or the automatic motion), the microphone on and not muted, and somewhere to stream. A required step not ready makes it "Not ready". A recommended step not ready does not stop streaming, so it says "Optional" in its title band, but the ready Card names it (streaming without a microphone is only warned about; user's request, 2026-12-29). An optional step says "Optional" too and is never listed as missing.
+
+### 16.2 Step "Avatar"
 
 | Row | Part | Content |
 |---|---|---|
-| Avatar to use | Dropdown | As "Avatar to use" on the avatar Card (chapter 5). Only when avatars are available |
-| Show the avatar in | Segmented (App window, Desktop) | Desktop puts out the desktop mascot (desktop mascot detailed design), as "Show on the desktop" on its Card does. The app's window is minimized meanwhile, so leaving is "Back to the app" in the mascot's right-click menu, after which the choice is App window again; it stays App window when the mascot could not open, too. Desktop cannot be chosen until an avatar is shown, and the Segmented's tooltip says why ("Available once an avatar is shown."). Only on a PC that can show the mascot |
-| Avatar motion | Segmented (Tracking, Automatic) | As on the tracking Card (chapter 4). Only when avatars are available |
-| Track | Status Indicator and Switch | As "Track" on the tracking Card. Not shown with Automatic, which does not track. The tracking state (the Chip of 4.1) sits before the Switch, so waiting for a camera not chosen yet shows. Only when tracking is available |
+| Add an avatar | Button (Secondary) "Register an avatar…", Button (Secondary) "Use the sample avatar" (`AvatarRegistering`) | Registers here, with the same buttons and confirmation as "Register" on the registration tab (5.5), without moving to another page (user's request, 2026-12-29). The file button is Secondary, as the page's one Primary is "Go to the stream screen". As on the registration tab, the avatar registered becomes the one in use only when none is (user's decision, 2026-12-29). First, as it is what a new user does first |
+| Avatar to use | Dropdown | As "Avatar to use" on the avatar Card (chapter 5) |
 
-Card "Capture (game screen)" (`QuickCaptureCard`), as on its capture Card (chapter 3), with the state at the right of the title band and the problem's explanation first:
+Only when avatars are available. Where the avatar is shown (the desktop mascot) does not change the stream, so it is not here, only on the avatar page's desktop mascot tab (user's request, 2026-12-29).
+
+### 16.3 Step "How it moves"
+
+The tracking problem's explanation comes first, as on the tracking Card. What moves the avatar (tracking or automatic) is not chosen here but on the tracking Card (chapter 4) (user's request, 2026-12-29). While the automatic motion is chosen, the state says "Automatic" and no rows are shown, as it runs without tracking (avatar detailed design 7.12).
+
+| Row | Part | Content |
+|---|---|---|
+| Camera | Dropdown, with Button (Secondary) "Search again" beside it | The tracking camera, as on the tracking Card |
+| Track | Switch | As "Track" on the tracking Card |
+| What moves | Segmented (Face and torso, Upper body) | As "What moves" on the tracking Card, without the full body, which cannot be chosen yet (user's request, 2026-12-31) |
+| Move the hands and fingers | Switch | Disabled with Face and torso. The hands part of "Parts to use" on the tracking Card. Off leaves the hands and fingers still and makes the app lighter |
+| Mirror | Switch | As "Mirror" on the tracking Card (user's request, 2026-12-29) |
+| Check it works | Folding Card (Alternate), folded at first | "Camera": the camera's picture with the points and bones found, and what each part tracks (`TrackingPreview`, the tracking Card's own part). Beside it "Avatar (the stream)": the stream's video (`StreamVideoPreview`), to see the avatar move with the person; it goes below when narrow. Opened to see that the camera, tracking, and the avatar's movement work (user's request, 2026-12-29) |
+
+Only when tracking is available. Without the camera, neither the camera nor the check.
+
+### 16.4 Step "Capture (game screen)"
+
+As on its capture Card (chapter 3), with the problem's explanation first:
 
 | Row | Part | Content |
 |---|---|---|
 | Capture | Switch | On starts, off stops, as on the capture Card |
 | Input | Dropdown (Capture board, A window on this PC) | As on the capture Card |
-| Device | Dropdown | The devices of the input. A device chosen brings its sound, as on the capture Card. The choice is one for both places: a source stopped tells nothing when a device is chosen, so each shows the other's choice through it (`CaptureDeviceChoice`), and both show the same input while no device is chosen |
-| Device list | Button (Secondary) "Search again" | As on the capture Card: a game's window is often opened after the settings are |
+| Device | Dropdown, with Button (Secondary) "Search again" beside it | The devices of the input. A device chosen brings its sound, as on the capture Card. The choice is one for both places: a source stopped tells nothing when a device is chosen, so each shows the other's choice through it (`CaptureDeviceChoice`), and both show the same input while no device is chosen. "Search again" as on the capture Card: a game's window is often opened after the settings are |
 
 The preview, the flips, and the game's sound are on the capture Card.
 
-Card "Microphone" (`QuickMicrophoneCard`), as on the audio Card (chapter 11), with the state at the right of the title band and the problem's explanation first. Only when audio has a microphone:
+### 16.5 Step "Microphone"
+
+As on the audio Card (chapter 11), with the problem's explanation first. Only when audio has a microphone:
 
 | Row | Part | Content |
 |---|---|---|
 | Device | Dropdown | "None" first, then the input devices; one chosen but not connected stays listed |
 | Mute | Switch | As on the audio Card |
 
-The volume, hearing it, noise removal, and the level are on the audio Card.
+The volume, hearing it, noise removal, and the level are on the audio Card. The step is recommended (16.1): streaming goes on without a microphone, so it says "Optional", and the ready Card names it.
 
-Card "Streaming" (`QuickStreamingCard`), as on the streaming Card (chapter 12). While streaming none can change, and the Card says why:
+### 16.6 Step "Streaming"
+
+As on the streaming Card (chapter 12). While streaming none can change, and the Card says why:
 
 | Row | Part | Content |
 |---|---|---|
-| Destination | Segmented (YouTube, Other server) | As on the streaming Card |
-| Server URL | Text input | Only for another server: YouTube's is already set. As on the streaming Card, with what is wrong with the URL and the warning that rtmp:// is not encrypted (`StreamUrlRow`) |
-| Stream key | "Registered" or "Not registered", Button "Register…" | The same masked dialog as on the streaming Card; the key's value is never shown |
+| Destination | Segmented (YouTube, Twitch, Other server) | As on the streaming Card |
+| Server URL | Text input | Only for another server: YouTube's and Twitch's are already set. As on the streaming Card, with what is wrong with the URL and the warning that rtmp:// is not encrypted (`StreamUrlRow`) |
+| Stream key | "Registered" or "Not registered", Buttons "Register…" ("Change…" once registered) and "Remove" | The same masked dialog as on the streaming Card; the key's value is never shown. "Remove" shows only while a key is registered, and removes it after the streaming Card's confirmation dialog (user's request, 2026-12-29) |
 
-The format, the bitrate, the connection test, and removing the key are on the streaming Card.
+The connection test is the same row as on the streaming Card (`StreamTestRow`), with the result under the name (user's request, 2026-12-31). The result goes away when the destination, the URL, or the key changes. The format and the bitrate are on the streaming Card.
 
-New strings (draft):
+### 16.7 Ready
+
+The last Card, "Ready" (`QuickReadyCard`), says whether the steps needed to stream are ready:
+
+- All ready: Success "Ready" at the right of the title band, and "You are ready to stream. Arrange what it shows on the stream screen, then start it on the live screen."
+- A required step not ready: Warning "Not ready", and "Not set yet: STEP 1 Avatar, STEP 6 Streaming" naming each required step not ready, in order (`QuickReadyCard.NotReady`).
+- The required steps ready and a recommended one not: Success "Ready", and "You are ready to stream. STEP 4 Microphone is not set, but you can stream without it." naming it.
+- Button (Primary) "Go to the stream screen" opens the stream screen editor (`stream-screen`), whether or not all are ready. It is the page's only Primary button. What the stream shows is arranged before it starts on the live screen, so this is the only way on, without a button to the live screen (user's requests, 2026-12-30 and 2026-12-31). The backdrop is chosen there, so it is no step of the quick settings (same day).
+
+### 16.8 Strings
+
+New strings:
 
 | Key | Japanese | English |
 |---|---|---|
 | `setup.page.quick` | クイック設定 | Quick settings |
 | `setup.quick.title` | アバター | Avatar |
 | `setup.quick.unavailable` | アバターとトラッキングは使用できません。 | Avatars and tracking are not available. |
-| `setup.quick.where` | アバターの表示先 | Show the avatar in |
-| `setup.quick.where.help` | アバターを表示する場所です。「デスクトップ」では、アプリの画面を隠し、アバターだけをデスクトップに表示します。配信と録画は継続します。アプリに戻るときは、アバターかアイコンを右クリックして「アプリの画面に戻る」を選択してください。 | Where the avatar is shown. Desktop hides the app's window and shows only the avatar on the desktop. Streaming and recording continue. To go back to the app, right-click the avatar or the icon and choose "Back to the app". |
-| `setup.quick.where.app` | アプリの画面 | App window |
-| `setup.quick.where.desktop` | デスクトップ | Desktop |
+| `setup.quick.optional` | 任意 | Optional |
+| `setup.quick.add` | アバターを追加 | Add an avatar |
+| `setup.quick.motion.title` | 動かし方 | How it moves |
+| `setup.quick.motion.auto` | おまかせ | Automatic |
+| `setup.quick.hands` | 手指も動作させる | Move the hands and fingers |
+| `setup.quick.check` | 動作の確認 | Check it works |
+| `setup.quick.check.camera` | カメラ | Camera |
+| `setup.quick.check.avatar` | アバター（配信の映像） | Avatar (the stream) |
+| `setup.quick.hands.help` | 「オフ」にすると、手指は動きませんが、動作が軽くなります。 | Off leaves the hands and fingers still, but makes the app lighter. |
+| `setup.quick.streaming.set` | 設定済み | Set |
+| `setup.quick.streaming.no-key` | キー未登録 | No stream key |
+| `setup.quick.streaming.no-url` | URL未設定 | No server URL |
+| `setup.quick.rendering.title` | 動作の軽さ | Lightness |
+| `setup.quick.ready.title` | 準備完了 | Ready |
+| `setup.quick.ready.ready` | 準備OK | Ready |
+| `setup.quick.ready.not-ready` | 未完了 | Not ready |
+| `setup.quick.ready.ready.text` | 配信の準備ができました。配信画面編集で映すものを並べて、ライブ画面で配信を始めてください。 | You are ready to stream. Arrange what it shows on the stream screen, then start it on the live screen. |
+| `setup.quick.ready.missing` | まだ設定していない手順：{steps} | Not set yet: {steps} |
+| `setup.quick.ready.without` | 配信の準備ができました。{steps} は設定していませんが、そのまま配信できます。 | You are ready to stream. {steps} is not set, but you can stream without it. |
+| `setup.quick.ready.separator` | 、 | ", " (a comma and a space) |
+| `setup.quick.ready.go-editor` | 配信画面編集へ | Go to the stream screen |
+
+### 16.9 Step "BGM"
+
+The audio page's BGM Card (chapter 14, `AudioClipCard`) as it is: adding tracks ("Add a file…"), playing and stopping them, reordering, and looping are done here, and a change on either shows on both (the same list, the same player), as BGM is readied and played when streaming starts (user's request, 2026-12-29). How BGM is mixed (ducking, crossfades, 14.1) stays on the audio page. Optional (16.1), as streaming does not need it. Only when audio and the BGM list are available.
 
 ## 17. Automatic Motions Card
 
-The motions Automatic plays (chapter 4, "Avatar motion"; Avatar detailed design 6.9, 7.12), on a tab of their own on the avatar page (`setup.page.motions`): they belong to the whole app rather than to an avatar, and come many at a time from one zip (user's request, 2026-12-26). The Card is "Automatic motions". The text is a draft awaiting the user's proofreading.
+The motions Automatic plays (chapter 4, "Avatar motion"; Avatar detailed design 6.9, 7.12), on the avatar page's desktop mascot tab, under the desktop mascot Card (user's request, 2026-12-29; from 2026-12-26 on a tab of their own, `setup.page.motions`). They belong to the whole app rather than to an avatar, and come many at a time from one zip; the desktop mascot moves by Automatic too, so they share its tab. The Card is "Automatic motions". The text is a draft awaiting the user's proofreading.
 
 - The first row, "Motions" (Help Hint), has Button "Add motion". It opens a file dialog offering VMD, VRMA, zip, and unitypackage only ("Choose a motion file", file type "Motions (VMD, VRMA, zip, unitypackage)").
 - A confirmation ("Add the motions?") comes before adding. The body is "Adds {count} motions." with a reminder to check the author's terms of use, because motion files do not state their conditions of use. When some files cannot be read, their count follows (such as camera-only or face-only motions). When the zip has files that look like terms of use (such as a readme), their names are listed. The action button is "Add".
@@ -787,7 +865,6 @@ New strings (draft):
 
 | Key | Japanese | English |
 |---|---|---|
-| `setup.page.motions` | おまかせモーション | Automatic motions |
 | `setup.motions.title` | おまかせモーション | Automatic motions |
 | `setup.motions.unavailable` | おまかせモーションは使用できません。 | Automatic motions are not available. |
 | `setup.avatar.motions.list` | モーション一覧 | Motion list |
@@ -799,21 +876,74 @@ New strings (draft):
 
 ## 18. Rendering Card
 
-The picture quality on this PC (video detailed design 6.3), first on the streaming and recording page, since it sets the size of what the Cards below record and stream. On a laptop with an integrated GPU (Intel UHD Graphics) the app ran under 10 fps (the user's report, 2026-12-28). The text is a draft awaiting the user's proofreading.
+The picture quality on this PC (video detailed design 6.3), first on the streaming and recording page, since it sets the size of what the Cards below record and stream. On a laptop with an integrated GPU (Intel UHD Graphics) the app ran under 10 fps (the user's report, 2026-12-28). The user proofread the text (2026-12-29).
 
-- One row, "Rendering quality" (Help Hint), with a Select: "Automatic (standard on this PC)" or "Automatic (light on this PC)", "Standard", and "Light". The automatic choice names what it gives on this PC.
+- One row, "Rendering quality" (Help Hint), with a Select: "Automatic (standard on this PC)" or "Automatic (light on this PC)", "Standard", and "Light". The automatic choice names what it gives on this PC. It did not fit a control's 260px and its last character went to a second line, so this row's control takes up to 300px (`RenderingCard.QualityClass`, 2026-12-29).
 - A choice is saved at once and applies from the next start: the stream size is handed to recording and streaming at startup. While the choice gives another quality than this run's, the row says "This changes from the next start of the app." under it.
 - The Card is left out when there is no stream video.
 
-New strings (draft):
+New strings:
 
 | Key | Japanese | English |
 |---|---|---|
 | `setup.rendering.title` | 描画 | Rendering |
 | `setup.rendering.quality` | 描画の品質 | Rendering quality |
-| `setup.rendering.quality.help` | 軽量にすると、配信と録画の映像が1280×720になり、物の陰と影が簡単になります。内蔵GPUのノートPCなどで動きが遅いときに選んでください。自動では、内蔵GPUのPCで軽量になります。 | Light makes the streamed and recorded video 1280×720 and simplifies shading and shadows. Choose it when the app runs slowly, such as on a laptop with an integrated GPU. Automatic chooses light on a PC with an integrated GPU. |
-| `setup.rendering.auto.standard` | 自動（このPCでは標準） | Automatic (standard on this PC) |
-| `setup.rendering.auto.light` | 自動（このPCでは軽量） | Automatic (light on this PC) |
+| `setup.rendering.quality.help` | 「軽量」とすると、配信と録画の映像が1280×720になり、シェーダの描画が簡易になります。<br>内蔵GPUのノートPCなどを使用しているなど、動きが遅いときに選択してください。<br>なお、「自動」とすると使用PCに応じて自動で選択します。 | Light makes the streamed and recorded video 1280×720 and draws with simpler shaders.<br>Choose it when the app runs slowly, such as on a laptop with an integrated GPU.<br>Automatic chooses for the PC in use. |
+| `setup.rendering.auto.standard` | 自動（このPCでは標準となります） | Automatic (standard on this PC) |
+| `setup.rendering.auto.light` | 自動（このPCでは軽量となります） | Automatic (light on this PC) |
 | `setup.rendering.standard` | 標準 | Standard |
 | `setup.rendering.light` | 軽量 | Light |
-| `setup.rendering.next-start` | 次にアプリを起動したときから変わります。 | This changes from the next start of the app. |
+| `setup.rendering.next-start` | 次にアプリを起動したときから設定が適用されます。 | The setting applies from the next start of the app. |
+
+## 20. Backdrop Card
+
+Chooses the backdrop behind the avatar (Stage detailed design 7.5; the user's request, 2026-12-30). In the right column of the stream screen editor, so that it can be changed while looking at the stream (`stream-screen.md` 2; the user's request, 2026-12-30; at first it was on the stage page). Not shown without Stage. The texts are drafts awaiting the user's proofreading.
+
+| Row | Part | Content |
+|---|---|---|
+| Backdrop | Select: Sample picture, Sample video, Picture, Video, None (help hint) | The stream's backdrop changes at once. Choosing a picture or video with no file chosen yet opens the file-picking screen; cancelling goes back to the earlier kind |
+| Sample (picture) | Select: Night (default), Sunset, Pastel (help hint) | Only when the kind is Sample picture |
+| Sample (video) | Select: Aurora, Starry sky, Floating lights (help hint) | Only when the kind is Sample video |
+| Picture file | A select of the added pictures and buttons (Secondary) "Add" and "Remove" (help hint) | Only when the kind is Picture. The select lists the added pictures by their file names as the user chose them (a name used twice gets "(1)", "(2)") and shows the one chosen at once; "None chosen" when there are none. "Add" opens the file-picking screen and adds the file picked to the list, showing it. "Remove" deletes the chosen picture's copy and goes back to the newest of the rest, or the picture sample. The original file stays (the user's request, 2026-12-30) |
+| Video file | As above | Only when the kind is Video |
+| Problem | Status Chip (Error: a shape icon and a sentence) | Only when it cannot be shown (unreadable, too large, cannot be saved). Never by color alone |
+
+- The select and the buttons share one line. This row's control may use up to 480px, and a long file name ends in an ellipsis rather than wrapping a few characters onto a second line. The right column of the stream screen editor is too narrow for one line, so the buttons go under the select (`BackdropCard.FileRowClass`; the user's remark, 2026-12-30).
+- While a file is copied (a video can take a few seconds), the kind, the samples, the select of added files, "Add", and "Remove" cannot be changed.
+- Without a file-picking screen (in tests, for example), "Add" is disabled.
+- The first demo's Default and Moving read as Sample picture and Sample video (Stage detailed design 6.3).
+
+New strings:
+
+| Key | Japanese | English |
+|---|---|---|
+| `setup.backdrop.title` | 背景 | Backdrop |
+| `setup.backdrop.kind` | 背景の種類 | Backdrop |
+| `setup.backdrop.kind.help` | アバターの後ろに表示するものです。サンプルはアプリに入っている背景です。「なし」では、暗い1色になります。画像と動画は、選んだファイルのコピーをプロジェクトに保存するので、元のファイルを移動しても表示されます。 | What is shown behind the avatar. Samples come with the app. With None it is one plain dark color. For a picture or a video, a copy of the chosen file is kept in the project, so it still shows after the original file is moved. |
+| `setup.backdrop.kind.image-sample` | 画像サンプル | Sample picture |
+| `setup.backdrop.kind.video-sample` | 動画サンプル | Sample video |
+| `setup.backdrop.kind.image` | 画像 | Picture |
+| `setup.backdrop.kind.video` | 動画 | Video |
+| `setup.backdrop.kind.none` | なし | None |
+| `setup.backdrop.image-sample` | サンプル | Sample |
+| `setup.backdrop.image-sample.help` | アプリに入っている背景の画像です。 | Backdrop pictures that come with the app. |
+| `setup.backdrop.image-sample.night` | 夜（標準） | Night (default) |
+| `setup.backdrop.image-sample.sunset` | 夕焼け | Sunset |
+| `setup.backdrop.image-sample.pastel` | パステル | Pastel |
+| `setup.backdrop.video-sample` | サンプル | Sample |
+| `setup.backdrop.video-sample.help` | PCの負荷が少ない、ゆっくり動く背景です。 | Slowly moving backdrops that put little load on the PC. |
+| `setup.backdrop.video-sample.aurora` | オーロラ | Aurora |
+| `setup.backdrop.video-sample.stars` | 星空 | Starry sky |
+| `setup.backdrop.video-sample.bokeh` | 光の粒 | Floating lights |
+| `setup.backdrop.image` | 画像ファイル | Picture file |
+| `setup.backdrop.image.help` | PNGまたはJPEGの画像です（64 MBまで）。画面からはみ出す部分は切り取られます。追加した画像は一覧に残るので、あとから選び直せます。「削除」で消えるのは選んでいる画像のプロジェクト内のコピーだけで、元のファイルは残ります。 | A PNG or JPEG picture, up to 64 MB. What does not fit the screen is cut off. Added pictures stay in the list to choose again. Remove deletes only the chosen picture's copy in the project; the original file stays. |
+| `setup.backdrop.video` | 動画ファイル | Video file |
+| `setup.backdrop.video.help` | MP4、WebM、MOVの動画です（2 GBまで）。音は出さずに繰り返し再生します。画面からはみ出す部分は切り取られます。追加した動画は一覧に残るので、あとから選び直せます。「削除」で消えるのは選んでいる動画のプロジェクト内のコピーだけで、元のファイルは残ります。 | An MP4, WebM, or MOV video, up to 2 GB. It plays over and over without sound. What does not fit the screen is cut off. Added videos stay in the list to choose again. Remove deletes only the chosen video's copy in the project; the original file stays. |
+| `setup.backdrop.choose` | 追加 | Add |
+| `setup.backdrop.remove` | 削除 | Remove |
+| `setup.backdrop.no-file` | 未選択 | None chosen |
+| `setup.backdrop.filter.image` | 画像 | Pictures |
+| `setup.backdrop.filter.video` | 動画 | Videos |
+| `setup.backdrop.problem.unreadable` | このファイルは表示できません。別のファイルを選んでください。 | This file cannot be shown. Choose another file. |
+| `setup.backdrop.problem.too-large` | ファイルが大きすぎます。画像は64 MB、動画は2 GBまでです。 | The file is too large. Pictures can be up to 64 MB, and videos up to 2 GB. |
+| `setup.backdrop.problem.storage` | ファイルを保存または読み込みできませんでした。もう一度選んでください。 | The file could not be saved or read. Choose it again. |

@@ -57,6 +57,9 @@ namespace VirtualVessel.UI.Tests
                 VoiceLabLibrary = new FakeLibrary(),
                 Avatars = Avatars(),
                 Tracking = new LiveSetupPanelTests.FakeTracking(),
+                StreamPreview = new LiveSetupPanelTests.BlankPreview(),
+                FrameSources = LiveSetupPanelTests.PlacedSource.Samples(),
+                StreamParts = FakeStreamParts.Samples(), Scenes = FakeStageScenes.Samples(), Transitions = FakeStageTransitions.Samples(),
             }));
             yield return null;
         }
@@ -119,6 +122,7 @@ namespace VirtualVessel.UI.Tests
                 VoiceLabSetup = setup,
             }));
             yield return null;
+            _root.Settings.SetVoiceLab(true);
             _root.Shell.Open("lab");
             var view = ((VoiceLabScreen)_root.Shell.Host.GetScreen("lab")).Setup;
             var problems = new List<string>();
@@ -165,6 +169,7 @@ namespace VirtualVessel.UI.Tests
         {
             // Candidate tiles and held timbres appear only once made, so opening the screens did not reach them;
             // their names and numbers were Unity's default dark color (the user's review, 2026-11-15).
+            _root.Settings.SetVoiceLab(true);
             _root.Shell.Open("lab");
             yield return null;
             var screen = (VoiceLabScreen)_root.Shell.Host.GetScreen("lab");
@@ -210,6 +215,7 @@ namespace VirtualVessel.UI.Tests
             _root.SetAssets(UnityEditor.AssetDatabase.LoadAssetAtPath<UiAssets>("Assets/VirtualVessel/UI/UiAssets.asset"));
             _root.Build(new UiRootContext(_directory, new StopwatchMonotonicClock(), new UtcSystemClock(), null, null, false, screens: new ScreenServices { VoiceLab = lab, VoiceLabLibrary = library }));
             yield return null;
+            _root.Settings.SetVoiceLab(true);
             _root.Shell.Open("lab");
             var screen = (VoiceLabScreen)_root.Shell.Host.GetScreen("lab");
             screen.ShowTab(VoiceLabScreen.MakeTab);
@@ -238,11 +244,18 @@ namespace VirtualVessel.UI.Tests
 
         private IEnumerator CheckAll(ThemeBackground background)
         {
+            _root.Settings.SetVoiceLab(true);
             _root.Settings.SetBackground(background);
             var problems = new List<string>();
             foreach (string screen in UiShotPlan.AllScreens)
             {
                 _root.Shell.Open(screen);
+                if (_root.Shell.Host.GetScreen(screen) is StreamScreenEditor editor)
+                {
+                    // A part's settings show while it is selected.
+                    editor.Placement.Canvas.Select(editor.Placement.Canvas.Frames[^1].Source);
+                }
+
                 yield return new WaitForSeconds(SettleSeconds);
                 if (screen == "setup")
                 {

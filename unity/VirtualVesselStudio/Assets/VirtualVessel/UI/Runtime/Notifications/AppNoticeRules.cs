@@ -150,6 +150,9 @@ namespace VirtualVessel.UI.Notifications
         public const string RecordingSaved = "notice.recording.saved";
         public const string RecordingSavedBody = "notice.recording.saved.body";
         public const string RecordingFailed = "notice.recording.failed";
+        public const string RecordingInterrupted = "notice.recording.interrupted";
+        public const string RecordingInterruptedBody = "notice.recording.interrupted.body";
+        public const string RecordingInterruptedUnplayableBody = "notice.recording.interrupted.unplayable.body";
         public const string LowSpace = "notice.recording.lowspace";
         public const string LowSpaceBody = "notice.recording.lowspace.body";
         public const string AvatarLoading = "notice.avatar.loading";
@@ -229,6 +232,15 @@ namespace VirtualVessel.UI.Notifications
                 RecordingState.Failed => new NoticeSpec(NoticeKind.Error, NoticeText.Of(RecordingFailed), NoticeText.Of(RecordControl.ProblemKey(problem))),
                 _ => null,
             };
+        }
+
+        /// <summary>The notice for a recording the last run did not end; it says where the file is, since nobody chose to stop it.</summary>
+        public static NoticeSpec Interrupted(InterruptedRecording recording)
+        {
+            NoticeText body = recording.Playable
+                ? new NoticeText(RecordingInterruptedBody, ("length", RecordControl.FormatElapsed(recording.Length)), ("file", recording.File))
+                : new NoticeText(RecordingInterruptedUnplayableBody, ("file", recording.File));
+            return new NoticeSpec(NoticeKind.Warning, NoticeText.Of(RecordingInterrupted), body);
         }
 
         /// <summary>Whether <paramref name="freeBytes"/> where recordings go is low; unknown space is not.</summary>

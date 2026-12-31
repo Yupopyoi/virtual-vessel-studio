@@ -1,8 +1,9 @@
 using System;
 using NUnit.Framework;
 using VirtualVessel.Core.Geometry;
+using VirtualVessel.UI.Frames;
 
-namespace VirtualVessel.Core.Tests
+namespace VirtualVessel.UI.Tests
 {
     /// <summary>
     /// Placement editing math on a 1920 x 1080 stream screen. Expected values are worked out in

@@ -147,6 +147,12 @@ namespace VirtualVessel.UI.Frames
                 return;
             }
 
+            if (_editingLocked)
+            {
+                // Nothing to select, so the focus goes on to the next control.
+                return;
+            }
+
             List<MediaFrame> visible = VisibleFrames();
             int[] order = FrameCanvasMath.FrontToBack(visible.ConvertAll(f => f.Shown));
             int current = _selected == null ? -1 : Array.IndexOf(order, visible.IndexOf(_selected));

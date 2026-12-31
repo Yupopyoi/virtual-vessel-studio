@@ -20,6 +20,7 @@ namespace VirtualVessel.UI.Screens
 
         private readonly IReadOnlyList<ScreenDefinition> _screens;
         private readonly List<NavItem> _items = new List<NavItem>();
+        private readonly HashSet<string> _off = new HashSet<string>(StringComparer.Ordinal);
         private bool _developerMode;
 
         /// <param name="version">Shown at the bottom of the navigation, such as "0.1.0"; optional.</param>
@@ -65,7 +66,7 @@ namespace VirtualVessel.UI.Screens
             Host = new ScreenHost(screens, log);
             Host.style.flexGrow = 1;
             Add(Host);
-            ApplyDeveloperMode();
+            ShowItems();
         }
 
         /// <summary>Raised after a screen opens, by the user or by code.</summary>
@@ -99,18 +100,29 @@ namespace VirtualVessel.UI.Screens
                 }
 
                 _developerMode = value;
-                ApplyDeveloperMode();
-                if (Host.Current != null)
-                {
-                    Open(Host.Current);
-                }
+                Reconsider();
+            }
+        }
+
+        /// <summary>Whether a screen is not turned off in the settings.</summary>
+        public bool IsOn(string id)
+        {
+            return !_off.Contains(id);
+        }
+
+        /// <summary>Turns a screen on or off, such as Voice Lab; turning off the one shown leaves it for Live.</summary>
+        public void SetOn(string id, bool on)
+        {
+            if (on ? _off.Remove(id) : _off.Add(id))
+            {
+                Reconsider();
             }
         }
 
         /// <summary>Opens <paramref name="id"/>, or the first screen (Live) when it does not show now.</summary>
         public void Open(string id)
         {
-            string chosen = ScreenNavigation.Choose(_screens, id, _developerMode);
+            string chosen = ScreenNavigation.Choose(_screens, id, _developerMode, _off);
             if (chosen == null || string.Equals(chosen, Host.Current, StringComparison.Ordinal))
             {
                 return;
@@ -125,11 +137,20 @@ namespace VirtualVessel.UI.Screens
             Opened?.Invoke(chosen);
         }
 
-        private void ApplyDeveloperMode()
+        private void Reconsider()
+        {
+            ShowItems();
+            if (Host.Current != null)
+            {
+                Open(Host.Current);
+            }
+        }
+
+        private void ShowItems()
         {
             for (int i = 0; i < _screens.Count; i++)
             {
-                _items[i].style.display = ScreenNavigation.IsVisible(_screens[i], _developerMode) ? DisplayStyle.Flex : DisplayStyle.None;
+                _items[i].style.display = ScreenNavigation.IsVisible(_screens[i], _developerMode, _off) ? DisplayStyle.Flex : DisplayStyle.None;
             }
         }
 
@@ -144,7 +165,7 @@ namespace VirtualVessel.UI.Screens
             var visible = new List<NavItem>();
             for (int i = 0; i < _screens.Count; i++)
             {
-                if (ScreenNavigation.IsVisible(_screens[i], _developerMode))
+                if (ScreenNavigation.IsVisible(_screens[i], _developerMode, _off))
                 {
                     visible.Add(_items[i]);
                 }

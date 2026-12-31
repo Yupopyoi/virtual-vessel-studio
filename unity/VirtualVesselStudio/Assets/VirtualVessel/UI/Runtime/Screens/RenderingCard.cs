@@ -28,13 +28,16 @@ namespace VirtualVessel.UI.Screens
     /// </summary>
     public sealed class RenderingCard : VisualElement
     {
+        /// <summary>The quality's row, whose choice "Automatic (light on this PC)" takes more than a control's 260px.</summary>
+        public const string QualityClass = "vv-rendering-card__quality";
+
         private readonly IVideoQuality _quality;
 
         public RenderingCard(IVideoQuality quality)
         {
             _quality = quality ?? throw new ArgumentNullException(nameof(quality));
-            Card card = Ui.Card(RenderingCardStrings.Title);
-            Add(card);
+            Card = Ui.Card(RenderingCardStrings.Title);
+            Add(Card);
 
             Choice = Ui.Select(null);
             Choice.SetChoices(new[]
@@ -45,11 +48,15 @@ namespace VirtualVessel.UI.Screens
             });
             Choice.RegisterValueChangedCallback(evt => _quality.Choose(evt.newValue));
             Row = Ui.ControlRow(RenderingCardStrings.Quality, Choice, helpKey: RenderingCardStrings.QualityHelp);
-            card.Add(Row);
+            Row.AddToClassList(QualityClass);
+            Card.Add(Row);
 
             PanelLifetime.WhileAttached(this, _ => _quality.Chosen.Subscribe(_ => Show()));
             Show();
         }
+
+        /// <summary>The Card, which the quick settings retitle and number (setup.md 16.1).</summary>
+        public Card Card { get; }
 
         public SelectField Choice { get; }
 

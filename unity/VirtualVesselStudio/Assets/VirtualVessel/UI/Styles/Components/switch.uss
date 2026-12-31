@@ -5,6 +5,7 @@
 }
 
 .vv-switch__track {
+    flex-shrink: 0;
     width: 44px;
     height: 26px;
     border-width: 1px;

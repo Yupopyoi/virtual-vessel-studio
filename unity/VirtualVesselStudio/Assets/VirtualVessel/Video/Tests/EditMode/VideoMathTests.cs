@@ -5,6 +5,17 @@ namespace VirtualVessel.Video.Tests
 {
     public sealed class ScreenLayerMathTests
     {
+        [Test]
+        public void Split_GivesEachCameraItsSideOfTheAvatar()
+        {
+            Assert.That(ScreenLayerMath.Split(null), Is.EqualTo((ScreenLayerMath.Near, (float?)null)), "All of it behind the avatar.");
+            (float behindNear, float? frontFar) = ScreenLayerMath.Split(-0.0015f);
+            Assert.That(behindNear, Is.EqualTo(ScreenLayerMath.RootDistance - 0.0015f).Within(1e-6f));
+            Assert.That(frontFar, Is.EqualTo(behindNear), "Nothing is drawn twice or left out.");
+            Assert.That(ScreenLayerMath.Split(-1000f).FrontFar, Is.GreaterThan(ScreenLayerMath.Near), "The planes stay in order.");
+            Assert.That(ScreenLayerMath.Split(1000f).BehindNear, Is.LessThan(ScreenLayerMath.Far));
+        }
+
         private static Vector3 World(Vector3 local, float aspect)
         {
             (Vector3 position, Vector3 scale) = ScreenLayerMath.RootPlacement(aspect);

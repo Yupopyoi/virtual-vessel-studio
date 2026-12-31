@@ -855,6 +855,7 @@ namespace VirtualVessel.UI.Tests
             _root = _host.AddComponent<UiRoot>();
             _root.SetAssets(UnityEditor.AssetDatabase.LoadAssetAtPath<UiAssets>("Assets/VirtualVessel/UI/UiAssets.asset"));
             _root.Build(new UiRootContext(_directory, new StopwatchMonotonicClock(), new UtcSystemClock(), null, null, false, screens: services));
+            _root.Settings.SetVoiceLab(true);
             _root.Shell.Open("lab");
             yield return null;
         }

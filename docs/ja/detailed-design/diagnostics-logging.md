@@ -308,6 +308,7 @@ Logging Serviceは最初に起動するため、終了は最後になる。他Se
 ```text
 <Data Root>/Logs/
 ├─ session.lock
+├─ recording.lock                     録画中だけ（録画詳細設計8.3）
 ├─ Application/                       ビルドしたApplicationの実行
 │  ├─ 20261010-120000_3f2a9c1b_001.jsonl
 │  └─ 20261010-120000_3f2a9c1b_002.jsonl

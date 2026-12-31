@@ -65,7 +65,7 @@ namespace VirtualVessel.UI.Tests
             Assert.That(card.Row.DescriptionKey, Is.Null, "Light is what this run already uses.");
         }
 
-        private sealed class FakeQuality : IVideoQuality
+        internal sealed class FakeQuality : IVideoQuality
         {
             private readonly ObservableValue<string> _chosen = new ObservableValue<string>(VideoQuality.Auto);
 

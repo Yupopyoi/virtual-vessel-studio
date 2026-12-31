@@ -206,10 +206,6 @@
     width: 260px;
 }
 
-.vv-players__row > .vv-slider {
-    width: 200px;
-}
-
 .vv-players__time {
     color: var(--vv-color-text-2);
     min-width: 96px;

@@ -20,7 +20,9 @@ namespace VirtualVessel.Video.Recording
             Func<DateTime> localNow,
             string videosFolder,
             bool av1Available,
-            Func<RecordingAudio> audio = null)
+            Func<RecordingAudio> audio = null,
+            RecordingMarker marker = null,
+            Func<string, (LeftoverResult Result, TimeSpan Length)> finishLeftover = null)
         {
             OpenEncoder = openEncoder ?? throw new ArgumentNullException(nameof(openEncoder));
             ReadFrames = readFrames ?? throw new ArgumentNullException(nameof(readFrames));
@@ -29,6 +31,8 @@ namespace VirtualVessel.Video.Recording
             VideosFolder = videosFolder ?? throw new ArgumentNullException(nameof(videosFolder));
             Av1Available = av1Available;
             Audio = audio ?? (() => default);
+            Marker = marker;
+            FinishLeftover = finishLeftover ?? NativeEncoder.FinishLeftover;
         }
 
         /// <summary>Opens an encoder for the path; runs on a worker thread and throws <see cref="EncoderException"/>.</summary>
@@ -50,8 +54,14 @@ namespace VirtualVessel.Video.Recording
         /// <summary>The stream bus at the moment a recording starts; default when Audio is not running.</summary>
         public Func<RecordingAudio> Audio { get; }
 
+        /// <summary>Names the recording in progress for the next start; null keeps none, and nothing is finished after a crash.</summary>
+        public RecordingMarker Marker { get; }
+
+        /// <summary>Finishes the file a crash left; runs on a worker thread and throws <see cref="EncoderException"/> without the plugin.</summary>
+        public Func<string, (LeftoverResult Result, TimeSpan Length)> FinishLeftover { get; }
+
         /// <summary>The native encoder reading the stream video back from the GPU.</summary>
-        public static RecordingEnvironment Native(IReadOnlyObservable<Texture> video, IMonotonicClock clock, Func<RecordingAudio> audio = null)
+        public static RecordingEnvironment Native(IReadOnlyObservable<Texture> video, IMonotonicClock clock, Func<RecordingAudio> audio = null, RecordingMarker marker = null)
         {
             return new RecordingEnvironment(
                 NativeEncoder.Open,
@@ -60,7 +70,8 @@ namespace VirtualVessel.Video.Recording
                 () => DateTime.Now,
                 Environment.GetFolderPath(Environment.SpecialFolder.MyVideos),
                 NativeEncoder.HardwareAvailable(RecordingCodec.Av1),
-                audio);
+                audio,
+                marker);
         }
 
         /// <summary>The free space for the caller on the disk of <paramref name="folder"/>; works for network folders too.</summary>

@@ -59,10 +59,11 @@ namespace VirtualVessel.ProjectData.Config
         /// Parses a JSON object. Strings that look like dates stay strings; the default reader would
         /// turn them into dates and change their text.
         /// </summary>
-        internal static JObject ParseObject(string json)
+        internal static JObject ParseObject(string json, int? maxDepth = null)
         {
             using (var reader = new JsonTextReader(new StringReader(json)) { DateParseHandling = DateParseHandling.None, FloatParseHandling = FloatParseHandling.Double })
             {
+                reader.MaxDepth = maxDepth ?? reader.MaxDepth;
                 JObject root = JObject.Load(reader);
 
                 // JObject.Load stops after the object; reject trailing content as JObject.Parse does.

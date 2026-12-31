@@ -8,6 +8,7 @@ using VirtualVessel.ProjectData.Records;
 using VirtualVessel.UI.Controls;
 using VirtualVessel.UI.Localization;
 using VirtualVessel.UI.Voice;
+using VirtualVessel.UI.VoiceLab;
 using VirtualVessel.Voice;
 
 namespace VirtualVessel.UI.Screens
@@ -23,6 +24,7 @@ namespace VirtualVessel.UI.Screens
         public const string StateStopped = "setup.voice.state.stopped";
         public const string NoVoice = "setup.voice.no-voice";
         public const string NoVoiceBody = "setup.voice.no-voice.body";
+        public const string NoVoiceBodyLabOff = "setup.voice.no-voice.body-lab-off";
         public const string OpenLab = "setup.voice.open-lab";
         public const string NoGpu = "setup.voice.no-gpu";
         public const string NoGpuBody = "setup.voice.no-gpu.body";
@@ -87,7 +89,7 @@ namespace VirtualVessel.UI.Screens
             _noticeBody = new KeyedText(body, value => body.text = value);
             _notice.Add(body);
             _openLab = Ui.Button(VoiceCardStrings.OpenLab);
-            _openLab.clicked += () => GetFirstAncestorOfType<AppShell>()?.Open("lab");
+            _openLab.clicked += () => GetFirstAncestorOfType<AppShell>()?.Open(VoiceLabScreen.Id);
             _notice.Add(_openLab);
             card.Add(_notice);
 
@@ -290,7 +292,10 @@ namespace VirtualVessel.UI.Screens
             // Kept out of the stream, the microphone's silence is said first: it is what the stream gets.
             bool mutedStop = muting && (failed || state == VoiceConversionState.Unavailable);
             _notice.style.display = !gpu || !hasVoice || failed || mutedStop ? DisplayStyle.Flex : DisplayStyle.None;
-            _openLab.style.display = gpu && !hasVoice ? DisplayStyle.Flex : DisplayStyle.None;
+
+            // Turned off in the settings, it is said where to turn it on instead.
+            bool labOn = GetFirstAncestorOfType<AppShell>()?.IsOn(VoiceLabScreen.Id) ?? true;
+            _openLab.style.display = gpu && !hasVoice && labOn ? DisplayStyle.Flex : DisplayStyle.None;
             if (mutedStop)
             {
                 _noticeChip.Status = StatusKind.Error;
@@ -307,7 +312,7 @@ namespace VirtualVessel.UI.Screens
             {
                 _noticeChip.Status = StatusKind.Idle;
                 _noticeChip.TextKey = VoiceCardStrings.NoVoice;
-                _noticeBody.Key = VoiceCardStrings.NoVoiceBody;
+                _noticeBody.Key = labOn ? VoiceCardStrings.NoVoiceBody : VoiceCardStrings.NoVoiceBodyLabOff;
             }
             else if (failed)
             {

@@ -15,6 +15,7 @@ using VirtualVessel.UI.Localization;
 using VirtualVessel.UI.Screens;
 using VirtualVessel.UI.Settings;
 using VirtualVessel.UI.Theme;
+using VirtualVessel.UI.VoiceLab;
 using Object = UnityEngine.Object;
 
 namespace VirtualVessel.UI.Tests
@@ -282,11 +283,11 @@ namespace VirtualVessel.UI.Tests
             yield return null;
 
             AppShell shell = _root.Shell;
-            Assert.That(shell.Items.Select(item => item.TextKey), Is.EqualTo(new[] { ScreenStrings.Live, ScreenStrings.Setup, ScreenStrings.Lab, ScreenStrings.Diagnostics, GalleryStrings.Nav }));
+            Assert.That(shell.Items.Select(item => item.TextKey), Is.EqualTo(new[] { ScreenStrings.Live, ScreenStrings.StreamScreen, ScreenStrings.Setup, ScreenStrings.Lab, ScreenStrings.Diagnostics, GalleryStrings.Nav }));
             Assert.That(shell.Host.Current, Is.EqualTo("live"));
             Assert.That(shell.Version.text, Is.EqualTo("v0.1.0-test"));
-            Assert.That(shell.Items[3].style.display, Is.EqualTo((StyleEnum<DisplayStyle>)DisplayStyle.None));
-            Assert.That(shell.Items[4].style.display, Is.EqualTo((StyleEnum<DisplayStyle>)DisplayStyle.None), "The gallery is for Developer Mode too.");
+            Assert.That(shell.Items[4].style.display, Is.EqualTo((StyleEnum<DisplayStyle>)DisplayStyle.None));
+            Assert.That(shell.Items[5].style.display, Is.EqualTo((StyleEnum<DisplayStyle>)DisplayStyle.None), "The gallery is for Developer Mode too.");
             Assert.That(_detailed, Is.EqualTo(new[] { false }), "Detailed metrics follow Developer Mode from the start.");
         }
 
@@ -328,7 +329,7 @@ namespace VirtualVessel.UI.Tests
             Assert.That(current.Theme, Is.EqualTo(new ThemeSettings("mint", ThemeBackground.Light, reducedMotion: true)));
             Assert.That(current.Language, Is.EqualTo("en"));
             Assert.That(current.DeveloperMode, Is.True);
-            Assert.That(_root.Shell.Items[3].style.display, Is.EqualTo((StyleEnum<DisplayStyle>)DisplayStyle.Flex), "Diagnostics shows at once.");
+            Assert.That(_root.Shell.Items[4].style.display, Is.EqualTo((StyleEnum<DisplayStyle>)DisplayStyle.Flex), "Diagnostics shows at once.");
             Assert.That(_detailed.Last(), Is.True);
 
             _root.Settings.SetUiScale(1f);
@@ -380,14 +381,41 @@ namespace VirtualVessel.UI.Tests
         }
 
         [UnityTest]
+        public IEnumerator VoiceLab_ShowsOnlyWhenTurnedOn_AndSaysItIsInDevelopment()
+        {
+            WriteSettings("{ \"schemaVersion\": 1, \"lastScreen\": \"lab\" }");
+            Build();
+            yield return null;
+            Assert.That(_root.Shell.Host.Current, Is.EqualTo("live"), "Off for a file of an earlier version, so the last screen cannot open.");
+            Assert.That(_root.Shell.Items[3].style.display.value, Is.EqualTo(DisplayStyle.None));
+
+            _root.Shell.Open("setup");
+            yield return null;
+            var card = _root.Shell.Host.GetScreen("setup").Q<AppSettingsCard>();
+            Assert.That(card.VoiceLab.value, Is.False);
+            card.VoiceLab.value = true;
+            Assert.That(_root.Shell.Items[3].style.display.value, Is.EqualTo(DisplayStyle.Flex), "At once.");
+            Assert.That(_root.Shell.Host.Current, Is.EqualTo("setup"), "Without going there.");
+
+            _root.Shell.Open("lab");
+            yield return null;
+            var lab = (VoiceLabScreen)_root.Shell.Host.GetScreen("lab");
+            Assert.That(lab.Development.Q<StatusChip>().TextKey, Is.EqualTo(VoiceLabStrings.InDevelopment));
+            Assert.That(lab.Development.resolvedStyle.display, Is.EqualTo(DisplayStyle.Flex));
+
+            _root.Settings.SetVoiceLab(false);
+            Assert.That(_root.Shell.Host.Current, Is.EqualTo("live"), "Turned off while open.");
+        }
+
+        [UnityTest]
         public IEnumerator EveryScreen_HasTheSamePaddingFromTheNavigationAndTheTop()
         {
-            WriteSettings("{ \"schemaVersion\": 1, \"developerMode\": true }");
+            WriteSettings("{ \"schemaVersion\": 1, \"developerMode\": true, \"voiceLab\": true }");
             Build();
             yield return null;
 
             // Measured on the real styles, so a selector that silently stops matching fails here.
-            foreach (string id in new[] { "live", "setup", "lab", "diagnostics", "gallery" })
+            foreach (string id in new[] { "live", "stream-screen", "setup", "lab", "diagnostics", "gallery" })
             {
                 _root.Shell.Open(id);
                 yield return null;
@@ -403,12 +431,12 @@ namespace VirtualVessel.UI.Tests
         public IEnumerator AtTheSmallestWindow_NothingSpillsOutOfAnyScreen()
         {
             _metrics.Counter("Audio", "Underruns").Add(1);
-            WriteSettings("{ \"schemaVersion\": 1, \"developerMode\": true }");
+            WriteSettings("{ \"schemaVersion\": 1, \"developerMode\": true, \"voiceLab\": true }");
             Build();
             _root.Shell.style.width = 1024;
             yield return null;
 
-            foreach (string id in new[] { "live", "setup", "lab", "diagnostics", "gallery" })
+            foreach (string id in new[] { "live", "stream-screen", "setup", "lab", "diagnostics", "gallery" })
             {
                 _root.Shell.Open(id);
                 yield return null;

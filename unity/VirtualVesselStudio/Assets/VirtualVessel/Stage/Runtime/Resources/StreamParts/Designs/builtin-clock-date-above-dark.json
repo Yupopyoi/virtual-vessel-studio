@@ -1,0 +1,66 @@
+{
+  "schemaVersion": 1,
+  "kind": "clock",
+  "width": 300,
+  "height": 180,
+  "root": {
+    "type": "box",
+    "direction": "column",
+    "align": "center",
+    "justify": "center",
+    "gap": 0,
+    "paddingX": 20,
+    "paddingY": 10,
+    "background": "#14121CCC",
+    "radius": 18,
+    "children": [
+      {
+        "type": "box",
+        "align": "center",
+        "justify": "center",
+        "gap": 12,
+        "children": [
+          {
+            "type": "text",
+            "content": "{date} ({weekday})",
+            "size": 30,
+            "color": "#D9D5E6",
+            "colorRole": "text"
+          },
+          {
+            "type": "box",
+            "showWhen": "live",
+            "direction": "row",
+            "align": "center",
+            "justify": "center",
+            "paddingX": 12.0,
+            "paddingY": 2.88,
+            "background": "#D92D3A",
+            "radius": 8.399999999999999,
+            "children": [
+              {
+                "type": "text",
+                "content": "LIVE",
+                "size": 24,
+                "color": "#FFFFFF",
+                "bold": true,
+                "colorRole": "on-accent"
+              }
+            ],
+            "colorRole": "accent"
+          }
+        ],
+        "direction": "row"
+      },
+      {
+        "type": "text",
+        "content": "{time}",
+        "size": 76,
+        "color": "#FFFFFF",
+        "bold": true,
+        "colorRole": "text"
+      }
+    ],
+    "colorRole": "background"
+  }
+}

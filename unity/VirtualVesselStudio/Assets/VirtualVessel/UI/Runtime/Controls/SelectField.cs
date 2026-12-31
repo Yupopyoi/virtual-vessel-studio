@@ -74,6 +74,7 @@ namespace VirtualVessel.UI.Controls
         private readonly VisualElement _box;
         private readonly Label _current;
         private readonly VisualElement _sizer;
+        private float? _boxMinHeight;
         private readonly List<SelectChoice> _choices = new List<SelectChoice>();
         private VisualElement _menu;
         private ScrollView _list;
@@ -112,6 +113,12 @@ namespace VirtualVessel.UI.Controls
             _box.Add(chevron);
             Add(_box);
             FocusRing.Attach(_box);
+
+            // UI Toolkit keeps the box one line high when the field is narrower than its longest choice, so wrapped
+            // text ran out of it (measured 2026-12-29: the text 21px high for three lines at 150px, and the box kept
+            // its height even with the text's minimum set). Once the width is known, the height the text needs is
+            // measured and kept as the box's minimum.
+            _current.RegisterCallback<GeometryChangedEvent>(_ => FitCurrentHeight());
 
             _label = new KeyedText(this, value =>
             {
@@ -471,11 +478,42 @@ namespace VirtualVessel.UI.Controls
             }
         }
 
+        /// <summary>
+        /// The box's minimum height for text <paramref name="textHeight"/> high: the text and the box's padding and
+        /// borders, never below the style's own minimum. Pure.
+        /// </summary>
+        public static float FittedHeight(float textHeight, float padding, float styleMinimum)
+        {
+            return float.IsNaN(textHeight) ? styleMinimum : Mathf.Max(styleMinimum, textHeight + padding);
+        }
+
+        private void FitCurrentHeight()
+        {
+            float width = _current.contentRect.width;
+            if (float.IsNaN(width) || width <= 0f)
+            {
+                return;
+            }
+
+            IResolvedStyle box = _box.resolvedStyle;
+            _boxMinHeight ??= box.minHeight.value;
+            float textHeight = _current.MeasureTextSize(_current.text, width, MeasureMode.Exactly, 0f, MeasureMode.Undefined).y;
+            IResolvedStyle current = _current.resolvedStyle;
+            float padding = box.paddingTop + box.paddingBottom + box.borderTopWidth + box.borderBottomWidth
+                + current.paddingTop + current.paddingBottom + current.marginTop + current.marginBottom;
+            float fitted = FittedHeight(textHeight, padding, _boxMinHeight.Value);
+            if (Mathf.Abs(fitted - box.minHeight.value) >= 0.5f)
+            {
+                _box.style.minHeight = fitted;
+            }
+        }
+
         private void RefreshCurrent()
         {
             ILocalizer localizer = UiServices.Find(this)?.Localizer;
             int index = IndexOf(_choices, _value);
             _current.text = index < 0 ? string.Empty : _choices[index].Resolve(localizer);
+            FitCurrentHeight();
 
             // Rebuilt with the current texts, so the width follows the language too.
             _sizer.Clear();

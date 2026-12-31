@@ -25,6 +25,7 @@ namespace VirtualVessel.UI.Tests
             Assert.That(value.FontSet, Is.EqualTo("NotoSans"));
             Assert.That(value.UiScale, Is.EqualTo(UiPanelScale.Auto), "A new file follows the window (#35).");
             Assert.That(value.DeveloperMode, Is.False);
+            Assert.That(value.VoiceLab, Is.False, "Still being developed.");
             Assert.That(value.LastScreen, Is.EqualTo("live"));
         }
 
@@ -39,6 +40,7 @@ namespace VirtualVessel.UI.Tests
                 UiScale = 1.1,
                 ReducedMotion = "on",
                 DeveloperMode = true,
+                VoiceLab = true,
                 LastScreen = "setup",
             };
 
@@ -49,6 +51,7 @@ namespace VirtualVessel.UI.Tests
             Assert.That(value.Theme, Is.EqualTo(new ThemeSettings("mint", ThemeBackground.Light, reducedMotion: true)));
             Assert.That(value.UiScale, Is.EqualTo(1.1f), "1.1 written by hand matches the float step.");
             Assert.That(value.DeveloperMode, Is.True);
+            Assert.That(value.VoiceLab, Is.True);
             Assert.That(value.LastScreen, Is.EqualTo("setup"));
         }
 

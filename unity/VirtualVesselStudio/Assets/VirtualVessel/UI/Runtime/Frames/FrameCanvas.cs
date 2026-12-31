@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
 using UnityEngine;
@@ -50,6 +51,7 @@ namespace VirtualVessel.UI.Frames
         private const long WheelBurst = 400;
 
         private readonly VisualElement _stream;
+        private readonly VisualElement _outlines;
         private readonly VisualElement _videos;
         private readonly List<Image> _videoImages = new List<Image>();
         private bool _showVideos;
@@ -63,6 +65,7 @@ namespace VirtualVessel.UI.Frames
         private readonly FrameHistory _history = new FrameHistory();
         private MediaFrame _selected;
         private bool _cropMode;
+        private bool _editingLocked;
         private bool _spaceDown;
         private Gesture _gesture;
         private Burst _nudge;
@@ -111,6 +114,16 @@ namespace VirtualVessel.UI.Frames
             ghostClip.Add(_ghost);
             _stream.Add(ghostClip);
 
+            // The outlines end where the canvas does: a frame reaching past the stream, such as the avatar's, would draw
+            // over the rest of the screen and make it scroll further. The handles stay on the part inside.
+            var outlineClip = new VisualElement { pickingMode = PickingMode.Ignore };
+            Inset(outlineClip, -HandleRadius);
+            outlineClip.style.overflow = Overflow.Hidden;
+            _outlines = new VisualElement { pickingMode = PickingMode.Ignore };
+            Inset(_outlines, HandleRadius);
+            outlineClip.Add(_outlines);
+            _stream.Add(outlineClip);
+
             _guideX = Guide(vertical: true);
             _guideY = Guide(vertical: false);
             _readout = QuietText.Of(new Label { pickingMode = PickingMode.Ignore });
@@ -157,13 +170,8 @@ namespace VirtualVessel.UI.Frames
             });
             RegisterCallback<DetachFromPanelEvent>(_ =>
             {
-                EndGesture(-1, commit: true);
-                CommitBursts();
-                _menu?.Close();
+                EndEditing();
                 CursorService.Reset();
-
-                // The history lives only while the editor is open (9.3).
-                _history.Clear();
             });
         }
 
@@ -176,6 +184,31 @@ namespace VirtualVessel.UI.Frames
 
         /// <summary>Crop mode: handles cut the edges and dragging inside moves the window over the video (9.3).</summary>
         public bool CropMode => _cropMode;
+
+        /// <summary>
+        /// Takes no edits, on top of the lock each video has of its own, which stays as it is (UI foundation detailed
+        /// design 9.4). Nothing can be selected meanwhile; whether a video shows can still be changed.
+        /// </summary>
+        public bool EditingLocked
+        {
+            get => _editingLocked;
+            set
+            {
+                if (value == _editingLocked)
+                {
+                    return;
+                }
+
+                if (value)
+                {
+                    EndGesture(-1, commit: true);
+                    _menu?.Close();
+                    Select(null);
+                }
+
+                _editingLocked = value;
+            }
+        }
 
         public FrameHistory History => _history;
 
@@ -221,6 +254,13 @@ namespace VirtualVessel.UI.Frames
             EndGesture(-1, commit: true);
             CommitBursts();
             IFrameSource selected = Selected;
+            List<IFrameSource> next = sources.ToList();
+            if (_frames.Exists(frame => !next.Contains(frame.Source)))
+            {
+                // A step may be about the one that is gone.
+                _history.Clear();
+            }
+
             foreach (MediaFrame frame in _frames)
             {
                 frame.RemoveFromHierarchy();
@@ -230,7 +270,7 @@ namespace VirtualVessel.UI.Frames
             _videos.Clear();
             _videoImages.Clear();
             _selected = null;
-            foreach (IFrameSource source in sources)
+            foreach (IFrameSource source in next)
             {
                 var frame = new MediaFrame(source);
                 frame.ShownChanged += () =>
@@ -253,7 +293,7 @@ namespace VirtualVessel.UI.Frames
                     RefreshVideos();
                 };
                 _frames.Add(frame);
-                _stream.Insert(_stream.IndexOf(_guideX), frame);
+                _outlines.Add(frame);
                 var video = new Image { scaleMode = ScaleMode.StretchToFill, pickingMode = PickingMode.Ignore };
                 video.style.position = Position.Absolute;
                 _videoImages.Add(video);
@@ -266,12 +306,24 @@ namespace VirtualVessel.UI.Frames
             FramesChanged?.Invoke();
         }
 
+        /// <summary>
+        /// Finishes the edit under way and forgets the undo steps, when the screen with the editor is left: the history
+        /// lives only while the editor is open (9.3), and another screen may edit the same placements meanwhile.
+        /// </summary>
+        public void EndEditing()
+        {
+            EndGesture(-1, commit: true);
+            CommitBursts();
+            _menu?.Close();
+            _history.Clear();
+        }
+
         public void Select(IFrameSource source)
         {
             MediaFrame frame = source == null ? null : _frames.Find(f => f.Source == source);
-            if (frame != null && !frame.IsVisible)
+            if (frame != null && (!frame.IsVisible || _editingLocked))
             {
-                // A hidden video cannot be selected; asking for it changes nothing.
+                // A hidden video cannot be selected, nor any while all are locked; asking for it changes nothing.
                 return;
             }
 
@@ -293,8 +345,8 @@ namespace VirtualVessel.UI.Frames
             {
                 frame.Selected = true;
 
-                // Above the other outlines; the readout and guides stay on top.
-                frame.PlaceBehind(_guideX);
+                // Above the other outlines; the readout and guides are over all of them.
+                frame.BringToFront();
             }
 
             // A newly selected frame always starts in placement mode, so a click never lands in a mode
@@ -500,11 +552,12 @@ namespace VirtualVessel.UI.Frames
         {
             _hideReadout?.Pause();
             NormalizedRect placement = layout.Placement;
-            bool below = FrameCanvasMath.ReadoutBelow(placement);
+            NormalizedRect shown = FrameCanvasMath.OnScreen(placement);
+            bool below = FrameCanvasMath.ReadoutBelow(shown);
             _readout.text = crop ? FrameCanvasMath.CropReadout(layout, OutputSize) : FrameCanvasMath.Readout(placement, OutputSize);
             _readout.style.position = Position.Absolute;
-            _readout.style.left = Length.Percent((float)(placement.CenterX * 100));
-            _readout.style.top = Length.Percent((float)((below ? placement.Bottom : placement.Top) * 100));
+            _readout.style.left = Length.Percent((float)(shown.CenterX * 100));
+            _readout.style.top = Length.Percent((float)((below ? shown.Bottom : shown.Top) * 100));
             _readout.style.translate = new Translate(Length.Percent(-50), Length.Percent(below ? 0 : -100));
             _readout.EnableInClassList(ReadoutClass + "--below", below);
             _readout.style.display = DisplayStyle.Flex;

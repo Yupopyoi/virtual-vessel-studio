@@ -1,0 +1,50 @@
+{
+  "schemaVersion": 1,
+  "kind": "elapsed",
+  "width": 360,
+  "height": 90,
+  "root": {
+    "type": "box",
+    "direction": "row",
+    "align": "center",
+    "justify": "center",
+    "gap": 18,
+    "paddingX": 20,
+    "paddingY": 8,
+    "background": "#14121CCC",
+    "radius": 18,
+    "children": [
+      {
+        "type": "box",
+        "showWhen": "live",
+        "direction": "row",
+        "align": "center",
+        "justify": "center",
+        "paddingX": 13.0,
+        "paddingY": 3.12,
+        "background": "#D92D3A",
+        "radius": 9.1,
+        "children": [
+          {
+            "type": "text",
+            "content": "LIVE",
+            "size": 26,
+            "color": "#FFFFFF",
+            "bold": true,
+            "colorRole": "on-accent"
+          }
+        ],
+        "colorRole": "accent"
+      },
+      {
+        "type": "text",
+        "content": "{elapsed}",
+        "size": 46,
+        "color": "#FFFFFF",
+        "bold": true,
+        "colorRole": "text"
+      }
+    ],
+    "colorRole": "background"
+  }
+}

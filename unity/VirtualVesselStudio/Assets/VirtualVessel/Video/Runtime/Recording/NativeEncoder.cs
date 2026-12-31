@@ -76,8 +76,9 @@ namespace VirtualVessel.Video.Recording
     /// <summary>The encoder's counts (vv_encode_stats).</summary>
     public readonly struct EncoderStatus
     {
-        public EncoderStatus(long pushed, long written, long dropped, int lastError, bool hardware, long audioFrames = 0, double avOffsetMs = 0, long audioSilenceFrames = 0)
+        public EncoderStatus(long pushed, long written, long dropped, int lastError, bool hardware, long audioFrames = 0, double avOffsetMs = 0, long audioSilenceFrames = 0, bool fragmented = false)
         {
+            Fragmented = fragmented;
             AudioSilenceFrames = audioSilenceFrames;
             Pushed = pushed;
             Written = written;
@@ -96,6 +97,12 @@ namespace VirtualVessel.Video.Recording
 
         /// <summary>Silence written where the stream bus had a gap or fell more than a second behind.</summary>
         public long AudioSilenceFrames { get; }
+
+        /// <summary>
+        /// Whether the closed file could not be made an ordinary one and stays as it was written: it plays, and some
+        /// editors do not read it.
+        /// </summary>
+        public bool Fragmented { get; }
 
         public long Pushed { get; }
 
@@ -125,6 +132,22 @@ namespace VirtualVessel.Video.Recording
         EncoderStatus Close();
     }
 
+    /// <summary>What became of a file whose recording did not end by itself (recording detailed design 8.3).</summary>
+    public enum LeftoverResult
+    {
+        /// <summary>It is an ordinary file now, with what was recorded.</summary>
+        Finished,
+
+        /// <summary>It had been finished already; it was not changed.</summary>
+        AlreadyFinished,
+
+        /// <summary>The recording ended before anything that can be played was written.</summary>
+        Empty,
+
+        /// <summary>It could not be read or written; it was left as it is.</summary>
+        Failed,
+    }
+
     /// <summary>The encoder could not open (recording detailed design 12).</summary>
     public sealed class EncoderException : Exception
     {
@@ -142,8 +165,11 @@ namespace VirtualVessel.Video.Recording
     public sealed class NativeEncoder : IVideoEncoder
     {
         private const string Library = "VirtualVessel.Encode.Native";
-        private const int ApiVersion = 3;
+        private const int ApiVersion = 4;
         private const int Ok = 0;
+        private const int StaysFragmented = 2;
+        private const int NotFragmented = 3;
+        private const int EmptyFile = 4;
         private const int CodecH264 = 0;
         private const int CodecAv1 = 1;
 
@@ -158,21 +184,7 @@ namespace VirtualVessel.Video.Recording
         /// <exception cref="EncoderException">The plugin is missing or of another version, or the file or encoder cannot open.</exception>
         public static NativeEncoder Open(string path, EncoderFormat format)
         {
-            int version;
-            try
-            {
-                version = vv_encode_api_version();
-            }
-            catch (Exception exception) when (exception is DllNotFoundException || exception is EntryPointNotFoundException)
-            {
-                throw new EncoderException($"The encoder plugin {Library} is not installed; build it with tools/native/build-encode.ps1.", exception);
-            }
-
-            if (version != ApiVersion)
-            {
-                throw new EncoderException($"The encoder plugin has API version {version}; version {ApiVersion} is needed.");
-            }
-
+            CheckPlugin();
             var config = new Config
             {
                 Path = path,
@@ -192,6 +204,42 @@ namespace VirtualVessel.Video.Recording
             }
 
             return new NativeEncoder(handle);
+        }
+
+        /// <summary>
+        /// Makes an ordinary MP4, in place, of the file a crash or a power cut left, and tells how long it is. Reads the
+        /// file's index only: milliseconds, or about a second for several gigabytes. Not on the main thread.
+        /// </summary>
+        /// <exception cref="EncoderException">The plugin is missing or of another version.</exception>
+        public static (LeftoverResult Result, TimeSpan Length) FinishLeftover(string path)
+        {
+            CheckPlugin();
+            LeftoverResult result = vv_encode_finish_file(path, out long milliseconds) switch
+            {
+                Ok => LeftoverResult.Finished,
+                NotFragmented => LeftoverResult.AlreadyFinished,
+                EmptyFile => LeftoverResult.Empty,
+                _ => LeftoverResult.Failed,
+            };
+            return (result, TimeSpan.FromMilliseconds(milliseconds));
+        }
+
+        private static void CheckPlugin()
+        {
+            int version;
+            try
+            {
+                version = vv_encode_api_version();
+            }
+            catch (Exception exception) when (exception is DllNotFoundException || exception is EntryPointNotFoundException)
+            {
+                throw new EncoderException($"The encoder plugin {Library} is not installed; build it with tools/native/build-encode.ps1.", exception);
+            }
+
+            if (version != ApiVersion)
+            {
+                throw new EncoderException($"The encoder plugin has API version {version}; version {ApiVersion} is needed.");
+            }
         }
 
         /// <summary>Whether the system has a hardware encoder for <paramref name="codec"/>; false without the plugin.</summary>
@@ -241,7 +289,9 @@ namespace VirtualVessel.Video.Recording
             _handle = IntPtr.Zero;
 
             // The counts were read before the drain; a failure in it shows only in the result.
-            _last = result == Ok ? before : new EncoderStatus(before.Pushed, before.Written, before.Dropped, before.LastError != 0 ? before.LastError : result, before.Hardware, before.AudioFrames, before.AvOffsetMs, before.AudioSilenceFrames);
+            bool closed = result == Ok || result == StaysFragmented;
+            int error = closed || before.LastError != 0 ? before.LastError : result;
+            _last = new EncoderStatus(before.Pushed, before.Written, before.Dropped, error, before.Hardware, before.AudioFrames, before.AvOffsetMs, before.AudioSilenceFrames, result == StaysFragmented);
             return _last;
         }
 
@@ -294,5 +344,8 @@ namespace VirtualVessel.Video.Recording
 
         [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
         private static extern int vv_encode_close(IntPtr encoder);
+
+        [DllImport(Library, CallingConvention = CallingConvention.Cdecl, CharSet = CharSet.Unicode)]
+        private static extern int vv_encode_finish_file([MarshalAs(UnmanagedType.LPWStr)] string path, out long durationMs);
     }
 }

@@ -11,6 +11,7 @@
         "VirtualVessel.Diagnostics",
         "VirtualVessel.ProjectData",
         "VirtualVessel.Stage",
+        "VirtualVessel.Streaming",
         "VirtualVessel.Tracking",
         "VirtualVessel.UI",
         "VirtualVessel.Video",
