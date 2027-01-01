@@ -61,17 +61,28 @@ namespace VirtualVessel.ProjectData.Config
         /// </summary>
         internal static JObject ParseObject(string json, int? maxDepth = null)
         {
+            return ParseWhole(json, maxDepth, reader => JObject.Load(reader));
+        }
+
+        /// <summary>As <see cref="ParseObject"/>, for a JSON list.</summary>
+        internal static JArray ParseList(string json, int maxDepth)
+        {
+            return ParseWhole(json, maxDepth, reader => JArray.Load(reader));
+        }
+
+        private static T ParseWhole<T>(string json, int? maxDepth, Func<JsonReader, T> load)
+        {
             using (var reader = new JsonTextReader(new StringReader(json)) { DateParseHandling = DateParseHandling.None, FloatParseHandling = FloatParseHandling.Double })
             {
                 reader.MaxDepth = maxDepth ?? reader.MaxDepth;
-                JObject root = JObject.Load(reader);
+                T root = load(reader);
 
-                // JObject.Load stops after the object; reject trailing content as JObject.Parse does.
+                // Load stops after the value; reject trailing content as JObject.Parse does.
                 while (reader.Read())
                 {
                     if (reader.TokenType != JsonToken.Comment)
                     {
-                        throw new JsonReaderException("Unexpected content after the JSON object.");
+                        throw new JsonReaderException("Unexpected content after the JSON value.");
                     }
                 }
 

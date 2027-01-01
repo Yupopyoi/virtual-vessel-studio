@@ -55,6 +55,20 @@ namespace VirtualVessel.ProjectData.Config
         /// <exception cref="FormatException">The text is not a single JSON object, or is deeper.</exception>
         public static JsonValue Parse(string json, int maxDepth)
         {
+            return Read(json, "object", text => ConfigDocument.ParseObject(text, maxDepth));
+        }
+
+        /// <summary>Reads a JSON list from text, such as another service's reply.</summary>
+        /// <param name="json">The text.</param>
+        /// <param name="maxDepth">The most levels, as for <see cref="Parse"/>.</param>
+        /// <exception cref="FormatException">The text is not a single JSON list, or is deeper.</exception>
+        public static JsonValue ParseList(string json, int maxDepth)
+        {
+            return Read(json, "list", text => ConfigDocument.ParseList(text, maxDepth));
+        }
+
+        private static JsonValue Read(string json, string expected, Func<string, JToken> parse)
+        {
             if (json == null)
             {
                 throw new ArgumentNullException(nameof(json));
@@ -62,11 +76,11 @@ namespace VirtualVessel.ProjectData.Config
 
             try
             {
-                return new JsonValue(ConfigDocument.ParseObject(json, maxDepth));
+                return new JsonValue(parse(json));
             }
             catch (JsonException exception)
             {
-                throw new FormatException($"Not a valid JSON object: {exception.Message}", exception);
+                throw new FormatException($"Not a valid JSON {expected}: {exception.Message}", exception);
             }
         }
 
