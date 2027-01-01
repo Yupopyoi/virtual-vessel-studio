@@ -87,8 +87,16 @@ namespace VirtualVessel.Avatar
         /// <summary>The base's share of a finger's bend (<see cref="Arc"/>): its share in a fist.</summary>
         public const float ArcShare = MaxBaseBend / (MaxBaseBend + MaxMiddleBend);
 
-        /// <summary>How far a finger spreads either way at its base.</summary>
-        public const float MaxSpread = 15f;
+        /// <summary>
+        /// How far a finger spreads either way from its own metacarpal, so a misread finger does not lie across
+        /// the hand. In the user's recording "てのひら" (2027-01-01) a hand opened wide read 33° on the little
+        /// finger, and held closed 20° on the index finger.
+        /// </summary>
+        public const float MaxSpread = 35f;
+
+        /// <summary>How far the palm faces the camera, as its normal's share along the camera's axis, for the fingers' spread to be read in the image, and fully (<see cref="FacesCamera"/>).</summary>
+        public const float FacesCameraFrom = 0.55f;
+        public const float FacesCameraFully = 0.75f;
 
         /// <summary>
         /// How far across the palm, as a share of its width from the index finger's base toward the little
@@ -160,8 +168,10 @@ namespace VirtualVessel.Avatar
         /// person's left hand, whose thumb is on the other side. <paramref name="tuning"/> is the user's
         /// strength; null is the default. <paramref name="mirror"/> is whether the avatar mirrors the user.
         /// <paramref name="touching"/> is how far the two hands touch each other, 0 to 1 (<see cref="ThumbDirection"/>).
+        /// <paramref name="restFans"/> is where the model's own fingers point in its palm (<see cref="FingerRest.Fans"/>),
+        /// from which they are turned to where the person's point; zero is straight on from the palm.
         /// </summary>
-        public static bool TryMeasure(HandPose hand, bool left, FingerPose into, FingerTuning tuning = null, bool mirror = false, float touching = 0f)
+        public static bool TryMeasure(HandPose hand, bool left, FingerPose into, FingerTuning tuning = null, bool mirror = false, float touching = 0f, Vector4 restFans = default)
         {
             tuning ??= FingerTuning.Default;
             float baseGain = BaseGain * tuning.Bend;
@@ -189,6 +199,7 @@ namespace VirtualVessel.Avatar
                 return false;
             }
 
+            Vector4 fans = Fans(hand, back);
             (float Base, float Middle)? littleSeen = null;
             for (Finger finger = Finger.Index; finger <= Finger.Little; finger++)
             {
@@ -196,7 +207,7 @@ namespace VirtualVessel.Avatar
                 Vector3 knuckle = hand.Positions[first];
                 Vector3 proximal = hand.Positions[first + 1] - knuckle;
                 Vector3 middle = hand.Positions[first + 2] - hand.Positions[first + 1];
-                (float bend, float spread) = Base(knuckle - wrist, proximal, back, thumbward);
+                float bend = BaseBend(knuckle - wrist, proximal, back);
                 float middleRead = Vector3.Angle(proximal, middle);
                 if (finger == Finger.Little && touching > 0f)
                 {
@@ -210,7 +221,9 @@ namespace VirtualVessel.Avatar
                 Vector3 end = hand.Positions[first + 3] - hand.Positions[first + 2];
                 float endRead = ShownEnd(finger, Vector3.Angle(middle, end)) * tuning.Bend * Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(EndReadFrom, EndReadFully, middleBend));
                 into.SetBend(finger, 2, Mathf.Min(Mathf.Max(middleBend * EndShare, endRead), MaxEndBend));
-                into.SetSpread(finger, Mathf.Clamp(spread, -MaxSpread, MaxSpread));
+
+                // Fades as the finger bends: one pointing into the palm shows no side to spread to.
+                into.SetSpread(finger, (fans[(int)finger - 1] - restFans[(int)finger - 1]) * Mathf.Clamp01(Mathf.Cos(bend * Mathf.Deg2Rad)));
             }
 
             FollowSeenFingers(HiddenFingers(hand), into);
@@ -912,20 +925,70 @@ namespace VirtualVessel.Avatar
             return Mathf.InverseLerp(OffFingers, OnFingers, nearest / palm);
         }
 
-        /// <summary>
-        /// How far a finger's first bone (<paramref name="proximal"/>) bends from its metacarpal toward the
-        /// palm, and how far it spreads toward the thumb, in degrees. The spread fades as the finger bends, as
-        /// a finger pointing into the palm shows no side to spread to. Pure.
-        /// </summary>
-        public static (float Bend, float Spread) Base(Vector3 metacarpal, Vector3 proximal, Vector3 back, Vector3 thumbward)
+        /// <summary>How far a finger's first bone (<paramref name="proximal"/>) bends from its metacarpal toward the palm, in degrees. Pure.</summary>
+        public static float BaseBend(Vector3 metacarpal, Vector3 proximal, Vector3 back)
         {
             Vector3 along = metacarpal.normalized;
             Vector3 up = Vector3.ProjectOnPlane(back, along).normalized;
-            Vector3 side = Vector3.ProjectOnPlane(Vector3.ProjectOnPlane(thumbward, along), up).normalized;
-            float forward = Vector3.Dot(proximal, along);
-            float bend = Mathf.Atan2(-Vector3.Dot(proximal, up), forward) * Mathf.Rad2Deg;
-            float spread = Mathf.Atan2(Vector3.Dot(proximal, side), Mathf.Abs(forward)) * Mathf.Rad2Deg;
-            return (bend, spread * Mathf.Clamp01(Mathf.Cos(bend * Mathf.Deg2Rad)));
+            return Mathf.Atan2(-Vector3.Dot(proximal, up), Vector3.Dot(proximal, along)) * Mathf.Rad2Deg;
+        }
+
+        /// <summary>
+        /// How far <paramref name="finger"/> points toward the thumb from <paramref name="palm"/>, the line from
+        /// the wrist to the middle finger's knuckle, in degrees within the plane of <paramref name="normal"/>. One
+        /// line for all four fingers, so the angles between them are those seen; from each finger's own
+        /// metacarpal, which already fan out 40°, they say nothing without that fan, and a model's fingers rest
+        /// differently from its metacarpals. Pure.
+        /// </summary>
+        public static float Fan(Vector3 palm, Vector3 thumbward, Vector3 normal, Vector3 finger)
+        {
+            Vector3 along = Vector3.ProjectOnPlane(palm, normal).normalized;
+            Vector3 side = Vector3.ProjectOnPlane(Vector3.ProjectOnPlane(thumbward, normal), along).normalized;
+            return Mathf.Atan2(Vector3.Dot(finger, side), Mathf.Abs(Vector3.Dot(finger, along))) * Mathf.Rad2Deg;
+        }
+
+        /// <summary>
+        /// Where the person's four fingers point in the palm (<see cref="Fan"/>), index to little, each within
+        /// <see cref="MaxSpread"/> of its own metacarpal: as the camera sees them as far as the palm faces it,
+        /// as depth misreads turned the index finger of a flat hand 10–15° toward the little finger in the
+        /// user's recording "てのひら" (2027-01-01), and in the tracked positions otherwise. Pure.
+        /// </summary>
+        public static Vector4 Fans(HandPose hand, Vector3 back)
+        {
+            Vector2 palm = InImage(hand, (int)HandJoint.MiddleMcp) - InImage(hand, (int)HandJoint.Wrist);
+            float seen = palm.sqrMagnitude < 1e-8f ? 0f : FacesCamera(back);
+            Vector4 fans = Vector4.zero;
+            for (int finger = 0; finger < 4; finger++)
+            {
+                int first = (int)HandJoint.IndexMcp + (finger * 4);
+                float tracked = FanWithin(hand[HandJoint.Wrist], hand[HandJoint.IndexMcp], hand[HandJoint.MiddleMcp], hand[HandJoint.LittleMcp], back, hand.Positions[first], hand.Positions[first + 1]);
+                float image = seen <= 0f
+                    ? tracked
+                    : FanWithin(InImage(hand, (int)HandJoint.Wrist), InImage(hand, (int)HandJoint.IndexMcp), InImage(hand, (int)HandJoint.MiddleMcp), InImage(hand, (int)HandJoint.LittleMcp), Vector3.forward, InImage(hand, first), InImage(hand, first + 1));
+                fans[finger] = Mathf.Lerp(tracked, image, seen);
+            }
+
+            return fans;
+        }
+
+        /// <summary>How far the palm or the back of a hand, whose normal is <paramref name="back"/>, faces the camera, 0 to 1. Pure.</summary>
+        public static float FacesCamera(Vector3 back)
+        {
+            return Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(FacesCameraFrom, FacesCameraFully, Mathf.Abs(back.normalized.z)));
+        }
+
+        private static Vector2 InImage(HandPose hand, int joint)
+        {
+            return Vector2.Scale(hand.ImagePositions[joint], new Vector2(HandPose.ImageAspect, 1f));
+        }
+
+        // Where the finger from knuckle to next points in the palm, within MaxSpread of its metacarpal.
+        private static float FanWithin(Vector3 wrist, Vector3 index, Vector3 middle, Vector3 little, Vector3 normal, Vector3 knuckle, Vector3 next)
+        {
+            Vector3 palm = middle - wrist;
+            Vector3 thumbward = index - little;
+            float metacarpal = Fan(palm, thumbward, normal, knuckle - wrist);
+            return Mathf.Clamp(Fan(palm, thumbward, normal, next - knuckle), metacarpal - MaxSpread, metacarpal + MaxSpread);
         }
 
         /// <summary>
@@ -1077,11 +1140,12 @@ namespace VirtualVessel.Avatar
     {
         private readonly Vector3[] _directions;
 
-        private FingerRest(Vector3[] directions, Vector3 back, Vector3 thumbward)
+        private FingerRest(Vector3[] directions, Vector3 back, Vector3 thumbward, Vector4 fans)
         {
             _directions = directions;
             Back = back;
             Thumbward = thumbward;
+            Fans = fans;
         }
 
         /// <summary>Out of the back of the hand.</summary>
@@ -1089,6 +1153,9 @@ namespace VirtualVessel.Avatar
 
         /// <summary>Across the hand toward the thumb, at right angles to <see cref="Back"/>.</summary>
         public Vector3 Thumbward { get; }
+
+        /// <summary>Where the four fingers point in the palm, index to little, in degrees toward the thumb (<see cref="FingerRetargeting.Fan"/>).</summary>
+        public Vector4 Fans { get; }
 
         /// <summary>Where the bone of <paramref name="finger"/>'s <paramref name="joint"/>th joint points.</summary>
         public Vector3 Direction(Finger finger, int joint)
@@ -1137,7 +1204,13 @@ namespace VirtualVessel.Avatar
                 }
             }
 
-            return new FingerRest(directions, back, thumbward);
+            Vector4 fans = Vector4.zero;
+            for (int finger = 0; finger < 4; finger++)
+            {
+                fans[finger] = FingerRetargeting.Fan(along, thumbward, back, directions[(finger + 1) * FingerPose.JointCount]);
+            }
+
+            return new FingerRest(directions, back, thumbward, fans);
         }
 
         private static AvatarBone Bone(ArmSide side, Finger finger)

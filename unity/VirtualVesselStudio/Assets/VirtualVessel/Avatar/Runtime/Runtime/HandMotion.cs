@@ -32,8 +32,15 @@ namespace VirtualVessel.Avatar
         /// </summary>
         public const float MaxFingerDegreesPerSecond = 600f;
 
-        private readonly Side _left = new Side(ArmSide.Left);
-        private readonly Side _right = new Side(ArmSide.Right);
+        private readonly Side _left;
+        private readonly Side _right;
+
+        /// <param name="shape">The model measured at load; null for a typical hand.</param>
+        public HandMotion(AvatarBodyShape shape = null)
+        {
+            _left = new Side(ArmSide.Left, FingerRest.Of(shape, ArmSide.Left).Fans);
+            _right = new Side(ArmSide.Right, FingerRest.Of(shape, ArmSide.Right).Fans);
+        }
 
         /// <summary>The avatar's left palm in its root's space, fingers forward and the back of the hand up.</summary>
         public Quaternion LeftPalm => _left.Shown;
@@ -85,6 +92,7 @@ namespace VirtualVessel.Avatar
             private Quaternion _to = Quaternion.identity;
             private readonly ObservationClock _clock = new ObservationClock();
             private readonly ArmSide _side;
+            private readonly Vector4 _restFans;
             private readonly FingerPose _measured = new FingerPose();
             private readonly FingerPose _steadied = new FingerPose();
             private readonly FingerSmoothing.Tracks _fingerTracks = new FingerSmoothing.Tracks();
@@ -97,9 +105,10 @@ namespace VirtualVessel.Avatar
             private bool _hasForearm;
             private bool _seen;
 
-            public Side(ArmSide side)
+            public Side(ArmSide side, Vector4 restFans)
             {
                 _side = side;
+                _restFans = restFans;
                 Fingers.CopyFrom(FingerPose.Relaxed);
             }
 
@@ -122,7 +131,7 @@ namespace VirtualVessel.Avatar
                     _to = palm;
 
                     // The person's hand on the avatar's side is the other one in a mirror; its thumb is on its own side.
-                    if (!FingerRetargeting.TryMeasure(hand, _side.IsLeft != mirror, _measured, tuning, mirror, touching))
+                    if (!FingerRetargeting.TryMeasure(hand, _side.IsLeft != mirror, _measured, tuning, mirror, touching, _restFans))
                     {
                         _measured.CopyFrom(_toFingers);
                     }

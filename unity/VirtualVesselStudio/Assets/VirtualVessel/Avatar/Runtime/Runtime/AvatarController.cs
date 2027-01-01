@@ -26,7 +26,7 @@ namespace VirtualVessel.Avatar
         private readonly IdleMotion _idle;
         private readonly FaceMotion _face;
         private readonly BodyMotion _body;
-        private readonly HandMotion _hands = new HandMotion();
+        private readonly HandMotion _hands;
         private readonly ArmMotion _arms;
         private readonly Quaternion[] _fingerRotations = new Quaternion[FingerPose.FingerCount * FingerPose.JointCount];
 
@@ -43,6 +43,7 @@ namespace VirtualVessel.Avatar
             _idle = new IdleMotion(model.BodyShape);
             _face = new FaceMotion(mapping);
             _body = new BodyMotion(_rig.Has(AvatarBone.UpperChest));
+            _hands = new HandMotion(model.BodyShape);
             _arms = new ArmMotion(model.BodyShape, _body, _hands);
             Expressions = new ExpressionController(model.Expressions, model.FaceShapes);
         }
