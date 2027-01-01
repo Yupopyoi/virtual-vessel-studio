@@ -231,6 +231,9 @@ namespace VirtualVessel.Avatar
                 }
             }
 
+            // Last, so it shares out the bends shown, whichever finger they came from.
+            ShareBends(SeenBaseShare(hand.ImagePositions, HandPose.ImageAspect), touching * SideOn(thumbward), into);
+
             Vector3 thumbBase = hand[HandJoint.ThumbMcp] - hand[HandJoint.ThumbCmc];
             Vector3 thumbMiddle = hand[HandJoint.ThumbIp] - hand[HandJoint.ThumbMcp];
             Vector3 thumbEnd = hand[HandJoint.ThumbTip] - hand[HandJoint.ThumbIp];
@@ -242,6 +245,7 @@ namespace VirtualVessel.Avatar
             into.SetBend(Finger.Thumb, 2, Mathf.Max(Shown(Vector3.Angle(thumbMiddle, thumbEnd), ThumbOpenBend, thumbGain, MaxThumbEndBend), ThumbTuckEndBend * tuck, Mathf.Min(seenEnd * seenShare, MaxThumbEndBend)));
             into.SetSpread(Finger.Thumb, 0f);
             into.ThumbDirection = ThumbDirection(hand[HandJoint.ThumbTip] - hand[HandJoint.ThumbCmc], mirror, touching);
+            into.ThumbCurl = ThumbCurl(hand.ImagePositions, HandPose.ImageAspect, mirror) * (touching * (1f - tuck));
             into.ThumbAim = (1f - tuck) * 100f;
             return true;
         }
@@ -279,6 +283,70 @@ namespace VirtualVessel.Avatar
         {
             float total = baseBend + middleBend;
             return (total * ArcShare, total * (1f - ArcShare));
+        }
+
+        /// <summary>
+        /// The base joints' share of the four fingers' bends at the base and middle joints, as the camera sees
+        /// them (<paramref name="image"/>, shares of the image's width and height, <paramref name="aspect"/> its
+        /// width over its height); null when they bend less than <see cref="LeastSeenBend"/> each at the mean,
+        /// too little to tell. In the hearts of the user's recording "ハート２" (2027-01-01) the fingers
+        /// went on straight from the palm and bent 77–97° at the middle joint, which makes the heart's height,
+        /// and shared as in a fist (<see cref="Arc"/>) the avatar's bent 48° and 45°: the same in all, but the heart
+        /// was flat and its inside nearly closed. One share for the hand, as the fingers behind are guessed. Pure.
+        /// </summary>
+        public static float? SeenBaseShare(IReadOnlyList<Vector2> image, float aspect)
+        {
+            float atBase = 0f;
+            float atMiddle = 0f;
+            for (int first = (int)HandJoint.IndexMcp; first <= (int)HandJoint.LittleMcp; first += 4)
+            {
+                atBase += SeenTurn(image, aspect, (int)HandJoint.Wrist, first, first + 1);
+                atMiddle += SeenTurn(image, aspect, first, first + 1, first + 2);
+            }
+
+            // The middle joints bend only into the palm, so they tell which way that is in the image.
+            float bent = Mathf.Max(0f, atBase * Mathf.Sign(atMiddle));
+            float total = bent + Mathf.Abs(atMiddle);
+            return total < LeastSeenBend * 4f ? (float?)null : bent / total;
+        }
+
+        /// <summary>How far the fingers bend in the image at the base and middle joints together, in degrees at the mean, for their share to be read (<see cref="SeenBaseShare"/>).</summary>
+        public const float LeastSeenBend = 20f;
+
+        /// <summary>
+        /// How far a hand is seen from its side, 0 to 1, where the image shows its fingers' bends truly: the
+        /// line across its knuckles (<paramref name="across"/>) runs along the camera's axis, from
+        /// <see cref="SideOnFrom"/> to <see cref="SideOnFully"/> of it. In the user's hearts 0.81–0.99 of it did.
+        /// Pure.
+        /// </summary>
+        public static float SideOn(Vector3 across)
+        {
+            return Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(SideOnFrom, SideOnFully, Mathf.Abs(across.normalized.z)));
+        }
+
+        public const float SideOnFrom = 0.55f;
+        public const float SideOnFully = 0.75f;
+
+        /// <summary>
+        /// Shares each of the four fingers' bend at the base and middle joints in <paramref name="pose"/> anew, the
+        /// base's share <paramref name="baseShare"/>, as far as <paramref name="weight"/>; the total stays, and so
+        /// does the end joint. Null leaves them. Writes the caller's buffer.
+        /// </summary>
+        public static void ShareBends(float? baseShare, float weight, FingerPose pose)
+        {
+            if (!(baseShare is float share) || weight <= 0f)
+            {
+                return;
+            }
+
+            for (Finger finger = Finger.Index; finger <= Finger.Little; finger++)
+            {
+                float atBase = pose.Bend(finger, 0);
+                float total = atBase + pose.Bend(finger, 1);
+                float shared = Mathf.Lerp(atBase, Mathf.Max(total * share, total - MaxMiddleBend), weight);
+                pose.SetBend(finger, 0, shared);
+                pose.SetBend(finger, 1, total - shared);
+            }
         }
 
         /// <summary>
@@ -419,6 +487,35 @@ namespace VirtualVessel.Avatar
         }
 
         /// <summary>
+        /// Which way the thumb curls as the camera sees it, across and up in the avatar root's space: from where its
+        /// first bone points to where its last one does, at right angles to the whole thumb. Its length is how far
+        /// that can be told, none while the thumb is straight within <see cref="CurlFrom"/> and fully from
+        /// <see cref="CurlFully"/>. The joints bend across the model's palm otherwise, which depends on how the thumb
+        /// was turned to point: in the hearts of the user's recording "ハート_親指" (2026-12-31) the person's thumbs went
+        /// from 10° above level at the base to 45° below at the tip, and the avatar's from 25° below to 15° above,
+        /// so the heart had a flat bottom instead of a point. Used for touching hands, whose thumbs lie across the
+        /// view. Pure.
+        /// </summary>
+        public static Vector3 ThumbCurl(IReadOnlyList<Vector2> image, float aspect, bool mirror)
+        {
+            int cmc = (int)HandJoint.ThumbCmc;
+
+            // The image's x runs the way a mirroring avatar's root does, and its y runs down.
+            var scale = new Vector2(mirror ? aspect : -aspect, -1f);
+            Vector2 first = Vector2.Scale(image[cmc + 1] - image[cmc], scale).normalized;
+            Vector2 last = Vector2.Scale(image[cmc + 3] - image[cmc + 2], scale).normalized;
+            Vector2 whole = Vector2.Scale(image[cmc + 3] - image[cmc], scale).normalized;
+            Vector2 turn = last - first;
+            Vector2 across = turn - (whole * Vector2.Dot(turn, whole));
+            float share = Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(CurlFrom, CurlFully, Vector2.Angle(first, last)));
+            return across.sqrMagnitude < 1e-8f ? Vector3.zero : (Vector3)(across.normalized * share);
+        }
+
+        /// <summary>How far a thumb bends in the image, in degrees from its first bone to its last, before its curl counts, and from where it counts fully (<see cref="ThumbCurl"/>).</summary>
+        public const float CurlFrom = 10f;
+        public const float CurlFully = 25f;
+
+        /// <summary>
         /// How far the person's thumbs meet, 0 to 1: the hands touch each other (<see cref="HandPose.Touching"/>)
         /// and the thumbs' tips are within <see cref="ThumbsMeetPalms"/> of a palm of each other across and up,
         /// not from <see cref="ThumbsApartPalms"/>. In the hearts of the user's recordings the tracked thumb
@@ -448,7 +545,11 @@ namespace VirtualVessel.Avatar
         /// of a palm across and up, not from <see cref="TipsApartPalms"/>. In the hearts of the user's
         /// recordings the tracked index tips stayed 0.2–0.6 palms apart while the person's touched ("1215" and
         /// "1216", 2026-12-16). The two pairs are met together (<see cref="Tips"/>): they were as near as each
-        /// other, and meeting whichever was nearer switched between them 20–40 times in a recording. Pure.
+        /// other, and meeting whichever was nearer switched between them 20–40 times in a recording. In the camera's
+        /// image they meet within <see cref="ImageTipsMeetPalms"/>, not from <see cref="ImageTipsApartPalms"/>, and the
+        /// larger counts: in hearts beside the face the tracked tips were more than a palm apart while the image
+        /// had them 0.1 of one apart, so the avatar's fingers did not reach each other (recording "ハート２",
+        /// 2027-01-01). Pure.
         /// </summary>
         public static float TipsMeet(HandPose left, HandPose right)
         {
@@ -462,8 +563,29 @@ namespace VirtualVessel.Avatar
             float index = Across(left[HandJoint.IndexTip] - right[HandJoint.IndexTip]);
             float middle = Across(left[HandJoint.MiddleTip] - right[HandJoint.MiddleTip]);
             float palms = Mathf.Min(index, middle) / palm;
-            return touching * Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(TipsApartPalms, TipsMeetPalms, palms));
+            float tracked = Mathf.InverseLerp(TipsApartPalms, TipsMeetPalms, palms);
+            float seen = ImageTipsApart(left.ImagePositions, right.ImagePositions, HandPose.ImageAspect) is float image
+                ? Mathf.InverseLerp(ImageTipsApartPalms, ImageTipsMeetPalms, image)
+                : 0f;
+            return touching * Mathf.SmoothStep(0f, 1f, Mathf.Max(tracked, seen));
         }
+
+        /// <summary>
+        /// How far apart the nearer of the index and the middle fingertips are in the camera's image, in the hands'
+        /// palms there; null when the palms have no length there. Pure.
+        /// </summary>
+        private static float? ImageTipsApart(IReadOnlyList<Vector2> left, IReadOnlyList<Vector2> right, float aspect)
+        {
+            float Length(Vector2 a, Vector2 b) => Vector2.Scale(a - b, new Vector2(aspect, 1f)).magnitude;
+            float palm = (Length(left[(int)HandJoint.MiddleMcp], left[(int)HandJoint.Wrist]) + Length(right[(int)HandJoint.MiddleMcp], right[(int)HandJoint.Wrist])) * 0.5f;
+            return palm < 1e-6f
+                ? (float?)null
+                : Mathf.Min(Length(left[(int)HandJoint.IndexTip], right[(int)HandJoint.IndexTip]), Length(left[(int)HandJoint.MiddleTip], right[(int)HandJoint.MiddleTip])) / palm;
+        }
+
+        /// <summary>As <see cref="TipsMeetPalms"/> and <see cref="TipsApartPalms"/>, in the camera's image, which reads the tips' distance better.</summary>
+        public const float ImageTipsMeetPalms = 0.3f;
+        public const float ImageTipsApartPalms = 0.6f;
 
         /// <summary>
         /// The middle of the index and middle fingertips of <paramref name="side"/>'s hand (<see cref="Tip"/>),
@@ -489,9 +611,12 @@ namespace VirtualVessel.Avatar
         /// <summary>
         /// Where the person's thumb tip is from their index fingertip, across and up in the avatar root's
         /// space (reflected in a mirror), in palms (the wrist to the middle finger's base); null when
-        /// <paramref name="hand"/> is not usable. The depth is left out: it is the poorly seen part. Pure.
+        /// <paramref name="hand"/> is not usable. The depth is left out: it is the poorly seen part. As far as
+        /// <paramref name="seen"/> (0 to 1) it is read in the camera's image instead, in the palm's length there: in the
+        /// user's hearts the tips were 0.65–0.73 palms apart in the image and 0.46–0.51 in the tracked positions,
+        /// which closed the hearts (recording "ハート２", 2027-01-01). Pure.
         /// </summary>
-        public static Vector2? ThumbFromIndex(HandPose hand, bool mirror)
+        public static Vector2? ThumbFromIndex(HandPose hand, bool mirror, float seen = 0f)
         {
             if (hand == null || !hand.IsUsable)
             {
@@ -505,7 +630,13 @@ namespace VirtualVessel.Avatar
             }
 
             Vector3 apart = (hand[HandJoint.ThumbTip] - hand[HandJoint.IndexTip]) / palm;
-            return new Vector2(mirror ? -apart.x : apart.x, apart.y);
+            var tracked = new Vector2(mirror ? -apart.x : apart.x, apart.y);
+            var scale = new Vector2(mirror ? HandPose.ImageAspect : -HandPose.ImageAspect, -1f);
+            Vector2[] image = hand.ImagePositions;
+            float imagePalm = Vector2.Scale(image[(int)HandJoint.MiddleMcp] - image[(int)HandJoint.Wrist], scale).magnitude;
+            return seen <= 0f || imagePalm < 1e-6f
+                ? tracked
+                : Vector2.Lerp(tracked, Vector2.Scale(image[(int)HandJoint.ThumbTip] - image[(int)HandJoint.IndexTip], scale) / imagePalm, seen);
         }
 
         /// <summary>
@@ -524,37 +655,136 @@ namespace VirtualVessel.Avatar
         }
 
         /// <summary>
+        /// The place both thumbs' tips reach at once: thumbs from <paramref name="leftBase"/> and
+        /// <paramref name="rightBase"/>, <paramref name="leftLength"/> and <paramref name="rightLength"/> long, of all
+        /// the places where they can meet the one about as high as <paramref name="wanted"/>. Sent to a place at another
+        /// distance than their length, two thumbs ran past it and crossed, or fell short of it and stayed apart (the
+        /// user's report, 2027-01-01). Length left over at that height goes toward the viewer (+Z of the root), as far
+        /// as <see cref="ThumbsReachFront"/>: turned down instead, it drew the heart out long and pointed (the user's
+        /// report, 2027-01-01). Bases too far apart give the place between them that both are pointed at. Near the line
+        /// between the bases either side is about as near, and the side away from <paramref name="index"/>, the index
+        /// fingertips, is taken, as in a heart; from one side to the other the place passes over the line, so the
+        /// thumbs do not jump. Pure.
+        /// </summary>
+        public static Vector3 ThumbsReach(Vector3 leftBase, float leftLength, Vector3 rightBase, float rightLength, Vector3 wanted, Vector3 index)
+        {
+            Vector3 between = rightBase - leftBase;
+            float apart = between.magnitude;
+            if (apart < 1e-6f || leftLength <= 0f || rightLength <= 0f)
+            {
+                return wanted;
+            }
+
+            // Two spheres about the bases cut each other in a circle about the line between them.
+            Vector3 along = between / apart;
+            float at = Mathf.Clamp(((apart * apart) + (leftLength * leftLength) - (rightLength * rightLength)) / (2f * apart), -leftLength, leftLength);
+            float radius = Mathf.Sqrt((leftLength * leftLength) - (at * at));
+            Vector3 center = leftBase + (along * at);
+            float length = (leftLength + rightLength) * 0.5f;
+            Vector3 front = Vector3.ProjectOnPlane(Vector3.forward, along).normalized;
+            Vector3 down = Vector3.Cross(along, front);
+            float side = Vector3.Dot(Vector3.ProjectOnPlane(center - index, along).normalized, down) * length * ThumbsReachAway;
+            float height = Vector3.Dot(wanted - center, down);
+            float toSide = Mathf.Clamp((height + side) / (length * ThumbsReachClear), -1f, 1f);
+            float most = Mathf.Min(radius, length * ThumbsReachFront);
+            float least = Mathf.Sqrt((radius * radius) - (most * most));
+
+            // Turned about the line evenly with the height: at the height itself, the tips would dash to the front as
+            // the wanted place comes up from the lowest one.
+            float turned = Mathf.Lerp(Mathf.Atan2(least, most), Mathf.PI * 0.5f, Mathf.InverseLerp(least, radius, Mathf.Abs(height)));
+            float off = Mathf.Sign(toSide) * Mathf.SmoothStep(0f, 1f, Mathf.Abs(toSide)) * radius * Mathf.Sin(turned);
+            return center + (down * off) + (front * Mathf.Min(most, Mathf.Sqrt(Mathf.Max(0f, (radius * radius) - (off * off)))));
+        }
+
+        /// <summary>How far toward the viewer two thumbs meet from the line between their bases at most, in thumb lengths (<see cref="ThumbsReach"/>): thumbs turned about 25° from across.</summary>
+        public const float ThumbsReachFront = 0.4f;
+
+        /// <summary>How far past the line between the thumbs' bases toward the index fingertips, in thumb lengths, the wanted place is where <see cref="ThumbsReach"/> changes sides.</summary>
+        public const float ThumbsReachAway = 0.4f;
+
+        /// <summary>How far from there, in thumb lengths, it goes fully to its side.</summary>
+        public const float ThumbsReachClear = 0.25f;
+
+        /// <summary>
+        /// How much more to bend a finger's middle joint, in degrees, for its tip to move <paramref name="by"/>, when a
+        /// degree more moves it <paramref name="perDegree"/> (both along the same line): at most
+        /// <see cref="MostMeetBend"/> either way, and little where bending hardly moves the tip that way, so it never
+        /// swings. Pure.
+        /// </summary>
+        public static float MeetBend(float by, float perDegree, float palm)
+        {
+            float least = palm * LeastMeetMove;
+            float bend = by * perDegree / ((perDegree * perDegree) + (least * least));
+            return MostMeetBend * (float)System.Math.Tanh(bend / MostMeetBend);
+        }
+
+        /// <summary>The most a finger bends or straightens to meet the other hand's (<see cref="MeetBend"/>), in degrees.</summary>
+        public const float MostMeetBend = 8f;
+
+        /// <summary>
+        /// <paramref name="to"/>, but never further from <paramref name="from"/> than <paramref name="most"/>: a place
+        /// much nearer is kept, and further ones come ever closer to the limit, so nothing switches there. Pure.
+        /// </summary>
+        public static Vector3 Near(Vector3 from, Vector3 to, float most)
+        {
+            float far = Vector3.Distance(from, to);
+            return far < 1e-6f || most <= 0f ? from : from + ((to - from) * (most * (float)System.Math.Tanh(far / most) / far));
+        }
+
+        /// <summary>
+        /// The most a touching thumb's tip goes from where the person's is (<see cref="ThumbTarget"/>) to meet the
+        /// other, in palms (<see cref="Near"/>).
+        /// </summary>
+        public const float MostThumbMove = 0.6f;
+
+        /// <summary>
+        /// <paramref name="from"/> after <paramref name="elapsed"/> seconds of following <paramref name="to"/>, about
+        /// two thirds of the way in <paramref name="seconds"/>, and there once within <see cref="SettledBend"/>. Pure.
+        /// </summary>
+        public static float FollowedBend(float from, float to, float elapsed, float seconds)
+        {
+            float at = Mathf.Lerp(to, from, Mathf.Exp(-elapsed / seconds));
+            return Mathf.Abs(at - to) < SettledBend ? to : at;
+        }
+
+        /// <summary>Closer than this, in degrees, a followed bend is where it is going (<see cref="FollowedBend"/>).</summary>
+        public const float SettledBend = 0.01f;
+
+        /// <summary>Below about this much movement of the tip per degree, in palms, a bend is not used to meet (<see cref="MeetBend"/>).</summary>
+        public const float LeastMeetMove = 0.002f;
+
+        /// <summary>
         /// Where a thumb's tip goes, from the index fingertip at <paramref name="index"/> toward
-        /// <paramref name="apart"/> (where the person's is, scaled to the model): its end when a thumb from
-        /// <paramref name="thumbBase"/>, <paramref name="length"/> long, reaches it; otherwise along that line
-        /// as near to its end as the thumb reaches, or the end itself when the line passes out of reach. The model's index fingers are long for its thumbs, so
-        /// at the person's distance the thumb tips of the user's hearts fell 1–3 cm short (recording "1216",
-        /// 2026-12-17); along the line the thumb keeps the person's direction from the index fingertip. Pure.
+        /// <paramref name="apart"/> (where the person's is, scaled to the model): on that line, as far along as a
+        /// thumb from <paramref name="thumbBase"/>, <paramref name="length"/> long, ends, or passes nearest where the
+        /// line is out of reach, but at most <see cref="ThumbTargetShrink"/> nearer or <see cref="ThumbTargetStretch"/>
+        /// further, as shares of the person's distance. The model's index fingers are long for its thumbs, so at the person's distance the thumb tips
+        /// of the user's hearts fell 1–3 cm short (recording "1216", 2026-12-17). A thumb keeps its length, so sent to
+        /// a target nearer than its end it ran past: the thumbs of the user's hearts crossed below, and the
+        /// hearts had flat bottoms (recording "ハート２", 2027-01-01). Along the line the thumb keeps the person's
+        /// direction from the index fingertip, and nothing switches, so the thumb does not jump. Pure.
         /// </summary>
         public static Vector3 ThumbTarget(Vector3 thumbBase, float length, Vector3 index, Vector3 apart)
         {
             float far = apart.magnitude;
-            if (far < 1e-6f || length <= 0f || (index + apart - thumbBase).sqrMagnitude <= length * length)
+            if (far < 1e-6f || length <= 0f)
             {
                 return index + apart;
             }
 
-            // |index + s * along - thumbBase| = length, for s along the line from the index fingertip.
+            // |index + s * along - thumbBase| = length, for the further s along the line from the index fingertip.
             Vector3 along = apart / far;
             Vector3 from = index - thumbBase;
             float b = Vector3.Dot(from, along);
-            float disc = (b * b) - from.sqrMagnitude + (length * length);
-            if (disc < 0f)
-            {
-                return index + apart;
-            }
-
-            float root = Mathf.Sqrt(disc);
-            float near = -b - root;
-            float farther = -b + root;
-            float s = Mathf.Abs(near - far) < Mathf.Abs(farther - far) ? near : farther;
-            return s <= 0f ? index + apart : index + (along * s);
+            float s = Mathf.Sqrt(Mathf.Max(0f, (b * b) - from.sqrMagnitude + (length * length))) - b;
+            return index + (along * Mathf.Clamp(s, far * (1f - ThumbTargetShrink), far * (1f + ThumbTargetStretch)));
         }
+
+        /// <summary>How much further from the index fingertip than the person's a thumb's tip may go, as a share of the person's distance (<see cref="ThumbTarget"/>); a thumb pinching the index finger stays on it.</summary>
+        public const float ThumbTargetStretch = 0.4f;
+
+        /// <summary>How much nearer it may go: little, as a short thumb drawn up to where it reaches closed the heart of an avatar with small hands.</summary>
+        public const float ThumbTargetShrink = 0.1f;
 
         /// <summary>
         /// The two thumbs' directions turned toward each other by <paramref name="weight"/>: each from its
@@ -633,6 +863,13 @@ namespace VirtualVessel.Avatar
             return Vector2.Angle(Vector2.Scale(b - a, scale), Vector2.Scale(c - b, scale));
         }
 
+        // The turn in the image at joint `at`, in degrees, signed by its side (as SeenBend, which is its size).
+        private static float SeenTurn(IReadOnlyList<Vector2> image, float aspect, int from, int at, int to)
+        {
+            var scale = new Vector2(aspect, 1f);
+            return Vector2.SignedAngle(Vector2.Scale(image[at] - image[from], scale), Vector2.Scale(image[to] - image[at], scale));
+        }
+
         /// <summary>The bend shown for a bend read: past <paramref name="open"/>, scaled by <paramref name="gain"/>, from 0 to <paramref name="max"/>. Pure.</summary>
         public static float Shown(float read, float open, float gain, float max)
         {
@@ -705,7 +942,7 @@ namespace VirtualVessel.Avatar
                 {
                     // In the reference pose every bone's rotation is identity, so a joint's turn about an axis
                     // of the reference pose follows its parent's.
-                    chain *= Turn(rest, hand, pose, pose.ThumbDirection, finger, joint);
+                    chain *= Turn(rest, chain, pose, pose.ThumbDirection, finger, joint);
                     into[((int)finger * FingerPose.JointCount) + joint] = chain;
                 }
             }
@@ -779,7 +1016,7 @@ namespace VirtualVessel.Avatar
             Vector3 bone = Vector3.zero;
             for (int joint = 0; joint < FingerPose.JointCount; joint++)
             {
-                chain *= Turn(rest, hand, pose, thumbDirection, finger, joint);
+                chain *= Turn(rest, chain, pose, thumbDirection, finger, joint);
                 bone = joint < FingerPose.JointCount - 1
                     ? shape.Rest(Bone(side, finger, joint + 1)) - shape.Rest(Bone(side, finger, joint))
                     : bone * LastBoneShare;
@@ -793,8 +1030,9 @@ namespace VirtualVessel.Avatar
         public const float LastBoneShare = 0.8f;
 
         // One joint's turn in its parent's frame: the fingers bend into the palm, and the thumb across it,
-        // toward the little finger.
-        private static Quaternion Turn(in FingerRest rest, Quaternion hand, FingerPose pose, Vector3 thumbDirection, Finger finger, int joint)
+        // toward the little finger, or the way the person's curls. parent is the root-space rotation of the bone before,
+        // which is the hand for the first joint.
+        private static Quaternion Turn(in FingerRest rest, Quaternion parent, FingerPose pose, Vector3 thumbDirection, Finger finger, int joint)
         {
             Vector3 direction = rest.Direction(finger, joint);
             Vector3 toward = finger == Finger.Thumb ? -rest.Thumbward : -rest.Back;
@@ -802,8 +1040,16 @@ namespace VirtualVessel.Avatar
             if (joint == 0 && finger == Finger.Thumb && thumbDirection.sqrMagnitude > 1e-4f)
             {
                 // The turn is in the hand's frame, and the direction is in the root's.
-                Quaternion aim = Quaternion.FromToRotation(direction, Quaternion.Inverse(hand) * thumbDirection);
+                Quaternion aim = Quaternion.FromToRotation(direction, Quaternion.Inverse(parent) * thumbDirection);
                 turn = Quaternion.Slerp(Quaternion.identity, aim, pose.ThumbAim / 100f) * turn;
+            }
+
+            Vector3 curl = pose.ThumbCurl;
+            if (joint > 0 && finger == Finger.Thumb && curl.sqrMagnitude > 1e-6f)
+            {
+                // The joints bend another way instead of the base rolling, which would twist the skin around it.
+                Quaternion curled = Quaternion.AngleAxis(pose.Bend(finger, joint), Axis(direction, Quaternion.Inverse(parent) * curl));
+                turn = Quaternion.Slerp(turn, curled, curl.magnitude);
             }
 
             if (joint == 0 && finger != Finger.Thumb)

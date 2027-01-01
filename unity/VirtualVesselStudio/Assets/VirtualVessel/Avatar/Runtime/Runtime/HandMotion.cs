@@ -1,4 +1,3 @@
-using System;
 using UnityEngine;
 using VirtualVessel.Tracking;
 
@@ -20,10 +19,11 @@ namespace VirtualVessel.Avatar
     {
         /// <summary>
         /// The most a shown palm turns in a second. A palm read the other way round for long enough to be
-        /// accepted turns over a third of a second instead of flipping in a frame (the user's screen
-        /// recording, 2026-10-24).
+        /// accepted turns over a quarter of a second instead of flipping in a frame (the user's screen
+        /// recording, 2026-10-24). At 540° a second it held back the palm in nearly every one of the user's
+        /// recordings (2026-12-24).
         /// </summary>
-        public const float MaxDegreesPerSecond = 540f;
+        public const float MaxDegreesPerSecond = 720f;
 
         /// <summary>
         /// The most a shown finger angle changes in a second: 10° a frame at 60, a fist closing in about
@@ -87,7 +87,7 @@ namespace VirtualVessel.Avatar
             private readonly ArmSide _side;
             private readonly FingerPose _measured = new FingerPose();
             private readonly FingerPose _steadied = new FingerPose();
-            private readonly FingerPose _fingerSpeeds = new FingerPose();
+            private readonly FingerSmoothing.Tracks _fingerTracks = new FingerSmoothing.Tracks();
             private double _measuredAt;
             private readonly FingerPose _fromFingers = new FingerPose();
             private readonly FingerPose _toFingers = new FingerPose();
@@ -131,11 +131,11 @@ namespace VirtualVessel.Avatar
                     if (fresh)
                     {
                         _steadied.CopyFrom(_measured);
-                        Array.Clear(_fingerSpeeds.Values, 0, _fingerSpeeds.Values.Length);
+                        _fingerTracks.StartFrom(_measured);
                     }
                     else
                     {
-                        FingerSmoothing.Step(_steadied, _measured, (float)(hand.Timestamp - _measuredAt), _fingerSpeeds);
+                        FingerSmoothing.Step(_steadied, _measured, (float)(hand.Timestamp - _measuredAt), _fingerTracks);
                     }
 
                     _measuredAt = hand.Timestamp;

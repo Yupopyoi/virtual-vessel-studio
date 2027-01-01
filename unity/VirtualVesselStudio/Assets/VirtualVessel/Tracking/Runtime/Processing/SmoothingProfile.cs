@@ -30,6 +30,35 @@ namespace VirtualVessel.Tracking.Processing
         /// <summary>For rotations, in degrees.</summary>
         public OneEuroParameters Angle { get; }
 
+        /// <summary>
+        /// For the palm: <see cref="Angle"/>, but never steadier than <see cref="MinPalmCutoff"/> while still, its speed
+        /// smoothed at <see cref="PalmSpeedCutoff"/>, catching up when it lags behind (<see cref="RotationFilter"/>). A
+        /// wave turns the palm back and forth, so its signed speed cancels: on the user's recording of a wave
+        /// (2026-12-20, about 2.7 waves a second, the palm turning about 93° as seen from the front) the standard
+        /// level kept 38° of it and lagged 30° on average; catching up 0.5 Hz a degree from 15° to 60° kept 83°.
+        /// The palm still lagged its observations by about 0.14 s on the user's 10 recordings, and the user asked for
+        /// the hands to keep up (2026-12-24): catching up 1 Hz a degree from 8°, with the speed and the lag followed
+        /// at 3 Hz, the palm lagged 0.08 s, and moved about its 0.5 s mean by 1.44° where the person held it, against
+        /// 1.51° before (tracking detailed design 8.2).
+        /// </summary>
+        public OneEuroParameters Palm => new OneEuroParameters(Math.Max(Angle.MinCutoff, MinPalmCutoff), Angle.Beta, PalmSpeedCutoff, PalmCatchUp, PalmCatchUpFrom, PalmCatchUpMost);
+
+        /// <summary>Hz per degree of lag, and the lags in degrees it counts from and up to (<see cref="Palm"/>).</summary>
+        public const float PalmCatchUp = 1f;
+
+        public const float PalmCatchUpFrom = 8f;
+
+        public const float PalmCatchUpMost = 60f;
+
+        /// <summary>
+        /// Hz. The palm's cutoff while still: a palm held a little turned comes to it within a few seconds instead
+        /// of staying up to <see cref="PalmCatchUpFrom"/> away.
+        /// </summary>
+        public const float MinPalmCutoff = 0.2f;
+
+        /// <summary>Hz. How quickly the palm's speed and lag estimates follow it, so the catch-up starts within a tenth of a second.</summary>
+        public const float PalmSpeedCutoff = 3f;
+
         /// <summary>For positions, in meters.</summary>
         public OneEuroParameters Position { get; }
 
@@ -59,9 +88,12 @@ namespace VirtualVessel.Tracking.Processing
 
         /// <summary>
         /// Hz. On the same recording the tucked thumb was seen in 121 of 128 observations at 2 Hz (87 at 0.5,
-        /// 108 at 1), 0.07 s late, while a finger's angle changed a median of 0.30° per observation (0.17°).
+        /// 108 at 1), 0.07 s late. At 2 Hz the fingers still lagged their observations by about 0.14 s on the
+        /// user's 10 recordings, and the user asked for the hands to keep up (2026-12-24): at 12 Hz the joints
+        /// are smoothed only lightly (the fingers lagged 0.04 s less), and the avatar steadies their angles where they
+        /// hold still instead (avatar detailed design 7.5).
         /// </summary>
-        public const float MinHandCutoff = 2f;
+        public const float MinHandCutoff = 12f;
 
         /// <summary>For face values and gaze, 0 to 1.</summary>
         public OneEuroParameters Face { get; }

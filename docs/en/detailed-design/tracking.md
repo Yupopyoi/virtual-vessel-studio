@@ -344,11 +344,13 @@ Common to each part:
 |---|---|
 | Observed, confidence at or above the threshold (default 0.5) | `Tracked` |
 | Observed, below the threshold | `LowConfidence` |
-| No observation for more than 0.2 s | `Lost` (the last value is kept) |
+| No observation arrives for longer than the wait after the last one | `Lost` (the last value is kept) |
 | Turned off by the user | `Disabled` |
 
 - How values return when lost (holding, easing back to the rest pose) is decided by Avatar (Avatar detailed design 8.4). Tracking passes "since when it has been lost".
 - So that the status does not flicker on every brief loss (1–2 frames), it moves to `Lost` by time and back to `Tracked` after two consecutive observations.
+- The wait is 2.5 times the interval at which observations arrive, kept between 0.2 s and 0.5 s. The interval is a moving average of the arrival times; a gap longer than 0.5 s (such as while no one was in view) is not counted. At 30 observations a second the wait stays 0.2 s. On a PC with slow inference, at about 10 a second, it is about 0.27 s, so a part becomes `Lost` after two observations in a row do not arrive.
+- The time is counted from when the observation arrived, not from when its image was taken. Counted from the image, the inference's delay alone (150 ms on average on a laptop with an integrated GPU) passed 0.2 s, and every part went between lost and found each time an observation arrived (the user's report, 2026-12-28). "Since when it has been lost" is still passed as the image's time.
 
 ---
 
@@ -371,7 +373,9 @@ The causes of jitter are separated and each is suppressed with a low-lag method.
 - Chooses the strength of a low-pass filter each time from how fast the value changes: two parameters, the minimum cutoff (`MinCutoff`) and how much speed relaxes it (`Beta`). It uses the time of the image frame, not the processing time.
 - Positions are filtered per axis and expression values per value. Rotations use the same idea with spherical interpolation, the speed being the angular velocity as a vector (`RotationFilter`), so shakes in opposite directions cancel.
 - The joints of the body, and those of each hand, are smoothed together (`LinkedPositionFilter`): every joint moves the same share of the way each observation, with the cutoff of the fastest seen joint, so a straight arm stays straight while it moves. Joints not seen (`BodyPose.IsSeen`, 8.4) do not set the cutoff. The beta is half that of positions (`SmoothingProfile.Joints`).
-- Each hand's joints are never smoothed steadier than 2 Hz while still (`SmoothingProfile.Hands`, `MinHandCutoff`), so a hand's shape follows at every level. Only the fingers' angles come from these positions; the palm and the arms have their own filters.
+- Each hand's joints are never smoothed steadier than 12 Hz while still (`SmoothingProfile.Hands`, `MinHandCutoff`), so a hand's shape follows at every level; they are smoothed only lightly, and the avatar steadies the fingers' angles where they hold still (Avatar detailed design 7.5). Only the fingers' angles (and whether the hands touch) come from these positions; the palm and the arms have their own filters.
+- The palm's rotation is never smoothed steadier than 0.2 Hz while still (`MinPalmCutoff`), so a palm held a little turned comes to it, and its speed and lag are followed at 3 Hz (`PalmSpeedCutoff`). It also raises its cutoff while its value keeps lagging behind the observations (`SmoothingProfile.Palm`, `RotationFilter.CatchUpCutoff`): of the lag, smoothed as the speed is, the part past 8° counts up to 60°, at 1 Hz a degree. A waving hand turns the palm back and forth, so its signed speed cancels, and the speed alone smoothed the wave away. On the user's recording of a wave (2026-12-20, about 2.7 waves a second, the palm turning about 93° as seen from the front) the standard level kept only 38° of it and lagged 30° on average; catching up 0.5 Hz a degree from 15° kept 83°. A palm read the other way round (8.3) counts as 60°. The head's rotation is unchanged.
+- The hands' values are set for keeping up (2026-12-24, at the user's request that the hands match the person with as little lag as possible and nothing unnatural). Replayed at the standard level on the user's 10 recordings, an observation took about 85 ms from the camera to arrive, and the shown hands lagged it by another 137 ms (palm and fingers alike); now by 81 ms (palm) and 78 ms (fingers), of which about 44 ms is the move toward each observation (Avatar detailed design 7.3). Where the person held a hand still, the shown palm moved about its 0.5 s mean by 1.44° (1.51° before) and the fingers by 0.97° (1.30°); frame to frame the palm shook 0.15° (0.14°) and the fingers 0.14° (0.09°). Guessing ahead of the observations cut about 15 ms more but shook the hands more, so it is not used (Avatar decision record 7.3).
 - Parameters are per part. The user chooses one of ten levels of "movement speed" (1: steadiest, 10: fastest; chapter 10, UI `setup.md` chapter 4). Each level changes the parameters from the standard set toward the smooth set by the same ratio per level. The smooth set falls at level 9 and the standard set at 11, so all levels are on the steadier side. The default is 5, about 300 ms of lag on the user's recordings: steadiness matters more than lag (the user's decision). Face values are never slower than the smooth set, so blinks and the mouth keep up.
 
 | Level | Still jitter (synthetic motion) | Lag (synthetic) |
@@ -422,7 +426,7 @@ For when depth errors make the arms point unsteadily, 2D uses only the movement 
 
 - `TrackingOptions.BodyDepth`: `Tracked` (3D, the default) or `Flat` (2D), on the tracking Card (UI `setup.md` chapter 4), saved as `bodyDepth` (0: 3D, 1: 2D).
 - In 2D, after the corrections (8.4) and before smoothing, every body joint is put at the hips' depth (0 in person space) (`BodyFlattening`), except the elbows, 10 cm in front (`ArmsForwardMeters`), and the wrists 5 cm further (`ForearmForwardMeters`). The arms then always pass in front of the body, and a forearm swung from up to down bends forward on the way, as in 3D. The torso's lean and twist, and arms reaching forward or back, are gone.
-- In 2D, Avatar also turns the arms only forward when keeping them out of the torso (avatar detailed design 7.6).
+- In 2D, Avatar also turns the arms only forward when keeping them out of the torso (avatar detailed design 7.6). It places the hands near the body as in 3D, without telling folded arms or hands on the hips, and holds hands together as far in front as hands together are held (avatar detailed design 7.10).
 - Like the corrections, it works on a copy, and recordings keep what was observed. A switch glides through the smoothing.
 - The face and the hands are not changed.
 - An arm pointing at the camera looks short from the front, and its direction is easily set by jitter; in 2D this cannot be helped.
@@ -623,7 +627,7 @@ Pure functions computed in EditMode (`TrackingMetrics`).
 
 | Kind | Target |
 |---|---|
-| EditMode | `OneEuroFilter`, `RotationFilter`: jitter decreases on a constant value, time to catch up with a step input, changing time intervals, rotations across ±180° |
+| EditMode | `OneEuroFilter`, `RotationFilter`: jitter decreases on a constant value, time to catch up with a step input, changing time intervals, rotations across ±180°, the palm's catch-up keeping a wave without more shake, the range of lag counted, the palm's floor at every level, a palm turning and stopping followed within 0.1 s |
 | EditMode | `MediaPipeConversion`: the coordinate system (conversion to person space, left/right, up/down, toward the camera), point mapping, left/right assignment independent of handedness. Checked with synthetic data of known poses |
 | EditMode | Depth estimation (8.4): depth from apparent length and bone length, sign hysteresis, re-choosing by joint limits |
 | EditMode | `TrackingStateMachine`, outlier removal, `FrameSlot` (including hand-off across threads) |

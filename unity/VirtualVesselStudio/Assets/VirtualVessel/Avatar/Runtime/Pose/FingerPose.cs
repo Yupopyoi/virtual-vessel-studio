@@ -32,11 +32,12 @@ namespace VirtualVessel.Avatar
         /// <summary>How many of <see cref="Values"/> are the fingers' angles, in degrees: the bends and spreads first.</summary>
         public const int AngleCount = FingerCount * Stride;
 
-        // After the fingers: where the thumb points, x, y, z, then how far it follows that.
+        // After the fingers: where the thumb points and which way it curls, x, y, z each, then how far it follows the first.
         private const int ThumbAt = AngleCount;
+        private const int CurlAt = ThumbAt + 3;
 
         /// <summary>Where in <see cref="Values"/> <see cref="ThumbAim"/> is, the last.</summary>
-        public const int AimAt = ThumbAt + 3;
+        public const int AimAt = CurlAt + 3;
 
         public float[] Values { get; } = new float[AimAt + 1];
 
@@ -49,6 +50,21 @@ namespace VirtualVessel.Avatar
                 Values[ThumbAt] = value.x;
                 Values[ThumbAt + 1] = value.y;
                 Values[ThumbAt + 2] = value.z;
+            }
+        }
+
+        /// <summary>
+        /// Which way the thumb's middle and end joints bend, in the avatar root's space, its length how far they follow
+        /// that, 0 to 1; zero bends them across the palm, as the model's own thumb does.
+        /// </summary>
+        public Vector3 ThumbCurl
+        {
+            get => new Vector3(Values[CurlAt], Values[CurlAt + 1], Values[CurlAt + 2]);
+            set
+            {
+                Values[CurlAt] = value.x;
+                Values[CurlAt + 1] = value.y;
+                Values[CurlAt + 2] = value.z;
             }
         }
 
