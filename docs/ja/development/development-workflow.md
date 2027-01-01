@@ -214,6 +214,8 @@ Rootの`CLAUDE.md`には主に以下を置く。
 
 ## 6.1 基本方針
 
+Branchの運用はGit Flowに従う（利用者の決定、2027-01-01）。一般的な形と違うのは、`release/` Branchを作らず、`develop`から`main`へ直接Releaseする点である。
+
 2本の長期Branchを持つ（利用者の決定、2026-10-18。それまでは`main`だけだった）。
 
 | Branch | 役割 |

@@ -212,6 +212,8 @@ This ensures that the rules Claude Code must always follow are reliably loaded, 
 
 ## 6.1 Basic Policy
 
+Branches follow Git Flow (the user's decision, 2027-01-01). One thing differs from the usual form: there are no `release/` branches, and a release goes from `develop` to `main` directly.
+
 There are two long-lived branches (the user's decision, 2026-10-18; until then there was only `main`).
 
 | Branch | Role |
