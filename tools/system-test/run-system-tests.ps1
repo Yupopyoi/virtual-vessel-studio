@@ -7,12 +7,12 @@ Runs the whole application in the Unity Editor on separate data, without the PC'
 or speakers, and streaming only to this PC (system integration test document, docs/<lang>/testing/).
 Needs ffmpeg and ffprobe on the PATH. Writes build/system-test/record.md: the result of each item of the
 document that a test covers, ready to be copied into it. An item that several tests cover is OK only when
-all of them pass.
+all of them pass, and an item of the long run only when it lasted the 240 minutes the document asks for.
 
 The tests run on a mirrored copy of the working tree, so the Unity Editor can stay open.
 
 .PARAMETER SoakMinutes
-How long the long run (PF) lasts; 2 minutes by default. The document asks for 240.
+How long the long run (PF) lasts; 2 minutes by default.
 
 .PARAMETER Filter
 Runs only tests whose full name matches; all system tests by default.
@@ -31,6 +31,7 @@ param(
 )
 
 $ErrorActionPreference = 'Stop'
+$fullSoakMinutes = 240
 $repository = (Resolve-Path (Join-Path $PSScriptRoot '..\..')).Path
 $output = Join-Path $repository 'build\system-test'
 New-Item -ItemType Directory -Force $output | Out-Null
@@ -66,6 +67,7 @@ foreach ($item in $covered | Group-Object Item | Sort-Object Name)
 {
     $states = @($item.Group.Result | Sort-Object -Unique)
     $result = if ($states -contains 'Failed') { 'NG' } elseif ($states.Count -eq 1 -and $states[0] -eq 'Passed') { 'OK' } else { 'not run' }
+    if ($result -eq 'OK' -and $item.Name -like 'PF-*' -and $SoakMinutes -lt $fullSoakMinutes) { $result = "short run only ($SoakMinutes min)" }
     $lines += "| $($item.Name) | $result | $(($item.Group.Test | Sort-Object) -join ', ') |"
 }
 

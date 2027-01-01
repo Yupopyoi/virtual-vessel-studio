@@ -89,7 +89,7 @@ Remove-Variable key
 
 どちらも、一時フォルダーの別のデータでアプリを動かす。3.2のデータ、登録したストリームキー、カメラ、マイク、スピーカーは使わない。配信は、このPCの中のffmpegに送る。
 
-`run-system-tests.ps1`は、アプリ全体をUnity Editorの中で起動し、画面のボタンを押して（ファイルを選ぶ画面など一部は機能を直接呼んで）、できたファイルの中身を調べる。結果は`build/system-test/record.md`に、項目ごとに出る。長時間の動作は、`-SoakMinutes 240 -Filter VirtualVessel.Application.SystemTests.LongRunTests`で4時間にする（指定しないと2分）。
+`run-system-tests.ps1`は、アプリ全体をUnity Editorの中で起動し、画面のボタンを押して（ファイルを選ぶ画面など一部は機能を直接呼んで）、できたファイルの中身を調べる。結果は`build/system-test/record.md`に、項目ごとに出る。長時間の動作は、`-SoakMinutes 240 -Filter VirtualVessel.Application.SystemTests.LongRunTests`で4時間にする（指定しないと2分で、PFの項目はOKにならない）。
 
 - 人の確認がいらない項目（14）：IN-01、IN-03、IN-05、QS-06、AV-05、AV-06、AV-07、SC-05、SC-08、RS-04、RS-07、RS-09、AP-06、AP-09。自動の結果を「結果」に写し、備考に「自動」とCommitを書く。
 - 一部だけを自動で行う項目（23）：自動の試験が通ったうえで、次の表の残りを人が確かめてから「結果」を書く。

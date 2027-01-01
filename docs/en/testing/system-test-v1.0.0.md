@@ -89,7 +89,7 @@ Automated tests do all or part of 37 items. Run them first, and start the tests 
 
 Both run the application on separate data in a temporary folder. They do not use the data in 3.2, your stream keys, the camera, the microphone, or the speakers. Streams go to ffmpeg on this PC.
 
-`run-system-tests.ps1` starts the whole application in the Unity Editor, presses the buttons on its screens (some steps, such as choosing a file, call the function directly), and looks into the files it makes. The result of each item goes to `build/system-test/record.md`. For a 4-hour long run, add `-SoakMinutes 240 -Filter VirtualVessel.Application.SystemTests.LongRunTests` (2 minutes without it).
+`run-system-tests.ps1` starts the whole application in the Unity Editor, presses the buttons on its screens (some steps, such as choosing a file, call the function directly), and looks into the files it makes. The result of each item goes to `build/system-test/record.md`. For a 4-hour long run, add `-SoakMinutes 240 -Filter VirtualVessel.Application.SystemTests.LongRunTests` (2 minutes without it, which does not count as OK for the PF items).
 
 - Items that need no check by hand (14): IN-01, IN-03, IN-05, QS-06, AV-05, AV-06, AV-07, SC-05, SC-08, RS-04, RS-07, RS-09, AP-06, AP-09. Copy the automated result to "Result", and write "automated" and the commit in the notes.
 - Items automated in part (23): once the automated test passes, check the rest in this table by hand, then write the result.
