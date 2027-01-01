@@ -40,11 +40,18 @@ namespace
         return std::string((std::istreambuf_iterator<char>(file)), std::istreambuf_iterator<char>());
     }
 
+    // Beside the built tests and not in the shared temporary folder, as programs are run from it. Japanese and a space
+    // in the path, as users have them.
+    fs::path WorkFolder()
+    {
+        return fs::path(g_fake_app).parent_path() / (L"vv updater テスト " + std::to_wstring(GetCurrentProcessId()));
+    }
+
     // An application folder with version 1 installed and version 2 in .update/next. Version 2 drops old.txt and adds new.txt.
     struct Folder
     {
         explicit Folder(const char* name, const char* new_behavior = "starts")
-            : app(fs::temp_directory_path() / (L"vv-updater-テスト-" + std::to_wstring(GetCurrentProcessId())) / name), work(app / kWorkFolder), next(work / kNextFolder)
+            : app(WorkFolder() / name), work(app / kWorkFolder), next(work / kNextFolder)
         {
             fs::remove_all(app);
             fs::create_directories(app);
@@ -282,7 +289,7 @@ int wmain(int count, wchar_t** arguments)
     AnApplicationThatDoesNotCloseIsNotTouched();
     TheProgramUpdatesAndWritesItsLog();
     std::error_code error;
-    fs::remove_all(fs::temp_directory_path() / (L"vv-updater-テスト-" + std::to_wstring(GetCurrentProcessId())), error);
+    fs::remove_all(WorkFolder(), error);
     std::printf(g_failures == 0 ? "All updater tests passed.\n" : "%d checks failed.\n", g_failures);
     return g_failures == 0 ? 0 : 1;
 }
