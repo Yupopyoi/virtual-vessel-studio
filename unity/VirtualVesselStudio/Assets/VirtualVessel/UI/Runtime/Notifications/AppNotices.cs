@@ -269,7 +269,8 @@ namespace VirtualVessel.UI.Notifications
         }
 
         // A version found by itself is told about once, with a button. What the update before this start came to is told
-        // at the first look, as the user saw the application close for it.
+        // at the first look, as the user saw the application close for it. All of it shows at any notice level (the
+        // user's decision, 2027-01-01): a version left out would be one never installed.
         private void LookAtUpdates(bool first)
         {
             IAppUpdates updates = _services.Updates;
@@ -280,7 +281,7 @@ namespace VirtualVessel.UI.Notifications
 
             if (first)
             {
-                Show(AppNoticeRules.Updated(updates.Last, updates.Current.ToString()));
+                Show(AppNoticeRules.Updated(updates.Last, updates.Current.ToString()), always: true);
             }
 
             AppUpdateStatus status = updates.Status;
@@ -299,7 +300,7 @@ namespace VirtualVessel.UI.Notifications
             _update = status;
             if (status.State == AppUpdateState.Downloading || status.State == AppUpdateState.Waiting || status.State == AppUpdateState.Restarting)
             {
-                _updateProgress ??= _notices.BeginProgress(NoticeText.Of(AppNoticeRules.Updating));
+                _updateProgress ??= _notices.BeginProgress(NoticeText.Of(AppNoticeRules.Updating), always: true);
                 _updateProgress.Report(
                     status.State == AppUpdateState.Downloading ? status.Fraction : (float?)null,
                     new NoticeText(AppUpdateView.StateKeyOf(status, updates.IsLive), AppUpdateView.ArgsOf(status, updates.Current)));
@@ -314,7 +315,7 @@ namespace VirtualVessel.UI.Notifications
             else if (news && _openUpdate != null)
             {
                 var title = new NoticeText(AppNoticeRules.UpdateAvailable, ("version", status.Release.Version.ToString()));
-                _notices.Show(NoticeKind.Info, title, null, new NoticeAction(AppNoticeRules.UpdateSee, _openUpdate));
+                _notices.Show(NoticeKind.Info, title, null, new NoticeAction(AppNoticeRules.UpdateSee, _openUpdate), always: true);
             }
         }
 
@@ -330,11 +331,11 @@ namespace VirtualVessel.UI.Notifications
             }
         }
 
-        private void Show(NoticeSpec? spec)
+        private void Show(NoticeSpec? spec, bool always = false)
         {
             if (spec.HasValue)
             {
-                _notices.Show(spec.Value.Kind, spec.Value.Title, spec.Value.Body);
+                _notices.Show(spec.Value.Kind, spec.Value.Title, spec.Value.Body, always: always);
             }
         }
     }

@@ -68,6 +68,28 @@ namespace VirtualVessel.UI.Tests
         }
 
         [UnityTest]
+        public IEnumerator AProblem_StaysInsideItsChip_AndApartFromTheButtons([Values("ja", "en")] string language)
+        {
+            yield return Build();
+            _root.Settings.SetLanguage(language);
+            AppUpdateCard card = Card();
+            card.style.width = 480;
+            foreach (AppUpdateProblem problem in Enum.GetValues(typeof(AppUpdateProblem)).Cast<AppUpdateProblem>().Where(problem => problem != AppUpdateProblem.None))
+            {
+                _updates.Status = new AppUpdateStatus(AppUpdateState.Failed, FakeUpdates.Release, problem: problem);
+                card.Show();
+                yield return null;
+                yield return null;
+                Label text = card.Problem.Q<Label>(className: "vv-chip__label");
+                float needed = text.MeasureTextSize(text.text, text.contentRect.width, VisualElement.MeasureMode.AtMost, 0, VisualElement.MeasureMode.Undefined).y;
+                Assert.That(text.worldBound.xMax, Is.LessThanOrEqualTo(card.Problem.worldBound.xMax + 0.5f), problem.ToString());
+                Assert.That(text.contentRect.height, Is.GreaterThanOrEqualTo(needed - 0.5f), problem.ToString());
+                Assert.That(card.Problem.worldBound.Overlaps(card.SkipButton.worldBound), Is.False, problem.ToString());
+                Assert.That(card.Problem.worldBound.xMax, Is.LessThanOrEqualTo(card.worldBound.xMax + 0.5f), problem.ToString());
+            }
+        }
+
+        [UnityTest]
         public IEnumerator Skipping_LeavesTheUpdateOnOffer()
         {
             _updates.Status = new AppUpdateStatus(AppUpdateState.Available, FakeUpdates.Release);
@@ -158,6 +180,25 @@ namespace VirtualVessel.UI.Tests
             _updates.IsLive = false;
             _root.AppNotices.Look();
             Assert.That(_root.Notifications.Visible.Single().Title.text, Does.Contain("1.1.0"));
+        }
+
+        [UnityTest]
+        public IEnumerator TheNoticesOfUpdates_ShowAtAnyLevel()
+        {
+            _updates.Last = LastUpdate.Updated;
+            yield return Build();
+            _root.Settings.SetNoticeLevel(NoticeLevel.ErrorsOnly);
+            yield return null;
+            _root.AppNotices.Look();
+            Assert.That(_root.Notifications.Visible.Single().Kind, Is.EqualTo(NoticeKind.Success), "Updated.");
+
+            _updates.Status = new AppUpdateStatus(AppUpdateState.Available, FakeUpdates.Release, told: false);
+            _root.AppNotices.Look();
+            Assert.That(_root.Notifications.Visible.Count(notice => notice.ActionButton != null), Is.EqualTo(1), "A new version.");
+
+            _updates.Status = new AppUpdateStatus(AppUpdateState.Downloading, FakeUpdates.Release, 0.5f);
+            _root.AppNotices.Look();
+            Assert.That(_root.Notifications.Visible.Count(notice => notice.Meter != null), Is.EqualTo(1), "The progress.");
         }
 
         [UnityTest]

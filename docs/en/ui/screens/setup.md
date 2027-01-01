@@ -1028,11 +1028,11 @@ New strings:
 
 ## 21. The app updates Card
 
-On the app page, below the app settings Card (system design 15.43, detailed design `app-update.md`). The texts for during a stream or a recording (`setup.update.state.live`, `notice.update.live`, `notice.update.live.body`) are drafts waiting for the user's proofreading.
+On the app page, below the app settings Card (system design 15.43, detailed design `app-update.md`).
 
 | Row | Parts | Content |
 |---|---|---|
-| Version | The state in a sentence (Text 2), a Chip (Error) only after a failure, a Button | The current version and how far the update is, in one sentence. The Button shows the one thing that can be done now: "Check now" (Secondary), "Update" (Primary) when there is a new version, "Cancel" while downloading or waiting. Disabled while checking and just before the restart. During a stream or a recording "Update" is disabled too, and the state says why |
+| Version | The state in a sentence (Text 2), a Chip (Error, wrapping a long text) only after a failure, a Button | The current version and how far the update is, in one sentence. The Button shows the one thing that can be done now: "Check now" (Secondary), "Update" (Primary) when there is a new version, "Cancel" while downloading or waiting. Disabled while checking and just before the restart. During a stream or a recording "Update" is disabled too, and the state says why |
 | (same row) | Button (Secondary) "Skip this version" (tooltip) | Only when there is a new version and it was not skipped yet. It only stops the notice at startup; the update stays possible from this Card |
 | Look for new versions automatically | Switch (Help Hint) | On at first |
 
@@ -1059,11 +1059,11 @@ On the app page, below the app settings Card (system design 15.43, detailed desi
 | `setup.update.state.downloading` | {version} をダウンロードしています（{percent}%） | Downloading {version} ({percent}%) |
 | `setup.update.state.waiting` | {version} の準備ができました。配信・録画・声の作成が終わると、自動で更新します。 | {version} is ready. The app updates once streaming, recording, and making a voice have ended. |
 | `setup.update.state.restarting` | {version} に更新するため、アプリを開き直します | The app reopens to update to {version} |
-| `setup.update.problem.connection` | GitHubに接続できませんでした。回線を確認して、もう一度お試しください。 | GitHub could not be reached. Check the connection and try again. |
-| `setup.update.problem.not-trusted` | ダウンロードした内容が正規のものであると確認できなかったため、処理を中止しました。時間をおいて、もう一度お試しください。 | The download could not be confirmed as genuine, so the update was stopped. Try again later. |
-| `setup.update.problem.folder` | アプリのフォルダーに書き込めませんでした。ダウンロードページから手動で更新してください。 | The app's folder could not be written to. Update by hand from the download page. |
-| `setup.update.problem.disk-space` | 空き容量が不足しています。アプリのあるドライブの空きを増やして、もう一度お試しください。 | There is not enough free space. Free some on the app's drive and try again. |
-| `setup.update.problem.unexpected` | 更新中に問題が起きました。もう一度お試しください。 | Something went wrong during the update. Try again. |
+| `setup.update.problem.connection` | GitHubに接続できませんでした。回線を確認してください。 | GitHub could not be reached. Check the connection. |
+| `setup.update.problem.not-trusted` | 正規の版と確認できなかったため、中止しました。 | Stopped: the download is not confirmed as genuine. |
+| `setup.update.problem.folder` | フォルダーに書き込めません。手動で更新してください。 | The app's folder is read-only. Update by hand. |
+| `setup.update.problem.disk-space` | 空き容量が不足しています。 | Not enough free space. |
+| `setup.update.problem.unexpected` | 更新できませんでした。もう一度お試しください。 | The update failed. Try again. |
 | `setup.update.confirm` | 新しい版に更新しますか？ | Update to the new version? |
 | `setup.update.confirm.body` | {current} から {version} に更新します。ダウンロードが終わると、アプリが自動で閉じて、新しい版が開きます。設定やアバターはそのまま残ります。 | This updates {current} to {version}. After the download, the app closes by itself and the new version opens. Your settings and avatars stay as they are. |
 | `setup.update.confirm.page.body` | {version} が公開されています。自動では更新できないため、ダウンロードページから手動で更新してください。 | {version} is available. This copy cannot update itself, so update by hand from the download page. |

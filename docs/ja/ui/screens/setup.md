@@ -1028,11 +1028,11 @@ BGMのCardの一覧と「ファイルを追加…」の下に、区切りの線�
 
 ## 21. アプリの更新のCard
 
-アプリのページの、アプリの設定のCardの下に置く（方式設計15.43、詳細設計`app-update.md`）。配信・録画中の文（`setup.update.state.live`、`notice.update.live`、`notice.update.live.body`）は下書きで、利用者の校正を待っている。
+アプリのページの、アプリの設定のCardの下に置く（方式設計15.43、詳細設計`app-update.md`）。
 
 | 行 | 部品 | 内容 |
 |---|---|---|
-| バージョン | 今の状態の文（Text 2）、失敗したときだけChip（Error）、Button | 今の版と、更新がどこまで進んだかを1文で出す。Buttonは、今できること1つだけを示す：「確認する」（Secondary）、新しい版があるとき「更新する」（Primary）、ダウンロード中と待っている間は「キャンセル」。確認中と再起動の直前は無効。配信・録画中は「更新する」も無効にし、理由を状態の文で示す |
+| バージョン | 今の状態の文（Text 2）、失敗したときだけChip（Error。長い文は折り返す）、Button | 今の版と、更新がどこまで進んだかを1文で出す。Buttonは、今できること1つだけを示す：「確認する」（Secondary）、新しい版があるとき「更新する」（Primary）、ダウンロード中と待っている間は「キャンセル」。確認中と再起動の直前は無効。配信・録画中は「更新する」も無効にし、理由を状態の文で示す |
 | （同じ行） | Button（Secondary）「この版は知らせない」（ツールチップ） | 新しい版があり、まだ選んでいないときだけ出す。起動時のお知らせを止めるだけで、更新はこのCardからできる |
 | 新しい版を自動で確認する | Switch（Help Hint） | 最初はオン |
 
@@ -1059,11 +1059,11 @@ BGMのCardの一覧と「ファイルを追加…」の下に、区切りの線�
 | `setup.update.state.downloading` | {version} をダウンロードしています（{percent}%） | Downloading {version} ({percent}%) |
 | `setup.update.state.waiting` | {version} の準備ができました。配信・録画・声の作成が終わると、自動で更新します。 | {version} is ready. The app updates once streaming, recording, and making a voice have ended. |
 | `setup.update.state.restarting` | {version} に更新するため、アプリを開き直します | The app reopens to update to {version} |
-| `setup.update.problem.connection` | GitHubに接続できませんでした。回線を確認して、もう一度お試しください。 | GitHub could not be reached. Check the connection and try again. |
-| `setup.update.problem.not-trusted` | ダウンロードした内容が正規のものであると確認できなかったため、処理を中止しました。時間をおいて、もう一度お試しください。 | The download could not be confirmed as genuine, so the update was stopped. Try again later. |
-| `setup.update.problem.folder` | アプリのフォルダーに書き込めませんでした。ダウンロードページから手動で更新してください。 | The app's folder could not be written to. Update by hand from the download page. |
-| `setup.update.problem.disk-space` | 空き容量が不足しています。アプリのあるドライブの空きを増やして、もう一度お試しください。 | There is not enough free space. Free some on the app's drive and try again. |
-| `setup.update.problem.unexpected` | 更新中に問題が起きました。もう一度お試しください。 | Something went wrong during the update. Try again. |
+| `setup.update.problem.connection` | GitHubに接続できませんでした。回線を確認してください。 | GitHub could not be reached. Check the connection. |
+| `setup.update.problem.not-trusted` | 正規の版と確認できなかったため、中止しました。 | Stopped: the download is not confirmed as genuine. |
+| `setup.update.problem.folder` | フォルダーに書き込めません。手動で更新してください。 | The app's folder is read-only. Update by hand. |
+| `setup.update.problem.disk-space` | 空き容量が不足しています。 | Not enough free space. |
+| `setup.update.problem.unexpected` | 更新できませんでした。もう一度お試しください。 | The update failed. Try again. |
 | `setup.update.confirm` | 新しい版に更新しますか？ | Update to the new version? |
 | `setup.update.confirm.body` | {current} から {version} に更新します。ダウンロードが終わると、アプリが自動で閉じて、新しい版が開きます。設定やアバターはそのまま残ります。 | This updates {current} to {version}. After the download, the app closes by itself and the new version opens. Your settings and avatars stay as they are. |
 | `setup.update.confirm.page.body` | {version} が公開されています。自動では更新できないため、ダウンロードページから手動で更新してください。 | {version} is available. This copy cannot update itself, so update by hand from the download page. |

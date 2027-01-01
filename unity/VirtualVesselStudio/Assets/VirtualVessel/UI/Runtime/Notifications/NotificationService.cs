@@ -14,10 +14,12 @@ namespace VirtualVessel.UI.Notifications
         void Show(NoticeKind kind, string titleKey, string bodyKey = null);
 
         /// <param name="action">A button for what the user can do about it; the notice then stays until it is answered or closed.</param>
-        void Show(NoticeKind kind, NoticeText title, NoticeText body, NoticeAction action = null);
+        /// <param name="always">Shows it at any level the user chose, as for the application's updates (7.8.1).</param>
+        void Show(NoticeKind kind, NoticeText title, NoticeText body, NoticeAction action = null, bool always = false);
 
         /// <summary>Follows long work with a notice that shows a bar until the work ends (7.8.3).</summary>
-        NoticeProgress BeginProgress(NoticeText title, NoticeText detail = null);
+        /// <param name="always">As for <c>Show</c>.</param>
+        NoticeProgress BeginProgress(NoticeText title, NoticeText detail = null, bool always = false);
     }
 
     /// <summary>
@@ -80,21 +82,21 @@ namespace VirtualVessel.UI.Notifications
             Show(kind, NoticeText.Of(titleKey), NoticeText.Of(bodyKey));
         }
 
-        public void Show(NoticeKind kind, NoticeText title, NoticeText body, NoticeAction action = null)
+        public void Show(NoticeKind kind, NoticeText title, NoticeText body, NoticeAction action = null, bool always = false)
         {
-            if (NotificationPolicy.Shows(kind, _options.Level))
+            if (always || NotificationPolicy.Shows(kind, _options.Level))
             {
                 Enqueue(new NoticeRequest(kind, title, body, _sequence++, null, action));
             }
         }
 
-        public NoticeProgress BeginProgress(NoticeText title, NoticeText detail = null)
+        public NoticeProgress BeginProgress(NoticeText title, NoticeText detail = null, bool always = false)
         {
             var progress = new NoticeProgress(EndProgress);
             progress.Report(null, detail);
 
             // Progress is information: hidden below the "All" level, while its result may still show.
-            if (NotificationPolicy.Shows(NoticeKind.Info, _options.Level))
+            if (always || NotificationPolicy.Shows(NoticeKind.Info, _options.Level))
             {
                 Enqueue(new NoticeRequest(NoticeKind.Info, title, null, _sequence++, progress));
             }

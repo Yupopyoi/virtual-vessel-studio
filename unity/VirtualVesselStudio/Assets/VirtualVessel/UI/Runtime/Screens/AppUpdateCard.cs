@@ -187,7 +187,7 @@ namespace VirtualVessel.UI.Screens
 
         private static void TellLive(INotificationService notices)
         {
-            notices?.Show(NoticeKind.Info, AppUpdateStrings.Live, AppUpdateStrings.LiveBody);
+            notices?.Show(NoticeKind.Info, NoticeText.Of(AppUpdateStrings.Live), NoticeText.Of(AppUpdateStrings.LiveBody), always: true);
         }
 
         private static VisualElement Highlights(IReadOnlyList<string> items)
@@ -220,6 +220,8 @@ namespace VirtualVessel.UI.Screens
     {
         public const string ButtonsClass = "vv-app-update__buttons";
 
+        public const string ProblemClass = "vv-app-update__problem";
+
         private const long IntervalMs = 250;
 
         private readonly IAppUpdates _updates;
@@ -237,6 +239,7 @@ namespace VirtualVessel.UI.Screens
             _state = new KeyedText(StateLabel, value => StateLabel.text = value);
             version.TextArea.Add(StateLabel);
             Problem = Ui.Chip(StatusKind.Error, null);
+            Problem.AddToClassList(ProblemClass);
             version.TextArea.Add(Problem);
 
             var buttons = new VisualElement();

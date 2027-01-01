@@ -117,13 +117,13 @@ namespace VirtualVessel.UI.Tests
                 Show(kind, NoticeText.Of(titleKey), NoticeText.Of(bodyKey));
             }
 
-            public void Show(NoticeKind kind, NoticeText title, NoticeText body, NoticeAction action = null)
+            public void Show(NoticeKind kind, NoticeText title, NoticeText body, NoticeAction action = null, bool always = false)
             {
                 Shown.Add((kind, title, body));
                 Action = action;
             }
 
-            public NoticeProgress BeginProgress(NoticeText title, NoticeText detail = null)
+            public NoticeProgress BeginProgress(NoticeText title, NoticeText detail = null, bool always = false)
             {
                 return new NoticeProgress(null);
             }
