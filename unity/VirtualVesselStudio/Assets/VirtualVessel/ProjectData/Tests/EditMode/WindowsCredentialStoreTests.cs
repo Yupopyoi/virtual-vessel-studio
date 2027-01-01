@@ -25,6 +25,31 @@ namespace VirtualVessel.ProjectData.Tests
         }
 
         [Test]
+        public void PrefixFor_IsItsFoldersOwn()
+        {
+            string prefix = WindowsCredentialStore.PrefixFor("C:/Separate");
+
+            Assert.That(WindowsCredentialStore.PrefixFor("c:\\separate\\"), Is.EqualTo(prefix));
+            Assert.That(WindowsCredentialStore.PrefixFor("C:/Other"), Is.Not.EqualTo(prefix));
+            Assert.That(prefix, Does.Not.StartWith(WindowsCredentialStore.DefaultPrefix));
+        }
+
+        [Test]
+        public void AnotherPrefix_IsASeparateStore()
+        {
+            var separate = new WindowsCredentialStore(WindowsCredentialStore.PrefixFor("C:/" + _id));
+            _store.Write(_id, "mine");
+            separate.Write(_id, "other");
+
+            Assert.That(separate.RemoveAll().Status, Is.EqualTo(CredentialStatus.Ok));
+
+            Assert.That(separate.Exists(_id), Is.False);
+            _store.Read(_id, out string secret);
+            Assert.That(secret, Is.EqualTo("mine"));
+            Assert.That(() => new WindowsCredentialStore(" "), Throws.ArgumentException);
+        }
+
+        [Test]
         public void Write_ThenRead_ReturnsTheSecret()
         {
             Assert.That(_store.Write(_id, "abcd-efgh-ijkl-mnop-qrst").Status, Is.EqualTo(CredentialStatus.Ok));
@@ -119,7 +144,7 @@ namespace VirtualVessel.ProjectData.Tests
         {
             string id = "0123456789ABCDEF0123456789ABCDEF";
 
-            Assert.That(WindowsCredentialStore.TargetName(id), Is.EqualTo("VirtualVesselStudio/stream/0123456789abcdef0123456789abcdef"));
+            Assert.That(WindowsCredentialStore.TargetName(WindowsCredentialStore.DefaultPrefix, id), Is.EqualTo("VirtualVesselStudio/stream/0123456789abcdef0123456789abcdef"));
         }
     }
 }

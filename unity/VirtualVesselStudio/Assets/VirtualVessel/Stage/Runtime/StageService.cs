@@ -276,6 +276,10 @@ namespace VirtualVessel.Stage
 
         public async Task ShutdownAsync(CancellationToken cancellationToken)
         {
+            // Video takes the screens' parent away when it shuts down, which is before this is disposed: a frame in
+            // between must find nothing to do here.
+            _tick?.Dispose();
+            _tick = null;
             StreamPartService parts = _parts;
             StageTransitions transitions = _transitions;
 

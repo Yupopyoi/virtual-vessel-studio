@@ -285,6 +285,16 @@ namespace VirtualVessel.Stage.Tests
             Assert.That(_stage.Parts.Saved.Value, Is.Empty, "One left in a scene would register it again.");
         }
 
+        [Test]
+        public void AFrameAfterTheShutdown_TouchesNothing()
+        {
+            AddTelop("On the stream");
+            _stage.ShutdownAsync(CancellationToken.None).Wait();
+            UnityEngine.Object.DestroyImmediate(_root); // As Video does while the other services still shut down.
+
+            Assert.DoesNotThrow(() => _loop.Tick(exception => throw exception));
+        }
+
         private static void Place(IFrameSource source, NormalizedRect placement)
         {
             source.CommitLayoutAsync(source.Layout.Value.WithPlacement(placement), CancellationToken.None).Wait();

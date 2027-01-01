@@ -51,6 +51,9 @@ namespace VirtualVessel.Application
 
         internal ApplicationRuntime Runtime => _runtime;
 
+        /// <summary>Ends the application; a system test replaces it, as ending Play would end the test run.</summary>
+        internal Action QuitApplication { get; set; } = QuitUnity;
+
         private void Awake()
         {
             if (FindObjectsByType<ApplicationBootstrap>().Length > 1)
@@ -70,12 +73,13 @@ namespace VirtualVessel.Application
             ApplicationStartupOptions options = ApplicationStartupOptions.FromEnvironment(
                 Environment.GetCommandLineArgs(),
                 Environment.GetEnvironmentVariable);
+            var credentials = new WindowsCredentialStore(options.AppDataOverride == null ? WindowsCredentialStore.DefaultPrefix : WindowsCredentialStore.PrefixFor(options.AppDataOverride));
 
             _runtime = new ApplicationRuntime(
                 options,
                 BuildInfo.FromUnity(),
                 UnityEngine.Application.isEditor ? RuntimeEnvironment.Editor : RuntimeEnvironment.Player,
-                DataRootResolver.ForCurrentUser(),
+                options.AppDataOverride == null ? DataRootResolver.ForCurrentUser() : new DataRootResolver(options.AppDataOverride),
                 new StopwatchMonotonicClock(),
                 systemClock,
                 _dispatcher,
@@ -84,7 +88,8 @@ namespace VirtualVessel.Application
                 _uiRoot,
                 _frameLoop,
                 _mainCamera);
-            _runtime.ResetParts = AppDataParts.Create(() => new WindowsCredentialStore().RemoveAll().Status == CredentialStatus.Ok);
+            _runtime.ResetParts = AppDataParts.Create(() => credentials.RemoveAll().Status == CredentialStatus.Ok);
+            _runtime.Credentials = credentials;
 
             UnityEngine.Application.wantsToQuit += OnWantsToQuit;
             if (_uiRoot != null)
@@ -262,7 +267,12 @@ namespace VirtualVessel.Application
             }
         }
 
-        private static void Quit()
+        private void Quit()
+        {
+            QuitApplication();
+        }
+
+        private static void QuitUnity()
         {
 #if UNITY_EDITOR
             // Application.Quit does nothing in the Editor; leaving Play Mode runs the same shutdown.

@@ -9,6 +9,7 @@ using VirtualVessel.Application.Session;
 using VirtualVessel.Core.Lifecycle;
 using VirtualVessel.Core.Threading;
 using VirtualVessel.Core.Time;
+using VirtualVessel.ProjectData.Credentials;
 using VirtualVessel.ProjectData.DataRoot;
 using VirtualVessel.ProjectData.Storage;
 using VirtualVessel.UI;
@@ -77,6 +78,9 @@ namespace VirtualVessel.Application.Startup
         /// </summary>
         public IReadOnlyList<AppDataPart> ResetParts { get; set; }
 
+        /// <summary>Where the stream keys are kept; null for the user's own store.</summary>
+        public ICredentialStore Credentials { get; set; }
+
         public ApplicationHost Host { get; private set; }
 
         public IDataRoot DataRoot { get; private set; }
@@ -109,7 +113,7 @@ namespace VirtualVessel.Application.Startup
 
             StartSession();
 
-            var context = new ApplicationCompositionContext(DataRoot, Session, _buildInfo, _environment, _monotonicClock, _systemClock, _mainThreadDispatcher, _log, _dataRootResolver.ConfigDirectory, _uiRoot, _frameLoop, _mainCamera);
+            var context = new ApplicationCompositionContext(DataRoot, Session, _buildInfo, _environment, _monotonicClock, _systemClock, _mainThreadDispatcher, _log, _dataRootResolver.ConfigDirectory, _uiRoot, _frameLoop, _mainCamera, Credentials);
             IReadOnlyList<ApplicationServiceDescriptor> descriptors;
             try
             {

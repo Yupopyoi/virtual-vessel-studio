@@ -165,7 +165,7 @@ Idle ──Start──▶ Connecting ──publishが受理──▶ Live ──
 
 ## 11. 保存
 
-- ストリームキーは、Windowsの資格情報マネージャーに、汎用の資格情報として保存する（`CredWrite`、対象名`VirtualVesselStudio/stream/<credentialId>`、そのユーザーだけ、そのPCだけ（`CRED_PERSIST_LOCAL_MACHINE`））。Profileには対象名を作るためのIDだけを書く。IDは32桁の16進数で、Profileは編集されたり他人から届いたりするので、使う前に形を検査し、このアプリの対象名の外を指せないようにする。
+- ストリームキーは、Windowsの資格情報マネージャーに、汎用の資格情報として保存する（`CredWrite`、対象名`VirtualVesselStudio/stream/<credentialId>`、そのユーザーだけ、そのPCだけ（`CRED_PERSIST_LOCAL_MACHINE`））。Profileには対象名を作るためのIDだけを書く。IDは32桁の16進数で、Profileは編集されたり他人から届いたりするので、使う前に形を検査し、このアプリの対象名の外を指せないようにする。アプリを別のデータで動かす間（`--app-data`、アプリケーション基盤詳細設計10章）は、対象名の前半が`VirtualVesselStudio-separate/<フォルダーのHash>/`になり、利用者のキーと混ざらない。
 - Profileを書き出して共有しても、キーは含まれない。別のPCでは、キーを登録し直す必要がある。
 - 比べた方法（利用者の確認、2026-10-30）：設定ファイルにそのまま書くと、共有、Issueへの添付、バックアップから漏れる。DPAPIで暗号化してファイルに書くのと資格情報マネージャーは、どちらもほかのユーザーやほかのPCからは読めないが、資格情報マネージャーはキーがファイルに入らず、利用者がWindowsの画面で確かめて消せる。
 - 同じユーザーとして動くプログラム（マルウェア）からは、どの保存方法でも守れない。キーそのものを持たない方法（YouTube APIのOAuth、取り消せるトークン）は、方式設計10.11の後の段とする。

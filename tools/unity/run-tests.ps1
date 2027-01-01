@@ -49,6 +49,8 @@ $ErrorActionPreference = 'Stop'
 $repository = (Resolve-Path (Join-Path $PSScriptRoot '..\..')).Path
 if (-not $Project) { $Project = Join-Path $repository 'unity\VirtualVesselStudio' }
 if (-not $Output) { $Output = Join-Path $repository "build\test-results\$Platform" }
+# Unity takes a relative path from the project folder, not from here.
+$Output = [System.IO.Path]::GetFullPath($Output, (Get-Location).Path)
 if ($Copy)
 {
     if (-not $CopyRoot) { $CopyRoot = Join-Path (Split-Path $repository -Parent) ((Split-Path $repository -Leaf) + '-test') }

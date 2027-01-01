@@ -1,0 +1,12 @@
+{
+  "schemaVersion": 1,
+  "projectId": "5e1f0000000000000000000000000001",
+  "displayName": "System test",
+  "createdAt": "2027-01-01T00:00:00.0000000+00:00",
+  "updatedAt": "2027-01-01T00:00:00.0000000+00:00",
+  "trackingProfileId": "5e1f0000000000000000000000000011",
+  "captureProfileId": "5e1f0000000000000000000000000012",
+  "streamingProfileId": "5e1f0000000000000000000000000013",
+  "audioProfileId": "5e1f0000000000000000000000000014",
+  "voiceProfileId": "5e1f0000000000000000000000000015"
+}

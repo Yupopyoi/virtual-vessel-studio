@@ -374,6 +374,7 @@ Startup behavior is specified with `ApplicationStartupOptions`.
 | Item | Default | Purpose |
 |---|---|---|
 | Data Root override | None | Use a temporary directory for tests and development |
+| Place of the user's data (app data) | None (`%LOCALAPPDATA%`) | Run the whole application with its settings, data, and stream keys all separate from the user's |
 | Service initialize timeout | Per service (default 10 seconds) | Prevent indefinite waiting at startup |
 | Shutdown timeout | 10 seconds | Prevent indefinite waiting at shutdown |
 
@@ -383,6 +384,8 @@ The Data Root override can be specified from the following. It is not shown in t
 2. The environment variable `VIRTUAL_VESSEL_DATA_ROOT`
 
 If both are specified, the command-line argument takes precedence. The environment variable is used so that PlayMode tests and CI do not use the developer's real Data Root.
+
+The app data is given with the command-line argument `--app-data <path>` or the environment variable `VIRTUAL_VESSEL_APP_DATA` (the argument takes precedence). It stands in for `%LOCALAPPDATA%`, so `bootstrap.json`, Config, and the default Data Root are under it. Stream keys are kept in Windows credentials under names of that folder's own. With the Data Root override alone, the settings and credentials would be the user's, so tests of the whole application use this (`tests/system`, `Application/Tests/System`). Only the default place of Voice Lab's environment stays the same (activating Voice Lab is not part of these tests).
 
 ---
 

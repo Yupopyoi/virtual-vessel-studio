@@ -1,5 +1,7 @@
 using System;
+using System.IO;
 using System.Runtime.InteropServices;
+using System.Security.Cryptography;
 using System.Text;
 
 namespace VirtualVessel.ProjectData.Credentials
@@ -10,7 +12,8 @@ namespace VirtualVessel.ProjectData.Credentials
     /// </summary>
     public sealed class WindowsCredentialStore : ICredentialStore
     {
-        private const string TargetPrefix = "VirtualVesselStudio/stream/";
+        /// <summary>What the names of this app's stream keys start with.</summary>
+        public const string DefaultPrefix = "VirtualVesselStudio/stream/";
 
         // CRED_MAX_CREDENTIAL_BLOB_SIZE.
         internal const int MaxSecretBytes = 2560;
@@ -19,9 +22,36 @@ namespace VirtualVessel.ProjectData.Credentials
         private const int CredPersistLocalMachine = 2;
         private const int ErrorNotFound = 1168;
 
-        internal static string TargetName(string credentialId)
+        private readonly string _prefix;
+
+        public WindowsCredentialStore(string prefix = DefaultPrefix)
         {
-            return TargetPrefix + credentialId.ToLowerInvariant();
+            // An empty prefix would make RemoveAll reach every credential of the user.
+            if (string.IsNullOrWhiteSpace(prefix))
+            {
+                throw new ArgumentException("The prefix must not be empty.", nameof(prefix));
+            }
+
+            _prefix = prefix;
+        }
+
+        /// <summary>
+        /// What the names start with while the app runs on separate data in <paramref name="folder"/>, so its keys mix
+        /// neither with the user's nor with another folder's. Pure.
+        /// </summary>
+        public static string PrefixFor(string folder)
+        {
+            string path = Path.GetFullPath(folder).TrimEnd(Path.DirectorySeparatorChar).ToUpperInvariant();
+            using (SHA256 sha = SHA256.Create())
+            {
+                byte[] hash = sha.ComputeHash(Encoding.UTF8.GetBytes(path));
+                return "VirtualVesselStudio-separate/" + BitConverter.ToString(hash, 0, 8).Replace("-", string.Empty).ToLowerInvariant() + "/";
+            }
+        }
+
+        internal static string TargetName(string prefix, string credentialId)
+        {
+            return prefix + credentialId.ToLowerInvariant();
         }
 
         internal static bool CanStore(string credentialId, byte[] secret)
@@ -31,7 +61,7 @@ namespace VirtualVessel.ProjectData.Credentials
 
         public bool Exists(string credentialId)
         {
-            if (!CredentialId.IsValid(credentialId) || !CredRead(TargetName(credentialId), CredTypeGeneric, 0, out IntPtr credential))
+            if (!CredentialId.IsValid(credentialId) || !CredRead(TargetName(_prefix, credentialId), CredTypeGeneric, 0, out IntPtr credential))
             {
                 return false;
             }
@@ -56,7 +86,7 @@ namespace VirtualVessel.ProjectData.Credentials
                 var credential = new NativeCredential
                 {
                     Type = CredTypeGeneric,
-                    TargetName = TargetName(credentialId),
+                    TargetName = TargetName(_prefix, credentialId),
                     CredentialBlobSize = bytes.Length,
                     CredentialBlob = blob,
                     Persist = CredPersistLocalMachine,
@@ -87,7 +117,7 @@ namespace VirtualVessel.ProjectData.Credentials
                 return new CredentialResult(CredentialStatus.Invalid);
             }
 
-            if (!CredRead(TargetName(credentialId), CredTypeGeneric, 0, out IntPtr pointer))
+            if (!CredRead(TargetName(_prefix, credentialId), CredTypeGeneric, 0, out IntPtr pointer))
             {
                 return FromLastError();
             }
@@ -119,7 +149,7 @@ namespace VirtualVessel.ProjectData.Credentials
                 return new CredentialResult(CredentialStatus.Invalid);
             }
 
-            return CredDelete(TargetName(credentialId), CredTypeGeneric, 0) ? new CredentialResult(CredentialStatus.Ok) : FromLastError();
+            return CredDelete(TargetName(_prefix, credentialId), CredTypeGeneric, 0) ? new CredentialResult(CredentialStatus.Ok) : FromLastError();
         }
 
         /// <summary>
@@ -128,7 +158,7 @@ namespace VirtualVessel.ProjectData.Credentials
         /// </summary>
         public CredentialResult RemoveAll()
         {
-            if (!CredEnumerate(TargetPrefix + "*", 0, out int count, out IntPtr list))
+            if (!CredEnumerate(_prefix + "*", 0, out int count, out IntPtr list))
             {
                 CredentialResult none = FromLastError();
                 return none.Status == CredentialStatus.NotFound ? new CredentialResult(CredentialStatus.Ok) : none;
@@ -152,7 +182,7 @@ namespace VirtualVessel.ProjectData.Credentials
             foreach (string name in names)
             {
                 // The filter also matches by case; deleting checks the prefix itself, so nothing else is ever removed.
-                if (name == null || !name.StartsWith(TargetPrefix, StringComparison.OrdinalIgnoreCase))
+                if (name == null || !name.StartsWith(_prefix, StringComparison.OrdinalIgnoreCase))
                 {
                     continue;
                 }

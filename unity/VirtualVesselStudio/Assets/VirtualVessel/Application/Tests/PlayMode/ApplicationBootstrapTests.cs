@@ -25,10 +25,10 @@ namespace VirtualVessel.Application.Tests
         public void SetUp()
         {
             _tempDirectory = Path.Combine(Path.GetTempPath(), "VirtualVesselTests", Guid.NewGuid().ToString("N"));
-            _previousEnvironmentValue = Environment.GetEnvironmentVariable(ApplicationStartupOptions.DataRootEnvironmentVariable);
+            _previousEnvironmentValue = Environment.GetEnvironmentVariable(ApplicationStartupOptions.AppDataEnvironmentVariable);
 
-            // Redirect the Data Root so the test never touches the developer's real data.
-            Environment.SetEnvironmentVariable(ApplicationStartupOptions.DataRootEnvironmentVariable, _tempDirectory);
+            // Everything separate, so the test never touches the developer's real data or settings.
+            Environment.SetEnvironmentVariable(ApplicationStartupOptions.AppDataEnvironmentVariable, _tempDirectory);
         }
 
         [TearDown]
@@ -39,7 +39,7 @@ namespace VirtualVessel.Application.Tests
                 Object.DestroyImmediate(_bootstrapObject);
             }
 
-            Environment.SetEnvironmentVariable(ApplicationStartupOptions.DataRootEnvironmentVariable, _previousEnvironmentValue);
+            Environment.SetEnvironmentVariable(ApplicationStartupOptions.AppDataEnvironmentVariable, _previousEnvironmentValue);
 
             if (Directory.Exists(_tempDirectory))
             {
@@ -48,7 +48,7 @@ namespace VirtualVessel.Application.Tests
         }
 
         [UnityTest]
-        public IEnumerator Bootstrap_StartsWithOverriddenDataRoot_AndShutsDownCleanly()
+        public IEnumerator Bootstrap_StartsOnSeparateAppData_AndShutsDownCleanly()
         {
             _bootstrapObject = new GameObject("TestApplicationBootstrap");
             var bootstrap = _bootstrapObject.AddComponent<ApplicationBootstrap>();
@@ -60,7 +60,7 @@ namespace VirtualVessel.Application.Tests
             }
 
             Assert.That(bootstrap.State, Is.EqualTo(ApplicationState.Running));
-            Assert.That(bootstrap.Runtime.DataRoot.RootPath, Is.EqualTo(Path.GetFullPath(_tempDirectory)));
+            Assert.That(bootstrap.Runtime.DataRoot.RootPath, Is.EqualTo(Path.GetFullPath(Path.Combine(_tempDirectory, DataRootResolver.ApplicationFolderName, DataRootResolver.DefaultDataFolderName))));
 
             string markerPath = Path.Combine(bootstrap.Runtime.DataRoot.GetDirectory(DataRootDirectory.Logs), SessionMarker.FileName);
             Assert.That(File.Exists(markerPath), Is.True);

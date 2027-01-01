@@ -5,6 +5,7 @@ using VirtualVessel.Application.Session;
 using VirtualVessel.Core.Lifecycle;
 using VirtualVessel.Core.Threading;
 using VirtualVessel.Core.Time;
+using VirtualVessel.ProjectData.Credentials;
 using VirtualVessel.ProjectData.DataRoot;
 using VirtualVessel.UI;
 
@@ -39,7 +40,8 @@ namespace VirtualVessel.Application.Startup
             string configDirectory = null,
             UiRoot uiRoot = null,
             IFrameLoop frameLoop = null,
-            UnityEngine.Camera mainCamera = null)
+            UnityEngine.Camera mainCamera = null,
+            ICredentialStore credentials = null)
         {
             DataRoot = dataRoot ?? throw new ArgumentNullException(nameof(dataRoot));
             Session = session ?? throw new ArgumentNullException(nameof(session));
@@ -53,6 +55,7 @@ namespace VirtualVessel.Application.Startup
             UiRoot = uiRoot;
             FrameLoop = frameLoop;
             MainCamera = mainCamera;
+            Credentials = credentials ?? new WindowsCredentialStore();
         }
 
         public IDataRoot DataRoot { get; }
@@ -82,5 +85,8 @@ namespace VirtualVessel.Application.Startup
 
         /// <summary>The persistent scene's Main Camera, which renders the stream video; null in tests without one.</summary>
         public UnityEngine.Camera MainCamera { get; }
+
+        /// <summary>Where the stream keys are kept.</summary>
+        public ICredentialStore Credentials { get; }
     }
 }
