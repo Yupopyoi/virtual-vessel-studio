@@ -962,3 +962,73 @@ This system adopts the following basic principles for non-functional requirement
 20. Perceived quality is also checked by the user.
 21. Treat capture processing load, frame drops, and device disconnection as non-functional requirements.
 22. Confine capture-backend-specific constraints inside capability detection and adapters.
+
+---
+
+## 15.43 Updating the Application
+
+When a new full release appears on GitHub, the application tells the user, and if they choose to update, everything from the download to the replacement goes by itself (the user's decision, 2027-01-01). Users do not unpack a ZIP or overwrite files. The detailed design (`detailed-design/app-update.md`) defines the classes and steps.
+
+### Flow
+
+```mermaid
+flowchart LR
+    Check["Check<br/>at startup and once a day"] --> Notice["Notice<br/>show the changes and ask"]
+    Notice -->|"the user chooses"| Get["Download"]
+    Get --> Verify["Check the signature<br/>and the content"]
+    Verify --> Wait["Wait for streaming, recording,<br/>and making a voice to end"]
+    Wait --> Swap["Close the application;<br/>the updater replaces the files"]
+    Swap --> Start["Start the new version"]
+    Start -->|"it started"| Done["Delete the previous version"]
+    Start -->|"it did not start"| Back["Put the previous version<br/>back and start it"]
+```
+
+- Nothing is downloaded or replaced until the user chooses to. Checking can be turned off in the settings.
+- Only full releases (`vX.Y.Z`) count. Drafts, pre-releases, and the releases of Voice Lab's components do not.
+- A small native program of our own (the updater) replaces the files, because a running application cannot replace its own.
+
+### Trust
+
+The application runs a downloaded program on the user's PC. A takeover would reach every user, so HTTPS and GitHub alone are not trusted: **a signature by a key only the maintainer has** is checked.
+
+- Each release has an `update.json` with the version, file name, size, and SHA-256, signed with the private key (RSA 3072 bit, SHA-256). The application contains the public key.
+- The application uses a download only when the signature, the version (the one chosen, and newer than the current one), the size, and the SHA-256 all fit. If any does not, it stops without changing anything.
+- The private key is never in the repository, on GitHub (Secrets included), or in a log. It is on the maintainer's PC, with a backup kept elsewhere.
+- **The maintainer signs by hand, entering a password (the user's decision, 2027-01-01).** A release is built by the runner on the maintainer's PC at GitHub's request. If the runner signed by itself, whoever took over the GitHub account could push a fake tag and have a fake version signed. With building and signing apart, taking over GitHub alone is not enough to sign.
+
+### Threats and measures
+
+| Threat | Measure |
+|---|---|
+| Changes on the way | HTTPS; and a changed file does not fit the signature |
+| The GitHub account or a release taken over | Without the signature a fake version is not installed. A list of SHA-256 alone is not enough, as the list could be replaced too |
+| An old version with known problems shown as a new one | The version is signed too; one other than the chosen, or older than the current, is refused |
+| A ZIP made to write outside the application's folder | Paths that lead outside are refused, and so is a package whose content does not match its own list |
+| Tampered release notes (not signed) | Shown as plain text, never read as formatting or links. Only pages of this repository are opened |
+| Huge replies or a stalled connection | The size to receive is limited, and the download stops when no data comes for 30 seconds |
+| A broken version, or one that does not start | The previous version is kept and put back automatically when the new one ends before it has started (one that is only slow is left to go on) |
+| Deleting the user's files | Only files in the package lists are replaced. User data is outside the application's folder (chapter 6) |
+| Cutting off a stream or a recording | No update can be begun during one. Once begun, nothing is replaced until streaming, recording, and making a voice have ended |
+
+### Privacy
+
+Checking only asks GitHub for the list of releases; no user information, usage, or current version is sent. GitHub sees the IP address, as with any connection.
+
+### Permissions
+
+Administrator rights are never asked for. When the application's folder cannot be written to (such as under Program Files), it does not update by itself and points to the download page.
+
+### Remaining risks
+
+- **If both the private key and its password are stolen, a fake version can be distributed.** Only protecting the maintainer's PC prevents this. Once noticed, the release is withdrawn and users install a version with a new key by hand.
+- **If the private key is lost, versions already distributed can no longer update by themselves.** Users would install once by hand, so a backup is required.
+- **An attack that hides a new version is not detected.** The user stays on the old version, but no fake one is installed.
+- **Malicious software already running on the user's PC cannot be stopped.** It could change the application regardless of updates.
+- **A power failure during the replacement (normally a few seconds) may require installing again by hand.** Settings and avatars are not lost.
+- No Windows code signing certificate is used (it costs money), so Windows may still warn at the first download, as before.
+- Versions up to v0.4.1 cannot update themselves, so v1.0.0 is installed by hand once.
+
+### Reasons
+
+- Existing update frameworks (such as Velopack) require the startup and the distribution to follow their form. The replacement is small, and we want to test for ourselves what happens when it fails.
+- With checksums alone and no signature, users would not be protected if the distribution point were taken over.

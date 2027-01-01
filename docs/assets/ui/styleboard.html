@@ -364,7 +364,7 @@ input[type="range"]::-moz-range-thumb { width: 14px; height: 14px; border-radius
 .notice.info .bullet { --icon: var(--icon-info); background: var(--text-2); }
 /* A notice that follows long work: its detail as the body and a bar under it (components.md 3.14). */
 .notice > div { flex: 1; min-width: 0; }
-.notice .progress { margin-top: 8px; }
+.notice .progress, .notice .btn { margin-top: 8px; }
 .notice b { display: block; }
 .notice span { color: var(--text-2); font-size: 13px; }
 
@@ -834,6 +834,7 @@ input[type="range"]::-moz-range-thumb { width: 14px; height: 14px; border-radius
           <div class="notice success"><span class="bullet"></span><div><b data-i18n="c.ok">音声モデルを登録しました</b><span data-i18n="c.okd">Kirara v3 がライブ画面で選べるようになりました。</span></div></div>
           <div class="notice error"><span class="bullet"></span><div><b data-i18n="c.err">カメラが見つかりません</b><span data-i18n="c.errd">USB の接続を確認してから、もう一度お試しください。</span></div></div>
           <div class="notice info"><span class="bullet"></span><div><b data-i18n="c.prog">声を作っています</b><span data-i18n="c.progd">声を学習しています</span><div class="progress"><i></i></div></div></div>
+          <div class="notice info"><span class="bullet"></span><div><b data-i18n="c.new">新しい版 1.1.0 があります</b><button class="btn btn-secondary" data-i18n="c.newb">内容を見る</button></div></div>
           <div class="field"><span class="field-label" data-i18n="c.progress">RVC 学習 · エポック 120 / 300</span><div class="progress"><i></i></div></div>
         </div>
         <div class="cell">
@@ -952,7 +953,7 @@ input[type="range"]::-moz-range-thumb { width: 14px; height: 14px; border-radius
     "c.row1": "Microphone input device", "c.row1d": "Choose the microphone that picks up your voice",
     "c.row2": "Noise suppression", "c.row2d": "Reduces keyboard and air-conditioner noise",
     "c.notices": "Notices and progress", "c.ok": "Voice model registered", "c.okd": "You can now pick Kirara v3 on the live screen.",
-    "c.err": "Camera not found", "c.errd": "Check the USB connection, then try again.", "c.progress": "RVC training · epoch 120 / 300", "c.prog": "Building the voice", "c.progd": "Training the voice",
+    "c.err": "Camera not found", "c.errd": "Check the USB connection, then try again.", "c.progress": "RVC training · epoch 120 / 300", "c.prog": "Building the voice", "c.progd": "Training the voice", "c.new": "Version 1.1.0 is available", "c.newb": "See what's new",
     "c.dialog": "Confirmation dialog", "c.dtitle": "End the stream?", "c.dbody": "Viewers will stop receiving the stream. Recording can keep going.", "c.cancel": "Cancel",
     "c.mixer": "Mixer", "m.source": "Source", "m.device": "Device", "m.gain": "Volume", "m.hear": "Hear", "m.mute": "Mute", "m.level": "Level", "m.mic": "Microphone", "m.game": "Game audio", "c.table": "Table", "t.name": "Name", "t.current": "Current", "t.max": "Max", "t.count": "Count", "c.picker": "Color picker", "c.layers": "Layer list", "c.lhint": "Top is in front", "c.lcam": "Camera", "c.lgame": "Game screen", "c.ldesk": "Second monitor", "c.locked": "Locked", "c.hidden": "Hidden",
     "c.steps": "Step indicator and candidate tile", "c.step1": "Pick a base", "c.step2": "Shape the timbre", "c.step3": "Make it", "c.cand": "Candidate 2", "c.picked": "Picked", "c.cpitch": "Pitch", "c.crange": "Range", "c.pick": "Pick this voice",

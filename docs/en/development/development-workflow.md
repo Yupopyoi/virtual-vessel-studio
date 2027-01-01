@@ -1061,9 +1061,10 @@ flowchart LR
     Tag["Tag vX.Y.Z on main"]
     WF["Release workflow<br/>checks the tag and version, drafts the Release"]
     Local["Self-hosted runner (the maintainer's PC)<br/>build-release.ps1 -Upload<br/>tests, build, package, checksum"]
+    Sign["The maintainer signs<br/>sign-release.ps1"]
     Publish["Check it and publish by hand"]
 
-    Bump --> PR --> Tag --> WF --> Local --> Publish
+    Bump --> PR --> Tag --> WF --> Local --> Sign --> Publish
 ```
 
 Steps:
@@ -1073,7 +1074,8 @@ Steps:
 3. Tag the merge commit on `main` as `vX.Y.Z` and push the tag (the user does this, or Claude Code with approval).
 4. The GitHub Actions workflow `Release` (`.github/workflows/release.yml`) checks the tag's form, that it matches the project version, that it is on `main`, and the repository checks, then creates a draft GitHub Release (with notes generated from the pull requests).
 5. The same workflow's `build` job runs on the maintainer's PC, a self-hosted runner (21.1). It checks out the tag and runs `pwsh tools/release/build-release.ps1 -Version X.Y.Z -Upload`. The script builds and tests the native plugins, runs the Unity EditMode and PlayMode tests, builds for Windows (`ReleaseBuild.BuildWindows`), and adds the licenses and the SBOM. It then writes the ZIP and its checksum and puts them on the draft Release. The script can still be run by hand from a checkout of the tag, for example when the runner is not set up.
-6. Check the draft and publish it by hand on GitHub.
+6. On the maintainer's PC, run `pwsh tools/release/sign-release.ps1 -Version X.Y.Z` and enter the key's password (21.2). It signs the ZIP built on the PC and puts `update.json` and `update.json.sig` on the draft. Sign only a version you are releasing yourself. Applications cannot update to an unsigned version; they only point to its page.
+7. Check the draft and publish it by hand on GitHub. Applications tell only about full releases (not marked as a pre-release). Releases of Voice Lab's components stay pre-releases, as before.
 
 - A release build writes the build identifier `vX.Y.Z+<commit>` to `StreamingAssets/build-id.txt`. The application reads it at startup and shows it in logs and diagnostics (system design 5.29). Development builds and the Editor show `development`.
 - The package contains `TRADEMARKS.md` and the files listed in `tools/release/license-files.json` (`LICENSE`, `NOTICE`, the licenses under `licenses/`, and the SBOM) (18.1.2).
@@ -1084,7 +1086,12 @@ Example artifacts:
 ```text
 VirtualVesselStudio-v0.1.0-win-x64.zip
 SHA256SUMS.txt
+update.json
+update.json.sig
 ```
+
+- The package also contains the updater (`VirtualVesselStudio.Updater.exe`) and `package-files.txt`, the list of all its files (`detailed-design/app-update.md`).
+- Release notes have `- ` lists under the headings `## vX.Y.Z の主な変更` and `## What's new in vX.Y.Z`. The application's update dialog reads the list of the language it shows.
 
 ## 21.1 The Release Runner (Self-hosted)
 
@@ -1103,6 +1110,25 @@ Security (system design 6.13, chapter 29.10):
 - The release workflow starts the build only for a tag push in this repository (`github.repository`), after the `draft` job has checked that the tag is on `main`. Only the maintainer can push tags.
 - The job gets only the workflow's `GITHUB_TOKEN` (write access to contents, for the Release). No other secret is stored.
 - Stopping the runner between releases (closing `run.cmd`) is the safest option; the build then starts when the runner is started again, as long as the job has not timed out (24 hours).
+
+---
+
+## 21.2 The Key That Signs Updates
+
+The application updates itself only to a version signed with this key (system design 15.43).
+
+Setup (once):
+
+1. In a terminal on the maintainer's PC, run `pwsh tools/release/update-key.ps1 -Create -Backup <a file on a USB drive or similar>` and enter a password of 12 characters or more twice. The key is written to `%USERPROFILE%\.vvs-release\update-key.pem`, encrypted with the password, and the same file is written as the backup.
+2. Put the printed `new UpdateKey(...)` line into the list in `Updates/Runtime/UpdateKeys.cs` and bring it into `develop` in a pull request. It is the public key, so it may be public.
+3. Keep the backup away from the PC, and the password apart from the backup (such as in a password manager).
+
+Rules:
+
+- Never put the key's file or its password into the repository, GitHub (Secrets included), a chat, or a log. Do not give them to Claude Code.
+- If the key is lost, versions already distributed can no longer update by themselves. When changing PCs, put the backup in the same place.
+- To change the key, first release a version that lists the new key as well, signed with the current one, and sign with the new key from the version after that. Then take the old key off the list.
+- If the key may have been stolen, withdraw the signed releases, release a version that lists only a new key, and tell users to install it by hand.
 
 ---
 

@@ -150,6 +150,7 @@ namespace VirtualVessel.Application.Tests
                     "Avatar Optional [Logging,Video,Stage]",
                     "BuiltInMotions Optional [Logging,Avatar]",
                     "DesktopMascot Optional [Logging,Video,Stage,Avatar]",
+                    "AppUpdates Optional [Logging]",
                     "UI Optional [Logging]")));
             }
             finally
@@ -212,6 +213,13 @@ namespace VirtualVessel.Application.Tests
             Assert.That(Path.GetDirectoryName(directory), Is.EqualTo(dataRoot.GetDirectory(DataRootDirectory.Logs)));
         }
 
+        [TestCase(RuntimeEnvironment.Editor, @"C:\repo\unity\VirtualVesselStudio\Assets", null)]
+        [TestCase(RuntimeEnvironment.Player, @"C:\Apps\VirtualVesselStudio\VirtualVesselStudio_Data", @"C:\Apps\VirtualVesselStudio\.update")]
+        public void OnlyABuild_ReplacesItself_InItsOwnFolder(RuntimeEnvironment environment, string dataPath, string expected)
+        {
+            Assert.That(ApplicationComposition.GetUpdateFolder(environment, dataPath)?.Path, Is.EqualTo(expected));
+        }
+
         [TestCase(RuntimeEnvironment.Editor, @"C:\repo\unity\VirtualVesselStudio\Assets", @"C:\repo")]
         [TestCase(RuntimeEnvironment.Player, @"C:\Apps\VirtualVesselStudio\VirtualVesselStudio_Data", @"C:\Apps\VirtualVesselStudio")]
         public void GetCreditFolder_IsTheRepositoryInTheEditor_AndTheApplicationFolderInABuild(RuntimeEnvironment environment, string dataPath, string expected)
@@ -263,7 +271,7 @@ namespace VirtualVessel.Application.Tests
             return new ApplicationCompositionContext(
                 dataRoot,
                 new Session.SessionInfo(Session.SessionInfo.NewSessionId(), DateTimeOffset.UtcNow, null),
-                new BuildInfo("0.0.0-test", "test", null, "test"),
+                new BuildInfo("0.0.0", "test", null, "test"),
                 environment,
                 new StopwatchMonotonicClock(),
                 new UtcSystemClock(),

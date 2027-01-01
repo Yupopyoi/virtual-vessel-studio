@@ -48,7 +48,7 @@ Keep external OSS (RVC, VoxCPM2, and so on) behind project-owned adapters, wrapp
 
 # 4. Module Boundaries
 
-Modules by responsibility: Application, Project / Data, Avatar, Tracking, Voice, Audio, Capture, Stage, Video, Streaming, VoiceLab, ExternalServices, Diagnostics, UI. A module owns its internals; others use explicit interfaces, data contracts, commands, events, services, or runtime state. Avoid giant global managers, unnecessary singletons, and central managers created only for convenient cross-module access.
+Modules by responsibility: Application, Project / Data, Avatar, Tracking, Voice, Audio, Capture, Stage, Video, Streaming, VoiceLab, Updates, ExternalServices, Diagnostics, UI. A module owns its internals; others use explicit interfaces, data contracts, commands, events, services, or runtime state. Avoid giant global managers, unnecessary singletons, and central managers created only for convenient cross-module access.
 
 # 5. Cross-module Data
 

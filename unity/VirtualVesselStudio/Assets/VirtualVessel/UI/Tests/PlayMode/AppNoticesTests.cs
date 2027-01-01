@@ -110,17 +110,20 @@ namespace VirtualVessel.UI.Tests
         {
             public List<(NoticeKind Kind, NoticeText Title, NoticeText Body)> Shown { get; } = new List<(NoticeKind, NoticeText, NoticeText)>();
 
+            public NoticeAction Action { get; private set; }
+
             public void Show(NoticeKind kind, string titleKey, string bodyKey = null)
             {
                 Show(kind, NoticeText.Of(titleKey), NoticeText.Of(bodyKey));
             }
 
-            public void Show(NoticeKind kind, NoticeText title, NoticeText body)
+            public void Show(NoticeKind kind, NoticeText title, NoticeText body, NoticeAction action = null, bool always = false)
             {
                 Shown.Add((kind, title, body));
+                Action = action;
             }
 
-            public NoticeProgress BeginProgress(NoticeText title, NoticeText detail = null)
+            public NoticeProgress BeginProgress(NoticeText title, NoticeText detail = null, bool always = false)
             {
                 return new NoticeProgress(null);
             }

@@ -5,6 +5,7 @@ using VirtualVessel.UI.Controls;
 using VirtualVessel.UI.Localization;
 using VirtualVessel.UI.Screens;
 using VirtualVessel.UI.VoiceLab;
+using VirtualVessel.Updates;
 using VirtualVessel.Video.Recording;
 using VirtualVessel.VoiceLab;
 
@@ -165,6 +166,24 @@ namespace VirtualVessel.UI.Notifications
         public const string SetupRunning = "notice.voicelab.setup";
         public const string SetupDone = "notice.voicelab.setup.done";
         public const string SetupDoneBody = "notice.voicelab.setup.done.body";
+        public const string UpdateAvailable = "notice.update.available";
+        public const string UpdateSee = "notice.update.see";
+        public const string Updating = "notice.update.running";
+        public const string UpdateFailed = "notice.update.failed";
+        public const string UpdateDone = "notice.update.done";
+        public const string UpdatePutBack = "notice.update.put-back";
+        public const string UpdatePutBackBody = "notice.update.put-back.body";
+
+        /// <summary>What the update before this start came to; null when there was none.</summary>
+        public static NoticeSpec? Updated(LastUpdate last, string current)
+        {
+            return last switch
+            {
+                LastUpdate.Updated => new NoticeSpec(NoticeKind.Success, new NoticeText(UpdateDone, ("version", current))),
+                LastUpdate.PutBack => new NoticeSpec(NoticeKind.Error, NoticeText.Of(UpdatePutBack), NoticeText.Of(UpdatePutBackBody)),
+                _ => null,
+            };
+        }
 
         /// <summary>
         /// A notice when a status turns into a problem: a warning or an error that says what to do, titled

@@ -42,5 +42,24 @@ namespace VirtualVessel.ProjectData.Tests
         {
             Assert.Throws<FormatException>(() => JsonValue.Parse(json, 3));
         }
+
+        [Test]
+        public void ParseList_ReadsAList()
+        {
+            JsonValue list = JsonValue.ParseList("[{\"name\":\"a\"},2]", 4);
+
+            Assert.That(list.Kind, Is.EqualTo(JsonKind.List));
+            Assert.That(list.Items.First()["name"].AsText(), Is.EqualTo("a"));
+            Assert.That(list.Items.Last().AsNumber(), Is.EqualTo(2));
+        }
+
+        [TestCase("{}")]
+        [TestCase("[] []")]
+        [TestCase("")]
+        [TestCase("[[[[[]]]]]")]
+        public void ParseList_RefusesAnythingElse(string json)
+        {
+            Assert.Throws<FormatException>(() => JsonValue.ParseList(json, 4));
+        }
     }
 }

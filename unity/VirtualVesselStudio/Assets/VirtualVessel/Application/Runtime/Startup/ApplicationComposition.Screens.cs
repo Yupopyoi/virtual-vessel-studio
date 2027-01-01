@@ -60,7 +60,7 @@ namespace VirtualVessel.Application.Startup
         {
             // Made in the order they were before the composition was split: the trial, then Voice Lab, then its setup.
             VoiceTrialService trial = built.Voice == null ? null : new VoiceTrialService(context.FrameLoop, built.Voice.Library, built.Log("Voice", "Trial"));
-            VoiceLabService voiceLab = Configure(VoiceLabService.Create(context.ConfigDirectory, context.DataRoot.GetDirectory(DataRootDirectory.VoiceLab), context.DataRoot.GetDirectory(DataRootDirectory.VoiceModels), context.SystemClock, built.Log("VoiceLab", "Design"), appScripts: GetVoiceLabScripts(context.Environment, UnityEngine.Application.dataPath)), built.Voice);
+            VoiceLabService voiceLab = built.VoiceLab = Configure(VoiceLabService.Create(context.ConfigDirectory, context.DataRoot.GetDirectory(DataRootDirectory.VoiceLab), context.DataRoot.GetDirectory(DataRootDirectory.VoiceModels), context.SystemClock, built.Log("VoiceLab", "Design"), appScripts: GetVoiceLabScripts(context.Environment, UnityEngine.Application.dataPath)), built.Voice);
             return new ScreenServices
             {
                 StreamPreview = built.Video?.Preview,
@@ -77,7 +77,7 @@ namespace VirtualVessel.Application.Startup
                 VoiceTrial = trial,
                 VoiceLab = voiceLab,
                 VoiceLabLibrary = voiceLab.Library,
-                VoiceLabSetup = PauseWhileLive(CreateVoiceLabSetup(context, voiceLab, built.Log("VoiceLab", "Activation")), built.Streaming, built.Recording),
+                VoiceLabSetup = built.VoiceLabSetup = PauseWhileLive(CreateVoiceLabSetup(context, voiceLab, built.Log("VoiceLab", "Activation")), built.Streaming, built.Recording),
                 AudioPreview = built.Audio,
                 AudioClips = built.Clips,
                 AudioSamples = built.Samples,
@@ -98,6 +98,7 @@ namespace VirtualVessel.Application.Startup
                 Lighting = built.Stage,
                 StageView = built.Stage?.View,
                 Storage = new AppStorage(context.ConfigDirectory, context.DataRoot, AppDataParts.Create(null), () => ResetKeeps(voiceLab), () => context.UiRoot?.QuitWithoutAsking()),
+                Updates = built.Updates,
                 Backdrop = built.Stage?.Backdrop,
             };
         }

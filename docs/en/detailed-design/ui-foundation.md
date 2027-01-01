@@ -609,6 +609,7 @@ New notices go on the side nearest the corner: at the bottom for the bottom corn
 
 - Users choose under "Notices" in App settings: all (`all`), warnings and errors (`warnings`), or errors only (`errors`). The default is all (user's decision, 2026-12-05), so that people who never change the setting still see what notices offer.
 - Errors always show, so that nothing stopping the stream goes unseen. There is no "none".
+- Notices about the application's updates (a new version, the progress, the result, why none can be begun) always show too (the user's decision, 2027-01-01), through `always` of `Show` and `BeginProgress`.
 - `NotificationPolicy.Shows(kind, level)` (pure) decides: Info and Success only at all, Warning at all but errors only. A notice outside the level is dropped, not kept waiting.
 - The choice is saved as `noticeLevel` in `ui-settings.json` (8.1) and put in `NotificationOptions.Level`; a change applies from the next notice.
 
@@ -621,7 +622,7 @@ New notices go on the side nearest the corner: at the bottom for the bottom corn
 
 - `BeginProgress(title, detail)` shows a notice (Info) that follows long work and returns a `NoticeProgress`. `Report(fraction, detail)` changes the stage and the fraction; without a fraction no bar shows.
 - It does not hide on time while the work runs. `Finish(kind, title, body)` replaces it with the result; `Dismiss()` removes it without one (such as when the user stopped the work).
-- Below the "all" level the progress notice does not show, but the result still does if its own kind is within the level (for example, a failed voice build shows at errors only).
+- Below the "all" level the progress notice does not show (except with `always`), but the result still does if its own kind is within the level (for example, a failed voice build shows at errors only).
 - Its priority is Info's, so it goes back to waiting when the slots are full; shown again, it shows the latest progress.
 
 #### 7.8.4 Notices from the Application's State (AppNotices)
@@ -641,11 +642,18 @@ New notices go on the side nearest the corner: at the bottom for the bottom corn
 | Problems of capture, tracking, and sound | Warning, Error | The same decision as the cards (`CaptureSourceCard.Describe` and so on), shown when a problem begins. Titled "{feature}: {state}", with the card's "what to do" as the body |
 | Loading an avatar | Progress | Only while it loads; a failure replaces it with an Error |
 | Building a voice, preparing Voice Lab | Progress | The stage and the fraction; replaced by a success or an error when it ends, and just removed when the user stopped it |
+| A new version of the application (`IAppUpdates`) | Info with a Button | Once per start, when found by itself and not skipped. During a stream or a recording, after it ends. "See what's new" opens the question |
+| An update under way, and failing | Progress, Error | The stage and the fraction; the cause and what to do |
+| The start after an update | Success, Error | Updated, or put back to the previous version; once after the start |
 | Registering an avatar, adding an outfit, BGM, or SE | Success | Shown by the screen where it was done, with the name |
 
 - The first look after starting is not a change, so features not set up yet are not listed at every start. The first look at a source added later is not either.
 - States the user chose (muted and so on) have no problem text and show nothing. Nobody in view of tracking happens each time the user steps away, so the card shows it but no notice does.
 - A state that lasts is not shown again; only changes are.
+
+#### 7.8.5 Notices with a Button
+
+- `Show(kind, title, body, action)` with a `NoticeAction` (a text key and what it does) puts a Button in the notice. Such a notice does not hide on time. Pressing the Button closes the notice and then runs the action.
 
 ### 7.9 UiRoot (the UI Entry Point)
 

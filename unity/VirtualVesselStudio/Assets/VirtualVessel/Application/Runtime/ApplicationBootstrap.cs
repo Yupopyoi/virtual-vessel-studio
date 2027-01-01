@@ -1,4 +1,5 @@
 using System;
+using System.IO;
 using System.Linq;
 using System.Threading.Tasks;
 using UnityEngine;
@@ -213,6 +214,27 @@ namespace VirtualVessel.Application
             }
 
             ShowStartupProblemIfNeeded();
+            ConfirmUpdate();
+        }
+
+        // Tells the updater that this version works, or it puts the old one back. A missing Data Root is not the new
+        // version's fault, and the screen for it is up.
+        private void ConfirmUpdate()
+        {
+            if (_runtime.State != ApplicationState.Running && _runtime.UnavailableDataRootPath == null)
+            {
+                return;
+            }
+
+            try
+            {
+                RuntimeEnvironment environment = UnityEngine.Application.isEditor ? RuntimeEnvironment.Editor : RuntimeEnvironment.Player;
+                ApplicationComposition.GetUpdateFolder(environment, UnityEngine.Application.dataPath)?.MarkStarted();
+            }
+            catch (Exception exception) when (exception is IOException || exception is UnauthorizedAccessException)
+            {
+                _log.Write(ApplicationLogLevel.Warning, "The updater could not be told that the application started.", exception);
+            }
         }
 
         private void ShowStartupProblemIfNeeded()

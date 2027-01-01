@@ -39,6 +39,7 @@ Assets/
 │  ├─ Video/
 │  ├─ Streaming/
 │  ├─ VoiceLab/
+│  ├─ Updates/
 │  └─ ExternalServices/
 │
 ├─ ThirdParty/

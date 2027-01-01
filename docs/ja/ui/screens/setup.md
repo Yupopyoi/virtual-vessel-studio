@@ -1025,3 +1025,46 @@ BGMのCardの一覧と「ファイルを追加…」の下に、区切りの線�
 | `setup.backdrop.problem.unreadable` | このファイルは表示できません。別のファイルを選んでください。 | This file cannot be shown. Choose another file. |
 | `setup.backdrop.problem.too-large` | ファイルが大きすぎます。画像は64 MB、動画は2 GBまでです。 | The file is too large. Pictures can be up to 64 MB, and videos up to 2 GB. |
 | `setup.backdrop.problem.storage` | ファイルを保存または読み込みできませんでした。もう一度選んでください。 | The file could not be saved or read. Choose it again. |
+
+## 21. アプリの更新のCard
+
+アプリのページの、アプリの設定のCardの下に置く（方式設計15.43、詳細設計`app-update.md`）。
+
+| 行 | 部品 | 内容 |
+|---|---|---|
+| バージョン | 今の状態の文（Text 2）、失敗したときだけChip（Error。長い文は折り返す）、Button | 今の版と、更新がどこまで進んだかを1文で出す。Buttonは、今できること1つだけを示す：「確認する」（Secondary）、新しい版があるとき「更新する」（Primary）、ダウンロード中と待っている間は「キャンセル」。確認中と再起動の直前は無効。配信・録画中は「更新する」も無効にし、理由を状態の文で示す |
+| （同じ行） | Button（Secondary）「この版は知らせない」（ツールチップ） | 新しい版があり、まだ選んでいないときだけ出す。起動時のお知らせを止めるだけで、更新はこのCardからできる |
+| 新しい版を自動で確認する | Switch（Help Hint） | 最初はオン |
+
+- 「更新する」と、お知らせの「内容を見る」は、同じ確認のダイアログを出す。本文の下に、Releaseの説明から、表示中の言語の主な変更を箇条書きで出す（8件まで）。署名の対象外なので、ただの文字として表示する。
+- 自動で更新できないとき（フォルダーに書き込めない、更新プログラムがない、署名のファイルがない等）は、ダイアログの本文を替え、Buttonは「ページを開く」とする。
+- 配信中・録画中は更新を始められない（利用者の決定、2027-01-01）。新しい版のお知らせは終わってから出す。前から出ているお知らせの「内容を見る」を押したときは、始められないことをお知らせで示す。
+- ダウンロードを始めた後に配信・録画を始めたときと、声の作成中は、終わるまで入れ替えを待つ。待っていることを、状態の文とお知らせで示す。
+
+| Key | 日本語 | 英語 |
+|---|---|---|
+| `setup.update.title` | アプリの更新 | App updates |
+| `setup.update.version` | バージョン | Version |
+| `setup.update.automatic` | 新しい版を自動で確認する | Look for new versions automatically |
+| `setup.update.automatic.help` | 起動したときと、その後1日ごとに、GitHubで新しい版を確認してお知らせします。更新は、選ぶまで始まりません。使用状況などの情報は送信しません。 | Looks for a new version on GitHub when the app starts and once a day after that, and tells you. Nothing is updated until you choose to. No usage information is sent. |
+| `setup.update.check` | 確認する | Check now |
+| `setup.update.update` | 更新する | Update |
+| `setup.update.skip` | この版は知らせない | Skip this version |
+| `setup.update.skip.tip` | 次の版が出るまで、起動時のお知らせを表示しません。更新はここからいつでもできます。 | No notice at startup until the next version. You can still update here at any time. |
+| `setup.update.state.none` | {current} | {current} |
+| `setup.update.state.checking` | {current}（新しい版を確認しています） | {current} – looking for a new version |
+| `setup.update.state.latest` | {current}（最新の版です） | {current} – the latest version |
+| `setup.update.state.available` | {current}（新しい版 {version} があります） | {current} – version {version} is available |
+| `setup.update.state.live` | {current}（新しい版 {version} があります。配信・録画が終わると更新できます） | {current} – version {version} is available. You can update after the stream or recording ends |
+| `setup.update.state.downloading` | {version} をダウンロードしています（{percent}%） | Downloading {version} ({percent}%) |
+| `setup.update.state.waiting` | {version} の準備ができました。配信・録画・声の作成が終わると、自動で更新します。 | {version} is ready. The app updates once streaming, recording, and making a voice have ended. |
+| `setup.update.state.restarting` | {version} に更新するため、アプリを開き直します | The app reopens to update to {version} |
+| `setup.update.problem.connection` | GitHubに接続できませんでした。回線を確認してください。 | GitHub could not be reached. Check the connection. |
+| `setup.update.problem.not-trusted` | 正規の版と確認できなかったため、中止しました。 | Stopped: the download is not confirmed as genuine. |
+| `setup.update.problem.folder` | フォルダーに書き込めません。手動で更新してください。 | The app's folder is read-only. Update by hand. |
+| `setup.update.problem.disk-space` | 空き容量が不足しています。 | Not enough free space. |
+| `setup.update.problem.unexpected` | 更新できませんでした。もう一度お試しください。 | The update failed. Try again. |
+| `setup.update.confirm` | 新しい版に更新しますか？ | Update to the new version? |
+| `setup.update.confirm.body` | {current} から {version} に更新します。ダウンロードが終わると、アプリが自動で閉じて、新しい版が開きます。設定やアバターはそのまま残ります。 | This updates {current} to {version}. After the download, the app closes by itself and the new version opens. Your settings and avatars stay as they are. |
+| `setup.update.confirm.page.body` | {version} が公開されています。自動では更新できないため、ダウンロードページから手動で更新してください。 | {version} is available. This copy cannot update itself, so update by hand from the download page. |
+| `setup.update.confirm.page.button` | ページを開く | Open the page |

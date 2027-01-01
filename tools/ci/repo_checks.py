@@ -70,6 +70,7 @@ MODULE_LAYERS = {
     "Stage": 3,
     "Streaming": 3,
     "VoiceLab": 3,
+    "Updates": 3,
     "UI": 4,
     "Application": 5,
 }

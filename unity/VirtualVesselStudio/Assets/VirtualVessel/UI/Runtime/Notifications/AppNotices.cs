@@ -8,6 +8,7 @@ using VirtualVessel.Streaming;
 using VirtualVessel.Tracking;
 using VirtualVessel.UI.Screens;
 using VirtualVessel.UI.VoiceLab;
+using VirtualVessel.Updates;
 using VirtualVessel.Video.Recording;
 using VirtualVessel.VoiceLab;
 
@@ -35,6 +36,7 @@ namespace VirtualVessel.UI.Notifications
         private readonly ScreenServices _services;
         private readonly INotificationService _notices;
         private readonly Func<double> _now;
+        private readonly Action _openUpdate;
         private readonly Dictionary<string, StatusView> _statuses = new Dictionary<string, StatusView>();
         private IVisualElementScheduledItem _timer;
         private bool _looked;
@@ -47,13 +49,17 @@ namespace VirtualVessel.UI.Notifications
         private NoticeProgress _avatarProgress;
         private NoticeProgress _buildProgress;
         private NoticeProgress _setupProgress;
+        private NoticeProgress _updateProgress;
+        private AppUpdateStatus _update;
 
         /// <param name="now">Seconds on a clock that only moves forward.</param>
-        public AppNotices(ScreenServices services, INotificationService notices, Func<double> now)
+        /// <param name="openUpdate">Shows what a new version brings and asks whether to update.</param>
+        public AppNotices(ScreenServices services, INotificationService notices, Func<double> now, Action openUpdate = null)
         {
             _services = services ?? throw new ArgumentNullException(nameof(services));
             _notices = notices ?? throw new ArgumentNullException(nameof(notices));
             _now = now ?? throw new ArgumentNullException(nameof(now));
+            _openUpdate = openUpdate;
         }
 
         /// <summary>Starts reading the state on <paramref name="host"/>'s scheduler.</summary>
@@ -80,6 +86,7 @@ namespace VirtualVessel.UI.Notifications
             LookAtStatuses(first);
             LookAtAvatar(first);
             LookAtVoiceLab();
+            LookAtUpdates(first);
         }
 
         private void LookAtStream(double now, bool first)
@@ -261,6 +268,57 @@ namespace VirtualVessel.UI.Notifications
             }
         }
 
+        // A version found by itself is told about once, with a button. What the update before this start came to is told
+        // at the first look, as the user saw the application close for it. All of it shows at any notice level (the
+        // user's decision, 2027-01-01): a version left out would be one never installed.
+        private void LookAtUpdates(bool first)
+        {
+            IAppUpdates updates = _services.Updates;
+            if (updates == null)
+            {
+                return;
+            }
+
+            if (first)
+            {
+                Show(AppNoticeRules.Updated(updates.Last, updates.Current.ToString()), always: true);
+            }
+
+            AppUpdateStatus status = updates.Status;
+            if (ReferenceEquals(status, _update))
+            {
+                return;
+            }
+
+            bool news = status.State == AppUpdateState.Available && !status.Told;
+            if (news && updates.IsLive)
+            {
+                // Nothing can be done about it during a stream or a recording, so it is told about afterwards.
+                return;
+            }
+
+            _update = status;
+            if (status.State == AppUpdateState.Downloading || status.State == AppUpdateState.Waiting || status.State == AppUpdateState.Restarting)
+            {
+                _updateProgress ??= _notices.BeginProgress(NoticeText.Of(AppNoticeRules.Updating), always: true);
+                _updateProgress.Report(
+                    status.State == AppUpdateState.Downloading ? status.Fraction : (float?)null,
+                    new NoticeText(AppUpdateView.StateKeyOf(status, updates.IsLive), AppUpdateView.ArgsOf(status, updates.Current)));
+            }
+            else if (_updateProgress != null)
+            {
+                End(_updateProgress, status.State == AppUpdateState.Failed
+                    ? new NoticeSpec(NoticeKind.Error, NoticeText.Of(AppNoticeRules.UpdateFailed), NoticeText.Of(AppUpdateView.ProblemKeyOf(status.Problem)))
+                    : (NoticeSpec?)null);
+                _updateProgress = null;
+            }
+            else if (news && _openUpdate != null)
+            {
+                var title = new NoticeText(AppNoticeRules.UpdateAvailable, ("version", status.Release.Version.ToString()));
+                _notices.Show(NoticeKind.Info, title, null, new NoticeAction(AppNoticeRules.UpdateSee, _openUpdate), always: true);
+            }
+        }
+
         private static void End(NoticeProgress progress, NoticeSpec? result)
         {
             if (result.HasValue)
@@ -273,11 +331,11 @@ namespace VirtualVessel.UI.Notifications
             }
         }
 
-        private void Show(NoticeSpec? spec)
+        private void Show(NoticeSpec? spec, bool always = false)
         {
             if (spec.HasValue)
             {
-                _notices.Show(spec.Value.Kind, spec.Value.Title, spec.Value.Body);
+                _notices.Show(spec.Value.Kind, spec.Value.Title, spec.Value.Body, always: always);
             }
         }
     }

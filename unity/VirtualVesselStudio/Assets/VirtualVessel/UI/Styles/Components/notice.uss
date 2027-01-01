@@ -176,3 +176,9 @@
 .vv-notice--error .vv-notice__icon {
     color: var(--vv-color-error);
 }
+
+/* What can be done about the notice, under its text. */
+.vv-notice__action {
+    align-self: flex-start;
+    margin-top: var(--vv-space-s);
+}

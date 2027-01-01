@@ -13,6 +13,7 @@ using VirtualVessel.UI.Credits;
 using VirtualVessel.UI.Dialogs;
 using VirtualVessel.UI.Preview;
 using VirtualVessel.UI.Shortcuts;
+using VirtualVessel.Updates;
 using VirtualVessel.Video;
 using VirtualVessel.Video.Mascot;
 using VirtualVessel.Video.Recording;
@@ -135,6 +136,9 @@ namespace VirtualVessel.UI.Screens
 
         /// <summary>The space the app's data uses, deleting its logs, and resetting it; null leaves that Card out.</summary>
         public IAppStorage Storage { get; set; }
+
+        /// <summary>The application's own updates; null leaves that Card out.</summary>
+        public IAppUpdates Updates { get; set; }
 
         /// <summary>What the stage shows behind the avatar (Stage detailed design 7.5); null leaves it out.</summary>
         public IStageBackdrop Backdrop { get; set; }

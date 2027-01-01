@@ -1397,3 +1397,34 @@
     -unity-text-align: middle-left;
     color: var(--vv-color-text-2);
 }
+
+/* The updates' Card and dialog (setup.md 21). */
+.vv-app-update__buttons {
+    flex-direction: row;
+}
+
+.vv-app-update__buttons > * {
+    margin-left: var(--vv-space-s);
+}
+
+/* A sentence and not a word or two as in other chips, so it wraps beside the buttons. */
+.vv-app-update__problem {
+    flex-shrink: 1;
+    max-width: 100%;
+    margin-top: var(--vv-space-xs);
+}
+
+.vv-app-update__problem > .vv-chip__icon {
+    flex-shrink: 0;
+}
+
+.vv-app-update__problem > .vv-chip__label {
+    flex-shrink: 1;
+    white-space: normal;
+}
+
+.vv-app-update__highlight {
+    margin-top: var(--vv-space-xs);
+    white-space: normal;
+    color: var(--vv-color-text);
+}
