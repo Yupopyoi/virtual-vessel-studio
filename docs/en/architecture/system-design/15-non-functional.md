@@ -1006,7 +1006,7 @@ The application runs a downloaded program on the user's PC. A takeover would rea
 | A ZIP made to write outside the application's folder | Paths that lead outside are refused, and so is a package whose content does not match its own list |
 | Tampered release notes (not signed) | Shown as plain text, never read as formatting or links. Only pages of this repository are opened |
 | Huge replies or a stalled connection | The size to receive is limited, and the download stops when no data comes for 30 seconds |
-| A broken version, or one that does not start | The previous version is kept and put back automatically unless the new one is seen to start |
+| A broken version, or one that does not start | The previous version is kept and put back automatically when the new one ends before it has started (one that is only slow is left to go on) |
 | Deleting the user's files | Only files in the package lists are replaced. User data is outside the application's folder (chapter 6) |
 | Cutting off a stream or a recording | Nothing is replaced until streaming, recording, and making a voice have ended |
 
