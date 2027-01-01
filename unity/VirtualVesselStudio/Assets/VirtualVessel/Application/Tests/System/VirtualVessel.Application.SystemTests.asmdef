@@ -1,0 +1,35 @@
+{
+    "name": "VirtualVessel.Application.SystemTests",
+    "rootNamespace": "VirtualVessel.Application.SystemTests",
+    "references": [
+        "UnityEngine.TestRunner",
+        "VirtualVessel.Application",
+        "VirtualVessel.Audio",
+        "VirtualVessel.Avatar",
+        "VirtualVessel.Capture",
+        "VirtualVessel.Core",
+        "VirtualVessel.Diagnostics",
+        "VirtualVessel.ProjectData",
+        "VirtualVessel.Stage",
+        "VirtualVessel.Streaming",
+        "VirtualVessel.Tracking",
+        "VirtualVessel.UI",
+        "VirtualVessel.Updates",
+        "VirtualVessel.Video",
+        "VirtualVessel.Voice",
+        "VirtualVessel.VoiceLab"
+    ],
+    "includePlatforms": [],
+    "excludePlatforms": [],
+    "allowUnsafeCode": false,
+    "overrideReferences": true,
+    "precompiledReferences": [
+        "nunit.framework.dll"
+    ],
+    "autoReferenced": false,
+    "defineConstraints": [
+        "UNITY_INCLUDE_TESTS"
+    ],
+    "versionDefines": [],
+    "noEngineReferences": false
+}

@@ -1,0 +1,13 @@
+{
+  "schemaVersion": 1,
+  "sources": [
+    {
+      "id": "5e1f0000000000000000000000000021",
+      "role": "microphone",
+      "deviceId": null
+    }
+  ],
+  "monitor": {
+    "deviceId": null
+  }
+}

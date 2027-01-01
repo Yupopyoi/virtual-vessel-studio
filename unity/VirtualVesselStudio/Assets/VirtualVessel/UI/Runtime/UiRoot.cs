@@ -153,6 +153,9 @@ namespace VirtualVessel.UI
 
         public DeveloperModeService DeveloperMode => _developerMode;
 
+        /// <summary>What the screens were handed; null before building.</summary>
+        internal ScreenServices Screens => _screens;
+
         /// <summary>The screen shown by <see cref="ShowStartupProblem"/>, otherwise null.</summary>
         public StartupProblemView StartupProblem { get; private set; }
 
