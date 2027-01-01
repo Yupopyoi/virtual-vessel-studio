@@ -374,6 +374,7 @@ stateDiagram-v2
 | 項目 | 既定値 | 用途 |
 |---|---|---|
 | Data Root Override | なし | テスト・開発時に一時Directoryを使用する |
+| 利用者データの場所（App Data） | なし（`%LOCALAPPDATA%`） | 設定、データ、ストリームキーのすべてを、利用者のものと分けてアプリ全体を動かす |
 | Service Initialize Timeout | Serviceごとに指定（既定10秒） | 起動の無期限待機防止 |
 | Shutdown Timeout | 10秒 | 終了の無期限待機防止 |
 
@@ -383,6 +384,8 @@ Data Root Overrideは以下から指定可能とする。通常利用者向けUI
 2. 環境変数`VIRTUAL_VESSEL_DATA_ROOT`
 
 両方が指定された場合はCommand Line引数を優先する。環境変数は、PlayMode TestやCIが開発者の実際のData Rootを使用しないために利用する。
+
+App Dataは、Command Line引数`--app-data <path>`または環境変数`VIRTUAL_VESSEL_APP_DATA`で指定する（引数を優先）。`%LOCALAPPDATA%`の代わりに使うので、`bootstrap.json`、Config、既定のData Rootがその下に入る。ストリームキーは、Windowsの資格情報に、そのフォルダーごとの別の名前で保存する。Data Root Overrideだけでは設定と資格情報が利用者のものになるため、アプリ全体を動かすTestはこちらを使う（`tests/system`、`Application/Tests/System`）。Voice Labの環境の既定の場所だけは変わらない（Voice Labの有効化は、このTestの対象ではない）。
 
 ---
 

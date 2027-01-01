@@ -14,7 +14,7 @@ Out of scope:
 
 | What | Why |
 |---|---|
-| Voice Lab (making voices) | Still in development. "Voice conversion" with a voice already made is in scope |
+| Voice Lab and voice conversion | Still in development. Test with "Use Voice Lab and voice conversion (in development)" off |
 | The diagnostics screen and the component gallery | For developers |
 | A real update to a newer version | No version newer than v1.0.0 exists yet. Updates with test versions (good, one that does not start, tampered) were checked on 2027-01-01. Updating from GitHub is checked when the next version is published |
 | Moving the data root | There is no screen for it |
@@ -25,7 +25,7 @@ Out of scope:
 
 - Write `OK`, `NG`, or `N/A` (with the reason in the notes). Empty means not done.
 - Write `OK` only when everything expected is met. If something still bothers you, write `OK` and note it.
-- Add each `NG` to the defect table in chapter 20 and decide its severity.
+- Add each `NG` to the defect table in chapter 19 and decide its severity.
 
 | Severity | Meaning | Release |
 |---|---|---|
@@ -45,7 +45,7 @@ After fixing a defect, repeat its item and the chapters the change affects. When
 
 1. Raise the version to 1.0.0 on `develop` (step 1 of development workflow 21).
 2. Run `pwsh tools/release/build-release.ps1 -Version 1.0.0` without `-Upload`. Nothing is published.
-3. Extract the ZIP to a new folder and use that. Do not test in the Editor.
+3. Extract the ZIP to a new folder and use that. Do not test by hand in the Editor.
 
 ## 3.2 Data
 
@@ -55,7 +55,7 @@ The application's data is in `%LOCALAPPDATA%\VirtualVesselStudio`. Both the appl
 |---|---|---|
 | A | Starts empty and grows during the test | All the others |
 | B | Made with v0.4.1 | MG |
-| C | Your everyday data | VC, PF |
+| C | Your everyday data | PF |
 
 1. Before starting, rename the folder to `VirtualVesselStudio.everyday`. This is data C; do not delete it.
 2. Starting the application makes an empty folder. This becomes data A.
@@ -77,6 +77,48 @@ Remove-Variable key
 ## 3.4 What not to write
 
 This repository is public. Do not write stream keys, stream URLs, real names, PC or account names, camera pictures, or avatar names. Check that pictures of defects do not show them either.
+
+## 3.5 Automated items
+
+Automated tests do all or part of 37 items. Run them first, and start the tests by hand once they pass.
+
+| Items | Command | Needs |
+|---|---|---|
+| IN-01, IN-02 | `pwsh tools/system-test/check-package.ps1` | The ZIP made in 3.1 |
+| The others | `pwsh tools/system-test/run-system-tests.ps1` | ffmpeg and ffprobe. The Editor may stay open |
+
+Both run the application on separate data in a temporary folder. They do not use the data in 3.2, your stream keys, the camera, the microphone, or the speakers. Streams go to ffmpeg on this PC.
+
+`run-system-tests.ps1` starts the whole application in the Unity Editor, presses the buttons on its screens (some steps, such as choosing a file, call the function directly), and looks into the files it makes. The result of each item goes to `build/system-test/record.md`. For a 4-hour long run, add `-SoakMinutes 240 -Filter VirtualVessel.Application.SystemTests.LongRunTests` (2 minutes without it).
+
+- Items that need no check by hand (14): IN-01, IN-03, IN-05, QS-06, AV-05, AV-06, AV-07, SC-05, SC-08, RS-04, RS-07, RS-09, AP-06, AP-09. Copy the automated result to "Result", and write "automated" and the commit in the notes.
+- Items automated in part (23): once the automated test passes, check the rest in this table by hand, then write the result.
+
+| ID | Check by hand |
+|---|---|
+| IN-02 | Starting by the README's steps, and how the window looks |
+| QS-01 | How the avatar looks |
+| QS-05 | The connection test with YouTube |
+| QS-07 | The video and sound of real devices arriving on YouTube |
+| QS-08 | The end on YouTube's side |
+| SC-02 | How readable it is, and changing colors and designs |
+| SC-03 | Using Del and "Show", and the place it returns to |
+| SC-04 | The seam where a video repeats |
+| SC-06 | How it looks and sounds |
+| AU-02 | Sounds other than BGM, and both screens agreeing |
+| AU-06 | How they sound, and the order on the live screen |
+| RS-01 | The default player, and video and sound in step |
+| RS-03 | "Open folder" |
+| RS-08 | App updates |
+| AP-01 | Capture and tracking starting again |
+| AP-08 | The logs after streaming with the real key (3.3) |
+| AP-10 | The screen at the next start |
+| ER-06 | Cutting the real network |
+| ER-11 | A real USB drive, and the stream going on |
+| PF-01 | 4 hours with real devices and YouTube |
+| PF-02 | The same |
+| PF-03 | The same, and GPU memory |
+| PF-05 | Seeking |
 
 ---
 
@@ -109,7 +151,7 @@ Data A (empty), starting right after extracting the ZIP.
 | IN-02 | Start `VirtualVesselStudio.exe` | It starts by the steps in the README, with no error notice | | |
 | IN-03 | From the first screen, open "Settings" | "Quick settings" opens with its steps in order. "Ready" shows "Not ready" and names the missing steps | | |
 | IN-04 | In "Settings" → "App", look at the version and the credits | The version is 1.0.0. The application's list opens and the license texts can be read | | |
-| IN-05 | Look at the BGM and sound effect lists and the navigation | No sample was added by itself. No developer screen but "Diagnostics" is shown | | |
+| IN-05 | Look at the Audio page and the navigation | No sample was added by itself. Voice Lab and voice conversion are not shown. No developer screen is shown | | |
 
 ---
 
@@ -212,22 +254,7 @@ Data A. Judge by listening to recorded files. When streaming, use only music you
 
 ---
 
-# 12. Voice conversion (VC)
-
-Data C (everyday data), with a voice already made. Making voices (Voice Lab) is out of scope. Without a voice, this chapter is N/A.
-
-| ID | Steps | Expected | Result | Notes (date, measured values) |
-|---|---|---|---|---|
-| VC-01 | Turn on "Convert my voice" and record while talking until it is ready | Silence while it loads, never your own voice. The converted voice goes in once it is running | | |
-| VC-02 | For 10 minutes, talk normally, fast, laughing, and quietly | No lasting dropouts or noise, and the words can be understood | | |
-| VC-03 | Say "ah" with a clap, and record the original and the monitor with another device | The voice's delay is within 0.5 s. Note the measured value | | |
-| VC-04 | Switch voices and change the pitch and finish | They change on the spot, and the application does not freeze | | |
-| VC-05 | Use it with tracking, game capture, and recording | The voice does not drop out, and no fps warning stays | | |
-| VC-06 | Turn conversion off | Your own voice returns | | |
-
----
-
-# 13. Lighting, desktop mascot, and automatic motions (LM)
+# 12. Lighting, desktop mascot, and automatic motions (LM)
 
 Data A.
 
@@ -240,7 +267,7 @@ Data A.
 
 ---
 
-# 14. Recording and streaming (RS)
+# 13. Recording and streaming (RS)
 
 Data A. Stream to YouTube as unlisted. Twitch has no unlisted streams, so use its test stream (`?bandwidthtest=true` after the stream key) and check it in Twitch Inspector.
 
@@ -258,7 +285,7 @@ Data A. Stream to YouTube as unlisted. Twitch has no unlisted streams, so use it
 
 ---
 
-# 15. App settings, saving, and resetting (AP)
+# 14. App settings, saving, and resetting (AP)
 
 Data A. Do the danger zone items last, and only with data A. Stream keys are in Windows credentials, so restoring the everyday data does not bring them back. Register them again after the test.
 
@@ -277,7 +304,7 @@ Data A. Do the danger zone items last, and only with data A. Stream keys are in 
 
 ---
 
-# 16. Moving from v0.4.1 (MG)
+# 15. Moving from v0.4.1 (MG)
 
 Data B. Empty the folder, then with the published v0.4.1 ZIP set an avatar, camera, layout, BGM, sound effects, lights, and destination, write the values down, and quit. Start 1.0.0 on that data. Never open the everyday data with v0.4.1.
 
@@ -290,7 +317,7 @@ Data B. Empty the folder, then with the published v0.4.1 ZIP set an avatar, came
 
 ---
 
-# 17. Failures and recovery (ER)
+# 16. Failures and recovery (ER)
 
 Data A. Unless stated, do these while streaming (unlisted) and recording. Look for three things: the other features go on, the user can tell what happened, and it recovers.
 
@@ -311,9 +338,9 @@ Data A. Unless stated, do these while streaming (unlisted) and recording. Look f
 
 ---
 
-# 18. Long runs and performance (PF)
+# 17. Long runs and performance (PF)
 
-Data C, set up like a normal stream (avatar, tracking, game screen, microphone, voice conversion if used, BGM). The limits were set for this test and are not from the system design.
+Data C, set up like a normal stream (avatar, tracking, game screen, microphone, BGM), with Voice Lab and voice conversion off. The limits were set for this test and are not from the system design.
 
 | ID | Steps | Expected | Result | Notes (date, measured values) |
 |---|---|---|---|---|
@@ -328,7 +355,7 @@ Data C, set up like a normal stream (avatar, tracking, game screen, microphone, 
 
 ---
 
-# 19. Checks while releasing (RL)
+# 18. Checks while releasing (RL)
 
 After the v1.0.0 tag, with the ZIP to be published. Do RL-04 after publishing.
 
@@ -341,7 +368,7 @@ After the v1.0.0 tag, with the ZIP to be published. Do RL-04 after publishing.
 
 ---
 
-# 20. Defects
+# 19. Defects
 
 | No. | Item | What happened | Severity | Action (PR and so on) | Retest result and date |
 |---|---|---|---|---|---|
@@ -349,7 +376,7 @@ After the v1.0.0 tag, with the ZIP to be published. Do RL-04 after publishing.
 
 ---
 
-# 21. Decision
+# 20. Decision
 
 | Item | Result |
 |---|---|

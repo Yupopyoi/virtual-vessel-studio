@@ -788,7 +788,7 @@ GitHubのRelease等から取得して使う依存（現在はMediaPipeUnityPlugi
 
 必要に応じて実際のDeviceを利用する。
 
-Releaseの前のシステム結合試験は、`docs/ja/testing/`に、版ごとに1つの文書として置く。内容と記録を兼ねる（最初は[v1.0.0](../testing/system-test-v1.0.0.md)）。
+Releaseの前のシステム結合試験は、`docs/ja/testing/`に、版ごとに1つの文書として置く。内容と記録を兼ねる（最初は[v1.0.0](../testing/system-test-v1.0.0.md)）。一部の項目は`tools/system-test/`のScriptが自動で行う（同じ文書の3.5）。アプリ全体の流れを変えたときは、Releaseの前でなくても`run-system-tests.ps1`を動かす。
 
 ---
 
