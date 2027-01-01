@@ -788,6 +788,8 @@ GitHubのRelease等から取得して使う依存（現在はMediaPipeUnityPlugi
 
 必要に応じて実際のDeviceを利用する。
 
+Releaseの前のシステム結合試験は、`docs/ja/testing/`に、版ごとに1つの文書として置く。内容と記録を兼ねる（最初は[v1.0.0](../testing/system-test-v1.0.0.md)）。
+
 ---
 
 # 15. Claude CodeによるSelf Review

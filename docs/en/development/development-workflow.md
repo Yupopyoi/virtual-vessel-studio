@@ -780,6 +780,8 @@ Dependencies fetched from GitHub releases and the like (currently MediaPipeUnity
 
 Use real devices as needed.
 
+The system integration test before a release is in `docs/en/testing/`, one document per version, which is both the test and its record (the first is [v1.0.0](../testing/system-test-v1.0.0.md)).
+
 ---
 
 # 15. Self Review by Claude Code
