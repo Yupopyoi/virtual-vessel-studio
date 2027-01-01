@@ -170,10 +170,12 @@ namespace
         return VV_MODEL_OK;
     }
 
+    // The longest path Windows takes, without its end.
+    constexpr size_t kMaxPathLength = 32767;
+
     // ufbx takes UTF-8 paths and opens them with _wfopen on Windows. Throws std::bad_alloc.
-    std::string Utf8(const wchar_t* path)
+    std::string Utf8(const wchar_t* path, int length)
     {
-        const int length = static_cast<int>(std::wcslen(path));
         const int bytes = WideCharToMultiByte(CP_UTF8, 0, path, length, nullptr, 0, nullptr, nullptr);
         std::string text(static_cast<size_t>(bytes), '\0');
         WideCharToMultiByte(CP_UTF8, 0, path, length, text.data(), bytes, nullptr, nullptr);
@@ -191,16 +193,29 @@ extern "C"
     VV_MODEL_API vv_model_status vv_model_load(
         const wchar_t* path, const vv_model_options* options, vv_model** out_model, char* message, int32_t message_capacity)
     {
+        if (out_model != nullptr)
+        {
+            *out_model = nullptr;
+        }
+
         if (path == nullptr)
         {
             WriteMessage(message, message_capacity, "path must not be null.");
             return VV_MODEL_INVALID_ARGUMENT;
         }
 
+        // Bounded, so that a path without an end is not read on and on.
+        const size_t length = wcsnlen(path, kMaxPathLength + 1);
+        if (length > kMaxPathLength)
+        {
+            WriteMessage(message, message_capacity, "path must end within 32767 characters.");
+            return VV_MODEL_INVALID_ARGUMENT;
+        }
+
         std::string utf8;
         try
         {
-            utf8 = Utf8(path);
+            utf8 = Utf8(path, static_cast<int>(length));
         }
         catch (const std::bad_alloc&)
         {

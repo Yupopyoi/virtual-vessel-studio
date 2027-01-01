@@ -301,6 +301,11 @@ namespace
         vv_model_options options{ 0, 1.0, 1 };
         vv_model* model = reinterpret_cast<vv_model*>(1);
         char message[256] = {};
+        Check(vv_model_load(nullptr, &options, &model, message, sizeof(message)) == VV_MODEL_INVALID_ARGUMENT && model == nullptr, "no path");
+        model = reinterpret_cast<vv_model*>(1);
+        const std::wstring long_path(32768, L'x');
+        Check(vv_model_load(long_path.c_str(), &options, &model, message, sizeof(message)) == VV_MODEL_INVALID_ARGUMENT && model == nullptr,
+            "a path longer than Windows takes");
         Check(vv_model_load(L"Z:\\missing\\nothing.fbx", &options, &model, message, sizeof(message)) == VV_MODEL_FILE_NOT_FOUND && model == nullptr,
             "a missing file");
 
