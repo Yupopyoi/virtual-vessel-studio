@@ -4,6 +4,7 @@ using System.IO;
 using System.Text;
 using System.Threading;
 using System.Threading.Tasks;
+using VirtualVessel.Core.Lifecycle;
 using VirtualVessel.Core.Threading;
 using VirtualVessel.Diagnostics.Logging;
 using VirtualVessel.ProjectData.Config;
@@ -19,6 +20,9 @@ namespace VirtualVessel.Application.Updates
         public UpdateFolder Folder { get; set; }
 
         public IReadOnlyList<UpdateKey> Keys { get; set; } = UpdateKeys.Accepted;
+
+        /// <summary>Whether new versions are looked for without being asked, as far as the user's setting allows it.</summary>
+        public bool ChecksByItself { get; set; }
 
         /// <summary>Whether something runs that closing would break, such as a stream; asked on the main thread.</summary>
         public Func<bool> IsBusy { get; set; }
@@ -36,11 +40,15 @@ namespace VirtualVessel.Application.Updates
     /// Looks for a new version on GitHub, downloads and checks it, and hands it to the updater (app update detailed
     /// design 3). The network and the files are worked on in the background; the status is a snapshot the screens read.
     /// </summary>
-    public sealed class AppUpdateService : IAppUpdates, IDisposable
+    public sealed class AppUpdateService : IApplicationService, IAppUpdates
     {
+        public const string ServiceName = "AppUpdates";
+
         /// <summary>How often a running application looks again.</summary>
         public static readonly TimeSpan Interval = TimeSpan.FromHours(24);
 
+        private const int CleanUpAttempts = 60;
+        private static readonly TimeSpan s_cleanUpInterval = TimeSpan.FromSeconds(5);
         private const int MaxListBytes = 4 * 1024 * 1024;
         private const int MaxManifestBytes = 64 * 1024;
         private const long SpareBytes = 200L * 1024 * 1024;
@@ -50,8 +58,10 @@ namespace VirtualVessel.Application.Updates
         private readonly ConfigFileStore<UpdateSettings> _store;
         private readonly IMainThreadDispatcher _mainThread;
         private readonly ILog _log;
+        private readonly object _folderGate = new object();
         private readonly CancellationTokenSource _closing = new CancellationTokenSource();
         private CancellationTokenSource _install;
+        private bool _folderInUse;
         private UpdateSettings _settings;
         private volatile AppUpdateStatus _status = new AppUpdateStatus(AppUpdateState.None);
 
@@ -66,11 +76,15 @@ namespace VirtualVessel.Application.Updates
             Last = ReadLast();
         }
 
+        public string Name => ServiceName;
+
         public ReleaseVersion Current => _options.Current;
 
         public AppUpdateStatus Status => _status;
 
         public LastUpdate Last { get; }
+
+        public bool IsSkipped => _status.Release != null && _status.Release.Version.ToString() == _settings.SkippedVersion;
 
         /// <summary>The check or update under way, for tests.</summary>
         internal Task Work { get; private set; } = Task.CompletedTask;
@@ -87,10 +101,25 @@ namespace VirtualVessel.Application.Updates
             return state == AppUpdateState.Checking || state == AppUpdateState.Downloading || state == AppUpdateState.Waiting || state == AppUpdateState.Restarting;
         }
 
-        /// <summary>Looks now and then once a day, as long as the setting allows it.</summary>
-        public void StartAutomaticChecks()
+        public Task InitializeAsync(CancellationToken cancellationToken)
         {
-            _ = RepeatAsync();
+            if (_options.ChecksByItself)
+            {
+                _ = RepeatAsync();
+            }
+
+            if (_options.Folder != null)
+            {
+                _ = CleanUpAsync();
+            }
+
+            return Task.CompletedTask;
+        }
+
+        public Task ShutdownAsync(CancellationToken cancellationToken)
+        {
+            _closing.Cancel();
+            return Task.CompletedTask;
         }
 
         public bool CanInstall(AppRelease release)
@@ -156,6 +185,33 @@ namespace VirtualVessel.Application.Updates
             Work = Task.Run(() => CheckAsync(automatic, skipped, before));
         }
 
+        // What is left of the last update. Its updater ends a moment after this version has started, and holds the folder
+        // until then.
+        private async Task CleanUpAsync()
+        {
+            try
+            {
+                for (int i = 0; i < CleanUpAttempts; i++)
+                {
+                    await Task.Delay(s_cleanUpInterval, _closing.Token).ConfigureAwait(false);
+                    lock (_folderGate)
+                    {
+                        if (_folderInUse || _options.Folder.TryRemove())
+                        {
+                            return;
+                        }
+                    }
+                }
+
+                _log?.Warning("The files of the last update could not be deleted; the next start tries again.");
+            }
+            catch (OperationCanceledException)
+            {
+                // The application closes.
+            }
+        }
+
+        // Now and then once a day, as long as the setting allows it.
         private async Task RepeatAsync()
         {
             try
@@ -214,7 +270,12 @@ namespace VirtualVessel.Application.Updates
             {
                 _log?.Information($"The update to {release.Version} begins.");
                 UpdateManifest manifest = await ReadManifestAsync(release, token).ConfigureAwait(false);
-                PrepareFolder(folder, manifest);
+                lock (_folderGate)
+                {
+                    _folderInUse = true;
+                    PrepareFolder(folder, manifest);
+                }
+
                 await _source.DownloadAsync(release.PackageUrl, folder.Package, manifest.Size, new Received(this, release, manifest.Size), token).ConfigureAwait(false);
                 if (!UpdatePackage.Matches(folder.Package, manifest))
                 {

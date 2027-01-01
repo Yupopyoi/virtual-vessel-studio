@@ -224,7 +224,7 @@ namespace VirtualVessel.UI
                 if (context.Screens != null)
                 {
                     IMonotonicClock clock = context.MonotonicClock;
-                    AppNotices = new AppNotices(context.Screens, Notifications, () => clock.GetTimestamp() / (double)clock.Frequency);
+                    AppNotices = new AppNotices(context.Screens, Notifications, () => clock.GetTimestamp() / (double)clock.Frequency, OpenUpdate);
                     AppNotices.Start(_scope);
                 }
 
@@ -319,6 +319,18 @@ namespace VirtualVessel.UI
             if (confirmed)
             {
                 QuitConfirmed?.Invoke();
+            }
+        }
+
+        private async void OpenUpdate()
+        {
+            try
+            {
+                await AppUpdateDialog.AskAsync(_screens.Updates, Dialogs, _localizer);
+            }
+            catch (Exception exception)
+            {
+                _log?.Error("Asking about the update failed.", exception);
             }
         }
 

@@ -35,6 +35,20 @@ namespace VirtualVessel.UI.Notifications
         TopLeft,
     }
 
+    /// <summary>A button in a notice, such as for seeing what a new version brings. It closes the notice.</summary>
+    public sealed class NoticeAction
+    {
+        public NoticeAction(string textKey, Action run)
+        {
+            TextKey = textKey ?? throw new ArgumentNullException(nameof(textKey));
+            Run = run ?? throw new ArgumentNullException(nameof(run));
+        }
+
+        public string TextKey { get; }
+
+        public Action Run { get; }
+    }
+
     /// <summary>A notice to show, in the order it was asked for.</summary>
     public readonly struct NoticeRequest
     {
@@ -43,13 +57,14 @@ namespace VirtualVessel.UI.Notifications
         {
         }
 
-        public NoticeRequest(NoticeKind kind, NoticeText title, NoticeText body, long sequence, NoticeProgress progress)
+        public NoticeRequest(NoticeKind kind, NoticeText title, NoticeText body, long sequence, NoticeProgress progress, NoticeAction action = null)
         {
             Kind = kind;
             Title = title;
             Body = body;
             Sequence = sequence;
             Progress = progress;
+            Action = action;
         }
 
         public NoticeKind Kind { get; }
@@ -67,6 +82,9 @@ namespace VirtualVessel.UI.Notifications
 
         /// <summary>The work this notice follows, or null for an ordinary notice.</summary>
         public NoticeProgress Progress { get; }
+
+        /// <summary>What the user can do about it, as a button; null for nothing.</summary>
+        public NoticeAction Action { get; }
     }
 
     /// <summary>
@@ -128,10 +146,10 @@ namespace VirtualVessel.UI.Notifications
             };
         }
 
-        /// <summary>How long a notice stays: one that follows work stays until the work ends.</summary>
+        /// <summary>How long a notice stays: one that follows work stays until the work ends, one with a button until it is answered or closed.</summary>
         public static TimeSpan? AutoHideAfter(NoticeRequest request, NotificationOptions options)
         {
-            return request.Progress != null ? null : AutoHideAfter(request.Kind, options);
+            return request.Progress != null || request.Action != null ? null : AutoHideAfter(request.Kind, options);
         }
 
         /// <summary>Whether another notice can be shown now, or must wait. At least one always fits.</summary>

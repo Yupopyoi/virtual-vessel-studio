@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using VirtualVessel.Application.Hosting;
 using VirtualVessel.Application.Logging;
+using VirtualVessel.Application.Updates;
 using VirtualVessel.Audio;
 using VirtualVessel.Audio.Clips;
 using VirtualVessel.Audio.Playback;
@@ -21,6 +22,8 @@ using VirtualVessel.Video;
 using VirtualVessel.Video.Mascot;
 using VirtualVessel.Video.Recording;
 using VirtualVessel.Voice;
+using VirtualVessel.VoiceLab;
+using VirtualVessel.VoiceLab.Activation;
 
 namespace VirtualVessel.Application.Startup
 {
@@ -58,6 +61,9 @@ namespace VirtualVessel.Application.Startup
             public TrackingRecordings Recordings;
             public AvatarService Avatar;
             public DesktopMascotService Mascot;
+            public AppUpdateService Updates;
+            public VoiceLabService VoiceLab;
+            public VoiceLabSetupService VoiceLabSetup;
 
             // The avatar's height for Stage's avatar frame. Stage starts before Avatar, which stands at Stage's spawn
             // point, so Stage gets this relay and Avatar fills it once it starts (Stage detailed design 7.2).

@@ -2,6 +2,7 @@
     "name": "VirtualVessel.Application",
     "rootNamespace": "VirtualVessel.Application",
     "references": [
+        "VirtualVessel.Application.Updates",
         "VirtualVessel.Audio",
         "VirtualVessel.Avatar",
         "VirtualVessel.Avatar.Vrm",

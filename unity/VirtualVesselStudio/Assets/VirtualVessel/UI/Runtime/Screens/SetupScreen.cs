@@ -335,6 +335,11 @@ namespace VirtualVessel.UI.Screens
                 page.Add(appSettings);
             }
 
+            if (services.Updates != null)
+            {
+                page.Add(new AppUpdateCard(services.Updates));
+            }
+
             if (services.Credits != null)
             {
                 foreach (CreditsCard credits in CreditsCard.Build(services.Credits))

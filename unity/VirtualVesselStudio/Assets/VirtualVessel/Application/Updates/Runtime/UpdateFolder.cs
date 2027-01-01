@@ -3,7 +3,6 @@ using System.Diagnostics;
 using System.Globalization;
 using System.IO;
 using System.Threading;
-using System.Threading.Tasks;
 
 namespace VirtualVessel.Application.Updates
 {
@@ -134,21 +133,6 @@ namespace VirtualVessel.Application.Updates
             {
                 return false;
             }
-        }
-
-        /// <summary>Calls <see cref="TryRemove"/> until it succeeds, as the updater ends a moment after the start.</summary>
-        public async Task<bool> RemoveWhenDoneAsync(int attempts, TimeSpan between, CancellationToken cancellationToken)
-        {
-            for (int i = 0; i < attempts; i++)
-            {
-                await Task.Delay(between, cancellationToken).ConfigureAwait(false);
-                if (TryRemove())
-                {
-                    return true;
-                }
-            }
-
-            return false;
         }
 
         private static string ReadShared(string path)

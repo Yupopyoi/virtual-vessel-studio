@@ -76,6 +76,7 @@ namespace VirtualVessel.Application.Startup
             descriptors.AddRange(TrackingDescriptors(context, built));
             descriptors.AddRange(AvatarDescriptors(context, built));
             descriptors.AddRange(MascotDescriptors(context, built));
+            descriptors.AddRange(UpdateDescriptors(context, built));
             descriptors.AddRange(UiDescriptors(context, built));
             return descriptors;
         }

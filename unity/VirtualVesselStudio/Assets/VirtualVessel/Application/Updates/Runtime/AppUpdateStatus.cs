@@ -82,6 +82,9 @@ namespace VirtualVessel.Application.Updates
 
         bool CheckAutomatically { get; set; }
 
+        /// <summary>Whether the user does not want to be told about the version found.</summary>
+        bool IsSkipped { get; }
+
         /// <summary>Whether this copy can replace itself with the release; otherwise its page is offered.</summary>
         bool CanInstall(AppRelease release);
 

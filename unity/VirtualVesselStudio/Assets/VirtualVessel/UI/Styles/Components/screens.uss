@@ -1397,3 +1397,18 @@
     -unity-text-align: middle-left;
     color: var(--vv-color-text-2);
 }
+
+/* The updates' Card and dialog (setup.md 20). */
+.vv-app-update__buttons {
+    flex-direction: row;
+}
+
+.vv-app-update__buttons > * {
+    margin-left: var(--vv-space-s);
+}
+
+.vv-app-update__highlight {
+    margin-top: var(--vv-space-xs);
+    white-space: normal;
+    color: var(--vv-color-text);
+}

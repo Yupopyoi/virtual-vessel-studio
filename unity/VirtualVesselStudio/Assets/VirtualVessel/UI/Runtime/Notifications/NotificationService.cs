@@ -13,7 +13,8 @@ namespace VirtualVessel.UI.Notifications
     {
         void Show(NoticeKind kind, string titleKey, string bodyKey = null);
 
-        void Show(NoticeKind kind, NoticeText title, NoticeText body);
+        /// <param name="action">A button for what the user can do about it; the notice then stays until it is answered or closed.</param>
+        void Show(NoticeKind kind, NoticeText title, NoticeText body, NoticeAction action = null);
 
         /// <summary>Follows long work with a notice that shows a bar until the work ends (7.8.3).</summary>
         NoticeProgress BeginProgress(NoticeText title, NoticeText detail = null);
@@ -79,11 +80,11 @@ namespace VirtualVessel.UI.Notifications
             Show(kind, NoticeText.Of(titleKey), NoticeText.Of(bodyKey));
         }
 
-        public void Show(NoticeKind kind, NoticeText title, NoticeText body)
+        public void Show(NoticeKind kind, NoticeText title, NoticeText body, NoticeAction action = null)
         {
             if (NotificationPolicy.Shows(kind, _options.Level))
             {
-                Enqueue(new NoticeRequest(kind, title, body, _sequence++, null));
+                Enqueue(new NoticeRequest(kind, title, body, _sequence++, null, action));
             }
         }
 
@@ -296,6 +297,18 @@ namespace VirtualVessel.UI.Notifications
                 text.Add(Meter);
             }
 
+            if (request.Action != null)
+            {
+                ActionButton = Ui.Button(request.Action.TextKey);
+                ActionButton.AddToClassList(UssClass + "__action");
+                ActionButton.clicked += () =>
+                {
+                    Closed?.Invoke();
+                    request.Action.Run();
+                };
+                text.Add(ActionButton);
+            }
+
             Add(text);
             PanelLifetime.WhileAttached(this, services =>
             {
@@ -342,6 +355,9 @@ namespace VirtualVessel.UI.Notifications
 
         /// <summary>The bar of a notice that follows work; null for others.</summary>
         public ProgressMeter Meter { get; }
+
+        /// <summary>The button for what the user can do about it; null without one.</summary>
+        public ActionButton ActionButton { get; }
 
         public NoticeKind Kind => Request.Kind;
 

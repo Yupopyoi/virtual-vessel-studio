@@ -47,6 +47,7 @@ namespace VirtualVessel.UI.Tests
             _root.Build(new UiRootContext(_directory, new StopwatchMonotonicClock(), new UtcSystemClock(), null, null, false, screens: new ScreenServices
             {
                 Captures = new ScreenshotCaptureSources(),
+                Updates = FakeUpdates.Failing(),
                 Streaming = new StreamPanelTests.FakeStreaming(),
                 Audio = new AudioPanelTests.FakeAudio(),
                 SystemSettings = new AudioPanelTests.FakeSettings(),

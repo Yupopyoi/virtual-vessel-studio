@@ -42,6 +42,7 @@ namespace VirtualVessel.Application.Updates.Tests
                 Keys = new[] { TestRelease.Key },
                 IsBusy = () => _busy,
                 Quit = () => _quits++,
+                ChecksByItself = true,
                 BusyInterval = TimeSpan.FromMilliseconds(5),
             };
             _service = Create();
@@ -92,11 +93,19 @@ namespace VirtualVessel.Application.Updates.Tests
             _service.CheckAutomatically = false;
             _service.Dispose();
             _service = Create();
-            _service.StartAutomaticChecks();
+            _service.InitializeAsync(default);
             _mainThread.Run();
 
             Assert.That(_service.CheckAutomatically, Is.False);
             Assert.That(_service.Status.State, Is.EqualTo(AppUpdateState.None));
+        }
+
+        [Test]
+        public void Starting_LooksByItself()
+        {
+            _service.InitializeAsync(default);
+            Until(AppUpdateState.Available);
+            Assert.That(_service.Status.Told, Is.False);
         }
 
         [Test]
