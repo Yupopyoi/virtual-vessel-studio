@@ -1051,9 +1051,9 @@ BGMのCardの一覧と「ファイルを追加…」の下に、区切りの線�
 | `setup.update.skip` | この版は知らせない | Skip this version |
 | `setup.update.skip.tip` | 次の版が出るまで、起動時のお知らせを表示しません。更新はここからいつでもできます。 | No notice at startup until the next version. You can still update here at any time. |
 | `setup.update.state.none` | {current} | {current} |
-| `setup.update.state.checking` | {current}　新しい版を確認しています | {current} – looking for a new version |
-| `setup.update.state.latest` | {current}　最新の版です | {current} – the latest version |
-| `setup.update.state.available` | {current}　新しい版 {version} があります | {current} – version {version} is available |
+| `setup.update.state.checking` | {current}（新しい版を確認しています） | {current} – looking for a new version |
+| `setup.update.state.latest` | {current}（最新の版です） | {current} – the latest version |
+| `setup.update.state.available` | {current}（新しい版 {version} があります） | {current} – version {version} is available |
 | `setup.update.state.downloading` | {version} をダウンロードしています（{percent}%） | Downloading {version} ({percent}%) |
 | `setup.update.state.waiting` | {version} の準備ができました。配信・録画・声の作成が終わると、自動で更新します。 | {version} is ready. The app updates once streaming, recording, and making a voice have ended. |
 | `setup.update.state.restarting` | {version} に更新するため、アプリを開き直します | The app reopens to update to {version} |
