@@ -332,7 +332,7 @@ namespace VirtualVessel.Avatar
                 {
                     // From the bent thumbs' own reach: turning a thumb at its base leaves the tip as far from it. Only
                     // as far as the other fingertips meet too, as in a heart: other touching hands keep their thumbs.
-                    Vector3 reached = FingerRetargeting.ThumbsReach(leftBase, Vector3.Distance(leftBase, leftTip), rightBase, Vector3.Distance(rightBase, rightTip), (leftTarget + rightTarget) * 0.5f, (leftIndex + rightIndex) * 0.5f);
+                    Vector3 reached = FingerRetargeting.ThumbsReach(leftBase, Vector3.Distance(leftBase, leftTip), rightBase, Vector3.Distance(rightBase, rightTip), (leftIndex + PersonsThumb(_left) + rightIndex + PersonsThumb(_right)) * 0.5f, (leftIndex + rightIndex) * 0.5f);
                     float share = _tipsMeet * Mathf.Clamp01(meet / touching);
                     leftTarget = Vector3.Lerp(leftTarget, reached, share);
                     rightTarget = Vector3.Lerp(rightTarget, reached, share);
@@ -351,15 +351,21 @@ namespace VirtualVessel.Avatar
             return (left, right);
         }
 
+        // The person's thumb tip from their index fingertip, at the model's size.
+        private Vector3 PersonsThumb(HandSide side)
+        {
+            return side.Thumb.Shown is Vector2 apart ? new Vector3(apart.x, apart.y, 0f) * _palm : Vector3.zero;
+        }
+
         // Where the thumb tip of side goes: from the model's index fingertip the way the person's is from theirs.
         private Vector3? ThumbTarget(BodyTarget body, HandSide side, Vector3 thumbBase, float length)
         {
             ArmSide arm = side.Side;
             return _palm > 0f
-                && side.Thumb.Shown is Vector2 apart
+                && side.Thumb.Shown != null
                 && HandRetargeting.WristAt(_shape, body, arm) is Vector3 wrist
                 && FingerRetargeting.Tip(_shape, side.Rest, arm, wrist, body[arm.Hand], side.Fingers, Finger.Index) is Vector3 index
-                ? FingerRetargeting.ThumbTarget(thumbBase, length, index, new Vector3(apart.x, apart.y, 0f) * _palm)
+                ? FingerRetargeting.ThumbTarget(thumbBase, length, index, PersonsThumb(side))
                 : (Vector3?)null;
         }
 

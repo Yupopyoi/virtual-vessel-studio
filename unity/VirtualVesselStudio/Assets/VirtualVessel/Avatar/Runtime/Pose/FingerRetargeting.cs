@@ -657,12 +657,14 @@ namespace VirtualVessel.Avatar
         /// <summary>
         /// The place both thumbs' tips reach at once: thumbs from <paramref name="leftBase"/> and
         /// <paramref name="rightBase"/>, <paramref name="leftLength"/> and <paramref name="rightLength"/> long, of all
-        /// the places where they can meet the nearest to <paramref name="wanted"/>. Sent to a place at another
+        /// the places where they can meet the one about as high as <paramref name="wanted"/>. Sent to a place at another
         /// distance than their length, two thumbs ran past it and crossed, or fell short of it and stayed apart (the
-        /// user's report, 2027-01-01). Bases too far apart give the place between them that both are pointed at. Near
-        /// the line between the bases either side is about as near, and the side away from <paramref name="index"/>,
-        /// the index fingertips, is taken, as in a heart; from one side to the other the place passes over the line, so
-        /// the thumbs do not jump. Pure.
+        /// user's report, 2027-01-01). Length left over at that height goes toward the viewer (+Z of the root), as far
+        /// as <see cref="ThumbsReachFront"/>: turned down instead, it drew the heart out long and pointed (the user's
+        /// report, 2027-01-01). Bases too far apart give the place between them that both are pointed at. Near the line
+        /// between the bases either side is about as near, and the side away from <paramref name="index"/>, the index
+        /// fingertips, is taken, as in a heart; from one side to the other the place passes over the line, so the
+        /// thumbs do not jump. Pure.
         /// </summary>
         public static Vector3 ThumbsReach(Vector3 leftBase, float leftLength, Vector3 rightBase, float rightLength, Vector3 wanted, Vector3 index)
         {
@@ -679,11 +681,23 @@ namespace VirtualVessel.Avatar
             float radius = Mathf.Sqrt((leftLength * leftLength) - (at * at));
             Vector3 center = leftBase + (along * at);
             float length = (leftLength + rightLength) * 0.5f;
-            Vector3 away = Vector3.ProjectOnPlane(center - index, along).normalized * (length * ThumbsReachAway);
-            Vector3 off = Vector3.ProjectOnPlane(wanted - center, along) + away;
-            float clear = Mathf.SmoothStep(0f, 1f, off.magnitude / (length * ThumbsReachClear));
-            return center + (off.normalized * (radius * clear));
+            Vector3 front = Vector3.ProjectOnPlane(Vector3.forward, along).normalized;
+            Vector3 down = Vector3.Cross(along, front);
+            float side = Vector3.Dot(Vector3.ProjectOnPlane(center - index, along).normalized, down) * length * ThumbsReachAway;
+            float height = Vector3.Dot(wanted - center, down);
+            float toSide = Mathf.Clamp((height + side) / (length * ThumbsReachClear), -1f, 1f);
+            float most = Mathf.Min(radius, length * ThumbsReachFront);
+            float least = Mathf.Sqrt((radius * radius) - (most * most));
+
+            // Turned about the line evenly with the height: at the height itself, the tips would dash to the front as
+            // the wanted place comes up from the lowest one.
+            float turned = Mathf.Lerp(Mathf.Atan2(least, most), Mathf.PI * 0.5f, Mathf.InverseLerp(least, radius, Mathf.Abs(height)));
+            float off = Mathf.Sign(toSide) * Mathf.SmoothStep(0f, 1f, Mathf.Abs(toSide)) * radius * Mathf.Sin(turned);
+            return center + (down * off) + (front * Mathf.Min(most, Mathf.Sqrt(Mathf.Max(0f, (radius * radius) - (off * off)))));
         }
+
+        /// <summary>How far toward the viewer two thumbs meet from the line between their bases at most, in thumb lengths (<see cref="ThumbsReach"/>): thumbs turned about 25° from across.</summary>
+        public const float ThumbsReachFront = 0.4f;
 
         /// <summary>How far past the line between the thumbs' bases toward the index fingertips, in thumb lengths, the wanted place is where <see cref="ThumbsReach"/> changes sides.</summary>
         public const float ThumbsReachAway = 0.4f;

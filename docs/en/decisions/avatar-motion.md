@@ -402,3 +402,11 @@ At the last step of the upper body, an arm bone (upper arm, forearm, hand) turns
   - with the hands apart, the recording of arm motion is the same on all 13 avatars.
 - Cost: the tips no longer always meet. The thumb tips are 0.14 and 0.21 palms apart at the median, and cross by over 0.2 palms in 3% and 21% of the frames of the two hearts (1% and 20% before both steps), mostly while a heart forms.
 - Tried and dropped: limits of 0.2–0.45 palms for the thumbs, where they crossed in up to 44% of the frames of "ハート_親指" and the motion was hardly slower.
+
+## 7.5 A Heart as Tall as the Person's (2027-01-01)
+
+- The user then found the heart too tall.
+- Why: some models' thumbs are long for how near the hands are, so the tips could only meet by pointing steeply down. On the user's avatar in "ハート２" the heart was 1.20 times as tall as wide, the person's 1.07, and the thumb tips were 0.35 widths below their joints, the person's 0.09. The person's thumbs were turned in depth and looked shorter.
+- Change: the thumbs meet as high as the person's, and the length left over goes toward the viewer, at most 0.4 thumb lengths (`ThumbsReachFront`).
+- Result: 1.03 on the user's avatar, and 1.28 and 1.23 became 1.07 and 1.04 on the two others it had made tall; the other nine measured changed by at most 0.02. The thumbs meet and cross as often as before. With the hands apart nothing changes.
+- Tried and dropped: 0.5 and 0.7 thumb lengths, 0.92 and 0.91 as tall as wide, flatter than the person's.

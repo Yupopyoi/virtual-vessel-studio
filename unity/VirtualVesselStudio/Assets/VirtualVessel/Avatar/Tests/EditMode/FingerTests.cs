@@ -567,8 +567,13 @@ namespace VirtualVessel.Avatar.Tests
             var left = new Vector3(-0.03f, 1f, 0.2f);
             var right = new Vector3(0.03f, 1f, 0.2f);
             var index = new Vector3(0f, 1.05f, 0.2f);
-            Vector3 below = FingerRetargeting.ThumbsReach(left, 0.05f, right, 0.05f, new Vector3(0.01f, 0.98f, 0.2f), index);
+            Vector3 below = FingerRetargeting.ThumbsReach(left, 0.05f, right, 0.05f, new Vector3(0.01f, 0.95f, 0.2f), index);
             Assert.That(Vector3.Distance(below, new Vector3(0f, 0.96f, 0.2f)), Is.LessThan(1e-4f), "Down to where thumbs of 5 cm from bases 6 cm apart meet.");
+
+            Vector3 flat = FingerRetargeting.ThumbsReach(left, 0.05f, right, 0.05f, new Vector3(0f, 0.98f, 0.2f), index);
+            Assert.That(flat.z, Is.EqualTo(0.2f + (0.05f * FingerRetargeting.ThumbsReachFront)).Within(1e-4f), "Wanted higher: the length left over goes toward the viewer, up to its limit.");
+            Assert.That(flat.y, Is.GreaterThan(below.y + 0.004f));
+            Assert.That(Vector3.Distance(flat, left), Is.EqualTo(0.05f).Within(1e-4f), "Still where the thumbs end.");
 
             Vector3 uneven = FingerRetargeting.ThumbsReach(left, 0.04f, right, 0.05f, new Vector3(0f, 0.98f, 0.2f), index);
             Assert.That(Vector3.Distance(uneven, left), Is.EqualTo(0.04f).Within(1e-4f), "Each thumb ends there, though one is shorter.");
@@ -578,7 +583,7 @@ namespace VirtualVessel.Avatar.Tests
             Assert.That(far.y, Is.EqualTo(1f).Within(1e-4f), "Out of reach: between the bases, for both to point at.");
 
             Vector3 level = FingerRetargeting.ThumbsReach(left, 0.05f, right, 0.05f, new Vector3(0f, 1f, 0.2f), index);
-            Assert.That(level.y, Is.EqualTo(0.96f).Within(1e-4f), "On the line between the bases: away from the index tips.");
+            Assert.That(level.y, Is.EqualTo(flat.y).Within(1e-4f), "On the line between the bases: away from the index tips.");
             Vector3 above = FingerRetargeting.ThumbsReach(left, 0.05f, right, 0.05f, new Vector3(0f, 1.04f, 0.2f), index);
             Assert.That(above.y, Is.EqualTo(1.04f).Within(1e-4f), "Thumbs held up stay up.");
 
