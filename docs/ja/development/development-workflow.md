@@ -1069,9 +1069,10 @@ flowchart LR
     Tag["mainにTag vX.Y.Z"]
     WF["Release Workflow<br/>Tagと版の確認、下書きのRelease"]
     Local["Self-hosted Runner（管理者のPC）<br/>build-release.ps1 -Upload<br/>Test、Build、Package、Checksum"]
+    Sign["管理者が署名<br/>sign-release.ps1"]
     Publish["内容を確かめて手で公開"]
 
-    Bump --> PR --> Tag --> WF --> Local --> Publish
+    Bump --> PR --> Tag --> WF --> Local --> Sign --> Publish
 ```
 
 手順：
@@ -1081,7 +1082,8 @@ flowchart LR
 3. `main`のMerge Commitに`vX.Y.Z`のTagを付け、Pushする（Push、Tagは利用者が行うか、Claude Codeが承認を得て行う）。
 4. GitHub Actionsの`Release`（`.github/workflows/release.yml`）が、Tagの形、Projectの版との一致、Tagが`main`にあること、Repository checksを確かめ、下書き（Draft）のGitHub Releaseを作る（変更点はPull Requestから自動で書く）。
 5. 同じWorkflowの`build` Jobが、管理者のPC（Self-hosted Runner、21.1）で動く。Tagの状態を取り出し、`pwsh tools/release/build-release.ps1 -Version X.Y.Z -Upload`を実行する。ScriptはNative PluginのBuildとTest、UnityのEditMode / PlayMode Test、Windows Build（`ReleaseBuild.BuildWindows`）、License類とSBOMの同梱を行う。その後、ZIPとChecksumを作り、下書きのReleaseへ載せる。Runnerを用意していないとき等は、Tagの状態を取り出してScriptを手で実行してもよい。
-6. 下書きの内容を確かめ、GitHub上で手で公開する。
+6. 管理者のPCで`pwsh tools/release/sign-release.ps1 -Version X.Y.Z`を実行し、鍵のパスワードを入れる（21.2）。PCでBuildしたZIPに署名し、`update.json`と`update.json.sig`を下書きへ載せる。自分で出す版だけに署名する。署名しない版は、アプリの中から更新できず、ページの案内だけになる。
+7. 下書きの内容を確かめ、GitHub上で手で公開する。正式版として公開したもの（Pre-releaseを付けないもの）だけが、アプリに知らされる。Voice Labの部品のReleaseは、これまでどおりPre-releaseとする。
 
 - ReleaseのBuildは、Build識別子`vX.Y.Z+<commit>`を`StreamingAssets/build-id.txt`に書く。Applicationは起動時にそれを読み、Logと診断に出す（方式設計5.29）。開発中のBuildやEditorでは`development`となる。
 - Packageには、`TRADEMARKS.md`と、`tools/release/license-files.json`に挙げたファイル（`LICENSE`、`NOTICE`、`licenses/`以下の各License、SBOM）を入れる（18.1.2）。
@@ -1092,7 +1094,12 @@ flowchart LR
 ```text
 VirtualVesselStudio-v0.1.0-win-x64.zip
 SHA256SUMS.txt
+update.json
+update.json.sig
 ```
+
+- Packageには、更新プログラム（`VirtualVesselStudio.Updater.exe`）と、全ファイルの一覧`package-files.txt`も入れる（`detailed-design/app-update.md`）。
+- Releaseの説明は、`## vX.Y.Z の主な変更`と`## What's new in vX.Y.Z`の見出しの下に、それぞれ`- `の箇条書きで書く。アプリの更新の画面が、表示中の言語の箇条書きを読む。
 
 ## 21.1 ReleaseのRunner（Self-hosted）
 
@@ -1111,6 +1118,25 @@ UnityはまだGitHubのRunnerで動かせない（ライセンスのため）。
 - ReleaseのWorkflowは、このRepository（`github.repository`）へのTagのPushのときだけ、`draft` JobがTagが`main`にあることを確かめた後でBuildを始める。TagをPushできるのは管理者だけである。
 - Jobが受け取るのは、Workflowの`GITHUB_TOKEN`（Releaseのための、contentsへの書き込み）だけである。ほかの秘密情報は置かない。
 - Release以外のときはRunnerを止めておく（`run.cmd`を閉じる）のが、最も安全である。その場合、BuildはRunnerを起動したときに始まる（Jobが待ち時間の上限の24時間を過ぎていなければ）。
+
+---
+
+## 21.2 更新の署名の鍵
+
+アプリは、この鍵で署名した版にだけ自分を更新する（方式設計15.43）。
+
+準備（1回だけ）：
+
+1. 管理者のPCのターミナルで`pwsh tools/release/update-key.ps1 -Create -Backup <USBメモリー等のファイル>`を実行し、12文字以上のパスワードを2回入れる。鍵は`%USERPROFILE%\.vvs-release\update-key.pem`に、パスワードで暗号化して置かれる。同じものがバックアップにも書かれる。
+2. 表示された`new UpdateKey(...)`の行を、`Application/Updates/Runtime/UpdateKeys.cs`の一覧に入れ、Pull Requestで`develop`に入れる。公開鍵なので、公開してよい。
+3. バックアップはPCから離して保管し、パスワードはバックアップとは別の場所（パスワードマネージャー等）に保管する。
+
+守ること：
+
+- 鍵のファイルとパスワードを、Repository、GitHub（Secretsを含む）、チャット、Logに置かない。Claude Codeには渡さない。
+- 鍵を失うと、配布済みの版は自動で更新できなくなる。PCを替えるときは、バックアップを同じ場所へ置く。
+- 鍵を替えるときは、新しい鍵を一覧に足した版を先に今の鍵で出し、その次の版から新しい鍵で署名する。古い鍵は、その後で一覧から外す。
+- 鍵が盗まれたおそれがあるときは、署名したReleaseを取り下げ、新しい鍵だけを入れた版を出し、手で入れ直してもらうよう知らせる。
 
 ---
 

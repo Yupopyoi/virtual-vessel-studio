@@ -11,7 +11,7 @@ using VirtualVessel.UI.VoiceLab;
 
 namespace VirtualVessel.UI.Screens
 {
-    /// <summary>String table keys of the application's updates (docs/&lt;lang&gt;/ui/screens/setup.md 20).</summary>
+    /// <summary>String table keys of the application's updates (docs/&lt;lang&gt;/ui/screens/setup.md 21).</summary>
     [StringKeys]
     public static class AppUpdateStrings
     {

@@ -15,7 +15,7 @@ using Object = UnityEngine.Object;
 
 namespace VirtualVessel.UI.Tests
 {
-    /// <summary>The application's updates: the Card on the app page, the question, and the notices (docs/&lt;lang&gt;/ui/screens/setup.md 20).</summary>
+    /// <summary>The application's updates: the Card on the app page, the question, and the notices (docs/&lt;lang&gt;/ui/screens/setup.md 21).</summary>
     public sealed class AppUpdateCardTests
     {
         private string _directory;

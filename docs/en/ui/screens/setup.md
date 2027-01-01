@@ -1025,3 +1025,44 @@ New strings:
 | `setup.backdrop.problem.unreadable` | このファイルは表示できません。別のファイルを選んでください。 | This file cannot be shown. Choose another file. |
 | `setup.backdrop.problem.too-large` | ファイルが大きすぎます。画像は64 MB、動画は2 GBまでです。 | The file is too large. Pictures can be up to 64 MB, and videos up to 2 GB. |
 | `setup.backdrop.problem.storage` | ファイルを保存または読み込みできませんでした。もう一度選んでください。 | The file could not be saved or read. Choose it again. |
+
+## 21. The app updates Card
+
+On the app page, below the app settings Card (system design 15.43, detailed design `app-update.md`). The texts are drafts waiting for the user's proofreading.
+
+| Row | Parts | Content |
+|---|---|---|
+| Version | The state in a sentence (Text 2), a Chip (Error) only after a failure, a Button | The current version and how far the update is, in one sentence. The Button shows the one thing that can be done now: "Check now" (Secondary), "Update" (Primary) when there is a new version, "Cancel" while downloading or waiting. Disabled while checking and just before the restart |
+| (same row) | Button (Secondary) "Skip this version" (tooltip) | Only when there is a new version and it was not skipped yet. It only stops the notice at startup; the update stays possible from this Card |
+| Look for new versions automatically | Switch (Help Hint) | On at first |
+
+- "Update" and the notice's "See what's new" open the same confirmation dialog. Under the body, it lists the main changes in the language shown, from the release notes (up to 8). They are not signed, so they are shown as plain text.
+- When the application cannot update by itself (the folder cannot be written to, no updater, no signature files), the dialog has another body and its Button is "Open the page".
+- Updating can also be chosen while streaming or recording. The state and the notice say that it waits for the end.
+
+| Key | Japanese | English |
+|---|---|---|
+| `setup.update.title` | アプリの更新 | App updates |
+| `setup.update.version` | バージョン | Version |
+| `setup.update.automatic` | 新しい版を自動で確認する | Look for new versions automatically |
+| `setup.update.automatic.help` | 起動したときと、その後1日ごとに、GitHubで新しい版を確認してお知らせします。更新は、選ぶまで始まりません。使用状況などの情報は送信しません。 | Looks for a new version on GitHub when the app starts and once a day after that, and tells you. Nothing is updated until you choose to. No usage information is sent. |
+| `setup.update.check` | 確認する | Check now |
+| `setup.update.update` | 更新する | Update |
+| `setup.update.skip` | この版は知らせない | Skip this version |
+| `setup.update.skip.tip` | 次の版が出るまで、起動時のお知らせを表示しません。更新はここからいつでもできます。 | No notice at startup until the next version. You can still update here at any time. |
+| `setup.update.state.none` | {current} | {current} |
+| `setup.update.state.checking` | {current}　新しい版を確認しています | {current} – looking for a new version |
+| `setup.update.state.latest` | {current}　最新の版です | {current} – the latest version |
+| `setup.update.state.available` | {current}　新しい版 {version} があります | {current} – version {version} is available |
+| `setup.update.state.downloading` | {version} をダウンロードしています（{percent}%） | Downloading {version} ({percent}%) |
+| `setup.update.state.waiting` | {version} の準備ができました。配信・録画・声の作成が終わると、自動で更新します。 | {version} is ready. The app updates once streaming, recording, and making a voice have ended. |
+| `setup.update.state.restarting` | {version} に更新するため、アプリを開き直します | The app reopens to update to {version} |
+| `setup.update.problem.connection` | GitHubに接続できませんでした。回線を確認して、もう一度お試しください。 | GitHub could not be reached. Check the connection and try again. |
+| `setup.update.problem.not-trusted` | ダウンロードした内容が正規のものと確認できなかったため、中止しました。時間をおいて、もう一度お試しください。 | The download could not be confirmed as genuine, so the update was stopped. Try again later. |
+| `setup.update.problem.folder` | アプリのフォルダーに書き込めませんでした。ダウンロードページから手動で更新してください。 | The app's folder could not be written to. Update by hand from the download page. |
+| `setup.update.problem.disk-space` | 空き容量が足りません。アプリのあるドライブの空きを増やして、もう一度お試しください。 | There is not enough free space. Free some on the app's drive and try again. |
+| `setup.update.problem.unexpected` | 更新中に問題が起きました。もう一度お試しください。 | Something went wrong during the update. Try again. |
+| `setup.update.confirm` | 新しい版に更新しますか？ | Update to the new version? |
+| `setup.update.confirm.body` | {current} から {version} に更新します。ダウンロードが終わると、アプリが自動で閉じて、新しい版が開きます。設定やアバターはそのまま残ります。 | This updates {current} to {version}. After the download, the app closes by itself and the new version opens. Your settings and avatars stay as they are. |
+| `setup.update.confirm.page.body` | {version} が公開されています。自動では更新できないため、ダウンロードページから手動で更新してください。 | {version} is available. This copy cannot update itself, so update by hand from the download page. |
+| `setup.update.confirm.page.button` | ページを開く | Open the page |
