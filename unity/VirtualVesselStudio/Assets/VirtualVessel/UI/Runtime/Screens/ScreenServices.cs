@@ -1,6 +1,5 @@
 using System;
 using System.Collections.Generic;
-using VirtualVessel.Application.Updates;
 using VirtualVessel.Audio;
 using VirtualVessel.Audio.Clips;
 using VirtualVessel.Audio.Playback;
@@ -14,6 +13,7 @@ using VirtualVessel.UI.Credits;
 using VirtualVessel.UI.Dialogs;
 using VirtualVessel.UI.Preview;
 using VirtualVessel.UI.Shortcuts;
+using VirtualVessel.Updates;
 using VirtualVessel.Video;
 using VirtualVessel.Video.Mascot;
 using VirtualVessel.Video.Recording;

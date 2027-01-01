@@ -1,11 +1,11 @@
 using System;
 using System.IO;
-using VirtualVessel.Application.Updates;
 using VirtualVessel.Streaming;
 using VirtualVessel.UI.Controls;
 using VirtualVessel.UI.Localization;
 using VirtualVessel.UI.Screens;
 using VirtualVessel.UI.VoiceLab;
+using VirtualVessel.Updates;
 using VirtualVessel.Video.Recording;
 using VirtualVessel.VoiceLab;
 

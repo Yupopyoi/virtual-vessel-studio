@@ -2,12 +2,12 @@ using System;
 using System.Collections.Generic;
 using System.Threading.Tasks;
 using UnityEngine.UIElements;
-using VirtualVessel.Application.Updates;
 using VirtualVessel.UI.Binding;
 using VirtualVessel.UI.Controls;
 using VirtualVessel.UI.Dialogs;
 using VirtualVessel.UI.Localization;
 using VirtualVessel.UI.VoiceLab;
+using VirtualVessel.Updates;
 
 namespace VirtualVessel.UI.Screens
 {

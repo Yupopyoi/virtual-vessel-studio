@@ -6,11 +6,11 @@ using NUnit.Framework;
 using UnityEngine;
 using UnityEngine.TestTools;
 using UnityEngine.UIElements;
-using VirtualVessel.Application.Updates;
 using VirtualVessel.Core.Time;
 using VirtualVessel.UI.Controls;
 using VirtualVessel.UI.Notifications;
 using VirtualVessel.UI.Screens;
+using VirtualVessel.Updates;
 using Object = UnityEngine.Object;
 
 namespace VirtualVessel.UI.Tests

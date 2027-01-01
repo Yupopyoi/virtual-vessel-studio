@@ -3,10 +3,9 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Security.Cryptography;
 using System.Text;
-using Newtonsoft.Json;
-using Newtonsoft.Json.Linq;
+using VirtualVessel.ProjectData.Config;
 
-namespace VirtualVessel.Application.Updates
+namespace VirtualVessel.Updates
 {
     /// <summary>
     /// What a release's package must be: update.json, signed with the key only the maintainer has (app update detailed
@@ -15,6 +14,11 @@ namespace VirtualVessel.Application.Updates
     public sealed class UpdateManifest
     {
         public const int SchemaVersion = 1;
+
+        private const int MaxDepth = 16;
+
+        // Whole numbers stay exact in a double up to here, far above any package.
+        private const double MaxSize = 9007199254740991;
 
         private UpdateManifest(ReleaseVersion version, long size, string sha256, long unpackedSize)
         {
@@ -47,25 +51,30 @@ namespace VirtualVessel.Application.Updates
         {
             try
             {
-                JObject json = JObject.Parse(Encoding.UTF8.GetString(bytes));
-                string sha256 = json.Value<string>("sha256");
-                long size = json.Value<long>("size");
-                long unpacked = json.Value<long>("unpackedSize");
-                if (json.Value<int>("schemaVersion") != SchemaVersion
-                    || !ReleaseVersion.TryParse(json.Value<string>("version"), out ReleaseVersion version)
-                    || json.Value<string>("package") != PackageNameOf(version)
+                JsonValue json = JsonValue.Parse(Encoding.UTF8.GetString(bytes), MaxDepth);
+                string sha256 = json["sha256"]?.AsText();
+                double size = json["size"]?.AsNumber() ?? 0;
+                double unpacked = json["unpackedSize"]?.AsNumber() ?? 0;
+                if (json["schemaVersion"]?.AsNumber() != SchemaVersion
+                    || !ReleaseVersion.TryParse(json["version"]?.AsText(), out ReleaseVersion version)
+                    || json["package"]?.AsText() != PackageNameOf(version)
                     || sha256 == null || sha256.Length != 64 || !sha256.All(c => (c >= '0' && c <= '9') || (c >= 'a' && c <= 'f'))
-                    || size <= 0 || unpacked <= 0)
+                    || !IsSize(size) || !IsSize(unpacked))
                 {
                     throw new FormatException("The update manifest is not one this version can use.");
                 }
 
-                return new UpdateManifest(version, size, sha256, unpacked);
+                return new UpdateManifest(version, (long)size, sha256, (long)unpacked);
             }
-            catch (Exception exception) when (exception is JsonException || exception is ArgumentException || exception is InvalidCastException || exception is OverflowException)
+            catch (Exception exception) when (exception is ArgumentException || exception is InvalidOperationException)
             {
                 throw new FormatException("The update manifest could not be read.", exception);
             }
+        }
+
+        private static bool IsSize(double value)
+        {
+            return value >= 1 && value <= MaxSize && Math.Floor(value) == value;
         }
     }
 

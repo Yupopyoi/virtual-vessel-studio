@@ -1,7 +1,7 @@
 using System;
 using System.Globalization;
 
-namespace VirtualVessel.Application.Updates
+namespace VirtualVessel.Updates
 {
     /// <summary>A release's number, MAJOR.MINOR.PATCH (development workflow 22).</summary>
     public readonly struct ReleaseVersion : IComparable<ReleaseVersion>, IEquatable<ReleaseVersion>

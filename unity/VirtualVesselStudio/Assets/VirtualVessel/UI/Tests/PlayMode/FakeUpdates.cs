@@ -1,5 +1,5 @@
 using System.Collections.Generic;
-using VirtualVessel.Application.Updates;
+using VirtualVessel.Updates;
 
 namespace VirtualVessel.UI.Tests
 {

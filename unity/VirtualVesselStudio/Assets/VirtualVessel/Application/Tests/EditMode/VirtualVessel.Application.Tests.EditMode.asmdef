@@ -2,7 +2,7 @@
     "name": "VirtualVessel.Application.Tests.EditMode",
     "rootNamespace": "VirtualVessel.Application.Tests",
     "references": [
-        "VirtualVessel.Application.Updates",
+        "VirtualVessel.Updates",
         "UnityEngine.TestRunner",
         "UnityEditor.TestRunner",
         "VirtualVessel.Audio",

@@ -59,7 +59,7 @@ if (-not $NoUpload)
 $key = Open-UpdateKey $KeyFile (Read-UpdatePassword 'Password of the key')
 
 # A signature by a key the installed versions do not know would be refused by all of them.
-$known = Get-Content (Join-Path $repository 'unity\VirtualVesselStudio\Assets\VirtualVessel\Application\Updates\Runtime\UpdateKeys.cs') -Raw
+$known = Get-Content (Join-Path $repository 'unity\VirtualVesselStudio\Assets\VirtualVessel\Updates\Runtime\UpdateKeys.cs') -Raw
 if (-not $known.Contains((Get-UpdateKeyLine $key).TrimEnd(','))) { throw 'This key is not in UpdateKeys.cs (development workflow 21.2).' }
 $files = Write-UpdateManifest -Zip $zip -Version $Version -Key $key
 if ($NoUpload) { "Wrote $($files -join ' and ')."; return }

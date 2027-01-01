@@ -9,7 +9,7 @@ using VirtualVessel.Core.Threading;
 using VirtualVessel.Diagnostics.Logging;
 using VirtualVessel.ProjectData.Config;
 
-namespace VirtualVessel.Application.Updates
+namespace VirtualVessel.Updates
 {
     /// <summary>What the update service is given by the composition.</summary>
     public sealed class AppUpdateOptions

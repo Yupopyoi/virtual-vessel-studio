@@ -1,10 +1,9 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
-using Newtonsoft.Json;
-using Newtonsoft.Json.Linq;
+using VirtualVessel.ProjectData.Config;
 
-namespace VirtualVessel.Application.Updates
+namespace VirtualVessel.Updates
 {
     /// <summary>A release on GitHub newer than the application that runs (app update detailed design 4).</summary>
     public sealed class AppRelease
@@ -49,6 +48,9 @@ namespace VirtualVessel.Application.Updates
         public const string ManifestName = "update.json";
         public const string SignatureName = "update.json.sig";
 
+        // A release, its assets, an asset, and its uploader are five levels; text made of brackets is refused.
+        private const int MaxDepth = 16;
+
         /// <summary>
         /// The newest full release in <paramref name="json"/> newer than <paramref name="current"/>; null for none. Drafts,
         /// pre-releases, and releases of anything else are passed over. Pure.
@@ -58,36 +60,37 @@ namespace VirtualVessel.Application.Updates
         {
             try
             {
-                return JArray.Parse(json).OfType<JObject>()
-                    .Where(release => !release.Value<bool>("draft") && !release.Value<bool>("prerelease"))
+                return JsonValue.ParseList(json, MaxDepth).Items
+                    .Where(release => release.Kind == JsonKind.Object)
+                    .Where(release => !IsTrue(release, "draft") && !IsTrue(release, "prerelease"))
                     .Select(Read)
                     .Where(release => release != null && release.Version.CompareTo(current) > 0)
                     .OrderByDescending(release => release.Version)
                     .FirstOrDefault();
             }
-            catch (Exception exception) when (exception is JsonException || exception is ArgumentException || exception is FormatException || exception is InvalidCastException)
+            catch (Exception exception) when (exception is ArgumentException || exception is FormatException || exception is InvalidOperationException)
             {
                 throw new FormatException("The list of releases could not be read.", exception);
             }
         }
 
-        private static AppRelease Read(JObject json)
+        private static AppRelease Read(JsonValue json)
         {
-            string tag = json.Value<string>("tag_name");
-            string page = json.Value<string>("html_url");
+            string tag = TextOf(json, "tag_name");
+            string page = TextOf(json, "html_url");
             if (!ReleaseVersion.TryParse(tag, out ReleaseVersion version) || !IsOurs(page))
             {
                 return null;
             }
 
             var assets = new Dictionary<string, string>(StringComparer.Ordinal);
-            foreach (JObject asset in (json["assets"] as JArray ?? new JArray()).OfType<JObject>())
+            foreach (JsonValue asset in json["assets"]?.Items ?? Enumerable.Empty<JsonValue>())
             {
-                string name = asset.Value<string>("name");
-                string url = asset.Value<string>("browser_download_url");
+                string name = TextOf(asset, "name");
+                string url = TextOf(asset, "browser_download_url");
 
                 // "uploaded" is a finished upload; a file still being uploaded would end early.
-                if (name != null && IsOurs(url) && asset.Value<string>("state") == "uploaded")
+                if (name != null && IsOurs(url) && TextOf(asset, "state") == "uploaded")
                 {
                     assets[name] = url;
                 }
@@ -96,7 +99,19 @@ namespace VirtualVessel.Application.Updates
             assets.TryGetValue(UpdateManifest.PackageNameOf(version), out string package);
             assets.TryGetValue(ManifestName, out string manifest);
             assets.TryGetValue(SignatureName, out string signature);
-            return new AppRelease(version, page, json.Value<string>("body"), package, manifest, signature);
+            return new AppRelease(version, page, TextOf(json, "body"), package, manifest, signature);
+        }
+
+        private static bool IsTrue(JsonValue json, string name)
+        {
+            return json[name]?.AsBool() ?? false;
+        }
+
+        // Null for a missing field and for a JSON null, which GitHub gives for a release without notes.
+        private static string TextOf(JsonValue json, string name)
+        {
+            JsonValue value = json[name];
+            return value == null || value.Kind == JsonKind.Null ? null : value.AsText();
         }
 
         // The pages are opened in the browser and the files downloaded, so only this project's are taken.

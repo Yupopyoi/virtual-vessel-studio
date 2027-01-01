@@ -2,11 +2,11 @@ using System;
 using System.Collections.Generic;
 using System.IO;
 using VirtualVessel.Application.Hosting;
-using VirtualVessel.Application.Updates;
 using VirtualVessel.Diagnostics.Logging;
 using VirtualVessel.Streaming;
 using VirtualVessel.UI.Notifications;
 using VirtualVessel.UI.VoiceLab;
+using VirtualVessel.Updates;
 using VirtualVessel.Video.Recording;
 using VirtualVessel.VoiceLab;
 
@@ -55,7 +55,7 @@ namespace VirtualVessel.Application.Startup
                     new HttpUpdateSource(),
                     UpdateSettings.CreateStore(context.ConfigDirectory, context.SystemClock),
                     context.MainThreadDispatcher,
-                    built.Log("Application", "Updates")),
+                    built.Log("Updates", "Service")),
                 new[] { LoggingService.ServiceName });
         }
 

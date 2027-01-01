@@ -62,7 +62,7 @@ $projectVersion = (Select-String -Path (Join-Path $project 'ProjectSettings\Proj
 if ($projectVersion -ne $Version) { throw "The project version is $projectVersion, not $Version. Change it in a pull request to develop first." }
 
 # A version without a key could never update itself. The signing is the maintainer's own step, sign-release.ps1.
-$knownKeys = Get-Content (Join-Path $project 'Assets\VirtualVessel\Application\Updates\Runtime\UpdateKeys.cs') -Raw
+$knownKeys = Get-Content (Join-Path $project 'Assets\VirtualVessel\Updates\Runtime\UpdateKeys.cs') -Raw
 if (-not $knownKeys.Contains('new UpdateKey(')) { throw 'UpdateKeys.cs has no key; make one with tools/release/update-key.ps1 (development workflow 21.2).' }
 $commit = (git -C $repository rev-parse --short=9 HEAD).Trim()
 $buildId = "$tag+$commit"

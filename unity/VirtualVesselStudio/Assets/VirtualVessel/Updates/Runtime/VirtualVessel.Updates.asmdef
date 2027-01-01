@@ -1,6 +1,6 @@
 {
-    "name": "VirtualVessel.Application.Updates",
-    "rootNamespace": "VirtualVessel.Application.Updates",
+    "name": "VirtualVessel.Updates",
+    "rootNamespace": "VirtualVessel.Updates",
     "references": [
         "VirtualVessel.Core",
         "VirtualVessel.Diagnostics",

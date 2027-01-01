@@ -3,7 +3,7 @@ using System.Linq;
 using System.Text;
 using NUnit.Framework;
 
-namespace VirtualVessel.Application.Updates.Tests
+namespace VirtualVessel.Updates.Tests
 {
     public sealed class ReleaseReadingTests
     {

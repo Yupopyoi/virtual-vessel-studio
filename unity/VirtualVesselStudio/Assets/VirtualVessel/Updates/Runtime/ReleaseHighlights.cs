@@ -2,7 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 
-namespace VirtualVessel.Application.Updates
+namespace VirtualVessel.Updates
 {
     /// <summary>The main changes in a release's notes, which lead with a Japanese and then an English list (development workflow 21).</summary>
     public static class ReleaseHighlights

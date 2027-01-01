@@ -1,7 +1,6 @@
 using System;
 using System.Collections.Generic;
 using UnityEngine.UIElements;
-using VirtualVessel.Application.Updates;
 using VirtualVessel.Audio;
 using VirtualVessel.Avatar;
 using VirtualVessel.Capture;
@@ -9,6 +8,7 @@ using VirtualVessel.Streaming;
 using VirtualVessel.Tracking;
 using VirtualVessel.UI.Screens;
 using VirtualVessel.UI.VoiceLab;
+using VirtualVessel.Updates;
 using VirtualVessel.Video.Recording;
 using VirtualVessel.VoiceLab;
 

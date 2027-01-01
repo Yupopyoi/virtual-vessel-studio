@@ -2,7 +2,7 @@
     "name": "VirtualVessel.UI.Tests.PlayMode",
     "rootNamespace": "VirtualVessel.UI.Tests",
     "references": [
-        "VirtualVessel.Application.Updates",
+        "VirtualVessel.Updates",
         "UnityEngine.TestRunner",
         "VirtualVessel.Audio",
         "VirtualVessel.Avatar",

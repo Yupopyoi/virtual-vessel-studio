@@ -1,7 +1,7 @@
 using VirtualVessel.Core.Time;
 using VirtualVessel.ProjectData.Config;
 
-namespace VirtualVessel.Application.Updates
+namespace VirtualVessel.Updates
 {
     /// <summary>The user's choices about updates, as written in update-settings.json in the application's settings folder.</summary>
     public sealed class UpdateSettings

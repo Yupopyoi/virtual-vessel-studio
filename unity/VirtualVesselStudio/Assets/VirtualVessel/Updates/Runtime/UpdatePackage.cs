@@ -6,7 +6,7 @@ using System.Linq;
 using System.Security.Cryptography;
 using System.Threading;
 
-namespace VirtualVessel.Application.Updates
+namespace VirtualVessel.Updates
 {
     /// <summary>The downloaded package: checked against its manifest, and unpacked for the updater.</summary>
     public static class UpdatePackage

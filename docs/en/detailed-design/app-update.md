@@ -8,7 +8,7 @@ Tell the user about a new full release and, once they choose it, do everything f
 
 | Part | Place | Role |
 |---|---|---|
-| `AppUpdateService` (`IAppUpdates`) | `Application/Updates` | Checking, downloading, waiting, handing over to the updater |
+| `AppUpdateService` (`IAppUpdates`) | `Updates` | Checking, downloading, waiting, handing over to the updater |
 | `AppReleases`, `ReleaseVersion`, `ReleaseHighlights` | same | Read GitHub's list, versions, and the main changes (pure functions) |
 | `UpdateManifest`, `UpdateSignature`, `UpdateKeys` | same | `update.json`, its signature, the public keys accepted |
 | `UpdatePackage`, `UpdateFolder` | same | Checking and unpacking the ZIP; the `.update` folder |
@@ -17,7 +17,7 @@ Tell the user about a new full release and, once they choose it, do everything f
 | `AppUpdateCard`, `AppUpdateDialog`, `AppNotices` | UI | The Card, the question, the notices (`ui/screens/setup.md` chapter 21) |
 | `update-key.ps1`, `sign-release.ps1` | `tools/release` | Making the key, signing (development workflow 21.2) |
 
-The assembly is `VirtualVessel.Application.Updates` (it references only Core, Diagnostics, and ProjectData, and does not depend on Unity). The composition root (`ApplicationComposition.Updates.cs`) passes in when the application must not close, such as while streaming, as `IsBusy`.
+The assembly is `VirtualVessel.Updates` (it references only Core, Diagnostics, and ProjectData, and does not depend on Unity). The composition root (`ApplicationComposition.Updates.cs`) passes in when the application must not close, such as while streaming, as `IsBusy`.
 
 ## 3. States
 
@@ -107,6 +107,6 @@ After any failure the current version is unchanged, `.update` is deleted, and th
 ## 9. Tests
 
 - `native/updater/tests`: replacing, putting back, files in use, a conflict with a user's file, a version that does not start, a damaged program, a slow start, and paths with Japanese and spaces. The real program runs too.
-- `Application/Updates/Tests`: the list, versions, signatures, manipulated and swapped ZIPs, an old manifest, waiting, canceling, and the outcome after the start.
+- `Updates/Tests`: the list, versions, signatures, manipulated and swapped ZIPs, an old manifest, waiting, canceling, and the outcome after the start.
 - `UI/Tests/PlayMode/AppUpdateCardTests`: the Card, the notices, and the question.
 - A person checks the signing and publishing at each release (development workflow chapter 21).

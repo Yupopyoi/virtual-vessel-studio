@@ -234,6 +234,7 @@ Stage
 Video
 Streaming
 VoiceLab
+Updates
 ExternalServices
 Diagnostics
 UI
@@ -371,7 +372,7 @@ Application        すべてのModuleを参照し、組み立てる
   ↓
 UI                 機能Moduleを参照する
   ↓
-機能Module         Capture、Audio、Tracking、Avatar、Voice、Video、Stage、Streaming、VoiceLab
+機能Module         Capture、Audio、Tracking、Avatar、Voice、Video、Stage、Streaming、VoiceLab、Updates
   ↓
 ExternalServices、ProjectData
   ↓
@@ -410,6 +411,7 @@ Core
 | Stage | `IFrameSource`、`IStageLighting`、`IStageView`、`IAvatarSpawnPoints` | UI |
 | Streaming | `IStreamingService` | UI |
 | VoiceLab | `IVoiceLab`、`IVoiceLabLibrary`、`IVoiceLabSetup` | UI |
+| Updates | `IAppUpdates` | UI |
 | UI | `ILocalizer`、`IUiCommand`、`IDialogService`、`IFileDialog`、`INotificationService`、`IGlobalShortcuts` | UIの内部、Application |
 
 各Interfaceの細かい約束（引数の意味、呼んでよいThread、返した値を持ち続けてよいか）は、各Moduleの詳細設計と、Source Code上のInterfaceの説明に書く。

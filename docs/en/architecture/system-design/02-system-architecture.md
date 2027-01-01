@@ -232,6 +232,7 @@ Stage
 Video
 Streaming
 VoiceLab
+Updates
 ExternalServices
 Diagnostics
 UI
@@ -361,7 +362,7 @@ Application        references every module and assembles them
   ↓
 UI                 references the feature modules
   ↓
-Feature modules    Capture, Audio, Tracking, Avatar, Voice, Video, Stage, Streaming, VoiceLab
+Feature modules    Capture, Audio, Tracking, Avatar, Voice, Video, Stage, Streaming, VoiceLab, Updates
   ↓
 ExternalServices, ProjectData
   ↓
@@ -400,6 +401,7 @@ Before adding any other reference, update this section first. The repository che
 | Stage | `IFrameSource`, `IStageLighting`, `IStageView`, `IAvatarSpawnPoints` | UI |
 | Streaming | `IStreamingService` | UI |
 | VoiceLab | `IVoiceLab`, `IVoiceLabLibrary`, `IVoiceLabSetup` | UI |
+| Updates | `IAppUpdates` | UI |
 | UI | `ILocalizer`, `IUiCommand`, `IDialogService`, `IFileDialog`, `INotificationService`, `IGlobalShortcuts` | inside the UI, Application |
 
 The detailed promises of each interface (meaning of arguments, which thread may call it, whether a returned value may be kept) are written in each module's detailed design and in the interface's documentation in the source code.

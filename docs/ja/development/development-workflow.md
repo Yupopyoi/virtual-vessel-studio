@@ -1128,7 +1128,7 @@ UnityはまだGitHubのRunnerで動かせない（ライセンスのため）。
 準備（1回だけ）：
 
 1. 管理者のPCのターミナルで`pwsh tools/release/update-key.ps1 -Create -Backup <USBメモリー等のファイル>`を実行し、12文字以上のパスワードを2回入れる。鍵は`%USERPROFILE%\.vvs-release\update-key.pem`に、パスワードで暗号化して置かれる。同じものがバックアップにも書かれる。
-2. 表示された`new UpdateKey(...)`の行を、`Application/Updates/Runtime/UpdateKeys.cs`の一覧に入れ、Pull Requestで`develop`に入れる。公開鍵なので、公開してよい。
+2. 表示された`new UpdateKey(...)`の行を、`Updates/Runtime/UpdateKeys.cs`の一覧に入れ、Pull Requestで`develop`に入れる。公開鍵なので、公開してよい。
 3. バックアップはPCから離して保管し、パスワードはバックアップとは別の場所（パスワードマネージャー等）に保管する。
 
 守ること：

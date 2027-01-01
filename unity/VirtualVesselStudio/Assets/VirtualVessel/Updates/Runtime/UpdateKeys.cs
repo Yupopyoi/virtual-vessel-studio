@@ -1,7 +1,7 @@
 using System;
 using System.Collections.Generic;
 
-namespace VirtualVessel.Application.Updates
+namespace VirtualVessel.Updates
 {
     /// <summary>
     /// The public keys whose signatures this version accepts (app update detailed design 5). Made by

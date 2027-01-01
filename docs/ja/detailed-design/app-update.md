@@ -8,7 +8,7 @@
 
 | 部品 | 場所 | 役目 |
 |---|---|---|
-| `AppUpdateService`（`IAppUpdates`） | `Application/Updates` | 確認、ダウンロード、待機、更新プログラムへの受け渡し |
+| `AppUpdateService`（`IAppUpdates`） | `Updates` | 確認、ダウンロード、待機、更新プログラムへの受け渡し |
 | `AppReleases`、`ReleaseVersion`、`ReleaseHighlights` | 同上 | GitHubの一覧、版、主な変更を読む（純粋関数） |
 | `UpdateManifest`、`UpdateSignature`、`UpdateKeys` | 同上 | `update.json`、署名、受け入れる公開鍵 |
 | `UpdatePackage`、`UpdateFolder` | 同上 | ZIPの確認と展開、`.update`フォルダー |
@@ -17,7 +17,7 @@
 | `AppUpdateCard`、`AppUpdateDialog`、`AppNotices` | UI | Card、確認、お知らせ（`ui/screens/setup.md` 21章） |
 | `update-key.ps1`、`sign-release.ps1` | `tools/release` | 鍵を作る、署名する（開発ワークフロー21.2） |
 
-Assemblyは`VirtualVessel.Application.Updates`（Core、Diagnostics、ProjectDataだけを参照し、Unityに依存しない）。配信中などの「閉じてはいけない」判断は、Composition Root（`ApplicationComposition.Updates.cs`）が`IsBusy`として渡す。
+Assemblyは`VirtualVessel.Updates`（Core、Diagnostics、ProjectDataだけを参照し、Unityに依存しない）。配信中などの「閉じてはいけない」判断は、Composition Root（`ApplicationComposition.Updates.cs`）が`IsBusy`として渡す。
 
 ## 3. 状態
 
@@ -107,6 +107,6 @@ stateDiagram-v2
 ## 9. Test
 
 - `native/updater/tests`：入れ替え、戻し、使用中、利用者のファイルとの衝突、起動しない版、壊れたプログラム、遅い起動、日本語と空白を含むパス。実際のプログラムも動かす。
-- `Application/Updates/Tests`：一覧、版、署名、細工したZIP、差し替えたZIP、古いManifest、待機、キャンセル、起動後の結果。
+- `Updates/Tests`：一覧、版、署名、細工したZIP、差し替えたZIP、古いManifest、待機、キャンセル、起動後の結果。
 - `UI/Tests/PlayMode/AppUpdateCardTests`：Card、お知らせ、確認。
 - 署名と公開は、Releaseのたびに人が確かめる（開発ワークフロー21章）。

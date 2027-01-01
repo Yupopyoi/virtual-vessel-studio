@@ -8,7 +8,7 @@ using NUnit.Framework;
 using VirtualVessel.Core.Threading;
 using VirtualVessel.Core.Time;
 
-namespace VirtualVessel.Application.Updates.Tests
+namespace VirtualVessel.Updates.Tests
 {
     public sealed class AppUpdateServiceTests
     {

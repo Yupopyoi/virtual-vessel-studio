@@ -1,4 +1,4 @@
-namespace VirtualVessel.Application.Updates
+namespace VirtualVessel.Updates
 {
     public enum AppUpdateState
     {

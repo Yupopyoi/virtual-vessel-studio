@@ -8,7 +8,7 @@ using System.Text;
 using System.Threading;
 using System.Threading.Tasks;
 
-namespace VirtualVessel.Application.Updates.Tests
+namespace VirtualVessel.Updates.Tests
 {
     /// <summary>A release as the release script makes it, signed with a key made for the test, served from memory.</summary>
     internal sealed class TestRelease : IUpdateSource

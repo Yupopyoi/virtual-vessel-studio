@@ -1,10 +1,10 @@
 {
-    "name": "VirtualVessel.Application.Updates.Tests.EditMode",
-    "rootNamespace": "VirtualVessel.Application.Updates.Tests",
+    "name": "VirtualVessel.Updates.Tests.EditMode",
+    "rootNamespace": "VirtualVessel.Updates.Tests",
     "references": [
         "UnityEngine.TestRunner",
         "UnityEditor.TestRunner",
-        "VirtualVessel.Application.Updates",
+        "VirtualVessel.Updates",
         "VirtualVessel.Core",
         "VirtualVessel.Diagnostics",
         "VirtualVessel.ProjectData"

@@ -1120,7 +1120,7 @@ The application updates itself only to a version signed with this key (system de
 Setup (once):
 
 1. In a terminal on the maintainer's PC, run `pwsh tools/release/update-key.ps1 -Create -Backup <a file on a USB drive or similar>` and enter a password of 12 characters or more twice. The key is written to `%USERPROFILE%\.vvs-release\update-key.pem`, encrypted with the password, and the same file is written as the backup.
-2. Put the printed `new UpdateKey(...)` line into the list in `Application/Updates/Runtime/UpdateKeys.cs` and bring it into `develop` in a pull request. It is the public key, so it may be public.
+2. Put the printed `new UpdateKey(...)` line into the list in `Updates/Runtime/UpdateKeys.cs` and bring it into `develop` in a pull request. It is the public key, so it may be public.
 3. Keep the backup away from the PC, and the password apart from the backup (such as in a password manager).
 
 Rules:

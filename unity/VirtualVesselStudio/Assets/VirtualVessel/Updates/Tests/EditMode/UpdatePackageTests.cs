@@ -4,7 +4,7 @@ using System.Linq;
 using System.Threading;
 using NUnit.Framework;
 
-namespace VirtualVessel.Application.Updates.Tests
+namespace VirtualVessel.Updates.Tests
 {
     public sealed class UpdatePackageTests
     {
