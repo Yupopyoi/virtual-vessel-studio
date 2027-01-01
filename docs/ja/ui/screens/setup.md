@@ -425,6 +425,8 @@ Cardは2枚に分け、アプリの設定のページの最後に、次の順で
 
 `IVoiceConversion`（Voice）を表示する（`VoiceCard`）。音声のページで、音声のCardの下に置く。マイクに掛ける処理なので、マイクと同じページにする。画面案：https://claude.ai/artifact/4XQ54BFpSmHzcqtrfq6G4R（利用者の確認、2026-11-10）
 
+アプリの設定の「Voice Labと声の変換を使う（開発中）」がオンのときだけ、Cardとページの上のリンクを出す。オフにするときの確認は、UI基盤詳細設計7.7（利用者の要望、2027-01-01）。
+
 普段は簡単な設定だけで使えるようにする（利用者の要望、2026-11-03）。窓を1秒に固定して細かい設定はノイズ除去だけになり、そのノイズ除去も音声のCardへ移した（11章）ので、Cardは1つにする（13.2）。
 
 ### 13.1 声の変換のCard
@@ -442,7 +444,7 @@ Cardは2枚に分け、アプリの設定のページの最後に、次の順で
 「声を変換する」のHelp Hintで、声の変換にGPUを使うことも伝える（利用者の要望、2026-11-11。画面の文字を増やさない）。
 
 - 使えるGPUがないとき：Cardの先頭に「このPCでは声の変換を使用できません」とその理由を出し、すべての行を無効にする（13.3）。
-- 声がないとき：Cardの先頭に「声がありません」と「Voice Labを開く」を出し、ほかの行を無効にする。Voice Labを使わない設定のときは、Buttonの代わりに、アプリの設定でオンにできることを文で伝える。
+- 声がないとき：Cardの先頭に「声がありません」と「Voice Labを開く」を出し、ほかの行を無効にする。
 - 止まったとき、または声を読み込めないとき：Cardの先頭に、止まったことと、配信と録画にマイクの音を入れていないこと、やり直すにはオフにしてからオンにすること、オフのままなら元の声が入ることを出す（2026-11-15）。「声がありません」より先に出す。配信に入るものを伝えるためである。`onFailure`が`PassThrough`のときは、元の声が流れていることを出す。
 - 「自分に聞こえる声」（13.4）、「変換できないとき」、「利用上の注意を見る」は、後の段階で加える。音声の処理の段の変更、変換できないときの扱い、規約（Voice Lab詳細設計8.2）がそれぞれ要るためである。
 
@@ -474,7 +476,6 @@ GPUが足りないPCでは、この機能を使うべきでない（利用者の
 | `setup.voice.state.stopped` | 停止 | Stopped |
 | `setup.voice.no-voice` | 声がありません | No voice |
 | `setup.voice.no-voice.body` | Voice Labで声を作成すると、変換先の声を選択できるようになります。 | Make a voice in Voice Lab to choose the voice to convert to. |
-| `setup.voice.no-voice.body-lab-off` | 声は、開発中の機能「Voice Lab」で作成します。「アプリ」の設定で「Voice Labを使う」をオンにすると、画面が表示されます。 | Voices are made in Voice Lab, which is still in development. Turn on "Use Voice Lab" in the App settings to show it. |
 | `setup.voice.open-lab` | Voice Labを開く | Open Voice Lab |
 | `setup.voice.no-gpu` | このPCでは声の変換を使用できません | Voice conversion cannot be used on this PC |
 | `setup.voice.no-gpu.body` | 声の変換にはGPUが必要です。使用できるGPUが見つかりませんでした。 | It needs a GPU, and no usable GPU was found. |

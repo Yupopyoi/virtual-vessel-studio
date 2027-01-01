@@ -49,6 +49,20 @@ namespace VirtualVessel.UI.Controls
             style.display = _targets.Count >= 2 ? DisplayStyle.Flex : DisplayStyle.None;
         }
 
+        /// <summary>Shows or hides a Card's link, for a Card that hides while its page stays.</summary>
+        public void SetShown(Card card, bool shown)
+        {
+            int index = _targets.IndexOf(card);
+            if (index < 0)
+            {
+                return;
+            }
+
+            IReadOnlyList<ActionButton> links = Links;
+            links[index].style.display = shown ? DisplayStyle.Flex : DisplayStyle.None;
+            style.display = links.Count(link => link.style.display != DisplayStyle.None) >= 2 ? DisplayStyle.Flex : DisplayStyle.None;
+        }
+
         /// <summary>The scroll offset that puts a Card's top at <see cref="TopMargin"/> below the view's top. Pure.</summary>
         public static float OffsetFor(float cardTop, float contentTop, float maxOffset)
         {

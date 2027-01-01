@@ -498,7 +498,8 @@ public interface IUiCommand
 - 画面が`IScreen`を実装していれば、表示したときに`OnShown`、隠したときに`OnHidden`を呼ぶ。表示中だけ行う処理（Diagnosticsの更新など）に使う。
 - 開いた画面を`lastScreen`へ保存し、次の起動ではその画面を開く。知らないIdや、Developer Modeがオフで表示できない画面の場合は、ライブを開く（`ScreenNavigation.Choose`、純粋関数）。
 - 診断を開いている間にDeveloper Modeをオフにしたら、ライブへ移る。
-- Voice Labは、アプリの設定の「Voice Labを使う（開発中）」がオンのときだけ表示する（`voiceLab`、`AppShell.SetOn`）。開発中の機能で、配信には要らないため、最初はオフとする（利用者の要望、2026-12-31）。開いている間にオフにしたら、ライブへ移る。隠すだけで、作成した声とデータは残り、声の変換にも使える。作成中の声の処理も止めない。
+- Voice Labは、アプリの設定の「Voice Labと声の変換を使う（開発中）」がオンのときだけ表示する（`voiceLab`、`AppShell.SetOn`）。開発中の機能で、配信には要らないため、最初はオフとする（利用者の要望、2026-12-31）。開いている間にオフにしたら、ライブへ移る。作成した声とデータは残り、作成中の声の処理も止めない。
+- 声の変換のCard（`setup.md` 13章）も、同じ設定で出し入れする（利用者の要望、2027-01-01）。見えないまま声が変わらないよう、変換が動いている間にオフにするときは、元の声が配信に入ることを確かめてから、変換もオフにする。起動時に変換がオンで、この設定がオフなら、設定をオンにする。いつも表示していたv0.4.1までで変換を使っていた人の声を、更新した後に黙って元の声に戻さないためである。
 - 画面を作る処理が失敗したら、その画面の領域に「この画面を表示できませんでした」と表示し、Errorを記録する。ほかの画面は使える（13章）。
 - ナビゲーションの項目はButtonであり、TabとEnterで操作できる。項目の間は上下キーでも移れる（`components.md` 3.16）。
 
@@ -522,7 +523,7 @@ public interface IUiCommand
 | 背景 | Segmented | ダーク、ライト |
 | UIの大きさ | Dropdown（選択肢が5個以上のため） | 自動、100%、110%、125%、150%、175%、200% |
 | 動きを減らす | Dropdown（選択肢の文字が長いため） | Windowsの設定に合わせる、オン（動きを減らす）、オフ。「オン」だけでは何がオンか分かりにくいため、括弧で補う（利用者の決定、2026-11-22）。Help Hintに、Windowsの「アニメーション効果」がオフのときに止まることを書く |
-| Voice Labを使う（開発中） | Toggle | Voice Labの画面を表示する。Developer Modeの上に置く |
+| Voice Labと声の変換を使う（開発中） | Toggle | Voice Labの画面と、声の変換のCardを表示する。Developer Modeの上に置く |
 | Developer Mode | Toggle | 診断の画面を表示する |
 
 - 選んだ値は`UiSettingsService`へ渡し、すぐに反映して保存する（7.9）。設定が別の場所で変わったときは、表示を`SetValueWithoutNotify`で合わせる。
@@ -777,7 +778,7 @@ public interface IUiCommand
 | `reducedMotion` | `system` | `system`、`on`、`off` |
 | `fontSet` | `NotoSans` | |
 | `developerMode` | `false` | |
-| `voiceLab` | `false` | Voice Labの画面を表示するか。この項目のない以前のファイルでもオフになる |
+| `voiceLab` | `false` | Voice Labの画面と声の変換のCardを表示するか。この項目のない以前のファイルでもオフになる（起動時に声の変換がオンならオンにする。7.7） |
 | `lastScreen` | `live` | |
 | `lastSetupPage` | なし（先頭のページ） | 設定画面で最後に開いたページ（`quick`、`video`、`audio`、`stage`、`output`、`app`と、アバターのページではそのTabの`avatar-registration`、`avatar`、`mascot`。以前の`motions`は`mascot`として開く） |
 | `noticeLevel` | `all` | 表示するお知らせの範囲（7.8.1）。`all`、`warnings`、`errors`。知らない値は`all`とし、Warningを記録する |

@@ -22,6 +22,7 @@ using VirtualVessel.UI.Settings;
 using VirtualVessel.UI.Theme;
 using VirtualVessel.UI.Tooltips;
 using VirtualVessel.UI.VoiceLab;
+using VirtualVessel.Voice;
 
 namespace VirtualVessel.UI
 {
@@ -237,6 +238,14 @@ namespace VirtualVessel.UI
                 _developerMode.Changed += OnDeveloperModeChanged;
                 Shell.DeveloperMode = _developerMode.IsEnabled;
                 Shell.SetOn(VoiceLabScreen.Id, current.VoiceLab);
+
+                // Up to v0.4.1 the conversion always showed: on while the setting is off, it was in use before the update.
+                // Turned on rather than stopped, which would send one's own voice to the stream.
+                if (!current.VoiceLab && context.Screens?.Voice is IVoiceConversion voice && voice.State.Value != VoiceConversionState.Off)
+                {
+                    Settings.SetVoiceLab(true);
+                }
+
                 Shell.Open(current.LastScreen);
                 Shell.Opened += Settings.SetLastScreen;
                 if (loaded.Status == ConfigLoadStatus.Recovered)
@@ -532,7 +541,7 @@ namespace VirtualVessel.UI
             {
                 new ScreenDefinition("live", IconName.Live, ScreenStrings.Live, ScreenStrings.LiveTip, () => new LiveScreen(context.Screens, settings)),
                 new ScreenDefinition("stream-screen", IconName.StreamScreen, ScreenStrings.StreamScreen, ScreenStrings.StreamScreenTip, () => new StreamScreenEditor(context.Screens)),
-                new ScreenDefinition("setup", IconName.Setup, ScreenStrings.Setup, ScreenStrings.SetupTip, () => new SetupScreen(context.Screens, new AppSettingsCard(settings, _localizer.Locales, _assets.Theme), settings.LastSetupPage, settings.SetLastSetupPage, settings, () => Shell.Open("stream-screen"))),
+                new ScreenDefinition("setup", IconName.Setup, ScreenStrings.Setup, ScreenStrings.SetupTip, () => new SetupScreen(context.Screens, new AppSettingsCard(settings, _localizer.Locales, _assets.Theme, context.Screens?.Voice), settings.LastSetupPage, settings.SetLastSetupPage, settings, () => Shell.Open("stream-screen"))),
                 new ScreenDefinition(VoiceLabScreen.Id, IconName.Lab, ScreenStrings.Lab, ScreenStrings.LabTip, () => new VoiceLabScreen(context.Screens)),
                 new ScreenDefinition("diagnostics", IconName.Diagnostics, ScreenStrings.Diagnostics, ScreenStrings.DiagnosticsTip, () => new DiagnosticsScreen(metrics, context.Screens.TrackingRecordings, context.Screens.Tracking, context.Screens.Avatars, context.Screens.Captures?.Find(CaptureService.TrackingCameraId)), developerOnly: true),
             };
