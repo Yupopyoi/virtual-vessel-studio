@@ -1061,6 +1061,7 @@ public interface IStreamPreviewSource
 - 全画面表示では、映像の枠をUIの一番外側（最も近い`vv-root`）の層へ移し、終えたら元に戻す。配信出力には影響しない（方式設計14.23）。`F`と`Esc`は映像の枠で受けるため、全画面中も効く。
 - `Esc`は配置編集が先に受け取る。ドラッグの取り消し、切り抜きモードの終了、選択の解除の順に1段ずつ戻り、どれもないときだけ`StreamPreview`へ渡り、全画面を終える。
 - フレームレート、解像度、ビットレートは、映像に重ねず`StreamPreview.Info`にまとめ、プレビューを置く画面がその外（すぐ下）に置く。
+- トラッキング用カメラの枚数は、画面が`StreamPreview.BindCamera`で`IVideoCaptureSource`を渡したときだけ出す（ライブ画面）。値は取り込みが測った`CaptureSourceInfo.FrameRate`で、出すかどうかと状態は純粋な関数（`PreviewMath.ShowsCameraRate`、`CameraRateStatus`）で決める。要求した30 fpsではなく20 fps未満を警告にする。24や25 fpsのカメラでもよく動き、いつも出る警告は何も伝えないためである。
 - 数値の文字とフレームレートの状態（`PreviewMath.FrameRateText`、`FormatText`、`FrameRateStatus`）は純粋関数で作る。数値と単位だけなので、言語によらず同じ表記とする。
 
 ---
@@ -1148,8 +1149,8 @@ USSは色の計算に対応しないため、パレット×背景の組み合わ
 | PlayMode | `FrameCanvas`のドラッグ（移動、拡大縮小、Shift、吸着、Ctrl）、拒否された確定、ロック、矢印キー、Esc、Tab（9.8） |
 | EditMode | `FrameHistory`、`FrameCommands`、ショートカットの対応、切り抜きの表示と中心、`PopupMenu`の位置、`FrameEditMath.Uncrop`（9.8） |
 | EditMode | `FrameCommands.MoveTo`、`LayerListMath`（落ちる位置、移動先、キーでの移動、状態の表示）（9.7） |
-| EditMode | `PreviewMath`（16:9の大きさ、数値の文字、フレームレートの状態）（9.9） |
-| PlayMode | `StreamPreview`の16:9、映像と数値、映像がないときの表示、全画面の出入り（ボタン、`F`、`Esc`）、`Esc`が選択の解除を先にすること（9.9） |
+| EditMode | `PreviewMath`（16:9の大きさ、数値の文字、フレームレートとカメラの枚数の状態）（9.9） |
+| PlayMode | `StreamPreview`の16:9、映像と数値、映像がないときの表示、カメラの枚数が動いている間だけ出ること、全画面の出入り（ボタン、`F`、`Esc`）、`Esc`が選択の解除を先にすること（9.9） |
 | PlayMode | `LayerList`の並び・名前・状態・選択の共有、ドラッグでの並べ替えと元に戻す、キーボード操作、非表示の映像、`ShowVideos`の重なり順と切り抜き（9.7、9.8） |
 | PlayMode | 切り抜きモードの切り替え、辺の切り取り、Wheelの拡大と確定のまとめ方、切り抜きのできない枠のWheelでの大きさ変更、中ボタンでの移動、元に戻す・やり直す、右クリックMenu、ロック中のMenu、ショートカット（9.8） |
 | PlayMode | 確認Dialogの実行・キャンセル・Esc、Focusの移動と復帰、`DangerCommand`が確認後だけ実行されること |

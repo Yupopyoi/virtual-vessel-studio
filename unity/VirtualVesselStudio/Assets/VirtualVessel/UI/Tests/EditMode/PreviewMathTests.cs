@@ -1,5 +1,6 @@
 using NUnit.Framework;
 using UnityEngine;
+using VirtualVessel.Capture;
 using VirtualVessel.UI.Preview;
 using VirtualVessel.Video;
 
@@ -29,9 +30,19 @@ namespace VirtualVessel.UI.Tests
         }
 
         [Test]
+        public void CameraRate_ShowsOnlyWhileImagesArrive_AndWarnsWhenSlow()
+        {
+            Assert.That(PreviewMath.ShowsCameraRate(CaptureState.Capturing, 29.9), Is.True);
+            Assert.That(PreviewMath.ShowsCameraRate(CaptureState.Capturing, 0), Is.False, "The first second is not counted yet.");
+            Assert.That(PreviewMath.ShowsCameraRate(CaptureState.Stopped, 29.9), Is.False, "The last rate of a stopped camera.");
+            Assert.That(PreviewMath.CameraRateStatus(24), Is.EqualTo(Controls.StatusKind.Success), "Webcams that give 24 track well.");
+            Assert.That(PreviewMath.CameraRateStatus(4.9), Is.EqualTo(Controls.StatusKind.Warning));
+        }
+
+        [Test]
         public void FrameRateStatus_WarnsBelowTheTarget()
         {
-            Assert.That(PreviewMath.FrameRateStatus(59.7, 60), Is.EqualTo(Controls.StatusKind.Success), "Half a frame of slack.");
+            Assert.That(PreviewMath.FrameRateStatus(59.4, 60), Is.EqualTo(Controls.StatusKind.Success), "Measured a little under the target.");
             Assert.That(PreviewMath.FrameRateStatus(52, 60), Is.EqualTo(Controls.StatusKind.Warning));
             Assert.That(PreviewMath.FrameRateStatus(30, 30), Is.EqualTo(Controls.StatusKind.Success));
         }

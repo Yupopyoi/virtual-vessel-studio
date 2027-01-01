@@ -2,6 +2,7 @@ using System;
 using System.Globalization;
 using UnityEngine;
 using UnityEngine.UIElements;
+using VirtualVessel.Capture;
 using VirtualVessel.UI.Binding;
 using VirtualVessel.UI.Controls;
 using VirtualVessel.UI.Icons;
@@ -33,6 +34,8 @@ namespace VirtualVessel.UI.Preview
 
         public const string FrameRateClass = UssClass + "__frame-rate";
 
+        public const string CameraRateClass = UssClass + "__camera-rate";
+
         public const string FormatClass = UssClass + "__format";
 
         public const string FullscreenButtonClass = UssClass + "__fullscreen";
@@ -58,6 +61,7 @@ namespace VirtualVessel.UI.Preview
         private readonly VisualElement _screen;
         private readonly Image _video;
         private readonly StatusChip _frameRate;
+        private readonly StatusChip _cameraRate;
         private readonly Label _format;
         private readonly Label _noVideo;
         private readonly Label _hint;
@@ -102,9 +106,15 @@ namespace VirtualVessel.UI.Preview
             Info.AddToClassList(InfoClass);
 
             // The frame rate is a status: falling below the target makes the stream choppy (styleboard).
-            _frameRate = new StatusChip(StatusKind.Success, null) { TooltipKey = PreviewStrings.FrameRateTip };
+            _frameRate = new StatusChip(StatusKind.Success, PreviewStrings.FrameRate) { TooltipKey = PreviewStrings.FrameRateTip };
             _frameRate.AddToClassList(FrameRateClass);
             Info.Add(_frameRate);
+
+            // Hidden until BindCamera finds a running camera.
+            _cameraRate = new StatusChip(StatusKind.Success, PreviewStrings.CameraRate) { TooltipKey = PreviewStrings.CameraRateTip };
+            _cameraRate.AddToClassList(CameraRateClass);
+            _cameraRate.style.display = DisplayStyle.None;
+            Info.Add(_cameraRate);
 
             var format = new VisualElement { pickingMode = PickingMode.Ignore };
             format.AddToClassList(FormatClass);
@@ -161,6 +171,11 @@ namespace VirtualVessel.UI.Preview
 
         public StatusKind FrameRateStatus => _frameRate.Status;
 
+        /// <summary>The tracking camera's rate as shown; null while it is hidden.</summary>
+        public string CameraRateText => _cameraRate.style.display == DisplayStyle.None ? null : _cameraRate.Number;
+
+        public StatusKind CameraRateStatus => _cameraRate.Status;
+
         public string FormatText => _format.text;
 
         public event Action<bool> FullscreenChanged;
@@ -180,6 +195,21 @@ namespace VirtualVessel.UI.Preview
                 _frameRate.Status = PreviewMath.FrameRateStatus(stats.FramesPerSecond, stats.TargetFramesPerSecond);
                 _format.text = PreviewMath.FormatText(stats);
             });
+        }
+
+        /// <summary>
+        /// Shows in <see cref="Info"/> how many images a second arrive from <paramref name="camera"/>, the tracking
+        /// camera, while it runs: a slow camera looked like broken tracking (the user's request, 2027-01-01).
+        /// </summary>
+        public void BindCamera(IVideoCaptureSource camera)
+        {
+            if (camera == null)
+            {
+                throw new ArgumentNullException(nameof(camera));
+            }
+
+            this.Bind(camera.State, _ => ShowCameraRate(camera));
+            this.Bind(camera.Info, _ => ShowCameraRate(camera));
         }
 
         /// <summary>Shows only the video, filling the window, or returns to the normal layout.</summary>
@@ -239,6 +269,18 @@ namespace VirtualVessel.UI.Preview
             _screen.EnableInClassList(EmptyClass, texture == null);
         }
 
+        private void ShowCameraRate(IVideoCaptureSource camera)
+        {
+            double rate = camera.Info.Value.FrameRate;
+            bool shown = PreviewMath.ShowsCameraRate(camera.State.Value, rate);
+            _cameraRate.style.display = shown ? DisplayStyle.Flex : DisplayStyle.None;
+            if (shown)
+            {
+                _cameraRate.Number = PreviewMath.FrameRateText(rate);
+                _cameraRate.Status = PreviewMath.CameraRateStatus(rate);
+            }
+        }
+
         private void FitScreen()
         {
             VisualElement room = _fullscreenLayer ?? this;
@@ -284,11 +326,35 @@ namespace VirtualVessel.UI.Preview
             return string.Format(CultureInfo.InvariantCulture, "{0:0.0} fps", framesPerSecond);
         }
 
-        /// <summary>Healthy at the target frame rate (half a frame of slack), a warning below it.</summary>
+        /// <summary>
+        /// A warning below <see cref="HealthyShare"/> of the target frame rate: a healthy stream is measured a little
+        /// under its target now and then, and warned at 59.4 of 60 (the user's report, 2027-01-01).
+        /// </summary>
         public static StatusKind FrameRateStatus(double framesPerSecond, double targetFramesPerSecond)
         {
-            return targetFramesPerSecond <= 0 || framesPerSecond >= targetFramesPerSecond - 0.5 ? StatusKind.Success : StatusKind.Warning;
+            return targetFramesPerSecond <= 0 || framesPerSecond >= targetFramesPerSecond * HealthyShare ? StatusKind.Success : StatusKind.Warning;
         }
+
+        /// <summary>The share of the target frame rate down to which the stream counts as healthy.</summary>
+        public const double HealthyShare = 0.9;
+
+        /// <summary>Whether the camera's rate is known: images arrive, and the first second has been counted.</summary>
+        public static bool ShowsCameraRate(CaptureState state, double framesPerSecond)
+        {
+            return state == CaptureState.Capturing && framesPerSecond > 0;
+        }
+
+        /// <summary>A warning below <see cref="SlowCameraFramesPerSecond"/>.</summary>
+        public static StatusKind CameraRateStatus(double framesPerSecond)
+        {
+            return framesPerSecond >= SlowCameraFramesPerSecond ? StatusKind.Success : StatusKind.Warning;
+        }
+
+        /// <summary>
+        /// Below this the avatar's motion is visibly choppy. Not the rate asked for (30): webcams that give 24 or 25
+        /// track well, and a warning that is always on tells nothing.
+        /// </summary>
+        public const double SlowCameraFramesPerSecond = 20;
 
         /// <summary>Such as <c>1920×1080 · 6,000 kbps</c>, or the resolution alone when nothing is encoded.</summary>
         public static string FormatText(PreviewStats stats)

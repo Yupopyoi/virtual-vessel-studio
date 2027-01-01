@@ -16,7 +16,7 @@ It has the stream preview, starting and stopping a recording, the sound going in
 │ │                            │ └─┘ ├ Audio ───┤ │
 │ └────────────────────────────┘     ├ BGM ─────┤ │
 │ [● Go live] [● Record]             └ In view ─┘ │
-│ fps, format                                  │
+│ fps, camera fps, format                      │
 └──────────────────────────────────────────────┘
 ```
 
@@ -26,7 +26,7 @@ It has the stream preview, starting and stopping a recording, the sound going in
 | Placement editing | Media Frame (3.19) | On the preview's overlay; the videos are `IFrameSource` (Stage). It includes the avatar frame: with the same operations as the game screen, it changes the avatar's position and size; the mouse wheel enlarges and shrinks it around the pointer (Stage detailed design 7.2). The avatar can be stacked like the videos but not flipped |
 | Streaming | Status Chip (3.13) and Buttons (3.1); `StreamControl` | Right under the preview, first on the first line; `IStreamingService` (Streaming). What each state shows and the confirmations to start and end: streaming detailed design 18.1. Left out without streaming |
 | Recording | Status Chip (3.13) and Buttons (3.1); `RecordControl` | Right of the stream; `IRecordingService` (Video). What each state shows, the confirmation to stop, and the saved file: recording detailed design 18.1. Left out without recording |
-| Numbers | The frame rate's Status Chip (3.13) and the video format; `Preview.Info` | On the line right under the stream and the recording, always, so that starting either does not move them (the user's request, 2026-12-31) |
+| Numbers | The Status Chips (3.13) of the frame rate and the tracking camera's rate, and the video format; `Preview.Info` | On the line right under the stream and the recording, always, so that starting either does not move them (the user's request, 2026-12-31) |
 | Lock all | A Button (3.1); `LiveScreen.LockButton` | At the top of the panel. One press stops everything on the stream from being moved from this screen (chapter 4), and another undoes it. Locked, it shows a closed padlock, "Unlock", and the Primary look (not by color alone). Left out without placement editing (the user's request, 2026-12-31) |
 | Scenes | A Button (3.1) for each scene; `SceneButtons` | A Card in the panel. Pressing one changes the stream to that scene with its transition; the current one has a check mark, which moves at the press. Only with two or more scenes. They are made on the stream screen editor (`stream-screen.md` 6) |
 | Sound going in | Per source an IconButton (3.2), a volume Slider with its name (3.8), and a Level Meter under it (3.5); the volume is the same value as the mixer's row (the user's request, 2026-12-31); `AudioStrip` | The Card "Audio" in the panel; `IAudioService` (Audio). The microphone, the game audio, BGM, sound effects, then the monitor. The game audio shows only while it goes in, or while its device is there but cannot be opened (`AudioStrip.Shows`; the user's request, 2026-12-31). The monitor is what the user hears; muting it changes neither the stream nor recordings. Without an output both are disabled, and the Button's Tooltip says where to choose one (the user's request, 2026-12-31). The mute button toggles, and muted shows its icon crossed out (by shape: a note for BGM, a speaker for sound effects, headphones for the monitor, a microphone for the others). The meter is -60 to 0 dB. Left out without audio |
