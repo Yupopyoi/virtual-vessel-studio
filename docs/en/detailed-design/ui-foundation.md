@@ -1061,6 +1061,7 @@ public interface IStreamPreviewSource
 - In full screen, the screen moves to a layer at the top of the UI (the nearest `vv-root`) and moves back when leaving. The stream output is not affected (system design 14.23). `F` and `Esc` are handled on the screen, so they work in full screen too.
 - The placement editor gets `Esc` first. It steps back one layer at a time: the drag, crop mode, then the selection. Only when there is nothing left does `Esc` reach `StreamPreview`, which leaves full screen.
 - The frame rate, resolution, and bitrate are in `StreamPreview.Info`, not over the video; the screen that shows the preview puts it outside, right under it.
+- The tracking camera's rate shows there only when the screen gives the camera's `IVideoCaptureSource` to `StreamPreview.BindCamera` (the live screen). It is `CaptureSourceInfo.FrameRate`, as Capture measures it; pure functions decide whether it shows and its status (`PreviewMath.ShowsCameraRate`, `CameraRateStatus`). It warns below 20 fps, not below the 30 asked for: cameras of 24 or 25 fps track well, and a warning that is always on tells nothing.
 - The number texts and the frame rate status (`PreviewMath.FrameRateText`, `FormatText`, `FrameRateStatus`) are pure functions. They contain only numbers and units, so they read the same in every language.
 
 ---
@@ -1148,8 +1149,8 @@ USS cannot compute colors, so precomputed values are generated for each palette 
 | PlayMode | `FrameCanvas` drags (move, resize, Shift, snapping, Ctrl), rejected commits, locking, arrow keys, Esc, Tab (9.8) |
 | EditMode | `FrameHistory`, `FrameCommands`, shortcut mapping, crop readout and pivot, `PopupMenu` placement, `FrameEditMath.Uncrop` (9.8) |
 | EditMode | `FrameCommands.MoveTo`, `LayerListMath` (landing row, new position, key moves, state text) (9.7) |
-| EditMode | `PreviewMath` (16:9 size, number texts, frame rate status) (9.9) |
-| PlayMode | `StreamPreview` 16:9, video and numbers, the empty state, entering and leaving full screen (button, `F`, `Esc`), `Esc` clearing the selection first (9.9) |
+| EditMode | `PreviewMath` (16:9 size, number texts, the statuses of the frame rate and the camera's rate) (9.9) |
+| PlayMode | `StreamPreview` 16:9, video and numbers, the empty state, the camera's rate only while it runs, entering and leaving full screen (button, `F`, `Esc`), `Esc` clearing the selection first (9.9) |
 | PlayMode | `LayerList` order, names, states, and shared selection; reordering by drag and undoing it; keyboard; hidden videos; `ShowVideos` stacking and cropping (9.7, 9.8) |
 | PlayMode | Switching crop mode, cutting an edge, wheel zoom committed as one edit, the wheel resizing a frame that cannot crop, panning with the middle button, undo and redo, the right-click menu, the menu on a locked frame, shortcuts (9.8) |
 | PlayMode | Dialog confirm, cancel, and Esc; focus trapping and return; `DangerCommand` runs only after confirmation |

@@ -1,5 +1,6 @@
 using NUnit.Framework;
 using UnityEngine;
+using VirtualVessel.Capture;
 using VirtualVessel.UI.Preview;
 using VirtualVessel.Video;
 
@@ -26,6 +27,16 @@ namespace VirtualVessel.UI.Tests
             Assert.That(PreviewMath.FrameRateText(59.94), Is.EqualTo("59.9 fps"));
             Assert.That(PreviewMath.FormatText(new PreviewStats(60, 60, 1920, 1080, 6000)), Is.EqualTo("1920×1080 · 6,000 kbps"));
             Assert.That(PreviewMath.FormatText(new PreviewStats(60, 60, 1920, 1080, null)), Is.EqualTo("1920×1080"), "Nothing encoded: no bitrate.");
+        }
+
+        [Test]
+        public void CameraRate_ShowsOnlyWhileImagesArrive_AndWarnsWhenSlow()
+        {
+            Assert.That(PreviewMath.ShowsCameraRate(CaptureState.Capturing, 29.9), Is.True);
+            Assert.That(PreviewMath.ShowsCameraRate(CaptureState.Capturing, 0), Is.False, "The first second is not counted yet.");
+            Assert.That(PreviewMath.ShowsCameraRate(CaptureState.Stopped, 29.9), Is.False, "The last rate of a stopped camera.");
+            Assert.That(PreviewMath.CameraRateStatus(24), Is.EqualTo(Controls.StatusKind.Success), "Webcams that give 24 track well.");
+            Assert.That(PreviewMath.CameraRateStatus(4.9), Is.EqualTo(Controls.StatusKind.Warning));
         }
 
         [Test]

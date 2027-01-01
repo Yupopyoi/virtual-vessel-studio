@@ -172,6 +172,7 @@ For each component, the following states are defined:
 
 - The stream video preview. Keeps 16:9 and uses Radius M.
 - The numbers are not over the video but in a row right under the preview, because they covered what is placed in its corners (the user's request, 2026-12-30). The row starts with the frame rate as a status indicator (3.13): Success while it keeps the set frame rate, Warning below it, with a tooltip explaining what it means.
+- To its right, on the live screen only, is how many images a second arrive from the tracking camera, as a status indicator with the name "Camera": Success from 20 fps, Warning below. It shows only while images arrive. A slow camera could not be told from broken tracking (the user's request, 2027-01-01).
 - To its right are the resolution and bitrate in Text 2, such as "Stream preview · 1920×1080 · 6,000 kbps". The bitrate is left out while nothing is being encoded.
 - While there is no stream video yet, "No stream video yet" is shown in the middle and the numbers are hidden.
 - A full-screen icon button sits at the bottom right. In full screen, only the video fills the screen; `Esc`, the same button, or the `F` key returns. The same button or `F` also enters it, so entering and leaving match. Right after entering, "Press Esc or F to return" shows for a moment.

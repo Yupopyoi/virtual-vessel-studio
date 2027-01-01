@@ -12,6 +12,12 @@ namespace VirtualVessel.UI.Preview
         /// <summary>What the frame rate chip means.</summary>
         public const string FrameRateTip = "preview.frame-rate.tip";
 
+        /// <summary>The name before the tracking camera's rate.</summary>
+        public const string CameraRate = "preview.camera-rate";
+
+        /// <summary>What the camera's rate means.</summary>
+        public const string CameraRateTip = "preview.camera-rate.tip";
+
         public const string Fullscreen = "preview.fullscreen";
         public const string ExitFullscreen = "preview.exit-fullscreen";
 

@@ -492,6 +492,8 @@
         "error.unexpected": "Something went wrong and the action could not be completed. Please try again.",
         "preview.label": "Stream preview",
         "preview.frame-rate.tip": "Stream frame rate. Below the set rate the video looks choppy",
+        "preview.camera-rate": "Camera",
+        "preview.camera-rate.tip": "How many images a second arrive from the tracking camera. When low, the avatar moves choppily. A brighter room can raise it",
         "preview.fullscreen": "Shows the preview full screen",
         "preview.exit-fullscreen": "Leaves full screen and returns to the normal view",
         "preview.fullscreen-hint": "Press Esc or F to return",

@@ -1,5 +1,6 @@
 using System;
 using UnityEngine.UIElements;
+using VirtualVessel.Capture;
 using VirtualVessel.Tracking;
 using VirtualVessel.UI.Binding;
 using VirtualVessel.UI.Controls;
@@ -109,6 +110,11 @@ namespace VirtualVessel.UI.Screens
 
             // On a line of its own right under them, so that a recording that starts does not move it (the user's request, 2026-12-31).
             main.Add(Preview.Info);
+            if (services.Captures?.Find(CaptureService.TrackingCameraId) is IVideoCaptureSource camera)
+            {
+                Preview.BindCamera(camera);
+            }
+
             if (services.Streaming != null)
             {
                 Stream = new StreamControl(services.Streaming, services.VoiceLab);

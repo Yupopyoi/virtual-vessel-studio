@@ -11,8 +11,8 @@
     border-radius: var(--vv-radius-m);
 }
 
-/* The numbers, beside the video and never over it: the frame rate as a Status Indicator (components.md 3.13), then
-   "Stream preview · 1920×1080 · 6,000 kbps". */
+/* The numbers, beside the video and never over it: the frame rate as a Status Indicator (components.md 3.13), the
+   tracking camera's rate while it runs, then "Stream preview · 1920×1080 · 6,000 kbps". */
 .vv-preview-info {
     flex-direction: row;
     flex-wrap: wrap;
@@ -20,7 +20,8 @@
     margin-top: var(--vv-space-s);
 }
 
-.vv-preview__frame-rate {
+.vv-preview__frame-rate,
+.vv-preview__camera-rate {
     margin-right: var(--vv-space-s);
 }
 

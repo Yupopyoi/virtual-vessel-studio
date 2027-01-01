@@ -6,6 +6,7 @@ using NUnit.Framework;
 using UnityEngine;
 using UnityEngine.TestTools;
 using UnityEngine.UIElements;
+using VirtualVessel.Capture;
 using VirtualVessel.Core.Geometry;
 using VirtualVessel.Core.State;
 using VirtualVessel.Stage;
@@ -92,6 +93,28 @@ namespace VirtualVessel.UI.Tests
             Assert.That(_preview.FrameRateStatus, Is.EqualTo(StatusKind.Warning), "A drop shows as a warning.");
             Assert.That(screen.layout.width, Is.EqualTo(400).Within(0.5f));
             Assert.That(screen.layout.height, Is.EqualTo(225).Within(0.5f), "16:9 in a 400 × 300 room.");
+        }
+
+        [UnityTest]
+        public IEnumerator CameraRate_ShowsBesideTheStreamsRate_WhileTheCameraRuns()
+        {
+            var camera = new LiveSetupPanelTests.FakeDeviceSource("camera", CaptureSourceKind.Camera);
+            _preview.BindCamera(camera);
+            yield return null;
+            Assert.That(_preview.CameraRateText, Is.Null, "No camera running.");
+
+            camera.SetStatus(CaptureState.Capturing, CaptureProblem.None);
+            Assert.That(_preview.CameraRateText, Is.Null, "Not counted yet.");
+            camera.SetInfo(new CaptureSourceInfo(1280, 720, 29.9, "Camera"));
+            Assert.That(_preview.CameraRateText, Is.EqualTo("29.9 fps"));
+            Assert.That(_preview.CameraRateStatus, Is.EqualTo(StatusKind.Success));
+            VisualElement rate = _preview.Info.Q(className: StreamPreview.CameraRateClass);
+            Assert.That(_preview.Info.IndexOf(rate), Is.EqualTo(_preview.Info.IndexOf(_preview.Info.Q(className: StreamPreview.FrameRateClass)) + 1));
+
+            camera.SetInfo(new CaptureSourceInfo(1280, 720, 4.9, "Camera"));
+            Assert.That(_preview.CameraRateStatus, Is.EqualTo(StatusKind.Warning), "A slow camera shows as a warning.");
+            camera.SetStatus(CaptureState.Stopped, CaptureProblem.None);
+            Assert.That(_preview.CameraRateText, Is.Null);
         }
 
         [UnityTest]
