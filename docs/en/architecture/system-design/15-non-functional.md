@@ -994,7 +994,7 @@ The application runs a downloaded program on the user's PC. A takeover would rea
 - Each release has an `update.json` with the version, file name, size, and SHA-256, signed with the private key (RSA 3072 bit, SHA-256). The application contains the public key.
 - The application uses a download only when the signature, the version (the one chosen, and newer than the current one), the size, and the SHA-256 all fit. If any does not, it stops without changing anything.
 - The private key is never in the repository, on GitHub (Secrets included), or in a log. It is on the maintainer's PC, with a backup kept elsewhere.
-- **The maintainer signs by hand, entering a password (proposed; waiting for the user's confirmation).** A release is built by the runner on the maintainer's PC at GitHub's request. If the runner signed by itself, whoever took over the GitHub account could push a fake tag and have a fake version signed. With building and signing apart, taking over GitHub alone is not enough to sign.
+- **The maintainer signs by hand, entering a password (the user's decision, 2027-01-01).** A release is built by the runner on the maintainer's PC at GitHub's request. If the runner signed by itself, whoever took over the GitHub account could push a fake tag and have a fake version signed. With building and signing apart, taking over GitHub alone is not enough to sign.
 
 ### Threats and measures
 
