@@ -603,6 +603,28 @@ namespace VirtualVessel.Avatar.Tests
         }
 
         [Test]
+        public void Near_KeepsSmallMoves_AndNeverPassesItsLimit()
+        {
+            Vector3 from = Vector3.one;
+            Assert.That(Vector3.Distance(FingerRetargeting.Near(from, from + (Vector3.up * 0.1f), 0.6f), from), Is.EqualTo(0.1f).Within(0.002f), "A small move as asked.");
+            Vector3 far = FingerRetargeting.Near(from, from + (Vector3.up * 5f), 0.6f);
+            Assert.That(Vector3.Distance(far, from + (Vector3.up * 0.6f)), Is.LessThan(1e-3f), "A large one the same way, up to the limit.");
+            Assert.That(FingerRetargeting.Near(from, from, 0.6f), Is.EqualTo(from));
+            Assert.That(FingerRetargeting.Near(from, Vector3.zero, 0f), Is.EqualTo(from));
+        }
+
+        [Test]
+        public void FollowedBend_ComesGradually_WhateverTheFrameTime_AndSettles()
+        {
+            float once = FingerRetargeting.FollowedBend(0f, 8f, 0.3f, 0.3f);
+            Assert.That(once, Is.EqualTo(8f * 0.632f).Within(0.01f), "About two thirds of the way.");
+            float twice = FingerRetargeting.FollowedBend(FingerRetargeting.FollowedBend(0f, 8f, 0.15f, 0.3f), 8f, 0.15f, 0.3f);
+            Assert.That(twice, Is.EqualTo(once).Within(1e-4f));
+            Assert.That(FingerRetargeting.FollowedBend(3f, 8f, 0f, 0.3f), Is.EqualTo(3f), "No time passed.");
+            Assert.That(FingerRetargeting.FollowedBend(0.005f, 0f, 0.016f, 0.3f), Is.EqualTo(0f), "Settled: nothing left to add.");
+        }
+
+        [Test]
         public void AFingersTip_IsPastItsLastJoint_OnTheBonesAsTheyAreTurned()
         {
             AvatarBodyShape shape = FingerShape();

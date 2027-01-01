@@ -705,7 +705,36 @@ namespace VirtualVessel.Avatar
         }
 
         /// <summary>The most a finger bends or straightens to meet the other hand's (<see cref="MeetBend"/>), in degrees.</summary>
-        public const float MostMeetBend = 20f;
+        public const float MostMeetBend = 8f;
+
+        /// <summary>
+        /// <paramref name="to"/>, but never further from <paramref name="from"/> than <paramref name="most"/>: a place
+        /// much nearer is kept, and further ones come ever closer to the limit, so nothing switches there. Pure.
+        /// </summary>
+        public static Vector3 Near(Vector3 from, Vector3 to, float most)
+        {
+            float far = Vector3.Distance(from, to);
+            return far < 1e-6f || most <= 0f ? from : from + ((to - from) * (most * (float)System.Math.Tanh(far / most) / far));
+        }
+
+        /// <summary>
+        /// The most a touching thumb's tip goes from where the person's is (<see cref="ThumbTarget"/>) to meet the
+        /// other, in palms (<see cref="Near"/>).
+        /// </summary>
+        public const float MostThumbMove = 0.6f;
+
+        /// <summary>
+        /// <paramref name="from"/> after <paramref name="elapsed"/> seconds of following <paramref name="to"/>, about
+        /// two thirds of the way in <paramref name="seconds"/>, and there once within <see cref="SettledBend"/>. Pure.
+        /// </summary>
+        public static float FollowedBend(float from, float to, float elapsed, float seconds)
+        {
+            float at = Mathf.Lerp(to, from, Mathf.Exp(-elapsed / seconds));
+            return Mathf.Abs(at - to) < SettledBend ? to : at;
+        }
+
+        /// <summary>Closer than this, in degrees, a followed bend is where it is going (<see cref="FollowedBend"/>).</summary>
+        public const float SettledBend = 0.01f;
 
         /// <summary>Below about this much movement of the tip per degree, in palms, a bend is not used to meet (<see cref="MeetBend"/>).</summary>
         public const float LeastMeetMove = 0.002f;

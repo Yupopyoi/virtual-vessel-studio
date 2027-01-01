@@ -390,3 +390,15 @@ At the last step of the upper body, an arm bone (upper arm, forearm, hand) turns
 - Cost: large single-frame steps on the user's avatar from 61 to 68 and 61 to 66, some where the tracked thumb itself jumps.
 - Tried and dropped: joining the thumbs whether or not the other fingertips meet, which moved a thumb 1.8 palms in one frame as a heart formed.
 - The user also reported waving as worse. In that recording the camera gave about 5 images a second instead of 30, and the replayed arms are the same before and after the rebase and the first step, so nothing was changed for it here.
+
+## 7.5, 7.10 Meeting Without Showing It (2027-01-01)
+
+- The tips then met exactly, but the user found it unnatural: the fingers were plainly being moved into place.
+- Why, on the user's avatar against the pose with no meeting at all: as the hands came together in "ハート２", the thumb was up to 1.2 palms from where its own tracking had it and came back over 2 s (0.6 before both steps), and each moment tracking lost the touch the addition let go and came back at once. The fastest 5% of the thumbs' added motion was 4.8–5.4 palms a second (3.4–4.2 before both steps).
+- Change: only what meeting adds to the thumbs and the finger bends is followed over time, 0.3 s (`MeetFollowSeconds`), with the tracked motion still shown at once; a thumb goes at most 0.6 palms from the person's place (`MostThumbMove`), and a finger bends at most 8°, not 20° (`MostMeetBend`).
+- Result, at level 5 in 3D:
+  - the thumbs' added motion is 1.7–2.1 palms a second by the same measure, and the 1.2 palms became 0.6;
+  - the inside of the heart stays open: 0.47 on "ハート２" and 0.43 on "ハート_親指" (the person's 0.44 and 0.51). On the avatar with small hands it is 0.36 and 0.42, below the 0.39 and 0.47 from before both steps;
+  - with the hands apart, the recording of arm motion is the same on all 13 avatars.
+- Cost: the tips no longer always meet. The thumb tips are 0.14 and 0.21 palms apart at the median, and cross by over 0.2 palms in 3% and 21% of the frames of the two hearts (1% and 20% before both steps), mostly while a heart forms.
+- Tried and dropped: limits of 0.2–0.45 palms for the thumbs, where they crossed in up to 44% of the frames of "ハート_親指" and the motion was hardly slower.
