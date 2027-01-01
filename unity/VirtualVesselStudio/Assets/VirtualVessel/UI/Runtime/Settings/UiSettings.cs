@@ -36,7 +36,7 @@ namespace VirtualVessel.UI.Settings
         public bool DeveloperMode { get; set; }
 
         /// <summary>
-        /// Whether Voice Lab shows. Off unless turned on, also for a file of an earlier version: it is still being
+        /// Whether Voice Lab and the voice conversion show. Off unless turned on, also for a file of an earlier version: it is still being
         /// developed, and streaming does not need it (the user's decision, 2026-12-31).
         /// </summary>
         public bool VoiceLab { get; set; }

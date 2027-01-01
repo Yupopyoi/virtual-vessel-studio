@@ -55,6 +55,9 @@ namespace VirtualVessel.UI.Screens
         public const string Developer = "settings.developer";
         public const string VoiceLab = "settings.voice-lab";
         public const string VoiceLabHelp = "settings.voice-lab.help";
+        public const string VoiceLabOffTitle = "settings.voice-lab.off.title";
+        public const string VoiceLabOffBody = "settings.voice-lab.off.body";
+        public const string VoiceLabOffConfirm = "settings.voice-lab.off.confirm";
         public const string DeveloperHelp = "settings.developer.help";
 
         public const string Metrics = "diagnostics.metrics";

@@ -4,7 +4,7 @@
 
 The screen for making the voice the user wants (system design 14.13 to 14.18). The user picks a voice close to the ideal, moves it a little at a time, makes it, and registers it. The workings (instructions, the training data, training runs) are not shown. The seed appears only in STEP 1's details and on the candidate tiles (the user's decision, 2026-11-14).
 
-- It is a feature in development (the user's decision, 2026-12-31). It is in the navigation only while "Use Voice Lab (in development)" is on in the app settings (UI foundation detailed design 7.7). At the top of the screen, a Status Chip "In development" and a sentence that it may not always work and may change always show (`lab.in-development`, `lab.in-development.body`).
+- It is a feature in development (the user's decision, 2026-12-31). It is in the navigation only while "Use Voice Lab and voice conversion (in development)" is on in the app settings (UI foundation detailed design 7.7). At the top of the screen, a Status Chip "In development" and a sentence that it may not always work and may change always show (`lab.in-development`, `lab.in-development.body`).
 - Its identifier is `lab`, and its string keys are `nav.lab` and `lab.*`.
 - It talks to Voice Lab only through `IVoiceLab` (Voice Lab detailed design 5). Candidates and previews play through `IAudioPreview`, on the monitor only (audio detailed design 5.5).
 

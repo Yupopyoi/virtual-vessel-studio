@@ -496,7 +496,7 @@ namespace VirtualVessel.UI.Tests
         }
 
         // The setup screen again, with the voice conversion beside the audio.
-        private IEnumerator WithVoice(FakeVoice voice)
+        private IEnumerator WithVoice(FakeVoice voice, bool labOn = true)
         {
             Object.Destroy(_host);
             yield return null;
@@ -505,6 +505,11 @@ namespace VirtualVessel.UI.Tests
             _root = _host.AddComponent<UiRoot>();
             _root.SetAssets(UnityEditor.AssetDatabase.LoadAssetAtPath<UiAssets>("Assets/VirtualVessel/UI/UiAssets.asset"));
             _root.Build(new UiRootContext(_directory, new StopwatchMonotonicClock(), new UtcSystemClock(), null, null, false, screens: new ScreenServices { Audio = _audio, SystemSettings = _settings, Voice = voice }));
+            if (labOn)
+            {
+                _root.Settings.SetVoiceLab(true);
+            }
+
             yield return null;
             OpenCard();
             yield return null;
@@ -542,9 +547,6 @@ namespace VirtualVessel.UI.Tests
             VoiceCard card = _root.Content.Q<VoiceCard>();
             ActionButton openLab = card.Query<ActionButton>().Where(b => b.TextKey == VoiceCardStrings.OpenLab).First();
             Assert.That((card.Status.Status, card.Status.TextKey), Is.EqualTo((StatusKind.Error, VoiceCardStrings.StateUnavailable)));
-            Assert.That(openLab.resolvedStyle.display, Is.EqualTo(DisplayStyle.None), "Voice Lab is off, so it could not open.");
-            _root.Settings.SetVoiceLab(true);
-            yield return new WaitForSeconds(0.5f);
             Assert.That(openLab.resolvedStyle.display, Is.EqualTo(DisplayStyle.Flex));
             Assert.That(card.EnabledToggle.enabledInHierarchy, Is.False);
 
@@ -554,6 +556,74 @@ namespace VirtualVessel.UI.Tests
             card = _root.Content.Q<VoiceCard>();
             Assert.That(card.EnabledToggle.enabledInHierarchy, Is.False);
             Assert.That(card.Query<StatusChip>().Where(c => c.TextKey == VoiceCardStrings.NoGpu).ToList().Count, Is.EqualTo(1));
+        }
+
+        [UnityTest]
+        public IEnumerator TheVoiceCard_AndItsLink_ShowOnlyWhileVoiceLabIsOn()
+        {
+            yield return WithVoice(new FakeVoice(), labOn: false);
+            VoiceCard card = _root.Content.Q<VoiceCard>();
+            ActionButton link = VoiceLink();
+            Assert.That((card.resolvedStyle.display, link.resolvedStyle.display), Is.EqualTo((DisplayStyle.None, DisplayStyle.None)));
+            Assert.That(_root.Settings.Current.VoiceLab, Is.False, "Nothing converts, so it stays off.");
+
+            _root.Settings.SetVoiceLab(true);
+            yield return null;
+            Assert.That((card.resolvedStyle.display, link.resolvedStyle.display), Is.EqualTo((DisplayStyle.Flex, DisplayStyle.Flex)));
+
+            _root.Settings.SetVoiceLab(false);
+            yield return null;
+            Assert.That((card.resolvedStyle.display, link.resolvedStyle.display), Is.EqualTo((DisplayStyle.None, DisplayStyle.None)));
+        }
+
+        [UnityTest]
+        public IEnumerator TheConversionOnAtStart_TurnsVoiceLabOn_SoItIsNeverHidden()
+        {
+            var voice = new FakeVoice();
+            voice.SetEnabled(true);
+            yield return WithVoice(voice, labOn: false);
+            Assert.That(_root.Settings.Current.VoiceLab, Is.True);
+            Assert.That(_root.Content.Q<VoiceCard>().resolvedStyle.display, Is.EqualTo(DisplayStyle.Flex));
+            Assert.That(voice.State.Value, Is.Not.EqualTo(VoiceConversionState.Off), "It goes on.");
+        }
+
+        [UnityTest]
+        public IEnumerator TurningVoiceLabOff_WhileConverting_Asks_ThenTurnsTheConversionOff()
+        {
+            var voice = new FakeVoice();
+            yield return WithVoice(voice);
+            voice.SetEnabled(true);
+            SwitchToggle toggle = _root.Content.Q<AppSettingsCard>().VoiceLab;
+            ((SetupScreen)_root.Shell.Host.GetScreen("setup")).Tabs.value = SetupScreen.AppPage;
+            yield return null;
+
+            toggle.value = false;
+            yield return null;
+            Assert.That(_root.Dialogs.IsOpen, Is.True, "One's own voice would reach the stream.");
+            Submit(_root.Dialogs.Current.Cancel);
+            yield return null;
+            Assert.That((toggle.value, _root.Settings.Current.VoiceLab), Is.EqualTo((true, true)));
+            Assert.That(voice.State.Value, Is.Not.EqualTo(VoiceConversionState.Off));
+
+            voice.BeginTrial("run");
+            toggle.value = false;
+            yield return null;
+            Submit(_root.Dialogs.Current.Confirm);
+            yield return null;
+            Assert.That(_root.Settings.Current.VoiceLab, Is.False);
+            Assert.That((voice.InTrial, voice.State.Value), Is.EqualTo((false, VoiceConversionState.Off)));
+
+            toggle.value = true;
+            yield return null;
+            toggle.value = false;
+            yield return null;
+            Assert.That(_root.Dialogs.IsOpen, Is.False, "Nothing converts, so nothing to ask.");
+            Assert.That(_root.Settings.Current.VoiceLab, Is.False);
+        }
+
+        private ActionButton VoiceLink()
+        {
+            return _root.Content.Query<PageIndex>().ToList().SelectMany(index => index.Links).Single(link => link.TextKey == VoiceCardStrings.Title);
         }
 
         private AudioCard OpenCard()

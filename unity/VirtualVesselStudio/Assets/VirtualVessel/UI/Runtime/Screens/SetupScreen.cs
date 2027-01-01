@@ -123,6 +123,10 @@ namespace VirtualVessel.UI.Screens
                 var index = new PageIndex();
                 index.SetCards(PageIndex.CardsOf(page).ToList());
                 page.Insert(0, index);
+                if (page.Q<VoiceCard>() is VoiceCard voice)
+                {
+                    voice.ShownChanged += shown => index.SetShown(voice.Card, shown);
+                }
             }
 
             Tabs.SetValueWithoutNotify(PageOf(pageId));

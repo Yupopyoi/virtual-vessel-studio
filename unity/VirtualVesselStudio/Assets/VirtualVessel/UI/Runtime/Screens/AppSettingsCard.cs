@@ -3,17 +3,19 @@ using System.Collections.Generic;
 using System.Globalization;
 using System.Linq;
 using UnityEngine.UIElements;
+using VirtualVessel.Diagnostics.Logging;
 using VirtualVessel.UI.Controls;
 using VirtualVessel.UI.Localization;
 using VirtualVessel.UI.Notifications;
 using VirtualVessel.UI.Settings;
 using VirtualVessel.UI.Theme;
+using VirtualVessel.Voice;
 
 namespace VirtualVessel.UI.Screens
 {
     /// <summary>
     /// The "App settings" card: language, palette, background, UI size, reduced motion, which notices show,
-    /// Voice Lab, and Developer Mode (UI foundation detailed design 7.7, 7.8.1). Temporarily the whole Setup screen.
+    /// Voice Lab with the voice conversion, and Developer Mode (UI foundation detailed design 7.7, 7.8.1). Temporarily the whole Setup screen.
     /// </summary>
     /// <remarks>
     /// Choices go straight to <see cref="UiSettingsService"/>, which applies and saves them. A change
@@ -27,10 +29,13 @@ namespace VirtualVessel.UI.Screens
         private static readonly string[] s_scaleKeys = { ScreenStrings.Scale100, ScreenStrings.Scale110, ScreenStrings.Scale125, ScreenStrings.Scale150, ScreenStrings.Scale175, ScreenStrings.Scale200 };
 
         private readonly UiSettingsService _settings;
+        private readonly IVoiceConversion _voice;
 
-        public AppSettingsCard(UiSettingsService settings, IEnumerable<LocaleInfo> languages, ThemeAssets theme)
+        /// <param name="voice">Optional; turned off with Voice Lab, as its Card hides too.</param>
+        public AppSettingsCard(UiSettingsService settings, IEnumerable<LocaleInfo> languages, ThemeAssets theme, IVoiceConversion voice = null)
         {
             _settings = settings ?? throw new ArgumentNullException(nameof(settings));
+            _voice = voice;
             if (theme == null)
             {
                 throw new ArgumentNullException(nameof(theme));
@@ -82,7 +87,7 @@ namespace VirtualVessel.UI.Screens
             card.Add(Ui.ControlRow(ScreenStrings.Notices, Notices, helpKey: ScreenStrings.NoticesHelp));
 
             VoiceLab = new SwitchToggle();
-            VoiceLab.RegisterValueChangedCallback(evt => _settings.SetVoiceLab(evt.newValue));
+            VoiceLab.RegisterValueChangedCallback(evt => OnVoiceLabChanged(evt.newValue));
             card.Add(Ui.ControlRow(ScreenStrings.VoiceLab, VoiceLab, helpKey: ScreenStrings.VoiceLabHelp));
 
             Developer = new SwitchToggle();
@@ -110,7 +115,7 @@ namespace VirtualVessel.UI.Screens
 
         public SelectField Notices { get; }
 
-        /// <summary>Whether Voice Lab shows.</summary>
+        /// <summary>Whether Voice Lab and the voice conversion show.</summary>
         public SwitchToggle VoiceLab { get; }
 
         public SwitchToggle Developer { get; }
@@ -154,6 +159,37 @@ namespace VirtualVessel.UI.Screens
                 UiSettingsResolver.NoticesErrors => NoticeLevel.ErrorsOnly,
                 _ => NoticeLevel.All,
             };
+        }
+
+        // Hidden, the conversion would change the voice with nothing on screen to say so or to stop it, so it is turned off
+        // as well. One's own voice then reaches the stream, so that is asked first.
+        private async void OnVoiceLabChanged(bool on)
+        {
+            if (on || _voice == null || _voice.State.Value == VoiceConversionState.Off)
+            {
+                _settings.SetVoiceLab(on);
+                return;
+            }
+
+            UiServices services = UiServices.Find(this);
+            try
+            {
+                if (services?.Dialogs != null && !await services.Dialogs.ConfirmAsync(ScreenStrings.VoiceLabOffTitle, ScreenStrings.VoiceLabOffBody, ScreenStrings.VoiceLabOffConfirm))
+                {
+                    VoiceLab.SetValueWithoutNotify(_settings.Current.VoiceLab);
+                    return;
+                }
+
+                // A voice being tried in Voice Lab ends first: turning off during a trial is not saved.
+                _voice.EndTrial();
+                _voice.SetEnabled(false);
+                _settings.SetVoiceLab(false);
+            }
+            catch (Exception exception)
+            {
+                services?.Log?.Error("Turning off Voice Lab and the voice conversion failed.", exception);
+                VoiceLab.SetValueWithoutNotify(_settings.Current.VoiceLab);
+            }
         }
 
         private void Show(ResolvedUiSettings settings)

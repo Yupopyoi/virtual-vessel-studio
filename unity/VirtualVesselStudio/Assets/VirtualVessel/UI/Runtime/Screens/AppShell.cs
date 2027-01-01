@@ -72,6 +72,9 @@ namespace VirtualVessel.UI.Screens
         /// <summary>Raised after a screen opens, by the user or by code.</summary>
         public event Action<string> Opened;
 
+        /// <summary>Raised with a screen's id after <see cref="SetOn"/> changed it, for what shows with that screen.</summary>
+        public event Action<string> OnChanged;
+
         /// <summary>Raised when the user chooses to quit; the owner asks for confirmation.</summary>
         public event Action QuitRequested;
 
@@ -116,6 +119,7 @@ namespace VirtualVessel.UI.Screens
             if (on ? _off.Remove(id) : _off.Add(id))
             {
                 Reconsider();
+                OnChanged?.Invoke(id);
             }
         }
 

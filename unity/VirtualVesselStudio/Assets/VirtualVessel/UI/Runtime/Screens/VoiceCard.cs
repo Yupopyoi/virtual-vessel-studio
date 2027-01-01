@@ -24,7 +24,6 @@ namespace VirtualVessel.UI.Screens
         public const string StateStopped = "setup.voice.state.stopped";
         public const string NoVoice = "setup.voice.no-voice";
         public const string NoVoiceBody = "setup.voice.no-voice.body";
-        public const string NoVoiceBodyLabOff = "setup.voice.no-voice.body-lab-off";
         public const string OpenLab = "setup.voice.open-lab";
         public const string NoGpu = "setup.voice.no-gpu";
         public const string NoGpuBody = "setup.voice.no-gpu.body";
@@ -49,7 +48,8 @@ namespace VirtualVessel.UI.Screens
     /// <summary>
     /// The voice conversion on the setup screen's audio page (setup screen 13): on or off, the voice for the stream, its
     /// pitch, and noise removal. The voice and pitch are the project's Voice Profile, noise removal and the user's
-    /// measured pitch this PC's (Voice detailed design 6.2, 6.3).
+    /// measured pitch this PC's (Voice detailed design 6.2, 6.3). It shows only while Voice Lab is on in the app settings,
+    /// as its voices are made there and both are still being developed (the user's request, 2027-01-01).
     /// </summary>
     public sealed class VoiceCard : VisualElement
     {
@@ -71,12 +71,13 @@ namespace VirtualVessel.UI.Screens
         private IDisposable _stateSubscription;
         private IVisualElementScheduledItem _refresh;
         private int _voiceCount;
+        private AppShell _shell;
 
         public VoiceCard(IVoiceConversion voice)
         {
             _voice = voice ?? throw new ArgumentNullException(nameof(voice));
             AddToClassList(UssClass);
-            Card card = Ui.Card(VoiceCardStrings.Title, alternate: true);
+            Card card = Card = Ui.Card(VoiceCardStrings.Title, alternate: true);
             Add(card);
             Status = Ui.Chip(StatusKind.Idle, VoiceCardStrings.StateOff);
             card.HeaderEnd.Add(Status);
@@ -159,6 +160,11 @@ namespace VirtualVessel.UI.Screens
             RegisterCallback<AttachToPanelEvent>(_ => OnAttached());
             RegisterCallback<DetachFromPanelEvent>(_ => OnDetached());
         }
+
+        /// <summary>Raised when the Card starts to show or hides, with whether it shows.</summary>
+        public event Action<bool> ShownChanged;
+
+        public Card Card { get; }
 
         public StatusChip Status { get; }
 
@@ -253,8 +259,30 @@ namespace VirtualVessel.UI.Screens
             return row;
         }
 
+        private void OnShellChanged(string id)
+        {
+            if (id == VoiceLabScreen.Id)
+            {
+                ShowOrHide();
+            }
+        }
+
+        private void ShowOrHide()
+        {
+            bool shown = _shell?.IsOn(VoiceLabScreen.Id) ?? true;
+            style.display = shown ? DisplayStyle.Flex : DisplayStyle.None;
+            ShownChanged?.Invoke(shown);
+        }
+
         private void OnAttached()
         {
+            _shell = GetFirstAncestorOfType<AppShell>();
+            if (_shell != null)
+            {
+                _shell.OnChanged += OnShellChanged;
+            }
+
+            ShowOrHide();
             CrudResult<IReadOnlyList<VoiceConversionVoice>> voices = _voice.ListVoices();
             IReadOnlyList<SelectChoice> choices = Choices(voices.Ok ? voices.Value : Array.Empty<VoiceConversionVoice>());
             _voiceCount = choices.Count;
@@ -271,6 +299,12 @@ namespace VirtualVessel.UI.Screens
 
         private void OnDetached()
         {
+            if (_shell != null)
+            {
+                _shell.OnChanged -= OnShellChanged;
+                _shell = null;
+            }
+
             _stateSubscription?.Dispose();
             _stateSubscription = null;
             _refresh?.Pause();
@@ -293,9 +327,7 @@ namespace VirtualVessel.UI.Screens
             bool mutedStop = muting && (failed || state == VoiceConversionState.Unavailable);
             _notice.style.display = !gpu || !hasVoice || failed || mutedStop ? DisplayStyle.Flex : DisplayStyle.None;
 
-            // Turned off in the settings, it is said where to turn it on instead.
-            bool labOn = GetFirstAncestorOfType<AppShell>()?.IsOn(VoiceLabScreen.Id) ?? true;
-            _openLab.style.display = gpu && !hasVoice && labOn ? DisplayStyle.Flex : DisplayStyle.None;
+            _openLab.style.display = gpu && !hasVoice ? DisplayStyle.Flex : DisplayStyle.None;
             if (mutedStop)
             {
                 _noticeChip.Status = StatusKind.Error;
@@ -312,7 +344,7 @@ namespace VirtualVessel.UI.Screens
             {
                 _noticeChip.Status = StatusKind.Idle;
                 _noticeChip.TextKey = VoiceCardStrings.NoVoice;
-                _noticeBody.Key = labOn ? VoiceCardStrings.NoVoiceBody : VoiceCardStrings.NoVoiceBodyLabOff;
+                _noticeBody.Key = VoiceCardStrings.NoVoiceBody;
             }
             else if (failed)
             {
