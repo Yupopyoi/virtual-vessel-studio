@@ -195,8 +195,6 @@ History reflects the actual development process, in small, reviewable, logically
 
 Long-lived branches (development workflow 6.1): `main` (releasable; `vX.Y.Z` tags only here) and `develop` (integration). Never do feature work directly on either. Before modifying any tracked file, check the current branch; on `main` or `develop`, first create a short-lived task branch from `develop`, whose PR targets `develop`. Exceptions: operations that do not change repository contents (repository settings, branch protection, labels, issues), and work the user explicitly says to do on `main` or `develop`. Documentation, `CLAUDE.md`, configuration, and structure changes are not exceptions.
 
-`feature/tracking` is an integration branch for tracking, avatar motion, and hand work: task branches for that work start from it and their PRs target it; the user decides when it goes into `develop`.
-
 PRs into `main` are only the release PR from `develop` (development workflow 21) and `hotfix/<task-name>` branches from `main` for urgent fixes to a released version (brought back into `develop` after release). Release PRs, hotfix PRs, and tags are user-controlled like any push (29.8).
 
 Prefixes: `feature/`, `fix/`, `refactor/`, `docs/`, `chore/`, `hotfix/` (from `main` only), as in `feature/capture-source-abstraction`. One branch is one clearly defined task; split a task that grows too broad, and do not mix unrelated features, fixes, refactoring, or documentation.
