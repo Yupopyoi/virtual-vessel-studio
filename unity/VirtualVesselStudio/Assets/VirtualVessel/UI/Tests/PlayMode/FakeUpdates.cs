@@ -20,6 +20,8 @@ namespace VirtualVessel.UI.Tests
 
         public bool IsSkipped { get; private set; }
 
+        public bool IsLive { get; set; }
+
         public bool Installable { get; set; } = true;
 
         public List<string> Asked { get; } = new List<string>();

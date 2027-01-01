@@ -289,13 +289,20 @@ namespace VirtualVessel.UI.Notifications
                 return;
             }
 
+            bool news = status.State == AppUpdateState.Available && !status.Told;
+            if (news && updates.IsLive)
+            {
+                // Nothing can be done about it during a stream or a recording, so it is told about afterwards.
+                return;
+            }
+
             _update = status;
             if (status.State == AppUpdateState.Downloading || status.State == AppUpdateState.Waiting || status.State == AppUpdateState.Restarting)
             {
                 _updateProgress ??= _notices.BeginProgress(NoticeText.Of(AppNoticeRules.Updating));
                 _updateProgress.Report(
                     status.State == AppUpdateState.Downloading ? status.Fraction : (float?)null,
-                    new NoticeText(AppUpdateView.StateKeyOf(status), AppUpdateView.ArgsOf(status, updates.Current)));
+                    new NoticeText(AppUpdateView.StateKeyOf(status, updates.IsLive), AppUpdateView.ArgsOf(status, updates.Current)));
             }
             else if (_updateProgress != null)
             {
@@ -304,7 +311,7 @@ namespace VirtualVessel.UI.Notifications
                     : (NoticeSpec?)null);
                 _updateProgress = null;
             }
-            else if (status.State == AppUpdateState.Available && !status.Told && _openUpdate != null)
+            else if (news && _openUpdate != null)
             {
                 var title = new NoticeText(AppNoticeRules.UpdateAvailable, ("version", status.Release.Version.ToString()));
                 _notices.Show(NoticeKind.Info, title, null, new NoticeAction(AppNoticeRules.UpdateSee, _openUpdate));

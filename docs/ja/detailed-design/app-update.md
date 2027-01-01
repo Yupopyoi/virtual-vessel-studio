@@ -17,7 +17,7 @@
 | `AppUpdateCard`、`AppUpdateDialog`、`AppNotices` | UI | Card、確認、お知らせ（`ui/screens/setup.md` 21章） |
 | `update-key.ps1`、`sign-release.ps1` | `tools/release` | 鍵を作る、署名する（開発ワークフロー21.2） |
 
-Assemblyは`VirtualVessel.Updates`（Core、Diagnostics、ProjectDataだけを参照し、Unityに依存しない）。配信中などの「閉じてはいけない」判断は、Composition Root（`ApplicationComposition.Updates.cs`）が`IsBusy`として渡す。
+Assemblyは`VirtualVessel.Updates`（Core、Diagnostics、ProjectDataだけを参照し、Unityに依存しない）。配信中などの「閉じてはいけない」判断は、Composition Root（`ApplicationComposition.Updates.cs`）が`IsBusy`として渡す。配信・録画中は`IsLive`で、更新を始めること自体を断る。`IsBusy`は、始めた後に配信が始まったときと、声の作成のためにある。
 
 ## 3. 状態
 

@@ -48,6 +48,7 @@ namespace VirtualVessel.Application.Startup
 
                         // The Editor starts often, and its tests must not reach the network; looking by hand works there.
                         ChecksByItself = context.Environment == RuntimeEnvironment.Player,
+                        IsLive = () => IsLive(built),
                         IsBusy = () => IsBusy(built),
                         Quit = () => context.UiRoot.QuitWithoutAsking(),
                         OpenUrl = UnityEngine.Application.OpenURL,
@@ -59,10 +60,15 @@ namespace VirtualVessel.Application.Startup
                 new[] { LoggingService.ServiceName });
         }
 
+        private static bool IsLive(Built built)
+        {
+            return VoiceLabView.IsLive(built.Streaming?.State.Value ?? StreamingState.Idle, built.Recording?.State.Value ?? RecordingState.Idle);
+        }
+
         // What closing the application would break: a stream, a recording, and work of Voice Lab that takes long.
         private static bool IsBusy(Built built)
         {
-            return VoiceLabView.IsLive(built.Streaming?.State.Value ?? StreamingState.Idle, built.Recording?.State.Value ?? RecordingState.Idle)
+            return IsLive(built)
                 || (built.VoiceLab != null && AppNoticeRules.Building(built.VoiceLab.BuildProgress.State))
                 || built.VoiceLabSetup?.State == VoiceLabSetupState.Preparing;
         }

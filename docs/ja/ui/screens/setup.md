@@ -1028,17 +1028,18 @@ BGMのCardの一覧と「ファイルを追加…」の下に、区切りの線�
 
 ## 21. アプリの更新のCard
 
-アプリのページの、アプリの設定のCardの下に置く（方式設計15.43、詳細設計`app-update.md`）。文章は下書きで、利用者の校正を待っている。
+アプリのページの、アプリの設定のCardの下に置く（方式設計15.43、詳細設計`app-update.md`）。配信・録画中の文（`setup.update.state.live`、`notice.update.live`、`notice.update.live.body`）は下書きで、利用者の校正を待っている。
 
 | 行 | 部品 | 内容 |
 |---|---|---|
-| バージョン | 今の状態の文（Text 2）、失敗したときだけChip（Error）、Button | 今の版と、更新がどこまで進んだかを1文で出す。Buttonは、今できること1つだけを示す：「確認する」（Secondary）、新しい版があるとき「更新する」（Primary）、ダウンロード中と待っている間は「キャンセル」。確認中と再起動の直前は無効 |
+| バージョン | 今の状態の文（Text 2）、失敗したときだけChip（Error）、Button | 今の版と、更新がどこまで進んだかを1文で出す。Buttonは、今できること1つだけを示す：「確認する」（Secondary）、新しい版があるとき「更新する」（Primary）、ダウンロード中と待っている間は「キャンセル」。確認中と再起動の直前は無効。配信・録画中は「更新する」も無効にし、理由を状態の文で示す |
 | （同じ行） | Button（Secondary）「この版は知らせない」（ツールチップ） | 新しい版があり、まだ選んでいないときだけ出す。起動時のお知らせを止めるだけで、更新はこのCardからできる |
 | 新しい版を自動で確認する | Switch（Help Hint） | 最初はオン |
 
 - 「更新する」と、お知らせの「内容を見る」は、同じ確認のダイアログを出す。本文の下に、Releaseの説明から、表示中の言語の主な変更を箇条書きで出す（8件まで）。署名の対象外なので、ただの文字として表示する。
 - 自動で更新できないとき（フォルダーに書き込めない、更新プログラムがない、署名のファイルがない等）は、ダイアログの本文を替え、Buttonは「ページを開く」とする。
-- 配信中や録画中も更新を選べる。終わるまで待つことを、状態の文とお知らせで示す。
+- 配信中・録画中は更新を始められない（利用者の決定、2027-01-01）。新しい版のお知らせは終わってから出す。前から出ているお知らせの「内容を見る」を押したときは、始められないことをお知らせで示す。
+- ダウンロードを始めた後に配信・録画を始めたときと、声の作成中は、終わるまで入れ替えを待つ。待っていることを、状態の文とお知らせで示す。
 
 | Key | 日本語 | 英語 |
 |---|---|---|
@@ -1054,6 +1055,7 @@ BGMのCardの一覧と「ファイルを追加…」の下に、区切りの線�
 | `setup.update.state.checking` | {current}（新しい版を確認しています） | {current} – looking for a new version |
 | `setup.update.state.latest` | {current}（最新の版です） | {current} – the latest version |
 | `setup.update.state.available` | {current}（新しい版 {version} があります） | {current} – version {version} is available |
+| `setup.update.state.live` | {current}（新しい版 {version} があります。配信・録画が終わると更新できます） | {current} – version {version} is available. You can update after the stream or recording ends |
 | `setup.update.state.downloading` | {version} をダウンロードしています（{percent}%） | Downloading {version} ({percent}%) |
 | `setup.update.state.waiting` | {version} の準備ができました。配信・録画・声の作成が終わると、自動で更新します。 | {version} is ready. The app updates once streaming, recording, and making a voice have ended. |
 | `setup.update.state.restarting` | {version} に更新するため、アプリを開き直します | The app reopens to update to {version} |

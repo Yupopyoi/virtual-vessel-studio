@@ -326,7 +326,7 @@ namespace VirtualVessel.UI
         {
             try
             {
-                await AppUpdateDialog.AskAsync(_screens.Updates, Dialogs, _localizer);
+                await AppUpdateDialog.AskAsync(_screens.Updates, Dialogs, _localizer, Notifications);
             }
             catch (Exception exception)
             {

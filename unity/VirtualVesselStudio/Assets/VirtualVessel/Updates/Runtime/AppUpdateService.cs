@@ -24,7 +24,13 @@ namespace VirtualVessel.Updates
         /// <summary>Whether new versions are looked for without being asked, as far as the user's setting allows it.</summary>
         public bool ChecksByItself { get; set; }
 
-        /// <summary>Whether something runs that closing would break, such as a stream; asked on the main thread.</summary>
+        /// <summary>Whether a stream or a recording runs, during which no update is begun; asked on the main thread.</summary>
+        public Func<bool> IsLive { get; set; }
+
+        /// <summary>
+        /// Whether something runs that closing would break; asked on the main thread. Also what <see cref="IsLive"/> tells,
+        /// as a stream can start while an update is downloaded.
+        /// </summary>
         public Func<bool> IsBusy { get; set; }
 
         /// <summary>Ends the application the normal way, without asking; called on the main thread.</summary>
@@ -86,6 +92,8 @@ namespace VirtualVessel.Updates
 
         public bool IsSkipped => _status.Release != null && _status.Release.Version.ToString() == _settings.SkippedVersion;
 
+        public bool IsLive => _options.IsLive?.Invoke() == true;
+
         /// <summary>The check or update under way, for tests.</summary>
         internal Task Work { get; private set; } = Task.CompletedTask;
 
@@ -135,7 +143,7 @@ namespace VirtualVessel.Updates
         public void Install()
         {
             AppRelease release = _status.Release;
-            if (IsUnderWay(_status.State) || !CanInstall(release))
+            if (IsUnderWay(_status.State) || !CanInstall(release) || IsLive)
             {
                 return;
             }

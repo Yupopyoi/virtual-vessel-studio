@@ -116,6 +116,51 @@ namespace VirtualVessel.UI.Tests
         }
 
         [UnityTest]
+        public IEnumerator DuringAStreamOrARecording_NoUpdateBegins()
+        {
+            _updates.Status = new AppUpdateStatus(AppUpdateState.Available, FakeUpdates.Release, told: false);
+            yield return Build();
+            _root.AppNotices.Look();
+            _updates.IsLive = true;
+            AppUpdateCard card = Card();
+            card.Show();
+            Assert.That(card.Button.enabledSelf, Is.False);
+            Assert.That(card.StateLabel.text, Does.Contain("after the stream or recording"));
+
+            // The notice was there before.
+            Press(_root.Notifications.Visible.Single().ActionButton);
+            yield return null;
+            Assert.That(_root.Dialogs.Current, Is.Null);
+            Assert.That(_root.Notifications.Visible.Single().Request.TitleKey, Is.EqualTo(AppUpdateStrings.Live));
+
+            _updates.IsLive = false;
+            card.Show();
+            Assert.That(card.Button.enabledSelf, Is.True);
+
+            // It begins while the question is open.
+            Press(card.Button);
+            yield return null;
+            _updates.IsLive = true;
+            Press(_root.Dialogs.Current.Confirm);
+            yield return null;
+            Assert.That(_updates.Asked, Is.Empty);
+        }
+
+        [UnityTest]
+        public IEnumerator AVersionFoundDuringAStream_IsToldAfterwards()
+        {
+            _updates.IsLive = true;
+            _updates.Status = new AppUpdateStatus(AppUpdateState.Available, FakeUpdates.Release, told: false);
+            yield return Build();
+            _root.AppNotices.Look();
+            Assert.That(_root.Notifications.Visible, Is.Empty);
+
+            _updates.IsLive = false;
+            _root.AppNotices.Look();
+            Assert.That(_root.Notifications.Visible.Single().Title.text, Does.Contain("1.1.0"));
+        }
+
+        [UnityTest]
         public IEnumerator ACopyThatCannotReplaceItself_IsSentToThePage()
         {
             _updates.Installable = false;

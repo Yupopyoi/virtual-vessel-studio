@@ -6,6 +6,7 @@ using VirtualVessel.UI.Binding;
 using VirtualVessel.UI.Controls;
 using VirtualVessel.UI.Dialogs;
 using VirtualVessel.UI.Localization;
+using VirtualVessel.UI.Notifications;
 using VirtualVessel.UI.VoiceLab;
 using VirtualVessel.Updates;
 
@@ -27,6 +28,7 @@ namespace VirtualVessel.UI.Screens
         public const string StateChecking = "setup.update.state.checking";
         public const string StateLatest = "setup.update.state.latest";
         public const string StateAvailable = "setup.update.state.available";
+        public const string StateLive = "setup.update.state.live";
         public const string StateDownloading = "setup.update.state.downloading";
         public const string StateWaiting = "setup.update.state.waiting";
         public const string StateRestarting = "setup.update.state.restarting";
@@ -39,6 +41,8 @@ namespace VirtualVessel.UI.Screens
         public const string ConfirmBody = "setup.update.confirm.body";
         public const string ConfirmPageBody = "setup.update.confirm.page.body";
         public const string ConfirmPageButton = "setup.update.confirm.page.button";
+        public const string Live = "notice.update.live";
+        public const string LiveBody = "notice.update.live.body";
     }
 
     /// <summary>What the button of the updates' Card does now.</summary>
@@ -78,7 +82,8 @@ namespace VirtualVessel.UI.Screens
             };
         }
 
-        public static string StateKeyOf(AppUpdateStatus status)
+        /// <param name="live">Whether a stream or a recording runs, so that the version found has to wait.</param>
+        public static string StateKeyOf(AppUpdateStatus status, bool live)
         {
             switch (status.State)
             {
@@ -93,7 +98,7 @@ namespace VirtualVessel.UI.Screens
                 case AppUpdateState.Restarting:
                     return AppUpdateStrings.StateRestarting;
                 default:
-                    return status.Release != null ? AppUpdateStrings.StateAvailable : AppUpdateStrings.StateNone;
+                    return status.Release == null ? AppUpdateStrings.StateNone : live ? AppUpdateStrings.StateLive : AppUpdateStrings.StateAvailable;
             }
         }
 
@@ -138,11 +143,18 @@ namespace VirtualVessel.UI.Screens
 
         private const string JapaneseCode = "ja";
 
-        public static async Task AskAsync(IAppUpdates updates, IDialogService dialogs, ILocalizer localizer)
+        /// <param name="notices">Says why nothing is asked during a stream or a recording.</param>
+        public static async Task AskAsync(IAppUpdates updates, IDialogService dialogs, ILocalizer localizer, INotificationService notices)
         {
             AppUpdateStatus status = updates.Status;
             if (dialogs == null || AppUpdateView.ActionOf(status) != AppUpdateAction.Update)
             {
+                return;
+            }
+
+            if (updates.IsLive)
+            {
+                TellLive(notices);
                 return;
             }
 
@@ -162,10 +174,20 @@ namespace VirtualVessel.UI.Screens
             {
                 updates.OpenPage();
             }
+            else if (updates.IsLive)
+            {
+                // Begun while the question was open, as with a shortcut.
+                TellLive(notices);
+            }
             else
             {
                 updates.Install();
             }
+        }
+
+        private static void TellLive(INotificationService notices)
+        {
+            notices?.Show(NoticeKind.Info, AppUpdateStrings.Live, AppUpdateStrings.LiveBody);
         }
 
         private static VisualElement Highlights(IReadOnlyList<string> items)
@@ -204,6 +226,7 @@ namespace VirtualVessel.UI.Screens
         private readonly KeyedText _state;
         private AppUpdateStatus _shown;
         private bool _shownSkipped;
+        private bool _shownLive;
 
         public AppUpdateCard(IAppUpdates updates)
             : base(AppUpdateStrings.Title)
@@ -261,21 +284,23 @@ namespace VirtualVessel.UI.Screens
         {
             AppUpdateStatus status = _updates.Status;
             bool skipped = _updates.IsSkipped;
-            if (ReferenceEquals(status, _shown) && skipped == _shownSkipped)
+            bool live = _updates.IsLive;
+            if (ReferenceEquals(status, _shown) && skipped == _shownSkipped && live == _shownLive)
             {
                 return;
             }
 
             _shown = status;
             _shownSkipped = skipped;
-            _state.Key = AppUpdateView.StateKeyOf(status);
+            _shownLive = live;
+            _state.Key = AppUpdateView.StateKeyOf(status, live);
             _state.Args = AppUpdateView.ArgsOf(status, _updates.Current);
             Problem.TextKey = AppUpdateView.ProblemKeyOf(status.Problem);
             Problem.style.display = status.State == AppUpdateState.Failed ? DisplayStyle.Flex : DisplayStyle.None;
             AppUpdateAction action = AppUpdateView.ActionOf(status);
             Button.TextKey = AppUpdateView.ButtonKeyOf(action);
             Button.Variant = action == AppUpdateAction.Update ? ButtonVariant.Primary : ButtonVariant.Secondary;
-            Button.SetEnabled(action != AppUpdateAction.None);
+            Button.SetEnabled(action != AppUpdateAction.None && !(live && action == AppUpdateAction.Update));
             SkipButton.style.display = action == AppUpdateAction.Update && !skipped ? DisplayStyle.Flex : DisplayStyle.None;
         }
 
@@ -291,7 +316,7 @@ namespace VirtualVessel.UI.Screens
                     break;
                 case AppUpdateAction.Update:
                     UiServices services = UiServices.Find(this);
-                    await AppUpdateDialog.AskAsync(_updates, services?.Dialogs, services?.Localizer);
+                    await AppUpdateDialog.AskAsync(_updates, services?.Dialogs, services?.Localizer, services?.Notices);
                     break;
             }
 

@@ -17,7 +17,7 @@ Tell the user about a new full release and, once they choose it, do everything f
 | `AppUpdateCard`, `AppUpdateDialog`, `AppNotices` | UI | The Card, the question, the notices (`ui/screens/setup.md` chapter 21) |
 | `update-key.ps1`, `sign-release.ps1` | `tools/release` | Making the key, signing (development workflow 21.2) |
 
-The assembly is `VirtualVessel.Updates` (it references only Core, Diagnostics, and ProjectData, and does not depend on Unity). The composition root (`ApplicationComposition.Updates.cs`) passes in when the application must not close, such as while streaming, as `IsBusy`.
+The assembly is `VirtualVessel.Updates` (it references only Core, Diagnostics, and ProjectData, and does not depend on Unity). The composition root (`ApplicationComposition.Updates.cs`) passes in when the application must not close, such as while streaming, as `IsBusy`. During a stream or a recording, `IsLive` refuses to begin an update at all; `IsBusy` is for one that starts after the update began, and for making a voice.
 
 ## 3. States
 

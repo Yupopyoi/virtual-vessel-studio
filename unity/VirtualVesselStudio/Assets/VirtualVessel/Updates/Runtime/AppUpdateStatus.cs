@@ -85,13 +85,16 @@ namespace VirtualVessel.Updates
         /// <summary>Whether the user does not want to be told about the version found.</summary>
         bool IsSkipped { get; }
 
+        /// <summary>Whether a stream or a recording runs, during which no update can be begun.</summary>
+        bool IsLive { get; }
+
         /// <summary>Whether this copy can replace itself with the release; otherwise its page is offered.</summary>
         bool CanInstall(AppRelease release);
 
         /// <summary>Looks for a new version now. Nothing while an update is under way.</summary>
         void Check();
 
-        /// <summary>Downloads the version found, then closes the application, replaces it, and opens the new one.</summary>
+        /// <summary>Downloads the version found, then closes the application, replaces it, and opens the new one. Nothing while <see cref="IsLive"/>.</summary>
         void Install();
 
         /// <summary>Stops a download or a wait; the version stays available.</summary>

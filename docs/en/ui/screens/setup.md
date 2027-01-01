@@ -1028,17 +1028,18 @@ New strings:
 
 ## 21. The app updates Card
 
-On the app page, below the app settings Card (system design 15.43, detailed design `app-update.md`). The texts are drafts waiting for the user's proofreading.
+On the app page, below the app settings Card (system design 15.43, detailed design `app-update.md`). The texts for during a stream or a recording (`setup.update.state.live`, `notice.update.live`, `notice.update.live.body`) are drafts waiting for the user's proofreading.
 
 | Row | Parts | Content |
 |---|---|---|
-| Version | The state in a sentence (Text 2), a Chip (Error) only after a failure, a Button | The current version and how far the update is, in one sentence. The Button shows the one thing that can be done now: "Check now" (Secondary), "Update" (Primary) when there is a new version, "Cancel" while downloading or waiting. Disabled while checking and just before the restart |
+| Version | The state in a sentence (Text 2), a Chip (Error) only after a failure, a Button | The current version and how far the update is, in one sentence. The Button shows the one thing that can be done now: "Check now" (Secondary), "Update" (Primary) when there is a new version, "Cancel" while downloading or waiting. Disabled while checking and just before the restart. During a stream or a recording "Update" is disabled too, and the state says why |
 | (same row) | Button (Secondary) "Skip this version" (tooltip) | Only when there is a new version and it was not skipped yet. It only stops the notice at startup; the update stays possible from this Card |
 | Look for new versions automatically | Switch (Help Hint) | On at first |
 
 - "Update" and the notice's "See what's new" open the same confirmation dialog. Under the body, it lists the main changes in the language shown, from the release notes (up to 8). They are not signed, so they are shown as plain text.
 - When the application cannot update by itself (the folder cannot be written to, no updater, no signature files), the dialog has another body and its Button is "Open the page".
-- Updating can also be chosen while streaming or recording. The state and the notice say that it waits for the end.
+- No update can be begun during a stream or a recording (the user's decision, 2027-01-01). The notice of a new version comes after it ends. Pressing "See what's new" on a notice that was there before brings a notice saying that it cannot be begun.
+- When a stream or a recording starts after the download began, and while a voice is made, the replacement waits until it ends. The state and the notice say so.
 
 | Key | Japanese | English |
 |---|---|---|
@@ -1054,6 +1055,7 @@ On the app page, below the app settings Card (system design 15.43, detailed desi
 | `setup.update.state.checking` | {current}（新しい版を確認しています） | {current} – looking for a new version |
 | `setup.update.state.latest` | {current}（最新の版です） | {current} – the latest version |
 | `setup.update.state.available` | {current}（新しい版 {version} があります） | {current} – version {version} is available |
+| `setup.update.state.live` | {current}（新しい版 {version} があります。配信・録画が終わると更新できます） | {current} – version {version} is available. You can update after the stream or recording ends |
 | `setup.update.state.downloading` | {version} をダウンロードしています（{percent}%） | Downloading {version} ({percent}%) |
 | `setup.update.state.waiting` | {version} の準備ができました。配信・録画・声の作成が終わると、自動で更新します。 | {version} is ready. The app updates once streaming, recording, and making a voice have ended. |
 | `setup.update.state.restarting` | {version} に更新するため、アプリを開き直します | The app reopens to update to {version} |

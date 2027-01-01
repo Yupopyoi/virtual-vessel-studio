@@ -18,6 +18,7 @@ namespace VirtualVessel.Updates.Tests
         private Queue _mainThread;
         private AppUpdateOptions _options;
         private AppUpdateService _service;
+        private bool _live;
         private bool _busy;
         private int _quits;
 
@@ -33,6 +34,7 @@ namespace VirtualVessel.Updates.Tests
             File.Copy(Path.Combine(Environment.SystemDirectory, "whoami.exe"), Path.Combine(_app, UpdateFolder.UpdaterName));
             _release = new TestRelease("1.1.0");
             _mainThread = new Queue();
+            _live = false;
             _busy = false;
             _quits = 0;
             _options = new AppUpdateOptions
@@ -40,6 +42,7 @@ namespace VirtualVessel.Updates.Tests
                 Current = TestRelease.Parse("1.0.0"),
                 Folder = new UpdateFolder(_app, TestRelease.Executable),
                 Keys = new[] { TestRelease.Key },
+                IsLive = () => _live,
                 IsBusy = () => _busy,
                 Quit = () => _quits++,
                 ChecksByItself = true,
@@ -53,8 +56,8 @@ namespace VirtualVessel.Updates.Tests
         {
             _service.Dispose();
 
-            // The stand-in may still be ending.
-            Assert.That(() => Delete(_root), Is.True.After(5000, 50));
+            // The stand-in may still be ending, and a virus scanner may hold a program that was just copied and run.
+            Assert.That(() => Delete(_root), Is.True.After(60000, 50));
         }
 
         [Test]
@@ -122,6 +125,19 @@ namespace VirtualVessel.Updates.Tests
         }
 
         [Test]
+        public void DuringAStreamOrARecording_NoUpdateBegins()
+        {
+            Check(automatic: false);
+            _live = true;
+            _service.Install();
+            Assert.That(_service.Status.State, Is.EqualTo(AppUpdateState.Available));
+
+            _live = false;
+            _service.Install();
+            Until(AppUpdateState.Restarting);
+        }
+
+        [Test]
         public void AnUpdate_IsPreparedAndHandedToTheUpdater()
         {
             Check(automatic: false);
@@ -150,6 +166,7 @@ namespace VirtualVessel.Updates.Tests
             }
 
             Assert.That(_quits, Is.Zero);
+            _live = false;
             _busy = false;
             Until(AppUpdateState.Restarting);
             Assert.That(_quits, Is.EqualTo(1));
@@ -267,7 +284,7 @@ namespace VirtualVessel.Updates.Tests
                 }
             }
 
-            Assert.That(() => _options.Folder.TryRemove(), Is.True.After(5000, 50));
+            Assert.That(() => _options.Folder.TryRemove(), Is.True.After(60000, 50));
             Assert.That(Directory.Exists(work), Is.False);
         }
 

@@ -641,7 +641,7 @@ New notices go on the side nearest the corner: at the bottom for the bottom corn
 | Problems of capture, tracking, and sound | Warning, Error | The same decision as the cards (`CaptureSourceCard.Describe` and so on), shown when a problem begins. Titled "{feature}: {state}", with the card's "what to do" as the body |
 | Loading an avatar | Progress | Only while it loads; a failure replaces it with an Error |
 | Building a voice, preparing Voice Lab | Progress | The stage and the fraction; replaced by a success or an error when it ends, and just removed when the user stopped it |
-| A new version of the application (`IAppUpdates`) | Info with a Button | Once per start, when found by itself and not skipped. "See what's new" opens the question |
+| A new version of the application (`IAppUpdates`) | Info with a Button | Once per start, when found by itself and not skipped. During a stream or a recording, after it ends. "See what's new" opens the question |
 | An update under way, and failing | Progress, Error | The stage and the fraction; the cause and what to do |
 | The start after an update | Success, Error | Updated, or put back to the previous version; once after the start |
 | Registering an avatar, adding an outfit, BGM, or SE | Success | Shown by the screen where it was done, with the name |
