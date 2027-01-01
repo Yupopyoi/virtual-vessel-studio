@@ -140,7 +140,6 @@ namespace VirtualVessel.Avatar.Tests
                     Assert.That(pose.Bend(finger, joint), Is.EqualTo(0f).Within(Tolerance), $"{finger} {joint}");
                 }
 
-                Assert.That(pose.Spread(finger), Is.EqualTo(0f).Within(Tolerance), $"{finger} spread");
             }
 
             Assert.That(pose.Bend(Finger.Thumb, 0), Is.EqualTo(0f), "An open thumb does not fold.");
@@ -833,18 +832,95 @@ namespace VirtualVessel.Avatar.Tests
         }
 
         [Test]
-        public void ASpread_IsTowardTheThumb_OnEitherHand_WithinItsLimit()
+        public void ASpread_IsFromThePalmsLine_TowardTheThumb_OnEitherHand_WithinItsLimit()
         {
+            // The middle finger's metacarpal is the line. The index finger's own points 10.5° toward the thumb from it.
+            float own = MetacarpalFan(Hand(0f, 0f, 0f, spread: 0f, thumbOpen: 45f, thumbBends: 0f));
+            Assert.That(own, Is.EqualTo(10.5f).Within(0.1f));
+
             var pose = new FingerPose();
             FingerRetargeting.TryMeasure(Hand(0f, 0f, 0f, spread: 10f, thumbOpen: 45f, thumbBends: 0f), left: false, pose);
-            Assert.That(pose.Spread(Finger.Index), Is.EqualTo(10f).Within(Tolerance));
+            Assert.That(pose.Spread(Finger.Index), Is.EqualTo(own + 10f).Within(Tolerance));
+            Assert.That(pose.Spread(Finger.Middle), Is.EqualTo(0f).Within(Tolerance));
+            Assert.That(pose.Spread(Finger.Little), Is.LessThan(-20f), "Away from the thumb.");
 
             FingerRetargeting.TryMeasure(Mirrored(Hand(0f, 0f, 0f, spread: 10f, thumbOpen: 45f, thumbBends: 0f)), left: true, pose);
-            Assert.That(pose.Spread(Finger.Index), Is.EqualTo(10f).Within(Tolerance), "The left hand's thumb is on its other side.");
+            Assert.That(pose.Spread(Finger.Index), Is.EqualTo(own + 10f).Within(Tolerance), "The left hand's thumb is on its other side.");
             Assert.That(pose.Bend(Finger.Index, 0), Is.EqualTo(0f).Within(Tolerance));
 
-            FingerRetargeting.TryMeasure(Hand(0f, 0f, 0f, spread: 40f, thumbOpen: 45f, thumbBends: 0f), left: false, pose);
-            Assert.That(pose.Spread(Finger.Index), Is.EqualTo(FingerRetargeting.MaxSpread));
+            FingerRetargeting.TryMeasure(Hand(0f, 0f, 0f, spread: 60f, thumbOpen: 45f, thumbBends: 0f), left: false, pose);
+            Assert.That(pose.Spread(Finger.Index), Is.EqualTo(own + FingerRetargeting.MaxSpread).Within(Tolerance));
+        }
+
+        [Test]
+        public void AnOpenHandsFingers_PointWhereThePersonsDo_HoweverTheModelsRest()
+        {
+            // A model whose index finger rests 12° toward the thumb of the line, and its little finger 12° away.
+            var restFans = new Vector4(12f, 0f, 0f, -12f);
+            HandPose hand = Hand(0f, 0f, 0f, spread: 5f, thumbOpen: 45f, thumbBends: 0f);
+            var straight = new FingerPose();
+            var resting = new FingerPose();
+            FingerRetargeting.TryMeasure(hand, left: false, straight);
+            FingerRetargeting.TryMeasure(hand, left: false, resting, restFans: restFans);
+
+            Assert.That(resting.Spread(Finger.Index) + restFans[0], Is.EqualTo(straight.Spread(Finger.Index)).Within(Tolerance));
+            Assert.That(resting.Spread(Finger.Little) + restFans[3], Is.EqualTo(straight.Spread(Finger.Little)).Within(Tolerance));
+
+            FingerRetargeting.TryMeasure(Hand(bends: 90f, middleBends: 90f, endBends: 0f, spread: 0f, thumbOpen: 45f, thumbBends: 0f), left: false, resting, restFans: restFans);
+            Assert.That(resting.Spread(Finger.Index), Is.EqualTo(0f).Within(Tolerance), "A fist's fingers keep the model's own line.");
+        }
+
+        [Test]
+        public void ASpread_IsReadInTheImage_AsFarAsThePalmFacesTheCamera()
+        {
+            // The fingers fan as tracked, and lie along the palm's line in the image (16:9).
+            HandPose hand = Hand(0f, 0f, 0f, spread: 10f, thumbOpen: 45f, thumbBends: 0f);
+            hand.ImagePositions[(int)HandJoint.Wrist] = new Vector2(0.5f, 0.8f);
+            for (int f = 0; f < 4; f++)
+            {
+                int first = (int)HandJoint.IndexMcp + (f * 4);
+                float x = 0.5f + ((-0.03f + (0.02f * f)) / HandPose.ImageAspect);
+                hand.ImagePositions[first] = new Vector2(x, 0.7f);
+                hand.ImagePositions[first + 1] = new Vector2(x, 0.65f);
+            }
+
+            Vector4 facing = FingerRetargeting.Fans(Turned(hand, Quaternion.Euler(-90f, 0f, 0f), out Vector3 back), back);
+            Assert.That(facing[0] - facing[3], Is.EqualTo(0f).Within(0.01f), "Parallel, as seen.");
+            Vector4 away = FingerRetargeting.Fans(hand, Vector3.up);
+            Assert.That(away[0] - away[3], Is.GreaterThan(40f), "Seen from its edge, as tracked.");
+            Assert.That(FingerRetargeting.FacesCamera(new Vector3(0f, 0.76f, -0.65f)), Is.InRange(0.01f, 0.99f));
+        }
+
+        [Test]
+        public void AModelsFans_AreWhereItsFingersPoint_OnEitherHand()
+        {
+            Assert.That(FingerRest.Of(null, ArmSide.Left).Fans, Is.EqualTo(Vector4.zero));
+            FingerRest rest = FingerRest.Of(FingerShape(), ArmSide.Left);
+            var hand = new Quaternion[FingerPose.FingerCount * FingerPose.JointCount];
+            var pose = new FingerPose();
+            pose.SetSpread(Finger.Index, 20f - rest.Fans[0]);
+            FingerRetargeting.Rotations(rest, Quaternion.identity, pose, hand);
+            Vector3 index = hand[(int)Finger.Index * FingerPose.JointCount] * rest.Direction(Finger.Index, 0);
+            Assert.That(FingerRetargeting.Fan(Vector3.left, rest.Thumbward, rest.Back, index), Is.EqualTo(20f).Within(0.1f));
+        }
+
+        private static float MetacarpalFan(HandPose hand)
+        {
+            Vector3 thumbward = hand[HandJoint.IndexMcp] - hand[HandJoint.LittleMcp];
+            return FingerRetargeting.Fan(hand[HandJoint.MiddleMcp], thumbward, Vector3.up, hand[HandJoint.IndexMcp]);
+        }
+
+        private static HandPose Turned(HandPose hand, Quaternion turn, out Vector3 back)
+        {
+            var turned = new HandPose { Status = hand.Status, Confidence = hand.Confidence, Timestamp = hand.Timestamp };
+            for (int joint = 0; joint < HandPose.JointCount; joint++)
+            {
+                turned.Positions[joint] = turn * hand.Positions[joint];
+                turned.ImagePositions[joint] = hand.ImagePositions[joint];
+            }
+
+            back = turn * Vector3.up;
+            return turned;
         }
 
         [Test]
