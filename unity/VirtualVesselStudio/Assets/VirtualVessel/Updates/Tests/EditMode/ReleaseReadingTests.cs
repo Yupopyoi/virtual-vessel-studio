@@ -100,6 +100,21 @@ namespace VirtualVessel.Updates.Tests
         }
 
         [Test]
+        public void TheAcceptedKeys_AreWhole()
+        {
+            Assert.That(UpdateKeys.Accepted, Is.Not.Empty);
+            foreach (UpdateKey key in UpdateKeys.Accepted)
+            {
+                // A key cut short or changed while it was pasted would refuse every update.
+                byte[] modulus = Convert.FromBase64String(key.Modulus);
+                Assert.That(modulus, Has.Length.EqualTo(3072 / 8));
+                Assert.That(modulus[0] & 0x80, Is.Not.Zero);
+                Assert.That(modulus[modulus.Length - 1] & 1, Is.EqualTo(1));
+                Assert.That(key.Exponent, Is.EqualTo("AQAB"));
+            }
+        }
+
+        [Test]
         public void AManifest_IsReadWithFieldsOfLaterVersions()
         {
             UpdateManifest manifest = UpdateManifest.Parse(Encoding.UTF8.GetBytes(TestRelease.ManifestOf("1.2.3", new byte[5], ",\"later\":1")));
