@@ -9,6 +9,9 @@ namespace VirtualVessel.UI.Preview
         /// <summary>The label before the resolution and bitrate.</summary>
         public const string Label = "preview.label";
 
+        /// <summary>The name before the stream video's frame rate.</summary>
+        public const string FrameRate = "preview.frame-rate";
+
         /// <summary>What the frame rate chip means.</summary>
         public const string FrameRateTip = "preview.frame-rate.tip";
 

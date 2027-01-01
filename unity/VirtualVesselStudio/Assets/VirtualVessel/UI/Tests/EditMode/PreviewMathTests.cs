@@ -42,7 +42,7 @@ namespace VirtualVessel.UI.Tests
         [Test]
         public void FrameRateStatus_WarnsBelowTheTarget()
         {
-            Assert.That(PreviewMath.FrameRateStatus(59.7, 60), Is.EqualTo(Controls.StatusKind.Success), "Half a frame of slack.");
+            Assert.That(PreviewMath.FrameRateStatus(59.4, 60), Is.EqualTo(Controls.StatusKind.Success), "Measured a little under the target.");
             Assert.That(PreviewMath.FrameRateStatus(52, 60), Is.EqualTo(Controls.StatusKind.Warning));
             Assert.That(PreviewMath.FrameRateStatus(30, 30), Is.EqualTo(Controls.StatusKind.Success));
         }

@@ -106,7 +106,7 @@ namespace VirtualVessel.UI.Preview
             Info.AddToClassList(InfoClass);
 
             // The frame rate is a status: falling below the target makes the stream choppy (styleboard).
-            _frameRate = new StatusChip(StatusKind.Success, null) { TooltipKey = PreviewStrings.FrameRateTip };
+            _frameRate = new StatusChip(StatusKind.Success, PreviewStrings.FrameRate) { TooltipKey = PreviewStrings.FrameRateTip };
             _frameRate.AddToClassList(FrameRateClass);
             Info.Add(_frameRate);
 
@@ -326,11 +326,17 @@ namespace VirtualVessel.UI.Preview
             return string.Format(CultureInfo.InvariantCulture, "{0:0.0} fps", framesPerSecond);
         }
 
-        /// <summary>Healthy at the target frame rate (half a frame of slack), a warning below it.</summary>
+        /// <summary>
+        /// A warning below <see cref="HealthyShare"/> of the target frame rate: a healthy stream is measured a little
+        /// under its target now and then, and warned at 59.4 of 60 (the user's report, 2027-01-01).
+        /// </summary>
         public static StatusKind FrameRateStatus(double framesPerSecond, double targetFramesPerSecond)
         {
-            return targetFramesPerSecond <= 0 || framesPerSecond >= targetFramesPerSecond - 0.5 ? StatusKind.Success : StatusKind.Warning;
+            return targetFramesPerSecond <= 0 || framesPerSecond >= targetFramesPerSecond * HealthyShare ? StatusKind.Success : StatusKind.Warning;
         }
+
+        /// <summary>The share of the target frame rate down to which the stream counts as healthy.</summary>
+        public const double HealthyShare = 0.9;
 
         /// <summary>Whether the camera's rate is known: images arrive, and the first second has been counted.</summary>
         public static bool ShowsCameraRate(CaptureState state, double framesPerSecond)
