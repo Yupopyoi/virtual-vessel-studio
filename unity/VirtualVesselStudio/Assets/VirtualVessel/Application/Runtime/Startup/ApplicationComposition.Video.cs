@@ -86,7 +86,7 @@ namespace VirtualVessel.Application.Startup
                     streaming.Value.Value.AudioBitrate,
                     context.FrameLoop,
                     context.MonotonicClock,
-                    new WindowsCredentialStore(),
+                    context.Credentials,
                     StreamingEnvironment.Native(built.Video.Video, context.MonotonicClock, () => StreamingAudioOf(built.Audio)),
                     built.Metrics,
                     built.Log("Streaming", "Service")),

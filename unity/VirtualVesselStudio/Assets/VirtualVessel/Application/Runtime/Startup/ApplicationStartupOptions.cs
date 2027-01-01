@@ -13,16 +13,28 @@ namespace VirtualVessel.Application.Startup
         /// <summary>Lets tests and CI redirect the Data Root without command-line access.</summary>
         public const string DataRootEnvironmentVariable = "VIRTUAL_VESSEL_DATA_ROOT";
 
+        public const string AppDataArgument = "--app-data";
+
+        /// <summary>Lets tests run the whole application on separate data (application foundation detailed design 10).</summary>
+        public const string AppDataEnvironmentVariable = "VIRTUAL_VESSEL_APP_DATA";
+
         public static readonly TimeSpan DefaultShutdownTimeout = TimeSpan.FromSeconds(10);
 
-        public ApplicationStartupOptions(string dataRootOverride, TimeSpan shutdownTimeout)
+        public ApplicationStartupOptions(string dataRootOverride, TimeSpan shutdownTimeout, string appDataOverride = null)
         {
             DataRootOverride = string.IsNullOrWhiteSpace(dataRootOverride) ? null : dataRootOverride;
             ShutdownTimeout = shutdownTimeout;
+            AppDataOverride = string.IsNullOrWhiteSpace(appDataOverride) ? null : appDataOverride;
         }
 
         /// <summary>Null when the normal resolution order should be used.</summary>
         public string DataRootOverride { get; }
+
+        /// <summary>
+        /// The folder used in place of %LOCALAPPDATA%, so settings, data, and stream keys are all separate from the
+        /// user's; null for the user's own.
+        /// </summary>
+        public string AppDataOverride { get; }
 
         public TimeSpan ShutdownTimeout { get; }
 
@@ -34,8 +46,10 @@ namespace VirtualVessel.Application.Startup
         {
             string dataRoot = FindArgumentValue(commandLineArguments, DataRootArgument)
                 ?? getEnvironmentVariable?.Invoke(DataRootEnvironmentVariable);
+            string appData = FindArgumentValue(commandLineArguments, AppDataArgument)
+                ?? getEnvironmentVariable?.Invoke(AppDataEnvironmentVariable);
 
-            return new ApplicationStartupOptions(dataRoot, DefaultShutdownTimeout);
+            return new ApplicationStartupOptions(dataRoot, DefaultShutdownTimeout, appData);
         }
 
         private static string FindArgumentValue(IReadOnlyList<string> arguments, string name)
