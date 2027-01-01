@@ -7,17 +7,18 @@ The release procedure of development workflow 21, run on the maintainer's PC bec
 in GitHub's hosted CI yet: by the Release workflow's build job on the self-hosted runner (21.1), or by
 hand from a checkout of the tag. In order:
 
-1. Checks the working copy: no uncommitted changes, and the project version is -Version.
-2. Builds the native plugins (capture, encode, audio, stream, mascot) and runs their tests (tools/native), and puts the pinned MediaPipe
+1. Checks the working copy: no uncommitted changes, the project version is -Version, and the key that signs
+   updates is here and known to the application (21.2).
+2. Builds the native plugins (capture, encode, audio, stream, mascot) and the updater, and runs their tests (tools/native), and puts the pinned MediaPipe
    plugin and models in place (tools/deps).
 3. Runs the Unity EditMode and PlayMode tests (tools/unity/run-tests.ps1), unless -SkipTests.
 4. Builds the Windows player with the build identifier v<version>+<commit>.
 5. Adds TRADEMARKS.md and the files of tools/release/license-files.json: LICENSE, NOTICE, the
    third-party licenses, and the SBOM.
 6. Adds Voice Lab's scripts, download list, lock, and terms as VoiceLab/scripts, and the sample avatar
-   tests/samples/otoha-chan.vrm as Samples/otoha-chan.vrm.
-7. Writes VirtualVesselStudio-v<version>-win-x64.zip and SHA256SUMS.txt to build/release.
-8. With -Upload, uploads both to the draft GitHub Release of tag v<version>, creating the draft if
+   tests/samples/otoha-chan.vrm as Samples/otoha-chan.vrm, and the updater with the list of the package's files.
+7. Writes VirtualVesselStudio-v<version>-win-x64.zip, SHA256SUMS.txt, and the signed update.json to build/release.
+8. With -Upload, uploads them to the draft GitHub Release of tag v<version>, creating the draft if
    the Release workflow has not. The tag must already be on GitHub; publishing stays a manual step.
 
 Close the Unity Editor on this checkout first; the runner builds its own checkout, so an Editor open on
@@ -45,6 +46,7 @@ $stage = Join-Path $releaseRoot 'VirtualVesselStudio'
 $tag = "v$Version"
 $zipName = "VirtualVesselStudio-$tag-win-x64.zip"
 . (Join-Path $repository 'tools\unity\unity-path.ps1')
+. (Join-Path $PSScriptRoot 'update-signing.ps1')
 
 function Invoke-Checked([string] $Tool, [string[]] $Arguments)
 {
@@ -58,6 +60,11 @@ $status = git -C $repository status --porcelain
 if ($status) { throw "The working copy has uncommitted changes; a release is built from a commit:`n$status" }
 $projectVersion = (Select-String -Path (Join-Path $project 'ProjectSettings\ProjectSettings.asset') -Pattern '^\s*bundleVersion:\s*(\S+)').Matches[0].Groups[1].Value
 if ($projectVersion -ne $Version) { throw "The project version is $projectVersion, not $Version. Change it in a pull request to develop first." }
+
+# A package signed with a key the installed versions do not know would be refused by all of them.
+$keyFile = Get-DefaultUpdateKeyFile
+$knownKeys = Get-Content (Join-Path $project 'Assets\VirtualVessel\Application\Updates\Runtime\UpdateKeys.cs') -Raw
+if (-not $knownKeys.Contains((Get-UpdateKeyLine (Open-UpdateKey $keyFile)).TrimEnd(','))) { throw "The key in $keyFile is not in UpdateKeys.cs (development workflow 21.2)." }
 $commit = (git -C $repository rev-parse --short=9 HEAD).Trim()
 $buildId = "$tag+$commit"
 if ($Upload)
@@ -73,6 +80,7 @@ Invoke-Checked 'pwsh' @('-NoProfile', '-File', (Join-Path $repository 'tools\nat
 Invoke-Checked 'pwsh' @('-NoProfile', '-File', (Join-Path $repository 'tools\native\build-stream.ps1'))
 Invoke-Checked 'pwsh' @('-NoProfile', '-File', (Join-Path $repository 'tools\native\build-mascot.ps1'))
 Invoke-Checked 'pwsh' @('-NoProfile', '-File', (Join-Path $repository 'tools\native\build-model.ps1'))
+Invoke-Checked 'pwsh' @('-NoProfile', '-File', (Join-Path $repository 'tools\native\build-updater.ps1'))
 Invoke-Checked 'pwsh' @('-NoProfile', '-File', (Join-Path $repository 'tools\deps\fetch-mediapipe.ps1'))
 if (-not $SkipTests)
 {
@@ -145,13 +153,18 @@ if ($magic -ne 'glTF') { throw "$sample is not a VRM file; run 'git lfs pull' to
 New-Item -ItemType Directory -Force (Join-Path $stage 'Samples') | Out-Null
 Copy-Item -LiteralPath $sample (Join-Path $stage 'Samples\otoha-chan.vrm')
 
-# 7. The package and its checksum.
+# The updater, and last the list of everything in the package, which it replaces at the next update.
+Copy-Item (Join-Path $repository 'native\updater\build\Release\VirtualVesselStudio.Updater.exe') $stage
+Write-PackageFileList $stage
+
+# 7. The package, its checksum, and the signed manifest for the application's own updates.
 $zip = Join-Path $releaseRoot $zipName
 Compress-Archive -Path $stage -DestinationPath $zip
 $hash = (Get-FileHash -Algorithm SHA256 $zip).Hash.ToLowerInvariant()
 $sums = Join-Path $releaseRoot 'SHA256SUMS.txt'
 # LF line ends, so `sha256sum -c` reads the file on any system; with CRLF it looked for the name with a carriage return.
 [System.IO.File]::WriteAllText($sums, "$hash  $zipName`n", [System.Text.Encoding]::ASCII)
+$update = Write-UpdateManifest -Zip $zip -Stage $stage -Version $Version -KeyFile $keyFile
 "Built $zipName ($buildId), SHA-256 $hash."
 
 # 8. The draft Release.
@@ -163,6 +176,6 @@ if ($Upload)
         Invoke-Checked 'gh' @('release', 'create', $tag, '--draft', '--verify-tag', '--generate-notes', '--title', "Virtual Vessel Studio $tag")
     }
 
-    Invoke-Checked 'gh' @('release', 'upload', $tag, $zip, $sums, '--clobber')
+    Invoke-Checked 'gh' (@('release', 'upload', $tag, $zip, $sums) + $update + @('--clobber'))
     "Uploaded to the draft Release $tag. Check it on GitHub and publish it by hand."
 }
