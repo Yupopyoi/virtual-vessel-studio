@@ -214,6 +214,8 @@ Rootの`CLAUDE.md`には主に以下を置く。
 
 ## 6.1 基本方針
 
+Branchの運用はGit Flowに従う（利用者の決定、2027-01-01）。一般的な形と違うのは、`release/` Branchを作らず、`develop`から`main`へ直接Releaseする点である。
+
 2本の長期Branchを持つ（利用者の決定、2026-10-18。それまでは`main`だけだった）。
 
 | Branch | 役割 |
@@ -233,14 +235,7 @@ feature/… fix/… docs/…    feature/…             developへ戻す
 
 - 緊急の修正は`main`から`hotfix/<name>`を作り、`main`へのPull RequestでReleaseしたうえで、`develop`へも戻す（`main`から`develop`へのPull Request）。
 
-### トラッキングの統合Branch
-
-トラッキング、アバターの動き、手の作業は、`feature/tracking`に集める（利用者の決定、2026-10-31）。細かい調整が続くため、落ち着くまで`develop`から分けておくためである。
-
-- 作業Branchは`feature/tracking`から作り、Pull Requestの宛先も`feature/tracking`とする
-- 他のModuleの作業はこれまでどおり`develop`を使う
-- `feature/tracking`を`develop`へ入れる時期は利用者が決める
-- `feature/tracking`が`develop`より遅れているときは、作業を始める前に`develop`を取り込むかを確認する
+トラッキング、アバターの動き、手の作業も、`develop`から始めて`develop`へMergeする（利用者の決定、2027-01-01）。2026-10-31からそれまでは、別の統合Branch `feature/tracking` に集めていた。
 
 ## 6.2 Branch命名
 

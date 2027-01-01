@@ -212,6 +212,8 @@ This ensures that the rules Claude Code must always follow are reliably loaded, 
 
 ## 6.1 Basic Policy
 
+Branches follow Git Flow (the user's decision, 2027-01-01). One thing differs from the usual form: there are no `release/` branches, and a release goes from `develop` to `main` directly.
+
 There are two long-lived branches (the user's decision, 2026-10-18; until then there was only `main`).
 
 | Branch | Role |
@@ -231,14 +233,7 @@ feature/… fix/… docs/…    feature/…             back to develop
 
 - An urgent fix starts from `main` as `hotfix/<name>`, is released through a pull request into `main`, and is then brought back into `develop` (a pull request from `main` into `develop`).
 
-### Tracking integration branch
-
-Tracking, avatar motion, and hand work is gathered on `feature/tracking` (the user's decision, 2026-10-31). This work changes in many small steps, so it stays apart from `develop` until it settles.
-
-- Work branches start from `feature/tracking`, and their pull requests target `feature/tracking`
-- Work on other modules uses `develop` as before
-- The user decides when `feature/tracking` goes into `develop`
-- When `feature/tracking` is behind `develop`, confirm whether to bring `develop` in before starting work
+Tracking, avatar motion, and hand work also starts from `develop` and merges back into it (the user's decision, 2027-01-01). From 2026-10-31 until then it was gathered on a separate integration branch, `feature/tracking`.
 
 ## 6.2 Branch Naming
 
