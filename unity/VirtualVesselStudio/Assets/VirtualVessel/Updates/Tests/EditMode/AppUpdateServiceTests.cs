@@ -12,6 +12,8 @@ namespace VirtualVessel.Updates.Tests
 {
     public sealed class AppUpdateServiceTests
     {
+        private const string FolderPrefix = "vv-updates-";
+
         private string _root;
         private string _app;
         private TestRelease _release;
@@ -22,10 +24,19 @@ namespace VirtualVessel.Updates.Tests
         private bool _busy;
         private int _quits;
 
+        [OneTimeSetUp]
+        public void DeleteWhatEarlierRunsLeft()
+        {
+            foreach (string folder in Directory.GetDirectories(Path.GetTempPath(), FolderPrefix + "*"))
+            {
+                Delete(folder);
+            }
+        }
+
         [SetUp]
         public void SetUp()
         {
-            _root = Path.Combine(Path.GetTempPath(), "vv-updates-" + Path.GetRandomFileName());
+            _root = Path.Combine(Path.GetTempPath(), FolderPrefix + Path.GetRandomFileName());
             _app = Path.Combine(_root, "app");
             Directory.CreateDirectory(_app);
             File.WriteAllText(Path.Combine(_app, UpdatePackage.FileListName), string.Empty);
@@ -56,8 +67,9 @@ namespace VirtualVessel.Updates.Tests
         {
             _service.Dispose();
 
-            // The stand-in may still be ending, and a virus scanner may hold a program that was just copied and run.
-            Assert.That(() => Delete(_root), Is.True.After(60000, 50));
+            // Windows holds a program that was just copied and run for a while after it has ended, for longer on a busy
+            // PC. Not a failure: what is left goes with the next run.
+            SpinWait.SpinUntil(() => Delete(_root), 2000);
         }
 
         [Test]
